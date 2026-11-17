@@ -40,5 +40,9 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The Harness client, pinned in sprint 3 (R-32).
-allow-git = ["https://github.com/cppalliance/runvil-harness"]
+# The Harness client, pinned in sprint 3 (R-32), and runvil-plugin-api, which
+# it pulls in through runvil and harness-plugin-loader (owner approved 2026-11-17).
+allow-git = [
+    "https://github.com/cppalliance/runvil-harness",
+    "https://github.com/cppalliance/runvil-plugin-api",
+]

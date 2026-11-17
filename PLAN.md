@@ -225,7 +225,9 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | bytes, tokio-util | MIT | Stream plumbing |
 | tempfile | MIT/Apache-2.0 | Tests |
 | harness-gateway-client @ `1664eaf` | BSL-1.0 | Harness suite (git pin) |
+| dirs | MIT/Apache-2.0 | The test safeguard tells the real home folder from a test's `USERPROFILE` (owner approved 2026-11-17; brings in option-ext, MPL-2.0) |
 
+- **Second git source (owner approved 2026-11-17):** the Harness client at `1664eaf` pulls in `runvil-plugin-sys` from `cppalliance/runvil-plugin-api`, so `deny.toml` allows that repository as well as `runvil-harness`.
 - **File locks** use Rust's own standard library (stable since 1.89), so no extra library is needed.
 - **Tools:** cargo-nextest and cargo-deny (MIT/Apache-2.0), installed in sprint 0.
 - **Downloaded program:** llama.cpp official build (MIT).
