@@ -12,6 +12,7 @@
 mod discovery;
 mod http;
 mod log;
+mod progress;
 mod settings;
 mod startup;
 
@@ -23,6 +24,7 @@ use startup::cli::{self, Asked};
 use startup::places::Places;
 #[cfg(debug_assertions)]
 use startup::safeguard;
+use startup::second::Waited;
 
 // `dirs` serves only the safeguard; naming it here keeps Cargo from calling
 // it unused in release builds.
@@ -74,13 +76,7 @@ fn main() -> ExitCode {
     }
     match claim.lock {
         Ok(InstanceLock::Held(lock)) => startup::serve(&places, lock, &claim.sink.secrets()),
-        Ok(InstanceLock::HeldElsewhere) => {
-            tracing::info!(
-                "another Gateway holds {}; this launch does not serve",
-                places.instance_lock.display()
-            );
-            ExitCode::FAILURE
-        }
+        Ok(InstanceLock::HeldElsewhere) => second_launch(&places, &claim.sink.secrets()),
         Err(error) => {
             tracing::error!("runvil-gateway failed: {}", startup::causes(&error));
             ExitCode::FAILURE
@@ -94,4 +90,52 @@ fn say(line: &str) {
     let mut stderr = std::io::stderr().lock();
     let _ = writeln!(stderr, "{line}");
     let _ = stderr.flush();
+}
+
+/// A launch that found the instance lock held: waits for the holder's live
+/// `gateway.json` and exits 0, or serves if the lock comes free first
+/// (C-3.5, [`startup::second`]).
+fn second_launch(places: &Places, secrets: &log::Secrets) -> ExitCode {
+    let wait = startup::second::WAIT;
+    tracing::info!(
+        "another process holds {}; waiting up to {} seconds for its gateway.json to go live",
+        places.instance_lock.display(),
+        wait.as_secs()
+    );
+    let waited = startup::second::wait_for_winner(
+        &places.instance_lock,
+        &places.discovery_file,
+        std::process::id(),
+        startup::second::POLL,
+        wait,
+    );
+    match waited {
+        Ok(Waited::Lock(lock)) => {
+            tracing::info!(
+                "{} came free; this launch serves",
+                places.instance_lock.display()
+            );
+            startup::serve(places, lock, secrets)
+        }
+        Ok(Waited::Live(port)) => {
+            tracing::info!("the Gateway on port {port} is live; this launch does not serve");
+            ExitCode::SUCCESS
+        }
+        Ok(Waited::TimedOut) => {
+            tracing::error!(
+                "runvil-gateway failed: another process holds {}, but no live gateway.json appeared in {} within {} seconds",
+                places.instance_lock.display(),
+                places.discovery_file.display(),
+                wait.as_secs()
+            );
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            tracing::error!(
+                "runvil-gateway failed: cannot take the instance lock {}: {error}",
+                places.instance_lock.display()
+            );
+            ExitCode::FAILURE
+        }
+    }
 }

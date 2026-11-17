@@ -1,0 +1,140 @@
+//! A launch that found the instance lock held (C-3.3, C-3.5).
+//!
+//! It never serves beside the holder. It waits until the holder's
+//! `gateway.json` is live (its `pid` is not this process's, and `/health`
+//! answers 200), then exits 0, because Workshop's launcher fails a launched
+//! process that exits before a live `gateway.json` exists. Meanwhile it
+//! keeps asking for the lock: if the holder was a Gateway that is still
+//! dying, Windows may release its lock a little late (C-3.8), and this
+//! launch then takes it and serves. It gives up after 30 s, Workshop's own
+//! limit (C-2.3). It never takes `gateway.json.lock` (C-3.4). (PLAN.md, the
+//! conductor's sprint-1 choice.)
+
+use std::fs::File;
+use std::io;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use crate::discovery::{self, InstanceLock};
+
+/// How often the lock and `gateway.json` are looked at (Workshop's poll,
+/// C-3.4).
+pub(crate) const POLL: Duration = Duration::from_millis(25);
+/// How long the wait lasts (Workshop's launch limit, C-2.3).
+pub(crate) const WAIT: Duration = Duration::from_secs(30);
+
+/// How the wait ended.
+#[derive(Debug)]
+pub(crate) enum Waited {
+    /// The lock came free and this launch now holds it: serve.
+    Lock(File),
+    /// Another Gateway is live on this port: exit 0.
+    Live(u16),
+    /// Neither happened within the wait.
+    TimedOut,
+}
+
+/// Waits, as the module says, for the lock at `instance_lock` or a live
+/// `discovery_file` of another process than `own_pid`, looking every `poll`
+/// for at most `wait`.
+pub(crate) fn wait_for_winner(
+    instance_lock: &Path,
+    discovery_file: &Path,
+    own_pid: u32,
+    poll: Duration,
+    wait: Duration,
+) -> io::Result<Waited> {
+    let deadline = Instant::now() + wait;
+    loop {
+        if let InstanceLock::Held(file) = discovery::take_instance_lock(instance_lock)? {
+            return Ok(Waited::Lock(file));
+        }
+        if let Some(port) = discovery::live_elsewhere(discovery_file, own_pid) {
+            return Ok(Waited::Live(port));
+        }
+        if Instant::now() >= deadline {
+            return Ok(Waited::TimedOut);
+        }
+        std::thread::sleep(poll);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    use super::{Waited, wait_for_winner};
+    use crate::discovery::{InstanceLock, take_instance_lock};
+
+    /// A folder for one test inside the temporary folder, removed at the end.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(test: &str) -> Self {
+            static COUNTER: AtomicUsize = AtomicUsize::new(0);
+            let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let root = std::env::temp_dir().join(format!(
+                "rgw-unit-second-{test}-{}-{count}",
+                std::process::id()
+            ));
+            fs::create_dir(&root).unwrap();
+            Self(root)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let removed = fs::remove_dir_all(&self.0);
+            if !std::thread::panicking() {
+                removed.unwrap();
+                assert!(!self.0.exists());
+            }
+        }
+    }
+
+    const POLL: Duration = Duration::from_millis(5);
+
+    #[test]
+    fn a_free_lock_is_taken() {
+        let scratch = Scratch::new("free");
+        let lock = scratch.0.join("gateway.instance.lock");
+        let waited = wait_for_winner(
+            &lock,
+            &scratch.0.join("gateway.json"),
+            1,
+            POLL,
+            Duration::from_secs(10),
+        )
+        .unwrap();
+        assert!(matches!(waited, Waited::Lock(_)), "{waited:?}");
+    }
+
+    #[test]
+    fn a_held_lock_with_no_live_file_times_out() {
+        let scratch = Scratch::new("held");
+        let lock = scratch.0.join("gateway.instance.lock");
+        let InstanceLock::Held(held) = take_instance_lock(&lock).unwrap() else {
+            panic!("the free lock was not taken");
+        };
+        // A file naming this very process is not another Gateway.
+        let file = scratch.0.join("gateway.json");
+        fs::write(
+            &file,
+            format!("{{\"port\":1,\"pid\":{}}}", std::process::id()),
+        )
+        .unwrap();
+        let waited = wait_for_winner(
+            &lock,
+            &file,
+            std::process::id(),
+            POLL,
+            Duration::from_millis(100),
+        )
+        .unwrap();
+        assert!(matches!(waited, Waited::TimedOut), "{waited:?}");
+        drop(held);
+    }
+}

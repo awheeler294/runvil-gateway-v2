@@ -24,6 +24,14 @@ the code).
     builds (S-13.12); a ready-made rate-limit rule (tests write one with
     `Rule` today, S-13.9);
   - fake online providers and a fake search provider (R-46, stage 3).
+- **Launches, the log and stopping** (left from milestone 1.2):
+  - a launch that takes the instance lock after waiting does not rotate
+    `gateway.log` (it opened the log to append before it held the lock),
+    and a losing launch that opens `gateway.log` just before the winner
+    rotates it writes into `gateway.log.1`;
+  - closing the console window (`CTRL_CLOSE_EVENT`) is not handled, only
+    Ctrl+C, so `gateway.json` is left behind (Workshop treats it as stale);
+  - Ctrl+C has no outside test (the owner checks it by hand).
 
 ## Partly built in the MVP
 
@@ -37,3 +45,17 @@ the code).
     appears, so ordinary words in log lines can come out garbled;
   - a key with spaces around it never matches, because the key a caller
     sends with `Bearer` is trimmed.
+- **C-3.5, a second launch.** Only "exit 0 without starting a second
+  Gateway" is built; the browser hand-off, `--print-url` and `--login` are
+  stage 2.
+- **C-3.7, `POST /shutdown`.** The 403 for a caller on another computer has
+  only an inside test: it cannot be reached while the MVP binds loopback; an
+  outside test comes with the explicit address (C-1.6) in stage 2.
+  Cancelling downloads comes with downloads.
+- **S-1.24, the stop sequence.** Cancelling downloads, stopping model
+  servers and the `gateway_stopping` event come in sprints 2 and 3.
+- **C-5.1, the model list.** The model entries' fields come in sprint 2.
+- **C-7.4, the progress stream.** "One event per change" is tested only
+  inside the code; the stream merges changes that come faster than a reader
+  takes them into the newest one. An outside test comes when progress
+  changes, in sprint 2.

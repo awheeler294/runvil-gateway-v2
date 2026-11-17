@@ -19,6 +19,10 @@ use serde::Deserialize;
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
 
+/// The one profile the MVP serves, always (PLAN.md, the conductor's
+/// sprint-1 choice: no saved selection until stage 2, C-12.2).
+pub(crate) const PROFILE: &str = "default";
+
 /// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct ApiKey(String);
@@ -27,6 +31,12 @@ impl ApiKey {
     /// The key's text.
     pub(crate) fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// A key with this text, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn for_tests(key: &str) -> Self {
+        Self(key.to_owned())
     }
 }
 
@@ -185,7 +195,7 @@ pub(crate) fn first_run_text(key: &str) -> String {
          api_key = \"{key}\"\n\
          \n\
          [[profile]]\n\
-         name = \"default\"\n\
+         name = \"{PROFILE}\"\n\
          models = []\n"
     )
 }

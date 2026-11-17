@@ -44,7 +44,7 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 - **`/health` body:** `{"status":"ok"}` only. S-4.15's other fields stay on `not-yet-built.txt`.
 
 **The conductor's choices for sprint 1** (internal details the spec leaves open):
-- A launch that loses the instance lock waits until the winner's `gateway.json` is live (its `pid` is not ours and `/health` answers 200), checking every 25 ms for up to 30 s, then exits 0; on time-out it logs why and exits non-zero. Workshop's launcher fails if the launched process exits before a live `gateway.json` exists. It never takes `gateway.json.lock`.
+- A launch that loses the instance lock waits until the winner's `gateway.json` is live (its `pid` is not ours and `/health` answers 200), checking every 25 ms for up to 30 s, then exits 0; on time-out it logs why and exits non-zero. While waiting it also retries the lock: if the holder was a Gateway that is still dying (C-3.8), Windows may release its lock a little late, and the waiting launch then takes the lock and serves. Workshop's launcher fails if the launched process exits before a live `gateway.json` exists. It never takes `gateway.json.lock`.
 - The profile is always `default`, with no state file (C-12.2 and C-7.3 are stage 2).
 - `POST /shutdown` answers 202 with an empty body.
 - `settings.toml` uses the spec's own key names for the configuration file (SPEC section 2), so the stage-2 move changes nothing.

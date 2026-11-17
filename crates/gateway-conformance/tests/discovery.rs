@@ -115,7 +115,8 @@ mod tests {
         let home = TestHome::new("c3_4_comes_up_while_the_launch_lock_is_held").unwrap();
         let launch_lock = run_dir(&home).join("gateway.json.lock");
         let held = try_lock_file(&launch_lock).unwrap().unwrap();
-        let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+        let (gateway, found) =
+            start_live(&home, GatewayCommand::new(&home).like_workshop()).unwrap();
         assert_eq!(found.pid, gateway.id());
         // The Gateway never took it: it is still ours alone.
         assert!(try_lock_file(&launch_lock).unwrap().is_none());

@@ -15,8 +15,12 @@ use serde::Serialize;
 
 use crate::startup::places::Places;
 
-/// How long renaming a new discovery file into place keeps retrying while
-/// Windows reports the old one as in use (a reader has it open).
+mod live;
+
+pub(crate) use live::live_elsewhere;
+
+/// How many times renaming a new discovery file into place, or removing
+/// it, is tried while Windows reports it as in use (a reader has it open).
 const RENAME_TRIES: usize = 100;
 /// The pause between those tries.
 const RENAME_PAUSE: Duration = Duration::from_millis(10);
@@ -183,9 +187,15 @@ fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Renames `from` over `to`, retrying while Windows says `to` is in use.
 fn rename_retrying(from: &Path, to: &Path) -> io::Result<()> {
+    retrying(|| fs::rename(from, to))
+}
+
+/// Runs `step`, again while Windows says a file it needs is in use (a
+/// reader such as Workshop has it open), up to [`RENAME_TRIES`] times.
+fn retrying(mut step: impl FnMut() -> io::Result<()>) -> io::Result<()> {
     let mut tries = 0;
     loop {
-        match fs::rename(from, to) {
+        match step() {
             Ok(()) => return Ok(()),
             Err(error)
                 if tries < RENAME_TRIES
@@ -222,7 +232,7 @@ pub(crate) fn withdraw(places: &Places, pid: u32) -> Result<bool, DiscoveryError
     if owner != Some(u64::from(pid)) {
         return Ok(false);
     }
-    match fs::remove_file(path) {
+    match retrying(|| fs::remove_file(path)) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(source) => Err(DiscoveryError::Io {

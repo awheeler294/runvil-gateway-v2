@@ -126,6 +126,29 @@ impl RawConnection {
     /// When the connection ends early, or the response breaks C-2.2's
     /// framing rules.
     pub fn read_response(&mut self) -> Result<RawResponse, HarnessError> {
+        let mut response = self.read_head()?;
+        if response.header("transfer-encoding").is_some() {
+            return Err(protocol("the response uses Transfer-Encoding"));
+        }
+        let length: usize = response
+            .header("content-length")
+            .and_then(|value| value.parse().ok())
+            .ok_or_else(|| protocol(&format!("no Content-Length in {:?}", response.headers)))?;
+        if length > BODY_LIMIT {
+            return Err(protocol("the response body is over 64 KiB"));
+        }
+        response.body = self.take(length)?;
+        Ok(response)
+    }
+
+    /// Reads one response head of at most 16 KiB, leaving its body unread.
+    /// The returned response's body is empty.
+    ///
+    /// # Errors
+    ///
+    /// When the connection ends early, or the head is too long or has no
+    /// status code.
+    pub fn read_head(&mut self) -> Result<RawResponse, HarnessError> {
         let head_end = loop {
             if let Some(end) = self.pending.windows(4).position(|w| w == b"\r\n\r\n") {
                 break end;
@@ -141,6 +164,7 @@ impl RawConnection {
             return Err(protocol("the response head is over 16 KiB"));
         }
         let head = String::from_utf8_lossy(&self.pending[..head_end]).into_owned();
+        self.pending.drain(..head_end + 4);
         let mut lines = head.split("\r\n");
         let status_line = lines.next().unwrap_or_default().to_owned();
         let status = status_line
@@ -148,34 +172,78 @@ impl RawConnection {
             .nth(1)
             .and_then(|code| code.parse().ok())
             .ok_or_else(|| protocol(&format!("bad status line {status_line:?}")))?;
-        let headers: Vec<(String, String)> = lines
+        let headers = lines
             .filter_map(|line| line.split_once(':'))
             .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
             .collect();
-        if headers.iter().any(|(name, _)| name == "transfer-encoding") {
-            return Err(protocol("the response uses Transfer-Encoding"));
+        Ok(RawResponse {
+            status_line,
+            status,
+            headers,
+            body: Vec::new(),
+        })
+    }
+
+    /// Reads one chunk of a `Transfer-Encoding: chunked` body, after
+    /// [`RawConnection::read_head`]; `None` for the last (empty) chunk.
+    ///
+    /// # Errors
+    ///
+    /// When the connection ends early or the chunk is badly framed.
+    pub fn read_chunk(&mut self) -> Result<Option<Vec<u8>>, HarnessError> {
+        let size_line = self.take_line()?;
+        let size = size_line.split(';').next().unwrap_or_default().trim();
+        let size = usize::from_str_radix(size, 16)
+            .map_err(|_| protocol(&format!("bad chunk size line {size_line:?}")))?;
+        if size == 0 {
+            // The trailer, then its blank line.
+            while !self.take_line()?.is_empty() {}
+            return Ok(None);
         }
-        let length: usize = headers
-            .iter()
-            .find(|(name, _)| name == "content-length")
-            .and_then(|(_, value)| value.parse().ok())
-            .ok_or_else(|| protocol(&format!("no Content-Length in {head:?}")))?;
-        if length > BODY_LIMIT {
-            return Err(protocol("the response body is over 64 KiB"));
+        let chunk = self.take(size)?;
+        if !self.take_line()?.is_empty() {
+            return Err(protocol("a chunk did not end with CRLF"));
         }
-        self.pending.drain(..head_end + 4);
+        Ok(Some(chunk))
+    }
+
+    /// Sets how long a read may wait (10 seconds unless changed).
+    ///
+    /// # Errors
+    ///
+    /// When the socket refuses it.
+    pub fn set_read_timeout(&mut self, timeout: Duration) -> Result<(), HarnessError> {
+        self.stream
+            .set_read_timeout(Some(timeout))
+            .map_err(|source| HarnessError::Io {
+                action: "set the read timeout of",
+                path: "the connection".into(),
+                source,
+            })
+    }
+
+    /// Takes `length` bytes, reading more as needed.
+    pub(crate) fn take(&mut self, length: usize) -> Result<Vec<u8>, HarnessError> {
         while self.pending.len() < length {
             if !self.fill()? {
                 return Err(protocol("the connection ended inside the body"));
             }
         }
-        let body: Vec<u8> = self.pending.drain(..length).collect();
-        Ok(RawResponse {
-            status_line,
-            status,
-            headers,
-            body,
-        })
+        Ok(self.pending.drain(..length).collect())
+    }
+
+    /// Takes one CRLF-ended line, without its CRLF.
+    fn take_line(&mut self) -> Result<String, HarnessError> {
+        loop {
+            if let Some(end) = self.pending.windows(2).position(|w| w == b"\r\n") {
+                let line = String::from_utf8_lossy(&self.pending[..end]).into_owned();
+                self.pending.drain(..end + 2);
+                return Ok(line);
+            }
+            if !self.fill()? {
+                return Err(protocol("the connection ended inside a chunked body"));
+            }
+        }
     }
 
     /// Whether the Gateway closed the connection with nothing more to read.
@@ -226,4 +294,23 @@ pub fn request(
     text.push_str("\r\n");
     connection.send(&text)?;
     connection.read_response()
+}
+
+/// Sends `POST /shutdown` byte for byte as Workshop's discovery code does
+/// (C-2.2, C-3.7): `HTTP/1.0`, `Host: 127.0.0.1:<port>`, and
+/// `Authorization: Bearer <key>` when `key` is given, with no body; and
+/// reads the answer.
+///
+/// # Errors
+///
+/// As [`exchange`].
+pub fn post_shutdown(port: u16, key: Option<&str>) -> Result<RawResponse, HarnessError> {
+    let mut text = format!("POST /shutdown HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n");
+    if let Some(key) = key {
+        text.push_str("Authorization: Bearer ");
+        text.push_str(key);
+        text.push_str("\r\n");
+    }
+    text.push_str("\r\n");
+    exchange(port, &text)
 }

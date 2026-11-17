@@ -128,7 +128,13 @@ mod tests {
         );
         assert!(after.contains("gateway.instance.lock"), "{after}");
         assert!(!rotated(&home, 1).exists());
+        assert!(second.status.success(), "{}", second.stdout);
         assert!(!second.stdout.contains("serving on"), "{}", second.stdout);
+        assert!(
+            second.stdout.contains("this launch does not serve"),
+            "{}",
+            second.stdout
+        );
         // The first Gateway still serves and still owns the discovery file.
         let answer = request(found.port, "GET", "/health", &[]).unwrap();
         assert_eq!(answer.status, 200);

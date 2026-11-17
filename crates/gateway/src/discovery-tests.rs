@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
-use super::{InstanceLock, Published, publish, take_instance_lock, withdraw};
+use super::{InstanceLock, Published, live_elsewhere, publish, take_instance_lock, withdraw};
 use crate::startup::places::{HOME_VARIABLE, Places};
 
 /// A folder for one test inside the temporary folder, removed at the end.
@@ -134,4 +134,51 @@ fn leftover_new_files_from_an_earlier_process_with_the_same_id_do_not_block() {
     publish(&places, &published(4242)).unwrap();
     let text = fs::read_to_string(&places.discovery_file).unwrap();
     assert!(text.contains("\"pid\":4242"), "{text}");
+}
+
+/// A server on a free port answering one request with 200.
+fn healthy_server() -> (u16, std::thread::JoinHandle<()>) {
+    use std::io::{Read as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let _ = stream.read(&mut request).unwrap();
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"status\":\"ok\"}")
+            .unwrap();
+    });
+    (port, server)
+}
+
+#[test]
+fn another_live_gateway_is_found_by_its_file_and_health() {
+    let scratch = Scratch::new("live");
+    let places = scratch.places();
+    assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
+    let (port, server) = healthy_server();
+    let mut file = published(8);
+    file.port = port;
+    publish(&places, &file).unwrap();
+    assert_eq!(live_elsewhere(&places.discovery_file, 7), Some(port));
+    server.join().unwrap();
+}
+
+#[test]
+fn our_own_file_or_a_silent_port_is_not_another_live_gateway() {
+    let scratch = Scratch::new("not-live");
+    let places = scratch.places();
+    // Our own pid: not looked at further.
+    publish(&places, &published(7)).unwrap();
+    assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
+    // Another pid, but nothing listens on its port.
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut file = published(8);
+    file.port = free.local_addr().unwrap().port();
+    drop(free);
+    publish(&places, &file).unwrap();
+    assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
+    fs::write(&places.discovery_file, "{\"pid\":8}").unwrap();
+    assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
 }

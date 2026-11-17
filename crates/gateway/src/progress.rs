@@ -1,0 +1,134 @@
+//! The progress summary (C-7.4): whether the Gateway is busy, and a line of
+//! text saying with what. `GET /admin/status` shows it as `progress` (C-7.2)
+//! and `GET /admin/progress` streams it.
+//!
+//! The stream sends the summary at once, then one event each time it
+//! changes, and a `: heartbeat` comment after each quiet spell of
+//! [`HEARTBEAT`]. It never ends by itself: only when the Gateway stops. A
+//! reader slower than the changes gets the newest summary, so its last event
+//! always matches the Gateway's state.
+
+use std::convert::Infallible;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::Stream;
+use serde::Serialize;
+use tokio::sync::watch;
+
+use crate::startup::stop::Stop;
+
+/// The quiet spell after which the stream sends a heartbeat comment (C-7.4).
+pub(crate) const HEARTBEAT: Duration = Duration::from_secs(15);
+
+/// The comment block that keeps a quiet stream open (C-7.4).
+const HEARTBEAT_BLOCK: &str = ": heartbeat\n\n";
+
+/// The summary: exactly the contract's two fields (C-7.4).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct Summary {
+    /// Whether something is running.
+    pub(crate) busy: bool,
+    /// What, in words for people; never a key or a path.
+    pub(crate) text: String,
+}
+
+impl Summary {
+    /// The summary as one event block: `data: <json>` and a blank line.
+    fn event(&self) -> String {
+        let json = serde_json::to_string(self).unwrap_or_default();
+        format!("data: {json}\n\n")
+    }
+}
+
+/// The Gateway's one progress summary; clones share it.
+#[derive(Debug, Clone)]
+pub(crate) struct Progress(Arc<watch::Sender<Summary>>);
+
+impl Default for Progress {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Progress {
+    /// Idle: not busy, no text.
+    pub(crate) fn new() -> Self {
+        Self(Arc::new(watch::Sender::new(Summary::default())))
+    }
+
+    /// The summary now.
+    pub(crate) fn snapshot(&self) -> Summary {
+        self.0.borrow().clone()
+    }
+
+    /// Replaces the summary; readers hear of it only when it differs.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "downloads and loads report progress from sprint 2 on"
+        )
+    )]
+    pub(crate) fn set(&self, summary: Summary) {
+        self.0.send_if_modified(|current| {
+            if *current == summary {
+                false
+            } else {
+                *current = summary;
+                true
+            }
+        });
+    }
+
+    /// The event stream of `GET /admin/progress`: the summary now, then
+    /// each change, with a heartbeat after every quiet `heartbeat`, until
+    /// `stop` is asked for.
+    pub(crate) fn events(
+        &self,
+        stop: &Stop,
+        heartbeat: Duration,
+    ) -> impl Stream<Item = Result<String, Infallible>> + Send + 'static {
+        let state = Events {
+            summary: self.0.subscribe(),
+            stopping: stop.watch(),
+            heartbeat,
+            first: true,
+        };
+        futures_util::stream::unfold(state, |mut state| async move {
+            let block = state.next().await?;
+            Some((Ok(block), state))
+        })
+    }
+}
+
+/// Where one reader's stream is.
+struct Events {
+    summary: watch::Receiver<Summary>,
+    stopping: watch::Receiver<bool>,
+    heartbeat: Duration,
+    first: bool,
+}
+
+impl Events {
+    /// The next block to send, or `None` when the stream ends.
+    async fn next(&mut self) -> Option<String> {
+        if self.first {
+            self.first = false;
+            return Some(self.summary.borrow_and_update().event());
+        }
+        tokio::select! {
+            biased;
+            _ = self.stopping.wait_for(|stopping| *stopping) => None,
+            changed = self.summary.changed() => match changed {
+                Ok(()) => Some(self.summary.borrow_and_update().event()),
+                Err(_) => None,
+            },
+            () = tokio::time::sleep(self.heartbeat) => Some(HEARTBEAT_BLOCK.to_owned()),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "progress-tests.rs"]
+mod tests;

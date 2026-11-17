@@ -33,6 +33,18 @@ pub struct GatewayCommand<'home> {
     args: Vec<OsString>,
     overrides: Vec<(OsString, OsString)>,
     check_places: bool,
+    style: Style,
+}
+
+/// How a Gateway is started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Style {
+    /// Output collected, in the test runner's job.
+    Collected,
+    /// As Workshop does, but staying in the test runner's job.
+    Detached,
+    /// With Workshop's exact flags, breaking away from the job.
+    WorkshopExact,
 }
 
 impl<'home> GatewayCommand<'home> {
@@ -45,6 +57,7 @@ impl<'home> GatewayCommand<'home> {
             args: Vec::new(),
             overrides: Vec::new(),
             check_places: true,
+            style: Style::Collected,
         }
     }
 
@@ -70,6 +83,28 @@ impl<'home> GatewayCommand<'home> {
     #[must_use]
     pub fn skip_place_check_for_safeguard_test(mut self) -> Self {
         self.check_places = false;
+        self
+    }
+
+    /// Starts the Gateway as Workshop does (C-3.2): no output streams (its
+    /// standard input, output and error sent to the null device) and, on
+    /// Windows, detached in a new process group. Unlike Workshop it stays
+    /// in the test runner's job object, so a test runner that kills a
+    /// timed-out test also ends the Gateway. Its output then reaches only
+    /// `gateway.log`; [`Finished`] has none.
+    #[must_use]
+    pub fn like_workshop(mut self) -> Self {
+        self.style = Style::Detached;
+        self
+    }
+
+    /// As [`GatewayCommand::like_workshop`], with Workshop's exact Windows
+    /// flags: it also asks to break away from the test runner's job object,
+    /// and tries again without when that is refused. Only for the test that
+    /// checks such a launch works; it must stop the Gateway by its handle.
+    #[must_use]
+    pub fn with_workshops_exact_flags(mut self) -> Self {
+        self.style = Style::WorkshopExact;
         self
     }
 
@@ -114,7 +149,7 @@ impl<'home> GatewayCommand<'home> {
     /// When a place is outside the test folder (nothing is started), the
     /// executable is unusable, it cannot be started, or it timed out.
     pub fn run(self, timeout: Duration) -> Result<Finished, HarnessError> {
-        run_program(self.command()?, timeout)
+        RunningGateway::start(self.command()?, self.style)?.wait(timeout)
     }
 
     /// Starts the Gateway and leaves it running.
@@ -124,7 +159,7 @@ impl<'home> GatewayCommand<'home> {
     /// When a place is outside the test folder (nothing is started), the
     /// executable is unusable, or it cannot be started.
     pub fn spawn(self) -> Result<RunningGateway, HarnessError> {
-        RunningGateway::start(self.command()?)
+        RunningGateway::start(self.command()?, self.style)
     }
 }
 
@@ -189,17 +224,21 @@ fn lock(bytes: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
 }
 
 impl RunningGateway {
-    fn start(mut command: Command) -> Result<Self, HarnessError> {
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|source| HarnessError::Io {
-                action: "start",
-                path: command.get_program().into(),
-                source,
-            })?;
+    /// Starts `command` in `style`.
+    fn start(mut command: Command, style: Style) -> Result<Self, HarnessError> {
+        command.stdin(Stdio::null());
+        let spawned = if style == Style::Collected {
+            command.stdout(Stdio::piped()).stderr(Stdio::piped());
+            command.spawn()
+        } else {
+            command.stdout(Stdio::null()).stderr(Stdio::null());
+            spawn_detached(&mut command, style == Style::WorkshopExact)
+        };
+        let mut child = spawned.map_err(|source| HarnessError::Io {
+            action: "start",
+            path: command.get_program().into(),
+            source,
+        })?;
         let stdout = Collector::start(child.stdout.take());
         let stderr = Collector::start(child.stderr.take());
         Ok(Self {
@@ -292,6 +331,53 @@ impl Drop for RunningGateway {
     }
 }
 
+/// Windows: a new process group (C-3.2).
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+/// Windows: no console (C-3.2).
+#[cfg(windows)]
+const DETACHED_PROCESS: u32 = 0x0000_0008;
+/// Windows: outside the starting process's job object, where allowed
+/// (C-3.2).
+#[cfg(windows)]
+const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+
+/// Spawns `command` detached as Workshop does (C-3.2): on Windows in a new
+/// process group with no console, elsewhere in its own process group. With
+/// `breakaway`, on Windows it first asks to break away from the job object
+/// too, and tries again without when that is refused (a job that forbids
+/// breakaway refuses with "access denied"), exactly as Workshop does.
+fn spawn_detached(command: &mut Command, breakaway: bool) -> std::io::Result<Child> {
+    #[cfg(not(windows))]
+    let _ = breakaway;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        let detached = CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS;
+        if !breakaway {
+            return command.creation_flags(detached).spawn();
+        }
+        match command
+            .creation_flags(detached | CREATE_BREAKAWAY_FROM_JOB)
+            .spawn()
+        {
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                command.creation_flags(detached).spawn()
+            }
+            result => result,
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0).spawn()
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        command.spawn()
+    }
+}
+
 /// Starts `command` and waits for it to exit, stopping it by its handle if
 /// it is still running after `timeout`. The harness uses it for the Gateway;
 /// its own tests use it for helper programs.
@@ -300,5 +386,5 @@ impl Drop for RunningGateway {
 ///
 /// When the program cannot be started, or did not finish in time.
 pub fn run_program(command: Command, timeout: Duration) -> Result<Finished, HarnessError> {
-    RunningGateway::start(command)?.wait(timeout)
+    RunningGateway::start(command, Style::Collected)?.wait(timeout)
 }

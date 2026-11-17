@@ -1,18 +1,27 @@
 # gateway
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
-MVP Gateway does; so far (sprint 1, milestone 1.1) it starts up in the
+MVP Gateway does; so far (sprint 1, milestone 1.2) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
 `settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
-`127.0.0.1:0`, publishes `gateway.json`, and answers `/health` and an empty
-`/v1/models` with the `Host` check, the key check, the error envelope and
-404/405 for anything else. Its modules are `startup` (places, safeguard,
-command line, start order), `settings`, `discovery` (`gateway.json`, the
-instance lock), `http` (routes, checks, errors) and `log`. In test builds (any
-build with debug assertions, never `cargo build --release`) it first runs the
-test safeguard (`startup::safeguard`, R-41): unless every place it would use
-is inside the computer's temporary folder, and it can work out the real home
-folder, it stops with a `test safeguard` message. Outside-only compatibility
-tests live in `gateway-conformance` and the fake outside services in
-`gateway-fakes`, not here.
+`127.0.0.1:0`, publishes `gateway.json`, and answers `/health`, an empty
+`/v1/models`, `/admin/profiles` (always `default`), `/admin/status`, the
+`/admin/progress` event stream (heartbeat every 15 s) and `POST /shutdown`,
+with the `Host` check, the key check, the error envelope and 404/405 for
+anything else. `POST /shutdown` and Ctrl+C run the same stop: `shutting
+down` in the log, event streams end, no new connections, up to 10 seconds
+for open ones, `gateway.json` removed if it is still this process's, exit 0.
+A launch that finds the instance lock held never serves beside the holder:
+it waits up to 30 s for the holder's live `gateway.json` and exits 0, or
+serves if the lock comes free first; on time-out it logs why and exits 1.
+Its modules are `startup` (places, safeguard, command line, start order, the
+waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
+instance lock, finding another live Gateway), `http` (routes, checks,
+errors), `progress` and `log`. In test builds (any build with debug
+assertions, never `cargo build --release`) it first runs the test safeguard
+(`startup::safeguard`, R-41): unless every place it would use is inside the
+computer's temporary folder, and it can work out the real home folder, it
+stops with a `test safeguard` message. Outside-only compatibility tests live
+in `gateway-conformance` and the fake outside services in `gateway-fakes`,
+not here.

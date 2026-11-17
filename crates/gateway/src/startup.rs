@@ -6,14 +6,20 @@
 //! the log, rotated only by the lock holder (C-12.5); the settings, written
 //! on first run; the listener; the discovery file (C-1.2). A failure before
 //! the discovery file is written goes to the log with its causes, and the
-//! process exits with a non-zero status. Ctrl+C stops the Gateway cleanly:
-//! no new connections, open ones get up to 10 seconds, and the discovery
-//! file is removed if it is still this process's (C-1.3).
+//! process exits with a non-zero status. A launch that finds the lock held
+//! waits for the holder instead of serving ([`second`], C-3.5).
+//!
+//! Ctrl+C and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
+//! `shutting down` is logged, event streams end, no new connections are
+//! accepted, open ones get up to 10 seconds, the discovery file is removed
+//! if it is still this process's (C-1.3), and the process exits with 0.
 
 pub(crate) mod cli;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
 pub(crate) mod safeguard;
+pub(crate) mod second;
+pub(crate) mod stop;
 
 use std::error::Error;
 use std::fs::{self, File};
@@ -29,8 +35,10 @@ use tokio::sync::oneshot;
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
 use crate::http;
 use crate::log::{Secrets, Sink};
+use crate::progress::Progress;
 use crate::settings::{self, SettingsError};
 use places::Places;
+use stop::Stop;
 
 /// How long open connections get to finish after the stop begins (S-1.24).
 const STOP_GRACE: Duration = Duration::from_secs(10);
@@ -143,7 +151,8 @@ pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets) -> ExitCode 
 }
 
 /// Reads the settings, binds, publishes the discovery file and serves until
-/// Ctrl+C.
+/// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
+/// sequence (S-1.24).
 async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     let pid = std::process::id();
     let (settings, created) =
@@ -168,19 +177,25 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         pid,
         SystemTime::now(),
     )?;
+    let stop = Stop::new();
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
         check_host: address.ip().is_loopback(),
+        progress: Progress::new(),
+        stop: stop.clone(),
     });
-    let (stop, stopped) = oneshot::channel::<()>();
+    let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
-        let _ = stopped.await;
+        let _ = closing.await;
     };
     let mut server = tokio::spawn(
-        axum::serve(listener, app)
-            .with_graceful_shutdown(signal)
-            .into_future(),
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(signal)
+        .into_future(),
     );
     discovery::publish(places, &published)?;
     tracing::info!(
@@ -189,19 +204,23 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     );
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
-        () = ctrl_c() => {
-            tracing::info!("shutting down");
-            let _ = stop.send(());
-            if tokio::time::timeout(STOP_GRACE, &mut server).await.is_err() {
-                tracing::warn!(
-                    "open connections did not finish within {} seconds; dropping them",
-                    STOP_GRACE.as_secs()
-                );
-                server.abort();
-            }
-            Ok(())
-        }
+        () = stop.requested() => Ok(()),
+        () = ctrl_c() => Ok(()),
     };
+    if outcome.is_ok() {
+        tracing::info!("shutting down");
+        // Ends the event streams, which never end by themselves (C-7.4).
+        stop.request();
+        // No new connections; open ones may finish.
+        let _ = close.send(());
+        if tokio::time::timeout(STOP_GRACE, &mut server).await.is_err() {
+            tracing::warn!(
+                "open connections did not finish within {} seconds; dropping them",
+                STOP_GRACE.as_secs()
+            );
+            server.abort();
+        }
+    }
     if let Err(error) = discovery::withdraw(places, pid) {
         tracing::warn!("{}", causes(&error));
     }

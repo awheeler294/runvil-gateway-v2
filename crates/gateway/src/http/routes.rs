@@ -5,6 +5,8 @@
 use axum::http::StatusCode;
 use axum::response::Response;
 
+use super::Gate;
+use super::admin;
 use super::error::json;
 
 /// Who may call a route.
@@ -14,6 +16,9 @@ pub(crate) enum Access {
     Open,
     /// Callers with the key (C-10.1).
     Key,
+    /// Callers on this computer with the key; a peer elsewhere gets a bare
+    /// 403 before the key is looked at (C-3.7).
+    ThisComputerKey,
 }
 
 /// One route.
@@ -26,7 +31,7 @@ pub(crate) struct Route {
     /// Who may call it.
     pub(crate) access: Access,
     /// Its answer.
-    pub(crate) answer: fn() -> Response,
+    pub(crate) answer: fn(&Gate) -> Response,
 }
 
 /// Every route the Gateway serves.
@@ -42,6 +47,30 @@ pub(crate) const ROUTES: &[Route] = &[
         method: "GET",
         access: Access::Key,
         answer: models,
+    },
+    Route {
+        path: "/admin/profiles",
+        method: "GET",
+        access: Access::Key,
+        answer: admin::profiles,
+    },
+    Route {
+        path: "/admin/status",
+        method: "GET",
+        access: Access::Key,
+        answer: admin::status,
+    },
+    Route {
+        path: "/admin/progress",
+        method: "GET",
+        access: Access::Key,
+        answer: admin::progress,
+    },
+    Route {
+        path: "/shutdown",
+        method: "POST",
+        access: Access::ThisComputerKey,
+        answer: admin::shutdown,
     },
 ];
 
@@ -120,12 +149,12 @@ fn is_llama_server_path(path: &str) -> bool {
 }
 
 /// `GET /health`: `{"status":"ok"}` (C-2.1; the owner's sprint-1 answer).
-fn health() -> Response {
+fn health(_: &Gate) -> Response {
     json(StatusCode::OK, br#"{"status":"ok"}"#.to_vec())
 }
 
 /// `GET /v1/models`: no model is ready yet, so the list is empty (C-5.1).
-fn models() -> Response {
+fn models(_: &Gate) -> Response {
     json(StatusCode::OK, br#"{"object":"list","data":[]}"#.to_vec())
 }
 
@@ -143,6 +172,16 @@ mod tests {
             panic!("no /v1/models");
         };
         assert_eq!(route.access, Access::Key);
+        for path in ["/admin/profiles", "/admin/status", "/admin/progress"] {
+            let Found::Route(route) = find("GET", path) else {
+                panic!("no {path}");
+            };
+            assert_eq!(route.access, Access::Key, "{path}");
+        }
+        let Found::Route(route) = find("POST", "/shutdown") else {
+            panic!("no /shutdown");
+        };
+        assert_eq!(route.access, Access::ThisComputerKey);
     }
 
     #[test]
@@ -154,6 +193,10 @@ mod tests {
             panic!("POST /v1/models was not refused as a method");
         };
         assert_eq!(methods, ["GET"]);
+        let Found::MethodNotAllowed(methods) = find("GET", "/shutdown") else {
+            panic!("GET /shutdown was not refused as a method");
+        };
+        assert_eq!(methods, ["POST"]);
     }
 
     #[test]

@@ -6,13 +6,15 @@
 //! variables of R-42 cleared, after checking that every folder the Gateway
 //! would use is inside the test folder, and [`RunningGateway`] stops only the
 //! process it started, by its handle (R-43). [`gateway_exe`] finds an
-//! up-to-date executable. [`http`] speaks raw HTTP over a socket as
-//! Workshop's discovery code does, and [`discovery`] reads `gateway.json`
-//! and waits for it to go live. This crate never depends on the `gateway`
-//! crate.
+//! up-to-date executable, and [`GatewayCommand::like_workshop`] starts it as
+//! Workshop does (C-3.2). [`http`] speaks raw HTTP over a socket as
+//! Workshop's discovery code does, [`events`] reads an event stream block
+//! by block, and [`discovery`] reads `gateway.json` and waits for it to go
+//! live. This crate never depends on the `gateway` crate.
 
 pub mod discovery;
 mod env;
+pub mod events;
 mod exe;
 mod home;
 pub mod http;
