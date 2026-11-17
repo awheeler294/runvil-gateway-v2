@@ -1,0 +1,180 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use super::{SettingsError, first_run_text, load_or_create, new_key, parse};
+
+/// A folder for one test inside the temporary folder, removed at the end.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(test: &str) -> Self {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!(
+            "rgw-unit-settings-{test}-{}-{count}",
+            std::process::id()
+        ));
+        fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let removed = fs::remove_dir_all(&self.0);
+        if !std::thread::panicking() {
+            removed.unwrap();
+            assert!(!self.0.exists());
+        }
+    }
+}
+
+fn problems(text: &str) -> String {
+    parse(Path::new("s.toml"), text).unwrap_err().to_string()
+}
+
+#[test]
+fn s2_15_new_keys_are_64_lower_case_hex_digits_and_differ() {
+    let first = new_key().unwrap();
+    let second = new_key().unwrap();
+    for key in [&first, &second] {
+        assert_eq!(key.len(), 64, "{key}");
+        assert!(
+            key.chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+            "{key}"
+        );
+    }
+    assert_ne!(first, second);
+}
+
+#[test]
+fn the_first_run_file_reads_back() {
+    let key = "ab".repeat(32);
+    let text = first_run_text(&key);
+    assert!(text.starts_with("config-version = 0\n"), "{text}");
+    let settings = parse(Path::new("s.toml"), &text).unwrap();
+    assert_eq!(settings.bind.to_string(), "127.0.0.1:0");
+    assert_eq!(settings.api_key.as_str(), key);
+    assert!(text.contains("[[profile]]\nname = \"default\"\n"), "{text}");
+}
+
+#[test]
+fn first_run_writes_the_file_and_later_runs_keep_it() {
+    let scratch = Scratch::new("first-run");
+    let path = scratch.0.join("gateway-v2").join("settings.toml");
+    let (settings, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    assert!(created);
+    let written = fs::read_to_string(&path).unwrap();
+    assert!(written.contains(settings.api_key.as_str()));
+    let (again, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    assert!(!created);
+    assert_eq!(again, settings);
+    assert_eq!(fs::read_to_string(&path).unwrap(), written);
+}
+
+#[test]
+fn an_existing_file_is_used_and_never_replaced() {
+    let scratch = Scratch::new("existing");
+    let path = scratch.0.join("settings.toml");
+    let text = "[server]\napi_key = \"mine\"\nbind = \"127.0.0.1:0\"\n";
+    fs::write(&path, text).unwrap();
+    let (settings, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    assert!(!created);
+    assert_eq!(settings.api_key.as_str(), "mine");
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+}
+
+#[test]
+fn bind_defaults_to_any_loopback_port() {
+    let settings = parse(Path::new("s.toml"), "[server]\napi_key = \"k\"\n").unwrap();
+    assert_eq!(settings.bind.to_string(), "127.0.0.1:0");
+}
+
+#[test]
+fn every_problem_is_reported_with_the_file() {
+    let text = problems("[server]\nbind = \"nowhere\"\napi_key = \"\"\n");
+    assert!(
+        text.starts_with("in config file s.toml: 2 problem(s): "),
+        "{text}"
+    );
+    assert!(text.contains("server.bind"), "{text}");
+    assert!(text.contains("server.api_key must not be empty"), "{text}");
+    assert!(problems("[server]\n").contains("server.api_key is missing"));
+    assert!(problems("[server]\napi_key = \"a\\nb\"\n").contains("line break"));
+}
+
+#[test]
+fn toml_errors_name_the_line() {
+    let error = parse(
+        Path::new("s.toml"),
+        "config-version = 0\n[server]\nbind = 5\n",
+    )
+    .unwrap_err();
+    assert!(matches!(error, SettingsError::Parse { .. }));
+    let text = error.to_string();
+    assert!(
+        text.starts_with("in config file s.toml: line 3: "),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_key_never_shows_in_debug_output() {
+    let settings = parse(Path::new("s.toml"), "[server]\napi_key = \"hidden-key\"\n").unwrap();
+    assert!(!format!("{settings:?}").contains("hidden-key"));
+}
+
+#[test]
+fn s3_15_settings_errors_never_quote_the_key() {
+    for (text, key) in [
+        (
+            "[server]\napi_key = 918273645546372819\n",
+            "918273645546372819",
+        ),
+        ("[server]\napi_key = 9182736455.4637\n", "9182736455.4637"),
+        (
+            "[server]\n  api_key=[\"secret-in-a-list\"]\n",
+            "secret-in-a-list",
+        ),
+        ("[server]\napi_key = true\nbind = 7\n", "true"),
+        (
+            "[server]\n\"api_key\" = 918273645546372819\n",
+            "918273645546372819",
+        ),
+    ] {
+        let error = parse(Path::new("s.toml"), text).unwrap_err().to_string();
+        assert!(!error.contains(key), "{key} is in {error:?}");
+        assert!(error.starts_with("in config file s.toml: line "), "{error}");
+    }
+}
+
+#[test]
+fn a_leftover_half_written_first_run_file_does_not_break_the_first_run() {
+    let scratch = Scratch::new("leftover-temp");
+    let folder = scratch.0.join("gateway-v2");
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("settings.toml");
+    let temp = folder.join("settings.toml.4242.rv-tmp");
+    fs::write(&temp, "config-version = 0\n[server]\napi_k").unwrap();
+    let (settings, created) = load_or_create(&path, &temp).unwrap();
+    assert!(created);
+    assert_eq!(settings.api_key.as_str().len(), 64);
+    assert!(!temp.exists(), "the new file was left behind");
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+}
+
+#[test]
+fn the_first_run_file_never_replaces_one_that_appears_meanwhile() {
+    let scratch = Scratch::new("appears");
+    let path = scratch.0.join("settings.toml");
+    let temp = scratch.0.join("settings.toml.1.rv-tmp");
+    fs::write(&path, "[server]\napi_key = \"theirs\"\n").unwrap();
+    assert!(!super::create_first_run(&path, &temp).unwrap());
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[server]\napi_key = \"theirs\"\n"
+    );
+    assert!(!temp.exists());
+}

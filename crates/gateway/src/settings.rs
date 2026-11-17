@@ -1,0 +1,272 @@
+//! The settings file, `<home>/.runvil/gateway-v2/settings.toml` in the MVP
+//! (PLAN.md, the owner's decision 1), with the key names of the spec's
+//! configuration file (SPEC section 2).
+//!
+//! On first run the file is written with a fresh random key (S-2.15: kept in
+//! plain text until stage 2 adds encrypted keys), the listen address
+//! `127.0.0.1:0` and the profile `default` (C-12.1). An existing file is
+//! never overwritten. The MVP reads only `[server] bind` and `api_key`.
+
+use std::fmt;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write as _};
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+
+use rand::TryRng as _;
+use serde::Deserialize;
+
+/// The listen address when the file names none (S-2.21).
+pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
+
+/// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct ApiKey(String);
+
+impl ApiKey {
+    /// The key's text.
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for ApiKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ApiKey(<redacted>)")
+    }
+}
+
+/// The settings the MVP uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Settings {
+    /// `[server] bind`: where to listen.
+    pub(crate) bind: SocketAddr,
+    /// `[server] api_key`: the bearer key.
+    pub(crate) api_key: ApiKey,
+}
+
+/// Why the settings could not be had.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum SettingsError {
+    /// The settings folder could not be made.
+    #[error("cannot make the settings folder {}", path.display())]
+    Folder {
+        /// The folder.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// The file could not be read.
+    #[error("cannot read config file {}", path.display())]
+    Read {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// The first-run file could not be written.
+    #[error("cannot write the first-run config file {}", path.display())]
+    Write {
+        /// The file.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// No random key could be made.
+    #[error("cannot make a random key: {0}")]
+    Random(String),
+    /// The file is not TOML of the right shape.
+    #[error("in config file {}: {message}", path.display())]
+    Parse {
+        /// The file.
+        path: PathBuf,
+        /// What the TOML reader said.
+        message: String,
+    },
+    /// The file breaks the checks (S-2.4's message form).
+    #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.join("; "))]
+    Invalid {
+        /// The file.
+        path: PathBuf,
+        /// Every problem found.
+        problems: Vec<String>,
+    },
+}
+
+/// The settings file as written.
+#[derive(Debug, Default, Deserialize)]
+struct Document {
+    #[serde(default)]
+    server: Server,
+}
+
+/// `[server]` as written.
+#[derive(Debug, Default, Deserialize)]
+struct Server {
+    bind: Option<String>,
+    api_key: Option<String>,
+}
+
+/// Reads the settings file at `path`, writing the first-run file there
+/// first when there is none (making its folder), by way of the new file
+/// `temp` in the same folder. Also says whether it was written now.
+pub(crate) fn load_or_create(path: &Path, temp: &Path) -> Result<(Settings, bool), SettingsError> {
+    let created = if path.exists() {
+        false
+    } else {
+        create_first_run(path, temp)?
+    };
+    let text = fs::read_to_string(path).map_err(|source| SettingsError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    Ok((parse(path, &text)?, created))
+}
+
+/// Writes the first-run file at `path` so it is never seen half written
+/// and never replaces one that exists: the text goes to `temp` (any
+/// leftover there is replaced), is synced, then is linked in as `path`,
+/// which fails if `path` exists. `temp` is removed either way. Says whether
+/// it was written (`false`: another file appeared first).
+fn create_first_run(path: &Path, temp: &Path) -> Result<bool, SettingsError> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder).map_err(|source| SettingsError::Folder {
+            path: folder.to_path_buf(),
+            source,
+        })?;
+    }
+    let text = first_run_text(&new_key()?);
+    let written = write_synced(temp, text.as_bytes()).and_then(|()| fs::hard_link(temp, path));
+    let _ = fs::remove_file(temp);
+    match written {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(source) => Err(SettingsError::Write {
+            path: path.to_path_buf(),
+            source,
+        }),
+    }
+}
+
+/// Writes `bytes` to `path`, replacing any file there, and syncs.
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+/// A fresh key: 64 lower-case hexadecimal characters from 32 random bytes
+/// of the operating system's random source (S-2.15).
+pub(crate) fn new_key() -> Result<String, SettingsError> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = [0u8; 32];
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut bytes)
+        .map_err(|error| SettingsError::Random(error.to_string()))?;
+    Ok(bytes
+        .iter()
+        .flat_map(|byte| [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]])
+        .map(char::from)
+        .collect())
+}
+
+/// The first-run file's text for `key`: only the contract's settings, in
+/// the spec's section order (S-2.1).
+pub(crate) fn first_run_text(key: &str) -> String {
+    format!(
+        "config-version = 0\n\
+         \n\
+         [server]\n\
+         bind = \"{DEFAULT_BIND}\"\n\
+         api_key = \"{key}\"\n\
+         \n\
+         [[profile]]\n\
+         name = \"default\"\n\
+         models = []\n"
+    )
+}
+
+/// `message` with every value written for an `api_key` in `text` replaced
+/// by `<redacted>`, so a TOML error that quotes a wrongly written key never
+/// shows it (S-3.15). Each piece of such a value (between quotes, brackets,
+/// commas and spaces) is hidden, longest first.
+fn hide_written_keys(message: &str, text: &str) -> String {
+    let mut pieces: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        let last = name.rsplit('.').next().unwrap_or(name);
+        if last.trim().trim_matches(['"', '\'']) != "api_key" {
+            continue;
+        }
+        pieces.push(value.trim());
+        pieces.extend(
+            value
+                .split(|c: char| c.is_whitespace() || "\"'[],{}".contains(c))
+                .filter(|piece| !piece.is_empty()),
+        );
+    }
+    pieces.sort_by_key(|piece| std::cmp::Reverse(piece.len()));
+    let mut message = message.to_owned();
+    for piece in pieces.into_iter().filter(|piece| !piece.is_empty()) {
+        message = message.replace(piece, crate::log::mask::REDACTED);
+    }
+    message
+}
+
+/// Reads and checks the settings in `text`, read from `path`.
+pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> {
+    let document: Document = toml::from_str(text).map_err(|error| {
+        let message = hide_written_keys(error.message().trim(), text);
+        let message = match error.span() {
+            Some(span) => {
+                let line = text.get(..span.start).unwrap_or(text).matches('\n').count() + 1;
+                format!("line {line}: {message}")
+            }
+            None => message,
+        };
+        SettingsError::Parse {
+            path: path.to_path_buf(),
+            message,
+        }
+    })?;
+    let mut problems = Vec::new();
+    let bind_text = document.server.bind.as_deref().unwrap_or(DEFAULT_BIND);
+    let bind = bind_text.trim().parse::<SocketAddr>().ok();
+    if bind.is_none() {
+        problems.push(format!(
+            "server.bind: expected an address and port such as {DEFAULT_BIND}, found {bind_text:?}"
+        ));
+    }
+    let api_key = match document.server.api_key {
+        None => {
+            problems.push("server.api_key is missing".to_owned());
+            None
+        }
+        Some(key) if key.is_empty() => {
+            problems.push("server.api_key must not be empty".to_owned());
+            None
+        }
+        Some(key) if key.contains(['\r', '\n']) => {
+            problems.push("server.api_key must not hold a line break".to_owned());
+            None
+        }
+        Some(key) => Some(ApiKey(key)),
+    };
+    match (bind, api_key) {
+        (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings { bind, api_key }),
+        _ => Err(SettingsError::Invalid {
+            path: path.to_path_buf(),
+            problems,
+        }),
+    }
+}
+
+#[cfg(test)]
+#[path = "settings-tests.rs"]
+mod tests;

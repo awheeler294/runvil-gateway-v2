@@ -73,7 +73,12 @@ mod tests {
         // folder without the safeguard stopping it.
         gateway_exe().unwrap();
         let home = TestHome::new("safeguard_is_on_in_every_test_build").unwrap();
-        let finished = GatewayCommand::new(&home).run(TIMEOUT).unwrap();
+        // The safeguard runs before the command line is read, so a Gateway
+        // that only prints its version has passed it.
+        let finished = GatewayCommand::new(&home)
+            .arg("--version")
+            .run(TIMEOUT)
+            .unwrap();
         assert!(finished.status.success(), "{}", finished.stderr);
         assert!(
             !finished.stdout.contains("test safeguard"),

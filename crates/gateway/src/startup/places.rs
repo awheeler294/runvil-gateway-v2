@@ -5,6 +5,10 @@
 //! the two locks in `<home>/.runvil/run` (C-1.1 to C-3.4) and
 //! `<home>/.runvil/logs/gateway.log` (C-12.5) are at the contract's places.
 //! The Hugging Face cache is read only (S-2.17).
+//!
+//! Files made inside a listed folder (rotated logs, a discovery file before
+//! it is renamed into place) are worked out here too, so the safeguard's
+//! check of their folder covers them.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -15,6 +19,10 @@ pub(crate) const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else {
 
 /// One place the Gateway would use: what it is, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    not(debug_assertions),
+    expect(dead_code, reason = "only the test safeguard lists the places")
+)]
 pub(crate) struct Place {
     /// What the place is, in words, for messages.
     pub(crate) name: &'static str,
@@ -102,7 +110,30 @@ impl Places {
         })
     }
 
+    /// `gateway.log.<n>`, the log of the `n`-th previous run (S-21.1), in
+    /// the logs folder.
+    pub(crate) fn rotated_log(&self, n: usize) -> PathBuf {
+        self.logs_dir.join(format!("gateway.log.{n}"))
+    }
+
+    /// `gateway.json.<pid>-<counter>.rv-tmp`, a new discovery file before it
+    /// is renamed into place (C-1.3), in the run folder.
+    pub(crate) fn discovery_temp(&self, pid: u32, counter: u64) -> PathBuf {
+        self.run_dir
+            .join(format!("gateway.json.{pid}-{counter}.rv-tmp"))
+    }
+
+    /// `settings.toml.<pid>.rv-tmp`, a first-run settings file before it is
+    /// linked into place, in the Gateway v2 folder.
+    pub(crate) fn settings_temp(&self, pid: u32) -> PathBuf {
+        self.own_dir.join(format!("settings.toml.{pid}.rv-tmp"))
+    }
+
     /// Every place, named, in a fixed order.
+    #[cfg_attr(
+        not(debug_assertions),
+        expect(dead_code, reason = "only the test safeguard lists the places")
+    )]
     pub(crate) fn all(&self) -> Vec<Place> {
         let place = |name, path: &PathBuf| Place {
             name,

@@ -15,6 +15,7 @@ repository.workspace = true
 doctest = false
 
 [dependencies]
+serde_json.workspace = true
 thiserror.workspace = true
 
 [lints]

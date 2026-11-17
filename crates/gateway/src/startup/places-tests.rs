@@ -98,3 +98,22 @@ fn a_missing_home_is_an_error_naming_the_variable() {
     let error = places(&[]).unwrap_err();
     assert!(error.to_string().contains(HOME_VARIABLE));
 }
+
+#[test]
+fn rotated_logs_and_new_discovery_files_sit_in_listed_folders() {
+    let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
+    assert_eq!(found.rotated_log(3), found.logs_dir.join("gateway.log.3"));
+    assert_eq!(
+        found.discovery_temp(42, 7),
+        found.run_dir.join("gateway.json.42-7.rv-tmp")
+    );
+}
+
+#[test]
+fn a_new_settings_file_sits_in_the_gateway_v2_folder() {
+    let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
+    assert_eq!(
+        found.settings_temp(9),
+        found.own_dir.join("settings.toml.9.rv-tmp")
+    );
+}

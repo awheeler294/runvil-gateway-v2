@@ -37,6 +37,18 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 - **Hugging Face 5xx errors:** follow S-17.13 as written; marked open (the owner is taking it to the spec side).
 - **Commits:** commit and push to `cprevatte/gateway-v2` after each milestone, nowhere else. No pull requests, issues or comments anywhere.
 
+**The owner's answers for sprint 1 (2026-11-17):**
+- **Runtime folder.** The MVP creates no `<home>\.runvil\runtime` folder and no `run\gateway.children.json` (S-1.14, S-1.15 stay on `not-yet-built.txt`). If an MVP feature needs one before stage 2, it goes under `.runvil\gateway-v2` (`runtime\`, `run\gateway.children.json`, and model-server `llama-*.log` files in `gateway-v2\logs`).
+- **Start order.** `--version` answers before any file is touched; then the run folder and `gateway.instance.lock`; only the lock holder rotates `gateway.log`. A launch that loses the lock appends to the log without rotating (C-3.3 over S-1.1's step order).
+- **Pulled in:** S-4.17 (404 `route_not_found`, 405 `method_not_allowed`) and S-21.11, S-21.12, S-21.13, S-21.26 (log masking). The Gateway's own key is also masked by its exact value.
+- **`/health` body:** `{"status":"ok"}` only. S-4.15's other fields stay on `not-yet-built.txt`.
+
+**The conductor's choices for sprint 1** (internal details the spec leaves open):
+- A launch that loses the instance lock waits until the winner's `gateway.json` is live (its `pid` is not ours and `/health` answers 200), checking every 25 ms for up to 30 s, then exits 0; on time-out it logs why and exits non-zero. Workshop's launcher fails if the launched process exits before a live `gateway.json` exists. It never takes `gateway.json.lock`.
+- The profile is always `default`, with no state file (C-12.2 and C-7.3 are stage 2).
+- `POST /shutdown` answers 202 with an empty body.
+- `settings.toml` uses the spec's own key names for the configuration file (SPEC section 2), so the stage-2 move changes nothing.
+
 **Language.** Rust (owner's decision D-31). Nothing in the wire contract forces Rust, and the outside-only tests could check a later version in another language unchanged.
 
 ## Trying the Gateway with Workshop

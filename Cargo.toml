@@ -22,8 +22,26 @@ thiserror = "2.0.21"
 # MIT. HTTP server for the fake outside services (PLAN.md list); only
 # HTTP/1 and the tokio glue.
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
-# MIT. Async runtime (PLAN.md list); single-threaded runtime, sockets, timers.
-tokio = { version = "1.54.1", default-features = false, features = ["rt", "net", "time", "sync", "macros"] }
+# MIT. Async runtime (PLAN.md list); single-threaded runtime, sockets, timers,
+# and Ctrl+C for the Gateway's clean stop.
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "signal"] }
+# MIT OR Apache-2.0. Reads the Gateway's settings file (PLAN.md list); parsing
+# only, the first-run file is written as text.
+toml = { version = "1.2.1", default-features = false, features = ["std", "serde", "parse"] }
+# MIT OR Apache-2.0. The Gateway's command line (PLAN.md list); no colors,
+# suggestions or derive macros.
+clap = { version = "4.6.8", default-features = false, features = ["std", "help", "usage", "error-context"] }
+# MIT. The Gateway's log (PLAN.md list).
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+# MIT. Formats log lines and reads RUST_LOG (PLAN.md list); no colors.
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["std", "fmt"] }
+# MIT OR Apache-2.0. The Gateway's first-run key (PLAN.md list), read from
+# the operating system's random source.
+rand = { version = "0.10.4", default-features = false, features = ["std", "sys_rng"] }
+# BSD-3-Clause. Constant-time key comparison (PLAN.md list).
+subtle = { version = "2.6.1", default-features = false }
+# MIT OR Apache-2.0. The `started_at` timestamp of gateway.json (PLAN.md list).
+time = { version = "0.3.55", default-features = false, features = ["std", "formatting"] }
 # MIT OR Apache-2.0. Data formats (PLAN.md list).
 serde = { version = "1.0.229", features = ["derive"] }
 # MIT OR Apache-2.0. JSON (PLAN.md list).

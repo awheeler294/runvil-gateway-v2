@@ -6,11 +6,16 @@
 //! variables of R-42 cleared, after checking that every folder the Gateway
 //! would use is inside the test folder, and [`RunningGateway`] stops only the
 //! process it started, by its handle (R-43). [`gateway_exe`] finds an
-//! up-to-date executable. This crate never depends on the `gateway` crate.
+//! up-to-date executable. [`http`] speaks raw HTTP over a socket as
+//! Workshop's discovery code does, and [`discovery`] reads `gateway.json`
+//! and waits for it to go live. This crate never depends on the `gateway`
+//! crate.
 
+pub mod discovery;
 mod env;
 mod exe;
 mod home;
+pub mod http;
 mod launch;
 mod places;
 
@@ -62,4 +67,10 @@ pub enum HarnessError {
     /// The Gateway did not finish in time; it was stopped by its handle.
     #[error("runvil-gateway did not finish within {0:?}; it was stopped")]
     Timeout(Duration),
+    /// A response broke the HTTP framing Workshop relies on (C-2.2).
+    #[error("bad response: {0}")]
+    Protocol(String),
+    /// The Gateway's `gateway.json` did not go live.
+    #[error("{0}")]
+    NotLive(String),
 }

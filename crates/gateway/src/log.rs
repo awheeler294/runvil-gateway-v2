@@ -1,0 +1,237 @@
+//! The Gateway's own log (C-12.5, S-21.1): `<home>/.runvil/logs/gateway.log`
+//! and standard output, with keys hidden from every line (S-3.15).
+//!
+//! Only the holder of the instance lock rotates the log at start
+//! (`gateway.log` to `gateway.log.1`, and so on, five kept); a launch that
+//! lost the lock appends to the current file (the owner's sprint-1 answer).
+//! `RUST_LOG` sets how much is written; the default is `info`.
+
+pub(crate) mod mask;
+
+use std::fmt;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
+
+use tracing::Subscriber;
+use tracing::level_filters::LevelFilter;
+use tracing_subscriber::Layer as _;
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::fmt::MakeWriter;
+use tracing_subscriber::layer::SubscriberExt as _;
+
+use crate::startup::places::Places;
+
+/// How many previous runs' logs are kept (S-21.1).
+pub(crate) const KEPT_LOGS: usize = 5;
+
+/// Values hidden from every log line by their exact text, such as the
+/// Gateway's own key once the settings are read.
+#[derive(Clone, Default)]
+pub(crate) struct Secrets(Arc<RwLock<Vec<String>>>);
+
+impl fmt::Debug for Secrets {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secrets(<redacted>)")
+    }
+}
+
+impl Secrets {
+    /// Hides `value` from every line logged from now on.
+    pub(crate) fn hide(&self, value: &str) {
+        if value.is_empty() {
+            return;
+        }
+        let mut values = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if !values.iter().any(|known| known == value) {
+            values.push(value.to_owned());
+        }
+    }
+
+    fn values(&self) -> Vec<String> {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+/// Where log lines go: the log file, when it could be opened, and standard
+/// output.
+#[derive(Debug, Clone)]
+pub(crate) struct Sink {
+    file: Option<Arc<Mutex<File>>>,
+    secrets: Secrets,
+}
+
+impl Sink {
+    /// Opens the log. With `rotate`, the previous runs' files move up one
+    /// place first, so a new `gateway.log` is started; when the current file
+    /// cannot be moved aside, it is kept and added to. Without `rotate`,
+    /// lines are added to the end of the current file. Also returns the
+    /// problems met, to be logged once logging is on.
+    pub(crate) fn open(places: &Places, rotate: bool) -> (Self, Vec<String>) {
+        let mut problems = Vec::new();
+        if let Err(error) = fs::create_dir_all(&places.logs_dir) {
+            problems.push(format!(
+                "cannot make the logs folder {}: {error}",
+                places.logs_dir.display()
+            ));
+        }
+        if rotate {
+            problems.extend(rotate_logs(places));
+        }
+        // Always added to the end, never truncated: rotation has moved the
+        // previous run's file aside (when it could not, that file is kept
+        // and continued), and a launch that lost the lock may add lines to
+        // the same file while this one is writing.
+        let file = match OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&places.log_file)
+        {
+            Ok(file) => Some(Arc::new(Mutex::new(file))),
+            Err(error) => {
+                problems.push(format!(
+                    "cannot open the log file {}: {error}; logging to standard output only",
+                    places.log_file.display()
+                ));
+                None
+            }
+        };
+        let sink = Self {
+            file,
+            secrets: Secrets::default(),
+        };
+        (sink, problems)
+    }
+
+    /// The values this sink hides.
+    pub(crate) fn secrets(&self) -> Secrets {
+        self.secrets.clone()
+    }
+
+    /// The subscriber that formats events into this sink, at the level
+    /// `rust_log` names (the value of `RUST_LOG`; `info` when unset). Also
+    /// returns a warning when `rust_log` could not be read.
+    pub(crate) fn subscriber(
+        &self,
+        rust_log: Option<&str>,
+    ) -> (impl Subscriber + Send + Sync + 'static, Option<String>) {
+        let default = || Targets::new().with_default(LevelFilter::INFO);
+        let (filter, warning) = match rust_log.map(str::trim) {
+            None | Some("") => (default(), None),
+            Some(text) => match text.parse::<Targets>() {
+                Ok(filter) => (filter, None),
+                Err(error) => (
+                    default(),
+                    Some(format!(
+                        "RUST_LOG={text:?} is not understood ({error}); logging at info"
+                    )),
+                ),
+            },
+        };
+        let layer = tracing_subscriber::fmt::layer()
+            .with_writer(self.clone())
+            .with_ansi(false)
+            .with_target(false)
+            .with_filter(filter);
+        (tracing_subscriber::registry().with(layer), warning)
+    }
+
+    /// Writes one event's text: each line with keys hidden, to the file and
+    /// to standard output. Failures are ignored: standard output may be the
+    /// null device or missing, and a log line has nowhere else to go.
+    fn emit(&self, bytes: &[u8]) {
+        if bytes.is_empty() {
+            return;
+        }
+        let secrets = self.secrets.values();
+        let text = String::from_utf8_lossy(bytes);
+        let mut out = String::with_capacity(text.len());
+        for line in text.split_inclusive('\n') {
+            let (body, end) = line
+                .strip_suffix('\n')
+                .map_or((line, ""), |body| (body, "\n"));
+            let body = body.strip_suffix('\r').unwrap_or(body);
+            out.push_str(&mask::mask(body, &secrets));
+            out.push_str(end);
+        }
+        if let Some(file) = &self.file {
+            let mut file = file.lock().unwrap_or_else(PoisonError::into_inner);
+            let _ = file.write_all(out.as_bytes());
+            let _ = file.flush();
+        }
+        let mut stdout = io::stdout().lock();
+        let _ = stdout.write_all(out.as_bytes());
+        let _ = stdout.flush();
+    }
+}
+
+impl<'a> MakeWriter<'a> for Sink {
+    type Writer = EventWriter;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        EventWriter {
+            sink: self.clone(),
+            buffer: Vec::new(),
+        }
+    }
+}
+
+/// Gathers one event's text and writes it when dropped, so each event's
+/// lines are masked and written whole.
+#[derive(Debug)]
+pub(crate) struct EventWriter {
+    sink: Sink,
+    buffer: Vec<u8>,
+}
+
+impl Write for EventWriter {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.buffer.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        let bytes = std::mem::take(&mut self.buffer);
+        self.sink.emit(&bytes);
+        Ok(())
+    }
+}
+
+impl Drop for EventWriter {
+    fn drop(&mut self) {
+        let bytes = std::mem::take(&mut self.buffer);
+        self.sink.emit(&bytes);
+    }
+}
+
+/// Moves `gateway.log.<n>` to `gateway.log.<n+1>` (the oldest is deleted)
+/// and `gateway.log` to `gateway.log.1`. Returns the problems met.
+fn rotate_logs(places: &Places) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut note = |action: &str, path: &std::path::Path, error: io::Error| {
+        if error.kind() != io::ErrorKind::NotFound {
+            problems.push(format!("cannot {action} {}: {error}", path.display()));
+        }
+    };
+    let oldest = places.rotated_log(KEPT_LOGS);
+    if let Err(error) = fs::remove_file(&oldest) {
+        note("delete the oldest log", &oldest, error);
+    }
+    for n in (1..KEPT_LOGS).rev() {
+        let from = places.rotated_log(n);
+        if let Err(error) = fs::rename(&from, places.rotated_log(n + 1)) {
+            note("rotate the log", &from, error);
+        }
+    }
+    if let Err(error) = fs::rename(&places.log_file, places.rotated_log(1)) {
+        note("rotate the log", &places.log_file, error);
+    }
+    problems
+}
+
+#[cfg(test)]
+#[path = "log-tests.rs"]
+mod tests;

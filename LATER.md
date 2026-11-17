@@ -24,3 +24,16 @@ the code).
     builds (S-13.12); a ready-made rate-limit rule (tests write one with
     `Rule` today, S-13.9);
   - fake online providers and a fake search provider (R-46, stage 3).
+
+## Partly built in the MVP
+
+- **S-2.15, the Gateway's own key when the settings file has none.**
+  Generating a key and keeping it encrypted is stage 2 (with secrets). The
+  MVP writes the first-run key in plain text in `settings.toml` and refuses
+  to start with a file that has no `[server] api_key`
+  (`server.api_key is missing`).
+- **Keys written by hand** (the spec is silent; decide later):
+  - a very short key is hidden from the log by its exact value wherever it
+    appears, so ordinary words in log lines can come out garbled;
+  - a key with spaces around it never matches, because the key a caller
+    sends with `Bearer` is trimmed.

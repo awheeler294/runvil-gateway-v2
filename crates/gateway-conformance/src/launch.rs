@@ -247,6 +247,24 @@ impl RunningGateway {
         }
     }
 
+    /// Whether the process is still running.
+    pub fn is_running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    /// Stops the process by its handle (as killing it in Task Manager
+    /// does), waits by that handle until it has exited, and returns what it
+    /// wrote.
+    ///
+    /// # Errors
+    ///
+    /// When the process cannot be looked at, or has not exited within
+    /// 10 seconds after being stopped.
+    pub fn kill(mut self) -> Result<Finished, HarnessError> {
+        self.stop();
+        self.wait(STOP_DEADLINE)
+    }
+
     /// Stops the process by its handle and waits, for [`STOP_DEADLINE`] at
     /// most, for it to be gone.
     fn stop(&mut self) {

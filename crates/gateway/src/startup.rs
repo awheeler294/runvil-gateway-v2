@@ -1,6 +1,220 @@
-//! Start-up. Sprint 1 builds it; for now it works out the places the Gateway
-//! would use and, in test builds, runs the test safeguard on them.
+//! Start-up, serving and the clean stop.
+//!
+//! The order (S-1.1, with the owner's sprint-1 answer): the test safeguard
+//! in test builds; the command line, where `--version` and `--help` answer
+//! before any file is touched; the run folder and the instance lock (C-3.3);
+//! the log, rotated only by the lock holder (C-12.5); the settings, written
+//! on first run; the listener; the discovery file (C-1.2). A failure before
+//! the discovery file is written goes to the log with its causes, and the
+//! process exits with a non-zero status. Ctrl+C stops the Gateway cleanly:
+//! no new connections, open ones get up to 10 seconds, and the discovery
+//! file is removed if it is still this process's (C-1.3).
 
+pub(crate) mod cli;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
 pub(crate) mod safeguard;
+
+use std::error::Error;
+use std::fs::{self, File};
+use std::io;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, SystemTime};
+
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+
+use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
+use crate::http;
+use crate::log::{Secrets, Sink};
+use crate::settings::{self, SettingsError};
+use places::Places;
+
+/// How long open connections get to finish after the stop begins (S-1.24).
+const STOP_GRACE: Duration = Duration::from_secs(10);
+
+/// Why the Gateway could not start.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum StartError {
+    /// The run folder could not be made.
+    #[error("cannot make the run folder {}", path.display())]
+    RunFolder {
+        /// The folder.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// The instance lock could not be opened or asked for.
+    #[error("cannot take the instance lock {}", path.display())]
+    Lock {
+        /// The lock file.
+        path: PathBuf,
+        /// Why.
+        source: io::Error,
+    },
+    /// The async runtime could not start.
+    #[error("cannot start the async runtime")]
+    Runtime(#[source] io::Error),
+    /// The settings could not be had.
+    #[error(transparent)]
+    Settings(#[from] SettingsError),
+    /// The listen address could not be bound.
+    #[error("cannot listen on {address}")]
+    Bind {
+        /// The address from the settings.
+        address: SocketAddr,
+        /// Why.
+        source: io::Error,
+    },
+    /// The bound address could not be read.
+    #[error("cannot read the address the Gateway listens on")]
+    LocalAddress(#[source] io::Error),
+    /// The discovery file could not be written.
+    #[error(transparent)]
+    Discovery(#[from] DiscoveryError),
+    /// The server stopped without being asked to.
+    #[error("the server stopped by itself: {0}")]
+    ServerEnded(String),
+}
+
+/// `error` and each of its causes, joined by `: `.
+pub(crate) fn causes(error: &dyn Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
+}
+
+/// What taking the run folder and the instance lock found, with the log
+/// opened to suit.
+#[derive(Debug)]
+pub(crate) struct Claim {
+    /// The lock, held or held elsewhere, or why it could not be asked for.
+    pub(crate) lock: Result<InstanceLock, StartError>,
+    /// The log.
+    pub(crate) sink: Sink,
+    /// Problems met opening the log, to be logged once logging is on.
+    pub(crate) notes: Vec<String>,
+}
+
+/// Makes the run folder and takes the instance lock, then opens the log:
+/// rotated when this launch holds the lock, added to otherwise.
+pub(crate) fn claim(places: &Places) -> Claim {
+    let lock = fs::create_dir_all(&places.run_dir)
+        .map_err(|source| StartError::RunFolder {
+            path: places.run_dir.clone(),
+            source,
+        })
+        .and_then(|()| {
+            discovery::take_instance_lock(&places.instance_lock).map_err(|source| {
+                StartError::Lock {
+                    path: places.instance_lock.clone(),
+                    source,
+                }
+            })
+        });
+    let rotate = matches!(lock, Ok(InstanceLock::Held(_)));
+    let (sink, notes) = Sink::open(places, rotate);
+    Claim { lock, sink, notes }
+}
+
+/// Serves until stopped, holding `lock` until the end. Logging must be on.
+pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets) -> ExitCode {
+    let result = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(StartError::Runtime)
+        .and_then(|runtime| runtime.block_on(serving(places, secrets)));
+    let code = match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!("runvil-gateway failed: {}", causes(&error));
+            ExitCode::FAILURE
+        }
+    };
+    drop(lock);
+    code
+}
+
+/// Reads the settings, binds, publishes the discovery file and serves until
+/// Ctrl+C.
+async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
+    let pid = std::process::id();
+    let (settings, created) =
+        settings::load_or_create(&places.settings_file, &places.settings_temp(pid))?;
+    secrets.hide(settings.api_key.as_str());
+    if created {
+        tracing::info!(
+            "wrote the first-run settings file {}",
+            places.settings_file.display()
+        );
+    }
+    let listener = TcpListener::bind(settings.bind)
+        .await
+        .map_err(|source| StartError::Bind {
+            address: settings.bind,
+            source,
+        })?;
+    let address = listener.local_addr().map_err(StartError::LocalAddress)?;
+    let published = Published::new(
+        address.port(),
+        settings.api_key.as_str(),
+        pid,
+        SystemTime::now(),
+    )?;
+    let app = http::router(http::Gate {
+        port: address.port(),
+        key: settings.api_key.clone(),
+        check_host: address.ip().is_loopback(),
+    });
+    let (stop, stopped) = oneshot::channel::<()>();
+    let signal = async move {
+        let _ = stopped.await;
+    };
+    let mut server = tokio::spawn(
+        axum::serve(listener, app)
+            .with_graceful_shutdown(signal)
+            .into_future(),
+    );
+    discovery::publish(places, &published)?;
+    tracing::info!(
+        "runvil-gateway {} serving on http://{address}",
+        env!("CARGO_PKG_VERSION")
+    );
+    let outcome = tokio::select! {
+        ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
+        () = ctrl_c() => {
+            tracing::info!("shutting down");
+            let _ = stop.send(());
+            if tokio::time::timeout(STOP_GRACE, &mut server).await.is_err() {
+                tracing::warn!(
+                    "open connections did not finish within {} seconds; dropping them",
+                    STOP_GRACE.as_secs()
+                );
+                server.abort();
+            }
+            Ok(())
+        }
+    };
+    if let Err(error) = discovery::withdraw(places, pid) {
+        tracing::warn!("{}", causes(&error));
+    }
+    if outcome.is_ok() {
+        tracing::info!("stopped");
+    }
+    outcome
+}
+
+/// Waits for Ctrl+C; never ends when it cannot be listened for.
+async fn ctrl_c() {
+    if let Err(error) = tokio::signal::ctrl_c().await {
+        tracing::warn!("cannot listen for Ctrl+C: {error}");
+        std::future::pending::<()>().await;
+    }
+}
