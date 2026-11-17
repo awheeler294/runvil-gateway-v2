@@ -1,0 +1,97 @@
+# Rules for every session in gateway-v2
+
+This repo is a clean-room rewrite of the Runvil Gateway. The owner is not a
+developer: report briefly and in plain language. The current plan is
+[PLAN.md](PLAN.md).
+
+## What you may read
+- Allowed: C:\Users\cleanroom\Documents\gateway-spec, this repo, the owner's
+  design gist (https://gist.github.com/cprevatte/f57166942926204739650e1d0d6c20c8),
+  and public github.com/cppalliance repos whose names start with "runvil",
+  except runvil-design and runvil-gateway.
+- Start fresh: do not read or use the existing Gateway
+  (cppalliance/runvil-gateway): not its code, layout, settings files or
+  conventions. Design everything new. To learn how Workshop connects, use
+  COMPATIBILITY.md and Workshop's own code (cppalliance/runvil-workshop).
+  If those leave a gap, stop and ask the owner; do not look at the old
+  Gateway. A later sprint may compare against it, only when the owner says so.
+- Never read: gateway-poc, Unsloth Studio's code, repos, install or data
+  files, any assessment by Vinnie, the runvil-design repo, any `.unsloth` or
+  `.studio_links` folder.
+
+## What you must never do
+- Open issues, pull requests or comments on any repo.
+- Touch any installed Runvil, Gateway or Studio, or their folders, including
+  the real ~/.runvil, the Workshop install and the Windows registry. The
+  owner makes any change to the Workshop install by hand.
+- Delete anything from the Hugging Face cache or from other apps' folders.
+- Stop a process you did not start; stop processes by handle or pid, never
+  by name. Ask the owner before restarting anything the owner is running.
+- Search the whole computer or the whole home folder.
+- Commit or push anywhere but cprevatte/gateway-v2. Commit and push there
+  after each milestone.
+
+## The spec
+- Where documents disagree, DECISIONS.md wins; its priority order is
+  compatibility (COMPATIBILITY.md) first, then SPEC.md and ENHANCEMENTS.md.
+- The owner's standing rule, in the owner's words: "I want answers that match
+  Studio, but I don't want to make design decisions that could be layered on
+  later once the software is done, unless they are must-haves from Vinnie."
+  You cannot read Studio: follow the spec. Anything extra goes on the
+  "later" list, not into the code.
+- When something is unclear or two documents disagree, stop and ask the
+  owner in plain language. Neither side wins by default. Never edit the
+  spec; when code and spec disagree, ask the owner.
+- The code organization is the owner's to approve; changes to it go to the
+  owner before any code.
+- Stop and ask before going on if: the standing rule doesn't settle a
+  decision; something could change the owner's own install, files or
+  settings; a download is over 3 GB; or a helper is blocked or fails twice
+  at the same thing.
+
+## Working routine
+- One conductor session leads. Helpers run one at a time and never start
+  helpers of their own.
+- A milestone is done only with passing tests and a short note of what the
+  Gateway now does.
+- After each milestone, a fresh helper that did not write the code reviews
+  it and reports; it does not fix. Clear bugs are then fixed test-first.
+- Quick tests and real-model tests never run at the same time.
+- End with one plain-language summary for the owner.
+- When a session passes 50% of its context, finish the current step, commit
+  and push, and stop.
+
+## Building
+- Rust, edition 2024, toolchain pinned in rust-toolchain.toml.
+- Every library (direct and indirect) uses only these licenses: BSL-1.0, MIT,
+  MIT-0, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause,
+  BSD-3-Clause, ISC, Zlib, MPL-2.0, Unicode-3.0, CDLA-Permissive-2.0,
+  CC0-1.0, Unlicense, 0BSD. Never AGPL, GPL, LGPL, SSPL or non-commercial.
+  Name each new library with its license and reason.
+- llama.cpp only from github.com/ggml-org/llama.cpp official releases; every
+  download is checked against its published checksum.
+- There is no CI for the MVP. Before every push, all of these pass on this
+  laptop: cargo nextest run --locked --workspace --all-features; clippy with
+  warnings denied; cargo fmt --all --check; cargo doc with -D warnings;
+  cargo deny check; cargo test -p xtask.
+- No unwrap, expect, panic, todo or exit outside tests and main. Silence a
+  lint only with #[expect(..., reason = "...")]. No Rust file over 500 lines.
+
+## Tests
+- Every S-, C- and E- ID has a test whose name starts with the ID (for
+  example c3_4_launch_with_workshop_lock_held). IDs not built yet are in
+  not-yet-built.txt; that list only shrinks and is empty before the final
+  release.
+- Compatibility (C-) tests check the Gateway only from outside: they start
+  the built executable and use only its routes, files and command line. The
+  conformance crate never depends on the Gateway's own code. Exceptions,
+  tested inside the code plus by hand: the tray, Launch at Login, and the
+  installer's speech setting.
+- Tests use only temporary folders, made per test and removed afterwards.
+  A test that would touch real settings, model, run or log folders, the real
+  Hugging Face cache, another app's folder or the Workshop install must fail
+  outright.
+- Test downloads: at most 3 GB, only with at least 5 GB free, into a
+  temporary folder that is deleted and checked to be gone.
+- A test that fails once and then passes is not just rerun: record which
+  test, what it printed and what else was running in the known-problems list.
