@@ -82,7 +82,7 @@ fn code_checks(root: &Path) -> Vec<Outcome> {
 fn all_checks(root: &Path) -> Vec<Outcome> {
     let mut outcomes = code_checks(root);
     outcomes.push(Outcome {
-        name: "gateway-conformance does not depend on gateway",
+        name: "gateway-conformance and gateway-fakes do not depend on gateway",
         problems: outside_only::outside_only(root),
     });
     outcomes.push(Outcome {

@@ -1,0 +1,31 @@
+[package]
+name = "gateway-fakes"
+description = "Fake outside services for the Gateway's tests: llama-server, Hugging Face and GitHub releases."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# This crate stands in for the outside world, so it must never depend on the
+# `gateway` crate, directly or indirectly (`cargo test -p xtask` checks it).
+
+[lib]
+doctest = false
+
+[dependencies]
+axum.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+
+[lints]
+workspace = true

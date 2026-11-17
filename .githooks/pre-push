@@ -10,8 +10,25 @@ run() {
     "$@"
 }
 
+# Clippy with warnings denied, and no warning of any kind in its output:
+# CARGO_BUILD_WARNINGS=deny does not cover warnings about clippy.toml itself.
+clippy_clean() {
+    echo "pre-push: env CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features (and no warning lines)"
+    log=$(mktemp)
+    status=0
+    env CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features >"$log" 2>&1 || status=$?
+    cat "$log"
+    if grep -q '^warning' "$log"; then
+        rm -f "$log"
+        echo "pre-push: clippy printed a warning; fix it before pushing"
+        return 1
+    fi
+    rm -f "$log"
+    return "$status"
+}
+
 run cargo nextest run --locked --workspace --all-features
-run env CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --all-targets --all-features
+clippy_clean
 run cargo fmt --all --check
 run env RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 run cargo deny check

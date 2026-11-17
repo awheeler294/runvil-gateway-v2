@@ -1,0 +1,40 @@
+# gateway-fakes
+
+Fake outside services for the Gateway's tests (REQUIREMENTS R-46): three
+small programs the Gateway reaches only through settings a user could set,
+and the library tests use to set them up and read what they received. It
+never depends on the `gateway` crate (`cargo test -p xtask` checks this).
+
+- **`fake-llama-server`** stands in for llama.cpp's `llama-server`. The
+  Gateway starts it as it starts the real one: from `[local]
+  llama_server_path` or `RUNVIL_LLAMA_SERVER` (`llama::install` copies it in
+  as `llama-server.exe`), or unpacked from a build zip the fake GitHub serves
+  (`llama::llama_zip`, deflated like the real ones). A test steers it
+  through files, since it cannot reach the command line: a pointer file
+  beside the program names the test's state folder (without one it refuses
+  to start, so it never writes beside itself); `control.json` there
+  (`llama::Control`, read at each start) chooses how each start behaves
+  (crash at start, load slowly, stay loading until the file `release-load`
+  appears, never become ready) and how chats are answered (canned text and
+  reasoning, held until the file `release` appears, crash or error part-way,
+  end without `[DONE]`, slow chunks). It records each start (`runs.jsonl`:
+  arguments, unknown options, port, `LLAMA_API_KEY`) and each request
+  (`requests.jsonl`). Routes: `/health`, `/props`, `/v1/models`,
+  `/v1/chat/completions` (plain and streamed); `--help` and `--version`.
+- **`fake-hf`** stands in for Hugging Face at `[hf] base_url`: the file list
+  (`/api/models/<org>/<repo>/tree/main`, with sizes and SHA-256, paged on
+  request) and file downloads (`/<org>/<repo>/resolve/main/<path>`, with
+  ranges). Settings in `fake-hf.json` choose wrong checksums, dropped
+  connections, ignored ranges, slow transfer, gated repos, a 401 or 404 for
+  missing repos, redirects to a file host on a second port, and any status.
+- **`fake-github`** stands in for llama.cpp's official releases at
+  `RUNVIL_GITHUB_API_URL`: the release list, a release by tag and the release
+  files, each with its `digest`. Settings in `fake-github.json` list the
+  releases and choose missing files, missing or wrong digests, redirects to an
+  assets host on a second port, and any status (rate limits included).
+
+The two web fakes are started by tests with `--root <folder> --port 0`
+(`FakeServer`); each prints `listening on http://127.0.0.1:<port>` first and
+stops when its standard input closes, so it never outlives the test. Tests use
+`TestDir` for a temporary folder each (R-40) and stop only the processes they
+started, by handle (R-43).

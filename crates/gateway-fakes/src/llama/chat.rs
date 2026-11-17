@@ -1,0 +1,201 @@
+//! Canned chat replies, plain and streamed, with the behaviours a test can
+//! choose (hold, crash, error part-way, slow chunks).
+
+use std::convert::Infallible;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use axum::body::{Body, Bytes};
+use axum::response::Response;
+use serde_json::{Value, json};
+
+use super::CRASH_CODE;
+use super::control::{Hold, StreamError};
+use super::server::Shared;
+use crate::http::{Received, answer, json};
+
+/// What the reply is made of, for one request.
+#[derive(Debug)]
+struct Plan {
+    /// The data of each event, in order (JSON text, or `[DONE]`).
+    events: Vec<String>,
+    hold_after: Option<usize>,
+    crash_after: Option<usize>,
+    stream_error: Option<StreamError>,
+    delay: Duration,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// A new reply id.
+fn reply_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("chatcmpl-fake-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Answers `POST /v1/chat/completions`.
+pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Response {
+    let Ok(request) = serde_json::from_slice::<Value>(&received.body) else {
+        return json(
+            400,
+            &json!({"error": {"code": 400, "message": "the request body is not JSON", "type": "invalid_request_error"}}),
+        );
+    };
+    let reply = &shared.setup.start.reply;
+    let stream = request["stream"].as_bool() == Some(true);
+    if reply.hold == Some(Hold::BeforeHeaders) || (!stream && reply.hold.is_some()) {
+        shared.wait_for_release().await;
+    }
+    if !stream && reply.crash_after_chunks.is_some() {
+        shared.crash(CRASH_CODE).await;
+    }
+    if let Some(error) = &reply.error {
+        return json(error.status, &json!({"error": error.error}));
+    }
+    let thinking = request
+        .pointer("/chat_template_kwargs/enable_thinking")
+        .and_then(Value::as_bool)
+        != Some(false);
+    let reasoning = reply.reasoning.as_deref().filter(|_| thinking);
+    let model = shared.setup.args.model_name();
+    let prompt_tokens = u64::try_from(request["messages"].to_string().len() / 4).unwrap_or(0);
+    let completion_tokens = u64::try_from(reply.content.split_whitespace().count()).unwrap_or(0);
+    let usage = json!({
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": prompt_tokens + completion_tokens,
+    });
+    if !stream {
+        let mut message = json!({"role": "assistant", "content": reply.content});
+        if let Some(reasoning) = reasoning {
+            message["reasoning_content"] = json!(reasoning);
+        }
+        return json(
+            200,
+            &json!({
+                "id": reply_id(),
+                "object": "chat.completion",
+                "created": now(),
+                "model": model,
+                "system_fingerprint": "b1-fake",
+                "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+                "usage": usage,
+            }),
+        );
+    }
+    let include_usage = request
+        .pointer("/stream_options/include_usage")
+        .and_then(Value::as_bool)
+        == Some(true);
+    let mut events = stream_events(
+        &model,
+        reasoning,
+        &reply.content,
+        include_usage.then_some(&usage),
+    );
+    if reply.end_without_done {
+        events.pop();
+    }
+    let plan = Arc::new(Plan {
+        events,
+        hold_after: match reply.hold {
+            Some(Hold::AfterChunks(count)) => Some(count),
+            _ => None,
+        },
+        crash_after: reply.crash_after_chunks,
+        stream_error: reply.stream_error.clone(),
+        delay: Duration::from_millis(reply.chunk_delay_ms),
+    });
+    answer(
+        200,
+        &[
+            ("content-type", "text/event-stream"),
+            ("cache-control", "no-cache"),
+        ],
+        stream_body(Arc::clone(shared), plan),
+    )
+}
+
+/// The data of each event of a streamed reply, in order.
+fn stream_events(
+    model: &str,
+    reasoning: Option<&str>,
+    content: &str,
+    usage: Option<&Value>,
+) -> Vec<String> {
+    let id = reply_id();
+    let created = now();
+    let chunk = |delta: Value, finish: Value| {
+        json!({
+            "id": id,
+            "object": "chat.completion.chunk",
+            "created": created,
+            "model": model,
+            "system_fingerprint": "b1-fake",
+            "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+        })
+        .to_string()
+    };
+    let mut events = vec![chunk(
+        json!({"role": "assistant", "content": null}),
+        Value::Null,
+    )];
+    for word in reasoning.unwrap_or_default().split_inclusive(' ') {
+        events.push(chunk(json!({"reasoning_content": word}), Value::Null));
+    }
+    for word in content.split_inclusive(' ') {
+        events.push(chunk(json!({"content": word}), Value::Null));
+    }
+    events.push(chunk(json!({}), json!("stop")));
+    if let Some(usage) = usage {
+        events.push(
+            json!({
+                "id": id, "object": "chat.completion.chunk", "created": created,
+                "model": model, "choices": [], "usage": usage,
+            })
+            .to_string(),
+        );
+    }
+    events.push("[DONE]".to_owned());
+    events
+}
+
+/// The streamed body: each event in turn, with the plan's holds, crash,
+/// error and pauses.
+fn stream_body(shared: Arc<Shared>, plan: Arc<Plan>) -> Body {
+    let stream = futures_util::stream::unfold(Some(0usize), move |sent| {
+        let shared = Arc::clone(&shared);
+        let plan = Arc::clone(&plan);
+        async move {
+            let sent = sent?;
+            if plan.crash_after == Some(sent) {
+                shared.crash(CRASH_CODE).await;
+            }
+            if plan.hold_after == Some(sent) {
+                shared.wait_for_release().await;
+            }
+            if let Some(error) = plan
+                .stream_error
+                .as_ref()
+                .filter(|error| error.after_chunks == sent)
+            {
+                let event = format!("data: {}\n\n", json!({"error": error.error}));
+                return Some((Ok::<Bytes, Infallible>(Bytes::from(event)), None));
+            }
+            let event = plan.events.get(sent)?;
+            if sent > 0 && !plan.delay.is_zero() {
+                tokio::time::sleep(plan.delay).await;
+            }
+            Some((
+                Ok(Bytes::from(format!("data: {event}\n\n"))),
+                Some(sent + 1),
+            ))
+        }
+    });
+    Body::from_stream(stream)
+}

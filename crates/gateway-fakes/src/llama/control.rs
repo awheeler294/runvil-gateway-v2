@@ -1,0 +1,241 @@
+//! What a test tells the fake llama-server to do (its control file) and
+//! what it records about each start.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use super::args::Args;
+
+/// A chat template that can think, as Qwen3's does: it names
+/// `enable_thinking` (S-6.21).
+pub const THINKING_TEMPLATE: &str = "{%- if enable_thinking is defined and enable_thinking is false %}{{- '<think>\\n\\n</think>\\n\\n' }}{%- endif %}{%- for message in messages %}{{- message.content }}{%- endfor %}";
+
+/// A chat template that cannot think.
+pub const PLAIN_TEMPLATE: &str =
+    "{%- for message in messages %}{{- message.content }}{%- endfor %}";
+
+/// The control file (`control.json` in the state folder), read once at each
+/// start of the program. Every field may be left out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Control {
+    /// How each serving start behaves in turn: the first start (counted in
+    /// the state folder's `runs.jsonl`) uses the first entry, and so on; the
+    /// last entry is used for every later start. Empty: [`Start::default`].
+    pub starts: Vec<Start>,
+    /// The text `--help` prints, in place of the built-in option list.
+    pub help: Option<String>,
+    /// The exit code of `--version` (0 when left out).
+    pub version_exit_code: u8,
+}
+
+impl Control {
+    /// How the serving start number `index` (from 0) behaves.
+    #[must_use]
+    pub fn start(&self, index: usize) -> Start {
+        self.starts
+            .get(index)
+            .or(self.starts.last())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// A control file with one behaviour for every start.
+    #[must_use]
+    pub fn every_start(start: Start) -> Self {
+        Self {
+            starts: vec![start],
+            ..Self::default()
+        }
+    }
+}
+
+/// How one start of the program behaves.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Start {
+    /// Exit with this code at once, before listening (after printing a
+    /// line to standard error).
+    pub crash_at_start: Option<u8>,
+    /// Answer `/health` (and everything else) with 503 "Loading model" for
+    /// this many milliseconds after starting.
+    pub load_ms: u64,
+    /// Never become ready: `/health` answers 503 for ever (a hang at start).
+    pub never_ready: bool,
+    /// Print nothing while loading (normally a progress line every 100 ms,
+    /// which the Gateway counts as progress, S-1.11).
+    pub quiet_load: bool,
+    /// Stay loading (as with `load_ms`) until the test creates the file
+    /// `release-load` in the state folder, then wait out `load_ms` if longer.
+    pub load_until_released: bool,
+    /// The context size reported in `/props` when no `-c` was given.
+    pub context: u32,
+    /// The chat template reported in `/props`.
+    pub chat_template: String,
+    /// How chat requests are answered.
+    pub reply: Reply,
+}
+
+impl Default for Start {
+    fn default() -> Self {
+        Self {
+            crash_at_start: None,
+            load_ms: 0,
+            never_ready: false,
+            quiet_load: false,
+            load_until_released: false,
+            context: 4096,
+            chat_template: THINKING_TEMPLATE.to_owned(),
+            reply: Reply::default(),
+        }
+    }
+}
+
+/// How `POST /v1/chat/completions` is answered.
+///
+/// A streamed reply is a list of events: a first chunk with the role, one
+/// chunk per word of `reasoning` (as `reasoning_content`, only when the
+/// request does not set `chat_template_kwargs.enable_thinking` to `false`),
+/// one chunk per word of `content`, a last chunk with `finish_reason`, a
+/// usage chunk when `stream_options.include_usage` is true, then
+/// `data: [DONE]`. "After n chunks" counts these events.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Reply {
+    /// The reply's text.
+    pub content: String,
+    /// The reply's reasoning, sent as `reasoning_content` before the text.
+    pub reasoning: Option<String>,
+    /// A pause, in milliseconds, before each streamed event after the first.
+    pub chunk_delay_ms: u64,
+    /// Hold the reply until the test creates the file `release` in the state
+    /// folder. A plain (not streamed) reply is held before it is sent,
+    /// whichever point is chosen.
+    pub hold: Option<Hold>,
+    /// Crash (exit with code 3, breaking the connection) after sending this
+    /// many events; a plain reply crashes before it is sent.
+    pub crash_after_chunks: Option<usize>,
+    /// Answer with this error instead of a reply, before anything is sent.
+    pub error: Option<BackendError>,
+    /// For a streamed reply: send this error event after this many events,
+    /// then end the stream without `data: [DONE]`. Plain replies ignore it.
+    pub stream_error: Option<StreamError>,
+    /// For a streamed reply: end the stream cleanly after the last chunk,
+    /// with no `data: [DONE]` and no error event. Plain replies ignore it.
+    pub end_without_done: bool,
+}
+
+impl Default for Reply {
+    fn default() -> Self {
+        Self {
+            content: "Hello from the fake llama-server.".to_owned(),
+            reasoning: None,
+            chunk_delay_ms: 0,
+            hold: None,
+            end_without_done: false,
+            crash_after_chunks: None,
+            error: None,
+            stream_error: None,
+        }
+    }
+}
+
+/// Where a reply is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Hold {
+    /// Before the answer's status and headers are sent.
+    BeforeHeaders,
+    /// After the headers and this many events.
+    AfterChunks(usize),
+}
+
+/// An error answer in llama-server's shape: status `status` and body
+/// `{"error": <error>}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackendError {
+    /// The HTTP status.
+    pub status: u16,
+    /// The error object, such as
+    /// `{"code": 400, "message": "...", "type": "invalid_request_error"}`.
+    pub error: Value,
+}
+
+impl BackendError {
+    /// An error with llama-server's usual fields.
+    #[must_use]
+    pub fn new(status: u16, kind: &str, message: &str) -> Self {
+        Self {
+            status,
+            error: json!({"code": status, "message": message, "type": kind}),
+        }
+    }
+}
+
+/// An error event in the middle of a stream: `data: {"error": <error>}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreamError {
+    /// Sent after this many events.
+    pub after_chunks: usize,
+    /// The error object.
+    pub error: Value,
+}
+
+/// One line of `runs.jsonl`: one start of the program, written before it
+/// does anything else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunRecord {
+    /// The process id.
+    pub pid: u32,
+    /// The program's own path.
+    pub program: PathBuf,
+    /// For a serving start, its number (from 0); absent for `--help` and
+    /// `--version`.
+    pub start: Option<usize>,
+    /// The `LLAMA_API_KEY` it was given, if any.
+    pub api_key: Option<String>,
+    /// Its command line, as read.
+    pub args: Args,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Control, Hold, Start};
+
+    #[test]
+    fn starts_are_used_in_turn_and_the_last_repeats() {
+        let control = Control {
+            starts: vec![
+                Start {
+                    crash_at_start: Some(4),
+                    ..Start::default()
+                },
+                Start::default(),
+            ],
+            ..Control::default()
+        };
+        assert_eq!(control.start(0).crash_at_start, Some(4));
+        assert_eq!(control.start(1).crash_at_start, None);
+        assert_eq!(control.start(7).crash_at_start, None);
+        assert_eq!(Control::default().start(3), Start::default());
+    }
+
+    #[test]
+    fn control_files_read_with_defaults() {
+        let control: Control = serde_json::from_str(
+            r#"{"starts": [{"load_ms": 5, "reply": {"hold": {"after_chunks": 2}}}]}"#,
+        )
+        .unwrap();
+        let start = control.start(0);
+        assert_eq!(start.load_ms, 5);
+        assert_eq!(start.context, 4096);
+        assert_eq!(start.reply.hold, Some(Hold::AfterChunks(2)));
+        let hold: Hold = serde_json::from_str(r#""before_headers""#).unwrap();
+        assert_eq!(hold, Hold::BeforeHeaders);
+        assert!(serde_json::from_str::<Control>(r#"{"stars": []}"#).is_err());
+    }
+}

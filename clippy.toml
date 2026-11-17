@@ -17,6 +17,5 @@ disallowed-methods = [
     { path = "tracing_subscriber::fmt::init", reason = "process-wide tracing subscriber: install it only in main" },
     { path = "tracing_subscriber::fmt::try_init", reason = "process-wide tracing subscriber: install it only in main" },
     { path = "log::set_logger", reason = "process-wide logger: install it only in main" },
-    { path = "log::set_boxed_logger", reason = "process-wide logger: install it only in main" },
     { path = "rustls::crypto::CryptoProvider::install_default", reason = "process-wide crypto provider: install it only in main" },
 ]

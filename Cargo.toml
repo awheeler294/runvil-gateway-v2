@@ -19,6 +19,25 @@ repository = "https://github.com/cprevatte/gateway-v2"
 dirs = "6.0.0"
 # MIT OR Apache-2.0. Typed errors in library crates (R-21; PLAN.md list).
 thiserror = "2.0.21"
+# MIT. HTTP server for the fake outside services (PLAN.md list); only
+# HTTP/1 and the tokio glue.
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+# MIT. Async runtime (PLAN.md list); single-threaded runtime, sockets, timers.
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "net", "time", "sync", "macros"] }
+# MIT OR Apache-2.0. Data formats (PLAN.md list).
+serde = { version = "1.0.229", features = ["derive"] }
+# MIT OR Apache-2.0. JSON (PLAN.md list).
+serde_json = "1.0.154"
+# MIT OR Apache-2.0. SHA-256 checksums (PLAN.md list).
+sha2 = { version = "0.11.1", default-features = false }
+# MIT. Zip archives shaped like llama.cpp's builds (PLAN.md list), deflated
+# like the real ones: deflate only, through flate2 and zlib-rs.
+zip = { version = "9.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# MIT OR Apache-2.0. Stream plumbing for streamed bodies (PLAN.md list).
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+# MIT OR Apache-2.0. HTTP client in tests (PLAN.md list); plain HTTP only,
+# no TLS, proxy or HTTP/2 features.
+reqwest = { version = "0.13.5", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
