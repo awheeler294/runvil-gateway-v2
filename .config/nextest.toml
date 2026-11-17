@@ -1,0 +1,34 @@
+# nextest settings (R-19, R-46 to R-48).
+#
+# Real-model tests sit in a module named `real` (in any crate, unit or
+# integration tests), so their full names contain `real::`, for example
+# `real::c4_1_chat_streams`. The test function names still start with their
+# ID. They are skipped unless their RUNVIL_GATEWAY_TEST_* variables are set
+# (R-47). A test-name filter is used because nextest rejects a binary filter
+# that matches no binary.
+#
+# - `cargo nextest run` (the default profile) is the fast suite: it leaves
+#   the real-model tests out.
+# - `cargo nextest run --profile real` is the real suite: only those tests,
+#   one at a time.
+# Never run both at the same time (R-48).
+
+[test-groups]
+real-model = { max-threads = 1 }
+
+[profile.default]
+default-filter = "not test(/(^|::)real::/)"
+# A test is reported slow after 30 s and stopped after 4 periods (2 minutes).
+slow-timeout = { period = "30s", terminate-after = 4 }
+fail-fast = false
+
+[[profile.default.overrides]]
+filter = "test(/(^|::)real::/)"
+test-group = "real-model"
+threads-required = 1
+# Model loads and small downloads are slow: stopped after 30 minutes.
+slow-timeout = { period = "120s", terminate-after = 15 }
+
+[profile.real]
+default-filter = "test(/(^|::)real::/)"
+test-threads = 1

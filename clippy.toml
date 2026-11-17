@@ -1,0 +1,22 @@
+# unwrap and expect (and panic) are allowed only in tests.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# Process-wide installers are allowed only in the program's entry point,
+# which silences the lint there with #[expect(clippy::disallowed_methods,
+# reason = "...")].
+disallowed-methods = [
+    { path = "std::panic::set_hook", reason = "process-wide panic hook: install it only in main" },
+    { path = "std::panic::take_hook", reason = "process-wide panic hook: change it only in main" },
+    { path = "tracing::subscriber::set_global_default", reason = "process-wide tracing subscriber: install it only in main" },
+    { path = "tracing::dispatcher::set_global_default", reason = "process-wide tracing dispatcher: install it only in main" },
+    { path = "tracing_log::LogTracer::init", reason = "process-wide log bridge: install it only in main" },
+    { path = "tracing_subscriber::util::SubscriberInitExt::init", reason = "process-wide tracing subscriber: install it only in main" },
+    { path = "tracing_subscriber::util::SubscriberInitExt::try_init", reason = "process-wide tracing subscriber: install it only in main" },
+    { path = "tracing_subscriber::fmt::init", reason = "process-wide tracing subscriber: install it only in main" },
+    { path = "tracing_subscriber::fmt::try_init", reason = "process-wide tracing subscriber: install it only in main" },
+    { path = "log::set_logger", reason = "process-wide logger: install it only in main" },
+    { path = "log::set_boxed_logger", reason = "process-wide logger: install it only in main" },
+    { path = "rustls::crypto::CryptoProvider::install_default", reason = "process-wide crypto provider: install it only in main" },
+]
