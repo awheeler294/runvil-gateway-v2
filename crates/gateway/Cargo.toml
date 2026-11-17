@@ -12,5 +12,8 @@ repository.workspace = true
 name = "runvil-gateway"
 path = "src/main.rs"
 
+[dependencies]
+dirs.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,188 @@
+use std::collections::BTreeSet;
+
+use super::{Inputs, List, compare, parse_list, render_list, spec_dir};
+use crate::fixture::Fixture;
+use crate::ids::{Id, TestFn};
+
+const COMMIT: &str = "a550b65aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn ids(texts: &[&str]) -> BTreeSet<Id> {
+    texts.iter().map(|text| Id::parse(text).unwrap()).collect()
+}
+
+fn tests(names: &[&str]) -> Vec<(TestFn, String)> {
+    names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            let test = TestFn {
+                name: (*name).to_owned(),
+                line: index + 1,
+            };
+            (test, format!("t.rs:{}", index + 1))
+        })
+        .collect()
+}
+
+fn list(entries: &[&str]) -> List {
+    let mut text = format!("# spec commit: {COMMIT}\n");
+    for entry in entries {
+        text.push_str(entry);
+        text.push('\n');
+    }
+    let (list, problems) = parse_list(&text);
+    assert!(problems.is_empty(), "{problems:?}");
+    list
+}
+
+fn problems(defined: &[&str], test_names: &[&str], listed: &[&str], commit: &str) -> Vec<String> {
+    compare(&Inputs {
+        defined: &ids(defined),
+        commit,
+        tests: &tests(test_names),
+        list: &list(listed),
+    })
+}
+
+#[test]
+fn passes_when_every_id_is_tested_or_listed() {
+    let found = problems(
+        &["S-1.1", "S-1.10", "C-1.1", "E-1.1"],
+        &["s1_10_ten", "c1_1_e1_1_both", "helper_without_id"],
+        &["S-1.1"],
+        COMMIT,
+    );
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn fails_for_an_id_neither_tested_nor_listed() {
+    let found = problems(&["S-1.1", "S-1.10"], &["s1_10_ten"], &[], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("S-1.1 has no test"), "{found:?}");
+    assert!(found[0].contains("starts with s1_1_"), "{found:?}");
+}
+
+#[test]
+fn fails_for_a_test_naming_an_unknown_id() {
+    let found = problems(&["S-1.1"], &["s1_1_ok", "s1_2_unknown"], &[], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("names S-1.2, which the spec does not define"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn fails_for_a_listed_unknown_id() {
+    let found = problems(&["S-1.1"], &[], &["S-1.1", "C-9.9"], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("line 3 lists C-9.9"), "{found:?}");
+}
+
+#[test]
+fn fails_for_an_id_both_listed_and_tested() {
+    let found = problems(&["S-1.1"], &["s1_1_done"], &["S-1.1"], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("still listed"), "{found:?}");
+    assert!(found[0].contains("`s1_1_done` (t.rs:1)"), "{found:?}");
+}
+
+#[test]
+fn fails_for_an_id_listed_twice() {
+    let found = problems(&["S-1.1"], &[], &["S-1.1", "S-1.1"], COMMIT);
+    assert_eq!(
+        found,
+        ["not-yet-built.txt lists S-1.1 twice (lines 2 and 3)"]
+    );
+}
+
+#[test]
+fn fails_when_the_spec_moved_on() {
+    let found = problems(&["S-1.1"], &[], &["S-1.1"], "b0000000");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("review the IDs the spec added or changed"),
+        "{found:?}"
+    );
+    assert!(found[0].contains("b0000000"), "{found:?}");
+}
+
+#[test]
+fn fails_without_a_recorded_commit() {
+    let (list, _) = parse_list("S-1.1\n");
+    let found = compare(&Inputs {
+        defined: &ids(&["S-1.1"]),
+        commit: COMMIT,
+        tests: &[],
+        list: &list,
+    });
+    assert_eq!(found, ["not-yet-built.txt does not record a spec commit"]);
+}
+
+#[test]
+fn the_list_round_trips_and_reports_junk() {
+    let text = render_list(COMMIT, &ids(&["C-1.1", "S-1.2"]));
+    let (list, problems) = parse_list(&text);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(list.commit.as_deref(), Some(COMMIT));
+    let listed: Vec<String> = list.entries.iter().map(|(id, _)| id.to_string()).collect();
+    assert_eq!(listed, ["S-1.2", "C-1.1"]);
+    let (_, junk) = parse_list("S-1.1 # a note\nnot an id\n");
+    assert_eq!(
+        junk,
+        ["not-yet-built.txt line 2 is not an ID: \"not an id\""]
+    );
+}
+
+#[test]
+fn a_missing_spec_checkout_fails_clearly() {
+    let fixture = Fixture::new("no-spec");
+    let root = fixture.root().join("gateway-v2");
+    let problem = spec_dir(&root).unwrap_err();
+    assert!(
+        problem.starts_with("the spec checkout is missing"),
+        "{problem}"
+    );
+    assert!(problem.contains("gateway-spec"), "{problem}");
+}
+
+#[test]
+fn fails_for_a_test_name_with_a_leading_zero() {
+    let found = problems(
+        &["C-1.1", "S-1.1"],
+        &["c1_01_x", "s01_1_y"],
+        &["C-1.1", "S-1.1"],
+        COMMIT,
+    );
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].contains("`c1_01_x` (t.rs:1)"), "{found:?}");
+    assert!(
+        found.iter().all(|p| p.contains("leading zero")),
+        "{found:?}"
+    );
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(["-c", "core.autocrlf=false"])
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
+#[test]
+fn a_spec_checkout_with_uncommitted_changes_fails() {
+    let fixture = Fixture::new("dirty-spec");
+    git(fixture.root(), &["init", "--quiet"]);
+    super::spec_unchanged(fixture.root()).unwrap();
+    fixture.write("SPEC.md", "### S-1.1 x\n");
+    git(fixture.root(), &["add", "SPEC.md"]);
+    let problem = super::spec_unchanged(fixture.root()).unwrap_err();
+    assert!(problem.contains("uncommitted changes"), "{problem}");
+    assert!(problem.contains("SPEC.md"), "{problem}");
+}

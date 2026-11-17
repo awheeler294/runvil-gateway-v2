@@ -1,0 +1,21 @@
+[package]
+name = "gateway-conformance"
+description = "Outside-only tests of the built runvil-gateway executable."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# This crate must never depend on the `gateway` crate, directly or
+# indirectly (the outside-only rule; `cargo test -p xtask` checks it).
+
+[lib]
+doctest = false
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

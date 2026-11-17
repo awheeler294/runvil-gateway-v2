@@ -1,0 +1,128 @@
+use std::path::{Path, PathBuf};
+
+use super::{
+    MAX_LINES, SourceFile, debug_spelled_one_way, doctests_off, lints_inherited, short_files,
+    source_files, unsafe_only_where_allowed,
+};
+use crate::fixture::Fixture;
+use crate::workspace::crates;
+
+const GOOD_MANIFEST: &str = "[package]\nname = \"good\"\n\n[lints]\nworkspace = true\n";
+
+fn file(krate: &str, text: &str) -> SourceFile {
+    SourceFile {
+        krate: krate.to_owned(),
+        path: PathBuf::from(format!("{krate}.rs")),
+        text: text.to_owned(),
+    }
+}
+
+#[test]
+fn lints_check_fails_without_workspace_lints() {
+    let fixture = Fixture::new("lints");
+    fixture
+        .write("crates/good/Cargo.toml", GOOD_MANIFEST)
+        .write("crates/none/Cargo.toml", "[package]\nname = \"none\"\n")
+        .write(
+            "crates/off/Cargo.toml",
+            "[package]\nname = \"off\"\n[lints]\nworkspace = false\n",
+        )
+        .write(
+            "crates/elsewhere/Cargo.toml",
+            "[package]\nname = \"elsewhere\"\nworkspace = true\n",
+        );
+    let problems = lints_inherited(&crates(fixture.root()).unwrap());
+    assert_eq!(problems.len(), 3, "{problems:?}");
+    assert!(
+        problems.iter().all(|p| !p.contains("crate good ")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn doctest_check_fails_for_a_library_with_doctests_on() {
+    let fixture = Fixture::new("doctests");
+    fixture
+        .write(
+            "crates/bin/Cargo.toml",
+            GOOD_MANIFEST.replace("good", "bin").as_str(),
+        )
+        .write("crates/bin/src/main.rs", "fn main() {}\n")
+        .write(
+            "crates/off/Cargo.toml",
+            "[package]\nname = \"off\"\n[lib]\ndoctest = false\n",
+        )
+        .write("crates/off/src/lib.rs", "\n")
+        .write("crates/on/Cargo.toml", "[package]\nname = \"on\"\n")
+        .write("crates/on/src/lib.rs", "\n")
+        .write(
+            "crates/named/Cargo.toml",
+            "[package]\nname = \"named\"\n[lib]\npath = \"src/x.rs\"\n",
+        );
+    let problems = doctests_off(&crates(fixture.root()).unwrap());
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems[0].contains("crate named "), "{problems:?}");
+    assert!(problems[1].contains("crate on "), "{problems:?}");
+}
+
+#[test]
+fn unsafe_check_fails_outside_the_allowlist() {
+    let files = [
+        file(
+            "plain",
+            "// unsafe in a comment\nfn f() { let s = \"unsafe\"; }\n",
+        ),
+        file("bad", "fn f() {\n    unsafe { g() }\n}\n"),
+        file("allowed", "unsafe fn g() {}\n"),
+    ];
+    let problems = unsafe_only_where_allowed(Path::new(""), &files, &["allowed"]);
+    assert_eq!(
+        problems,
+        ["bad.rs:2: `unsafe` in crate bad, which is not on the unsafe allowlist"]
+    );
+    assert_eq!(
+        unsafe_only_where_allowed(Path::new(""), &files, &[]).len(),
+        2
+    );
+}
+
+#[test]
+fn length_check_fails_over_the_limit() {
+    let at_limit = "\n".repeat(MAX_LINES);
+    let over = "\n".repeat(MAX_LINES + 1);
+    let files = [file("short", &at_limit), file("long", &over)];
+    let problems = short_files(Path::new(""), &files);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("long.rs has 501 lines"),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn debug_check_fails_for_other_spellings() {
+    let good = "use std::fmt;\n#[derive(Debug, Clone)]\nstruct A;\nimpl fmt::Debug for B {}\nfn f(x: &dyn fmt::Debug) { println!(\"{x:?} Debug\"); }\n#[cfg_attr(test, derive(Debug))]\nstruct C;\n";
+    assert!(debug_spelled_one_way(Path::new(""), &[file("good", good)]).is_empty());
+    let bad = "use std::fmt::Debug;\nimpl Debug for A {}\nimpl std::fmt::Debug for B {}\nimpl core::fmt::Debug for C {}\nfn f(x: impl Debug) {}\n";
+    let problems = debug_spelled_one_way(Path::new(""), &[file("bad", bad)]);
+    let lines: Vec<&str> = problems
+        .iter()
+        .map(|p| p.split(": ").next().unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        ["bad.rs:1", "bad.rs:2", "bad.rs:3", "bad.rs:4", "bad.rs:5"]
+    );
+}
+
+#[test]
+fn source_files_belong_to_their_crates() {
+    let fixture = Fixture::new("sources");
+    fixture
+        .write("crates/one/Cargo.toml", "[package]\nname = \"one\"\n")
+        .write("crates/one/src/main.rs", "fn main() {}\n")
+        .write("crates/one/tests/it.rs", "\n");
+    let files = source_files(&crates(fixture.root()).unwrap()).unwrap();
+    assert_eq!(files.len(), 2);
+    assert!(files.iter().all(|f| f.krate == "one"));
+}

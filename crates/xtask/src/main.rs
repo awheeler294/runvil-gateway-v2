@@ -1,22 +1,214 @@
-//! Architecture checks for the workspace.
+//! Architecture checks for the workspace (R-20).
 //!
 //! The checks run as ordinary tests (`cargo test -p xtask`), and
-//! `cargo xtask tidy` prints the same report. Milestone 0.2 adds them.
+//! `cargo xtask tidy` prints the same report. `cargo xtask init-not-yet-built`
+//! writes the first `not-yet-built.txt` and refuses to replace one.
 
-/// The report `cargo xtask tidy` prints.
-fn report() -> &'static str {
-    "no checks yet"
+mod checks;
+mod coverage;
+#[cfg(test)]
+mod fixture;
+mod ids;
+mod lexer;
+mod outside_only;
+mod workspace;
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+/// One check's result.
+#[derive(Debug)]
+struct Outcome {
+    /// What the check is.
+    name: &'static str,
+    /// What it found wrong; empty when it passes.
+    problems: Vec<String>,
 }
 
-/// Program entry point: prints the report.
-fn main() {
-    println!("{}", report());
+/// The workspace root (two folders above this crate).
+fn root() -> PathBuf {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    manifest
+        .ancestors()
+        .nth(2)
+        .map_or_else(|| manifest.to_path_buf(), Path::to_path_buf)
+}
+
+/// Runs a check that needs every crate and its files.
+fn with_sources(
+    root: &Path,
+    run: impl Fn(&[workspace::Crate], &[checks::SourceFile]) -> Vec<String>,
+) -> Vec<String> {
+    let crates = match workspace::crates(root) {
+        Ok(crates) => crates,
+        Err(problem) => return vec![problem],
+    };
+    match checks::source_files(&crates) {
+        Ok(files) => run(&crates, &files),
+        Err(problem) => vec![problem],
+    }
+}
+
+/// The lints, doctest, `unsafe`, length and `Debug` checks.
+fn code_checks(root: &Path) -> Vec<Outcome> {
+    let outcome = |name, problems| Outcome { name, problems };
+    vec![
+        outcome(
+            "every crate inherits the workspace lints",
+            with_sources(root, |crates, _| checks::lints_inherited(crates)),
+        ),
+        outcome(
+            "no doctests",
+            with_sources(root, |crates, _| checks::doctests_off(crates)),
+        ),
+        outcome(
+            "unsafe only in allowlisted crates",
+            with_sources(root, |_, files| {
+                checks::unsafe_only_where_allowed(root, files, checks::UNSAFE_ALLOWED)
+            }),
+        ),
+        outcome(
+            "no Rust file over 500 lines",
+            with_sources(root, |_, files| checks::short_files(root, files)),
+        ),
+        outcome(
+            "Debug spelled fmt::Debug",
+            with_sources(root, |_, files| checks::debug_spelled_one_way(root, files)),
+        ),
+    ]
+}
+
+/// Every check, in report order.
+fn all_checks(root: &Path) -> Vec<Outcome> {
+    let mut outcomes = code_checks(root);
+    outcomes.push(Outcome {
+        name: "gateway-conformance does not depend on gateway",
+        problems: outside_only::outside_only(root),
+    });
+    outcomes.push(Outcome {
+        name: "every spec ID is tested or not yet built",
+        problems: coverage::check(root),
+    });
+    outcomes
+}
+
+/// The report `cargo xtask tidy` prints.
+fn report(outcomes: &[Outcome]) -> String {
+    let mut lines = Vec::new();
+    for outcome in outcomes {
+        let verdict = if outcome.problems.is_empty() {
+            "ok"
+        } else {
+            "FAILED"
+        };
+        lines.push(format!("{verdict:>6}  {}\n", outcome.name));
+        for problem in &outcome.problems {
+            lines.push(format!("        - {problem}\n"));
+        }
+    }
+    lines.concat()
+}
+
+/// Program entry point: `tidy` (the default) or `init-not-yet-built`.
+fn main() -> ExitCode {
+    let root = root();
+    match std::env::args().nth(1).as_deref() {
+        None | Some("tidy") => {
+            let outcomes = all_checks(&root);
+            print!("{}", report(&outcomes));
+            if outcomes.iter().all(|outcome| outcome.problems.is_empty()) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Some("init-not-yet-built") => match coverage::init(&root) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(problem) => {
+                eprintln!("{problem}");
+                ExitCode::FAILURE
+            }
+        },
+        Some(other) => {
+            eprintln!("unknown command {other:?}; use `tidy` or `init-not-yet-built`");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    //! The checks on this workspace; each fails with the problems it found.
+
+    use super::{Outcome, code_checks, outside_only, report, root};
+
+    fn assert_passes(outcome: &Outcome) {
+        assert!(
+            outcome.problems.is_empty(),
+            "{}",
+            report(std::slice::from_ref(outcome))
+        );
+    }
+
     #[test]
-    fn placeholder_report_is_not_empty() {
-        assert!(!super::report().is_empty());
+    fn workspace_inherits_lints() {
+        assert_passes(&code_checks(&root())[0]);
+    }
+
+    #[test]
+    fn workspace_has_no_doctests() {
+        assert_passes(&code_checks(&root())[1]);
+    }
+
+    #[test]
+    fn workspace_has_unsafe_only_in_allowlisted_crates() {
+        assert_passes(&code_checks(&root())[2]);
+    }
+
+    #[test]
+    fn workspace_has_no_rust_file_over_500_lines() {
+        assert_passes(&code_checks(&root())[3]);
+    }
+
+    #[test]
+    fn workspace_spells_debug_one_way() {
+        assert_passes(&code_checks(&root())[4]);
+    }
+
+    #[test]
+    fn workspace_keeps_conformance_outside() {
+        assert_passes(&Outcome {
+            name: "outside-only",
+            problems: outside_only::outside_only(&root()),
+        });
+    }
+
+    #[test]
+    fn workspace_tests_or_lists_every_spec_id() {
+        assert_passes(&Outcome {
+            name: "ID check",
+            problems: super::coverage::check(&root()),
+        });
+    }
+
+    #[test]
+    fn report_lists_every_check_and_problem() {
+        let outcomes = [
+            Outcome {
+                name: "passing",
+                problems: Vec::new(),
+            },
+            Outcome {
+                name: "failing",
+                problems: vec!["one".to_owned()],
+            },
+        ];
+        assert_eq!(
+            report(&outcomes),
+            "    ok  passing\nFAILED  failing\n        - one\n"
+        );
     }
 }

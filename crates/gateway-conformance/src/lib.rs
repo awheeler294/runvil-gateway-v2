@@ -1,0 +1,65 @@
+//! Outside-only tests of the built `runvil-gateway` executable.
+//!
+//! The library is the harness the tests use: [`TestHome`] makes a temporary
+//! folder per test (REQUIREMENTS R-40), [`GatewayCommand`] starts the built
+//! executable in it with every folder variable pointed inside and the
+//! variables of R-42 cleared, after checking that every folder the Gateway
+//! would use is inside the test folder, and [`RunningGateway`] stops only the
+//! process it started, by its handle (R-43). [`gateway_exe`] finds an
+//! up-to-date executable. This crate never depends on the `gateway` crate.
+
+mod env;
+mod exe;
+mod home;
+mod launch;
+mod places;
+
+use std::io;
+use std::path::PathBuf;
+use std::time::Duration;
+
+pub use env::{CLEARED, gateway_environment};
+pub use exe::gateway_exe;
+pub use home::TestHome;
+pub use launch::{Finished, GatewayCommand, RunningGateway, run_program};
+pub use places::{Place, gateway_places};
+
+/// Something the harness could not do.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum HarnessError {
+    /// A file operation failed.
+    #[error("cannot {action} {}: {source}", path.display())]
+    Io {
+        /// What was being done.
+        action: &'static str,
+        /// Where.
+        path: PathBuf,
+        /// What went wrong.
+        source: io::Error,
+    },
+    /// A test folder is still there after it was removed.
+    #[error("the test folder {} is still there after it was removed", .0.display())]
+    NotRemoved(PathBuf),
+    /// A folder the Gateway would use is outside the test folder, so it was
+    /// not started.
+    #[error(
+        "refusing to start a Gateway: the {name} {} is not inside the test folder {}",
+        path.display(),
+        root.display()
+    )]
+    Outside {
+        /// What the place is.
+        name: &'static str,
+        /// Where it is.
+        path: PathBuf,
+        /// The test folder.
+        root: PathBuf,
+    },
+    /// The executable could not be built or found, or has no safeguard.
+    #[error("{0}")]
+    Executable(String),
+    /// The Gateway did not finish in time; it was stopped by its handle.
+    #[error("runvil-gateway did not finish within {0:?}; it was stopped")]
+    Timeout(Duration),
+}

@@ -1,0 +1,131 @@
+//! Every folder and file the Gateway uses, worked out from its environment.
+//!
+//! The MVP layout (PLAN.md, the owner's decision 1): the settings, llama.cpp
+//! and models live in `<home>/.runvil/gateway-v2`; only the discovery file and
+//! the two locks in `<home>/.runvil/run` (C-1.1 to C-3.4) and
+//! `<home>/.runvil/logs/gateway.log` (C-12.5) are at the contract's places.
+//! The Hugging Face cache is read only (S-2.17).
+
+use std::ffi::OsString;
+use std::fmt;
+use std::path::PathBuf;
+
+/// The variable that names the home folder (C-1.1).
+pub(crate) const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+
+/// One place the Gateway would use: what it is, and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Place {
+    /// What the place is, in words, for messages.
+    pub(crate) name: &'static str,
+    /// Where it is, as worked out from the environment.
+    pub(crate) path: PathBuf,
+}
+
+/// Every folder and file the Gateway uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Places {
+    /// `<home>`, from `USERPROFILE` (`HOME` elsewhere).
+    pub(crate) home: PathBuf,
+    /// `<home>/.runvil`, the state folder (C-1.1).
+    pub(crate) state_dir: PathBuf,
+    /// `<home>/.runvil/run`, the run folder (C-1.1).
+    pub(crate) run_dir: PathBuf,
+    /// `<run>/gateway.json` (C-1.2).
+    pub(crate) discovery_file: PathBuf,
+    /// `<run>/gateway.instance.lock` (C-3.3).
+    pub(crate) instance_lock: PathBuf,
+    /// `<run>/gateway.json.lock` (C-3.4).
+    pub(crate) launch_lock: PathBuf,
+    /// `<home>/.runvil/logs` (C-12.5).
+    pub(crate) logs_dir: PathBuf,
+    /// `<home>/.runvil/logs/gateway.log` (C-12.5).
+    pub(crate) log_file: PathBuf,
+    /// `<home>/.runvil/gateway-v2`, the MVP's own folder.
+    pub(crate) own_dir: PathBuf,
+    /// `<own>/settings.toml`, the MVP settings file.
+    pub(crate) settings_file: PathBuf,
+    /// `<own>/llama.cpp`, the llama.cpp install (S-13).
+    pub(crate) llama_dir: PathBuf,
+    /// `<own>/models`, the models folder.
+    pub(crate) models_dir: PathBuf,
+    /// The Hugging Face cache (S-2.17): `HF_HUB_CACHE`, else
+    /// `<HF_HOME>/hub`, else `<home>/.cache/huggingface/hub`.
+    pub(crate) hf_cache: PathBuf,
+}
+
+/// The environment does not say where the home folder is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NoHome;
+
+impl fmt::Display for NoHome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the home folder is unknown: the {HOME_VARIABLE} environment variable is not set"
+        )
+    }
+}
+
+impl Places {
+    /// Works out every place from the environment, read through `var`.
+    ///
+    /// An empty variable counts as not set.
+    pub(crate) fn from_env(var: impl Fn(&str) -> Option<OsString>) -> Result<Self, NoHome> {
+        let set = |name: &str| {
+            var(name)
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        };
+        let home = set(HOME_VARIABLE).ok_or(NoHome)?;
+        let state_dir = home.join(".runvil");
+        let run_dir = state_dir.join("run");
+        let logs_dir = state_dir.join("logs");
+        let own_dir = state_dir.join("gateway-v2");
+        let hf_cache = set("HF_HUB_CACHE")
+            .or_else(|| set("HF_HOME").map(|hf_home| hf_home.join("hub")))
+            .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"));
+        Ok(Self {
+            discovery_file: run_dir.join("gateway.json"),
+            instance_lock: run_dir.join("gateway.instance.lock"),
+            launch_lock: run_dir.join("gateway.json.lock"),
+            log_file: logs_dir.join("gateway.log"),
+            settings_file: own_dir.join("settings.toml"),
+            llama_dir: own_dir.join("llama.cpp"),
+            models_dir: own_dir.join("models"),
+            home,
+            state_dir,
+            run_dir,
+            logs_dir,
+            own_dir,
+            hf_cache,
+        })
+    }
+
+    /// Every place, named, in a fixed order.
+    pub(crate) fn all(&self) -> Vec<Place> {
+        let place = |name, path: &PathBuf| Place {
+            name,
+            path: path.clone(),
+        };
+        vec![
+            place("home folder", &self.home),
+            place("state folder", &self.state_dir),
+            place("run folder", &self.run_dir),
+            place("discovery file", &self.discovery_file),
+            place("instance lock", &self.instance_lock),
+            place("launch lock", &self.launch_lock),
+            place("logs folder", &self.logs_dir),
+            place("log file", &self.log_file),
+            place("Gateway v2 folder", &self.own_dir),
+            place("settings file", &self.settings_file),
+            place("llama.cpp folder", &self.llama_dir),
+            place("models folder", &self.models_dir),
+            place("Hugging Face cache", &self.hf_cache),
+        ]
+    }
+}
+
+#[cfg(test)]
+#[path = "places-tests.rs"]
+mod tests;

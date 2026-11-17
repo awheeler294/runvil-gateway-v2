@@ -19,6 +19,27 @@ cargo test -p xtask
 
 `cargo xtask tidy` prints the architecture-check report.
 
+## Spec IDs and `not-yet-built.txt`
+
+- The ID check reads the spec from `../gateway-spec` (a checkout beside this
+  repository) and fails if it is missing.
+- A test covering a spec ID starts its name with the ID in lower case, `-`
+  and `.` written `_` (`c3_4_launch_with_workshop_lock_held`); one test may
+  name several (`c3_3_c3_5_...`).
+- When a test for an ID is written, remove the ID's line from
+  `not-yet-built.txt`. The list only shrinks.
+- When the spec checkout moves to a new commit, the check fails until the new
+  and changed IDs are reviewed and the commit in the list's header updated.
+
+## Test safety
+
+- Tests use only their own temporary folders (`TestHome` in
+  `gateway-conformance`, or a per-test folder in the crate's own tests).
+- Test builds of `runvil-gateway` contain the test safeguard: it refuses to
+  start unless every folder it would use is inside the temporary folder.
+- Never set environment variables on a test process; pass them to the
+  started Gateway instead.
+
 ## Git hooks
 
 Turn the hooks on once per clone:
