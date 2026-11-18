@@ -26,8 +26,18 @@ cargo test -p xtask
 - A test covering a spec ID starts its name with the ID in lower case, `-`
   and `.` written `_` (`c3_4_launch_with_workshop_lock_held`); one test may
   name several (`c3_3_c3_5_...`).
-- When a test for an ID is written, remove the ID's line from
-  `not-yet-built.txt`. The list only shrinks.
+- `not-yet-built.txt` lists every ID that is not fully built. A plain line
+  (`S-4.1`) is an ID with no test yet. A line
+  `C-3.5  partly built: <what is still missing>` is an ID that has a test
+  but is only partly built.
+- When an ID's first test is written and the ID is fully built, remove its
+  line. If it is only partly built, turn its line into a `partly built:`
+  line that says exactly what is missing. The owner's rule (2026-11-18): a
+  partly built line comes off only when the ID is fully built. The list
+  only shrinks.
+- The ID check fails when a plain line's ID has a test, when a partly built
+  line's ID has none, when a partly built line does not say what is
+  missing, and when an ID is listed twice.
 - When the spec checkout moves to a new commit, the check fails until the new
   and changed IDs are reviewed and the commit in the list's header updated.
 

@@ -1,7 +1,10 @@
 //! The ID check (R-36): every ID the spec defines has a test naming it or a
-//! line in `not-yet-built.txt`; tests and the list name only IDs that exist;
-//! no ID is both listed and tested, so the list only shrinks. The list's
-//! header records the spec commit it was checked against.
+//! line in `not-yet-built.txt`; tests and the list name only IDs that exist.
+//! A plain line is an ID with no test, so its ID may not be tested. A line
+//! `<ID>  partly built: <what is missing>` is an ID that has a test but is
+//! only partly built (the owner's rule, 2026-11-18): its ID must be tested
+//! and the line must say what is missing; it goes only when the ID is fully
+//! built. The list's header records the spec commit it was checked against.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -17,27 +20,49 @@ pub(crate) const LIST_FILE: &str = "not-yet-built.txt";
 /// The header line that records the spec commit.
 const COMMIT_LINE: &str = "# spec commit: ";
 
+/// What follows the ID on a partly built line.
+const PARTLY_BUILT: &str = "partly built:";
+
 /// The fixed header text above the commit line.
 const HEADER: &str = "\
-# IDs the spec defines that have no test yet (REQUIREMENTS R-35, R-36).
+# IDs the spec defines that are not fully built (REQUIREMENTS R-35, R-36).
+# A plain line is an ID that has no test yet. A line written
+#   <ID>  partly built: <what is still missing>
+# is an ID that has a test but is only partly built. It stays until the ID is
+# fully built, then the line goes (the owner's rule, 2026-11-18).
 # The ID check (cargo test -p xtask) fails when a spec ID has neither a test
-# naming it nor a line here, when a test or a line names an ID the spec does
-# not define, and when an ID is both listed and tested. Remove a line when its
-# test is written: the list only shrinks, and is empty before the final
-# release. When the spec moves on, review the IDs it added or changed, list
-# the new ones that have no test, and record the new commit below.
+# naming it nor a line here; when a test or a line names an ID the spec does
+# not define; when an ID is listed twice; when a plain line's ID has a test;
+# and when a partly built line's ID has no test or the line does not say what
+# is missing. The list only shrinks, and is empty before the final release.
+# When the spec moves on, review the IDs it added or changed, list the new
+# ones that are not fully built, and record the new commit below.
 ";
+
+/// One line of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Entry {
+    /// The listed ID.
+    pub(crate) id: Id,
+    /// Its 1-based line.
+    pub(crate) line: usize,
+    /// On a partly built line, what is still missing; `None` on a plain
+    /// line.
+    pub(crate) missing: Option<String>,
+}
 
 /// The parsed list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct List {
     /// The spec commit recorded in the header.
     pub(crate) commit: Option<String>,
-    /// Each listed ID with its 1-based line.
-    pub(crate) entries: Vec<(Id, usize)>,
+    /// Each listed ID.
+    pub(crate) entries: Vec<Entry>,
 }
 
-/// Reads the list; lines that are not IDs are reported.
+/// Reads the list; lines that are neither an ID nor a partly built line
+/// are reported, and so are partly built lines that do not say what is
+/// missing.
 pub(crate) fn parse_list(text: &str) -> (List, Vec<String>) {
     let mut problems = Vec::new();
     let mut list = List {
@@ -59,10 +84,34 @@ pub(crate) fn parse_list(text: &str) -> (List, Vec<String>) {
         if entry.is_empty() {
             continue;
         }
-        match Id::parse(entry) {
-            Some(id) => list.entries.push((id, number)),
-            None => problems.push(format!("{LIST_FILE} line {number} is not an ID: {entry:?}")),
-        }
+        let (first, rest) = entry
+            .split_once(char::is_whitespace)
+            .map_or((entry, ""), |(first, rest)| (first, rest.trim()));
+        let Some(id) = Id::parse(first) else {
+            problems.push(format!("{LIST_FILE} line {number} is not an ID: {entry:?}"));
+            continue;
+        };
+        let missing = if rest.is_empty() {
+            None
+        } else if let Some(missing) = rest.strip_prefix(PARTLY_BUILT) {
+            let missing = missing.trim();
+            if missing.is_empty() {
+                problems.push(format!(
+                    "{LIST_FILE} line {number} marks {id} partly built but does not say what is missing"
+                ));
+            }
+            Some(missing.to_owned())
+        } else {
+            problems.push(format!(
+                "{LIST_FILE} line {number}: after {id} expected `{PARTLY_BUILT} <what is missing>` or nothing, found {rest:?}"
+            ));
+            continue;
+        };
+        list.entries.push(Entry {
+            id,
+            line: number,
+            missing,
+        });
     }
     (list, problems)
 }
@@ -214,7 +263,7 @@ pub(crate) fn compare(inputs: &Inputs<'_>) -> Vec<String> {
         }
     }
     let mut listed: BTreeMap<Id, usize> = BTreeMap::new();
-    for (id, line) in &inputs.list.entries {
+    for Entry { id, line, missing } in &inputs.list.entries {
         if let Some(first) = listed.insert(*id, *line) {
             problems.push(format!(
                 "{LIST_FILE} lists {id} twice (lines {first} and {line})"
@@ -224,12 +273,18 @@ pub(crate) fn compare(inputs: &Inputs<'_>) -> Vec<String> {
             problems.push(format!(
                 "{LIST_FILE} line {line} lists {id}, which the spec does not define"
             ));
+            continue;
         }
-        if let Some(tests) = tested.get(id) {
-            problems.push(format!(
-                "{id} is tested by {} and still listed in {LIST_FILE} (line {line}): remove the line",
+        match (tested.get(id), missing) {
+            (Some(tests), None) => problems.push(format!(
+                "{id} is tested by {} and still listed in {LIST_FILE} (line {line}): remove the line if {id} is fully built, or write it `{id}  {PARTLY_BUILT} <what is missing>`",
                 tests.join(", ")
-            ));
+            )),
+            (None, Some(_)) => problems.push(format!(
+                "{LIST_FILE} line {line} marks {id} partly built, but no test names it: write a test whose name starts with {}, or make the line just `{id}`",
+                id.test_prefix()
+            )),
+            _ => {}
         }
     }
     for id in inputs.defined {

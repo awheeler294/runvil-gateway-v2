@@ -86,6 +86,96 @@ fn fails_for_an_id_both_listed_and_tested() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].contains("still listed"), "{found:?}");
     assert!(found[0].contains("`s1_1_done` (t.rs:1)"), "{found:?}");
+    assert!(found[0].contains("partly built: "), "{found:?}");
+}
+
+#[test]
+fn a_partly_built_line_keeps_what_is_missing() {
+    let (list, junk) = parse_list("C-3.5  partly built: browser hand-off, --print-url\n");
+    assert!(junk.is_empty(), "{junk:?}");
+    assert_eq!(list.entries.len(), 1);
+    let entry = &list.entries[0];
+    assert_eq!(entry.id.to_string(), "C-3.5");
+    assert_eq!(entry.line, 1);
+    assert_eq!(
+        entry.missing.as_deref(),
+        Some("browser hand-off, --print-url")
+    );
+    let (list, _) = parse_list("S-1.1\n");
+    assert_eq!(list.entries[0].missing, None);
+}
+
+#[test]
+fn passes_for_a_partly_built_id_with_a_test() {
+    let found = problems(
+        &["S-1.1", "C-3.5"],
+        &["s1_1_done", "c3_5_second_launch"],
+        &["C-3.5 partly built: the browser hand-off"],
+        COMMIT,
+    );
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn fails_for_a_partly_built_id_with_no_test() {
+    let found = problems(&["C-3.5"], &[], &["C-3.5 partly built: everything"], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("line 2 marks C-3.5 partly built, but no test names it"),
+        "{found:?}"
+    );
+    assert!(found[0].contains("starts with c3_5_"), "{found:?}");
+}
+
+#[test]
+fn fails_for_a_partly_built_line_that_does_not_say_what_is_missing() {
+    for text in ["C-3.5 partly built:\n", "C-3.5 partly built:   \n"] {
+        let (list, junk) = parse_list(text);
+        assert_eq!(
+            junk,
+            ["not-yet-built.txt line 1 marks C-3.5 partly built but does not say what is missing"],
+            "{text:?}"
+        );
+        assert_eq!(list.entries.len(), 1, "{text:?}");
+    }
+}
+
+#[test]
+fn fails_for_other_text_after_an_id() {
+    for text in [
+        "C-3.5 done\n",
+        "C-3.5 Partly built: x\n",
+        "C-3.5 partly built x\n",
+    ] {
+        let (list, junk) = parse_list(text);
+        assert_eq!(junk.len(), 1, "{text:?}: {junk:?}");
+        assert!(
+            junk[0].contains("line 1: after C-3.5 expected `partly built: <what is missing>`"),
+            "{junk:?}"
+        );
+        assert!(list.entries.is_empty(), "{text:?}");
+    }
+}
+
+#[test]
+fn fails_for_an_id_listed_both_plain_and_partly_built() {
+    let found = problems(
+        &["C-3.5"],
+        &["c3_5_x"],
+        &["C-3.5 partly built: y", "C-3.5"],
+        COMMIT,
+    );
+    assert!(
+        found.contains(&"not-yet-built.txt lists C-3.5 twice (lines 2 and 3)".to_owned()),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn fails_for_a_partly_built_unknown_id() {
+    let found = problems(&["S-1.1"], &["s1_1_x"], &["C-9.9 partly built: y"], COMMIT);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("line 2 lists C-9.9"), "{found:?}");
 }
 
 #[test]
@@ -126,8 +216,13 @@ fn the_list_round_trips_and_reports_junk() {
     let (list, problems) = parse_list(&text);
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(list.commit.as_deref(), Some(COMMIT));
-    let listed: Vec<String> = list.entries.iter().map(|(id, _)| id.to_string()).collect();
+    let listed: Vec<String> = list
+        .entries
+        .iter()
+        .map(|entry| entry.id.to_string())
+        .collect();
     assert_eq!(listed, ["S-1.2", "C-1.1"]);
+    assert!(list.entries.iter().all(|entry| entry.missing.is_none()));
     let (_, junk) = parse_list("S-1.1 # a note\nnot an id\n");
     assert_eq!(
         junk,

@@ -33,29 +33,18 @@ the code).
     Ctrl+C, so `gateway.json` is left behind (Workshop treats it as stale);
   - Ctrl+C has no outside test (the owner checks it by hand).
 
-## Partly built in the MVP
+## Partly built IDs
 
-- **S-2.15, the Gateway's own key when the settings file has none.**
-  Generating a key and keeping it encrypted is stage 2 (with secrets). The
-  MVP writes the first-run key in plain text in `settings.toml` and refuses
-  to start with a file that has no `[server] api_key`
-  (`server.api_key is missing`).
-- **Keys written by hand** (the spec is silent; decide later):
-  - a very short key is hidden from the log by its exact value wherever it
-    appears, so ordinary words in log lines can come out garbled;
-  - a key with spaces around it never matches, because the key a caller
-    sends with `Bearer` is trimmed.
-- **C-3.5, a second launch.** Only "exit 0 without starting a second
-  Gateway" is built; the browser hand-off, `--print-url` and `--login` are
-  stage 2.
-- **C-3.7, `POST /shutdown`.** The 403 for a caller on another computer has
-  only an inside test: it cannot be reached while the MVP binds loopback; an
-  outside test comes with the explicit address (C-1.6) in stage 2.
-  Cancelling downloads comes with downloads.
-- **S-1.24, the stop sequence.** Cancelling downloads, stopping model
-  servers and the `gateway_stopping` event come in sprints 2 and 3.
-- **C-5.1, the model list.** The model entries' fields come in sprint 2.
-- **C-7.4, the progress stream.** "One event per change" is tested only
-  inside the code; the stream merges changes that come faster than a reader
-  takes them into the newest one. An outside test comes when progress
-  changes, in sprint 2.
+Spec IDs the MVP builds only in part are listed in `not-yet-built.txt`, each
+on a `partly built:` line that says what is missing, so the ID check keeps
+them in view. A line comes off only when its ID is fully built (the owner's
+rule, 2026-11-18).
+
+## Keys written by hand
+
+The spec is silent; decide later:
+
+- a very short key is hidden from the log by its exact value wherever it
+  appears, so ordinary words in log lines can come out garbled;
+- a key with spaces around it never matches, because the key a caller
+  sends with `Bearer` is trimmed.
