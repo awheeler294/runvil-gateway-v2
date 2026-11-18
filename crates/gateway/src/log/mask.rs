@@ -7,6 +7,11 @@
 //! name (S-21.11); then the well-known key shapes (S-21.13, S-21.26).
 //! Matching works on ASCII bytes only, so a line is only ever cut where a
 //! character starts.
+//!
+//! The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the log"):
+//! a quoted value is hidden up to its closing quote, also after an option
+//! or `Bearer`, with quotes written with a backslash, with spaces or tabs
+//! beside `=` or `:`, and with a value quoted differently from its name.
 
 /// What a hidden value is replaced by.
 pub(crate) const REDACTED: &str = "<redacted>";
@@ -151,43 +156,122 @@ fn skip_blanks(bytes: &[u8], at: usize) -> usize {
     run_end(bytes, at, |byte| byte == b' ' || byte == b'\t')
 }
 
-/// S-21.12: `"name": "value"` (or with single quotes) for a key name; the
-/// value inside its quotes, backslash escapes allowed.
+/// A quote mark: `"` or `'`, written plainly or with a backslash before it
+/// (`\"`, as when a JSON line is logged inside another).
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Quote {
+    /// The quote character.
+    mark: u8,
+    /// Whether it is written with a backslash before it.
+    escaped: bool,
+}
+
+impl Quote {
+    /// How many bytes the quote takes.
+    fn len(self) -> usize {
+        if self.escaped { 2 } else { 1 }
+    }
+}
+
+/// The quote mark at `at`, if any.
+fn quote_at(bytes: &[u8], at: usize) -> Option<Quote> {
+    let (mark, escaped) = match *bytes.get(at)? {
+        b'\\' => (*bytes.get(at + 1)?, true),
+        mark => (mark, false),
+    };
+    matches!(mark, b'"' | b'\'').then_some(Quote { mark, escaped })
+}
+
+/// The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the log"):
+/// a value starting at `start` with a quote mark (plain or with a backslash)
+/// is hidden up to its closing quote, or to the end of the line when there
+/// is none, keeping both quotes. Text glued after the closing quote
+/// (`"abc"def`, one value to a shell) is hidden too, up to where `rest`
+/// (the rule's unquoted value end) stops; the whole value, quotes included,
+/// is then hidden, so no lone quote is left for a later rule to read as
+/// unclosed.
+/// Gives the hidden part (empty for a bare `""`, which is left alone) and
+/// where the value ends; `None` when the value does not start with a quote.
+fn quoted_value(
+    bytes: &[u8],
+    start: usize,
+    rest: impl Fn(&[u8], usize) -> usize,
+) -> Option<((usize, usize), usize)> {
+    let quote = quote_at(bytes, start)?;
+    let inner = start + quote.len();
+    let Some(close) = closing_quote(bytes, inner, quote) else {
+        return Some(((inner, bytes.len()), bytes.len()));
+    };
+    let after = close + quote.len();
+    let glued = rest(bytes, after);
+    Some(if glued > after {
+        ((start, glued), glued)
+    } else {
+        ((inner, close), after)
+    })
+}
+
+/// The end of an option's value from `start`: up to white space.
+fn option_value_end(bytes: &[u8], start: usize) -> usize {
+    run_end(bytes, start, |byte| !byte.is_ascii_whitespace())
+}
+
+/// S-21.12: `"name": "value"` for a key name; the value inside its quotes,
+/// backslash escapes allowed. The owner's decision (PLAN.md, 2026-11-18,
+/// "Quoted secrets in the log"): the quotes may be single or double, written
+/// with a backslash (`\"name\": \"value\"`), and the value's quote kind may
+/// differ from the name's. Its follow-up answers: `=` may stand for `:`
+/// (`"password"="x"`), and a value with no closing quote is hidden to the
+/// end of the line.
 fn quoted_pair(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
-    let quote = *bytes.get(at)?;
-    if quote != b'"' && quote != b'\'' {
+    let quote = quote_at(bytes, at)?;
+    let name_start = at + quote.len();
+    let name_end = run_end(bytes, name_start, is_key_char);
+    if quote_at(bytes, name_end) != Some(quote) {
         return None;
     }
-    let name_end = run_end(bytes, at + 1, is_key_char);
-    if bytes.get(name_end) != Some(&quote) {
-        return None;
-    }
-    let name = bytes[at + 1..name_end].to_ascii_lowercase();
+    let name = bytes[name_start..name_end].to_ascii_lowercase();
     let name = name.strip_prefix(b"x-").unwrap_or(&name);
     if !QUOTED_NAMES.iter().any(|known| known.as_bytes() == name) {
         return None;
     }
-    let colon = skip_blanks(bytes, name_end + 1);
-    if bytes.get(colon) != Some(&b':') {
-        return None;
+    let name_close = name_end + quote.len();
+    let separator = skip_blanks(bytes, name_close);
+    let equals = match bytes.get(separator) {
+        Some(b':') => false,
+        Some(b'=') => true,
+        _ => return None,
+    };
+    let open = skip_blanks(bytes, separator + 1);
+    // With `=`, a quoted name is treated like a plain one (S-21.11): text
+    // glued after the closing quote is hidden, and so is an unquoted value
+    // written with no spaces.
+    if equals {
+        let spaced = separator > name_close || open > separator + 1;
+        return value_span(bytes, open, spaced);
     }
-    let open = skip_blanks(bytes, colon + 1);
-    if bytes.get(open) != Some(&quote) {
-        return None;
-    }
-    let start = open + 1;
-    let end = closing_quote(bytes, start, quote)?;
-    (end > start).then_some((start, end))
+    let (hidden, _) = quoted_value(bytes, open, |_, after| after)?;
+    non_empty(hidden)
 }
 
 /// The position of the `quote` that closes a value starting at `start`,
-/// backslash escapes allowed, or `None` when the line ends first.
-fn closing_quote(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
+/// backslash escapes allowed, or `None` when the line ends first. For a
+/// quote written `\"`, the text is itself escaped once more: `\\` stands for
+/// a backslash, which escapes what follows it.
+fn closing_quote(bytes: &[u8], start: usize, quote: Quote) -> Option<usize> {
     let mut end = start;
     while end < bytes.len() {
         match bytes[end] {
+            b'\\' if quote.escaped => match bytes.get(end + 1) {
+                Some(&mark) if mark == quote.mark => return Some(end),
+                Some(b'\\') => {
+                    end += 2;
+                    end += if bytes.get(end) == Some(&b'\\') { 2 } else { 1 };
+                }
+                _ => end += 2,
+            },
             b'\\' => end += 2,
-            byte if byte == quote => return Some(end),
+            byte if byte == quote.mark && !quote.escaped => return Some(end),
             _ => end += 1,
         }
     }
@@ -228,8 +312,46 @@ fn after_bearer(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
     if start == at + "bearer".len() {
         return None;
     }
+    if let Some((hidden, _)) = quoted_value(bytes, start, value_end) {
+        return non_empty(hidden);
+    }
     let end = value_end(bytes, start);
     (end > start).then_some((start, end))
+}
+
+/// `span` unless it is empty.
+fn non_empty(span: (usize, usize)) -> Option<(usize, usize)> {
+    (span.1 > span.0).then_some(span)
+}
+
+/// Where a value after `=` (or, when `colon`, `:`) at `after` starts, and
+/// whether spaces or tabs were written beside the separator other than the
+/// usual ones after `:`. The owner's decision (PLAN.md, 2026-11-18, and its
+/// follow-up answers): such spaces are allowed only before a quoted value,
+/// so engine lines like `BOS token = 151643` stay readable.
+fn after_separator(bytes: &[u8], after: usize, colon: bool) -> Option<(usize, bool)> {
+    let separator = skip_blanks(bytes, after);
+    let is_colon = match bytes.get(separator) {
+        Some(b'=') => false,
+        Some(b':') if colon => true,
+        _ => return None,
+    };
+    let start = skip_blanks(bytes, separator + 1);
+    let spaced = separator > after || (!is_colon && start > separator + 1);
+    Some((start, spaced))
+}
+
+/// The hidden part of a key name's value from `start`: a quoted value as
+/// [`quoted_value`] says; otherwise `None` when `spaced`, or up to
+/// [`value_end`].
+fn value_span(bytes: &[u8], start: usize, spaced: bool) -> Option<(usize, usize)> {
+    if let Some((hidden, _)) = quoted_value(bytes, start, value_end) {
+        return non_empty(hidden);
+    }
+    if spaced {
+        return None;
+    }
+    non_empty((start, value_end(bytes, start)))
 }
 
 /// S-21.11: the value after `--api-key` and the other key options, written
@@ -244,8 +366,18 @@ fn after_option(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         Some(b' ' | b'\t') => skip_blanks(bytes, after),
         _ => return None,
     };
-    let end = run_end(bytes, start, |byte| !byte.is_ascii_whitespace());
-    (end > start).then_some((start, end))
+    // A quoted value, `=` with spaces beside it allowed, is hidden inside its
+    // quotes; any other value is hidden as the spec says, never less.
+    if let Some((separated, _)) = after_separator(bytes, after, false)
+        && let Some((hidden, _)) = quoted_value(bytes, separated, option_value_end)
+    {
+        return non_empty(hidden);
+    }
+    if let Some((hidden, _)) = quoted_value(bytes, start, option_value_end) {
+        return non_empty(hidden);
+    }
+    let end = option_value_end(bytes, start);
+    non_empty((start, end))
 }
 
 /// S-21.11: the value of a key name written `name=value` or `name: value`.
@@ -258,34 +390,19 @@ fn after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
     let name = NAMES
         .iter()
         .find(|name| starts_with_ignoring_case(bytes, at, name))?;
-    let after = at + name.len();
-    let start = match bytes.get(after) {
-        Some(b'=') => after + 1,
-        Some(b':') => skip_blanks(bytes, after + 1),
-        _ => return None,
-    };
-    // The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the
-    // log"): a value that starts with a quote is hidden up to its closing
-    // quote (or the end of the line), keeping both quotes; an empty quoted
-    // value is left alone.
-    if let Some(&quote) = bytes
-        .get(start)
-        .filter(|&&byte| byte == b'"' || byte == b'\'')
-    {
-        let inner = start + 1;
-        let end = closing_quote(bytes, inner, quote).unwrap_or(bytes.len());
-        return (end > inner).then_some((inner, end));
-    }
-    let mut end = value_end(bytes, start);
-    if end == start {
-        return None;
-    }
+    let (start, spaced) = after_separator(bytes, at + name.len(), true)?;
+    let quoted = quote_at(bytes, start).is_some();
+    let (start, mut end) = value_span(bytes, start, spaced)?;
     let scheme = &bytes[start..end];
     if *name == "authorization"
+        && !quoted
         && scheme.iter().all(u8::is_ascii_alphabetic)
         && bytes.get(end) == Some(&b' ')
     {
-        let credentials = value_end(bytes, end + 1);
+        let credentials = match quoted_value(bytes, end + 1, value_end) {
+            Some((hidden, value_end)) if hidden.1 > hidden.0 => value_end,
+            _ => value_end(bytes, end + 1),
+        };
         if credentials > end + 1 {
             end = credentials;
         }

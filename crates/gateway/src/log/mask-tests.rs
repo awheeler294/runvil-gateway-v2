@@ -70,6 +70,192 @@ fn s21_11_quoted_values_of_key_names_are_hidden_up_to_the_closing_quote() {
 }
 
 #[test]
+fn s21_11_quoted_values_after_options_and_bearer_are_hidden() {
+    assert_eq!(
+        hidden(r#"--password "hunter 2" --port 1"#),
+        r#"--password "<redacted>" --port 1"#
+    );
+    assert_eq!(
+        hidden(r#"--password="hunter 2" x"#),
+        r#"--password="<redacted>" x"#
+    );
+    assert_eq!(hidden("--api-key 'a b' x"), "--api-key '<redacted>' x");
+    assert_eq!(hidden(r#"--token "abc def"#), r#"--token "<redacted>"#);
+    assert_eq!(hidden(r#"Bearer "abc def" x"#), r#"Bearer "<redacted>" x"#);
+    assert_eq!(hidden("bearer 'abc"), "bearer '<redacted>");
+    assert_eq!(
+        hidden(r#"Authorization: Bearer "abc def" next"#),
+        "Authorization: <redacted> next"
+    );
+    assert_eq!(
+        hidden(r#"Authorization: Basic "abc def""#),
+        "Authorization: <redacted>"
+    );
+}
+
+#[test]
+fn s21_11_values_in_backslash_quotes_are_hidden() {
+    assert_eq!(
+        hidden(r#"password=\"hunter2\" ok"#),
+        r#"password=\"<redacted>\" ok"#
+    );
+    assert_eq!(hidden(r#"token: \"a b\""#), r#"token: \"<redacted>\""#);
+    assert_eq!(hidden(r#"password=\"hunter2"#), r#"password=\"<redacted>"#);
+    assert_eq!(
+        hidden(r#"--password \"hunter 2\" x"#),
+        r#"--password \"<redacted>\" x"#
+    );
+    assert_eq!(
+        hidden(r#"Bearer \"abc def\" x"#),
+        r#"Bearer \"<redacted>\" x"#
+    );
+}
+
+#[test]
+fn s21_12_pairs_in_backslash_quotes_are_hidden() {
+    assert_eq!(
+        hidden(r#"{"msg":"{\"password\":\"hunter2\"}"}"#),
+        r#"{"msg":"{\"password\":\"<redacted>\"}"}"#
+    );
+    assert_eq!(
+        hidden(r#"{"msg":"{\"api_key\": \"a\\\"b\", \"name\": \"n\"}"}"#),
+        r#"{"msg":"{\"api_key\": \"<redacted>\", \"name\": \"n\"}"}"#
+    );
+}
+
+#[test]
+fn s21_11_s21_12_blanks_beside_equals_or_colon_are_allowed() {
+    assert_eq!(hidden(r#"password= "x""#), r#"password= "<redacted>""#);
+    assert_eq!(hidden(r#"password ="x""#), r#"password ="<redacted>""#);
+    assert_eq!(
+        hidden(r#"password = "x y" z"#),
+        r#"password = "<redacted>" z"#
+    );
+    assert_eq!(hidden("token\t:\t\"abc\""), "token\t:\t\"<redacted>\"");
+    assert_eq!(
+        hidden(r#"password = \"x\""#),
+        r#"password = \"<redacted>\""#
+    );
+    assert_eq!(
+        hidden(r#"--password = "x" y"#),
+        r#"--password = "<redacted>" y"#
+    );
+    assert_eq!(hidden(r#"--password ="x""#), r#"--password ="<redacted>""#);
+    assert_eq!(
+        hidden(r#"{"password" : "x"}"#),
+        r#"{"password" : "<redacted>"}"#
+    );
+}
+
+#[test]
+fn s21_11_unquoted_option_forms_hide_what_the_spec_hides() {
+    assert_eq!(hidden("--password= x"), "--password= <redacted>");
+    assert_eq!(hidden("--password =x"), "--password <redacted>");
+    assert_eq!(hidden("--password x"), "--password <redacted>");
+    assert_eq!(hidden("--password=x"), "--password=<redacted>");
+    assert_eq!(hidden("--password = x y"), "--password <redacted> x y");
+}
+
+#[test]
+fn s21_11_text_glued_after_a_closing_quote_is_hidden_too() {
+    assert_eq!(
+        hidden(r#"--password="abc"def --port 1"#),
+        "--password=<redacted> --port 1"
+    );
+    assert_eq!(
+        hidden("--api-key 'sk'secretpart x"),
+        "--api-key <redacted> x"
+    );
+    assert_eq!(hidden(r#"--token "a"b"#), "--token <redacted>");
+    assert_eq!(hidden("--hf-token=''hf_short x"), "--hf-token=<redacted> x");
+    assert_eq!(hidden(r#"--password=""x"#), "--password=<redacted>");
+    assert_eq!(
+        hidden(r#"password="abc"def&x=1"#),
+        "password=<redacted>&x=1"
+    );
+    assert_eq!(hidden(r#"password=""x y"#), "password=<redacted> y");
+    assert_eq!(hidden(r#"Bearer "abc"def x"#), "Bearer <redacted> x");
+    assert_eq!(
+        hidden(r#"--password="abc" --port 1"#),
+        r#"--password="<redacted>" --port 1"#
+    );
+}
+
+#[test]
+fn s21_12_an_unquoted_value_after_a_quoted_name_and_equals_is_hidden() {
+    assert_eq!(
+        hidden(r#""password"=hunter2 x"#),
+        r#""password"=<redacted> x"#
+    );
+    assert_eq!(hidden("'token'=abc&y=1"), "'token'=<redacted>&y=1");
+    assert_eq!(hidden(r#""password" = hunter2"#), r#""password" = hunter2"#);
+}
+
+#[test]
+fn s21_11_s21_12_unquoted_values_keep_the_no_space_rule() {
+    for line in ["password = x y", "password =x", "password= x"] {
+        assert_eq!(hidden(line), line, "{line:?}");
+    }
+}
+
+#[test]
+fn s21_12_value_quotes_may_differ_from_name_quotes() {
+    assert_eq!(hidden(r#"{"token":'x'}"#), r#"{"token":'<redacted>'}"#);
+    assert_eq!(hidden(r#"{'token':"x"}"#), r#"{'token':"<redacted>"}"#);
+}
+
+#[test]
+fn s21_12_an_unclosed_quoted_pair_is_hidden_to_the_end_of_the_line() {
+    assert_eq!(
+        hidden(r#"{"password":"hunter2"#),
+        r#"{"password":"<redacted>"#
+    );
+    assert_eq!(
+        hidden(r#"{"msg":"{\"password\":\"hunter2"#),
+        r#"{"msg":"{\"password\":\"<redacted>"#
+    );
+    assert_eq!(hidden(r#"{"token":'abc"#), r#"{"token":'<redacted>"#);
+}
+
+#[test]
+fn s21_12_a_quoted_name_followed_by_equals_is_hidden() {
+    assert_eq!(
+        hidden(r#"x "password"="hunter2" y"#),
+        r#"x "password"="<redacted>" y"#
+    );
+    assert_eq!(hidden("'password'='x'"), "'password'='<redacted>'");
+    assert_eq!(
+        hidden(r#"\"password\"=\"x\""#),
+        r#"\"password\"=\"<redacted>\""#
+    );
+}
+
+#[test]
+fn s21_11_s21_12_lines_that_only_look_like_keys_are_left_alone() {
+    for line in [
+        "the password field is required",
+        "password=",
+        "password = ",
+        "password\n= x",
+        "password=\nx",
+        r#"password="""#,
+        r#"password=\"\""#,
+        r#"--password "" x"#,
+        r#"Bearer "" x"#,
+        r#"{"password": ""}"#,
+        r#"{\"password\":\"\"}"#,
+        "mytoken=abc tokens = 5",
+        "print_info: BOS token        = 151643 '<|endoftext|>'",
+        "invalid secret : expected 64 hex",
+        "sig = abc",
+        "GET /x?token= 200",
+        r#"{"mytoken": "x", "tokens" : 'y'}"#,
+    ] {
+        assert_eq!(hidden(line), line, "{line:?}");
+    }
+}
+
+#[test]
 fn s21_11_bearer_values_and_address_passwords_are_hidden() {
     assert_eq!(
         hidden("Authorization: Bearer abc.def"),
