@@ -234,14 +234,14 @@ fn download(
     name: &str,
     on_assets_host: bool,
 ) -> Response {
-    let bytes = config
+    let asset = config
         .releases
         .iter()
         .filter(|release| release.tag_name == tag)
         .flat_map(|release| &release.assets)
-        .find(|asset| asset.name == name)
-        .and_then(|asset| asset_bytes(shared, asset));
-    let Some(bytes) = bytes else {
+        .find(|asset| asset.name == name);
+    let found = asset.and_then(|asset| asset_bytes(shared, asset).map(|bytes| (asset, bytes)));
+    let Some((asset, bytes)) = found else {
         return answer(404, &[("content-type", "text/plain")], "Not Found");
     };
     if config.redirect_downloads && !on_assets_host {
@@ -255,6 +255,7 @@ fn download(
         data: bytes,
         range: received.header(header::RANGE),
         head: received.method == "HEAD",
+        bytes_per_second: asset.bytes_per_second,
         ..Transfer::default()
     })
 }

@@ -5,7 +5,8 @@
 //! On first run the file is written with a fresh random key (S-2.15: kept in
 //! plain text until stage 2 adds encrypted keys), the listen address
 //! `127.0.0.1:0` and the profile `default` (C-12.1). An existing file is
-//! never overwritten. The MVP reads only `[server] bind` and `api_key`.
+//! never overwritten. The MVP reads only `[server] bind` and `api_key`, and
+//! `[local] llama_server_path` (S-13.1).
 
 use std::fmt;
 use std::fs::{self, OpenOptions};
@@ -53,6 +54,9 @@ pub(crate) struct Settings {
     pub(crate) bind: SocketAddr,
     /// `[server] api_key`: the bearer key.
     pub(crate) api_key: ApiKey,
+    /// `[local] llama_server_path`: the model server program to use
+    /// (S-13.1); `None` when left out or empty.
+    pub(crate) llama_server_path: Option<PathBuf>,
 }
 
 /// Why the settings could not be had.
@@ -108,6 +112,14 @@ pub(crate) enum SettingsError {
 struct Document {
     #[serde(default)]
     server: Server,
+    #[serde(default)]
+    local: Local,
+}
+
+/// `[local]` as written: only what the MVP reads.
+#[derive(Debug, Default, Deserialize)]
+struct Local {
+    llama_server_path: Option<String>,
 }
 
 /// `[server]` as written.
@@ -268,13 +280,49 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         }
         Some(key) => Some(ApiKey(key)),
     };
+    let llama_server_path = document
+        .local
+        .llama_server_path
+        .filter(|path| !path.trim().is_empty());
+    if let Some(path) = &llama_server_path
+        && is_network_path(path)
+    {
+        problems.push(network_path_problem(
+            "local.llama_server_path",
+            Path::new(path),
+        ));
+    }
     match (bind, api_key) {
-        (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings { bind, api_key }),
+        (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
+            bind,
+            api_key,
+            llama_server_path: llama_server_path.map(PathBuf::from),
+        }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
             problems,
         }),
     }
+}
+
+/// Whether the path written `text` names another computer or a device
+/// (S-2.18): on Windows, after surrounding spaces, two `\` or `/` in any
+/// mix, or `\??\`. Judged from the text alone, so nothing is contacted.
+pub(crate) fn is_network_path(text: &str) -> bool {
+    let text = text.trim();
+    cfg!(windows)
+        && (text.starts_with(r"\??\")
+            || text
+                .get(..2)
+                .is_some_and(|start| start.chars().all(|c| c == '\\' || c == '/')))
+}
+
+/// S-2.18's refusal of the network or device path `path` named by `setting`.
+pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
+    format!(
+        "{setting} ({}) is a network or device path; only files and folders on this computer's drives may be named (Windows would contact the computer it names)",
+        path.display()
+    )
 }
 
 #[cfg(test)]

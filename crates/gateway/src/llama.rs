@@ -1,0 +1,254 @@
+//! llama.cpp: finding the model server program and installing the
+//! program's own copy (S-13).
+//!
+//! At start-up, after the Gateway is already answering, a background thread
+//! repairs an interrupted install (S-13.15), looks for the program
+//! (S-13.1) and, when nothing at all is found and the program's own
+//! llama.cpp folder is missing or empty, installs llama.cpp by itself
+//! (S-1.4, S-13.41).
+//!
+//! The MVP installs one pinned official build (PLAN.md, the owner's
+//! decision 3): release [`PINNED_TAG`], its `win-vulkan-x64` build file,
+//! checked against GitHub's published digest. Following the newest release
+//! and choosing the backend for this computer are stage 2. The install
+//! lives in `<home>/.runvil/gateway-v2/llama.cpp` (decision 1), with its
+//! working folders beside it.
+
+pub(crate) mod fetch;
+pub(crate) mod find;
+pub(crate) mod github;
+pub(crate) mod install;
+pub(crate) mod place;
+pub(crate) mod record;
+#[cfg(test)]
+mod scratch;
+pub(crate) mod unpack;
+
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::thread;
+
+use crate::progress::{Progress, Summary};
+use crate::startup::places::Places;
+use find::{Found, Lookup, Source};
+use github::GitHub;
+use place::{Folders, Repair};
+
+/// The one llama.cpp release the MVP installs (PLAN.md, sprint 2).
+pub(crate) const PINNED_TAG: &str = "b12503";
+
+/// The MVP's backend: the Vulkan build (PLAN.md, the owner's decision 3).
+pub(crate) const BACKEND: &str = "vulkan";
+
+/// What an automatic install records as the choice (S-13.41).
+const AUTOMATIC: &str = "auto";
+
+/// The environment the llama.cpp side reads.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Environment {
+    /// `RUNVIL_LLAMA_SERVER`.
+    pub(crate) llama_server: Option<OsString>,
+    /// `PATH`.
+    pub(crate) path: Option<OsString>,
+    /// `RUNVIL_GITHUB_API_URL`.
+    pub(crate) github_api: Option<String>,
+    /// `GH_TOKEN`, else `GITHUB_TOKEN` (S-13.8).
+    pub(crate) token: Option<String>,
+}
+
+impl Environment {
+    /// Reads the environment through `var`; empty counts as not set.
+    pub(crate) fn from_env(var: impl Fn(&str) -> Option<OsString>) -> Self {
+        let set = |name: &str| var(name).filter(|value| !value.is_empty());
+        let text = |name: &str| set(name).and_then(|value| value.into_string().ok());
+        Self {
+            llama_server: set("RUNVIL_LLAMA_SERVER"),
+            path: set("PATH"),
+            github_api: text("RUNVIL_GITHUB_API_URL"),
+            token: text("GH_TOKEN").or_else(|| text("GITHUB_TOKEN")),
+        }
+    }
+}
+
+impl Source {
+    /// The source's name (S-13.22).
+    fn name(self) -> &'static str {
+        match self {
+            Self::ConfigFile => "config_file",
+            Self::Env => "env",
+            Self::Own => "own",
+            Self::Path => "path",
+        }
+    }
+}
+
+/// The install folder and its working folders, from `places`.
+pub(crate) fn folders(places: &Places) -> Folders {
+    Folders {
+        install: places.llama_dir.clone(),
+        download: places.llama_work_dir("download"),
+        staging: places.llama_work_dir("staging"),
+        rollback: places.llama_work_dir("rollback"),
+    }
+}
+
+/// Starts the background work of start-up steps 6 and 7 (S-1.1): the
+/// repair, the look for the program and, when called for, the automatic
+/// install. `setting` is `[local] llama_server_path`.
+pub(crate) fn start_up(
+    places: &Places,
+    setting: Option<PathBuf>,
+    environment: Environment,
+    progress: Progress,
+) {
+    let folders = folders(places);
+    let started = thread::Builder::new()
+        .name("llama.cpp".to_owned())
+        .spawn(move || in_background(&folders, setting.as_deref(), &environment, &progress));
+    if let Err(error) = started {
+        tracing::error!("cannot start looking for llama-server: {error}");
+    }
+}
+
+/// The work [`start_up`] starts.
+fn in_background(
+    folders: &Folders,
+    setting: Option<&Path>,
+    environment: &Environment,
+    progress: &Progress,
+) {
+    let repair = place::repair(folders);
+    match &repair {
+        Repair::Nothing => {}
+        Repair::Restored => restored(folders),
+        Repair::Failed(reason) => not_restored(folders, reason),
+    }
+    let found = look(folders, setting, environment);
+    if found != Found::Nothing {
+        return;
+    }
+    if let Some(refusal) = automatic_install_refusal(folders, &repair) {
+        tracing::warn!("{refusal}; not installing llama.cpp automatically");
+        return;
+    }
+    tracing::info!("installing llama.cpp automatically: no llama-server found");
+    let installed = automatic_install(folders, environment, progress);
+    progress.set(Summary::default());
+    match installed {
+        Ok(_) => {
+            look(folders, setting, environment);
+        }
+        Err(reason) => tracing::error!("the automatic llama.cpp install failed: {reason}"),
+    }
+}
+
+/// Why the automatic install must not run, if it must not: it never
+/// replaces or deletes a build (S-13.20), so it runs only into a missing or
+/// empty install folder, and not while an earlier build waits in the
+/// rollback folder because putting it back failed (S-13.15).
+fn automatic_install_refusal(folders: &Folders, repair: &Repair) -> Option<String> {
+    if matches!(repair, Repair::Failed(_)) || record::read(&folders.rollback).is_some() {
+        return Some(format!(
+            "an earlier llama.cpp install in {} could not be put back",
+            folders.rollback.display()
+        ));
+    }
+    if is_empty(&folders.install) {
+        return None;
+    }
+    Some(if record::read(&folders.install).is_some() {
+        format!(
+            "the llama.cpp install in {} is incomplete: its record names a program that is not there",
+            folders.install.display()
+        )
+    } else {
+        format!(
+            "{} holds files that are not the Gateway's own llama.cpp install",
+            folders.install.display()
+        )
+    })
+}
+
+/// Looks for the program (S-13.1) and logs what was found (S-1.4).
+fn look(folders: &Folders, setting: Option<&Path>, environment: &Environment) -> Found {
+    let found = find::find(&Lookup {
+        setting,
+        variable: environment.llama_server.as_deref(),
+        own_dir: &folders.install,
+        path: environment.path.as_deref(),
+    });
+    match &found {
+        Found::Program(program, source) => {
+            tracing::info!("using llama-server at {}", program.display());
+            tracing::debug!("llama-server source: {}", source.name());
+        }
+        Found::Error(_) | Found::Nothing => {
+            let reason = found.reason().unwrap_or_default();
+            tracing::warn!("no llama-server found ({reason}); local models are unavailable");
+        }
+    }
+    found
+}
+
+/// The automatic first install (S-13.41): the pinned release, the Vulkan
+/// build, recorded as chosen automatically.
+fn automatic_install(
+    folders: &Folders,
+    environment: &Environment,
+    progress: &Progress,
+) -> Result<PathBuf, String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
+    let github = GitHub::new(
+        environment.github_api.as_deref(),
+        environment.token.as_deref(),
+    )?;
+    let plan = install::Plan {
+        github: &github,
+        folders,
+        tag: PINNED_TAG,
+        backend: BACKEND,
+        system: system(),
+        backend_choice: AUTOMATIC,
+        progress,
+        version_limit: place::VERSION_LIMIT,
+    };
+    runtime.block_on(install::install(&plan))
+}
+
+/// The `<system>` part of the Vulkan build's name for this computer
+/// (S-13.7); the MVP has only the Windows x64 one.
+fn system() -> Option<&'static str> {
+    (cfg!(windows) && cfg!(target_arch = "x86_64")).then_some("win-vulkan-x64")
+}
+
+/// Whether `folder` is missing or empty.
+fn is_empty(folder: &Path) -> bool {
+    match fs::read_dir(folder) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Logs that an interrupted install was put back (S-13.15).
+fn restored(folders: &Folders) {
+    tracing::warn!(
+        "put the llama.cpp install back from {} after an interrupted install",
+        folders.rollback.display()
+    );
+}
+
+/// Logs that putting an interrupted install back failed (S-13.15).
+fn not_restored(folders: &Folders, reason: &str) {
+    tracing::error!(
+        "cannot put the llama.cpp install back from {} after an interrupted install ({reason})",
+        folders.rollback.display()
+    );
+}
+
+#[cfg(test)]
+#[path = "llama-tests.rs"]
+mod tests;

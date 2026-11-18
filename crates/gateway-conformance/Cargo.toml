@@ -18,5 +18,9 @@ doctest = false
 serde_json.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+# The fake outside services (never the Gateway itself).
+gateway-fakes = { path = "../gateway-fakes" }
+
 [lints]
 workspace = true

@@ -9,6 +9,11 @@
 //! process exits with a non-zero status. A launch that finds the lock held
 //! waits for the holder instead of serving ([`second`], C-3.5).
 //!
+//! Once serving, a background thread does the llama.cpp start-up work
+//! (S-1.1 steps 6 and 7, [`crate::llama`]): it repairs an interrupted
+//! install, looks for the model server program and, when none is found,
+//! installs llama.cpp.
+//!
 //! Ctrl+C and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
 //! `shutting down` is logged, event streams end, no new connections are
 //! accepted, open ones get up to 10 seconds, the discovery file is removed
@@ -34,6 +39,7 @@ use tokio::sync::oneshot;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
 use crate::http;
+use crate::llama;
 use crate::log::{Secrets, Sink};
 use crate::progress::Progress;
 use crate::settings::{self, SettingsError};
@@ -178,11 +184,12 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         SystemTime::now(),
     )?;
     let stop = Stop::new();
+    let progress = Progress::new();
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
         check_host: address.ip().is_loopback(),
-        progress: Progress::new(),
+        progress: progress.clone(),
         stop: stop.clone(),
     });
     let (close, closing) = oneshot::channel::<()>();
@@ -201,6 +208,16 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     tracing::info!(
         "runvil-gateway {} serving on http://{address}",
         env!("CARGO_PKG_VERSION")
+    );
+    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
+    if let Some(token) = &environment.token {
+        secrets.hide(token);
+    }
+    llama::start_up(
+        places,
+        settings.llama_server_path.clone(),
+        environment,
+        progress,
     );
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),

@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use crate::HarnessError;
@@ -67,30 +67,32 @@ fn executable_in(message: &str) -> Option<PathBuf> {
 
 /// The message for a failed build: the compiler's messages (from Cargo's
 /// JSON report on standard output), then Cargo's own standard error.
-fn build_failure(stdout: &str, stderr: &str) -> String {
+fn build_failure(bin: &str, stdout: &str, stderr: &str) -> String {
     let compiler: Vec<String> = stdout
         .lines()
         .filter(|line| line.contains("\"reason\":\"compiler-message\""))
         .filter_map(|line| json_string(line, "rendered"))
         .collect();
     format!(
-        "cargo build of runvil-gateway failed:\n{}{}",
+        "cargo build of {bin} failed:\n{}{}",
         compiler.concat(),
         stderr.trim()
     )
 }
 
-/// Builds the executable and returns the path Cargo reports for it.
-fn build() -> Result<PathBuf, HarnessError> {
+/// Builds the program `bin` of the package `package` and returns the path
+/// Cargo reports for it.
+fn build(package: &str, bin: &str) -> Result<PathBuf, HarnessError> {
     let output = Command::new(env!("CARGO"))
-        .args(["build", "--locked", "--quiet", "--package", "gateway"])
-        .args(["--bin", "runvil-gateway", "--message-format", "json"])
+        .args(["build", "--locked", "--quiet", "--package", package])
+        .args(["--bin", bin, "--message-format", "json"])
         .current_dir(workspace_root())
         .stdin(Stdio::null())
         .output()
         .map_err(|error| HarnessError::Executable(format!("cannot run cargo build: {error}")))?;
     if !output.status.success() {
         return Err(HarnessError::Executable(build_failure(
+            bin,
             &String::from_utf8_lossy(&output.stdout),
             &String::from_utf8_lossy(&output.stderr),
         )));
@@ -103,9 +105,9 @@ fn build() -> Result<PathBuf, HarnessError> {
             "cargo build reported {}, which is missing",
             exe.display()
         ))),
-        None => Err(HarnessError::Executable(
-            "cargo build did not report where runvil-gateway is".to_owned(),
-        )),
+        None => Err(HarnessError::Executable(format!(
+            "cargo build did not report where {bin} is"
+        ))),
     }
 }
 
@@ -154,11 +156,29 @@ pub fn gateway_exe() -> Result<PathBuf, HarnessError> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     FOUND
         .get_or_init(|| {
-            let found = build().and_then(|exe| probe(&exe).map(|()| exe));
+            let found =
+                build("gateway", "runvil-gateway").and_then(|exe| probe(&exe).map(|()| exe));
             found.map_err(|error| error.to_string())
         })
         .clone()
         .map_err(HarnessError::Executable)
+}
+
+/// The up-to-date fake program `bin` of `gateway-fakes` (`fake-github`,
+/// `fake-llama-server`), built once per test process.
+///
+/// # Errors
+///
+/// When it cannot be built.
+pub fn fake_exe(bin: &str) -> Result<PathBuf, HarnessError> {
+    static FOUND: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+    let mut found = FOUND.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, exe)) = found.iter().find(|(name, _)| name == bin) {
+        return Ok(exe.clone());
+    }
+    let exe = build("gateway-fakes", bin)?;
+    found.push((bin.to_owned(), exe.clone()));
+    Ok(exe)
 }
 
 #[cfg(test)]
@@ -191,7 +211,11 @@ mod tests {
             "\n",
             r#"{"reason":"build-finished","success":false}"#,
         );
-        let text = build_failure(stdout, "error: could not compile `gateway`");
+        let text = build_failure(
+            "runvil-gateway",
+            stdout,
+            "error: could not compile `gateway`",
+        );
         assert!(
             text.contains("error[E0425]: cannot find value `x`\n --> src\\main.rs:3:5"),
             "{text}"

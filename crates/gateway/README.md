@@ -1,7 +1,7 @@
 # gateway
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
-MVP Gateway does; so far (sprint 1, milestone 1.2) it starts up in the
+MVP Gateway does; so far (sprint 2, milestone 2.1) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
 `settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
@@ -15,11 +15,19 @@ for open ones, `gateway.json` removed if it is still this process's, exit 0.
 A launch that finds the instance lock held never serves beside the holder:
 it waits up to 30 s for the holder's live `gateway.json` and exits 0, or
 serves if the lock comes free first; on time-out it logs why and exits 1.
+Once answering, it looks for llama-server in the background (the
+`[local] llama_server_path` setting, `RUNVIL_LLAMA_SERVER`, its own install,
+`PATH`), after putting back an interrupted install; when it finds none and
+its own `llama.cpp` folder is missing or empty, it installs the pinned
+official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
+(`RUNVIL_GITHUB_API_URL` in tests), checked against GitHub's digest, tried
+with `--version` and put in place safely, showing the download in
+`/admin/progress` and `/admin/status`.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (routes, checks,
-errors), `progress` and `log`. In test builds (any build with debug
-assertions, never `cargo build --release`) it first runs the test safeguard
+errors), `llama` (finding and installing llama.cpp), `progress` and `log`. In
+test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it
 stops with a `test safeguard` message. Outside-only compatibility tests live

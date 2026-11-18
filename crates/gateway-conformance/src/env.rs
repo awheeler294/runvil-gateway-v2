@@ -4,7 +4,8 @@
 //! are kept from the test's own environment, every folder variable points
 //! into the test folder, and nothing else is passed on. So the variables of
 //! REQUIREMENTS R-42 (and any other that could lead to real files) are
-//! cleared by construction.
+//! cleared by construction. GitHub is an address nothing answers at
+//! ([`NO_GITHUB`]) unless a test names the fake GitHub.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -64,6 +65,40 @@ fn folder_variables(root: &Path, home: &Path) -> Vec<(&'static str, PathBuf)> {
     ]
 }
 
+/// Where a Gateway under test finds GitHub unless the test starts the fake
+/// GitHub (S-13.8): an address no connection can be made to, so its
+/// automatic llama.cpp install (S-13.41) fails at once and the fast tests
+/// never reach the real internet.
+pub const NO_GITHUB: &str = "http://127.0.0.1:0";
+
+/// Whether the GitHub address `api` is on this computer: an `http` or
+/// `https` address whose host is `127.0.0.1` (or another `127.x` address),
+/// `localhost` or `[::1]`. Anything else, an empty text included, could
+/// reach the internet.
+#[must_use]
+pub fn github_is_local(api: &str) -> bool {
+    let Some(rest) = api
+        .strip_prefix("http://")
+        .or_else(|| api.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains('@') {
+        return false;
+    }
+    let host = if let Some(bracketed) = authority.strip_prefix('[') {
+        bracketed.split(']').next().unwrap_or_default()
+    } else {
+        authority.split(':').next().unwrap_or_default()
+    };
+    host.eq_ignore_ascii_case("localhost")
+        || host == "::1"
+        || host
+            .parse::<std::net::Ipv4Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 /// A `PATH` holding only the system's own program folders.
 fn system_path() -> OsString {
     match std::env::var_os("SystemRoot") {
@@ -86,6 +121,10 @@ pub fn gateway_environment(home: &TestHome) -> Vec<(OsString, OsString)> {
         .filter_map(|name| std::env::var_os(name).map(|value| (OsString::from(name), value)))
         .collect();
     vars.push((OsString::from("PATH"), system_path()));
+    vars.push((
+        OsString::from("RUNVIL_GITHUB_API_URL"),
+        OsString::from(NO_GITHUB),
+    ));
     for (name, path) in folder_variables(home.root(), &home.home()) {
         vars.push((OsString::from(name), path.into_os_string()));
     }

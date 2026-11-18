@@ -25,8 +25,8 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub use env::{CLEARED, gateway_environment};
-pub use exe::gateway_exe;
+pub use env::{CLEARED, NO_GITHUB, gateway_environment, github_is_local};
+pub use exe::{fake_exe, gateway_exe};
 pub use home::TestHome;
 pub use launch::{Finished, GatewayCommand, RunningGateway, run_program};
 pub use places::{Place, gateway_places};
@@ -63,6 +63,12 @@ pub enum HarnessError {
         /// The test folder.
         root: PathBuf,
     },
+    /// The Gateway's `RUNVIL_GITHUB_API_URL` is missing, empty or off this
+    /// computer, so it was not started.
+    #[error(
+        "refusing to start a Gateway: its RUNVIL_GITHUB_API_URL ({0:?}) is not an address on this computer, so it could reach the real GitHub"
+    )]
+    GithubOffThisComputer(String),
     /// The executable could not be built or found, or has no safeguard.
     #[error("{0}")]
     Executable(String),

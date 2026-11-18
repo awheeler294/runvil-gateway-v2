@@ -23,6 +23,9 @@ the code).
   - fake GitHub: `releases/latest` and release notes (S-13.28); `.tar.gz`
     builds (S-13.12); a ready-made rate-limit rule (tests write one with
     `Rule` today, S-13.9);
+  - a way to hold a build folder "in use", so S-13.14's retries on "access
+    denied" get a test (the `--version` time limit is tested with a system
+    program that does not answer);
   - fake online providers and a fake search provider (R-46, stage 3).
 - **Launches, the log and stopping** (left from milestone 1.2):
   - a launch that takes the instance lock after waiting does not rotate
@@ -32,6 +35,11 @@ the code).
   - closing the console window (`CTRL_CLOSE_EVENT`) is not handled, only
     Ctrl+C, so `gateway.json` is left behind (Workshop treats it as stale);
   - Ctrl+C has no outside test (the owner checks it by hand).
+
+- **The llama.cpp install** (left from milestone 2.1's review):
+  - checking the download also against the digest and size PLAN.md
+    records for the pinned build, not only GitHub's (the owner's call);
+  - after a checksum retry the `downloading: N%` log lines repeat from 0.
 
 ## Partly built IDs
 

@@ -63,13 +63,6 @@ impl Progress {
     }
 
     /// Replaces the summary; readers hear of it only when it differs.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "downloads and loads report progress from sprint 2 on"
-        )
-    )]
     pub(crate) fn set(&self, summary: Summary) {
         self.0.send_if_modified(|current| {
             if *current == summary {

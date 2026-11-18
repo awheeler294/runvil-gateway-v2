@@ -53,8 +53,10 @@ sha2 = { version = "0.11.1", default-features = false }
 zip = { version = "9.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # MIT OR Apache-2.0. Stream plumbing for streamed bodies (PLAN.md list).
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-# MIT OR Apache-2.0. HTTP client in tests (PLAN.md list); plain HTTP only,
-# no TLS, proxy or HTTP/2 features.
+# MIT OR Apache-2.0. HTTP client (PLAN.md list): plain HTTP in tests, no
+# proxy or HTTP/2 features. The gateway crate adds `rustls` (rustls with
+# aws-lc-rs and the system's certificates through rustls-platform-verifier)
+# to download llama.cpp from GitHub over https (S-13).
 reqwest = { version = "0.13.5", default-features = false }
 
 [workspace.lints.rust]

@@ -178,3 +178,46 @@ fn the_first_run_file_never_replaces_one_that_appears_meanwhile() {
     );
     assert!(!temp.exists());
 }
+
+#[test]
+fn the_llama_server_path_is_read_and_an_empty_one_is_left_out() {
+    let key = "api_key = \"k\"\n";
+    let read = |local: &str| {
+        parse(Path::new("s.toml"), &format!("[server]\n{key}{local}"))
+            .unwrap()
+            .llama_server_path
+    };
+    assert_eq!(read(""), None);
+    assert_eq!(read("[local]\nllama_server_path = \" \"\n"), None);
+    assert_eq!(
+        read(
+            r"[local]
+llama_server_path = 'C:\llama\llama-server.exe'
+"
+        ),
+        Some(PathBuf::from(r"C:\llama\llama-server.exe"))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_network_or_device_llama_server_path_is_a_problem() {
+    for path in [
+        r"\\server\share\llama-server.exe",
+        "//server/x",
+        r" \/x",
+        r"\??\C:\x",
+    ] {
+        let text = format!("[server]\napi_key = \"k\"\n[local]\nllama_server_path = '{path}'\n");
+        let message = problems(&text);
+        assert!(
+            message.contains("local.llama_server_path (")
+                && message.contains(
+                    "is a network or device path; only files and folders on this computer's drives may be named (Windows would contact the computer it names)"
+                ),
+            "{path}: {message}"
+        );
+    }
+    assert!(!super::is_network_path(r"C:\llama\llama-server.exe"));
+    assert!(!super::is_network_path(r"\llama\x"));
+}

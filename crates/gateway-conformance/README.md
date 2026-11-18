@@ -7,9 +7,11 @@ crate's code (it must not depend on that crate; `cargo test -p xtask` checks
 this). The library part is the harness: a temporary folder per test (named
 from the test, the process id and a counter, removed and checked gone
 afterwards), an environment with every folder variable pointed into it and
-the variables of REQUIREMENTS R-42 cleared, a refusal to start a Gateway
+the variables of REQUIREMENTS R-42 cleared (GitHub set to an address nothing
+answers at, `NO_GITHUB`, unless a test starts the fake GitHub), a refusal to start a Gateway
 unless every folder it would use is inside that folder, and stopping only the
-processes it started, by handle. A Gateway can be started with its output
+processes it started, by handle. `fake_exe` builds the fake programs of
+`gateway-fakes` (a dev-dependency) for the tests that need them. A Gateway can be started with its output
 collected, or as Workshop starts it (`GatewayCommand::like_workshop`: no
 arguments, standard streams sent to null, detached in a new process group,
 but kept in the test runner's job; `with_workshops_exact_flags` also breaks

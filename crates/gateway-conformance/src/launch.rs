@@ -10,7 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::places::check_inside;
-use crate::{HarnessError, TestHome, gateway_environment, gateway_exe, gateway_places};
+use crate::{
+    HarnessError, TestHome, gateway_environment, gateway_exe, gateway_places, github_is_local,
+};
 
 /// How often a running process is looked at while waiting for it.
 const POLL: Duration = Duration::from_millis(20);
@@ -129,6 +131,7 @@ impl<'home> GatewayCommand<'home> {
     /// The process to start, after the place check.
     fn command(&self) -> Result<Command, HarnessError> {
         let vars = self.environment();
+        check_github(&vars)?;
         if self.check_places {
             check_inside(self.home.root(), &gateway_places(&vars))?;
         }
@@ -160,6 +163,22 @@ impl<'home> GatewayCommand<'home> {
     /// executable is unusable, or it cannot be started.
     pub fn spawn(self) -> Result<RunningGateway, HarnessError> {
         RunningGateway::start(self.command()?, self.style)
+    }
+}
+
+/// Refuses an environment whose `RUNVIL_GITHUB_API_URL` is missing, empty
+/// or off this computer, so a test Gateway can never reach the real GitHub
+/// (S-13.8, S-13.41).
+fn check_github(vars: &[(OsString, OsString)]) -> Result<(), HarnessError> {
+    let api = vars
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("RUNVIL_GITHUB_API_URL"))
+        .map(|(_, value)| value.to_string_lossy().into_owned());
+    match api {
+        Some(api) if github_is_local(&api) => Ok(()),
+        other => Err(HarnessError::GithubOffThisComputer(
+            other.unwrap_or_default(),
+        )),
     }
 }
 

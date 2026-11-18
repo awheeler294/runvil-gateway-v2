@@ -116,14 +116,17 @@ The owner's time: about 1 hour of one-time setup, 30–60 minutes of Workshop te
 
 ## Order after the MVP
 
+The owner's new order (decided 2026-11-18). Where DECISIONS.md and this plan disagree on this order, this plan wins.
+
 | Stage | What it adds |
 |---|---|
-| 2 | Secrets; contract file locations and reading old settings files (C-12.1–12.3); tray, Launch at Login and the installer's speech setting (internal tests plus a hand check, C-3.9–3.11); the rest of the command line (C-3.5, C-3.6); switching profiles (C-7.3); keyless local programs and this-computer-only routes (C-10.2, C-10.4); explicit address (C-1.6); newest-build llama.cpp, updates and the processor fallback (S-13) |
-| 3 | Online providers (S-16), the cloud model sheet (C-14), web search (C-6), embeddings and rerank (C-15.1, C-15.2) |
-| 4 | Dictation (C-9, S-23) |
-| 5 | The model library and download screens (S-17 to S-19), then the Settings page from the owner's gist with browser tests (C-8, S-20, S-2 staging, E-1) |
-| 6 | Release packaging (C-13), CI for Windows, macOS and Linux, and a comparison with the old Gateway if the owner allows it |
-| 7+ | The rest of SPEC (request clean-up, thinking, tool repair, fitting, media, adapters, logs and monitoring), then ENHANCEMENTS |
+| 2 | Local models: the Local page and whatever it needs (browse, download, load and unload local models), written in TypeScript. The model hub becomes two separate pages, Local and Remote, each with its own option in the left navigation; this stage builds Local |
+| 3 | The remaining drop-in basics: tray, Launch at Login, the contract's file locations, reading old settings files, and the rest of the command line; also switching profiles (C-7.3), keyless local programs and this-computer-only routes (C-10.2, C-10.4), the explicit address (C-1.6), and following the newest llama.cpp build with updates and the processor fallback (S-13) |
+| 4 | Secrets, online providers, the Remote page, the cloud model sheet and web search; also embeddings and rerank (C-15.1, C-15.2) |
+| 5 | Dictation |
+| 6 | Everything else, then ENHANCEMENTS. Nothing from the earlier order is lost: anything not named above is here, including the rest of the Settings page from the owner's gist with browser tests (C-8, S-20, S-2 staging, E-1), release packaging (C-13), CI for Windows, macOS and Linux, a comparison with the old Gateway if the owner allows it, and the rest of SPEC (request clean-up, thinking, tool repair, fitting, media, adapters, logs and monitoring) |
+
+The owner numbered the new order 1 to 5 after the MVP; this table keeps the MVP as stage 1, so the owner's item 1 is stage 2 here, and so on. Stage numbers mentioned elsewhere in this file (in the owner's earlier answers and the questions below) were written for the earlier order; this table replaces it.
 
 ## Questions kept for later stages
 
@@ -223,7 +226,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 |---|---|---|
 | axum | MIT | HTTP server |
 | tokio | MIT | Async runtime |
-| reqwest with rustls | MIT/Apache-2.0 | HTTP client; its crypto (aws-lc) is ISC, Apache-2.0, MIT and BSD-3-Clause |
+| reqwest with rustls | MIT/Apache-2.0 | HTTP client; its crypto (aws-lc) is ISC, Apache-2.0, MIT, BSD-3-Clause and MIT-0. Its `rustls` feature also brings in hyper-rustls, tokio-rustls, rustls-platform-verifier and webpki-root-certs (CDLA-Permissive-2.0), all within the allowed licenses (milestone 2.1) |
 | serde | MIT/Apache-2.0 | Data formats |
 | serde_json with `preserve_order` | MIT/Apache-2.0 | JSON that keeps key order (S-5.16) |
 | toml | MIT/Apache-2.0 | Settings file |
@@ -278,9 +281,11 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - Workshop starts the new Gateway, and the status bar shows it connected with no version warning.
   - **Quit everything** stops it.
   - Ending it in Task Manager brings it back.
+- **Result (the owner, 2026-11-18): passed.** Workshop started the new Gateway and connected (status "idle", no version warning), brought it back after the owner ended it in Task Manager, and File > Exit stopped it.
 
 **Sprint 2: Download and load**
 - **2.1:** install the pinned official llama.cpp Vulkan build, checking the GitHub `digest`. Record the build in this file.
+  - **The pinned build (chosen 2026-11-18):** tag `b12503` (published 2026-11-18T08:28:45Z), asset `llama-b12503-bin-win-vulkan-x64.zip`, 38,603,975 bytes, digest `sha256:6c83027548f989a4d5c9502b31b580dc5e1254998bd49c1d78e85f316900d118`. Tried on this laptop the same day: the download matched the digest, `llama-server.exe --version` answered `version: 1.0.0-dev (build 12503, commit 4577932fa)`, and `--list-devices` showed `Vulkan0: Intel(R) Arc(TM) 140V GPU (8GB)`. The trial copy was in a temporary folder, deleted afterwards. Loading a real model on it is checked in 2.3 and sprint 3.
 - **2.2:** Hugging Face download with resume and sha256 check, with its progress shown in `/admin/status` and `/admin/progress`.
 - **2.3:**
   - Start and supervise the model server under a Windows job object.

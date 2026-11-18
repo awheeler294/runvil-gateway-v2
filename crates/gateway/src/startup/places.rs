@@ -129,6 +129,13 @@ impl Places {
         self.own_dir.join(format!("settings.toml.{pid}.rv-tmp"))
     }
 
+    /// `llama.cpp.<purpose>`, one of the llama.cpp install's three working
+    /// folders beside it (S-13.2): `download`, `staging` or `rollback`, in
+    /// the Gateway v2 folder.
+    pub(crate) fn llama_work_dir(&self, purpose: &str) -> PathBuf {
+        self.own_dir.join(format!("llama.cpp.{purpose}"))
+    }
+
     /// Every place, named, in a fixed order.
     #[cfg_attr(
         not(debug_assertions),

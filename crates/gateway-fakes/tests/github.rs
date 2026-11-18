@@ -280,6 +280,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sends_a_file_slowly_when_told() {
+        let slow = Asset {
+            bytes_per_second: Some(100_000),
+            ..Asset::new(ZIP, "build.zip")
+        };
+        let config = GithubConfig {
+            releases: vec![release("b6000", vec![slow])],
+            ..GithubConfig::default()
+        };
+        let bytes = vec![7u8; 50_000];
+        let (dir, server) = serving("gh-slow", &[("build.zip", &bytes)], &config);
+        let started = std::time::Instant::now();
+        let fetched = client()
+            .get(format!(
+                "{}/ggml-org/llama.cpp/releases/download/b6000/{ZIP}",
+                server.url()
+            ))
+            .send()
+            .await
+            .unwrap()
+            .bytes()
+            .await
+            .unwrap();
+        assert_eq!(fetched.len(), bytes.len());
+        assert!(
+            started.elapsed() >= std::time::Duration::from_millis(300),
+            "{:?}",
+            started.elapsed()
+        );
+        finish(dir, server);
+    }
+
+    #[tokio::test]
     async fn redirects_downloads_to_an_assets_host() {
         let config = GithubConfig {
             releases: vec![release("b6000", vec![Asset::new(ZIP, "build.zip")])],

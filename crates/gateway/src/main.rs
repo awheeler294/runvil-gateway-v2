@@ -11,6 +11,7 @@
 
 mod discovery;
 mod http;
+mod llama;
 mod log;
 mod progress;
 mod settings;

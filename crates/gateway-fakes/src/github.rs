@@ -17,8 +17,10 @@
 //! Each release has `tag_name`, `name`, `draft`, `prerelease`, `created_at`,
 //! `published_at`, `body` and `assets`; each file `name`, `size`,
 //! `content_type`, `state`, `digest` (`sha256:<hex>` of the file, or null, or
-//! wrong, as chosen) and `browser_download_url`. A file listed without a file
-//! on disk is a missing file (404 when fetched). With `redirect_downloads`,
+//! wrong, as chosen) and `browser_download_url`. A file may be sent slowly
+//! (`bytes_per_second`), so a test can watch a download's progress. A file
+//! listed without a file on disk is a missing file (404 when fetched). With
+//! `redirect_downloads`,
 //! downloads answer 302 to an assets host on a second port of `127.0.0.1`
 //! (`/release-assets/<tag>/<name>`, with ranges), as GitHub sends release
 //! files to its release-assets host. List pages carry `rel="next"` and
@@ -107,6 +109,9 @@ pub struct Asset {
     /// The `digest` listed: left out, `sha256:<hex>` of the file; `"none"`,
     /// null; `"wrong"`, the digest of other bytes; any other text, that text.
     pub digest: Option<String>,
+    /// Send the file at about this many bytes a second, so a test can watch
+    /// a download's progress; at full speed when left out.
+    pub bytes_per_second: Option<u64>,
 }
 
 impl Asset {
