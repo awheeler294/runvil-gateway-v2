@@ -12,7 +12,8 @@
 //! Once serving, a background thread does the llama.cpp start-up work
 //! (S-1.1 steps 6 and 7, [`crate::llama`]): it repairs an interrupted
 //! install, looks for the model server program and, when none is found,
-//! installs llama.cpp.
+//! installs llama.cpp. Then, on the same thread, the profile's Hugging Face
+//! models are downloaded (S-1.1 step 8, [`crate::download`]).
 //!
 //! Ctrl+C and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
 //! `shutting down` is logged, event streams end, no new connections are
@@ -38,6 +39,7 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
+use crate::download;
 use crate::http;
 use crate::llama;
 use crate::log::{Secrets, Sink};
@@ -185,11 +187,13 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     )?;
     let stop = Stop::new();
     let progress = Progress::new();
+    let loading = download::Loading::default();
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
         check_host: address.ip().is_loopback(),
         progress: progress.clone(),
+        loading: loading.clone(),
         stop: stop.clone(),
     });
     let (close, closing) = oneshot::channel::<()>();
@@ -213,11 +217,21 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     if let Some(token) = &environment.token {
         secrets.hide(token);
     }
+    let models = download::StartUp {
+        models_dir: places.models_dir.clone(),
+        hf_base_url: settings.hf_base_url.clone(),
+        token: hf_token(settings.hf_token.as_deref(), secrets),
+        local_models: settings.local_models.clone(),
+        profile_models: settings.profile_models.clone(),
+        progress: progress.clone(),
+        loading,
+    };
     llama::start_up(
         places,
         settings.llama_server_path.clone(),
         environment,
         progress,
+        Box::new(move |program| download::start_up_models(&models, &program)),
     );
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
@@ -245,6 +259,19 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         tracing::info!("stopped");
     }
     outcome
+}
+
+/// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
+/// from the settings file, else `HF_TOKEN` when set and not blank. It is
+/// hidden from the log.
+fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
+    let token = setting
+        .map(str::to_owned)
+        .or_else(|| std::env::var("HF_TOKEN").ok())
+        .map(|token| token.trim().to_owned())
+        .filter(|token| !token.is_empty())?;
+    secrets.hide(&token);
+    Some(token)
 }
 
 /// Waits for Ctrl+C; never ends when it cannot be listened for.

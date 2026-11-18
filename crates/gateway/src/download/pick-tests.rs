@@ -1,0 +1,117 @@
+use super::{HfSource, is_model_file, parse_source, version_files};
+use crate::download::list::RepoFile;
+
+fn listed(paths: &[&str]) -> Vec<RepoFile> {
+    paths
+        .iter()
+        .map(|path| RepoFile {
+            path: (*path).to_owned(),
+            size: 1,
+            sha256: None,
+        })
+        .collect()
+}
+
+fn picked(paths: &[&str], quant: &str) -> Result<Vec<String>, String> {
+    version_files(&listed(paths), quant)
+        .map(|files| files.into_iter().map(|file| file.path).collect())
+}
+
+#[test]
+fn s18_2_a_source_is_org_repo_quant_split_at_the_last_colon() {
+    assert_eq!(
+        parse_source("Qwen/Qwen3-4B-GGUF:Q4_K_M").unwrap(),
+        HfSource {
+            org: "Qwen".to_owned(),
+            repo: "Qwen3-4B-GGUF".to_owned(),
+            quant: "Q4_K_M".to_owned(),
+        }
+    );
+    assert_eq!(
+        parse_source("Qwen/Qwen3-4B-GGUF").unwrap_err(),
+        "\"Qwen/Qwen3-4B-GGUF\" should look like org/repo:QUANT (for example ggml-org/gemma-3-1b-it-GGUF:Q4_K_M)"
+    );
+    for repo in ["Qwen", "a/b/c", "a/..", "/b", "a b/c"] {
+        assert_eq!(
+            parse_source(&format!("{repo}:Q4_K_M")).unwrap_err(),
+            format!("\"{repo}\" is not a Hugging Face repo name (org/repo)")
+        );
+    }
+    for quant in ["", ".", "Q4 K"] {
+        assert_eq!(
+            parse_source(&format!("a/b:{quant}")).unwrap_err(),
+            format!("\"{quant}\" is not a quant name (for example Q4_K_M)")
+        );
+    }
+}
+
+#[test]
+fn s17_16_model_files_leave_out_projectors_calibration_and_bad_paths() {
+    assert!(is_model_file("Qwen3-4B-Q4_K_M.gguf"));
+    assert!(is_model_file("sub/X-Q4_K_M.GGUF"));
+    for path in [
+        "README.md",
+        "mmproj-F16.gguf",
+        "imatrix.gguf",
+        "a//X.gguf",
+        "../X.gguf",
+        "a\\X.gguf",
+        "X.gguf:stream.gguf",
+    ] {
+        assert!(!is_model_file(path), "{path}");
+    }
+}
+
+#[test]
+fn s17_16_the_quant_is_a_whole_word_and_the_shortest_path_wins() {
+    let repo = [
+        "X-UD-Q4_K_M.gguf",
+        "X-Q4_K_M.gguf",
+        "X-Q4_K_S.gguf",
+        "X-q4_k.gguf",
+        "mmproj-X-Q4_K_M.gguf",
+    ];
+    assert_eq!(picked(&repo, "Q4_K_M").unwrap(), ["X-Q4_K_M.gguf"]);
+    assert_eq!(picked(&repo, "UD-Q4_K_M").unwrap(), ["X-UD-Q4_K_M.gguf"]);
+    assert_eq!(picked(&repo, "Q4_K").unwrap(), ["X-q4_k.gguf"]);
+    // `_` may come before the quant but not after it.
+    assert_eq!(picked(&["X_Q8_0.gguf"], "Q8_0").unwrap(), ["X_Q8_0.gguf"]);
+    assert!(picked(&["X-Q8_0_L.gguf"], "Q8_0").is_err());
+    // Ties are broken alphabetically.
+    assert_eq!(
+        picked(&["b-Q8_0.gguf", "a-Q8_0.gguf"], "q8_0").unwrap(),
+        ["a-Q8_0.gguf"]
+    );
+}
+
+#[test]
+fn s17_16_a_split_version_is_every_part_in_its_folder() {
+    let repo = [
+        "X-Q4_K_M.gguf",
+        "Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf",
+        "Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf",
+    ];
+    assert_eq!(
+        picked(&repo, "Q4_K_M").unwrap(),
+        [
+            "Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf",
+            "Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf"
+        ]
+    );
+    assert_eq!(
+        picked(&["Q4_K_M/Big-Q4_K_M-00001-of-00002.gguf"], "Q4_K_M").unwrap_err(),
+        "split model is missing shard Q4_K_M/Big-Q4_K_M-00002-of-00002.gguf"
+    );
+}
+
+#[test]
+fn s17_16_a_quant_with_no_file_names_the_model_files() {
+    assert_eq!(
+        picked(&["b-Q8_0.gguf", "README.md", "a-Q4_0.gguf"], "Q4_K_M").unwrap_err(),
+        "no GGUF file for quant \"Q4_K_M\". Files in the repo: a-Q4_0.gguf, b-Q8_0.gguf"
+    );
+    assert_eq!(
+        picked(&["README.md"], "Q4_K_M").unwrap_err(),
+        "no GGUF file for quant \"Q4_K_M\". Files in the repo: none"
+    );
+}

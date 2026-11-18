@@ -39,6 +39,8 @@ pub(crate) struct Gate {
     pub(crate) check_host: bool,
     /// The progress summary (C-7.4).
     pub(crate) progress: Progress,
+    /// The local models being downloaded, for `loading_models` (S-10.24).
+    pub(crate) loading: crate::download::Loading,
     /// Where `POST /shutdown` asks for the stop (C-3.7).
     pub(crate) stop: Stop,
 }
@@ -135,6 +137,7 @@ mod tests {
             key: ApiKey::for_tests("the-key"),
             check_host,
             progress: Progress::new(),
+            loading: crate::download::Loading::default(),
             stop: Stop::new(),
         }
     }

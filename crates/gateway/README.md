@@ -23,10 +23,20 @@ official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
 (`RUNVIL_GITHUB_API_URL` in tests), checked against GitHub's digest, tried
 with `--version` and put in place safely, showing the download in
 `/admin/progress` and `/admin/status`.
+Then, on the same background thread, it downloads the Hugging Face model of
+each local model the profile `default` names (the first-run file names
+`Qwen/Qwen3-4B-GGUF:Q4_K_M`) from `[hf] base_url` into
+`.runvil/gateway-v2/models/<org>/<repo>`, skipping files already there,
+resuming `.part` files, retrying, checking the SHA-256 Hugging Face lists and
+writing a download record; while it runs, `/admin/status` lists the model
+in `loading_models` and the progress summary says `Downloading <name> <p>%`.
+It ends with the log line `model "<name>": its file is ready at <path>`;
+starting the model server comes next.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (routes, checks,
-errors), `llama` (finding and installing llama.cpp), `progress` and `log`. In
+errors), `llama` (finding and installing llama.cpp), `download` (Hugging
+Face), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it

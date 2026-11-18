@@ -12,10 +12,10 @@
 # ones that are not fully built, and record the new commit below.
 # spec commit: 0df2f7ecd3da5b3fc20ba38f663b6f0fa52ac05a
 
-S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); step 8 (loading the profile's models); a request that would start a model server waiting for step 6
-S-1.2
+S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); in step 8 starting the model servers of the profile's models (their downloads are built); a request that would start a model server waiting for step 6
+S-1.2  partly built: loading each model after its download (starting its model server, S-10), a request naming it answered as C-11.3 says, its `loading` state in `loading_models`, the busy summary while it starts, listing it in `/v1/models` once ready; local sources that are a file or a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
 S-1.3
-S-1.4  partly built: every load of a local model failing with the reason, and loads during the automatic install answered as S-13.41 says (model loads come in milestone 2.3)
+S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says (model loads come in milestone 2.3)
 S-1.5
 S-1.6
 S-1.7
@@ -63,7 +63,7 @@ S-2.21
 S-2.22
 S-2.23
 S-2.24
-S-2.25
+S-2.25  partly built: `cache_dir` (S-2.17) and a token saved from the Settings page; only `base_url` and `token` written in the settings file are read
 S-2.26
 S-2.27
 S-2.28
@@ -85,7 +85,7 @@ S-3.11
 S-3.12
 S-3.13
 S-3.14
-S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, the Hugging Face token and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`; no test shows the `X-Runvil-HF-Token` header kept out of the log
+S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`; no test shows the `X-Runvil-HF-Token` header kept out of the log
 S-3.16
 S-3.17
 S-3.18
@@ -268,7 +268,7 @@ S-10.20
 S-10.21
 S-10.22
 S-10.23
-S-10.24
+S-10.24  partly built: only `profile`, `progress` and `loading_models` are answered, and `loading_models` lists only models that are downloading (no `loading` state yet); `?model=`, `models`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech` and the Settings page's fields
 S-10.25
 S-10.26
 S-10.27
@@ -391,7 +391,7 @@ S-13.37
 S-13.38
 S-13.39
 S-13.40
-S-13.41  partly built: the latest release and the automatic backend choice (the MVP installs the pinned b12503 Vulkan build); the llama.cpp job and its fields (S-13.26); start-up models waiting for it (S-1.2); local loads answered 503 `model_provisioning` while it runs and failing with its reason after a failure; refusing the install route, update and switch while it runs; the progress summary is busy only once GitHub has named the release, not while it is being asked
+S-13.41  partly built: the latest release and the automatic backend choice (the MVP installs the pinned b12503 Vulkan build); the llama.cpp job and its fields (S-13.26); local loads answered 503 `model_provisioning` while it runs and failing with its reason after a failure; refusing the install route, update and switch while it runs; the progress summary is busy only once GitHub has named the release, not while it is being asked
 S-13.42
 S-14.1
 S-14.2
@@ -536,8 +536,8 @@ S-16.53
 S-16.54
 S-17.1
 S-17.2
-S-17.3
-S-17.4
+S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); a refused token read again without it (S-17.6); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
+S-17.4  partly built: the relay, token check, search and model routes (S-17.9 to S-17.14) do not exist yet, so the rule is shown only for file lists and downloads; a caller's own token
 S-17.5
 S-17.6
 S-17.7
@@ -549,9 +549,9 @@ S-17.12
 S-17.13
 S-17.14
 S-17.15
-S-17.16
+S-17.16  partly built: version labels and invalid version names (S-9.14); helper files (S-15.29); calibration files other than names starting `imatrix`; choosing the projector
 S-17.17
-S-17.18
+S-17.18  partly built: copies in the Hugging Face cache (the MVP looks only in its own models folder); the version list (S-17.17) using the rule
 S-17.19
 S-17.20
 S-17.21
@@ -569,19 +569,17 @@ S-17.32
 S-17.33
 S-17.34
 S-17.35
-S-18.1
-S-18.2
-S-18.3
-S-18.4
-S-18.5
-S-18.6
+S-18.1  partly built: the cancel mark `.runvil-<QUANT>.cancelled` (S-18.29); `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
+S-18.2  partly built: only start-up loads download, and they stop once the files are there (the model server start, removing any download mark of the version (S-18.29), the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22) and the `downloading` and `failed` states; a cancel by an unload or the stop sequence; S-18.7 and S-18.21; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
+S-18.4  partly built: a refused token first going through S-17.6; the advice text for a download made with a caller's own token (S-18.13); a cancel
+S-18.6  partly built: `mmproj` and `helpers` are always null and empty (no projector or helper files yet); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
 S-18.7
 S-18.8
 S-18.9
 S-18.10
 S-18.11
 S-18.12
-S-18.13
+S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`); the download routes, downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
 S-18.14
 S-18.15
 S-18.16
@@ -603,7 +601,7 @@ S-18.31
 S-18.32
 S-18.33
 S-18.34
-S-18.35
+S-18.35  partly built: several things at once (S-10.23's rule); the names for jobs from the download routes or a request (`source`) and for a pinned link (S-18.37)
 S-18.36
 S-18.37
 S-18.38

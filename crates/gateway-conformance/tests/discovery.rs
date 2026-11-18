@@ -12,7 +12,7 @@ mod tests {
         try_lock_file,
     };
     use gateway_conformance::http::request;
-    use gateway_conformance::{GatewayCommand, TestHome, gateway_exe};
+    use gateway_conformance::{GatewayCommand, NO_HF, TestHome, gateway_exe};
 
     /// The civil date and time of `epoch` (Unix seconds, UTC), written as
     /// RFC 3339 with `Z`.
@@ -129,9 +129,15 @@ mod tests {
     fn s2_15_the_first_run_key_is_saved_and_kept_across_restarts() {
         let home =
             TestHome::new("s2_15_the_first_run_key_is_saved_and_kept_across_restarts").unwrap();
-        let (gateway, first) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+        let (gateway, first) = start_live(&home, GatewayCommand::new(&home).first_run()).unwrap();
         gateway.kill().unwrap();
         let settings = fs::read_to_string(settings_path(&home)).unwrap();
+        // The first-run profile loads the MVP's model (PLAN.md).
+        assert!(
+            settings.contains("models = [\"Qwen/Qwen3-4B-GGUF:Q4_K_M\"]"),
+            "{settings}"
+        );
+        assert!(settings.contains("context = 16384"), "{settings}");
         assert_eq!(first.api_key.len(), 64, "{}", first.api_key);
         assert!(
             first
@@ -154,6 +160,10 @@ mod tests {
                 .unwrap()
                 .unwrap(),
         );
+        // The harness starts a Gateway only with a Hugging Face address on
+        // this computer, so the restart gets one added to the file.
+        let settings = format!("{settings}\n[hf]\nbase_url = \"{NO_HF}\"\n");
+        fs::write(settings_path(&home), &settings).unwrap();
         let (gateway, second) = start_live(&home, GatewayCommand::new(&home)).unwrap();
         assert_eq!(second.api_key, first.api_key);
         assert_eq!(fs::read_to_string(settings_path(&home)).unwrap(), settings);
@@ -167,7 +177,8 @@ mod tests {
             TestHome::new("s2_15_an_existing_settings_file_is_used_and_never_overwritten").unwrap();
         let path = settings_path(&home);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let text = "config-version = 0\n\n[server]\napi_key = \"chosen-by-hand\"\n";
+        let text = "config-version = 0\n\n[server]\napi_key = \"chosen-by-hand\"\n\n\
+                    [hf]\nbase_url = \"http://127.0.0.1:0\"\n";
         fs::write(&path, text).unwrap();
         let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
         assert_eq!(found.api_key, "chosen-by-hand");

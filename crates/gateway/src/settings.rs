@@ -4,9 +4,13 @@
 //!
 //! On first run the file is written with a fresh random key (S-2.15: kept in
 //! plain text until stage 2 adds encrypted keys), the listen address
-//! `127.0.0.1:0` and the profile `default` (C-12.1). An existing file is
-//! never overwritten. The MVP reads only `[server] bind` and `api_key`, and
-//! `[local] llama_server_path` (S-13.1).
+//! `127.0.0.1:0` and the profile `default` (C-12.1), which loads the MVP's
+//! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context
+//! (PLAN.md, first-run settings). An existing file is never overwritten.
+//! The MVP reads only `[server] bind` and `api_key`, `[local]
+//! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
+//! `[[local_model]]`'s `name`, `source` and `context`, and the `models` of
+//! the `[[profile]]` named `default`.
 
 use std::fmt;
 use std::fs::{self, OpenOptions};
@@ -23,6 +27,29 @@ pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
 /// The one profile the MVP serves, always (PLAN.md, the conductor's
 /// sprint-1 choice: no saved selection until stage 2, C-12.2).
 pub(crate) const PROFILE: &str = "default";
+
+/// The model the first-run profile loads, named by its source (PLAN.md,
+/// the owner's decision 2).
+pub(crate) const FIRST_RUN_MODEL: &str = "Qwen/Qwen3-4B-GGUF:Q4_K_M";
+
+/// The first-run model's context, in tokens (PLAN.md, first-run settings).
+pub(crate) const FIRST_RUN_CONTEXT: u32 = 16_384;
+
+/// Hugging Face's address when `[hf] base_url` is left out (S-2.25).
+pub(crate) const DEFAULT_HF_BASE_URL: &str = "https://huggingface.co";
+
+/// One `[[local_model]]` entry, as far as the MVP reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(crate) struct LocalModel {
+    /// Its name (S-9.8).
+    pub(crate) name: String,
+    /// Where its file comes from: `org/repo:QUANT` for a Hugging Face model
+    /// (S-18.2).
+    pub(crate) source: String,
+    /// Its context, in tokens; `None` when left out.
+    #[serde(default)]
+    pub(crate) context: Option<u32>,
+}
 
 /// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
@@ -57,6 +84,15 @@ pub(crate) struct Settings {
     /// `[local] llama_server_path`: the model server program to use
     /// (S-13.1); `None` when left out or empty.
     pub(crate) llama_server_path: Option<PathBuf>,
+    /// `[hf] base_url` without a trailing `/` (S-2.25).
+    pub(crate) hf_base_url: String,
+    /// `[hf] token`, when written and not blank (S-2.25). Never logged.
+    pub(crate) hf_token: Option<String>,
+    /// The `[[local_model]]` entries, in the file's order.
+    pub(crate) local_models: Vec<LocalModel>,
+    /// The `models` of the profile [`PROFILE`], in order (S-1.2); empty
+    /// when the file has no such profile.
+    pub(crate) profile_models: Vec<String>,
 }
 
 /// Why the settings could not be had.
@@ -114,6 +150,27 @@ struct Document {
     server: Server,
     #[serde(default)]
     local: Local,
+    #[serde(default)]
+    hf: Hf,
+    #[serde(default)]
+    local_model: Vec<LocalModel>,
+    #[serde(default)]
+    profile: Vec<Profile>,
+}
+
+/// `[hf]` as written.
+#[derive(Debug, Default, Deserialize)]
+struct Hf {
+    base_url: Option<String>,
+    token: Option<String>,
+}
+
+/// One `[[profile]]` as written.
+#[derive(Debug, Deserialize)]
+struct Profile {
+    name: String,
+    #[serde(default)]
+    models: Vec<String>,
 }
 
 /// `[local]` as written: only what the MVP reads.
@@ -206,16 +263,22 @@ pub(crate) fn first_run_text(key: &str) -> String {
          bind = \"{DEFAULT_BIND}\"\n\
          api_key = \"{key}\"\n\
          \n\
+         [[local_model]]\n\
+         name = \"{FIRST_RUN_MODEL}\"\n\
+         source = \"{FIRST_RUN_MODEL}\"\n\
+         context = {FIRST_RUN_CONTEXT}\n\
+         \n\
          [[profile]]\n\
          name = \"{PROFILE}\"\n\
-         models = []\n"
+         models = [\"{FIRST_RUN_MODEL}\"]\n"
     )
 }
 
-/// `message` with every value written for an `api_key` in `text` replaced
-/// by `<redacted>`, so a TOML error that quotes a wrongly written key never
-/// shows it (S-3.15). Each piece of such a value (between quotes, brackets,
-/// commas and spaces) is hidden, longest first.
+/// `message` with every value written for an `api_key` or a `token` (the
+/// Hugging Face token) in `text` replaced by `<redacted>`, so a TOML error
+/// that quotes a wrongly written secret never shows it (S-3.15). Each piece
+/// of such a value (between quotes, brackets, commas and spaces) is hidden,
+/// longest first.
 fn hide_written_keys(message: &str, text: &str) -> String {
     let mut pieces: Vec<&str> = Vec::new();
     for line in text.lines() {
@@ -223,7 +286,7 @@ fn hide_written_keys(message: &str, text: &str) -> String {
             continue;
         };
         let last = name.rsplit('.').next().unwrap_or(name);
-        if last.trim().trim_matches(['"', '\'']) != "api_key" {
+        if !matches!(last.trim().trim_matches(['"', '\'']), "api_key" | "token") {
             continue;
         }
         pieces.push(value.trim());
@@ -292,11 +355,27 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             Path::new(path),
         ));
     }
+    let hf_base_url = document
+        .hf
+        .base_url
+        .map(|url| url.trim().trim_end_matches('/').to_owned())
+        .filter(|url| !url.is_empty())
+        .unwrap_or_else(|| DEFAULT_HF_BASE_URL.to_owned());
+    let hf_token = document.hf.token.filter(|token| !token.trim().is_empty());
+    let profile_models = document
+        .profile
+        .into_iter()
+        .find(|profile| profile.name == PROFILE)
+        .map_or_else(Vec::new, |profile| profile.models);
     match (bind, api_key) {
         (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
             bind,
             api_key,
             llama_server_path: llama_server_path.map(PathBuf::from),
+            hf_base_url,
+            hf_token,
+            local_models: document.local_model,
+            profile_models,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

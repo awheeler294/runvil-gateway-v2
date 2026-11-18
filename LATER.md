@@ -25,7 +25,9 @@ the code).
     `Rule` today, S-13.9);
   - a way to hold a build folder "in use", so S-13.14's retries on "access
     denied" get a test (the `--version` time limit is tested with a system
-    program that does not answer);
+    program that does not answer), and the same for a downloaded model file,
+    whose rename from `.part` into place retries the same way (milestone
+    2.2);
   - fake online providers and a fake search provider (R-46, stage 3).
 - **Launches, the log and stopping** (left from milestone 1.2):
   - a launch that takes the instance lock after waiting does not rotate
@@ -40,6 +42,18 @@ the code).
   - checking the download also against the digest and size PLAN.md
     records for the pinned build, not only GitHub's (the owner's call);
   - after a checksum retry the `downloading: N%` log lines repeat from 0.
+
+- **The model download** (left from milestone 2.2):
+  - the SHA-256 is worked out in a second read of the finished file (S-18.5
+    says "read in full"); working it out while the bytes arrive would save
+    reading 2.5 GB again, but a resumed `.part` file would then need its
+    first part read anyway;
+  - the download is not logged as it goes (no `downloading: N%` lines),
+    only its start-up line, retries and the end;
+  - the test frame's first-run exception (`GatewayCommand::first_run`)
+    relies on the Gateway downloading nothing when it finds no model server
+    program; a stronger guard would be a way to name the Hugging Face
+    address outside the settings file, which the spec does not have.
 
 ## Partly built IDs
 

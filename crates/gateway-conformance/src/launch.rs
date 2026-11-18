@@ -35,6 +35,7 @@ pub struct GatewayCommand<'home> {
     args: Vec<OsString>,
     overrides: Vec<(OsString, OsString)>,
     check_places: bool,
+    first_run: bool,
     style: Style,
 }
 
@@ -59,6 +60,7 @@ impl<'home> GatewayCommand<'home> {
             args: Vec::new(),
             overrides: Vec::new(),
             check_places: true,
+            first_run: false,
             style: Style::Collected,
         }
     }
@@ -85,6 +87,17 @@ impl<'home> GatewayCommand<'home> {
     #[must_use]
     pub fn skip_place_check_for_safeguard_test(mut self) -> Self {
         self.check_places = false;
+        self
+    }
+
+    /// Leaves a missing settings file missing, so the Gateway writes its own
+    /// first-run file. Allowed only when it can find no model server program
+    /// (no `RUNVIL_LLAMA_SERVER`, GitHub at [`crate::NO_GITHUB`]): the
+    /// first-run profile's model is on the real Hugging Face, and without a
+    /// program every load fails before anything is downloaded (S-1.4).
+    #[must_use]
+    pub fn first_run(mut self) -> Self {
+        self.first_run = true;
         self
     }
 
@@ -133,7 +146,25 @@ impl<'home> GatewayCommand<'home> {
         let vars = self.environment();
         check_github(&vars)?;
         if self.check_places {
-            check_inside(self.home.root(), &gateway_places(&vars))?;
+            let places = gateway_places(&vars);
+            check_inside(self.home.root(), &places)?;
+            let place = |name: &str| {
+                places
+                    .iter()
+                    .find(|place| place.name == name)
+                    .map_or_else(std::path::PathBuf::new, |place| place.path.clone())
+            };
+            let (settings, llama_dir) = (place("settings file"), place("llama.cpp folder"));
+            crate::settings::prepare(&crate::settings::Start {
+                settings: &settings,
+                llama_dir: &llama_dir,
+                first_run: self.first_run,
+                vars: &vars,
+                path_chosen: self
+                    .overrides
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case("PATH")),
+            })?;
         }
         let mut command = Command::new(gateway_exe()?);
         command

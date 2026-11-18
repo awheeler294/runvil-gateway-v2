@@ -20,6 +20,7 @@ mod home;
 pub mod http;
 mod launch;
 mod places;
+mod settings;
 
 use std::io;
 use std::path::PathBuf;
@@ -30,6 +31,7 @@ pub use exe::{fake_exe, gateway_exe};
 pub use home::TestHome;
 pub use launch::{Finished, GatewayCommand, RunningGateway, run_program};
 pub use places::{Place, gateway_places};
+pub use settings::{NO_HF, hf_is_local, test_settings_text};
 
 /// Something the harness could not do.
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +71,12 @@ pub enum HarnessError {
         "refusing to start a Gateway: its RUNVIL_GITHUB_API_URL ({0:?}) is not an address on this computer, so it could reach the real GitHub"
     )]
     GithubOffThisComputer(String),
+    /// The Gateway's `[hf] base_url` is unset, empty or off this computer,
+    /// so it was not started.
+    #[error(
+        "refusing to start a Gateway: its Hugging Face address ({0}) is not an address on this computer, so it could reach the real Hugging Face"
+    )]
+    HfOffThisComputer(String),
     /// The executable could not be built or found, or has no safeguard.
     #[error("{0}")]
     Executable(String),

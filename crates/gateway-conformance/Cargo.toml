@@ -16,6 +16,9 @@ doctest = false
 
 [dependencies]
 serde_json.workspace = true
+# Reads the settings file a Gateway under test will use, to check its
+# Hugging Face address (MIT OR Apache-2.0; PLAN.md list).
+toml.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

@@ -21,7 +21,7 @@ pub(crate) mod install;
 pub(crate) mod place;
 pub(crate) mod record;
 #[cfg(test)]
-mod scratch;
+pub(crate) mod scratch;
 pub(crate) mod unpack;
 
 use std::ffi::OsString;
@@ -93,31 +93,44 @@ pub(crate) fn folders(places: &Places) -> Folders {
     }
 }
 
+/// What start-up step 8 (S-1.1) is handed once steps 6 and 7 have ended:
+/// the model server program, or why there is none (S-1.4).
+pub(crate) type Then = Box<dyn FnOnce(Result<PathBuf, String>) + Send>;
+
 /// Starts the background work of start-up steps 6 and 7 (S-1.1): the
 /// repair, the look for the program and, when called for, the automatic
-/// install. `setting` is `[local] llama_server_path`.
+/// install; then, on the same thread, `then` (step 8). `setting` is
+/// `[local] llama_server_path`.
 pub(crate) fn start_up(
     places: &Places,
     setting: Option<PathBuf>,
     environment: Environment,
     progress: Progress,
+    then: Then,
 ) {
     let folders = folders(places);
     let started = thread::Builder::new()
-        .name("llama.cpp".to_owned())
-        .spawn(move || in_background(&folders, setting.as_deref(), &environment, &progress));
+        .name("start-up".to_owned())
+        .spawn(move || {
+            then(in_background(
+                &folders,
+                setting.as_deref(),
+                &environment,
+                &progress,
+            ));
+        });
     if let Err(error) = started {
         tracing::error!("cannot start looking for llama-server: {error}");
     }
 }
 
-/// The work [`start_up`] starts.
+/// The work [`start_up`] starts: the program in use, or why there is none.
 fn in_background(
     folders: &Folders,
     setting: Option<&Path>,
     environment: &Environment,
     progress: &Progress,
-) {
+) -> Result<PathBuf, String> {
     let repair = place::repair(folders);
     match &repair {
         Repair::Nothing => {}
@@ -126,20 +139,29 @@ fn in_background(
     }
     let found = look(folders, setting, environment);
     if found != Found::Nothing {
-        return;
+        return program(found);
     }
     if let Some(refusal) = automatic_install_refusal(folders, &repair) {
         tracing::warn!("{refusal}; not installing llama.cpp automatically");
-        return;
+        return program(found);
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");
     let installed = automatic_install(folders, environment, progress);
     progress.set(Summary::default());
     match installed {
-        Ok(_) => {
-            look(folders, setting, environment);
+        Ok(_) => program(look(folders, setting, environment)),
+        Err(reason) => {
+            tracing::error!("the automatic llama.cpp install failed: {reason}");
+            Err(reason)
         }
-        Err(reason) => tracing::error!("the automatic llama.cpp install failed: {reason}"),
+    }
+}
+
+/// The program `found`, or why there is none (S-1.4).
+fn program(found: Found) -> Result<PathBuf, String> {
+    match found {
+        Found::Program(program, _) => Ok(program),
+        other => Err(other.reason().unwrap_or(find::NOTHING_FOUND).to_owned()),
     }
 }
 

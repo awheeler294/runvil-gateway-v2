@@ -1,0 +1,143 @@
+//! A repo's file list from Hugging Face (S-17.3), without downloading any
+//! file.
+//!
+//! `GET <base>/api/models/<org>/<repo>/tree/main?recursive=true`, each path
+//! part percent-encoded on its own; while an answer's `Link` header has a
+//! part marked `rel="next"`, that address is fetched next. Only entries of
+//! type `file` are kept: one with `lfs` gives its size and SHA-256 as
+//! `lfs.size` and `lfs.oid`, any other its `size` and no checksum. The MVP
+//! lists from Hugging Face only; ModelScope (S-17.1) is stage 2.
+
+use reqwest::StatusCode;
+use reqwest::header::LINK;
+use serde::Deserialize;
+
+use super::hub::{Hub, encode_part};
+use super::pick::HfSource;
+
+/// The most pages one list follows, so a `Link` loop cannot run forever.
+const MAX_PAGES: usize = 10_000;
+
+/// One file of a repo, as the file list gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RepoFile {
+    /// Its path in the repo, with `/`.
+    pub(crate) path: String,
+    /// Its size in bytes.
+    pub(crate) size: u64,
+    /// Its SHA-256 as listed, when listed.
+    pub(crate) sha256: Option<String>,
+}
+
+/// One entry of the list as Hugging Face writes it.
+#[derive(Debug, Deserialize)]
+struct Entry {
+    #[serde(rename = "type")]
+    kind: String,
+    path: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    lfs: Option<Lfs>,
+}
+
+/// An entry's `lfs` part.
+#[derive(Debug, Deserialize)]
+struct Lfs {
+    oid: String,
+    size: u64,
+}
+
+/// S-17.3's refusal text for `repo` answered `status`.
+pub(crate) fn refused(repo: &str, status: u16) -> String {
+    format!(
+        "Hugging Face refused access to {repo} ({status}). If it is gated or private, accept its license on huggingface.co and save a Hugging Face token in Settings or set HF_TOKEN."
+    )
+}
+
+/// S-17.3's text for `repo` answered `status`: a refusal, not found, or
+/// another status.
+pub(crate) fn status_text(repo: &str, status: StatusCode) -> String {
+    match status.as_u16() {
+        code @ (401 | 403) => refused(repo, code),
+        404 => format!("{repo} was not found on Hugging Face (404)"),
+        code => format!("Hugging Face answered {code} for {repo}"),
+    }
+}
+
+/// S-17.3's text when Hugging Face did not answer.
+pub(crate) fn no_answer(reason: &str) -> String {
+    format!("contacting Hugging Face: {reason}")
+}
+
+/// The file list of `source`'s repo.
+pub(crate) async fn list(hub: &Hub, source: &HfSource) -> Result<Vec<RepoFile>, String> {
+    let repo = source.repo_name();
+    let mut url = format!(
+        "{}/api/models/{}/{}/tree/main?recursive=true",
+        hub.base(),
+        encode_part(&source.org),
+        encode_part(&source.repo)
+    );
+    let mut files = Vec::new();
+    for _ in 0..MAX_PAGES {
+        let response = hub
+            .get(&url, None)
+            .await
+            .map_err(|reason| no_answer(&reason))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(status_text(&repo, status));
+        }
+        let next = response
+            .headers()
+            .get_all(LINK)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find_map(next_link);
+        let body = response
+            .bytes()
+            .await
+            .map_err(|error| no_answer(&crate::llama::github::chain(&error)))?;
+        let entries: Vec<Entry> = serde_json::from_slice(&body).map_err(|error| {
+            no_answer(&format!(
+                "the file list of {repo} is not readable ({error})"
+            ))
+        })?;
+        files.extend(entries.into_iter().filter_map(file));
+        match next {
+            Some(next) => url = next,
+            None => return Ok(files),
+        }
+    }
+    Err(no_answer("the file list never ended"))
+}
+
+/// The entry as a file, when it is one.
+fn file(entry: Entry) -> Option<RepoFile> {
+    (entry.kind == "file").then_some(match entry.lfs {
+        Some(lfs) => RepoFile {
+            path: entry.path,
+            size: lfs.size,
+            sha256: Some(lfs.oid),
+        },
+        None => RepoFile {
+            path: entry.path,
+            size: entry.size,
+            sha256: None,
+        },
+    })
+}
+
+/// The address of the `Link` header part marked `rel="next"`, if any.
+pub(crate) fn next_link(header: &str) -> Option<String> {
+    header.split(',').find_map(|part| {
+        let (address, params) = part.split_once(';')?;
+        let is_next = params.split(';').any(|param| {
+            let param = param.trim().replace(' ', "");
+            param.eq_ignore_ascii_case("rel=\"next\"") || param.eq_ignore_ascii_case("rel=next")
+        });
+        let address = address.trim().strip_prefix('<')?.strip_suffix('>')?;
+        is_next.then(|| address.to_owned())
+    })
+}

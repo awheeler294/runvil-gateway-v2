@@ -10,6 +10,7 @@
 //! get it. It runs before anything else.
 
 mod discovery;
+mod download;
 mod http;
 mod llama;
 mod log;

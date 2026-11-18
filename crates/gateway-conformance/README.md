@@ -9,7 +9,12 @@ from the test, the process id and a counter, removed and checked gone
 afterwards), an environment with every folder variable pointed into it and
 the variables of REQUIREMENTS R-42 cleared (GitHub set to an address nothing
 answers at, `NO_GITHUB`, unless a test starts the fake GitHub), a refusal to start a Gateway
-unless every folder it would use is inside that folder, and stopping only the
+unless every folder it would use is inside that folder, a settings file
+written when a test has none (Hugging Face at `NO_HF`, an address nothing
+answers at, and no models) and a refusal to start a Gateway whose settings
+file names a Hugging Face address off this computer, or none
+(`GatewayCommand::first_run` lets the Gateway write its own first-run file
+only when it can find no model server program, so nothing is downloaded), and stopping only the
 processes it started, by handle. `fake_exe` builds the fake programs of
 `gateway-fakes` (a dev-dependency) for the tests that need them. A Gateway can be started with its output
 collected, or as Workshop starts it (`GatewayCommand::like_workshop`: no

@@ -410,6 +410,7 @@ dependencies = [
  "gateway-fakes",
  "serde_json",
  "thiserror",
+ "toml",
 ]
 
 [[package]]

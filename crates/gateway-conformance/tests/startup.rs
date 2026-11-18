@@ -25,7 +25,9 @@ mod tests {
     fn c3_6_version_prints_the_name_and_version_and_touches_nothing() {
         let home =
             TestHome::new("c3_6_version_prints_the_name_and_version_and_touches_nothing").unwrap();
+        // As a first run, so the harness writes no settings file either.
         let finished = GatewayCommand::new(&home)
+            .first_run()
             .arg("--version")
             .run(EXIT_TIMEOUT)
             .unwrap();
@@ -42,7 +44,8 @@ mod tests {
                 .unwrap();
         let path = settings_path(&home);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, "config-version = 0\n[server]\napi_key = \"\"\n").unwrap();
+        let text = "config-version = 0\n[server]\napi_key = \"\"\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n";
+        fs::write(&path, text).unwrap();
         let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
         assert!(!finished.status.success());
         let log = fs::read_to_string(log_path(&home)).unwrap();
@@ -64,7 +67,7 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            format!("[server]\nbind = \"127.0.0.1:{port}\"\napi_key = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n"),
+            format!("[server]\nbind = \"127.0.0.1:{port}\"\napi_key = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n"),
         )
         .unwrap();
         let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
@@ -208,7 +211,9 @@ mod tests {
         let home = TestHome::new("s3_15_a_wrongly_written_key_is_not_quoted_in_the_log").unwrap();
         let path = settings_path(&home);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, "[server]\napi_key = 918273645546372819\n").unwrap();
+        let text =
+            "[server]\napi_key = 918273645546372819\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n";
+        fs::write(&path, text).unwrap();
         let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
         assert!(!finished.status.success());
         let log = fs::read_to_string(log_path(&home)).unwrap();

@@ -228,7 +228,7 @@ pub(crate) fn repair(folders: &Folders) -> Repair {
 
 /// Runs `step`, trying again up to [`RETRIES`] times while the system
 /// answers "access denied" or "in use".
-fn retried(step: impl Fn() -> io::Result<()>) -> io::Result<()> {
+pub(crate) fn retried(step: impl Fn() -> io::Result<()>) -> io::Result<()> {
     retried_with(step, RETRY_PAUSE)
 }
 
