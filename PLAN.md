@@ -1,6 +1,6 @@
 # Plan: Runvil Gateway v2, stage 1 (the MVP)
 
-Approved by the owner on 2026-11-17. Written from the spec at `cprevatte/gateway-spec` commit `a550b65`. Rules for every session are in [CLAUDE.md](CLAUDE.md). A fresh session starts sprint 0 from this file.
+Approved by the owner on 2026-11-17. Written from the spec at `cprevatte/gateway-spec` commit `a550b65`; the ID check follows `0df2f7e` since 2026-11-18 (it adds R-91 and D-99, TypeScript for the front end, which stage 5 follows). Rules for every session are in [CLAUDE.md](CLAUDE.md). A fresh session starts sprint 0 from this file.
 
 ## Summary
 
@@ -43,6 +43,7 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 - **Pulled in:** S-4.17 (404 `route_not_found`, 405 `method_not_allowed`) and S-21.11, S-21.12, S-21.13, S-21.26 (log masking). The Gateway's own key is also masked by its exact value.
 - **`/health` body:** `{"status":"ok"}` only. S-4.15's other fields stay on `not-yet-built.txt`. Checked on 2026-11-18 in every public `runvil*` repo the rules allow (Workshop at `623eb7a`, the Harness client at the pinned `1664eaf`): no component reads the Gateway's `/health` body. Workshop checks only for status 200 and drains the body (`gateway-discovery/CONTRACT.md`, `gateway/src/client.rs`). The `{"status":"serving"}` in Workshop's code is the answer of Workshop's own server, not something it expects from the Gateway.
 - **S-4.16 (2026-11-18):** kept in the MVP; S-4.17 needs its path list.
+- **Quoted secrets in the log (2026-11-18):** read word for word, S-21.11 hides a value "up to the next … quote", so `password="hunter2"` would reach the log. The owner's answer: hide it. A value that starts with a quote is hidden up to its closing quote; with no closing quote, to the end of the line (the safer reading). This applies to the key-name rule (S-21.11); options, `Bearer` and escaped quotes are open questions for the owner.
 - **Partly built IDs (2026-11-18):** an ID that is only partly built stays on `not-yet-built.txt`, marked "partly built" with what is missing, and the ID check enforces it. It comes off only when it is fully built.
 
 **The conductor's choices for sprint 1** (internal details the spec leaves open):

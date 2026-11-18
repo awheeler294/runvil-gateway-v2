@@ -176,11 +176,18 @@ fn quoted_pair(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         return None;
     }
     let start = open + 1;
+    let end = closing_quote(bytes, start, quote)?;
+    (end > start).then_some((start, end))
+}
+
+/// The position of the `quote` that closes a value starting at `start`,
+/// backslash escapes allowed, or `None` when the line ends first.
+fn closing_quote(bytes: &[u8], start: usize, quote: u8) -> Option<usize> {
     let mut end = start;
     while end < bytes.len() {
         match bytes[end] {
             b'\\' => end += 2,
-            byte if byte == quote => return (end > start).then_some((start, end)),
+            byte if byte == quote => return Some(end),
             _ => end += 1,
         }
     }
@@ -257,6 +264,18 @@ fn after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         Some(b':') => skip_blanks(bytes, after + 1),
         _ => return None,
     };
+    // The owner's decision (PLAN.md, 2026-11-18, "Quoted secrets in the
+    // log"): a value that starts with a quote is hidden up to its closing
+    // quote (or the end of the line), keeping both quotes; an empty quoted
+    // value is left alone.
+    if let Some(&quote) = bytes
+        .get(start)
+        .filter(|&&byte| byte == b'"' || byte == b'\'')
+    {
+        let inner = start + 1;
+        let end = closing_quote(bytes, inner, quote).unwrap_or(bytes.len());
+        return (end > inner).then_some((inner, end));
+    }
     let mut end = value_end(bytes, start);
     if end == start {
         return None;

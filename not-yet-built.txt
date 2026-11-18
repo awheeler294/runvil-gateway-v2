@@ -10,7 +10,7 @@
 # is missing. The list only shrinks, and is empty before the final release.
 # When the spec moves on, review the IDs it added or changed, list the new
 # ones that are not fully built, and record the new commit below.
-# spec commit: a550b65e74702fa03b065702e69eeec97a7bdadc
+# spec commit: 0df2f7ecd3da5b3fc20ba38f663b6f0fa52ac05a
 
 S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); steps 6 to 8 (the start-up clean-up, installing llama.cpp, loading the profile's models)
 S-1.2

@@ -36,7 +36,7 @@ fn s21_11_values_of_key_names_are_hidden() {
         hidden("url?api_key=abc&x=1 token: def, Secret=ghi;"),
         "url?api_key=<redacted>&x=1 token: <redacted>, Secret=<redacted>;"
     );
-    assert_eq!(hidden("password=\"p\""), "password=\"p\"");
+    assert_eq!(hidden("password=\"p\""), "password=\"<redacted>\"");
     assert_eq!(
         hidden("passwd=p sig=s cookie: c access_token=t"),
         "passwd=<redacted> sig=<redacted> cookie: <redacted> access_token=<redacted>"
@@ -45,6 +45,27 @@ fn s21_11_values_of_key_names_are_hidden() {
     assert_eq!(
         hidden("Authorization: Basic dXNlcjpwYXNz"),
         "Authorization: <redacted>"
+    );
+}
+
+#[test]
+fn s21_11_quoted_values_of_key_names_are_hidden_up_to_the_closing_quote() {
+    assert_eq!(
+        hidden(r#"login password="hunter2" ok"#),
+        r#"login password="<redacted>" ok"#
+    );
+    assert_eq!(
+        hidden("token='abc def', secret: \"x;y\" next"),
+        "token='<redacted>', secret: \"<redacted>\" next"
+    );
+    assert_eq!(hidden(r#"passwd="a\"b" end"#), r#"passwd="<redacted>" end"#);
+    assert_eq!(hidden("password=\"abc def"), "password=\"<redacted>");
+    assert_eq!(hidden("password=\"\" x"), "password=\"\" x");
+    assert_eq!(hidden("password='' x"), "password='' x");
+    assert_eq!(hidden("password=\""), "password=\"");
+    assert_eq!(
+        hidden(r#"{"password":"hunter2"}"#),
+        r#"{"password":"<redacted>"}"#
     );
 }
 
