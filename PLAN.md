@@ -135,7 +135,7 @@ The owner's new order (decided 2026-11-18). Where DECISIONS.md and this plan dis
 
 | Stage | What it adds |
 |---|---|
-| 2 | Local models: the Local page and whatever it needs (browse, download, load and unload local models), written in TypeScript. The model hub becomes two separate pages, Local and Remote, each with its own option in the left navigation; this stage builds Local |
+| 2 | Local models: the Local page and whatever it needs (browse, download, load and unload local models), written in TypeScript. The model hub becomes two separate pages, Local and Remote, each with its own option in the left navigation; this stage builds Local. Draft plan: [PLAN-MVP2.md](PLAN-MVP2.md) |
 | 3 | The remaining drop-in basics: tray, Launch at Login, the contract's file locations, reading old settings files, and the rest of the command line; also switching profiles (C-7.3), keyless local programs and this-computer-only routes (C-10.2, C-10.4), the explicit address (C-1.6), and following the newest llama.cpp build with updates and the processor fallback (S-13) |
 | 4 | Secrets, online providers, the Remote page, the cloud model sheet and web search; also embeddings and rerank (C-15.1, C-15.2) |
 | 5 | Dictation |
