@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{DIED, Listing, Models, State};
+use super::{DIED, Found, Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn listing(context: Option<u32>) -> Listing {
@@ -24,9 +24,9 @@ fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
     models.downloading("a");
     models.loading("c");
     assert_eq!(models.loading_names(), ["a", "c"]);
-    models.ready("c", listing(Some(16_384)));
+    models.ready("c", listing(Some(16_384)), upstream());
     models.loading("b");
-    models.ready("b", listing(Some(8192)));
+    models.ready("b", listing(Some(8192)), upstream());
     models.loading("a");
     let body = String::from_utf8(models.list_body()).unwrap();
     assert!(
@@ -40,8 +40,8 @@ fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
 #[test]
 fn s9_2_s9_4_a_model_without_a_known_context_is_left_out_and_names_are_listed_once() {
     let models = Models::new(["a".to_owned(), "a".to_owned(), "b".to_owned()], 0);
-    models.ready("a", listing(None));
-    models.ready("b", listing(Some(4096)));
+    models.ready("a", listing(None), upstream());
+    models.ready("b", listing(Some(4096)), upstream());
     let found = list(&models);
     assert_eq!(found["data"].as_array().unwrap().len(), 1);
     assert_eq!(found["data"][0]["id"], "b");
@@ -61,7 +61,7 @@ fn s1_3_s1_18_s10_1_failed_and_dead_models_are_not_listed() {
     // A new load clears `failed` (S-10.1).
     models.loading("a");
     assert_eq!(models.state("a"), Some((State::Loading, None)));
-    models.ready("a", listing(Some(4096)));
+    models.ready("a", listing(Some(4096)), upstream());
     assert_eq!(models.listed_ids(), ["a"]);
     models.failed("a", DIED);
     assert_eq!(models.listed_ids(), Vec::<String>::new());
@@ -73,7 +73,7 @@ fn s9_5_a_big_list_leaves_out_the_extra_fields() {
     let names: Vec<String> = (0..300).map(|n| format!("{n:0>200}")).collect();
     let models = Models::new(names.clone(), 5);
     for name in &names {
-        models.ready(name, listing(Some(4096)));
+        models.ready(name, listing(Some(4096)), upstream());
     }
     let body = models.list_body();
     let found: Value = serde_json::from_slice(&body).unwrap();
@@ -84,7 +84,7 @@ fn s9_5_a_big_list_leaves_out_the_extra_fields() {
     // Small enough: kept.
     let models = Models::new(names[..10].to_vec(), 5);
     for name in &names[..10] {
-        models.ready(name, listing(Some(4096)));
+        models.ready(name, listing(Some(4096)), upstream());
     }
     let found = list(&models);
     assert_eq!(found["data"][0]["created"], 5);
@@ -96,7 +96,7 @@ fn s9_5_a_list_still_over_64_kib_is_warned_about_once_per_start() {
     let names: Vec<String> = (0..400).map(|n| format!("{n:0>200}")).collect();
     let models = Models::new(names.clone(), 5);
     for name in &names {
-        models.ready(name, listing(Some(4096)));
+        models.ready(name, listing(Some(4096)), upstream());
     }
     assert!(!models.0.warned.load(std::sync::atomic::Ordering::Relaxed));
     assert!(models.list_body().len() > 65_536);
@@ -105,7 +105,63 @@ fn s9_5_a_list_still_over_64_kib_is_warned_about_once_per_start() {
     assert!(!models.warn_once(70_000));
     // A list under 64 KiB never warns.
     let small = Models::new(["a".to_owned()], 5);
-    small.ready("a", listing(Some(4096)));
+    small.ready("a", listing(Some(4096)), upstream());
     small.list_body();
     assert!(!small.0.warned.load(std::sync::atomic::Ordering::Relaxed));
+}
+
+fn upstream() -> Upstream {
+    Upstream {
+        port: 4321,
+        key: "server-key".to_owned(),
+        template: None,
+    }
+}
+
+#[test]
+fn s10_3_s18_34_a_request_finds_the_models_state_address_and_download() {
+    let models = Models::new(["a".to_owned(), "b".to_owned()], 0);
+    assert_eq!(models.names(), ["a", "b"]);
+    assert_eq!(models.find("A"), None);
+    let found = models.find("a").unwrap();
+    assert_eq!(found.state, State::Unloaded);
+    models.downloading("a");
+    // Progress counts only while downloading.
+    models.download_progress("b", 1, 2);
+    models.download_progress("a", 50, 200);
+    assert_eq!(
+        models.find("a"),
+        Some(Found {
+            state: State::Downloading,
+            upstream: None,
+            download: Some((50, 200)),
+            waiting: false,
+        })
+    );
+    assert_eq!(models.find("b").unwrap().download, None);
+    models.loading("a");
+    assert_eq!(models.find("a").unwrap().download, None);
+    assert!(models.running().is_empty());
+    models.ready("a", listing(Some(4096)), upstream());
+    assert_eq!(models.find("a").unwrap().upstream, Some(upstream()));
+    assert_eq!(models.running(), ["a"]);
+    models.failed("a", "gone");
+    assert_eq!(models.find("a").unwrap().upstream, None);
+    assert!(models.running().is_empty());
+}
+
+#[test]
+fn s1_2_s10_3_a_start_up_model_waits_for_its_turn_until_its_load_begins_or_is_dropped() {
+    let models = Models::new(["a".to_owned(), "b".to_owned(), "c".to_owned()], 0);
+    models.waiting_for_start_up(&["a".to_owned(), "b".to_owned(), "x".to_owned()]);
+    assert!(models.find("a").unwrap().waiting);
+    assert!(!models.find("c").unwrap().waiting);
+    assert_eq!(models.find("x"), None);
+    models.loading("a");
+    assert!(!models.find("a").unwrap().waiting);
+    models.not_waiting("b");
+    assert!(!models.find("b").unwrap().waiting);
+    models.waiting_for_start_up(&["c".to_owned()]);
+    models.failed("c", "no program");
+    assert!(!models.find("c").unwrap().waiting);
 }

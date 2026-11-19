@@ -434,3 +434,7 @@ mod harness;
 #[cfg(test)]
 #[path = "download/resume.rs"]
 mod resume;
+
+#[cfg(test)]
+#[path = "download/chat.rs"]
+mod chat;

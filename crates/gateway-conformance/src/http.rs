@@ -296,6 +296,51 @@ pub fn request(
     connection.read_response()
 }
 
+/// Sends one `HTTP/1.1` `POST` with `Connection: close`, `Host:
+/// 127.0.0.1:<port>`, `Content-Type: application/json`, its
+/// `Content-Length`, `headers` (each `Name: value`) and `body`; the
+/// connection, with nothing read yet.
+///
+/// # Errors
+///
+/// As [`RawConnection::open`] and [`RawConnection::send`].
+pub fn send_post(
+    port: u16,
+    path: &str,
+    headers: &[&str],
+    body: &str,
+) -> Result<RawConnection, HarnessError> {
+    let mut connection = RawConnection::open(port)?;
+    let mut text = format!(
+        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    for header in headers {
+        text.push_str(header);
+        text.push_str("\r\n");
+    }
+    text.push_str("\r\n");
+    text.push_str(body);
+    connection.send(&text)?;
+    Ok(connection)
+}
+
+/// [`send_post`], then reads the response, which must be framed by
+/// `Content-Length`.
+///
+/// # Errors
+///
+/// As [`send_post`] and [`RawConnection::read_response`].
+pub fn post(
+    port: u16,
+    path: &str,
+    headers: &[&str],
+    body: &str,
+) -> Result<RawResponse, HarnessError> {
+    send_post(port, path, headers, body)?.read_response()
+}
+
 /// Sends `POST /shutdown` byte for byte as Workshop's discovery code does
 /// (C-2.2, C-3.7): `HTTP/1.0`, `Host: 127.0.0.1:<port>`, and
 /// `Authorization: Bearer <key>` when `key` is given, with no body; and

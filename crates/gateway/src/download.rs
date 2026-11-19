@@ -124,6 +124,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             }
         };
         if is_link(&model.source) {
+            loader.models.not_waiting(name);
             continue;
         }
         let file = if is_path_or_link(&model.source) {
@@ -160,6 +161,7 @@ fn in_runtime(start: &StartUp, name: &str, source: &str) -> Result<PathBuf, Stri
         .build()
         .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
     let mut on_progress = |done: u64, total: u64| {
+        start.loader.models.download_progress(name, done, total);
         start.progress.set(Summary {
             busy: true,
             text: progress_text(name, done, Some(total)),

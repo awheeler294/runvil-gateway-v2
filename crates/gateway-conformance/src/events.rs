@@ -35,6 +35,22 @@ impl EventStream {
         }
         text.push_str("\r\n");
         connection.send(&text)?;
+        Self::read(connection)
+    }
+
+    /// Sends a JSON `POST` as [`crate::http::send_post`] does and reads the
+    /// response head. A response that is not a chunked stream (an error
+    /// answer, say) has its body read whole.
+    ///
+    /// # Errors
+    ///
+    /// When the connection or the head fails.
+    pub fn post(port: u16, path: &str, headers: &[&str], body: &str) -> Result<Self, HarnessError> {
+        Self::read(crate::http::send_post(port, path, headers, body)?)
+    }
+
+    /// Reads the response head on `connection`.
+    fn read(mut connection: RawConnection) -> Result<Self, HarnessError> {
         let mut head = connection.read_head()?;
         let chunked = head
             .header("transfer-encoding")

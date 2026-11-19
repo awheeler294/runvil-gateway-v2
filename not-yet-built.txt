@@ -13,7 +13,7 @@
 # spec commit: 0df2f7ecd3da5b3fc20ba38f663b6f0fa52ac05a
 
 S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
-S-1.2  partly built: a request naming a loading model answered as C-11.3 says (no route names a model until the chat route, sprint 3); local sources that are a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
+S-1.2  partly built: local sources that are a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
 S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
 S-1.5
@@ -89,9 +89,9 @@ S-3.19
 S-3.20
 S-3.21
 S-3.22
-S-4.1
+S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name (aliases, public names, forgiving names, location codes); online models (section 16, S-3.7); a chosen model not loaded loaded for the request (S-10) or a dead one started again (S-1.17); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
 S-4.2
-S-4.3
+S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
 S-4.5
 S-4.6
@@ -104,7 +104,7 @@ S-4.12
 S-4.13
 S-4.14
 S-4.15
-S-4.18
+S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on (the other model routes are not built); the Anthropic routes' shape (S-4.8)
 S-4.19
 S-5.1
 S-5.2
@@ -118,10 +118,10 @@ S-5.9
 S-5.10
 S-5.11
 S-5.12
-S-5.13
+S-5.13  partly built: the fields go as sent where the list names other entries: `messages` (S-5.21 to S-5.24), `tools` and `tool_choice` (S-5.17, S-5.18, S-5.25, section 7), `response_format` (S-5.19), `max_tokens` (S-5.14), `seed` and `cache_prompt` (S-5.15), `continue_final_message` and `add_generation_prompt` (S-5.22, never sent), several answers (S-5.27) and section 6's sampling fields
 S-5.14
 S-5.15
-S-5.16
+S-5.16  partly built: only chats exist; old-style completions, Anthropic Messages, Responses, embeddings and online models are not built
 S-5.17
 S-5.18
 S-5.19
@@ -151,9 +151,7 @@ S-6.9
 S-6.10
 S-6.11
 S-6.12
-S-6.13
-S-6.14  partly built: the levels of the "on/off and effort" and "effort only" kinds, and whether a template keeps earlier thinking (`preserve_thinking`)
-S-6.15
+S-6.13  partly built: `POST /v1/messages` (S-5.31) and counting tokens (S-4.5) are not built
 S-6.16
 S-6.17
 S-6.18
@@ -187,14 +185,14 @@ S-7.23
 S-7.24
 S-7.25
 S-7.26
-S-8.1
-S-8.2
+S-8.1  partly built: online providers' streams (section 16)
+S-8.2  partly built: only on `POST /v1/chat/completions` to local models; `/v1/completions`, `/v1/messages` (Anthropic's `event: error`), `/v1/responses` (`response.failed`) and online models; `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17); the headers of S-3.20
 S-8.3
 S-8.4
 S-8.5
 S-8.6
-S-8.7
-S-8.8
+S-8.7  partly built: only the `upstream_transport` row for local models; the first-word, stall, cancel, forced-unload and stopping rows (S-8.5, S-8.6, S-8.21, S-10, S-1.24), the online provider's message and the Anthropic routes' `event: error` (S-4.8)
+S-8.8  partly built: the Anthropic routes' `event: error` (S-4.8); the out-of-room explanation of S-8.25
 S-8.9
 S-8.10
 S-8.11
@@ -242,7 +240,7 @@ S-9.22
 S-9.23
 S-10.1  partly built: `unloaded` after an unload, making room, idleness, a cancelled, abandoned or refused load (none of these exist yet); the states shown in `/admin/status` `local_models` (S-10.25), the library, `/health` and `GET /models`
 S-10.2
-S-10.3
+S-10.3  partly built: `[local] load_on_request` (S-10.2) and loads started by the load routes (S-10.5) are not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one, answers `model_not_loaded` as with the setting off; a ready model whose server died is not started again (S-1.17)
 S-10.4
 S-10.5
 S-10.6
@@ -595,7 +593,7 @@ S-18.30
 S-18.31
 S-18.32
 S-18.33
-S-18.34
+S-18.34  partly built: a download started by a load route (no load routes yet, S-10.5)
 S-18.35  partly built: several things at once (S-10.23's rule); the names for jobs from the download routes or a request (`source`) and for a pinned link (S-18.37)
 S-18.36
 S-18.37
@@ -768,11 +766,6 @@ C-3.8  partly built: coming back to the saved profile selection (C-12.2, stage 2
 C-3.9
 C-3.10
 C-3.11
-C-4.1
-C-4.2
-C-4.3
-C-4.4
-C-4.5
 C-5.1  partly built: the entry keys `kind` and `description` and the capability fields from the settings (local models are always `chat`, `""`, `images: false`, `parallel_tool_calls: false`); online models and speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
 C-6.1
@@ -791,8 +784,8 @@ C-9.2
 C-9.3
 C-10.2
 C-10.4
-C-11.2
-C-11.3
+C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport` and `upstream_connect`, 503 `model_provisioning` and `model_loading`); every other row
+C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
 C-12.1
 C-12.2
 C-12.3

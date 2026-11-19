@@ -9,6 +9,7 @@
 //! test has to ask for it, and never `cargo build --release`, so users never
 //! get it. It runs before anything else.
 
+mod chat;
 mod discovery;
 mod download;
 mod http;

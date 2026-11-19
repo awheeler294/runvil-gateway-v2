@@ -3,11 +3,10 @@
 
 use serde::Serialize;
 
-/// The thinking levels a template may quote (S-6.14).
-const LEVELS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
+/// The thinking levels a template may quote, weakest first (S-6.14).
+pub(crate) const LEVELS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 
-/// What a chat template understands (S-6.14); the levels and whether it
-/// keeps earlier thinking are not read yet (sprint 3).
+/// What a chat template understands (S-6.14).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     /// On/off and effort.
@@ -22,12 +21,82 @@ pub(crate) enum Kind {
     CannotThink,
 }
 
+/// Everything S-6.14 reads from a reported chat template.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Template {
+    /// Its kind.
+    pub(crate) kind: Kind,
+    /// Its levels: for "on/off and effort" the quoted ones of [`LEVELS`],
+    /// for "effort only" those its own check lists (else the quoted ones
+    /// when both `low` and `high` are quoted); otherwise none.
+    pub(crate) levels: Vec<String>,
+    /// Whether it keeps earlier thinking (it holds `preserve_thinking`).
+    pub(crate) keeps_thinking: bool,
+}
+
+impl Template {
+    /// Reads `template` by S-6.14's plain text checks.
+    pub(crate) fn read(template: &str) -> Self {
+        let kind = kind(template);
+        let levels = match kind {
+            Kind::OnOffAndEffort => quoted_levels(template),
+            Kind::EffortOnly => checked_levels(template).unwrap_or_else(|| {
+                if quotes(template, "low") && quotes(template, "high") {
+                    quoted_levels(template)
+                } else {
+                    Vec::new()
+                }
+            }),
+            Kind::OnOffOnly | Kind::AlwaysThinks | Kind::CannotThink => Vec::new(),
+        };
+        Self {
+            kind,
+            levels,
+            keeps_thinking: template.contains("preserve_thinking"),
+        }
+    }
+}
+
+/// Whether `template` quotes `word` in single or double quotes.
+fn quotes(template: &str, word: &str) -> bool {
+    template.contains(&format!("'{word}'")) || template.contains(&format!("\"{word}\""))
+}
+
+/// The levels of [`LEVELS`] that `template` quotes, weakest first.
+fn quoted_levels(template: &str) -> Vec<String> {
+    LEVELS
+        .iter()
+        .filter(|level| quotes(template, level))
+        .map(|level| (*level).to_owned())
+        .collect()
+}
+
+/// The levels an effort-only template's own check lists: the quoted words
+/// of the list in `{% if reasoning_effort not in [...] %}` when the `if`
+/// leads to `raise_exception(` (before its `endif`).
+fn checked_levels(template: &str) -> Option<Vec<String>> {
+    const CHECK: &str = "reasoning_effort not in [";
+    let start = template.find(CHECK)? + CHECK.len();
+    let rest = template.get(start..)?;
+    let end = rest.find(']')?;
+    let body = rest.get(end..)?;
+    let body = body.get(..body.find("endif").unwrap_or(body.len()))?;
+    if !body.contains("raise_exception(") {
+        return None;
+    }
+    let list = rest.get(..end)?;
+    let levels: Vec<String> = list
+        .split(',')
+        .map(|item| item.trim().trim_matches(['\'', '"']).to_owned())
+        .filter(|item| !item.is_empty())
+        .collect();
+    (!levels.is_empty()).then_some(levels)
+}
+
 /// The kind of `template`, by S-6.14's plain text checks.
 pub(crate) fn kind(template: &str) -> Kind {
     let has = |text: &str| template.contains(text);
-    let quotes_a_level = LEVELS
-        .iter()
-        .any(|level| has(&format!("'{level}'")) || has(&format!("\"{level}\"")));
+    let quotes_a_level = LEVELS.iter().any(|level| quotes(template, level));
     if has("reasoning_effort") && has("enable_thinking") && quotes_a_level {
         Kind::OnOffAndEffort
     } else if has("enable_thinking") {
@@ -73,46 +142,5 @@ impl Thinking {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Kind, Thinking, kind};
-
-    #[test]
-    fn s6_14_templates_are_told_apart_by_plain_text_checks() {
-        let both = "{{ enable_thinking }} {{ reasoning_effort }}";
-        assert_eq!(kind(&format!("{both} 'low'")), Kind::OnOffAndEffort);
-        assert_eq!(kind(&format!("{both} \"xhigh\"")), Kind::OnOffAndEffort);
-        assert_eq!(kind(both), Kind::OnOffOnly);
-        assert_eq!(kind("{% if enable_thinking %}"), Kind::OnOffOnly);
-        assert_eq!(kind("{{ reasoning_effort }} 'low'"), Kind::EffortOnly);
-        assert_eq!(kind("<think>{{ x }}</think>"), Kind::AlwaysThinks);
-        assert_eq!(kind("{{ m.reasoning_content }}"), Kind::AlwaysThinks);
-        assert_eq!(kind("<think> only opens"), Kind::CannotThink);
-        assert_eq!(kind("{{ messages }}"), Kind::CannotThink);
-    }
-
-    #[test]
-    fn s6_21_the_setting_wins_else_the_template_decides() {
-        let qwen3 = "{%- if enable_thinking is defined and enable_thinking is false %}<think>\n\n</think>{%- endif %}";
-        assert_eq!(Thinking::of(None, Some(qwen3)), Thinking::Switchable);
-        assert_eq!(
-            Thinking::of(None, Some("{{ reasoning_effort }}")),
-            Thinking::Switchable
-        );
-        assert_eq!(
-            Thinking::of(None, Some("<think></think>")),
-            Thinking::Always
-        );
-        assert_eq!(Thinking::of(None, Some("{{ messages }}")), Thinking::Never);
-        assert_eq!(Thinking::of(None, None), Thinking::Never);
-        assert_eq!(Thinking::of(Some("never"), Some(qwen3)), Thinking::Never);
-        assert_eq!(Thinking::of(Some("always"), None), Thinking::Always);
-        assert_eq!(
-            Thinking::of(Some("switchable"), Some("x")),
-            Thinking::Switchable
-        );
-        assert_eq!(
-            serde_json::to_string(&Thinking::Switchable).unwrap(),
-            "\"switchable\""
-        );
-    }
-}
+#[path = "template-tests.rs"]
+mod tests;

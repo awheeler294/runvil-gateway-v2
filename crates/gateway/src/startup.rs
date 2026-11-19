@@ -93,6 +93,9 @@ pub(crate) enum StartError {
     /// The discovery file could not be written.
     #[error(transparent)]
     Discovery(#[from] DiscoveryError),
+    /// The chat relay could not be made.
+    #[error("cannot make the chat relay: {0}")]
+    Relay(String),
     /// The server stopped without being asked to.
     #[error("the server stopped by itself: {0}")]
     ServerEnded(String),
@@ -195,6 +198,8 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         .map_or(0, |since| since.as_secs());
     let local_models = settings.local_models.iter().map(|model| model.name.clone());
     let models = llama::models::Models::new(local_models, created);
+    // Before serving, so a request never finds a start-up model not waiting.
+    models.waiting_for_start_up(&settings.profile_models);
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
@@ -202,6 +207,8 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         progress: progress.clone(),
         models: models.clone(),
         stop: stop.clone(),
+        chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
+            .map_err(StartError::Relay)?,
     });
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {

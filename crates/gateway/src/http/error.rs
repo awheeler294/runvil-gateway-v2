@@ -2,19 +2,26 @@
 //! `Content-Length` header and never chunked (C-2.2).
 
 use axum::body::Body;
-use axum::http::header::{ALLOW, CONTENT_LENGTH, CONTENT_TYPE, WWW_AUTHENTICATE};
+use axum::http::header::{ALLOW, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use serde::Serialize;
 
-/// The error types of the envelope (C-11.1) the Gateway uses so far.
+/// The error types of the envelope (C-11.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
 pub(crate) enum ErrorType {
     /// A missing or wrong key.
-    AuthenticationError,
+    #[serde(rename = "authentication_error")]
+    Authentication,
     /// A request the Gateway cannot serve as asked.
-    InvalidRequestError,
+    #[serde(rename = "invalid_request_error")]
+    InvalidRequest,
+    /// Too many requests.
+    #[serde(rename = "rate_limit_error")]
+    RateLimit,
+    /// A failure on the Gateway's or the model server's side.
+    #[serde(rename = "server_error")]
+    Server,
 }
 
 /// A failure answered with the error envelope.
@@ -24,6 +31,8 @@ pub(crate) struct ApiError {
     kind: ErrorType,
     code: &'static str,
     message: String,
+    /// Whether the answer carries `Retry-After: 5` (C-11.3).
+    retry_after: bool,
 }
 
 /// The envelope's inner object, in the contract's order.
@@ -42,47 +51,95 @@ struct Envelope<'a> {
 }
 
 impl ApiError {
+    /// A failure with `status`, `kind`, `code` and `message`.
+    pub(crate) fn new(
+        status: StatusCode,
+        kind: ErrorType,
+        code: &'static str,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            status,
+            kind,
+            code,
+            message: message.into(),
+            retry_after: false,
+        }
+    }
+
+    /// The same failure, answered with `Retry-After: 5` (C-11.3).
+    pub(crate) fn retry_after(mut self) -> Self {
+        self.retry_after = true;
+        self
+    }
+
+    /// Its status.
+    #[cfg(test)]
+    pub(crate) fn status(&self) -> StatusCode {
+        self.status
+    }
+
+    /// Its envelope's `error` object as JSON (C-11.1).
+    pub(crate) fn object(&self) -> serde_json::Value {
+        serde_json::json!({
+            "message": self.message,
+            "type": self.kind,
+            "code": self.code,
+        })
+    }
+
     /// 401 for a request with no key (S-3.1).
     pub(crate) fn missing_key() -> Self {
-        Self {
-            status: StatusCode::UNAUTHORIZED,
-            kind: ErrorType::AuthenticationError,
-            code: "unauthorized",
-            message: "Missing API key: send Authorization: Bearer <key>.".to_owned(),
-        }
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            ErrorType::Authentication,
+            "unauthorized",
+            "Missing API key: send Authorization: Bearer <key>.",
+        )
     }
 
     /// 401 for a request with a key that is not the Gateway's (S-3.1).
     pub(crate) fn wrong_key() -> Self {
-        Self {
-            status: StatusCode::UNAUTHORIZED,
-            kind: ErrorType::AuthenticationError,
-            code: "unauthorized",
-            message: "Incorrect API key provided.".to_owned(),
-        }
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            ErrorType::Authentication,
+            "unauthorized",
+            "Incorrect API key provided.",
+        )
     }
 
     /// 404 for a path no route serves (S-4.16, S-4.17).
     pub(crate) fn route_not_found() -> Self {
-        Self {
-            status: StatusCode::NOT_FOUND,
-            kind: ErrorType::InvalidRequestError,
-            code: "route_not_found",
-            message: "API endpoint not found".to_owned(),
-        }
+        Self::new(
+            StatusCode::NOT_FOUND,
+            ErrorType::InvalidRequest,
+            "route_not_found",
+            "API endpoint not found",
+        )
     }
 
     /// 405 for a path served with other methods (S-4.17).
     pub(crate) fn method_not_allowed(method: &str, path: &str) -> Self {
-        Self {
-            status: StatusCode::METHOD_NOT_ALLOWED,
-            kind: ErrorType::InvalidRequestError,
-            code: "method_not_allowed",
-            message: format!("Method {method} is not allowed on {path}"),
-        }
+        Self::new(
+            StatusCode::METHOD_NOT_ALLOWED,
+            ErrorType::InvalidRequest,
+            "method_not_allowed",
+            format!("Method {method} is not allowed on {path}"),
+        )
     }
 
-    /// The answer: the envelope, with `WWW-Authenticate: Bearer` on a 401.
+    /// 400 `malformed_request` with `message` (S-4.19).
+    pub(crate) fn malformed(message: impl Into<String>) -> Self {
+        Self::new(
+            StatusCode::BAD_REQUEST,
+            ErrorType::InvalidRequest,
+            "malformed_request",
+            message,
+        )
+    }
+
+    /// The answer: the envelope, with `WWW-Authenticate: Bearer` on a 401
+    /// and `Retry-After: 5` when asked for.
     pub(crate) fn into_response(self) -> Response {
         let envelope = Envelope {
             error: Inner {
@@ -97,6 +154,11 @@ impl ApiError {
             response
                 .headers_mut()
                 .insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        }
+        if self.retry_after {
+            response
+                .headers_mut()
+                .insert(RETRY_AFTER, HeaderValue::from_static("5"));
         }
         response
     }

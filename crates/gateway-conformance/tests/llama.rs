@@ -123,7 +123,7 @@ mod tests {
         assert_eq!(own.join("llama.cpp").exists(), installed);
     }
 
-    fn finish(home: TestHome, server: FakeServer, gateway: RunningGateway) {
+    pub(super) fn finish(home: TestHome, server: FakeServer, gateway: RunningGateway) {
         gateway.kill().unwrap();
         server.stop().unwrap();
         home.remove().unwrap();
@@ -376,3 +376,7 @@ mod tests {
 #[cfg(test)]
 #[path = "llama/more.rs"]
 mod more;
+
+#[cfg(test)]
+#[path = "llama/chat.rs"]
+mod chat;

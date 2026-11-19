@@ -1,0 +1,131 @@
+use serde_json::{Map, Value, json};
+
+use super::build;
+use crate::llama::template::{Kind, Template};
+
+fn object(value: Value) -> Map<String, Value> {
+    match value {
+        Value::Object(map) => map,
+        other => panic!("not an object: {other}"),
+    }
+}
+
+fn body(request: Value) -> Value {
+    Value::Object(build(&object(request), "the-model", None))
+}
+
+#[test]
+fn s5_13_only_the_listed_fields_go_through() {
+    let request = json!({
+        "model": "asked-name",
+        "messages": [{"role": "user", "content": "hi"}],
+        "stream": true,
+        "stream_options": {"include_usage": true},
+        "temperature": 0.5, "top_p": 0.9, "top_k": 40, "min_p": 0.05,
+        "presence_penalty": 0.1, "frequency_penalty": 0.2,
+        "tools": [{"type": "function", "function": {"name": "f", "parameters": {}}}],
+        "tool_choice": "auto",
+        "response_format": {"type": "json_object"},
+        "max_tokens": 100,
+        "seed": 7,
+        "n": 1, "user": "u", "logprobs": false, "parallel_tool_calls": true,
+        "cache_prompt": true, "reasoning_format": "none", "grammar": "x",
+        "json_schema": {}, "ignore_eos": true, "n_probs": 2, "typical_p": 1,
+        "mirostat": 2, "enable_thinking": true, "preserve_thinking": true,
+        "tool_call_retry": true, "trim_context": true, "cancel_token": "c",
+        "continue_final_message": true, "add_generation_prompt": false,
+        "max_completion_tokens": 50, "made_up": 1,
+    });
+    let sent = body(request.clone());
+    let mut expected = Map::new();
+    expected.insert("model".to_owned(), json!("the-model"));
+    for key in [
+        "messages",
+        "stream",
+        "temperature",
+        "top_p",
+        "top_k",
+        "min_p",
+        "presence_penalty",
+        "frequency_penalty",
+        "tools",
+        "tool_choice",
+        "response_format",
+        "max_tokens",
+        "seed",
+        "stream_options",
+    ] {
+        expected.insert(key.to_owned(), request[key].clone());
+    }
+    assert_eq!(sent, Value::Object(expected));
+}
+
+#[test]
+fn s5_13_nulls_are_left_out_and_stream_options_needs_stream() {
+    assert_eq!(
+        body(
+            json!({"messages": null, "temperature": null, "stream_options": {"include_usage": true}})
+        ),
+        json!({"model": "the-model"})
+    );
+    assert_eq!(
+        body(json!({"stream": false, "stream_options": {"include_usage": true}})),
+        json!({"model": "the-model", "stream": false})
+    );
+}
+
+#[test]
+fn s5_13_stop_repeat_penalty_and_logit_bias() {
+    assert_eq!(body(json!({"stop": "END"}))["stop"], json!(["END"]));
+    assert_eq!(
+        body(json!({"stop": ["a", "", 3, "b"]}))["stop"],
+        json!(["a", "b"])
+    );
+    assert!(body(json!({"stop": ["", 1]})).get("stop").is_none());
+    assert!(body(json!({"stop": 5})).get("stop").is_none());
+    assert_eq!(
+        body(json!({"repetition_penalty": 1.1, "repeat_penalty": 1.3}))["repeat_penalty"],
+        json!(1.1)
+    );
+    assert_eq!(
+        body(json!({"repetition_penalty": null, "repeat_penalty": 1.3}))["repeat_penalty"],
+        json!(1.3)
+    );
+    assert!(body(json!({"logit_bias": {}})).get("logit_bias").is_none());
+    assert_eq!(
+        body(json!({"logit_bias": {"15": -100}}))["logit_bias"],
+        json!({"15": -100})
+    );
+}
+
+#[test]
+fn s5_16_keys_inside_fields_keep_the_callers_order() {
+    let text = r#"{"model":"m","response_format":{"type":"json_schema","json_schema":{"schema":{"properties":{"reasoning":{"type":"string"},"answer":{"type":"string"},"b":1,"a":2}}}},"tools":[{"type":"function","function":{"name":"f","parameters":{"properties":{"zeta":{},"alpha":{}}}}}],"messages":[{"role":"user","content":"x"}]}"#;
+    let request: Value = serde_json::from_str(text).unwrap();
+    let sent = serde_json::to_string(&body(request)).unwrap();
+    for (first, second) in [
+        ("\"reasoning\"", "\"answer\""),
+        ("\"b\"", "\"a\""),
+        ("\"zeta\"", "\"alpha\""),
+    ] {
+        assert!(
+            sent.find(first).unwrap() < sent.find(second).unwrap(),
+            "{first} before {second} in {sent}"
+        );
+    }
+}
+
+#[test]
+fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
+    let qwen3 = Template {
+        kind: Kind::OnOffOnly,
+        levels: Vec::new(),
+        keeps_thinking: false,
+    };
+    let request = object(json!({"chat_template_kwargs": {"enable_thinking": false, "x": 1}}));
+    let sent = build(&request, "m", Some(&qwen3));
+    assert_eq!(
+        sent["chat_template_kwargs"],
+        json!({"x": 1, "enable_thinking": false})
+    );
+}

@@ -1,0 +1,228 @@
+//! Sending a chat to its model server and turning its answer into the
+//! caller's (S-4.2): a 2xx reply is passed on as it arrives ([`super::stream`]);
+//! the model server's own error answer keeps its status and message
+//! (S-4.18); a model server that cannot be reached is 502 (S-1.13's
+//! errors).
+//!
+//! A streamed request (`"stream": true`) whose reply or error has not come
+//! within `keepalive_seconds` gets its stream at once (S-8.2): 200 with an
+//! event stream of `: keep-alive` comments while the model server is
+//! still answering, then its stream, or its error as one event and
+//! `data: [DONE]` ([`stream::early`]).
+
+use std::time::Duration;
+
+use axum::http::header::{CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::Response;
+use serde_json::{Map, Value};
+use tokio::task::JoinHandle;
+
+use super::{Relay, stream};
+use crate::http::error::{ApiError, ErrorType};
+use crate::llama::models::Upstream;
+use crate::startup::causes;
+
+/// The longest message taken from a model server's error answer, in
+/// characters (S-4.18).
+const MESSAGE_LIMIT: usize = 4096;
+
+/// The most of a model server's error answer that is read, in bytes:
+/// plenty for the message kept.
+const ERROR_BODY_LIMIT: usize = 64 * 1024;
+
+/// A model server's 2xx reply, its body not read yet.
+#[derive(Debug)]
+pub(super) struct Fetched {
+    /// The reply.
+    pub(super) reply: reqwest::Response,
+    /// Whether it is an event stream.
+    pub(super) streamed: bool,
+}
+
+/// A request to a model server still on its way, on a task of its own; it
+/// is dropped (so the model server stops working on it) when this is.
+#[derive(Debug)]
+pub(super) struct Pending {
+    task: JoinHandle<Result<Fetched, ApiError>>,
+    name: String,
+}
+
+impl Pending {
+    /// Its reply or error, if it comes within `limit`.
+    pub(super) async fn wait(&mut self, limit: Duration) -> Option<Result<Fetched, ApiError>> {
+        let joined = tokio::time::timeout(limit, &mut self.task).await.ok()?;
+        Some(joined.unwrap_or_else(|error| Err(transport(&self.name, &error.to_string()))))
+    }
+}
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// Sends `body` to the model server of the model `name` at `upstream` and
+/// answers with its reply.
+pub(super) async fn send(
+    relay: &Relay,
+    name: &str,
+    upstream: &Upstream,
+    body: &Map<String, Value>,
+) -> Result<Response, ApiError> {
+    let url = format!("http://127.0.0.1:{}/v1/chat/completions", upstream.port);
+    let bytes = serde_json::to_vec(body).unwrap_or_default();
+    let request = relay
+        .client
+        .post(url)
+        .bearer_auth(&upstream.key)
+        .header(CONTENT_TYPE, "application/json")
+        .body(bytes);
+    let fetching = fetch(request, name.to_owned());
+    if body.get("stream") != Some(&Value::Bool(true)) {
+        return Ok(respond(fetching.await?, relay.keepalive, name));
+    }
+    let mut pending = Pending {
+        task: tokio::spawn(fetching),
+        name: name.to_owned(),
+    };
+    if let Some(fetched) = pending.wait(relay.keepalive).await {
+        return Ok(respond(fetched?, relay.keepalive, name));
+    }
+    let mut response = Response::new(stream::early(pending, relay.keepalive, name));
+    set_stream_headers(
+        response.headers_mut(),
+        HeaderValue::from_static("text/event-stream"),
+    );
+    Ok(response)
+}
+
+/// Sends `request`, for the model `name`: its 2xx reply, or the error
+/// answer for it.
+async fn fetch(request: reqwest::RequestBuilder, name: String) -> Result<Fetched, ApiError> {
+    let reply = request
+        .send()
+        .await
+        .map_err(|error| unreachable(&name, &error))?;
+    let status = reply.status();
+    if !status.is_success() {
+        let text = read_bounded(reply, ERROR_BODY_LIMIT)
+            .await
+            .map_err(|error| unreachable(&name, &error))?;
+        return Err(own_error(status, &text));
+    }
+    let streamed = reply
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("text/event-stream"));
+    Ok(Fetched { reply, streamed })
+}
+
+/// The answer passing `fetched` on with its own status and headers.
+fn respond(fetched: Fetched, keepalive: Duration, name: &str) -> Response {
+    let Fetched { reply, streamed } = fetched;
+    let status = reply.status();
+    let content_type = reply.headers().get(CONTENT_TYPE).cloned();
+    let length = reply.headers().get(CONTENT_LENGTH).cloned();
+    let mut response = if streamed {
+        Response::new(stream::events(reply, keepalive, name))
+    } else {
+        Response::new(stream::plain(reply))
+    };
+    *response.status_mut() = status;
+    let headers = response.headers_mut();
+    if streamed {
+        if let Some(content_type) = content_type {
+            set_stream_headers(headers, content_type);
+        }
+    } else {
+        if let Some(content_type) = content_type {
+            headers.insert(CONTENT_TYPE, content_type);
+        }
+        if let Some(length) = length {
+            headers.insert(CONTENT_LENGTH, length);
+        }
+    }
+    response
+}
+
+/// An event stream's headers (S-4.2, S-8.2).
+fn set_stream_headers(headers: &mut HeaderMap, content_type: HeaderValue) {
+    headers.insert(CONTENT_TYPE, content_type);
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    headers.insert("x-accel-buffering", HeaderValue::from_static("no"));
+}
+
+/// The 502 `upstream_transport` with `detail`.
+fn transport(name: &str, detail: &str) -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        ErrorType::Server,
+        "upstream_transport",
+        format!("could not reach llama-server for model {name}: {detail}"),
+    )
+}
+
+/// The 502 for a model server that could not be reached
+/// (`upstream_connect`) or whose answer broke off (`upstream_transport`).
+fn unreachable(name: &str, error: &reqwest::Error) -> ApiError {
+    let code = if error.is_connect() {
+        "upstream_connect"
+    } else {
+        "upstream_transport"
+    };
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        ErrorType::Server,
+        code,
+        format!(
+            "could not reach llama-server for model {name}: {}",
+            causes(error)
+        ),
+    )
+}
+
+/// The model server's own error answer `status` with body `body`, in the
+/// envelope (S-4.18).
+pub(super) fn own_error(status: StatusCode, body: &[u8]) -> ApiError {
+    let message = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("error")
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());
+    let message: String = message
+        .replace("\r\n", " ")
+        .replace(['\r', '\n'], " ")
+        .chars()
+        .take(MESSAGE_LIMIT)
+        .collect();
+    let (kind, code) = match status.as_u16() {
+        429 => (ErrorType::RateLimit, "upstream_rate_limited"),
+        401 | 403 => (ErrorType::Authentication, "upstream_client_error"),
+        400..=499 => (ErrorType::InvalidRequest, "upstream_client_error"),
+        _ => (ErrorType::Server, "upstream_error"),
+    };
+    ApiError::new(status, kind, code, message)
+}
+
+/// At most `limit` bytes of `reply`'s body; the rest is not read.
+pub(super) async fn read_bounded(
+    mut reply: reqwest::Response,
+    limit: usize,
+) -> Result<Vec<u8>, reqwest::Error> {
+    let mut bytes = Vec::new();
+    while bytes.len() < limit {
+        match reply.chunk().await? {
+            Some(chunk) => bytes.extend_from_slice(&chunk),
+            None => break,
+        }
+    }
+    bytes.truncate(limit);
+    Ok(bytes)
+}

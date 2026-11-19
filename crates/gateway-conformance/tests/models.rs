@@ -394,3 +394,15 @@ mod failures;
 #[cfg(test)]
 #[path = "models/real.rs"]
 mod real;
+
+#[cfg(test)]
+#[path = "models/chat.rs"]
+mod chat;
+
+#[cfg(test)]
+#[path = "models/chat_errors.rs"]
+mod chat_errors;
+
+#[cfg(test)]
+#[path = "models/early.rs"]
+mod early;

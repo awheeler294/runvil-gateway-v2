@@ -23,7 +23,8 @@ but kept in the test runner's job; `with_workshops_exact_flags` also breaks
 away from the job as Workshop does, for the one test that checks it). It also has a raw
 HTTP client that frames answers by `Content-Length` as Workshop's discovery
 code does, reads chunked bodies, and sends `POST /shutdown` byte for byte as
-Workshop does (`http`); an event-stream reader that splits blocks as
+Workshop does, and sends JSON `POST`s such as chats (`http`); an event-stream
+reader (for `GET` or a JSON `POST`, `EventStream`) that splits blocks as
 Workshop's decoder does (`events`); and helpers that read `gateway.json`,
 wait for it to go live and take a file lock as Workshop does (`discovery`).
 The fake outside services are in `gateway-fakes`; the Gateway's own unit

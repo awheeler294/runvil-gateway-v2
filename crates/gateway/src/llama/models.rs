@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde::Serialize;
 
 use super::server::Server;
-use super::template::Thinking;
+use super::template::{Template, Thinking};
 
 /// The error of a ready model whose model server died (S-1.18).
 pub(crate) const DIED: &str = "llama-server exited unexpectedly; the next request starts it again";
@@ -51,6 +51,33 @@ pub(crate) struct Listing {
     pub(crate) thinking: Thinking,
 }
 
+/// How requests reach a ready model's server (S-1.7, S-4.2), and what its
+/// chat template understands (S-6.14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Upstream {
+    /// Its port on `127.0.0.1`.
+    pub(crate) port: u16,
+    /// Its key (`LLAMA_API_KEY`); never logged.
+    pub(crate) key: String,
+    /// What its reported chat template understands; `None` when it
+    /// reported none.
+    pub(crate) template: Option<Template>,
+}
+
+/// A known model as a request finds it (S-10.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Found {
+    /// Its state.
+    pub(crate) state: State,
+    /// How to reach it, when it is ready.
+    pub(crate) upstream: Option<Upstream>,
+    /// While it downloads: the bytes done and the total, once known.
+    pub(crate) download: Option<(u64, u64)>,
+    /// Whether it is `unloaded` waiting for its turn in the start-up
+    /// profile's load (S-1.2).
+    pub(crate) waiting: bool,
+}
+
 #[derive(Debug)]
 struct Entry {
     name: String,
@@ -58,6 +85,10 @@ struct Entry {
     error: Option<String>,
     listing: Option<Listing>,
     server: Option<Arc<Server>>,
+    upstream: Option<Upstream>,
+    download: Option<(u64, u64)>,
+    /// Whether the start-up profile has yet to load it (S-1.2).
+    waiting: bool,
 }
 
 #[derive(Debug)]
@@ -113,6 +144,9 @@ impl Models {
                     error: None,
                     listing: None,
                     server: None,
+                    upstream: None,
+                    download: None,
+                    waiting: false,
                 });
             }
         }
@@ -138,6 +172,9 @@ impl Models {
                 error: None,
                 listing: None,
                 server: None,
+                upstream: None,
+                download: None,
+                waiting: false,
             });
         }
         if let Some(entry) = entries.iter_mut().find(|entry| entry.name == name) {
@@ -145,14 +182,92 @@ impl Models {
         }
     }
 
-    /// Moves `name` to `state`, clearing its error, listing and server.
+    /// Moves `name` to `state`, clearing its error, listing, server, address,
+    /// download progress and wait for its start-up turn.
     fn set(&self, name: &str, state: State) {
         self.change(name, |entry| {
             entry.state = state;
             entry.error = None;
             entry.listing = None;
             entry.server = None;
+            entry.upstream = None;
+            entry.download = None;
+            entry.waiting = false;
         });
+    }
+
+    /// The start-up profile will load the known models among `names`, in
+    /// turn (S-1.2): until a model's turn has begun, it is `unloaded`
+    /// waiting for it.
+    pub(crate) fn waiting_for_start_up(&self, names: &[String]) {
+        let mut entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for entry in entries.iter_mut() {
+            if entry.state == State::Unloaded && names.contains(&entry.name) {
+                entry.waiting = true;
+            }
+        }
+    }
+
+    /// The start-up profile does not load `name` after all.
+    pub(crate) fn not_waiting(&self, name: &str) {
+        self.change(name, |entry| entry.waiting = false);
+    }
+
+    /// `done` of `total` bytes of `name`'s files are on the computer while
+    /// it downloads (S-18.34).
+    pub(crate) fn download_progress(&self, name: &str, done: u64, total: u64) {
+        self.change(name, |entry| {
+            if entry.state == State::Downloading {
+                entry.download = Some((done, total));
+            }
+        });
+    }
+
+    /// The model named exactly `name` (letter case counts), if the Gateway
+    /// knows it.
+    pub(crate) fn find(&self, name: &str) -> Option<Found> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries
+            .iter()
+            .find(|entry| entry.name == name)
+            .map(|entry| Found {
+                state: entry.state,
+                upstream: entry.upstream.clone(),
+                download: entry.download,
+                waiting: entry.waiting,
+            })
+    }
+
+    /// The names of every model the Gateway knows, in order.
+    pub(crate) fn names(&self) -> Vec<String> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries.iter().map(|entry| entry.name.clone()).collect()
+    }
+
+    /// The names of the models whose model server is running and ready.
+    pub(crate) fn running(&self) -> Vec<String> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries
+            .iter()
+            .filter(|entry| entry.state == State::Ready && entry.upstream.is_some())
+            .map(|entry| entry.name.clone())
+            .collect()
     }
 
     /// `name`'s files are being fetched.
@@ -171,12 +286,16 @@ impl Models {
         self.change(name, |entry| entry.server = Some(Arc::clone(server)));
     }
 
-    /// `name` is ready, listed with `listing`.
-    pub(crate) fn ready(&self, name: &str, listing: Listing) {
+    /// `name` is ready, listed with `listing` and reached through
+    /// `upstream`.
+    pub(crate) fn ready(&self, name: &str, listing: Listing, upstream: Upstream) {
         self.change(name, |entry| {
             entry.state = State::Ready;
             entry.error = None;
             entry.listing = Some(listing);
+            entry.upstream = Some(upstream);
+            entry.download = None;
+            entry.waiting = false;
         });
     }
 
@@ -199,6 +318,7 @@ impl Models {
                 entry.error = Some(DIED.to_owned());
                 entry.listing = None;
                 entry.server = None;
+                entry.upstream = None;
             }
         });
     }

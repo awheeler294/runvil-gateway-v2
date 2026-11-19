@@ -10,7 +10,8 @@
 //! The MVP reads only `[server] bind` and `api_key`, `[local]
 //! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context` and `thinking` (S-6.21),
-//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11), and the
+//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11) and
+//! `keepalive_seconds` (S-8.1), and the
 //! `models` of the `[[profile]]` named `default`.
 
 use std::fmt;
@@ -41,6 +42,9 @@ pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
 
 /// `[timeouts] load_max_seconds` when left out (S-2.22).
 pub(crate) const DEFAULT_LOAD_MAX_SECONDS: u64 = 3600;
+
+/// `[timeouts] keepalive_seconds` when left out (S-2.22).
+pub(crate) const DEFAULT_KEEPALIVE_SECONDS: u64 = 5;
 
 /// The values `[[local_model]] thinking` may take (S-6.21).
 pub(crate) const THINKING_VALUES: [&str; 3] = ["never", "always", "switchable"];
@@ -111,6 +115,8 @@ pub(crate) struct Settings {
     pub(crate) load_stall_seconds: u64,
     /// `[timeouts] load_max_seconds` (S-1.11, S-2.22).
     pub(crate) load_max_seconds: u64,
+    /// `[timeouts] keepalive_seconds` (S-8.1, S-2.22).
+    pub(crate) keepalive_seconds: u64,
 }
 
 /// Why the settings could not be had.
@@ -185,11 +191,41 @@ struct Hf {
     token: Option<String>,
 }
 
-/// `[timeouts]` as written: only the load limits (S-2.22).
+/// `[timeouts]` as written: the load limits and the keep-alive interval
+/// (S-2.22).
 #[derive(Debug, Default, Deserialize)]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the fields are the settings file's key names (S-2.22)"
+)]
 struct Timeouts {
     load_stall_seconds: Option<i64>,
     load_max_seconds: Option<i64>,
+    keepalive_seconds: Option<i64>,
+}
+
+impl Timeouts {
+    /// `load_stall_seconds`, `load_max_seconds` and `keepalive_seconds`,
+    /// each defaulted and checked (S-2.22).
+    fn checked(&self, problems: &mut Vec<String>) -> (u64, u64, u64) {
+        let mut get = |key, value, default| at_least_one(key, value, default, problems);
+        let stall = get(
+            "load_stall_seconds",
+            self.load_stall_seconds,
+            DEFAULT_LOAD_STALL_SECONDS,
+        );
+        let max = get(
+            "load_max_seconds",
+            self.load_max_seconds,
+            DEFAULT_LOAD_MAX_SECONDS,
+        );
+        let keepalive = get(
+            "keepalive_seconds",
+            self.keepalive_seconds,
+            DEFAULT_KEEPALIVE_SECONDS,
+        );
+        (stall, max, keepalive)
+    }
 }
 
 /// One `[[profile]]` as written.
@@ -389,18 +425,8 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| DEFAULT_HF_BASE_URL.to_owned());
     let hf_token = document.hf.token.filter(|token| !token.trim().is_empty());
-    let load_stall_seconds = at_least_one(
-        "load_stall_seconds",
-        document.timeouts.load_stall_seconds,
-        DEFAULT_LOAD_STALL_SECONDS,
-        &mut problems,
-    );
-    let load_max_seconds = at_least_one(
-        "load_max_seconds",
-        document.timeouts.load_max_seconds,
-        DEFAULT_LOAD_MAX_SECONDS,
-        &mut problems,
-    );
+    let (load_stall_seconds, load_max_seconds, keepalive_seconds) =
+        document.timeouts.checked(&mut problems);
     for model in &document.local_model {
         if let Some(thinking) = &model.thinking
             && !THINKING_VALUES.contains(&thinking.as_str())
@@ -427,6 +453,7 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             profile_models,
             load_stall_seconds,
             load_max_seconds,
+            keepalive_seconds,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

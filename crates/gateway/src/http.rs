@@ -2,12 +2,13 @@
 //! S-3.5), finds its route or gets 404/405 without a key (S-4.16, S-4.17),
 //! then, for routes for this computer only, the peer check (C-3.7), then the
 //! key check where its route needs it (C-10.1, S-3.1). Every answer carries
-//! `Content-Length` (C-2.2), except the progress event stream, which never
-//! ends by itself (C-7.4).
+//! `Content-Length` (C-2.2), except event streams (the progress stream,
+//! which never ends by itself, C-7.4, and streamed chat replies, which the
+//! chat relay passes on as they arrive, [`crate::chat`]).
 
 mod admin;
 mod auth;
-mod error;
+pub(crate) mod error;
 mod host;
 mod routes;
 
@@ -24,7 +25,7 @@ use crate::progress::Progress;
 use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
 use error::{ApiError, bare, method_not_allowed};
-use routes::{Access, Found, find};
+use routes::{Access, Answer, Found, Route, find};
 
 /// What every request is checked against, and what the routes answer
 /// from.
@@ -44,6 +45,8 @@ pub(crate) struct Gate {
     pub(crate) models: crate::llama::models::Models,
     /// Where `POST /shutdown` asks for the stop (C-3.7).
     pub(crate) stop: Stop,
+    /// The chat relay (`POST /v1/chat/completions`).
+    pub(crate) chat: crate::chat::Relay,
 }
 
 /// The router serving every route of [`routes::ROUTES`]. Serve it with
@@ -57,25 +60,34 @@ pub(crate) fn router(gate: Gate) -> Router {
 async fn dispatch(State(gate): State<Arc<Gate>>, request: Request) -> Response {
     let method = request.method().as_str().to_owned();
     let path = request.uri().path().to_owned();
-    let response = answer(&gate, &request);
+    let response = match checked(&gate, &request) {
+        Err(refusal) => *refusal,
+        Ok(route) => match route.answer {
+            Answer::Now(answer) => answer(&gate),
+            Answer::Chat => crate::chat::completions(&gate, request).await,
+        },
+    };
     tracing::debug!("{method} {path} {}", response.status().as_u16());
     response
 }
 
-/// The answer to `request`, in the order the checks apply.
-fn answer(gate: &Gate, request: &Request) -> Response {
+/// The route of `request` once it has passed the checks, in the order they
+/// apply; else the refusal.
+fn checked(gate: &Gate, request: &Request) -> Result<&'static Route, Box<Response>> {
     if gate.check_host && !host_admitted(request, gate.port) {
-        return bare(StatusCode::FORBIDDEN);
+        return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     let method = request.method().as_str();
     let path = request.uri().path();
     let route = match find(method, path) {
         Found::Route(route) => route,
-        Found::Missing => return ApiError::route_not_found().into_response(),
-        Found::MethodNotAllowed(allowed) => return method_not_allowed(method, path, &allowed),
+        Found::Missing => return Err(Box::new(ApiError::route_not_found().into_response())),
+        Found::MethodNotAllowed(allowed) => {
+            return Err(Box::new(method_not_allowed(method, path, &allowed)));
+        }
     };
     if route.access == Access::ThisComputerKey && !from_this_computer(request) {
-        return bare(StatusCode::FORBIDDEN);
+        return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     if route.access != Access::Open
         && let Err(refusal) = auth::check(request.headers(), gate.key.as_str())
@@ -84,9 +96,9 @@ fn answer(gate: &Gate, request: &Request) -> Response {
             auth::Refusal::Missing => ApiError::missing_key(),
             auth::Refusal::Wrong => ApiError::wrong_key(),
         };
-        return error.into_response();
+        return Err(Box::new(error.into_response()));
     }
-    (route.answer)(gate)
+    Ok(route)
 }
 
 /// Whether the request's peer is a loopback address, an IPv4 one written
@@ -127,7 +139,10 @@ mod tests {
     use axum::extract::{ConnectInfo, Request};
     use axum::http::StatusCode;
 
-    use super::{Gate, answer};
+    use axum::response::Response;
+
+    use super::routes::Answer;
+    use super::{Gate, checked};
     use crate::progress::Progress;
     use crate::settings::ApiKey;
     use crate::startup::stop::Stop;
@@ -140,6 +155,18 @@ mod tests {
             progress: Progress::new(),
             models: crate::llama::models::Models::new([], 0),
             stop: Stop::new(),
+            chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
+        }
+    }
+
+    /// The answer to `request` on a route that answers at once.
+    fn answer(gate: &Gate, request: &Request) -> Response {
+        match checked(gate, request) {
+            Err(refusal) => *refusal,
+            Ok(route) => match route.answer {
+                Answer::Now(answer) => answer(gate),
+                Answer::Chat => panic!("not a route that answers at once"),
+            },
         }
     }
 

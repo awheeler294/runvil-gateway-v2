@@ -8,17 +8,17 @@
 //! reported. A failure is logged at error level and leaves the model
 //! `failed` with the reason (S-1.3); the next model still loads. A ready
 //! model whose model server exits is `failed` at once (S-1.18); starting it
-//! again on the next request (S-1.17) comes with the chat route.
+//! again on the next request (S-1.17) is not built yet (LATER.md).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use super::models::{Listing, Models};
+use super::models::{Listing, Models, Upstream};
 use super::port::Ports;
 use super::server::{self, Launch, Limits, STOPPING, Server};
-use super::template::Thinking;
+use super::template::{Template, Thinking};
 use crate::progress::{Progress, Summary};
 use crate::settings::LocalModel;
 
@@ -84,7 +84,12 @@ impl Loader {
                         "model \"{name}\": its context is unknown, so /v1/models does not list it"
                     );
                 }
-                self.models.ready(name, listing);
+                let upstream = Upstream {
+                    port: started.port,
+                    key: started.key.clone(),
+                    template: started.template.as_deref().map(Template::read),
+                };
+                self.models.ready(name, listing, upstream);
                 watch(self.models.clone(), name.to_owned(), started.server);
             }
             Err(reason) if reason == STOPPING => {}

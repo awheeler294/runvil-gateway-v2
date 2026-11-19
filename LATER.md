@@ -55,6 +55,14 @@ the code).
     program; a stronger guard would be a way to name the Hugging Face
     address outside the settings file, which the spec does not have.
 
+- **Starting offline** (the owner's answer, 2026-11-19): a start-up load
+  whose model is already downloaded still asks Hugging Face for the file
+  list, so with no network it fails. Using the files already on the
+  computer (S-18.7) waits for a later stage.
+- **Running on the processor** (the owner's answer, 2026-11-19): no
+  settings key for it; the command-line version (S-13) only if Vulkan
+  misbehaves.
+
 - **Model servers** (left from milestone 2.3):
   - the start-up options that depend on reading the build's `--help`
     (S-11.13): `--flash-attn on` (S-11.8), `--no-context-shift` and
@@ -66,10 +74,8 @@ the code).
   - the resident memory counting as load progress and published as the
     loaded bytes (S-1.11, S-10.22), and the `Starting <name> <p>%` text
     (S-10.23);
-  - starting a dead model server again on the next request (S-1.17), and
-    the 503 `model_loading`, `model_provisioning` and `model_not_loaded`
-    answers (S-10.3, C-11.3): both need a route that names a model, which
-    comes with the chat route (sprint 3);
+  - starting a dead model server again on the next request (S-1.17); until
+    then a chat naming it gets 503 `model_not_loaded` (milestone 3.1);
   - a `[[local_model]]` whose `source` is a link (S-18.37) is skipped at
     start-up without a log line;
   - a profile naming a model twice loads it once, with a warning; the
@@ -83,6 +89,34 @@ the code).
     program that must outlive the Gateway (opening the Settings page in the
     browser, C-3.5, C-8.3) will need the job to allow breaking away
     (`JOB_OBJECT_LIMIT_BREAKAWAY_OK`) and that program started outside it.
+
+- **The chat route** (left from milestone 3.1):
+  - prompt progress (S-8.3, `return_progress`); the early stream's
+    `: queued` and `: admitted` comments and request id (S-8.2, S-8.12,
+    S-8.17), and the early stream on the other model routes;
+  - the first-word and stall time limits (S-8.5, S-8.6), waiting for a
+    request slot (S-8.12), request ids (S-8.17), cancelling (S-8.21), and
+    the `gateway_stopping` error event when the stop sequence's 10 seconds
+    run out (S-8.7): today the connection is simply dropped;
+  - the request checks of section 5 (S-5.1 to S-5.12, S-6.12: a bad
+    `reasoning_effort` or `thinking` is ignored, not refused), the default
+    reply length (S-5.14: `max_completion_tokens` is left out), a fixed
+    seed's `cache_prompt: false` (S-5.15), prefill (S-5.22:
+    `continue_final_message` is never sent), the sampling fill-in of section
+    6, tool-call repair (section 7) and the thinking split (S-6.16, S-6.17);
+  - model names beyond the exact name (aliases, letter case, S-9.10 to
+    S-9.15), `[local] load_on_request` (S-10.2, S-10.3), and the
+    `[server] max_request_mb` setting (S-2.29; its default, 64 MiB, is
+    used, with S-2.29's 413 answer);
+  - S-1.13's single retry of a request whose connection could not be made
+    (the 2-second idle limit on kept connections is in place);
+  - the security headers on every reply (S-3.20), and the keyless local
+    callers of C-10.2 (the chat route needs the key);
+  - reqwest adds `Accept: */*` to every request to a model server, though
+    S-4.2 names only `Authorization` and `Content-Type`; harmless for now;
+  - a model server answering with a redirect or another 3xx status passes
+    it on as a `server_error` with `upstream_error` (S-4.18 names only 4xx
+    and 5xx).
 
 ## Partly built IDs
 

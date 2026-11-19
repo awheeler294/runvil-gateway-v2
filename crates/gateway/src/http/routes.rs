@@ -21,6 +21,16 @@ pub(crate) enum Access {
     ThisComputerKey,
 }
 
+/// How a route answers.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Answer {
+    /// At once, from the Gateway's state.
+    Now(fn(&Gate) -> Response),
+    /// `POST /v1/chat/completions`: reads the body and relays it to a model
+    /// server ([`crate::chat`]).
+    Chat,
+}
+
 /// One route.
 #[derive(Debug)]
 pub(crate) struct Route {
@@ -31,7 +41,7 @@ pub(crate) struct Route {
     /// Who may call it.
     pub(crate) access: Access,
     /// Its answer.
-    pub(crate) answer: fn(&Gate) -> Response,
+    pub(crate) answer: Answer,
 }
 
 /// Every route the Gateway serves.
@@ -40,37 +50,43 @@ pub(crate) const ROUTES: &[Route] = &[
         path: "/health",
         method: "GET",
         access: Access::Open,
-        answer: health,
+        answer: Answer::Now(health),
     },
     Route {
         path: "/v1/models",
         method: "GET",
         access: Access::Key,
-        answer: models,
+        answer: Answer::Now(models),
+    },
+    Route {
+        path: "/v1/chat/completions",
+        method: "POST",
+        access: Access::Key,
+        answer: Answer::Chat,
     },
     Route {
         path: "/admin/profiles",
         method: "GET",
         access: Access::Key,
-        answer: admin::profiles,
+        answer: Answer::Now(admin::profiles),
     },
     Route {
         path: "/admin/status",
         method: "GET",
         access: Access::Key,
-        answer: admin::status,
+        answer: Answer::Now(admin::status),
     },
     Route {
         path: "/admin/progress",
         method: "GET",
         access: Access::Key,
-        answer: admin::progress,
+        answer: Answer::Now(admin::progress),
     },
     Route {
         path: "/shutdown",
         method: "POST",
         access: Access::ThisComputerKey,
-        answer: admin::shutdown,
+        answer: Answer::Now(admin::shutdown),
     },
 ];
 

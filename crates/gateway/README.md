@@ -1,7 +1,7 @@
 # gateway
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
-MVP Gateway does; so far (sprint 2, milestone 2.3) it starts up in the
+MVP Gateway does; so far (sprint 3, milestone 3.1) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
 `settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
@@ -42,10 +42,31 @@ check answers, `/v1/models` lists it with the `context` and `thinking` its
 `[timeouts]` load limits) or a ready server that dies leaves the model
 `failed` and unlisted, with the reason and the last output in the log; the
 stop sequence stops every model server.
+`POST /v1/chat/completions` (key needed) relays a chat to a ready model's
+server: the body must be a JSON object, the model is named exactly (with
+no `model`, the only one), and the model server gets only the fields S-5.13
+lists, keys in the caller's order, with `chat_template_kwargs` switched for
+its chat template's kind of thinking (S-6.13 to S-6.15). Its reply, plain or
+streamed, is passed on as it arrives. A streamed chat whose reply has not
+come within `[timeouts] keepalive_seconds` (default 5) gets 200 and its
+event stream at once, with `: keep-alive` while the model server is still
+answering, then the reply's stream, or its error as one event and
+`data: [DONE]` (S-8.2). In a stream, `: keep-alive` goes
+between events after each `keepalive_seconds` of
+silence, the model server's own error event is put in the contract's shape
+and ends the stream, and a stream that breaks or ends without `[DONE]` ends
+with an `upstream_transport` error event. A model server's error answer
+keeps its status and message (S-4.18); one that cannot be reached is 502.
+A known model not ready yet gets 503 with `Retry-After: 5`:
+`model_provisioning` while it downloads (with its percentage),
+`model_loading` while it starts or waits its start-up turn,
+`model_not_loaded` otherwise; an unknown
+one 404 `model_not_found`.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (routes, checks,
-errors), `llama` (finding and installing llama.cpp; starting, watching and
+errors), `chat` (the chat relay), `llama` (finding and installing
+llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
 Face), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard

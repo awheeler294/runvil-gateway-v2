@@ -46,6 +46,14 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 - **Quoted secrets in the log (2026-11-18):** read word for word, S-21.11 hides a value "up to the next … quote", so `password="hunter2"` would reach the log. The owner's answer: hide it. A value that starts with a quote is hidden up to its closing quote; with no closing quote, to the end of the line (the safer reading). This applies to the key-name rule (S-21.11). The owner extended it the same day to four more cases, all to be hidden: a quoted value after an option (`--password "hunter 2"`) or after `Bearer` (`Bearer "abc def"`); quotes written with a backslash (`password=\"hunter2\"`, a JSON line inside another); a space beside `=` or `:` (`password= "x"`, `password ="x"`); and mismatched quote kinds (`{"token":'x'}`). Its follow-up answers: spaces beside `=` or `:` are allowed only before a quoted value, so engine lines such as `BOS token = 151643` stay readable; an unclosed quote in the `"name": "value"` form (S-21.12) is hidden to the end of the line too; and a quoted name followed by `=` (`"password"="hunter2"`) is hidden.
 - **Partly built IDs (2026-11-18):** an ID that is only partly built stays on `not-yet-built.txt`, marked "partly built" with what is missing, and the ID check enforces it. It comes off only when it is fully built.
 
+**The owner's answers for sprint 2 (2026-11-19):**
+- The 503 `model_provisioning` and `model_loading` answers move to milestone 3.1, with the chat route.
+- **No processor setting.** No settings key is invented for running on the processor instead of Vulkan. The command-line version (S-13) is added only if Vulkan misbehaves, and the owner is told if it is.
+- **Options that depend on the build** (S-11.8 `--flash-attn on`; S-11.11 `--metrics`, `--no-context-shift`, `--slot-save-path`; read from the build's help, S-11.13) are added in sprint 3 (milestone 3.2), before the owner's chat test. The MVP's `runtime` folder is `.runvil\gateway-v2\runtime` (sprint 1's answer), so saved conversations go to `gateway-v2\runtime\llama-slots`.
+- **Starting offline** from files already downloaded (S-18.7) waits for a later stage; it stays on `not-yet-built.txt` and LATER.md.
+- Hugging Face file names with `:` stay refused; the `gateway.toml` wording stays; the model is still not downloaded when llama.cpp cannot be installed; the low-level Windows code (job object) is approved; the stage numbering in this file is fine.
+- The owner skipped sprint 2's Workshop test and tries sprints 2 and 3 together at the end of sprint 3.
+
 **The conductor's choices for sprint 1** (internal details the spec leaves open):
 - A launch that loses the instance lock waits until the winner's `gateway.json` is live (its `pid` is not ours and `/health` answers 200), checking every 25 ms for up to 30 s, then exits 0; on time-out it logs why and exits non-zero. While waiting it also retries the lock: if the holder was a Gateway that is still dying (C-3.8), Windows may release its lock a little late, and the waiting launch then takes the lock and serves. Workshop's launcher fails if the launched process exits before a live `gateway.json` exists. It never takes `gateway.json.lock`.
 - The profile is always `default`, with no state file (C-12.2 and C-7.3 are stage 2).
@@ -228,7 +236,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | tokio | MIT | Async runtime |
 | reqwest with rustls | MIT/Apache-2.0 | HTTP client; its crypto (aws-lc) is ISC, Apache-2.0, MIT, BSD-3-Clause and MIT-0. Its `rustls` feature also brings in hyper-rustls, tokio-rustls, rustls-platform-verifier and webpki-root-certs (CDLA-Permissive-2.0), all within the allowed licenses (milestone 2.1) |
 | serde | MIT/Apache-2.0 | Data formats |
-| serde_json with `preserve_order` | MIT/Apache-2.0 | JSON that keeps key order (S-5.16) |
+| serde_json with `preserve_order` | MIT/Apache-2.0 | JSON that keeps key order (S-5.16); turning the feature on in milestone 3.1 also brought in `foldhash` (Zlib), used by `indexmap` |
 | toml | MIT/Apache-2.0 | Settings file |
 | clap | MIT/Apache-2.0 | Command line |
 | tracing, tracing-subscriber | MIT | Logging |
@@ -291,7 +299,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - Start and supervise the model server under a Windows job object.
   - `/v1/models` lists the model with `context` and `thinking` once it is ready.
   - Before that, 503 `model_provisioning` or `model_loading`.
-  - **Moved to 3.1 (2026-11-18, waiting for the owner's OK):** no MVP route names a model before the chat route, so these 503 answers cannot be seen yet. The model states they need are built; the answers come with the chat route.
+  - **Moved to 3.1 (the owner agreed on 2026-11-19):** no MVP route names a model before the chat route, so these 503 answers cannot be seen yet. The model states they need are built; the answers come with the chat route.
   - **Real-model check (2026-11-18):** the opt-in real-model test passed on this laptop with build b12503 and `Qwen3-1.7B-Q4_K_M.gguf` (checked against Hugging Face's SHA-256), both in a temporary folder deleted afterwards: the Gateway started the model server and listed the model with its context and thinking.
 - **Workshop test:**
   - Before starting: delete `%USERPROFILE%\.runvil\gateway-v2` (the sprint-1 settings file loads no model; a new one names Qwen3-4B, and Workshop picks up the new key by itself).
@@ -305,9 +313,11 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - Keep-alives during long prompt reading.
   - Errors before and during a stream, with the backend's error text.
   - Switchable thinking.
-- **3.2:** the Harness client suite (C-4, C-5), and the Harness client's own tests run unchanged at the pinned commit.
+  - The 503 `model_provisioning` and `model_loading` answers (moved from 2.3).
+  - **Done (2026-11-19):** chats are relayed plain or streamed; a streamed chat that waits gets its stream at once with keep-alives (S-8.2, for this route); the model server's errors keep their status and text; thinking can be switched. A start-up model waiting its turn answers `model_loading` (C-11.3 over S-10.3's wording, compatibility first).
+- **3.2:** the Harness client suite (C-4, C-5), and the Harness client's own tests run unchanged at the pinned commit. Also the model-server options read from the build's help (S-11.8, S-11.11, S-11.13), the owner's sprint 2 answer.
 - **3.3:** the real-model suite with Qwen3-1.7B on Vulkan; a full MVP review; one plain-language summary for the owner.
-- **Workshop test:**
+- **Workshop test** (together with sprint 2's, as the owner chose):
   - A chat, and a task that uses tools.
   - Thinking switched on and off.
   - A long prompt doesn't time out.

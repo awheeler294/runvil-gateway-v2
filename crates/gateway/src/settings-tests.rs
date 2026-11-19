@@ -276,6 +276,22 @@ fn s1_11_the_load_limits_default_and_must_be_at_least_one() {
 }
 
 #[test]
+fn s8_1_the_keepalive_interval_defaults_to_5_and_must_be_at_least_one() {
+    let settings = parse(Path::new("s.toml"), MINIMAL).unwrap();
+    assert_eq!(settings.keepalive_seconds, 5);
+    let text = format!("{MINIMAL}[timeouts]\nkeepalive_seconds = 2\n");
+    assert_eq!(
+        parse(Path::new("s.toml"), &text).unwrap().keepalive_seconds,
+        2
+    );
+    let found = problems(&format!("{MINIMAL}[timeouts]\nkeepalive_seconds = 0\n"));
+    assert!(
+        found.contains("timeouts.keepalive_seconds must be at least 1"),
+        "{found}"
+    );
+}
+
+#[test]
 fn s6_21_a_models_thinking_must_be_never_always_or_switchable() {
     let entry = |thinking: &str| {
         format!("{MINIMAL}[[local_model]]\nname = \"m\"\nsource = \"C:/m.gguf\"\n{thinking}")

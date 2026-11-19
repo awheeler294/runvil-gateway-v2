@@ -74,6 +74,10 @@ pub(crate) struct Started {
     pub(crate) context: Option<u32>,
     /// Its chat template, from its `/props` (S-6.6).
     pub(crate) template: Option<String>,
+    /// Its port on `127.0.0.1` (S-1.8).
+    pub(crate) port: u16,
+    /// Its key (`LLAMA_API_KEY`).
+    pub(crate) key: String,
 }
 
 /// A model server process the Gateway started.
@@ -236,6 +240,8 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         server,
         context,
         template,
+        port,
+        key,
     })
 }
 
