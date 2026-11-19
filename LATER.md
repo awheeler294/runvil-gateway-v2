@@ -141,6 +141,18 @@ the code).
     API (only in the internal `runvil-model-client` crate, or through a
     whole Engine run); the Gateway's handling of `tools` is checked with
     raw requests (C-4.1).
+- **Found with the real model and the real network** (milestone 3.3):
+  - model-server logs `llama-<name>-<port>.log` pile up in
+    `gateway-v2\logs`, one per start, with no clean-up;
+  - `/admin/status` `loading_models` leaves out a start-up model that is
+    waiting for llama.cpp to install (Workshop does not read the field);
+  - a llama-server named by `RUNVIL_LLAMA_SERVER` or found on `PATH` is
+    used instead of installing the pinned build (S-13.1's order, as
+    designed);
+  - on every start the progress summary says `Downloading <name>` and
+    `0%` while the repo's file list is read again (S-18.2), even when every
+    file is already there and nothing is fetched; S-18.35 speaks only of a
+    download that runs (question for the owner, 2026-11-19).
 
 ## Partly built IDs
 

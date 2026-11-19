@@ -30,10 +30,12 @@ mod tests {
     pub(super) const BACKGROUND: Duration = Duration::from_secs(90);
 
     /// A test's home, the fake Hugging Face and the model file's bytes.
+    /// Fields are dropped in order: the fake stops before the home is
+    /// removed, also when a test fails.
     pub(super) struct Setup {
-        pub(super) home: TestHome,
         pub(super) hf: FakeServer,
         pub(super) bytes: Vec<u8>,
+        pub(super) home: TestHome,
     }
 
     /// Bytes that differ from place to place, so a resume from the wrong
@@ -74,7 +76,7 @@ mod tests {
             ),
         )
         .unwrap();
-        Setup { home, hf, bytes }
+        Setup { hf, bytes, home }
     }
 
     /// The command for a Gateway that finds the fake llama-server, installed

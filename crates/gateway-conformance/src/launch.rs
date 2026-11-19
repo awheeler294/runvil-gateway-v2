@@ -36,8 +36,13 @@ pub struct GatewayCommand<'home> {
     overrides: Vec<(OsString, OsString)>,
     check_places: bool,
     first_run: bool,
+    real_network: bool,
     style: Style,
 }
+
+/// The test runner's variable that allows tests to reach the real GitHub
+/// and Hugging Face (REQUIREMENTS R-47); only the value `1` allows it.
+pub const NETWORK_VARIABLE: &str = "RUNVIL_GATEWAY_TEST_NETWORK";
 
 /// How a Gateway is started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +66,7 @@ impl<'home> GatewayCommand<'home> {
             overrides: Vec::new(),
             check_places: true,
             first_run: false,
+            real_network: false,
             style: Style::Collected,
         }
     }
@@ -101,6 +107,19 @@ impl<'home> GatewayCommand<'home> {
         self
     }
 
+    /// Lets the Gateway reach the real GitHub and Hugging Face, for the real
+    /// suite's network tests (R-47): it gets no `RUNVIL_GITHUB_API_URL`, and
+    /// its settings file may name any Hugging Face address or none. Every
+    /// folder is still checked, and the test build's safeguard still runs.
+    /// Nothing is started unless the test runner has
+    /// [`NETWORK_VARIABLE`]` = 1`, nor with
+    /// [`GatewayCommand::skip_place_check_for_safeguard_test`].
+    #[must_use]
+    pub fn real_network(mut self) -> Self {
+        self.real_network = true;
+        self
+    }
+
     /// Starts the Gateway as Workshop does (C-3.2): no output streams (its
     /// standard input, output and error sent to the null device) and, on
     /// Windows, detached in a new process group. Unlike Workshop it stays
@@ -127,6 +146,9 @@ impl<'home> GatewayCommand<'home> {
     #[must_use]
     pub fn environment(&self) -> Vec<(OsString, OsString)> {
         let mut vars = gateway_environment(self.home);
+        if self.real_network {
+            vars.retain(|(key, _)| !key.eq_ignore_ascii_case("RUNVIL_GITHUB_API_URL"));
+        }
         for (name, value) in &self.overrides {
             let same = |key: &OsString| {
                 if cfg!(windows) {
@@ -144,7 +166,16 @@ impl<'home> GatewayCommand<'home> {
     /// The process to start, after the place check.
     fn command(&self) -> Result<Command, HarnessError> {
         let vars = self.environment();
-        check_github(&vars)?;
+        if self.real_network && !self.check_places {
+            return Err(HarnessError::NetworkWithoutPlaceCheck);
+        }
+        if self.real_network {
+            if std::env::var_os(NETWORK_VARIABLE).as_deref() != Some(OsStr::new("1")) {
+                return Err(HarnessError::NetworkNotAllowed);
+            }
+        } else {
+            check_github(&vars)?;
+        }
         if self.check_places {
             let places = gateway_places(&vars);
             check_inside(self.home.root(), &places)?;
@@ -159,6 +190,7 @@ impl<'home> GatewayCommand<'home> {
                 settings: &settings,
                 llama_dir: &llama_dir,
                 first_run: self.first_run,
+                real_network: self.real_network,
                 vars: &vars,
                 path_chosen: self
                     .overrides

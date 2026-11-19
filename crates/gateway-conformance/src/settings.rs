@@ -18,6 +18,11 @@
 //! - when there is one that reads as TOML, its `[hf] base_url` must be an
 //!   address on this computer, or nothing is started. A file that is not
 //!   TOML is left alone: the Gateway refuses it before it serves (S-1.1).
+//!
+//! A test of the real suite that asks for the real network
+//! ([`crate::GatewayCommand::real_network`], allowed only with
+//! `RUNVIL_GATEWAY_TEST_NETWORK=1`) must write its own settings file, which
+//! may then name any Hugging Face address or none.
 
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
@@ -72,6 +77,9 @@ pub(crate) struct Start<'a> {
     pub(crate) llama_dir: &'a Path,
     /// Whether the test asked for a true first run.
     pub(crate) first_run: bool,
+    /// Whether the test asked for the real network (its own settings file
+    /// may then name any Hugging Face address).
+    pub(crate) real_network: bool,
     /// Its whole environment.
     pub(crate) vars: &'a [(OsString, OsString)],
     /// Whether the test chose its `PATH`.
@@ -94,6 +102,7 @@ fn finds_no_program(start: &Start<'_>) -> bool {
 pub(crate) fn prepare(start: &Start<'_>) -> Result<(), HarnessError> {
     let path = start.settings;
     match fs::read_to_string(path) {
+        Ok(_) if start.real_network => Ok(()),
         Ok(text) => check(&text),
         Err(error) if error.kind() == ErrorKind::NotFound && start.first_run => {
             if finds_no_program(start) {

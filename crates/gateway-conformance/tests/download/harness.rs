@@ -1,12 +1,13 @@
 //! The harness refuses to start a Gateway that could reach the real Hugging
 //! Face: a settings file naming no Hugging Face address or one off this
-//! computer, or a first run that could find a model server program.
+//! computer, or a first run that could find a model server program; and the
+//! real network unless the test runner allows it (R-47).
 
 use std::fs;
 use std::path::Path;
 
 use gateway_conformance::discovery::settings_path;
-use gateway_conformance::{GatewayCommand, HarnessError, TestHome, fake_exe};
+use gateway_conformance::{GatewayCommand, HarnessError, NETWORK_VARIABLE, TestHome, fake_exe};
 
 use super::tests::command;
 
@@ -76,5 +77,46 @@ fn harness_refuses_a_first_run_that_could_find_a_model_server_program() {
     assert_refused(GatewayCommand::new(&home).first_run().spawn());
     fs::remove_dir_all(&llama).unwrap();
     assert!(!Path::new(&settings).exists());
+    home.remove().unwrap();
+}
+
+#[test]
+fn harness_refuses_the_real_network_unless_the_test_runner_allows_it() {
+    if std::env::var_os(NETWORK_VARIABLE).as_deref() == Some(std::ffi::OsStr::new("1")) {
+        eprintln!("skipped: {NETWORK_VARIABLE}=1 allows the real network on this runner");
+        return;
+    }
+    let home = TestHome::new("harness_refuses_the_real_network").unwrap();
+    let settings = settings_path(&home);
+    fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    fs::write(&settings, "[server]\napi_key = \"k\"\n").unwrap();
+    match GatewayCommand::new(&home).real_network().spawn() {
+        Err(refused @ HarnessError::NetworkNotAllowed) => {
+            assert!(refused.to_string().contains(NETWORK_VARIABLE), "{refused}");
+        }
+        Err(other) => panic!("refused for another reason: {other}"),
+        Ok(gateway) => {
+            drop(gateway);
+            panic!("a Gateway on the real network was started without {NETWORK_VARIABLE}=1");
+        }
+    }
+    home.remove().unwrap();
+}
+
+#[test]
+fn harness_refuses_the_real_network_without_the_place_check() {
+    let home = TestHome::new("harness_refuses_network_without_place_check").unwrap();
+    let started = GatewayCommand::new(&home)
+        .real_network()
+        .skip_place_check_for_safeguard_test()
+        .spawn();
+    match started {
+        Err(HarnessError::NetworkWithoutPlaceCheck) => {}
+        Err(other) => panic!("refused for another reason: {other}"),
+        Ok(gateway) => {
+            drop(gateway);
+            panic!("a Gateway on the real network was started without the place check");
+        }
+    }
     home.remove().unwrap();
 }

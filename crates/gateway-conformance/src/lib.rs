@@ -29,7 +29,7 @@ use std::time::Duration;
 pub use env::{CLEARED, NO_GITHUB, gateway_environment, github_is_local};
 pub use exe::{fake_exe, gateway_exe};
 pub use home::TestHome;
-pub use launch::{Finished, GatewayCommand, RunningGateway, run_program};
+pub use launch::{Finished, GatewayCommand, NETWORK_VARIABLE, RunningGateway, run_program};
 pub use places::{Place, gateway_places};
 pub use settings::{NO_HF, hf_is_local, test_settings_text};
 
@@ -77,6 +77,19 @@ pub enum HarnessError {
         "refusing to start a Gateway: its Hugging Face address ({0}) is not an address on this computer, so it could reach the real Hugging Face"
     )]
     HfOffThisComputer(String),
+    /// A test asked for the real network
+    /// ([`crate::GatewayCommand::real_network`]), but the test runner does
+    /// not allow it.
+    #[error(
+        "refusing to start a Gateway on the real network: set RUNVIL_GATEWAY_TEST_NETWORK=1 on the test runner to allow it"
+    )]
+    NetworkNotAllowed,
+    /// A test asked for the real network and for skipping the place check
+    /// together, which is never allowed.
+    #[error(
+        "refusing to start a Gateway on the real network without checking its folders: real_network and skip_place_check_for_safeguard_test do not go together"
+    )]
+    NetworkWithoutPlaceCheck,
     /// The executable could not be built or found, or has no safeguard.
     #[error("{0}")]
     Executable(String),

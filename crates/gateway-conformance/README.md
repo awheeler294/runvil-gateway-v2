@@ -38,3 +38,45 @@ loading, and the model list through `fetch_model_catalog` and
 harness-tests`.
 The fake outside services are in `gateway-fakes`; the Gateway's own unit
 tests are in `gateway`.
+
+## The real-model suite
+
+`tests/models/real.rs`, `real_chat.rs` and `real_harness.rs` (module
+`real`) check the built Gateway against a real llama-server and a real
+model: the model server starts with the options its build's help lists and
+is listed with its context and thinking; a plain and a streamed chat;
+thinking on and off; a tool call; keep-alives while a long prompt is read;
+a prompt too long for the context; and the Harness client's streamed
+rounds. Each test has its own temporary home and checks shapes, not the
+model's wording. They are skipped unless both variables are set:
+
+1. Run the fast suite first and wait for it to finish; never run both at
+   once.
+2. Make one new folder under `%TEMP%` and download into it only:
+   `llama-b12503-bin-win-vulkan-x64.zip` from the official `b12503` release
+   of `ggml-org/llama.cpp`, checked against the digest in PLAN.md before it
+   is unpacked, and `Qwen3-1.7B-Q4_K_M.gguf` from `ggml-org/Qwen3-1.7B-GGUF`,
+   checked against the SHA-256 Hugging Face publishes for it. Never use the
+   real Hugging Face cache or an installed llama.cpp.
+3. Set `RUNVIL_GATEWAY_TEST_LLAMA_SERVER` to the unpacked `llama-server.exe`
+   and `RUNVIL_GATEWAY_TEST_GGUF` to the model file, then run
+   `cargo nextest run --profile real` (one test at a time; about two
+   minutes on the owner's laptop).
+4. Delete the folder and check it is gone.
+
+`real_downloads.rs` is a first run on the real network, with its own
+switch: with `RUNVIL_GATEWAY_TEST_NETWORK=1` on the test runner (REQUIREMENTS
+R-47), it starts the Gateway in a temporary home whose settings name
+`ggml-org/Qwen3-1.7B-GGUF:Q4_K_M` and no Hugging Face address, with no
+llama-server it could find. The Gateway installs the pinned llama.cpp build
+from the real GitHub and downloads the model from the real Hugging Face
+(about 1.32 GB in all, into the test's home; the test refuses to start with
+less than 5 GB free). The test checks both downloads in `/admin/status` and
+`/admin/progress`, the model list and one streamed chat, then stops the
+Gateway, starts it again in the same home and checks nothing is downloaded.
+Only this test asks the harness for the real network
+(`GatewayCommand::real_network`, refused without the switch); folders are
+checked and the test build's safeguard runs as for every test. Run it on
+its own, never beside another suite:
+`RUNVIL_GATEWAY_TEST_NETWORK=1 cargo nextest run --profile real -E
+'test(/real_network/)'` (about a minute here).
