@@ -65,9 +65,10 @@ the code).
 
 - **Model servers** (left from milestone 2.3):
   - the start-up options read from the build's `--help` (S-11.8, S-11.11,
-    S-11.13) are built (milestone 3.2), but not their `extra_args`
-    exceptions, `flash_attention`, the memory formats or `GET
-    /admin/llama/options` (S-11.14). The MVP still passes `--fit on`
+    S-11.13) are built (milestone 3.2), and the memory formats
+    `cache_type_k` and `cache_type_v` (S-11.8, the owner's decision of
+    2026-11-19), but not their `extra_args` exceptions, `flash_attention`
+    or `GET /admin/llama/options` (S-11.14). The MVP still passes `--fit on`
     without reading the help, which the pinned build b12503 has. Saved
     conversations (S-10.18) are not built, so the `llama-slots` folder
     stays empty, and leftover `resume-*.bin` files are not deleted at

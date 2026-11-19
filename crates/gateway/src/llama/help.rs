@@ -1,6 +1,6 @@
 //! What the installed model server accepts, read from its `--help`
 //! (S-11.13), and the start-up options that depend on it (S-11.8's flash
-//! attention, S-11.11's defaults).
+//! attention and memory formats, S-11.11's defaults).
 //!
 //! The program is run with `--help` (10-second limit) once per program
 //! file, told apart by its path, change time and size, and again when the
@@ -202,6 +202,45 @@ pub(crate) fn flash_attention(help: &Help) -> Vec<OsString> {
             vec!["--flash-attn".into(), "on".into()]
         }
     }
+}
+
+/// S-11.8's memory formats: `--cache-type-k <key>` and `--cache-type-v
+/// <value>` for each format given (read by [`crate::settings::LocalModel`]),
+/// each only when the build has the option (S-11.3): under the long name
+/// when `help` lists it, else under the short name (`-ctk`, `-ctv`) when it
+/// lists that; a help that could not be read counts as listing the long
+/// name (S-11.13). Without flash attention (`flash_attention` false: the
+/// build has none), a quantized value format (anything but `f16`, `bf16`
+/// and `f32`) is given as `f16`, which llama.cpp needs.
+pub(crate) fn memory_formats(
+    help: &Help,
+    flash_attention: bool,
+    key: Option<&str>,
+    value: Option<&str>,
+) -> Vec<OsString> {
+    let value = value.map(|format| {
+        if flash_attention || matches!(format, "f16" | "bf16" | "f32") {
+            format
+        } else {
+            "f16"
+        }
+    });
+    let mut args: Vec<OsString> = Vec::new();
+    for (long, short, format) in [
+        ("--cache-type-k", "-ctk", key),
+        ("--cache-type-v", "-ctv", value),
+    ] {
+        let option = match (help.option(long), help.lists(short)) {
+            (Listed::Unknown | Listed::Yes { .. }, _) => long,
+            (Listed::No, true) => short,
+            (Listed::No, false) => continue,
+        };
+        if let Some(format) = format {
+            args.push(option.into());
+            args.push(format.into());
+        }
+    }
+    args
 }
 
 /// S-11.11's defaults: `--metrics` always; `--no-context-shift` when the

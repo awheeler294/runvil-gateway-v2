@@ -69,6 +69,13 @@ impl Loader {
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         let slots = help::slots_folder(&help, &self.slots_dir);
         let mut build_options = help::flash_attention(&help);
+        let flash_attention = !build_options.is_empty();
+        build_options.extend(help::memory_formats(
+            &help,
+            flash_attention,
+            model.key_format(),
+            model.value_format(),
+        ));
         build_options.extend(help::start_up_defaults(&help, slots.as_deref()));
         let launch = Launch {
             program,

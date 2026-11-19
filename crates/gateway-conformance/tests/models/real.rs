@@ -73,9 +73,10 @@ fn program_and_model() -> Option<(PathBuf, PathBuf)> {
 }
 
 /// Starts a Gateway in a fresh home for `test` whose profile loads the
-/// real model at `context`, with `extra` added to the settings, and waits
-/// until `/v1/models` lists it; `None` when the suite's variables are not
-/// set.
+/// real model at `context` with 8-bit conversation memory, as the first-run
+/// settings give it (PLAN.md, the owner's decision of 2026-11-19), with
+/// `extra` added to the settings, and waits until `/v1/models` lists it;
+/// `None` when the suite's variables are not set.
 pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> {
     let (program, gguf) = program_and_model()?;
     let home = TestHome::new(test).unwrap();
@@ -86,7 +87,8 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
         format!(
             "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"real-test-key\"\n\n\
              [hf]\nbase_url = \"{NO_HF}\"\n\n{extra}\n\n\
-             [[local_model]]\nname = \"{NAME}\"\nsource = \"{}\"\ncontext = {context}\n\n\
+             [[local_model]]\nname = \"{NAME}\"\nsource = \"{}\"\ncontext = {context}\n\
+             cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n\n\
              [[profile]]\nname = \"default\"\nmodels = [\"{NAME}\"]\n",
             toml_path(&gguf)
         ),
@@ -170,9 +172,19 @@ fn server_port(home: &TestHome) -> u16 {
     port.unwrap_or_else(|| panic!("no port in {name}"))
 }
 
-/// Stops the Gateway, checks its model server went with it, and removes
-/// the home.
+/// Prints the model server log's lines on its memory, devices and speeds
+/// (seen with `--no-capture`), stops the Gateway, checks its model server
+/// went with it, and removes the home.
 pub(super) fn finish(model: RealModel) {
+    for (name, log) in server_log_files(&model.home) {
+        let marks = ["KV", "offload", "eval time", "flash_attn", "Vulkan0"];
+        for line in log
+            .lines()
+            .filter(|line| marks.iter().any(|mark| line.contains(mark)))
+        {
+            eprintln!("{name}: {line}");
+        }
+    }
     let port = server_port(&model.home);
     model.gateway.kill().unwrap();
     wait_until_closed(port, Duration::from_secs(30));
@@ -201,6 +213,8 @@ fn s1_7_s1_10_s6_21_s11_8_s11_11_s11_13_c5_1_a_real_model_starts_with_its_builds
         " -c 8192 ",
         " --fit on ",
         " --flash-attn on ",
+        " --cache-type-k q8_0 ",
+        " --cache-type-v q8_0 ",
         " --metrics ",
         " --no-context-shift ",
         &format!(" --slot-save-path {slots}"),

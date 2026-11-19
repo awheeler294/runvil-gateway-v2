@@ -115,3 +115,164 @@ fn s11_13_s11_8_s11_11_a_help_that_cannot_be_read_gives_flash_attention_and_metr
     assert!(!slots_dir(&setup.home).exists());
     finish(setup, gateway);
 }
+
+#[test]
+fn s11_8_s11_2_the_memory_formats_are_given_after_flash_attention() {
+    // The first-run model's 8-bit conversation memory (PLAN.md, the owner's
+    // decision of 2026-11-19), written with spaces and capitals; a format
+    // llama.cpp does not know is accepted but not passed (S-11.2).
+    let setup = setup(
+        "memory_formats_with_flash_attention",
+        &Control::default(),
+        &[
+            ("q8", "cache_type_k = \" Q8_0 \"\ncache_type_v = \"q8_0\"\n"),
+            (
+                "mixed",
+                "cache_type_k = \"q4_0\"\ncache_type_v = \"q3_k\"\n",
+            ),
+        ],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["q8", "mixed"]);
+    let slots = slots_dir(&setup.home)
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    let defaults = [
+        "--metrics",
+        "--no-context-shift",
+        "--slot-save-path",
+        &slots,
+    ];
+    let with = |formats: &[&str]| -> Vec<String> {
+        ["--flash-attn", "on"]
+            .iter()
+            .chain(formats)
+            .chain(&defaults)
+            .map(|arg| (*arg).to_owned())
+            .collect()
+    };
+    assert_eq!(
+        build_options(&setup),
+        [
+            with(&["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]),
+            with(&["--cache-type-k", "q4_0"]),
+        ]
+    );
+    finish(setup, gateway);
+}
+
+#[test]
+fn s11_8_without_flash_attention_a_quantized_value_format_is_given_as_f16() {
+    // A build whose help lists the memory format options but not flash
+    // attention: llama.cpp keeps values unquantized without it, so a
+    // quantized value format is given as `f16`; key formats and the
+    // unquantized `bf16` and `f32` are given as written.
+    let help = "\
+-ctk,  --cache-type-k TYPE              KV cache data type for K
+-ctv,  --cache-type-v TYPE              KV cache data type for V
+--metrics                               enable prometheus compatible metrics endpoint
+";
+    let setup = setup(
+        "memory_formats_without_flash_attention",
+        &with_help(help),
+        &[
+            ("q8", "cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n"),
+            (
+                "bf16",
+                "cache_type_k = \"iq4_nl\"\ncache_type_v = \"BF16\"\n",
+            ),
+            ("f32", "cache_type_v = \"f32\"\n"),
+        ],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["q8", "bf16", "f32"]);
+    assert_eq!(
+        build_options(&setup),
+        [
+            vec![
+                "--cache-type-k",
+                "q8_0",
+                "--cache-type-v",
+                "f16",
+                "--metrics"
+            ],
+            vec![
+                "--cache-type-k",
+                "iq4_nl",
+                "--cache-type-v",
+                "bf16",
+                "--metrics"
+            ],
+            vec!["--cache-type-v", "f32", "--metrics"],
+        ]
+    );
+    finish(setup, gateway);
+}
+
+#[test]
+fn s11_2_a_memory_format_that_is_not_text_stops_the_start() {
+    let setup = setup(
+        "memory_format_not_text",
+        &Control::default(),
+        &[("m", "cache_type_k = 8\ncache_type_v = true\n")],
+        "",
+    );
+    let finished = gateway_conformance::GatewayCommand::new(&setup.home)
+        .env("RUNVIL_LLAMA_SERVER", &setup.program)
+        .run(std::time::Duration::from_secs(30))
+        .unwrap();
+    assert!(!finished.status.success());
+    for key in ["cache_type_k", "cache_type_v"] {
+        let problem = format!("local_model \"m\": `{key}` must be a string");
+        assert!(finished.stdout.contains(&problem), "{}", finished.stdout);
+    }
+    assert!(runs(&setup).is_empty());
+    setup.home.remove().unwrap();
+}
+
+#[test]
+fn s11_3_s11_8_s11_13_memory_formats_are_left_out_when_the_help_does_not_list_them() {
+    // A build whose help lists flash attention but neither `-ctk`/
+    // `--cache-type-k` nor `-ctv`/`--cache-type-v`: an option that depends on
+    // the build is given only when the build has it (S-11.3); "as if the
+    // build had them" is only for a help that cannot be read (S-11.13).
+    let help = "\
+-fa,   --flash-attn [on|off|auto]       set Flash Attention use
+--metrics                               enable prometheus compatible metrics endpoint
+";
+    let setup = setup(
+        "memory_formats_not_in_the_help",
+        &with_help(help),
+        &[("q8", "cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n")],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["q8"]);
+    assert_eq!(build_options(&setup), [["--flash-attn", "on", "--metrics"]]);
+    finish(setup, gateway);
+}
+
+#[test]
+fn s11_8_s11_13_a_help_with_only_short_names_gives_them() {
+    let help = "\
+-ctk TYPE                               KV cache data type for K
+-ctv TYPE                               KV cache data type for V
+--metrics                               enable prometheus compatible metrics endpoint
+";
+    let setup = setup(
+        "memory_formats_short_names",
+        &with_help(help),
+        &[("q8", "cache_type_k = \"q8_0\"\ncache_type_v = \"f16\"\n")],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["q8"]);
+    assert_eq!(
+        build_options(&setup),
+        [["-ctk", "q8_0", "-ctv", "f16", "--metrics"]]
+    );
+    finish(setup, gateway);
+}

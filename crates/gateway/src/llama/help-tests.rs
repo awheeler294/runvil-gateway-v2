@@ -4,8 +4,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::{
-    Cache, Help, Listed, flash_attention, option_column, read, read_from, slots_folder,
-    start_up_defaults,
+    Cache, Help, Listed, flash_attention, memory_formats, option_column, read, read_from,
+    slots_folder, start_up_defaults,
 };
 use crate::llama::scratch::Scratch;
 
@@ -232,5 +232,60 @@ fn s11_13_a_help_that_prints_nothing_counts_as_unread() {
     assert_eq!(
         read_from(command, &cmd, Duration::from_secs(5)),
         Help::unread()
+    );
+}
+
+#[test]
+fn s11_8_memory_formats_and_values_without_flash_attention() {
+    let both = |flash, key, value| texts(&memory_formats(&Help::unread(), flash, key, value));
+    assert_eq!(
+        both(true, Some("q8_0"), Some("q8_0")),
+        ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
+    );
+    assert!(both(true, None, None).is_empty());
+    assert_eq!(both(true, None, Some("q4_0")), ["--cache-type-v", "q4_0"]);
+    // Without flash attention only a quantized value format changes.
+    assert_eq!(
+        both(false, Some("q8_0"), Some("q8_0")),
+        ["--cache-type-k", "q8_0", "--cache-type-v", "f16"]
+    );
+    for kept in ["f16", "bf16", "f32"] {
+        assert_eq!(both(false, None, Some(kept)), ["--cache-type-v", kept]);
+    }
+    for quantized in ["q4_0", "q4_1", "q5_0", "q5_1", "iq4_nl"] {
+        assert_eq!(
+            both(false, None, Some(quantized)),
+            ["--cache-type-v", "f16"]
+        );
+    }
+}
+
+#[test]
+fn s11_3_s11_13_memory_formats_are_given_only_when_the_help_lists_them() {
+    let formats = |help: &str| {
+        texts(&memory_formats(
+            &Help::parse(help),
+            true,
+            Some("q8_0"),
+            Some("q8_0"),
+        ))
+    };
+    let listed = "\
+-ctk,  --cache-type-k TYPE              KV cache data type for K
+-ctv,  --cache-type-v TYPE              KV cache data type for V
+";
+    assert_eq!(
+        formats(listed),
+        ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
+    );
+    // This piece of the real help has flash attention but no memory format.
+    assert!(formats(REAL_LAYOUT).is_empty());
+    assert_eq!(
+        formats("-ctk TYPE                               K type\n"),
+        ["-ctk", "q8_0"]
+    );
+    assert_eq!(
+        formats("-ctv,  --cache-type-v TYPE              V type\n"),
+        ["--cache-type-v", "q8_0"]
     );
 }

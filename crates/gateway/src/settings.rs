@@ -5,11 +5,13 @@
 //! On first run the file is written with a fresh random key (S-2.15: kept in
 //! plain text until stage 2 adds encrypted keys), the listen address
 //! `127.0.0.1:0` and the profile `default` (C-12.1), which loads the MVP's
-//! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context
-//! (PLAN.md, first-run settings). An existing file is never overwritten.
+//! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
+//! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
+//! first-run settings). An existing file is never overwritten.
 //! The MVP reads only `[server] bind` and `api_key`, `[local]
 //! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
-//! `[[local_model]]`'s `name`, `source`, `context` and `thinking` (S-6.21),
+//! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
+//! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11) and
 //! `keepalive_seconds` (S-8.1), and the
 //! `models` of the `[[profile]]` named `default`.
@@ -23,6 +25,10 @@ use std::path::{Path, PathBuf};
 use rand::TryRng as _;
 use serde::Deserialize;
 
+mod model;
+
+pub(crate) use model::LocalModel;
+
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
 
@@ -34,8 +40,15 @@ pub(crate) const PROFILE: &str = "default";
 /// the owner's decision 2).
 pub(crate) const FIRST_RUN_MODEL: &str = "Qwen/Qwen3-4B-GGUF:Q4_K_M";
 
-/// The first-run model's context, in tokens (PLAN.md, first-run settings).
-pub(crate) const FIRST_RUN_CONTEXT: u32 = 16_384;
+/// The first-run model's context, in tokens (PLAN.md, first-run settings:
+/// the owner's decision of 2026-11-19, the least Workshop's chat agent
+/// accepts).
+pub(crate) const FIRST_RUN_CONTEXT: u32 = 32_768;
+
+/// The first-run model's `cache_type_k` and `cache_type_v` (S-11.8): its
+/// conversation memory at 8 bits (PLAN.md, the owner's decision of
+/// 2026-11-19).
+pub(crate) const FIRST_RUN_MEMORY_FORMAT: &str = "q8_0";
 
 /// `[timeouts] load_stall_seconds` when left out (S-2.22).
 pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
@@ -46,28 +59,8 @@ pub(crate) const DEFAULT_LOAD_MAX_SECONDS: u64 = 3600;
 /// `[timeouts] keepalive_seconds` when left out (S-2.22).
 pub(crate) const DEFAULT_KEEPALIVE_SECONDS: u64 = 5;
 
-/// The values `[[local_model]] thinking` may take (S-6.21).
-pub(crate) const THINKING_VALUES: [&str; 3] = ["never", "always", "switchable"];
-
 /// Hugging Face's address when `[hf] base_url` is left out (S-2.25).
 pub(crate) const DEFAULT_HF_BASE_URL: &str = "https://huggingface.co";
-
-/// One `[[local_model]]` entry, as far as the MVP reads it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub(crate) struct LocalModel {
-    /// Its name (S-9.8).
-    pub(crate) name: String,
-    /// Where its file comes from: `org/repo:QUANT` for a Hugging Face model
-    /// (S-18.2).
-    pub(crate) source: String,
-    /// Its context, in tokens; `None` when left out.
-    #[serde(default)]
-    pub(crate) context: Option<u32>,
-    /// `thinking`: `never`, `always` or `switchable` (S-6.21); `None` when
-    /// left out. Checked by [`parse`].
-    #[serde(default)]
-    pub(crate) thinking: Option<String>,
-}
 
 /// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
 #[derive(Clone, PartialEq, Eq)]
@@ -330,6 +323,8 @@ pub(crate) fn first_run_text(key: &str) -> String {
          name = \"{FIRST_RUN_MODEL}\"\n\
          source = \"{FIRST_RUN_MODEL}\"\n\
          context = {FIRST_RUN_CONTEXT}\n\
+         cache_type_k = \"{FIRST_RUN_MEMORY_FORMAT}\"\n\
+         cache_type_v = \"{FIRST_RUN_MEMORY_FORMAT}\"\n\
          \n\
          [[profile]]\n\
          name = \"{PROFILE}\"\n\
@@ -428,14 +423,7 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
     let (load_stall_seconds, load_max_seconds, keepalive_seconds) =
         document.timeouts.checked(&mut problems);
     for model in &document.local_model {
-        if let Some(thinking) = &model.thinking
-            && !THINKING_VALUES.contains(&thinking.as_str())
-        {
-            problems.push(format!(
-                "local_model \"{}\".thinking: one of never, always, switchable",
-                model.name
-            ));
-        }
+        problems.extend(model.problems());
     }
     let profile_models = document
         .profile

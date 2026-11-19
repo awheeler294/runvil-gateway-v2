@@ -137,7 +137,13 @@ mod tests {
             settings.contains("models = [\"Qwen/Qwen3-4B-GGUF:Q4_K_M\"]"),
             "{settings}"
         );
-        assert!(settings.contains("context = 16384"), "{settings}");
+        // At a 32,768-token context with 8-bit conversation memory (PLAN.md,
+        // the owner's decision of 2026-11-19).
+        assert!(
+            settings
+                .contains("context = 32768\ncache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n"),
+            "{settings}"
+        );
         assert_eq!(first.api_key.len(), 64, "{}", first.api_key);
         assert!(
             first

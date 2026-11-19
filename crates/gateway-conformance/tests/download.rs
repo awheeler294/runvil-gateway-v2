@@ -440,3 +440,7 @@ mod resume;
 #[cfg(test)]
 #[path = "download/chat.rs"]
 mod chat;
+
+#[cfg(test)]
+#[path = "download/first_run.rs"]
+mod first_run;

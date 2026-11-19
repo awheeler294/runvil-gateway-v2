@@ -25,7 +25,8 @@ with `--version` and put in place safely, showing the download in
 `/admin/progress` and `/admin/status`.
 Then, on the same background thread, it downloads the Hugging Face model of
 each local model the profile `default` names (the first-run file names
-`Qwen/Qwen3-4B-GGUF:Q4_K_M`) from `[hf] base_url` into
+`Qwen/Qwen3-4B-GGUF:Q4_K_M` at a 32,768-token context, with `cache_type_k`
+and `cache_type_v` at `q8_0`) from `[hf] base_url` into
 `.runvil/gateway-v2/models/<org>/<repo>`, skipping files already there,
 resuming `.part` files, retrying, checking the SHA-256 Hugging Face lists and
 writing a download record; while it runs, `/admin/status` lists the model
@@ -35,11 +36,15 @@ for it (a GGUF file named as the `source` is started without a download):
 on a free loopback port, with a fresh key in `LLAMA_API_KEY`, `-c <context>`
 and `--fit on`, then the options its build's help lists (read with
 `--help` once per program file, 10-second limit; S-11.13): `--flash-attn
-on` (a bare `--flash-attn` when the help shows it takes no value),
+on` (a bare `--flash-attn` when the help shows it takes no value), the
+entry's memory formats as `--cache-type-k` and `--cache-type-v` when the help
+lists them (or only `-ctk`, `-ctv`; S-11.3, S-11.8: one of S-11.2's formats, any letter case; other text is not passed, and a
+value that is not text stops the start; without flash attention a quantized
+value format is given as `f16`),
 `--metrics` always, `--no-context-shift`, and `--slot-save-path` with
 `.runvil/gateway-v2/runtime/llama-slots` (created first; left out on
 Windows when that path is not plain ASCII); when the help cannot be read,
-only `--flash-attn on` and `--metrics`. It has no console window; its output goes to
+only `--flash-attn on`, the memory formats and `--metrics`. It has no console window; its output goes to
 `.runvil/gateway-v2/logs/llama-<name>-<port>.log`, and it is tied to the
 Gateway's lifetime by a Windows job object. While it starts the model is in
 `loading_models` and the summary says `Starting <name>`; once its health

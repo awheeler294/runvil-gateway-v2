@@ -204,7 +204,7 @@ None of these blocks the MVP. Each goes to the owner before the stage that needs
 **First-run settings (MVP only),** in `%USERPROFILE%\.runvil\gateway-v2\settings.toml`:
 - A random key.
 - Bound to `127.0.0.1:0`.
-- One profile, `default`, with `Qwen/Qwen3-4B-GGUF:Q4_K_M` at a 16,384-token context. That's about 2.5 GB of model plus about 2.4 GB of conversation memory, so roughly 5 GB of the shared 16 GB.
+- One profile, `default`, with `Qwen/Qwen3-4B-GGUF:Q4_K_M` at a 32,768-token context with 8-bit conversation memory (`cache_type_k = "q8_0"`, `cache_type_v = "q8_0"`, S-11.8). That's about 2.5 GB of model plus about 2.4 GB of conversation memory, so roughly 5 GB of the shared 16 GB. (The owner's decision, 2026-11-19, after Workshop's chat agent required 32,768 tokens; it was 16,384 at full-size memory before. A `settings.toml` written earlier keeps its old values: the Gateway never overwrites it.)
 
 ### Code layout
 

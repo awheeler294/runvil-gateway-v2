@@ -6,8 +6,8 @@
 //! options: `-c <context>` when the model's entry sets `context` (S-11.4),
 //! `--fit on`, llama.cpp's own fitting, because the MVP makes no fitting
 //! plan (S-11.6, S-12), then the options that depend on the build's help
-//! ([`super::help`]): flash attention (S-11.8) and the start-up defaults
-//! (S-11.11). The model server gets a new random key in
+//! ([`super::help`]): flash attention and the memory formats (S-11.8) and
+//! the start-up defaults (S-11.11). The model server gets a new random key in
 //! `LLAMA_API_KEY` only, its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime

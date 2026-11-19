@@ -230,7 +230,9 @@ fn the_first_run_profile_loads_the_mvp_model() {
     let model = &settings.local_models[0];
     assert_eq!(model.name, "Qwen/Qwen3-4B-GGUF:Q4_K_M");
     assert_eq!(model.source, "Qwen/Qwen3-4B-GGUF:Q4_K_M");
-    assert_eq!(model.context, Some(16_384));
+    assert_eq!(model.context, Some(32_768));
+    assert_eq!(model.key_format(), Some("q8_0"));
+    assert_eq!(model.value_format(), Some("q8_0"));
     assert_eq!(settings.hf_base_url, "https://huggingface.co");
     assert_eq!(settings.hf_token, None);
 }
@@ -311,4 +313,39 @@ fn s6_21_a_models_thinking_must_be_never_always_or_switchable() {
         found.contains("local_model \"m\".thinking: one of never, always, switchable"),
         "{found}"
     );
+}
+
+#[test]
+fn s11_2_s11_8_memory_formats_are_read_and_text_is_required() {
+    let entry = |lines: &str| {
+        format!("{MINIMAL}[[local_model]]\nname = \"m\"\nsource = \"C:/m.gguf\"\n{lines}")
+    };
+    let read = |lines: &str| {
+        let settings = parse(Path::new("s.toml"), &entry(lines)).unwrap();
+        let model = &settings.local_models[0];
+        (model.key_format(), model.value_format())
+    };
+    assert_eq!(read(""), (None, None));
+    for format in super::model::MEMORY_FORMATS {
+        let upper = format.to_ascii_uppercase();
+        assert_eq!(
+            read(&format!(
+                "cache_type_k = \" {upper} \"\ncache_type_v = \"{format}\"\n"
+            )),
+            (Some(format), Some(format))
+        );
+    }
+    // Text that is no format is accepted but not passed (S-11.2).
+    assert_eq!(
+        read("cache_type_k = \"q3_k\"\ncache_type_v = \"\"\n"),
+        (None, None)
+    );
+    let found = problems(&entry("cache_type_k = 8\ncache_type_v = [\"q8_0\"]\n"));
+    assert!(found.contains("2 problem(s)"), "{found}");
+    for key in ["cache_type_k", "cache_type_v"] {
+        assert!(
+            found.contains(&format!("local_model \"m\": `{key}` must be a string")),
+            "{found}"
+        );
+    }
 }
