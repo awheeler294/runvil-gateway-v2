@@ -68,6 +68,12 @@ developer: report briefly and in plain language. The current plan is
   BSD-3-Clause, ISC, Zlib, MPL-2.0, Unicode-3.0, CDLA-Permissive-2.0,
   CC0-1.0, Unlicense, 0BSD. Never AGPL, GPL, LGPL, SSPL or non-commercial.
   Name each new library with its license and reason.
+- Tools, not libraries (the owner's OK, 2026-11-19): npm and the installed
+  Google Chrome may run on this laptop for building and testing the page,
+  instead of Edge. Nothing from them may end up in the Gateway or its page;
+  every library that does must still have one of the licenses above. Do not
+  download browsers for the tests. If Chrome can't work for the browser
+  tests, stop and tell the owner why.
 - llama.cpp only from github.com/ggml-org/llama.cpp official releases; every
   download is checked against its published checksum.
 - There is no CI for the MVP. Before every push, all of these pass on this

@@ -32,7 +32,7 @@ It is built in four sprints (numbered after MVP 1's four):
 
 **What the page follows.** Your mock gives the look: dark colours, orange accent, title bar, narrow left menu, list on the left, details on the right. The spec gives the behaviour and the safety rules. Where they differ, the spec wins, because R-70 says the mock is "adjusted only as SPEC section 20 says". The differences are listed under "1. Your mock and the spec" below.
 
-**Tools.** The page is written in TypeScript. Section 3 lists every new tool and library with its license. Every library that goes into the Gateway or its page is on the allowed list. Two tools that only run here and never ship are not (npm and Microsoft Edge), so they need your OK before milestone 4.2. Milestone 4.1 does not need them.
+**Tools.** The page is written in TypeScript. Section 3 lists every new tool and library with its license. Every library that goes into the Gateway or its page is on the allowed list. Two tools that only run here and never ship are not (npm and the browser the tests drive). **On 2026-11-19 you allowed npm and Google Chrome (already installed), as tools only, instead of Edge.** They may run on this laptop for building and testing, but nothing from them may end up in the Gateway, and every library that goes into the Gateway or its page must still have one of the allowed licenses. Milestone 4.1 does not need them.
 
 **Time.** About 12 to 19 Claude sessions (roughly 19 to 38 hours of Claude's work). MVP 1 was estimated the same way and finished in 3 days, so the lower end is likelier. Your time is about 4 to 7 hours, spread over the sprints.
 
@@ -191,7 +191,7 @@ Every milestone ends as in MVP 1:
 
 - **4.1 The registry** (before anything of the Local page). The change described in "Everything registers itself": routes move to their own parts and sign themselves up; the dispatcher becomes general; the new tests and the architecture check are added. Nothing new is served.
   - Its check by hand is part of the sprint-end test: Workshop connects, lists Qwen3-4B and chats exactly as before.
-- **4.2 Tools** (needs your OK on npm and Edge first, section 3).
+- **4.2 Tools** (npm and Google Chrome, allowed by you on 2026-11-19 as tools only, section 3).
   - A `web` folder for the page, with TypeScript, esbuild and Playwright.
   - The checks before every push gain:
     - the TypeScript type check;
@@ -273,9 +273,8 @@ The model description is out of MVP 2, so the two libraries it needed (marked an
 | Tool | Version | License | Why | Status |
 |---|---|---|---|---|
 | Node.js | 26.13.1 | MIT | Runs TypeScript's build tools and the browser tests | Already installed. Nothing new is installed system-wide |
-| npm | 11.20.0, comes with Node.js | **Artistic-2.0, not on the allowed list** | Fetches the web libraries below into the project's `web\node_modules` folder | Already installed. A tool, never part of the Gateway. **Needs your OK**, or use pnpm instead (below) |
-| pnpm (only if you say no to npm) | 12.21 | MIT | Does npm's job | Would be placed in the project's own tools folder, not installed system-wide |
-| Microsoft Edge | the installed one | **Microsoft's own license, not open source** | The browser the tests drive. It runs on the same engine as Workshop's panel (WebView2) | Already installed with Windows; nothing downloaded. A tool, never part of the Gateway. **Needs your OK.** The other choice is a browser downloaded for the tests, and every one of those (Chromium, Firefox) carries some LGPL code |
+| npm | 11.20.0, comes with Node.js | **Artistic-2.0, not on the allowed list** | Fetches the web libraries below into the project's `web\node_modules` folder | Already installed. A tool, never part of the Gateway. **Allowed by you on 2026-11-19, as a tool only** (pnpm is not used) |
+| Google Chrome | the installed one | **Google's own license, not open source** | The browser the tests drive. It runs on the same engine (Chromium) as Workshop's panel (WebView2) | Already installed; nothing downloaded. A tool, never part of the Gateway. **Allowed by you on 2026-11-19, as a tool only, instead of Edge.** Playwright drives it through its `chrome` channel; Playwright's own browser downloads are not used |
 | Rust toolchain, Git | as now | MIT/Apache-2.0, GPL-2.0 (Git) | Already used for MVP 1 | Unchanged |
 
 **Web libraries (into `web\node_modules`, about 60 MB in all)**
@@ -385,8 +384,8 @@ These are not in MVP 2. They go into LATER.md:
   - likes, downloads and age on Local rows;
   - every quantization in a local model's details;
   - parameter counts.
-- **Browsers other than Edge** (Chrome, Firefox) go to QA.md, as R-87 says.
-- **Web library checks:** the security advisories of the web libraries (`npm audit` or `pnpm audit`), which needs the network; MVP 2 checks their licenses only.
+- **Browsers other than Chrome** (Edge, Firefox) go to QA.md, as R-87 says.
+- **Web library checks:** the security advisories of the web libraries (`npm audit`), which needs the network; MVP 2 checks their licenses only.
 
 ## 6. Time
 
@@ -402,7 +401,7 @@ These are not in MVP 2. They go into LATER.md:
 
 - 30 to 60 minutes of trying it in Workshop at the end of each of the 4 sprints (2 to 4 hours);
 - 10 to 15 minutes per milestone summary (13 milestones, about 2 to 3 hours);
-- a few short answers along the way, starting with npm and Edge before milestone 4.2.
+- a few short answers along the way (npm and Chrome were answered on 2026-11-19).
 
 **What could stretch it:**
 
@@ -547,10 +546,10 @@ These are not in MVP 2. They go into LATER.md:
 
 ### Checks before every push (added to MVP 1's list)
 
-- `npm ci` in `web` (or `pnpm install --frozen-lockfile`, as the owner decides before 4.2), offline from the cache after the first run.
+- `npm ci` in `web` (the owner chose npm on 2026-11-19), offline from the cache after the first run.
 - The TypeScript type check (`tsc --noEmit`).
 - The build script, then `cargo xtask web-check`.
-- The Playwright tests, with Edge, against the built executable started by the tests in a temporary home.
+- The Playwright tests, with the installed Google Chrome, against the built executable started by the tests in a temporary home.
 
 R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs here, like every other check.
 
@@ -576,4 +575,4 @@ R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs h
   - `--list-devices` reports 8 GB, and its "free" figure may not mean much.
   - The fit badges follow the spec's formula. QA.md gets a note.
 - **Hugging Face's search answers** are passed through unchanged (S-17.13), so the page depends on their shape. The fake copies saved real answers.
-- **Playwright with Edge** depends on the installed Edge's version. Edge updates itself, so a test run can change between days.
+- **Playwright with Chrome** depends on the installed Chrome's version. Chrome updates itself, so a test run can change between days. If Chrome cannot work for the browser tests, the session stops and tells the owner why.

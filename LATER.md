@@ -27,9 +27,8 @@ the code).
   - the mock's extras the spec leaves out: likes, downloads and age on
     Local rows, every quantization in a local model's details, parameter
     counts;
-  - browsers other than Edge (QA.md, R-87);
-  - security advisories of the web libraries (`npm audit` or `pnpm
-    audit`).
+  - browsers other than Chrome (QA.md, R-87);
+  - security advisories of the web libraries (`npm audit`).
 
 - **The test safeguard on Linux and macOS** (fix before stage 6, other
   platforms). There, the safeguard's real-home lookup reads `$HOME`, which
