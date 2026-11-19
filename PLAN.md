@@ -67,6 +67,8 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 
 **Language.** Rust (owner's decision D-31). Nothing in the wire contract forces Rust, and the outside-only tests could check a later version in another language unchanged.
 
+**MVP 1 result (the owner, 2026-11-19): passed** in Workshop, including chat, thinking and the Read tool. Details are under sprint 3 in "For the reviewer".
+
 ## Trying the Gateway with Workshop
 
 The `cleanroom` Windows account is the test account. As of 2026-11-17, Workshop is not installed in it, and there is no `.runvil` folder. The owner makes every change to the Workshop install by hand. Automated tests never touch it.
@@ -329,6 +331,11 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - A chat, and a task that uses tools.
   - Thinking switched on and off.
   - A long prompt doesn't time out.
+- **Result (the owner, 2026-11-19): MVP 1 passed.**
+  - **Passed:** Workshop starts the new Gateway and connects to it; llama.cpp and Qwen3-4B download; the model appears in the picker; chat works; thinking shows.
+  - **Found and fixed:** Workshop's chat needs a context of at least 32,768 tokens. The first-run model now gets 32,768 tokens with half-size (8-bit) conversation memory (commit `4ab8da9`).
+  - **Tools:** the Read tool ran through the Gateway ("Ran Read in std"). Write failed because the Workshop nightly of 10 November has an unfinished Write tool, not because of the Gateway.
+  - **Not tested by hand:** a long prompt, and a restart without downloading again. Both are covered by the automatic tests (the real-model suite's 6,317-token prompt with keep-alives; the network test's second start, which downloaded nothing).
 
 ### Risks
 
