@@ -15,11 +15,13 @@ The page opens in two places:
 - **In a browser:** double-click `runvil-gateway.exe` while the Gateway is running, and the page opens signed in.
 - **In Workshop:** Workshop's Gateway panel shows the same page, starting on Local.
 
+**First, the server's structure (your decision from Vinnie, 2026-11-19).** No file may list every route, page, screen or part. Each one signs itself up with a general registry, and the server finds it there. Today's Gateway does not fully work this way (see "Everything registers itself" below). So MVP 2 starts by changing that, with tests, before any of the Local page is built.
+
 It is built in four sprints (numbered after MVP 1's four):
 
 | Sprint | Name | What you can try at the end |
 |---|---|---|
-| 4 | The empty page | The page opens in a browser and in Workshop's panel, with the title bar, the left menu and your computer's memory and disk shown |
+| 4 | The registry, then the empty page | Workshop works exactly as before after the registry change; then the page opens in a browser and in Workshop's panel, with the title bar, the left menu and your computer's memory and disk shown |
 | 5 | Your models | Qwen3-4B is listed; unloading it removes it from Workshop's picker, loading it brings it back |
 | 6 | Find and download | Search Hugging Face, download a small model with progress, cancel and resume, load it, chat with it in Workshop |
 | 7 | Finish | Remove from disk (if you say yes, question 2), a full test with real downloads, a review, and your final try |
@@ -28,11 +30,64 @@ It is built in four sprints (numbered after MVP 1's four):
 
 **Tools.** The page is written in TypeScript. Its tools are free and open: Node.js (already on this laptop), TypeScript, esbuild, Playwright, marked and DOMPurify. Every license is on the allowed list. Browser tests use Microsoft Edge, which is already installed. Edge runs on the same engine as Workshop's panel, so no browser is downloaded.
 
-**Time.** About 12 to 18 Claude sessions (roughly 18 to 36 hours of Claude's work). MVP 1 was estimated the same way and finished in 3 days, so the lower end is likelier. Your time is about 5 to 8 hours, spread over the sprints.
+**Time.** About 13 to 20 Claude sessions (roughly 20 to 40 hours of Claude's work). MVP 1 was estimated the same way and finished in 3 days, so the lower end is likelier. Your time is about 5 to 8 hours, spread over the sprints.
 
 **Six questions need your answer before sprint 4.** They are in section 4. The most important is question 1. As the spec is written today, a model you download from the Local page gets a context of 8,192 tokens. Workshop's chat needs at least 32,768, so those models would not work in Workshop's chat.
 
 ---
+
+## Everything registers itself
+
+### What today's Gateway does
+
+**Half of it.** The part that answers requests is already general: it looks each request up in a table and never names a particular route. But two things go against the new rule:
+
+- **One file lists every route.** `crates/gateway/src/http/routes.rs` holds a single list of all seven routes the Gateway serves (`/health`, `/v1/models`, `/v1/chat/completions`, `/admin/profiles`, `/admin/status`, `/admin/progress`, `/shutdown`). Adding a route means editing that file.
+- **The dispatcher knows one route by name.** Chat has a special case in the dispatcher. Also, the answers for profiles, status, progress and shutdown sit together in one "admin" file, not with the part of the Gateway they belong to.
+
+The same file also lists llama-server's own routes, which the Gateway refuses on purpose (S-4.16). They are not the Gateway's routes, but under the new rule they move to the llama.cpp part, which signs them up as "refused".
+
+This fits the spec. R-25 asks for "one route registry" whose areas each own and declare their routes. Vinnie's rule adds that nothing collects them by hand.
+
+### The change (milestone 4.1, before the Local page)
+
+- **A general registry.**
+  - Each part of the Gateway signs up its own routes in its own file: chat in the chat part, the model list in the llama.cpp part, shutdown in the stop part, and so on.
+  - Each route says:
+    - its method;
+    - its path, which may have named pieces such as `{owner}` or a final "rest of the path";
+    - who may call it;
+    - the code that answers it.
+- **A general dispatcher.**
+  - It finds the route in the registry and runs the checks the route asks for.
+  - It then calls the route's code. Chat is no longer a special case.
+  - The "not found" and "method not allowed" answers come from the registry too.
+- **Nothing for you to see.** Workshop and every outside test behave exactly as before. That is how we know the change is safe.
+- **Tests:**
+  - every one of MVP 1's outside tests passes unchanged;
+  - the registry finds each of today's routes with the same method and access as before;
+  - two parts signing up the same method and path stop the Gateway at start with a clear message, tested;
+  - paths with named pieces, and "method not allowed", are tested;
+  - a new architecture check in `xtask` fails if the dispatcher names any particular part of the Gateway, or if a route is signed up outside its own part's folder.
+
+### The Local page works the same way
+
+- **Screens sign themselves up.** Each screen (Local; Discover; later Remote, Profiles and so on) gives:
+  - its address (`#/local`);
+  - its menu entry and icon, if it has one;
+  - its title;
+  - whether it shows in a browser, in Workshop's panel, or both;
+  - the code that draws it.
+
+  The left menu and the address handling are built from what has signed up. That is why MVP 2's menu shows only Local: nothing else has signed up yet.
+- **Parts of the frame sign themselves up too:** the hardware pills, the download bar and the notices. Each part says where it goes (title bar, top of the screen) and what it needs. Each part keeps its own timer for asking the Gateway (for example every 5 seconds), so no file lists every timer.
+- **No list of files either.**
+  - Each screen or part lives in its own folder with a `register.ts`.
+  - The build step finds every `register.ts` by itself and includes it. No hand-written file imports them all.
+  - A check fails if a screen or part is imported by name from elsewhere.
+- **The page's files.** The page's files are served from one route. The built folder is packed into the Gateway at build time from the folder's contents, so no file lists the page's files either.
+
+The one place parts are still named is Rust's own module tree (each folder is declared to the compiler, `mod chat;`). That is how the language finds code, not a list of routes. The architecture check keeps the dispatcher itself free of any part's name.
 
 ## 1. Your mock and the spec
 
@@ -123,9 +178,11 @@ Every milestone ends as in MVP 1:
 - all the local checks pass;
 - a commit and push.
 
-**Sprint 4: The empty page**
+**Sprint 4: The registry, then the empty page**
 
-- **4.1 Tools.**
+- **4.1 The registry** (before anything of the Local page). The change described in "Everything registers itself": routes move to their own parts and sign themselves up; the dispatcher becomes general; the new tests and the architecture check are added. Nothing new is served.
+  - **Try it:** copy the new `runvil-gateway.exe` in as usual. Workshop starts it, connects, lists Qwen3-4B and chats exactly as before.
+- **4.2 Tools.**
   - A `web` folder for the page, with TypeScript, esbuild and Playwright.
   - The checks before every push gain:
     - the TypeScript type check;
@@ -133,14 +190,16 @@ Every milestone ends as in MVP 1:
     - a license check of every web library;
     - a check that the built page matches its source;
     - the 500-line limit for TypeScript files;
-    - the ID check reading the browser tests.
+    - the ID check reading the browser tests;
+    - the page's own registry checks (above).
   - First, a look at Workshop's own code, to see how its panel frames the page, before anything depends on it.
-- **4.2 Serving and signing in.**
+- **4.3 Serving and signing in.**
   - The Gateway serves the page at `/config/`, with the spec's browser protections.
   - The sign-in link (`/auth?key=…`) sets a cookie the browser keeps.
   - A second launch of `runvil-gateway.exe` opens the page in your browser. `--print-url` and `--browser` work as the contract says.
-- **4.3 The frame.**
-  - The title bar, the left menu and the screen addresses.
+- **4.4 The frame.**
+  - The page's registry of screens and parts.
+  - The title bar, the left menu and the screen addresses, built from it.
   - The two ways of opening the page (browser, or Workshop's panel through its message bridge).
   - The error notices and the "not signed in" message.
   - The four hardware pills (graphics memory, memory, free disk, processor) from the new `/admin/system`.
@@ -208,9 +267,10 @@ All of these are within the 15 allowed licenses.
 | Playwright (`@playwright/test`, `playwright`, `playwright-core`) | 1.65.1 | Apache-2.0 | Browser tests (R-72). It drives the installed Microsoft Edge, which runs on the same engine as Workshop's panel, so no browser is downloaded |
 | marked | 18.2.1 | MIT | Turns a model's Markdown description into HTML. Bundled into `app.js` |
 | DOMPurify | 3.4.18 (brings `@types/trusted-types`, MIT) | MPL-2.0 or Apache-2.0 | Cleans that HTML, set to the spec's allow-list (R-75, S-3.14). Bundled into `app.js` |
+| linkme (Rust, with its helper `linkme-impl`) | 0.3 | MIT or Apache-2.0 | Lets each part of the Gateway sign up its routes from its own file, collected when the program is built, with no list kept by hand (milestone 4.1). Its other needs (`syn`, `quote`, `proc-macro2`) are already in the project |
 
 - **Download size:** about 70 MB of libraries. They go into the project's `web\node_modules` folder only.
-- **Rust:** probably one new library, `hmac` (MIT or Apache-2.0), to make the sign-in cookie. Everything else uses what MVP 1 already has. If another Rust library turns out to be needed, it comes to you first with its license.
+- **Rust:** `linkme` (above), and probably `hmac` (MIT or Apache-2.0), to make the sign-in cookie. Everything else uses what MVP 1 already has. If another Rust library turns out to be needed, it comes to you first with its license.
 
 ## 4. Open questions for MVP 2
 
@@ -280,17 +340,17 @@ These are not in MVP 2. With your OK they go into LATER.md:
 
 | Sprint | Sessions | Claude's hours |
 |---|---|---|
-| 4 The empty page | 3–5 | 5–10 |
+| 4 The registry, then the empty page | 4–7 | 7–14 |
 | 5 Your models | 3–4 | 4–8 |
 | 6 Find and download | 4–6 | 6–12 |
 | 7 Finish | 2–3 | 3–6 |
-| **Total** | **12–18** | **~18–36** |
+| **Total** | **13–20** | **~20–40** |
 
 **Your time, about 5 to 8 hours over 1 to 3 weeks:**
 
 - answering these questions (about 30 minutes);
 - 30 to 60 minutes of trying it per sprint;
-- 10 to 15 minutes per milestone summary (12 milestones).
+- 10 to 15 minutes per milestone summary (13 milestones).
 
 **What could stretch it:**
 
@@ -362,15 +422,72 @@ These are not in MVP 2. With your OK they go into LATER.md:
 - Partly built IDs stay on the list marked "partly built", as the sprint-1 rule says.
 - Every other ID stays on the list.
 
+### The registry (milestone 4.1; the owner's decision from Vinnie, and R-25)
+
+**Gateway side:**
+
+- **Where it lives.** `http::registry` owns `Route { method, pattern, access, handler }`, collected through a `linkme` distributed slice: `#[distributed_slice(ROUTES)] static X: Route = …` in each area's own `routes.rs`.
+  - `handler` is one generic async signature: `fn(Arc<Gate>, Request) -> BoxFuture<Response>`.
+  - The `Answer::Chat` case goes away.
+- **Patterns.** Literal segments, `{name}` segments, and a final `{*rest}`. Parameters reach the handler through the request's extensions.
+- **Not found and not allowed.** 404 and 405 are worked out from the slice, as `find` does today.
+- **Refused paths.** S-4.16's refused llama-server paths become a second slice, filled by the `llama` area.
+- **Access.** It stays a per-route declaration. It gains:
+  - the page's "this computer, no key" (S-3.2, C-8.1);
+  - "key or sign-in cookie" (S-3.3).
+- **Checks at start.**
+  - The registry is built once, at start, into a lookup table.
+  - Duplicates (same method and pattern, or two patterns that overlap for one method) are a start-up error, not a panic. It is logged, and the Gateway exits non-zero.
+- **Where today's routes move:**
+  - `/health` → `http` itself;
+  - `/v1/models` → `llama::models`;
+  - `/v1/chat/completions` → `chat`;
+  - `/admin/profiles` → `settings`;
+  - `/admin/status` and `/admin/progress` → `progress`;
+  - `/shutdown` → `startup::stop`.
+  - `http/admin.rs` is removed.
+- **Not changed: `Gate`, the shared state.** It is still one struct holding each area's service (progress, models, stop, chat relay). That is state, not a list of routes, so it is outside the owner's rule as written. A generic service registry would add indirection with no outside benefit, so it is not proposed. If Vinnie means that too, it is a later change.
+- **Tests** (names start with `r25_`; R- IDs are outside the ID check, so this is a naming habit only):
+  - every MVP 1 route is found with its method and access;
+  - duplicates and overlaps are refused at build-of-table time;
+  - pattern matching, 404 and 405, including S-4.16;
+  - the full fast suite and the conformance suite are unchanged and pass.
+- **The `xtask` architecture check (new):**
+  - the `http` module (dispatcher and registry) imports no area module;
+  - `distributed_slice(ROUTES)` appears only in an area's `routes.rs`;
+  - no other file contains a list of route paths.
+
+  Its own tests use small fixture trees.
+- **Linker behaviour.** `linkme` works on Windows (MSVC), Linux and macOS. On Windows a slice member in an otherwise unused module can be dropped by the linker. The check "every MVP 1 route is found" guards against that, and each area's module is reached from `main` through the module tree anyway.
+
+**Page side:**
+
+- **Two registries in `web/src/core/registry.ts`:**
+  - `registerScreen({ hash, title, menu?, modes, render })`;
+  - `registerPart({ slot, modes, mount })`.
+
+  `slot` is the place a part goes, such as `titlebar.right` or `screen.top`.
+- **Built from the registries:**
+  - the hash router (S-20.7: an unknown hash opens `#/local`);
+  - the rail;
+  - the panel bridge's `rv-context` route handling (S-20.4).
+- **The entry point.** The esbuild build uses a small plugin that makes a virtual entry importing every `src/**/register.ts`. It is generated at build time and never committed. So `main.ts` imports only `core`.
+- **Checks (`cargo xtask web-check`, plus a test):**
+  - no file outside a part's folder imports that part;
+  - every screen hash is unique, and one test fails on a duplicate;
+  - each screen's and part's `modes` are respected in both browser test modes (R-72).
+- **The page's files on the Gateway.** A `build.rs` in `gateway` walks `web/dist` and generates the embedded file table into `OUT_DIR`. The `web` area signs up one route, `GET /config/{*rest}`, plus `/config` and `/config/`, served from that table. There is no hand-written file list and no new library.
+
 ### Code layout (for the owner's approval)
 
 | Place | Owns |
 |---|---|
-| `web/` (new) | The page's TypeScript (`src/`), its HTML and CSS, `package.json` and `package-lock.json` (exact versions), `tsconfig.json` (strict), the esbuild script and the Playwright tests (`tests/`). The built `app.js`, `app.css`, `index.html` and icons go to `web/dist/` and are committed |
-| `crates/gateway` new modules | `web` (serves `web/dist` built into the executable with `include_bytes!`, plus the S-3.13 headers), `auth` (`/auth`, the cookie, `Sec-Fetch-Site`), `library` (S-9.7, S-19.7, GGUF header reading), `hf` (the `/admin/hf/*` routes), `downloads` (the job manager), `system` (S-12.10). Load and unload routes join the existing `llama` and `http` modules |
+| `crates/gateway/src/http` (changed in 4.1) | The checks, the dispatcher and the registry only. Each area's routes live in that area's own `routes.rs`, signed up through the registry |
+| `web/` (new) | The page's TypeScript (`src/core/` for the registries, router and bridge; one folder per screen or part under `src/screens/` and `src/parts/`, each with its `register.ts`), its HTML and CSS, `package.json` and `package-lock.json` (exact versions), `tsconfig.json` (strict), the esbuild script and the Playwright tests (`tests/`). The built `app.js`, `app.css`, `index.html` and icons go to `web/dist/` and are committed |
+| `crates/gateway` new modules, each signing up its own routes | `web` (serves `web/dist`, packed into the executable by `build.rs`, plus the S-3.13 headers), `auth` (`/auth`, the cookie, `Sec-Fetch-Site`), `library` (S-9.7, S-19.7, GGUF header reading), `hf` (the `/admin/hf/*` routes), `downloads` (the job manager), `system` (S-12.10). Load and unload routes join the existing `llama` and `http` modules |
 | `crates/gateway-conformance` | New outside-only `C-8` and `C-3.5`/`C-3.6` tests, and the R-73 to R-85 header and route checks |
 | `crates/gateway-fakes` | The fake Hugging Face gains search, model pages (`?blobs=true`), README, and avatars that answer 404 |
-| `crates/xtask` | `web-check`: the license allow-list for every package in `package-lock.json`, `dist/` freshness, and the 500-line limit for `.ts`. The ID check also reads test titles in `web/tests/` |
+| `crates/xtask` | The registry architecture check (4.1). `web-check`: the page's registry checks, the license allow-list for every package in `package-lock.json`, `dist/` freshness, and the 500-line limit for `.ts`. The ID check also reads test titles in `web/tests/` |
 
 **Why the built page is committed.** So that `cargo build`, `cargo nextest` and the conformance suite never need Node. Only the web checks do. A pre-push check rebuilds `web/dist` and fails if it differs from what is committed.
 
