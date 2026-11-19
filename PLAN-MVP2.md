@@ -354,7 +354,7 @@ These are not in MVP 2. With your OK they go into LATER.md:
 
 **What could stretch it:**
 
-- how Workshop's panel frames the page (checked first, in 4.1);
+- how Workshop's panel frames the page (checked first, in 4.2);
 - browser tests that fail only sometimes;
 - Hugging Face's answers changing shape;
 - reading graphics memory on the Arc, where graphics memory is part of the computer's memory;
@@ -518,7 +518,7 @@ R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs h
 
 - **Workshop's panel and the page's protections.**
   - S-3.13's `frame-ancestors 'none'` and `X-Frame-Options: DENY` would block framing if Workshop relayed them unchanged. S-3.13 says Workshop serves the page under its own policy.
-  - 4.1 checks Workshop's proxy (`gateway_config.rs`) before building on it.
+  - 4.2 checks Workshop's proxy (`gateway_config.rs`) before building on it.
   - If it relays them, the owner is asked.
 - **Card memory on the Arc 140V.**
   - The card shares the computer's memory.
