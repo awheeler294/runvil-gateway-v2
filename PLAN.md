@@ -56,6 +56,7 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 
 **The owner's answers for sprint 3 (2026-11-19):**
 - **The Harness client's "unmaintained" notice.** The pinned Harness client brings in `unsafe-libyaml` (through runvil-markdown and serde_yaml_ng), which `cargo deny` flags as no longer maintained (RUSTSEC-2024-0449; no known security hole). The owner allowed it: `deny.toml` ignores that one notice, with the reason (tests only, from the pinned client). Licenses and every other notice are still checked.
+- **End of sprint 3 (accepting the conductor's recommendations):** the brief "Downloading … 0%" shown while a restart re-reads the model's file list stays for now (showing "Checking" or nothing is on LATER.md); an error that reaches an early stream keeps the type the Gateway would otherwise have sent (S-4.18's rule, over S-8.2's for a body that is not JSON); sending `tools` through the real Harness client in tests (which would need `runvil-model-client`) is not added. The 20 suspended test model servers and 28 temporary folders left by sprint 2's tests (before milestone 2.3's fix) were stopped by process number and deleted on the owner's OK.
 - **Rust version for the Harness client's own tests.** Its checkout asks for Rust 1.99; `cargo xtask harness-tests` builds it with this repo's pinned toolchain instead (the owner's choice), with its tests unchanged.
 
 **The conductor's choices for sprint 1** (internal details the spec leaves open):
