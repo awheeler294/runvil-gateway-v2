@@ -1,13 +1,13 @@
 # Plan: MVP 2, the Local page (stage 2)
 
-**Draft for the owner's approval, 2026-11-19.** Nothing here is built yet. Rules for every session are in [CLAUDE.md](CLAUDE.md); MVP 1's plan and results are in [PLAN.md](PLAN.md). Written from the spec at `C:\Users\cleanroom\Documents\gateway-spec` (the same checkout MVP 1 used) and the owner's design mock (gist `f5716694…`, revision `a1793bd`, 2026-09-18).
+**Approved by the owner on 2026-11-19, with the changes and answers in "The owner's decisions" below.** Nothing here is built yet. A fresh session starts sprint 4 from this file. Rules for every session are in [CLAUDE.md](CLAUDE.md); MVP 1's plan and results are in [PLAN.md](PLAN.md). Written from the spec at `C:\Users\cleanroom\Documents\gateway-spec` (the same checkout MVP 1 used) and the owner's design mock (gist `f5716694…`, revision `a1793bd`, 2026-09-18).
 
 ## Summary
 
 MVP 2 adds one web page to the Gateway: **Local**. On it you can:
 
 - see the models on this computer, and which one is loaded;
-- search Hugging Face for models, read a model's description, and download one, with a progress bar and a cancel button;
+- search Hugging Face for models and download one, with a progress bar and a cancel button;
 - load and unload models. The loaded model is the one Workshop's model picker offers.
 
 The page opens in two places:
@@ -21,18 +21,27 @@ It is built in four sprints (numbered after MVP 1's four):
 
 | Sprint | Name | What you can try at the end |
 |---|---|---|
-| 4 | The registry, then the empty page | Workshop works exactly as before after the registry change; then the page opens in a browser and in Workshop's panel, with the title bar, the left menu and your computer's memory and disk shown |
+| 4 | The registry, then the empty page | Workshop connects and chats exactly as before, and the page opens in a browser and in Workshop's panel, with the title bar, the left menu and your computer's memory, disk and processor shown |
 | 5 | Your models | Qwen3-4B is listed; unloading it removes it from Workshop's picker, loading it brings it back |
 | 6 | Find and download | Search Hugging Face, download a small model with progress, cancel and resume, load it, chat with it in Workshop |
-| 7 | Finish | Remove from disk (if you say yes, question 2), a full test with real downloads, a review, and your final try |
+| 7 | Finish | Remove from disk, a full test with real downloads, a review, and your final try |
+
+**You test in Workshop at the end of each sprint** (four times), not after each milestone. Each milestone still ends with tests, a review and a short note.
+
+**Right after MVP 2: model descriptions.** Showing a model's description (its Hugging Face "model card") is left out of MVP 2 by your decision. It is the first item planned after MVP 2 (see "Next, right after MVP 2" and LATER.md).
 
 **What the page follows.** Your mock gives the look: dark colours, orange accent, title bar, narrow left menu, list on the left, details on the right. The spec gives the behaviour and the safety rules. Where they differ, the spec wins, because R-70 says the mock is "adjusted only as SPEC section 20 says". The differences are listed under "1. Your mock and the spec" below.
 
-**Tools.** The page is written in TypeScript. Its tools are free and open: Node.js (already on this laptop), TypeScript, esbuild, Playwright, marked and DOMPurify. Every license is on the allowed list. Browser tests use Microsoft Edge, which is already installed. Edge runs on the same engine as Workshop's panel, so no browser is downloaded.
+**Tools.** The page is written in TypeScript. Section 3 lists every new tool and library with its license. Every library that goes into the Gateway or its page is on the allowed list. Two tools that only run here and never ship are not (npm and Microsoft Edge), so they need your OK before milestone 4.2. Milestone 4.1 does not need them.
 
-**Time.** About 13 to 20 Claude sessions (roughly 20 to 40 hours of Claude's work). MVP 1 was estimated the same way and finished in 3 days, so the lower end is likelier. Your time is about 5 to 8 hours, spread over the sprints.
+**Time.** About 12 to 19 Claude sessions (roughly 19 to 38 hours of Claude's work). MVP 1 was estimated the same way and finished in 3 days, so the lower end is likelier. Your time is about 4 to 7 hours, spread over the sprints.
 
-**Six questions need your answer before sprint 4.** They are in section 4. The most important is question 1. As the spec is written today, a model you download from the Local page gets a context of 8,192 tokens. Workshop's chat needs at least 32,768, so those models would not work in Workshop's chat.
+**The owner's decisions (2026-11-19).** You approved the plan with these changes:
+
+- **Hardware figures stay.** The page keeps the computer's memory, disk and processor figures, because "Fits my machine" depends on them.
+- **No model descriptions in MVP 2.** The model description (model card) is left out of MVP 2. It is the first item after MVP 2.
+- **Testing.** You test in Workshop at the end of each sprint, not after each milestone.
+- **Your answers to the six questions** (section 4): you accepted every suggestion.
 
 ---
 
@@ -111,7 +120,7 @@ The one place parts are still named is Rust's own module tree (each folder is de
   - the "Fits my machine" switch;
   - the quantization table with "Recommended";
   - the download bar in the title bar;
-  - the "Scroll sideways for more" hint on wide tables.
+  - the "Scroll sideways for more" hint on wide tables (with the model description, after MVP 2).
 - **Calculations:**
   - the fit badges (needed memory = size × 1.2);
   - "Recommended";
@@ -130,7 +139,7 @@ The one place parts are still named is Rust's own module tree (each folder is de
 - **Safety (R-73 to R-85):**
   - no script inside the page itself;
   - every name and error is shown as plain text;
-  - model descriptions are cleaned before they are shown;
+  - model descriptions are cleaned before they are shown (after MVP 2, when descriptions are shown);
   - strict browser protections;
   - no keys in the page.
 
@@ -160,7 +169,7 @@ The one place parts are still named is Rust's own module tree (each folder is de
 **Where the spec disagrees with your newer decisions:**
 
 - **Separate Local and Remote pages.** S-20.7 still describes one "Model hub" with Local and Remote tabs and a menu of Model hub, Profiles, Secrets and Settings. Your decision of 2026-11-18 makes Local and Remote separate pages. DECISIONS.md does not record it yet. Question 4 confirms the details. You may want to record it on the spec side.
-- **Progress inside Workshop's panel.** The contract (C-8.2) says the page in Workshop's panel "shows no progress of its own". The spec (S-20.4, S-20.11, S-20.18) shows load and download progress on the model's own row there, and hides only the overall progress line. See question 5.
+- **Progress inside Workshop's panel.** The contract (C-8.2) says the page in Workshop's panel "shows no progress of its own". The spec (S-20.4, S-20.11, S-20.18) shows load and download progress on the model's own row there, and hides only the overall progress line. You chose the spec's reading (question 5).
 
 **Things neither the mock nor the spec covers, which I settle the minimal way** (tell me if you disagree):
 
@@ -181,8 +190,8 @@ Every milestone ends as in MVP 1:
 **Sprint 4: The registry, then the empty page**
 
 - **4.1 The registry** (before anything of the Local page). The change described in "Everything registers itself": routes move to their own parts and sign themselves up; the dispatcher becomes general; the new tests and the architecture check are added. Nothing new is served.
-  - **Try it:** copy the new `runvil-gateway.exe` in as usual. Workshop starts it, connects, lists Qwen3-4B and chats exactly as before.
-- **4.2 Tools.**
+  - Its check by hand is part of the sprint-end test: Workshop connects, lists Qwen3-4B and chats exactly as before.
+- **4.2 Tools** (needs your OK on npm and Edge first, section 3).
   - A `web` folder for the page, with TypeScript, esbuild and Playwright.
   - The checks before every push gain:
     - the TypeScript type check;
@@ -215,6 +224,7 @@ Every milestone ends as in MVP 1:
 - **5.2 Load and unload.**
   - `POST /admin/load-model`, `POST /admin/unload-model` and `GET /admin/load-progress`.
   - Loading a model unloads the one before it. The spec's default is one loaded model at a time.
+  - A model found in the models folder loads with 32,768 tokens and half-size (8-bit) conversation memory, or its own maximum when that is smaller (your answer to question 1, over S-11.4's 8,192).
 - **5.3 The Local screen.**
   - The list with its All, Downloaded and Available filters.
   - The details panel with its fit badge.
@@ -229,7 +239,7 @@ Every milestone ends as in MVP 1:
 - **6.1 Hugging Face through the Gateway.**
   - Search.
   - A model's page.
-  - Its description (README).
+  - (Its description, the README, is left for after MVP 2.)
   - Its list of quantizations, with sizes and what is already downloaded.
 - **6.2 The download manager.**
   - Start, list and cancel downloads.
@@ -238,16 +248,15 @@ Every milestone ends as in MVP 1:
 - **6.3 Discover.**
   - The search screen with sort, type chips and "Fits my machine".
   - A model's quantization table with "Recommended" and the Download buttons.
-  - Its cleaned description.
   - Download progress in the table and in the title bar.
 - **Try it:**
   - Search "qwen3" and open a small model.
   - Download one quantization: watch the progress, cancel, start again (it resumes).
-  - When it finishes, it is on the Local list. Load it, then chat with it in Workshop (see question 1).
+  - When it finishes, it is on the Local list. Load it, then chat with it in Workshop (it gets 32,768 tokens, your answer to question 1).
 
 **Sprint 7: Finish**
 
-- **7.1 Remove from disk** (only if you say yes to question 2). The page asks first and says how much space it frees. Files another model still uses are kept.
+- **7.1 Remove from disk** (your answer to question 2). The page asks first and says how much space it frees. Files another model still uses are kept.
 - **7.2 Real-world checks and review.**
   - A browser test against the real Hugging Face, with one small download (under 3 GB, into a temporary folder that is deleted afterwards).
   - The real-model suite.
@@ -257,22 +266,50 @@ Every milestone ends as in MVP 1:
 
 ## 3. New tools and libraries
 
-All of these are within the 15 allowed licenses.
+The model description is out of MVP 2, so the two libraries it needed (marked and DOMPurify) are no longer in this list. They return with "Next, right after MVP 2". Licenses and versions were checked on the crates.io and npm registries on 2026-11-19. Each session pins the exact version it installs.
 
-| Tool or library | Version | License | Why |
+**Installed on this laptop**
+
+| Tool | Version | License | Why | Status |
+|---|---|---|---|---|
+| Node.js | 26.13.1 | MIT | Runs TypeScript's build tools and the browser tests | Already installed. Nothing new is installed system-wide |
+| npm | 11.20.0, comes with Node.js | **Artistic-2.0, not on the allowed list** | Fetches the web libraries below into the project's `web\node_modules` folder | Already installed. A tool, never part of the Gateway. **Needs your OK**, or use pnpm instead (below) |
+| pnpm (only if you say no to npm) | 12.21 | MIT | Does npm's job | Would be placed in the project's own tools folder, not installed system-wide |
+| Microsoft Edge | the installed one | **Microsoft's own license, not open source** | The browser the tests drive. It runs on the same engine as Workshop's panel (WebView2) | Already installed with Windows; nothing downloaded. A tool, never part of the Gateway. **Needs your OK.** The other choice is a browser downloaded for the tests, and every one of those (Chromium, Firefox) carries some LGPL code |
+| Rust toolchain, Git | as now | MIT/Apache-2.0, GPL-2.0 (Git) | Already used for MVP 1 | Unchanged |
+
+**Web libraries (into `web\node_modules`, about 60 MB in all)**
+
+| Library | Version | License | Why |
 |---|---|---|---|
-| Node.js | 26.13.1, already installed | MIT | Runs the page's build tools and browser tests. Nothing is installed system-wide |
-| TypeScript | 7.0.2, with its Windows compiler package `@typescript/typescript-win32-x64` | Apache-2.0 | The page's language (R-91) and its type check |
-| esbuild | 0.28.2, with `@esbuild/win32-x64` | MIT | Turns the TypeScript into the one `app.js` the Gateway serves |
-| Playwright (`@playwright/test`, `playwright`, `playwright-core`) | 1.65.1 | Apache-2.0 | Browser tests (R-72). It drives the installed Microsoft Edge, which runs on the same engine as Workshop's panel, so no browser is downloaded |
-| marked | 18.2.1 | MIT | Turns a model's Markdown description into HTML. Bundled into `app.js` |
-| DOMPurify | 3.4.18 (brings `@types/trusted-types`, MIT) | MPL-2.0 or Apache-2.0 | Cleans that HTML, set to the spec's allow-list (R-75, S-3.14). Bundled into `app.js` |
-| linkme (Rust, with its helper `linkme-impl`) | 0.3 | MIT or Apache-2.0 | Lets each part of the Gateway sign up its routes from its own file, collected when the program is built, with no list kept by hand (milestone 4.1). Its other needs (`syn`, `quote`, `proc-macro2`) are already in the project |
+| TypeScript, with its Windows compiler `@typescript/typescript-win32-x64` | 7.0.2 | Apache-2.0 | The page's language (R-91) and its type check |
+| esbuild, with `@esbuild/win32-x64` | 0.28.2 | MIT | Turns the TypeScript into the one `app.js` the Gateway serves |
+| Playwright: `@playwright/test`, `playwright`, `playwright-core` | 1.65.1 | Apache-2.0 | Runs the browser tests in both modes (R-72) |
+| `@types/node`, with `undici-types` | 26.x, 8.x | MIT | Type information so the browser tests (TypeScript too) can start the Gateway |
 
-- **Download size:** about 70 MB of libraries. They go into the project's `web\node_modules` folder only.
-- **Rust:** `linkme` (above), and probably `hmac` (MIT or Apache-2.0), to make the sign-in cookie. Everything else uses what MVP 1 already has. If another Rust library turns out to be needed, it comes to you first with its license.
+Only TypeScript's compiled output goes into the Gateway. The page itself uses no outside library in MVP 2.
 
-## 4. Open questions for MVP 2
+**Rust libraries (into the Gateway)**
+
+| Library | Version | License | Why |
+|---|---|---|---|
+| linkme, with `linkme-impl` | 0.3 | MIT or Apache-2.0 | Each part of the Gateway signs up its own routes, collected at build time, with no list kept by hand (milestone 4.1). Its other needs (`syn`, `quote`, `proc-macro2`) are already in the project |
+| hmac | 0.13 | MIT or Apache-2.0 | Makes the sign-in cookie, which proves the key without holding it (S-3.3). Its `digest` library is already in the project through `sha2` |
+
+`cargo deny` and the new web license check verify every library, direct and indirect. A library not named here comes to you first, with its license.
+
+## 4. The six questions and your answers
+
+You accepted every suggestion (2026-11-19). The answers are below, after each question as it was asked. Question 1 overrides the spec's S-11.4 and question 4 overrides S-20.7. You may want those two recorded in DECISIONS.md on the spec side.
+
+- **1:** 32,768 tokens with half-size memory for downloaded models.
+- **2:** Remove from disk now.
+- **3:** loading a model makes it Workshop's model; it is not kept across restarts.
+- **4:** the Local page layout as suggested.
+- **5:** progress on each row in Workshop's panel.
+- **6:** the Runvil icon from Workshop's public code.
+
+The questions as asked:
 
 1. **The context of a model you download.**
    - **The problem:**
@@ -308,9 +345,24 @@ All of these are within the 15 allowed licenses.
    - Under the start-fresh rule I cannot take the old Gateway's.
    - **Suggested:** use the Runvil icon from Workshop's public code, which the rules allow me to read. The other choice is a plain placeholder mark until you supply one.
 
+## Next, right after MVP 2: model descriptions
+
+The first sprint after MVP 2 adds a model's description (its Hugging Face model card) to Discover's details:
+
+- **The Gateway's route:** `GET /admin/hf/model/{owner}/{name}/readme` (S-17.14's second route).
+- **The page:**
+  - turning the Markdown into HTML (S-20.16);
+  - cleaning it to the spec's allow-list before it is shown (S-3.14, R-75);
+  - the sideways-scroll hint for wide tables;
+  - the cleaning tests.
+- **Libraries:** marked 18.2.1 (MIT) and DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0, with `@types/trusted-types`, MIT), both bundled into `app.js`.
+- **Time:** about 1–2 sessions.
+
+It is the first entry in LATER.md, so it is not forgotten.
+
 ## 5. Proposed for the later list
 
-These are not in MVP 2. With your OK they go into LATER.md:
+These are not in MVP 2. They go into LATER.md:
 
 - **Other places models are found:**
   - models already in the Hugging Face cache, LM Studio or Ollama;
@@ -334,7 +386,7 @@ These are not in MVP 2. With your OK they go into LATER.md:
   - every quantization in a local model's details;
   - parameter counts.
 - **Browsers other than Edge** (Chrome, Firefox) go to QA.md, as R-87 says.
-- **Web library checks:** the security advisories of the web libraries (`npm audit`), which needs the network; MVP 2 checks their licenses only.
+- **Web library checks:** the security advisories of the web libraries (`npm audit` or `pnpm audit`), which needs the network; MVP 2 checks their licenses only.
 
 ## 6. Time
 
@@ -342,15 +394,15 @@ These are not in MVP 2. With your OK they go into LATER.md:
 |---|---|---|
 | 4 The registry, then the empty page | 4–7 | 7–14 |
 | 5 Your models | 3–4 | 4–8 |
-| 6 Find and download | 4–6 | 6–12 |
-| 7 Finish | 2–3 | 3–6 |
-| **Total** | **13–20** | **~20–40** |
+| 6 Find and download (no model descriptions) | 3–5 | 5–10 |
+| 7 Finish (with Remove from disk) | 2–3 | 3–6 |
+| **Total** | **12–19** | **~19–38** |
 
-**Your time, about 5 to 8 hours over 1 to 3 weeks:**
+**Your time, about 4 to 7 hours over 1 to 3 weeks:**
 
-- answering these questions (about 30 minutes);
-- 30 to 60 minutes of trying it per sprint;
-- 10 to 15 minutes per milestone summary (13 milestones).
+- 30 to 60 minutes of trying it in Workshop at the end of each of the 4 sprints (2 to 4 hours);
+- 10 to 15 minutes per milestone summary (13 milestones, about 2 to 3 hours);
+- a few short answers along the way, starting with npm and Edge before milestone 4.2.
 
 **What could stretch it:**
 
@@ -387,15 +439,16 @@ These are not in MVP 2. With your OK they go into LATER.md:
 **The page (S-20):**
 
 - S-20.1 to S-20.11.
-- S-20.12 and S-20.13, if question 2 is yes.
-- S-20.15 to S-20.18.
+- S-20.12 and S-20.13 (Remove from disk, the owner's answer to question 2).
+- S-20.15, S-20.17 and S-20.18.
+- S-20.16: partly built (no README; it comes right after MVP 2).
 - S-20.29.
 - S-20.5: partly built (no `config-dirty`).
 
 **Access and safety (S-3):**
 
 - S-3.2: the page itself without a key, from this computer; partly built.
-- S-3.3, S-3.13, S-3.14.
+- S-3.3 and S-3.13. (S-3.14, cleaning model cards, comes right after MVP 2.)
 - S-3.8, S-3.9 and S-3.10, as the panel needs them: location codes and hidden paths for key holders.
 
 **Library, loading and hardware:**
@@ -404,17 +457,18 @@ These are not in MVP 2. With your OK they go into LATER.md:
 - S-10.5, S-10.8, S-10.22.
 - S-10.11: `max_loaded_models`, default 1.
 - S-12.9 and S-12.10: card memory from `llama-server --list-devices`, the source the MVP's build already gives; RAM, CPU and disk through `windows-sys`.
-- S-11.4: as question 1 decides.
+- S-11.4: changed by the owner's answer to question 1 (32,768 tokens with 8-bit conversation memory, or the model's own maximum when smaller, for a model found in the models folder). It stays on `not-yet-built.txt` as "partly built" for the rest of S-11.4 (fitting).
 
 **Hugging Face and downloads:**
 
-- S-17.13, S-17.14, S-17.16, S-17.17, S-17.18.
+- S-17.13, S-17.16, S-17.17, S-17.18.
+- S-17.14: partly built (the model page; its `readme` route comes right after MVP 2).
 - S-17.19: partly built.
 - S-18.6, S-18.15 to S-18.21, S-18.29.
 - S-19.7, S-19.14.
-- S-19.24, S-19.25 and S-19.28, if question 2 is yes.
+- S-19.24, S-19.25 and S-19.28.
 
-**Requirements:** R-71 to R-85 (each with a test), R-72 and R-91.
+**Requirements:** R-71 to R-74 and R-76 to R-85 (each with a test), R-72 and R-91. R-75 (model cards cleaned) comes right after MVP 2.
 
 **Bookkeeping:**
 
@@ -486,17 +540,17 @@ These are not in MVP 2. With your OK they go into LATER.md:
 | `web/` (new) | The page's TypeScript (`src/core/` for the registries, router and bridge; one folder per screen or part under `src/screens/` and `src/parts/`, each with its `register.ts`), its HTML and CSS, `package.json` and `package-lock.json` (exact versions), `tsconfig.json` (strict), the esbuild script and the Playwright tests (`tests/`). The built `app.js`, `app.css`, `index.html` and icons go to `web/dist/` and are committed |
 | `crates/gateway` new modules, each signing up its own routes | `web` (serves `web/dist`, packed into the executable by `build.rs`, plus the S-3.13 headers), `auth` (`/auth`, the cookie, `Sec-Fetch-Site`), `library` (S-9.7, S-19.7, GGUF header reading), `hf` (the `/admin/hf/*` routes), `downloads` (the job manager), `system` (S-12.10). Load and unload routes join the existing `llama` and `http` modules |
 | `crates/gateway-conformance` | New outside-only `C-8` and `C-3.5`/`C-3.6` tests, and the R-73 to R-85 header and route checks |
-| `crates/gateway-fakes` | The fake Hugging Face gains search, model pages (`?blobs=true`), README, and avatars that answer 404 |
+| `crates/gateway-fakes` | The fake Hugging Face gains search, model pages (`?blobs=true`) and avatars that answer 404 (README comes after MVP 2) |
 | `crates/xtask` | The registry architecture check (4.1). `web-check`: the page's registry checks, the license allow-list for every package in `package-lock.json`, `dist/` freshness, and the 500-line limit for `.ts`. The ID check also reads test titles in `web/tests/` |
 
 **Why the built page is committed.** So that `cargo build`, `cargo nextest` and the conformance suite never need Node. Only the web checks do. A pre-push check rebuilds `web/dist` and fails if it differs from what is committed.
 
 ### Checks before every push (added to MVP 1's list)
 
-- `npm ci` in `web` (offline from the cache after the first run).
-- `npx tsc --noEmit`.
-- `npm run build`, then `cargo xtask web-check`.
-- `npx playwright test`, with Edge, against the built executable started by the tests in a temporary home.
+- `npm ci` in `web` (or `pnpm install --frozen-lockfile`, as the owner decides before 4.2), offline from the cache after the first run.
+- The TypeScript type check (`tsc --noEmit`).
+- The build script, then `cargo xtask web-check`.
+- The Playwright tests, with Edge, against the built executable started by the tests in a temporary home.
 
 R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs here, like every other check.
 
@@ -508,10 +562,7 @@ R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs h
 - **No outside requests:**
   - Every test fails on any request to a host other than the Gateway and the stand-in, except avatar pictures (S-20.29).
   - Avatars point at the fake Hugging Face.
-- **Model card cleaning (R-75):** a test card with:
-  - `<script>`, `on*` attributes, `style`, `data-` attributes;
-  - `javascript:` links in Markdown and HTML;
-  - `<iframe>`, `<form>`, SVG and `data:` links.
+- **Model card cleaning (R-75)** tests come with the model descriptions, right after MVP 2.
 - **Test names** start with the ID, as in the Rust tests (`s20_9_…`).
 
 ### Risks

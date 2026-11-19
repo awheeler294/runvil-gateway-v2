@@ -3,6 +3,34 @@
 Things left for later stages (CLAUDE.md: anything extra goes here, not into
 the code).
 
+- **Model descriptions: the first sprint right after MVP 2** (the owner's
+  decision, 2026-11-19). A model's Hugging Face model card in Discover's
+  details: `GET /admin/hf/model/{owner}/{name}/readme` (S-17.14), Markdown
+  to HTML and cleaning to the allow-list (S-20.16, S-3.14, R-75), the
+  sideways-scroll hint, and the cleaning tests. Libraries: marked (MIT),
+  DOMPurify (MPL-2.0 or Apache-2.0). See PLAN-MVP2.md, "Next, right after
+  MVP 2".
+- **Left out of MVP 2 (PLAN-MVP2.md section 5), for later stages:**
+  - models already in the Hugging Face cache, LM Studio or Ollama, scan
+    folders and chosen download folders (S-19.6, S-19.10 to S-19.19,
+    S-18.22 to S-18.25);
+  - gated and private Hugging Face models (need the saved token, stage 4);
+  - Xet downloads (S-18.9 to S-18.11) and ModelScope;
+  - the "changes not applied" bar (S-20.21, `GET /admin/config-dirty`);
+  - keeping the chosen model across a restart (Profiles, S-20.22);
+  - load settings per model on the page (S-20.30);
+  - "Show in Explorer", favourites, low-disk warnings, finer "fits" marks,
+    "Gated" and "Private" badges (S-20.34, S-20.35, S-20.39, S-20.40,
+    S-20.42);
+  - the 403 for other computers on the page and its routes (C-10.4,
+    S-3.4; stage 3);
+  - the mock's extras the spec leaves out: likes, downloads and age on
+    Local rows, every quantization in a local model's details, parameter
+    counts;
+  - browsers other than Edge (QA.md, R-87);
+  - security advisories of the web libraries (`npm audit` or `pnpm
+    audit`).
+
 - **The test safeguard on Linux and macOS** (fix before stage 6, other
   platforms). There, the safeguard's real-home lookup reads `$HOME`, which
   tests replace, so it cannot tell the real `~/.runvil` apart. And it works
