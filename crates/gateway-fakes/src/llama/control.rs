@@ -121,6 +121,10 @@ pub struct Reply {
     pub content: String,
     /// The reply's reasoning, sent as `reasoning_content` before the text.
     pub reasoning: Option<String>,
+    /// Tool calls sent after the text, each streamed as a first piece with
+    /// its `id`, `type` and `function.name`, then its arguments in two
+    /// pieces; the reply then finishes with `tool_calls`.
+    pub tool_calls: Vec<ToolCallReply>,
     /// A pause, in milliseconds, before each streamed event after the first.
     pub chunk_delay_ms: u64,
     /// Hold the reply until the test creates the file `release` in the state
@@ -145,6 +149,7 @@ impl Default for Reply {
         Self {
             content: "Hello from the fake llama-server.".to_owned(),
             reasoning: None,
+            tool_calls: Vec::new(),
             chunk_delay_ms: 0,
             hold: None,
             end_without_done: false,
@@ -153,6 +158,18 @@ impl Default for Reply {
             stream_error: None,
         }
     }
+}
+
+/// One tool call of a reply.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolCallReply {
+    /// Its id, such as `call_1`.
+    pub id: String,
+    /// The function's name.
+    pub name: String,
+    /// The arguments, as JSON text.
+    pub arguments: String,
 }
 
 /// Where a reply is held.

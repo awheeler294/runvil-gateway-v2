@@ -5,6 +5,13 @@ all-features = true
 
 [advisories]
 yanked = "deny"
+# unsafe-libyaml is unmaintained, with no known vulnerability. It is reached
+# only through the pinned Harness client, which only the tests use
+# (runvil-markdown -> serde_yaml_ng -> unsafe-libyaml). Owner approved
+# 2026-11-19.
+ignore = [
+    { id = "RUSTSEC-2024-0449", reason = "unmaintained, no known vulnerability; only through the pinned Harness client used by tests (owner approved 2026-11-19)" },
+]
 
 [licenses]
 # Exactly the 15 licenses CLAUDE.md and REQUIREMENTS R-10 allow, in order.

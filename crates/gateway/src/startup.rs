@@ -280,6 +280,8 @@ fn start_up(
         },
         models: models.clone(),
         progress: progress.clone(),
+        help: llama::help::Cache::default(),
+        slots_dir: places.runtime_dir.join("llama-slots"),
     });
     let start_up = download::StartUp {
         models_dir: places.models_dir.clone(),

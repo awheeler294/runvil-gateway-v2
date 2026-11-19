@@ -19,6 +19,11 @@ cargo test -p xtask
 
 `cargo xtask tidy` prints the architecture-check report.
 
+`cargo xtask harness-tests` runs the Harness client's own tests at the pinned
+commit in a temporary checkout (C-17.1, layer 1; see `crates/xtask/README.md`).
+It is not part of the list above (it compiles much of Runvil); run it on its
+own, never beside another suite.
+
 ## Spec IDs and `not-yet-built.txt`
 
 - The ID check reads the spec from `../gateway-spec` (a checkout beside this

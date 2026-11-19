@@ -1,0 +1,263 @@
+//! What the installed model server accepts, read from its `--help`
+//! (S-11.13), and the start-up options that depend on it (S-11.8's flash
+//! attention, S-11.11's defaults).
+//!
+//! The program is run with `--help` (10-second limit) once per program
+//! file, told apart by its path, change time and size, and again when the
+//! file changes ([`Cache`]). An option counts when it is named in the
+//! option column of a line beginning with `-`: the leading words that look
+//! like `-x` or `--long-name` (a letter first), separated by commas and
+//! spaces, up to the first other word. That word is the option's value
+//! placeholder only when exactly one space separates it from the last name
+//! (S-11.14's reading), so `-fa, --flash-attn [on|off|auto]  ...` takes a
+//! value and `--metrics, --no-metrics      ...` does not. A help that cannot
+//! be read (the program cannot be started, it gives no answer within the
+//! limit, or it prints nothing) leaves the options unknown, and the
+//! fallback of S-11.13 applies.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
+
+use super::place::run_with_limit;
+
+/// How long `--help` may take (S-11.13).
+pub(crate) const HELP_LIMIT: Duration = Duration::from_secs(10);
+
+/// How long the output of a finished `--help` is still waited for.
+const OUTPUT_GRACE: Duration = Duration::from_secs(2);
+
+/// What the model server program's help says it accepts.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Help {
+    /// Each option name the help lists, and whether it takes a value;
+    /// `None` when the help could not be read.
+    options: Option<BTreeMap<String, bool>>,
+}
+
+/// What the help says of one option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Listed {
+    /// The help could not be read.
+    Unknown,
+    /// The help does not list it.
+    No,
+    /// The help lists it; whether it takes a value.
+    Yes {
+        /// Whether a value placeholder follows its names.
+        takes_value: bool,
+    },
+}
+
+impl Help {
+    /// A help that could not be read.
+    pub(crate) fn unread() -> Self {
+        Self { options: None }
+    }
+
+    /// The options listed in the help text `text`.
+    pub(crate) fn parse(text: &str) -> Self {
+        let mut options = BTreeMap::new();
+        for line in text.lines() {
+            let (names, takes_value) = option_column(line.trim_end());
+            for name in names {
+                options.insert(name.to_owned(), takes_value);
+            }
+        }
+        Self {
+            options: Some(options),
+        }
+    }
+
+    /// What the help says of the option `name`.
+    pub(crate) fn option(&self, name: &str) -> Listed {
+        match &self.options {
+            None => Listed::Unknown,
+            Some(options) => match options.get(name) {
+                None => Listed::No,
+                Some(&takes_value) => Listed::Yes { takes_value },
+            },
+        }
+    }
+
+    /// Whether the help was read and lists `name`.
+    pub(crate) fn lists(&self, name: &str) -> bool {
+        matches!(self.option(name), Listed::Yes { .. })
+    }
+}
+
+/// The option names of `line` and whether a value placeholder follows
+/// them; no names unless the line begins with `-`.
+fn option_column(line: &str) -> (Vec<&str>, bool) {
+    let mut names = Vec::new();
+    if !line.starts_with('-') {
+        return (names, false);
+    }
+    let mut rest = line;
+    loop {
+        let word_end = rest.find([',', ' ']).unwrap_or(rest.len());
+        let word = &rest[..word_end];
+        if !is_option_name(word) {
+            return (names, false);
+        }
+        names.push(word);
+        let after = &rest[word_end..];
+        let gap_end = after
+            .find(|c: char| c != ',' && c != ' ')
+            .unwrap_or(after.len());
+        let gap = &after[..gap_end];
+        rest = &after[gap_end..];
+        if rest.is_empty() {
+            return (names, false);
+        }
+        let next_end = rest.find([',', ' ']).unwrap_or(rest.len());
+        if !is_option_name(&rest[..next_end]) {
+            return (names, gap == " ");
+        }
+    }
+}
+
+/// Whether `word` looks like `-x` or `--long-name`: one or two dashes, a
+/// letter, then letters, digits, `-` or `_`.
+fn is_option_name(word: &str) -> bool {
+    let body = word
+        .strip_prefix("--")
+        .or_else(|| word.strip_prefix('-'))
+        .unwrap_or("");
+    let mut chars = body.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Runs `program --help`, allowed `limit`, and reads its answer (standard
+/// output and standard error). A program that cannot be started, gives no
+/// answer in time, or prints nothing gives [`Help::unread`], with a warning
+/// in the log.
+pub(crate) fn read(program: &Path, limit: Duration) -> Help {
+    let mut command = Command::new(program);
+    command.arg("--help");
+    read_from(command, program, limit)
+}
+
+/// [`read`] with the `--help` command `command` of `program`.
+fn read_from(command: Command, program: &Path, limit: Duration) -> Help {
+    let unread = |why: &str| {
+        tracing::warn!(
+            "could not read the options of {} from its --help ({why})",
+            program.display()
+        );
+        Help::unread()
+    };
+    match run_with_limit(command, limit, OUTPUT_GRACE) {
+        Ok((_, output)) if output.trim().is_empty() => unread("it printed nothing"),
+        Ok((_, output)) => Help::parse(&output),
+        Err((reason, _)) => unread(&reason),
+    }
+}
+
+/// What tells one program file from another: its path, change time and
+/// size.
+type FileKey = (PathBuf, Option<SystemTime>, u64);
+
+/// The help of the program file last read; one per Gateway.
+#[derive(Debug, Default)]
+pub(crate) struct Cache {
+    last: Mutex<Option<(FileKey, Arc<Help>)>>,
+}
+
+impl Cache {
+    /// The help of `program`, read with `reader` unless the same file (path,
+    /// change time and size) was read before. A file whose details cannot
+    /// be read is read every time.
+    pub(crate) fn get(&self, program: &Path, reader: impl FnOnce(&Path) -> Help) -> Arc<Help> {
+        let key = std::fs::metadata(program)
+            .ok()
+            .map(|meta| (program.to_path_buf(), meta.modified().ok(), meta.len()));
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        if let (Some(key), Some((known, help))) = (&key, last.as_ref())
+            && key == known
+        {
+            return Arc::clone(help);
+        }
+        let help = Arc::new(reader(program));
+        if let Some(key) = key {
+            *last = Some((key, Arc::clone(&help)));
+        }
+        help
+    }
+}
+
+/// S-11.8's flash attention: `--flash-attn on`, or a bare `--flash-attn`
+/// when the help shows it takes no value, when the build has the option or
+/// its help could not be read (S-11.13); nothing when the help was read and
+/// does not list it.
+pub(crate) fn flash_attention(help: &Help) -> Vec<OsString> {
+    match help.option("--flash-attn") {
+        Listed::No => Vec::new(),
+        Listed::Yes { takes_value: false } => vec!["--flash-attn".into()],
+        Listed::Unknown | Listed::Yes { takes_value: true } => {
+            vec!["--flash-attn".into(), "on".into()]
+        }
+    }
+}
+
+/// S-11.11's defaults: `--metrics` always; `--no-context-shift` when the
+/// help was read and lists it; `--slot-save-path <slots>` when `slots` is
+/// given (see [`slots_folder`]).
+pub(crate) fn start_up_defaults(help: &Help, slots: Option<&Path>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec!["--metrics".into()];
+    if help.lists("--no-context-shift") {
+        args.push("--no-context-shift".into());
+    }
+    if let Some(slots) = slots {
+        args.push("--slot-save-path".into());
+        args.push(slots.as_os_str().to_owned());
+    }
+    args
+}
+
+/// The saved-conversations folder to pass with `--slot-save-path`
+/// (S-11.11): `folder` as an absolute path, when the help was read and
+/// lists the option, and, on Windows, the path is plain ASCII. The folder
+/// is created first (readable by its owner only on Linux and macOS); when
+/// that fails, the option is left out with a warning.
+pub(crate) fn slots_folder(help: &Help, folder: &Path) -> Option<PathBuf> {
+    if !help.lists("--slot-save-path") {
+        return None;
+    }
+    let folder = std::path::absolute(folder).unwrap_or_else(|_| folder.to_path_buf());
+    if cfg!(windows) && !folder.to_str().is_some_and(str::is_ascii) {
+        tracing::info!(
+            "saved conversations are off: the folder {} is not plain ASCII",
+            folder.display()
+        );
+        return None;
+    }
+    if let Err(error) = create_private(&folder) {
+        tracing::warn!(
+            "saved conversations are off: cannot create {}: {error}",
+            folder.display()
+        );
+        return None;
+    }
+    Some(folder)
+}
+
+/// Creates `folder` and its parents; on Linux and macOS readable by its
+/// owner only.
+fn create_private(folder: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "help-tests.rs"]
+mod tests;

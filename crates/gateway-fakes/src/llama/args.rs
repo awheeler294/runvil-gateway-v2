@@ -21,8 +21,6 @@ const WITH_VALUE: &[&str] = &[
     "-ngl",
     "--gpu-layers",
     "--n-gpu-layers",
-    "-fa",
-    "--flash-attn",
     "-t",
     "--threads",
     "-b",
@@ -37,6 +35,14 @@ const WITH_VALUE: &[&str] = &[
     "--cache-ram",
     "--ctx-checkpoints",
 ];
+
+/// Options whose value may be left out, as in older builds whose help shows
+/// a bare `--flash-attn` (S-11.8): the next word is their value only when it
+/// is one of [`OPTIONAL_VALUES`].
+const OPTIONAL_VALUE: &[&str] = &["-fa", "--flash-attn"];
+
+/// The values [`OPTIONAL_VALUE`]'s options take.
+const OPTIONAL_VALUES: &[&str] = &["on", "off", "auto"];
 
 /// Options that take no value.
 const WITHOUT_VALUE: &[&str] = &[
@@ -130,7 +136,7 @@ impl Args {
     #[must_use]
     pub fn parse(argv: Vec<String>) -> Self {
         let mut parsed = Self::default();
-        let mut words = argv.iter();
+        let mut words = argv.iter().peekable();
         while let Some(word) = words.next() {
             let word = word.as_str();
             match word {
@@ -145,6 +151,9 @@ impl Args {
                     }
                 }
                 _ if WITHOUT_VALUE.contains(&word) => {}
+                _ if OPTIONAL_VALUE.contains(&word) => {
+                    words.next_if(|next| OPTIONAL_VALUES.contains(&next.as_str()));
+                }
                 _ if WITH_VALUE.contains(&word) => {
                     let value = words.next().cloned();
                     parsed.set(word, value);
@@ -182,7 +191,7 @@ impl Args {
 
 #[cfg(test)]
 mod tests {
-    use super::{Args, HELP, Mode, WITH_VALUE, WITHOUT_VALUE};
+    use super::{Args, HELP, Mode, OPTIONAL_VALUE, WITH_VALUE, WITHOUT_VALUE};
 
     fn parse(line: &str) -> Args {
         Args::parse(line.split_whitespace().map(str::to_owned).collect())
@@ -212,6 +221,13 @@ mod tests {
     }
 
     #[test]
+    fn flash_attention_may_come_with_or_without_its_value() {
+        let args = parse("--flash-attn --metrics -fa on --port 3 --flash-attn");
+        assert_eq!(args.port, Some(3));
+        assert!(args.unknown_flags.is_empty(), "{:?}", args.unknown_flags);
+    }
+
+    #[test]
     fn help_and_version_are_modes() {
         assert_eq!(parse("--help").mode, Mode::Help);
         assert_eq!(parse("-m x --version").mode, Mode::Version);
@@ -220,7 +236,7 @@ mod tests {
 
     #[test]
     fn the_help_lists_every_option_read() {
-        for option in WITH_VALUE.iter().chain(WITHOUT_VALUE) {
+        for option in WITH_VALUE.iter().chain(WITHOUT_VALUE).chain(OPTIONAL_VALUE) {
             let listed = HELP.lines().any(|line| {
                 line.starts_with('-')
                     && line

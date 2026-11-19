@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 pub use args::{Args, HELP, Mode};
 pub use control::{
     BackendError, Control, Hold, PLAIN_TEMPLATE, Reply, RunRecord, Start, StreamError,
-    THINKING_TEMPLATE,
+    THINKING_TEMPLATE, ToolCallReply,
 };
 
 use crate::FakeError;

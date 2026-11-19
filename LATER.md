@@ -64,11 +64,14 @@ the code).
   misbehaves.
 
 - **Model servers** (left from milestone 2.3):
-  - the start-up options that depend on reading the build's `--help`
-    (S-11.13): `--flash-attn on` (S-11.8), `--no-context-shift` and
-    `--slot-save-path` (S-11.11); also `--metrics` (S-11.11), which only
-    the statistics routes use. The MVP passes `--fit on` without reading the
-    help, which the pinned build b12503 has;
+  - the start-up options read from the build's `--help` (S-11.8, S-11.11,
+    S-11.13) are built (milestone 3.2), but not their `extra_args`
+    exceptions, `flash_attention`, the memory formats or `GET
+    /admin/llama/options` (S-11.14). The MVP still passes `--fit on`
+    without reading the help, which the pinned build b12503 has. Saved
+    conversations (S-10.18) are not built, so the `llama-slots` folder
+    stays empty, and leftover `resume-*.bin` files are not deleted at
+    start-up;
   - the model's `extra_args` and `env` keys (S-1.7, S-11.3, S-11.23) and the
     other load settings of S-11.1;
   - the resident memory counting as load progress and published as the
@@ -117,6 +120,27 @@ the code).
   - a model server answering with a redirect or another 3xx status passes
     it on as a `server_error` with `upstream_error` (S-4.18 names only 4xx
     and 5xx).
+
+- **The model-server options and the Harness tests** (left from milestone
+  3.2):
+  - when the `llama-slots` folder cannot be created, `--slot-save-path` is
+    left out with a warning and the load goes on (S-11.11 says only that
+    the folder is created before the start);
+  - a help that runs and prints something counts as read whatever its exit
+    code; one that prints nothing, cannot be started or passes 10 seconds
+    counts as unread (S-11.14's `probe_ok` names those three cases);
+  - `cargo xtask harness-tests` builds the Harness client's tests with this
+    workspace's toolchain (1.100.0), not the checkout's own pin (1.99), so
+    that running it installs no toolchain (the owner's choice, 2026-11-19);
+  - a help read that failed (say a slow first `--help` while the antivirus
+    scans a new program) is not tried again until the program file changes
+    or the Gateway restarts, since S-11.13 reads it "once per program
+    file"; the owner may want a retry later;
+  - the Harness client suite sends no `tools` through the real client:
+    its tool list (`ToolSchema`) has no public constructor in the client's
+    API (only in the internal `runvil-model-client` crate, or through a
+    whole Engine run); the Gateway's handling of `tools` is checked with
+    raw requests (C-4.1).
 
 ## Partly built IDs
 

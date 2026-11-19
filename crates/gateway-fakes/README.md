@@ -17,12 +17,15 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
   (crash at start, load slowly, stay loading until the file `release-load`
   appears, never become ready, exit a while after becoming ready, fail
   `/props`, leave the context out of `/props`) and how chats are answered
-  (canned text and reasoning, held until the file `release` appears, crash
+  (canned text, reasoning and tool calls, held until the file `release`
+  appears, crash
   or error part-way,
-  end without `[DONE]`, slow chunks). It records each start (`runs.jsonl`:
+  end without `[DONE]`, slow chunks) and what `--help` prints. It records each start (`runs.jsonl`:
   arguments, unknown options, port, `LLAMA_API_KEY`) and each request
   (`requests.jsonl`). Routes: `/health`, `/props`, `/v1/models`,
-  `/v1/chat/completions` (plain and streamed); `--help` and `--version`.
+  `/v1/chat/completions` (plain and streamed); `--help` (llama-server's
+  option list, or the control file's text; each `--help` run is recorded
+  too) and `--version`. `--flash-attn` may come with or without a value.
 - **`fake-hf`** stands in for Hugging Face at `[hf] base_url`: the file list
   (`/api/models/<org>/<repo>/tree/main`, with sizes and SHA-256, paged on
   request) and file downloads (`/<org>/<repo>/resolve/main/<path>`, with

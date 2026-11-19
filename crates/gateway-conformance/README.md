@@ -27,5 +27,14 @@ Workshop does, and sends JSON `POST`s such as chats (`http`); an event-stream
 reader (for `GET` or a JSON `POST`, `EventStream`) that splits blocks as
 Workshop's decoder does (`events`); and helpers that read `gateway.json`,
 wait for it to go live and take a file lock as Workshop does (`discovery`).
+The Harness client suite (C-17.1, layer 2; `tests/models/harness_client.rs`
+and `harness_errors.rs`) drives Runvil's real chat client,
+`harness-gateway-client` pinned to Workshop's commit `1664eaf`, against the
+built Gateway with the fake llama-server behind it: streamed rounds with
+thinking and tool calls, errors before and during a stream and how the
+client classifies them, a long wait covered by keep-alives, a model still
+loading, and the model list through `fetch_model_catalog` and
+`GatewayBroker`. The client's own tests (layer 1) run with `cargo xtask
+harness-tests`.
 The fake outside services are in `gateway-fakes`; the Gateway's own unit
 tests are in `gateway`.

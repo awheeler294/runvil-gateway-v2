@@ -17,3 +17,18 @@ be tested and the line must say what is missing. A partly built line comes
 off only when the ID is fully built (the owner's rule). `cargo xtask init-not-yet-built` wrote the
 first list and refuses to replace it. It checks the code; it does not build or
 run the Gateway.
+
+`cargo xtask harness-tests` runs the Harness client's own tests unchanged
+(COMPATIBILITY C-17.1, layer 1): after checking that at least 5 GiB are free
+in the temporary folder, it makes a folder there, fetches `runvil-harness` at
+exactly the pinned commit (`1664eaf`, a shallow fetch of that one commit),
+runs `cargo test -p harness-gateway-client --locked` in it with its own
+`CARGO_TARGET_DIR` and `CARGO_HOME` inside the folder (every crate it
+downloads lands there, not in your own Cargo folder), then deletes the folder
+and checks it is gone. It first deletes `rgw-harness-tests-<pid>` folders
+that an interrupted run left in the temporary folder, when that process is
+no longer running. It builds with this workspace's pinned toolchain
+(`RUSTUP_TOOLCHAIN`), not the checkout's own pin (1.99), so no other
+toolchain is installed. It needs the network and compiles much of Runvil,
+so it is not one of the checks before a push; never run it at the same time
+as the fast or real-model suite.

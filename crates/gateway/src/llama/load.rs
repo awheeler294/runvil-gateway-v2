@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use super::help;
 use super::models::{Listing, Models, Upstream};
 use super::port::Ports;
 use super::server::{self, Launch, Limits, STOPPING, Server};
@@ -42,6 +43,12 @@ pub(crate) struct Loader {
     pub(crate) models: Models,
     /// The progress summary (S-10.23).
     pub(crate) progress: Progress,
+    /// The help of the model server program last read (S-11.13).
+    pub(crate) help: help::Cache,
+    /// The folder saved conversations go to (S-11.11): in the MVP
+    /// `<home>/.runvil/gateway-v2/runtime/llama-slots` (PLAN.md, the
+    /// owner's sprint-1 and sprint-2 answers).
+    pub(crate) slots_dir: PathBuf,
 }
 
 impl Loader {
@@ -57,6 +64,12 @@ impl Loader {
             busy: true,
             text: format!("Starting {name}"),
         });
+        let help = self
+            .help
+            .get(program, |program| help::read(program, help::HELP_LIMIT));
+        let slots = help::slots_folder(&help, &self.slots_dir);
+        let mut build_options = help::flash_attention(&help);
+        build_options.extend(help::start_up_defaults(&help, slots.as_deref()));
         let launch = Launch {
             program,
             name,
@@ -65,6 +78,7 @@ impl Loader {
             logs_dir: &self.logs_dir,
             ports: &self.ports,
             limits: self.limits,
+            build_options: &build_options,
         };
         let started = tokio::runtime::Builder::new_current_thread()
             .enable_all()

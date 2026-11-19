@@ -11,7 +11,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 
 use super::CRASH_CODE;
-use super::control::{Hold, StreamError};
+use super::control::{Hold, StreamError, ToolCallReply};
 use super::server::Shared;
 use crate::http::{Received, answer, json};
 
@@ -75,6 +75,17 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
         if let Some(reasoning) = reasoning {
             message["reasoning_content"] = json!(reasoning);
         }
+        if !reply.tool_calls.is_empty() {
+            let calls: Vec<Value> = reply
+                .tool_calls
+                .iter()
+                .map(|call| {
+                    json!({"id": call.id, "type": "function",
+                        "function": {"name": call.name, "arguments": call.arguments}})
+                })
+                .collect();
+            message["tool_calls"] = json!(calls);
+        }
         return json(
             200,
             &json!({
@@ -83,7 +94,7 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
                 "created": now(),
                 "model": model,
                 "system_fingerprint": "b1-fake",
-                "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
+                "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(&reply.tool_calls)}],
                 "usage": usage,
             }),
         );
@@ -96,6 +107,7 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
         &model,
         reasoning,
         &reply.content,
+        &reply.tool_calls,
         include_usage.then_some(&usage),
     );
     if reply.end_without_done {
@@ -126,6 +138,7 @@ fn stream_events(
     model: &str,
     reasoning: Option<&str>,
     content: &str,
+    tool_calls: &[ToolCallReply],
     usage: Option<&Value>,
 ) -> Vec<String> {
     let id = reply_id();
@@ -151,7 +164,25 @@ fn stream_events(
     for word in content.split_inclusive(' ') {
         events.push(chunk(json!({"content": word}), Value::Null));
     }
-    events.push(chunk(json!({}), json!("stop")));
+    for (index, call) in tool_calls.iter().enumerate() {
+        events.push(chunk(
+            json!({"tool_calls": [{"index": index, "id": call.id, "type": "function",
+                "function": {"name": call.name, "arguments": ""}}]}),
+            Value::Null,
+        ));
+        let half = call.arguments.len() / 2;
+        let half = (half..=call.arguments.len())
+            .find(|at| call.arguments.is_char_boundary(*at))
+            .unwrap_or(call.arguments.len());
+        let (first, second) = call.arguments.split_at(half);
+        for piece in [first, second] {
+            events.push(chunk(
+                json!({"tool_calls": [{"index": index, "function": {"arguments": piece}}]}),
+                Value::Null,
+            ));
+        }
+    }
+    events.push(chunk(json!({}), json!(finish_reason(tool_calls))));
     if let Some(usage) = usage {
         events.push(
             json!({
@@ -163,6 +194,15 @@ fn stream_events(
     }
     events.push("[DONE]".to_owned());
     events
+}
+
+/// `tool_calls` when the reply has tool calls, else `stop`.
+fn finish_reason(tool_calls: &[ToolCallReply]) -> &'static str {
+    if tool_calls.is_empty() {
+        "stop"
+    } else {
+        "tool_calls"
+    }
 }
 
 /// The streamed body: each event in turn, with the plan's holds, crash,

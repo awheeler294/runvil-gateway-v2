@@ -60,6 +60,10 @@ pub(crate) struct Places {
     /// `<own>/logs`, the model servers' log files (S-1.12; PLAN.md, the
     /// owner's sprint-1 answer on the runtime folder).
     pub(crate) model_logs_dir: PathBuf,
+    /// `<own>/runtime`, the MVP's runtime folder (PLAN.md, the owner's
+    /// sprint-1 answer); saved conversations go to its `llama-slots`
+    /// (S-11.11).
+    pub(crate) runtime_dir: PathBuf,
     /// The Hugging Face cache (S-2.17): `HF_HUB_CACHE`, else
     /// `<HF_HOME>/hub`, else `<home>/.cache/huggingface/hub`.
     pub(crate) hf_cache: PathBuf,
@@ -105,6 +109,7 @@ impl Places {
             llama_dir: own_dir.join("llama.cpp"),
             models_dir: own_dir.join("models"),
             model_logs_dir: own_dir.join("logs"),
+            runtime_dir: own_dir.join("runtime"),
             home,
             state_dir,
             run_dir,
@@ -164,6 +169,7 @@ impl Places {
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
             place("model server logs folder", &self.model_logs_dir),
+            place("runtime folder", &self.runtime_dir),
             place("Hugging Face cache", &self.hf_cache),
         ]
     }

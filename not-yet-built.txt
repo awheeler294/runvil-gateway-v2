@@ -18,7 +18,7 @@ S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` 
 S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
 S-1.5
 S-1.6
-S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the record of running model servers (S-1.14); the projector (`--mmproj`); the load options of S-11 beyond `-c` and `--fit on`
+S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the record of running model servers (S-1.14); the projector (`--mmproj`); the load options of S-11 beyond `-c`, `--fit on`, flash attention (S-11.8) and the start-up defaults (S-11.11)
 S-1.11  partly built: the resident memory passing its highest value counts as progress, and that value published as the loaded bytes (S-10.22); only new output lines count as progress; the half-started model server's record entry removed (no record yet, S-1.14)
 S-1.12  partly built: the files are in `<home>/.runvil/gateway-v2/logs` (PLAN.md, the owner's decision 1 and sprint-1 answer), not `<home>/.runvil/logs`, until the move to the contract's locations
 S-1.13
@@ -277,12 +277,12 @@ S-11.4  partly built: section 12's fitting picking the context when none is set 
 S-11.5
 S-11.6
 S-11.7
-S-11.8
+S-11.8  partly built: leaving it out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`); `flash_attention = false` (S-11.25) and section 12's out-of-memory retries turning it off; the memory formats `cache_type_k` and `cache_type_v` and their `f16` rule (no such settings in the MVP)
 S-11.9
 S-11.10
-S-11.11
+S-11.11  partly built: the `extra_args` exceptions (`--metrics` or `--no-metrics`, `--context-shift` or `--no-context-shift`; the MVP has no `extra_args`); the folder is `<home>/.runvil/gateway-v2/runtime/llama-slots` in the MVP (PLAN.md, the owner's sprint-1 and sprint-2 answers), not `<home>/.runvil/runtime/llama-slots`; refusing `--slot-save-path` in a checked `extra_args` list (S-11.15)
 S-11.12
-S-11.13
+S-11.13  partly built: the fallback for the options of S-11.9, S-11.10 and S-11.12 (no such settings in the MVP); feeding `GET /admin/llama/options` (S-11.14)
 S-11.14
 S-11.15
 S-11.16
@@ -804,7 +804,7 @@ C-15.7
 C-16.1
 C-16.2
 C-16.3
-C-17.1
+C-17.1  partly built: `GatewaySearch` against the web search relay (C-6, a later stage); a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
 E-1.1
 E-1.2
 E-1.3

@@ -1,7 +1,7 @@
 # gateway
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
-MVP Gateway does; so far (sprint 3, milestone 3.1) it starts up in the
+MVP Gateway does; so far (sprint 3, milestone 3.2) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
 `settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
@@ -33,8 +33,14 @@ in `loading_models` and the progress summary says `Downloading <name> <p>%`.
 It logs `model "<name>": its file is ready at <path>` and starts llama-server
 for it (a GGUF file named as the `source` is started without a download):
 on a free loopback port, with a fresh key in `LLAMA_API_KEY`, `-c <context>`
-and `--fit on`, no console window, its output in
-`.runvil/gateway-v2/logs/llama-<name>-<port>.log`, and tied to the
+and `--fit on`, then the options its build's help lists (read with
+`--help` once per program file, 10-second limit; S-11.13): `--flash-attn
+on` (a bare `--flash-attn` when the help shows it takes no value),
+`--metrics` always, `--no-context-shift`, and `--slot-save-path` with
+`.runvil/gateway-v2/runtime/llama-slots` (created first; left out on
+Windows when that path is not plain ASCII); when the help cannot be read,
+only `--flash-attn on` and `--metrics`. It has no console window; its output goes to
+`.runvil/gateway-v2/logs/llama-<name>-<port>.log`, and it is tied to the
 Gateway's lifetime by a Windows job object. While it starts the model is in
 `loading_models` and the summary says `Starting <name>`; once its health
 check answers, `/v1/models` lists it with the `context` and `thinking` its

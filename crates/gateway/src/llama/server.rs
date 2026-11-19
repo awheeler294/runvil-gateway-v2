@@ -4,8 +4,10 @@
 //!
 //! The command line is the fixed start of S-1.7, then the MVP's load
 //! options: `-c <context>` when the model's entry sets `context` (S-11.4),
-//! and `--fit on`, llama.cpp's own fitting, because the MVP makes no
-//! fitting plan (S-11.6, S-12). The model server gets a new random key in
+//! `--fit on`, llama.cpp's own fitting, because the MVP makes no fitting
+//! plan (S-11.6, S-12), then the options that depend on the build's help
+//! ([`super::help`]): flash attention (S-11.8) and the start-up defaults
+//! (S-11.11). The model server gets a new random key in
 //! `LLAMA_API_KEY` only, its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime
@@ -63,6 +65,8 @@ pub(crate) struct Launch<'a> {
     pub(crate) ports: &'a Ports,
     /// The time limits (S-1.11).
     pub(crate) limits: Limits,
+    /// The options that depend on the build (S-11.8, S-11.11), last.
+    pub(crate) build_options: &'a [OsString],
 }
 
 /// A model server that answered its health check, and what it reported.
@@ -155,8 +159,15 @@ impl Drop for Server {
     }
 }
 
-/// The model server's command line (S-1.7, S-11.4, S-11.6).
-pub(crate) fn arguments(name: &str, file: &Path, port: u16, context: Option<u32>) -> Vec<OsString> {
+/// The model server's command line (S-1.7, S-11.4, S-11.6), ending with
+/// `build_options` (S-11.8, S-11.11).
+pub(crate) fn arguments(
+    name: &str,
+    file: &Path,
+    port: u16,
+    context: Option<u32>,
+    build_options: &[OsString],
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["-m".into(), file.as_os_str().to_owned()];
     for arg in ["--host", "127.0.0.1", "--port"] {
         args.push(arg.into());
@@ -172,6 +183,7 @@ pub(crate) fn arguments(name: &str, file: &Path, port: u16, context: Option<u32>
     }
     args.push("--fit".into());
     args.push("on".into());
+    args.extend_from_slice(build_options);
     args
 }
 
@@ -191,7 +203,13 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         .pick()
         .map_err(|reason| format!("model \"{name}\": {reason}"))?;
     let key = crate::settings::new_key().map_err(|error| format!("model \"{name}\": {error}"))?;
-    let args = arguments(name, launch.file, port, launch.context);
+    let args = arguments(
+        name,
+        launch.file,
+        port,
+        launch.context,
+        launch.build_options,
+    );
     let mut command_line = launch.program.display().to_string();
     for arg in &args {
         command_line.push(' ');

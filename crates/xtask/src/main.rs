@@ -3,11 +3,15 @@
 //! The checks run as ordinary tests (`cargo test -p xtask`), and
 //! `cargo xtask tidy` prints the same report. `cargo xtask init-not-yet-built`
 //! writes the first `not-yet-built.txt` and refuses to replace one.
+//! `cargo xtask harness-tests` runs the Harness client's own tests at the
+//! pinned commit in a temporary checkout ([`harness`]); it is not one of the
+//! checks before a push.
 
 mod checks;
 mod coverage;
 #[cfg(test)]
 mod fixture;
+mod harness;
 mod ids;
 mod lexer;
 mod outside_only;
@@ -109,7 +113,8 @@ fn report(outcomes: &[Outcome]) -> String {
     lines.concat()
 }
 
-/// Program entry point: `tidy` (the default) or `init-not-yet-built`.
+/// Program entry point: `tidy` (the default), `init-not-yet-built` or
+/// `harness-tests`.
 fn main() -> ExitCode {
     let root = root();
     match std::env::args().nth(1).as_deref() {
@@ -132,8 +137,20 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("harness-tests") => match harness::run(&root) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(problem) => {
+                eprintln!("{problem}");
+                ExitCode::FAILURE
+            }
+        },
         Some(other) => {
-            eprintln!("unknown command {other:?}; use `tidy` or `init-not-yet-built`");
+            eprintln!(
+                "unknown command {other:?}; use `tidy`, `init-not-yet-built` or `harness-tests`"
+            );
             ExitCode::FAILURE
         }
     }

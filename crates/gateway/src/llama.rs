@@ -23,6 +23,7 @@
 pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
+pub(crate) mod help;
 pub(crate) mod install;
 pub(crate) mod job;
 pub(crate) mod load;

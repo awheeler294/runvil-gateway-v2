@@ -24,6 +24,17 @@ thiserror.workspace = true
 [dev-dependencies]
 # The fake outside services (never the Gateway itself).
 gateway-fakes = { path = "../gateway-fakes" }
+# BSL-1.0. Runvil's real chat client (the Harness client), pinned to
+# Workshop's commit (PLAN.md list; R-31, R-32): the Harness client suite
+# (C-17.1 layer 2) drives it against the built Gateway.
+harness-gateway-client = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf363569d629d8ec65f3e0381bded3449bd" }
+# BSL-1.0. The Harness client's own vocabulary (messages, round options,
+# error codes, the broker trait), from the same pinned commit: the client's
+# functions take and return these types. Already in the tree through the
+# client (an indirect library made direct).
+runvil = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf363569d629d8ec65f3e0381bded3449bd" }
+# MIT. Runs the Harness client's async calls (PLAN.md list).
+tokio.workspace = true
 
 [lints]
 workspace = true

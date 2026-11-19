@@ -41,6 +41,16 @@ mod tests {
         home.root().join("gguf").join(format!("{safe}.gguf"))
     }
 
+    /// The MVP's saved-conversations folder, `<home>/.runvil/gateway-v2/
+    /// runtime/llama-slots` (S-11.11; PLAN.md, the owner's sprint-2 answer).
+    pub(super) fn slots_dir(home: &TestHome) -> PathBuf {
+        home.home()
+            .join(".runvil")
+            .join("gateway-v2")
+            .join("runtime")
+            .join("llama-slots")
+    }
+
     /// `path` as written in the settings file.
     pub(super) fn toml_path(path: &std::path::Path) -> String {
         path.display().to_string().replace('\\', "/")
@@ -193,7 +203,7 @@ mod tests {
     pub(super) const NAME: &str = "qwen3:test";
 
     #[test]
-    fn s1_2_s1_7_s1_8_s1_10_s1_12_s6_21_s9_1_s9_2_s10_23_c5_1_c5_2_a_profile_model_starts_and_is_listed_once_ready()
+    fn s1_2_s1_7_s1_8_s1_10_s1_12_s6_21_s9_1_s9_2_s10_23_s11_8_s11_11_c5_1_c5_2_a_profile_model_starts_and_is_listed_once_ready()
      {
         let control = Control::every_start(llama::Start {
             load_until_released: true,
@@ -226,6 +236,8 @@ mod tests {
         let port = run.args.port.unwrap();
         let file = toml_path(&model_file(home, NAME));
         let port_text = port.to_string();
+        // Then the build options its help shows (S-11.8, S-11.11, S-11.13).
+        let slots = toml_path(&slots_dir(home));
         let expected = [
             "-m",
             &file,
@@ -241,6 +253,12 @@ mod tests {
             "16384",
             "--fit",
             "on",
+            "--flash-attn",
+            "on",
+            "--metrics",
+            "--no-context-shift",
+            "--slot-save-path",
+            &slots,
         ];
         let argv: Vec<String> = run
             .args
@@ -406,3 +424,15 @@ mod chat_errors;
 #[cfg(test)]
 #[path = "models/early.rs"]
 mod early;
+
+#[cfg(test)]
+#[path = "models/options.rs"]
+mod options;
+
+#[cfg(test)]
+#[path = "models/harness_client.rs"]
+mod harness_client;
+
+#[cfg(test)]
+#[path = "models/harness_errors.rs"]
+mod harness_errors;

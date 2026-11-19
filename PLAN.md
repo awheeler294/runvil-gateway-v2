@@ -54,6 +54,10 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 - Hugging Face file names with `:` stay refused; the `gateway.toml` wording stays; the model is still not downloaded when llama.cpp cannot be installed; the low-level Windows code (job object) is approved; the stage numbering in this file is fine.
 - The owner skipped sprint 2's Workshop test and tries sprints 2 and 3 together at the end of sprint 3.
 
+**The owner's answers for sprint 3 (2026-11-19):**
+- **The Harness client's "unmaintained" notice.** The pinned Harness client brings in `unsafe-libyaml` (through runvil-markdown and serde_yaml_ng), which `cargo deny` flags as no longer maintained (RUSTSEC-2024-0449; no known security hole). The owner allowed it: `deny.toml` ignores that one notice, with the reason (tests only, from the pinned client). Licenses and every other notice are still checked.
+- **Rust version for the Harness client's own tests.** Its checkout asks for Rust 1.99; `cargo xtask harness-tests` builds it with this repo's pinned toolchain instead (the owner's choice), with its tests unchanged.
+
 **The conductor's choices for sprint 1** (internal details the spec leaves open):
 - A launch that loses the instance lock waits until the winner's `gateway.json` is live (its `pid` is not ours and `/health` answers 200), checking every 25 ms for up to 30 s, then exits 0; on time-out it logs why and exits non-zero. While waiting it also retries the lock: if the holder was a Gateway that is still dying (C-3.8), Windows may release its lock a little late, and the waiting launch then takes the lock and serves. Workshop's launcher fails if the launched process exits before a live `gateway.json` exists. It never takes `gateway.json.lock`.
 - The profile is always `default`, with no state file (C-12.2 and C-7.3 are stage 2).
@@ -250,7 +254,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | futures-util | MIT/Apache-2.0 | Stream plumbing |
 | bytes, tokio-util | MIT | Stream plumbing |
 | tempfile | MIT/Apache-2.0 | Tests |
-| harness-gateway-client @ `1664eaf` | BSL-1.0 | Harness suite (git pin) |
+| harness-gateway-client @ `1664eaf` | BSL-1.0 | Harness suite (git pin). Milestone 3.2: its vocabulary crate `runvil` (BSL-1.0, same pin, already in the tree through it) is named directly too, since the client's functions take its types; the client brings in libraries such as html5ever, brotli and async-compression, all within the allowed licenses; its `unsafe-libyaml` notice is ignored as the owner decided (sprint 3) |
 | dirs | MIT/Apache-2.0 | The test safeguard tells the real home folder from a test's `USERPROFILE` (owner approved 2026-11-17; brings in option-ext, MPL-2.0) |
 
 - **Second git source (owner approved 2026-11-17):** the Harness client at `1664eaf` pulls in `runvil-plugin-sys` from `cppalliance/runvil-plugin-api`, so `deny.toml` allows that repository as well as `runvil-harness`.
@@ -316,6 +320,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - The 503 `model_provisioning` and `model_loading` answers (moved from 2.3).
   - **Done (2026-11-19):** chats are relayed plain or streamed; a streamed chat that waits gets its stream at once with keep-alives (S-8.2, for this route); the model server's errors keep their status and text; thinking can be switched. A start-up model waiting its turn answers `model_loading` (C-11.3 over S-10.3's wording, compatibility first).
 - **3.2:** the Harness client suite (C-4, C-5), and the Harness client's own tests run unchanged at the pinned commit. Also the model-server options read from the build's help (S-11.8, S-11.11, S-11.13), the owner's sprint 2 answer.
+  - **Done (2026-11-19):** the real Harness client (pinned `1664eaf`) drives the built Gateway in 8 tests (streamed chats, thinking on and off, tool calls, errors and how the client sorts them, a model still loading, a long wait, the model list). Its own 166 tests pass unchanged through `cargo xtask harness-tests` (run by hand, not before every push; about 280 MiB of downloads into a temporary folder). The model server now gets `--flash-attn on`, `--metrics`, `--no-context-shift` and `--slot-save-path` when its help lists them.
 - **3.3:** the real-model suite with Qwen3-1.7B on Vulkan; a full MVP review; one plain-language summary for the owner.
 - **Workshop test** (together with sprint 2's, as the owner chose):
   - A chat, and a task that uses tools.

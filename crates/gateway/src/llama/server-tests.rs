@@ -13,7 +13,13 @@ fn texts(args: &[OsString]) -> Vec<String> {
 fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
     let file = Path::new("C:/models/m.gguf");
     assert_eq!(
-        texts(&arguments("m:Q4", file, 8123, Some(16_384))),
+        texts(&arguments(
+            "m:Q4",
+            file,
+            8123,
+            Some(16_384),
+            &["--metrics".into()]
+        )),
         [
             "-m",
             "C:/models/m.gguf",
@@ -29,10 +35,11 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
             "16384",
             "--fit",
             "on",
+            "--metrics",
         ]
     );
     // No context set: no `-c`, the model server uses its own (S-11.4).
-    let args = texts(&arguments("m", file, 9000, None));
+    let args = texts(&arguments("m", file, 9000, None, &[]));
     assert!(!args.contains(&"-c".to_owned()), "{args:?}");
     assert_eq!(args[args.len() - 2..], ["--fit", "on"]);
 }
