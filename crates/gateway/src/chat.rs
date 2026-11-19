@@ -20,6 +20,7 @@
 //! used).
 
 mod body;
+mod routes;
 mod stream;
 mod thinking;
 mod upstream;
@@ -71,7 +72,7 @@ impl Relay {
 }
 
 /// Answers `POST /v1/chat/completions`.
-pub(crate) async fn completions(gate: &Gate, request: Request) -> Response {
+async fn completions(gate: &Gate, request: Request) -> Response {
     match answer(gate, request).await {
         Ok(response) => response,
         Err(error) => error.into_response(),

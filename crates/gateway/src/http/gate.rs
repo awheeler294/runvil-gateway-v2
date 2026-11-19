@@ -1,0 +1,29 @@
+//! The Gateway's shared state, which every route answers from. It holds
+//! each area's service; that is state, not a list of routes (PLAN-MVP2.md,
+//! milestone 4.1), so it is the one file of `http` that names other areas.
+
+use crate::progress::Progress;
+use crate::settings::ApiKey;
+use crate::startup::stop::Stop;
+
+/// What every request is checked against, and what the routes answer
+/// from.
+#[derive(Debug)]
+pub(crate) struct Gate {
+    /// The port the Gateway listens on.
+    pub(crate) port: u16,
+    /// The bearer key.
+    pub(crate) key: ApiKey,
+    /// Whether the `Host` check applies: only while listening on a loopback
+    /// address (C-1.5).
+    pub(crate) check_host: bool,
+    /// The progress summary (C-7.4).
+    pub(crate) progress: Progress,
+    /// The local models' states (S-10.1): `GET /v1/models` and
+    /// `loading_models` (S-10.24).
+    pub(crate) models: crate::llama::models::Models,
+    /// Where `POST /shutdown` asks for the stop (C-3.7).
+    pub(crate) stop: Stop,
+    /// The chat relay (`POST /v1/chat/completions`).
+    pub(crate) chat: crate::chat::Relay,
+}

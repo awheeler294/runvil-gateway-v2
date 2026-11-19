@@ -2,7 +2,8 @@
 //!
 //! It keeps identifiers and punctuation and drops comments, string, byte and
 //! character literals, numbers and lifetimes, so a word inside a comment or a
-//! string (`"unsafe"`) never counts as code.
+//! string (`"unsafe"`) never counts as code. [`scan`] also gives the text
+//! of the string literals.
 
 /// One token of Rust source.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,13 +26,49 @@ impl Token {
     }
 }
 
+/// A plain or raw string literal of Rust source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Literal {
+    /// Its text, escapes left as written.
+    pub(crate) text: String,
+    /// Its 1-based line.
+    pub(crate) line: usize,
+    /// How many tokens come before it.
+    pub(crate) tokens_before: usize,
+}
+
 struct Scanner {
     chars: Vec<char>,
     at: usize,
     line: usize,
+    /// The plain and raw string literals met so far.
+    strings: Vec<Literal>,
 }
 
 impl Scanner {
+    /// Skips the plain or raw string literal next with `skip`, keeping its
+    /// text: what lies between its first and its last `"`.
+    fn keep_string(&mut self, skip: fn(&mut Self), tokens_before: usize) {
+        let (start, line) = (self.at, self.line);
+        skip(self);
+        let end = self.at.min(self.chars.len());
+        let text: String = self.chars[start..end].iter().collect();
+        let inner = text
+            .find('"')
+            .zip(text.rfind('"'))
+            .filter(|(open, close)| open < close)
+            .map_or("", |(open, close)| &text[open + 1..close]);
+        self.strings.push(Literal {
+            text: inner.to_owned(),
+            line,
+            tokens_before,
+        });
+    }
+
+    fn skip_string(&mut self) {
+        self.skip_quoted('"');
+    }
+
     fn peek(&self, ahead: usize) -> Option<char> {
         self.chars.get(self.at + ahead).copied()
     }
@@ -147,10 +184,18 @@ fn is_raw_string_start(scanner: &Scanner, offset: usize) -> bool {
 
 /// Splits Rust source into tokens.
 pub(crate) fn tokens(source: &str) -> Vec<Token> {
+    scan(source).0
+}
+
+/// The tokens of Rust source, and the text of every plain (`"…"`) and raw
+/// (`r#"…"#`) string literal in it, escapes left as written; byte and C
+/// strings are left out.
+pub(crate) fn scan(source: &str) -> (Vec<Token>, Vec<Literal>) {
     let mut scanner = Scanner {
         chars: source.chars().collect(),
         at: 0,
         line: 1,
+        strings: Vec::new(),
     };
     let mut out = Vec::new();
     while let Some(c) = scanner.peek(0) {
@@ -162,11 +207,11 @@ pub(crate) fn tokens(source: &str) -> Vec<Token> {
         } else if c == '/' && next == Some('*') {
             scanner.skip_block_comment();
         } else if c == '"' {
-            scanner.skip_quoted('"');
+            scanner.keep_string(Scanner::skip_string, out.len());
         } else if c == '\'' {
             scanner.skip_quote_or_lifetime();
         } else if is_raw_string_start(&scanner, 0) {
-            scanner.skip_raw();
+            scanner.keep_string(Scanner::skip_raw, out.len());
         } else if matches!(c, 'b' | 'c') && next == Some('"') {
             scanner.bump();
             scanner.skip_quoted('"');
@@ -187,7 +232,7 @@ pub(crate) fn tokens(source: &str) -> Vec<Token> {
             out.push(Token::Punct(c));
         }
     }
-    out
+    (out, scanner.strings)
 }
 
 #[cfg(test)]

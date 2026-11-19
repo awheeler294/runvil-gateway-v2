@@ -8,6 +8,8 @@
 //! known context are listed, in the entries' order, one entry per name.
 //! Clones share the states.
 
+mod routes;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 

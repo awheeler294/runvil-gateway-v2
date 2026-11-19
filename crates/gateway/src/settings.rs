@@ -26,6 +26,7 @@ use rand::TryRng as _;
 use serde::Deserialize;
 
 mod model;
+mod routes;
 
 pub(crate) use model::LocalModel;
 

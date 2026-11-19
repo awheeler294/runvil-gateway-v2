@@ -17,6 +17,7 @@ axum.workspace = true
 clap.workspace = true
 dirs.workspace = true
 futures-util.workspace = true
+linkme.workspace = true
 # Downloads the llama.cpp build from GitHub (S-13); https through rustls.
 reqwest = { workspace = true, features = ["rustls"] }
 rand.workspace = true

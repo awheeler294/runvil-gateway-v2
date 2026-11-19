@@ -2,6 +2,8 @@
 //! both ask here, so both run the same stop sequence (S-1.24); open event
 //! streams watch it to end when the stop begins (C-7.4).
 
+mod routes;
+
 use std::sync::Arc;
 
 use tokio::sync::watch;

@@ -1,4 +1,5 @@
-//! Architecture checks for the workspace (R-20).
+//! Architecture checks for the workspace (R-20), and the route registry's
+//! rules (R-25, [`registry`]).
 //!
 //! The checks run as ordinary tests (`cargo test -p xtask`), and
 //! `cargo xtask tidy` prints the same report. `cargo xtask init-not-yet-built`
@@ -15,6 +16,7 @@ mod harness;
 mod ids;
 mod lexer;
 mod outside_only;
+mod registry;
 mod workspace;
 
 use std::path::{Path, PathBuf};
@@ -88,6 +90,10 @@ fn all_checks(root: &Path) -> Vec<Outcome> {
     outcomes.push(Outcome {
         name: "gateway-conformance and gateway-fakes do not depend on gateway",
         problems: outside_only::outside_only(root),
+    });
+    outcomes.push(Outcome {
+        name: "each area signs up its own routes (R-25)",
+        problems: registry::check(root),
     });
     outcomes.push(Outcome {
         name: "every spec ID is tested or not yet built",
@@ -200,6 +206,14 @@ mod tests {
         assert_passes(&Outcome {
             name: "outside-only",
             problems: outside_only::outside_only(&root()),
+        });
+    }
+
+    #[test]
+    fn workspace_signs_up_routes_only_in_their_areas() {
+        assert_passes(&Outcome {
+            name: "route registry",
+            problems: super::registry::check(&root()),
         });
     }
 

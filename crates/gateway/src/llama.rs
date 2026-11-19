@@ -32,6 +32,7 @@ pub(crate) mod output;
 pub(crate) mod place;
 pub(crate) mod port;
 pub(crate) mod record;
+mod routes;
 #[cfg(test)]
 pub(crate) mod scratch;
 pub(crate) mod server;

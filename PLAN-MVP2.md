@@ -1,6 +1,6 @@
 # Plan: MVP 2, the Local page (stage 2)
 
-**Approved by the owner on 2026-11-19, with the changes and answers in "The owner's decisions" below.** Nothing here is built yet. A fresh session starts sprint 4 from this file. Rules for every session are in [CLAUDE.md](CLAUDE.md); MVP 1's plan and results are in [PLAN.md](PLAN.md). Written from the spec at `C:\Users\cleanroom\Documents\gateway-spec` (the same checkout MVP 1 used) and the owner's design mock (gist `f5716694…`, revision `a1793bd`, 2026-09-18).
+**Approved by the owner on 2026-11-19, with the changes and answers in "The owner's decisions" below.** Sprint 4 is under way; each milestone has a status line below. A fresh session starts sprint 4 from this file. Rules for every session are in [CLAUDE.md](CLAUDE.md); MVP 1's plan and results are in [PLAN.md](PLAN.md). Written from the spec at `C:\Users\cleanroom\Documents\gateway-spec` (the same checkout MVP 1 used) and the owner's design mock (gist `f5716694…`, revision `a1793bd`, 2026-09-18).
 
 ## Summary
 
@@ -191,6 +191,7 @@ Every milestone ends as in MVP 1:
 
 - **4.1 The registry** (before anything of the Local page). The change described in "Everything registers itself": routes move to their own parts and sign themselves up; the dispatcher becomes general; the new tests and the architecture check are added. Nothing new is served.
   - Its check by hand is part of the sprint-end test: Workshop connects, lists Qwen3-4B and chats exactly as before.
+  - **Status (2026-11-19): done.** Reviewed; no clear bugs. The review tightened the architecture check (five gaps, each fixed test-first).
 - **4.2 Tools** (npm and Google Chrome, allowed by you on 2026-11-19 as tools only, section 3).
   - A `web` folder for the page, with TypeScript, esbuild and Playwright.
   - The checks before every push gain:

@@ -1,0 +1,36 @@
+//! The route the stop signs up: `POST /shutdown` (C-3.7), for callers on
+//! this computer with the key.
+
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::Response;
+use futures_util::future::BoxFuture;
+use linkme::distributed_slice;
+
+use crate::http::Gate;
+use crate::http::error::bare;
+use crate::http::registry::{Access, ROUTES, Route};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static SHUTDOWN: Route = Route {
+    method: "POST",
+    pattern: "/shutdown",
+    access: Access::ThisComputerKey,
+    handler: shutdown,
+};
+
+/// `POST /shutdown`: 202 with an empty body (PLAN.md, the conductor's
+/// sprint-1 choice), then the stop sequence (C-3.7, S-1.24, S-1.26).
+fn shutdown(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        tracing::info!("POST /shutdown asked the Gateway to stop");
+        gate.stop.request();
+        bare(StatusCode::ACCEPTED)
+    })
+}

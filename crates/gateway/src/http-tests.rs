@@ -1,0 +1,191 @@
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::extract::{ConnectInfo, Request};
+use axum::http::StatusCode;
+use axum::response::Response;
+use futures_util::future::BoxFuture;
+
+use super::error::json;
+use super::registry::{Access, Found, Params, REFUSED_PATHS, ROUTES, Route, Table};
+use super::{Gate, Served, respond};
+use crate::progress::Progress;
+use crate::settings::ApiKey;
+use crate::startup::stop::Stop;
+
+fn gate(check_host: bool) -> Gate {
+    Gate {
+        port: 8081,
+        key: ApiKey::for_tests("the-key"),
+        check_host,
+        progress: Progress::new(),
+        models: crate::llama::models::Models::new([], 0),
+        stop: Stop::new(),
+        chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
+    }
+}
+
+/// The table the Gateway builds from every signed-up route.
+fn real_table() -> Table {
+    Table::build(ROUTES.iter(), REFUSED_PATHS.iter().copied()).unwrap()
+}
+
+fn served(check_host: bool) -> Served {
+    Served {
+        gate: Arc::new(gate(check_host)),
+        table: real_table(),
+    }
+}
+
+fn shutdown_from(peer: Option<&str>) -> Request {
+    let mut request = Request::post("/shutdown")
+        .header("host", "127.0.0.1:8081")
+        .header("authorization", "Bearer the-key")
+        .body(Body::empty())
+        .unwrap();
+    if let Some(peer) = peer {
+        let peer: SocketAddr = peer.parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+    }
+    request
+}
+
+#[tokio::test]
+async fn shutdown_refuses_a_peer_on_another_computer_before_the_key() {
+    let served = served(false);
+    for peer in [
+        Some("192.168.1.20:5000"),
+        Some("[2001:db8::1]:5000"),
+        Some("[::ffff:192.168.1.20]:5000"),
+        None,
+    ] {
+        let answer = respond(&served, shutdown_from(peer)).await;
+        assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{peer:?}");
+        assert!(!*served.gate.stop.watch().borrow(), "{peer:?}");
+    }
+}
+
+#[tokio::test]
+async fn shutdown_from_this_computer_with_the_key_asks_for_the_stop() {
+    for peer in ["127.0.0.1:5000", "[::1]:5000", "[::ffff:127.0.0.1]:5000"] {
+        let served = served(true);
+        let answer = respond(&served, shutdown_from(Some(peer))).await;
+        assert_eq!(answer.status(), StatusCode::ACCEPTED, "{peer}");
+        assert!(*served.gate.stop.watch().borrow(), "{peer}");
+    }
+}
+
+#[test]
+fn r25_every_mvp1_route_is_signed_up_with_its_method_and_access() {
+    let table = real_table();
+    let mut found: Vec<_> = table
+        .routes()
+        .map(|route| (route.method, route.pattern, route.access))
+        .collect();
+    found.sort_by_key(|(method, pattern, _)| (*pattern, *method));
+    let mut expected = vec![
+        ("GET", "/health", Access::Open),
+        ("GET", "/v1/models", Access::Key),
+        ("POST", "/v1/chat/completions", Access::Key),
+        ("GET", "/admin/profiles", Access::Key),
+        ("GET", "/admin/status", Access::Key),
+        ("GET", "/admin/progress", Access::Key),
+        ("POST", "/shutdown", Access::ThisComputerKey),
+    ];
+    expected.sort_by_key(|(method, pattern, _)| (*pattern, *method));
+    assert_eq!(found, expected);
+    for (method, pattern, access) in expected {
+        let Found::Route(route, params) = table.find(method, pattern) else {
+            panic!("{method} {pattern} is not found");
+        };
+        assert_eq!(
+            (route.method, route.pattern, route.access),
+            (method, pattern, access)
+        );
+        assert_eq!(params, Params::default());
+    }
+}
+
+#[test]
+fn s4_17_unknown_paths_are_not_found_and_other_methods_not_allowed() {
+    let table = real_table();
+    assert!(matches!(table.find("GET", "/nope"), Found::Missing));
+    assert!(matches!(table.find("GET", "/admin/nope"), Found::Missing));
+    assert!(matches!(table.find("GET", "/Health"), Found::Missing));
+    assert!(matches!(table.find("GET", "/v1/models/"), Found::Missing));
+    let Found::MethodNotAllowed(methods) = table.find("POST", "/v1/models") else {
+        panic!("POST /v1/models was not refused as a method");
+    };
+    assert_eq!(methods, ["GET"]);
+    let Found::MethodNotAllowed(methods) = table.find("GET", "/shutdown") else {
+        panic!("GET /shutdown was not refused as a method");
+    };
+    assert_eq!(methods, ["POST"]);
+}
+
+#[test]
+fn s4_16_llama_server_paths_are_not_found_whatever_the_method() {
+    let table = real_table();
+    for (method, path) in [
+        ("POST", "/health"),
+        ("HEAD", "/health"),
+        ("POST", "/completion"),
+        ("GET", "/tokenize"),
+        ("POST", "/slots/0"),
+        ("GET", "/slots//0"),
+        ("GET", "/Props/"),
+        ("GET", "/v1/chat/completions/control"),
+    ] {
+        assert!(
+            matches!(table.find(method, path), Found::Missing),
+            "{method} {path}"
+        );
+    }
+    assert!(matches!(table.find("GET", "/health"), Found::Route(..)));
+}
+
+static NAMED: [Route; 1] = [Route {
+    method: "GET",
+    pattern: "/things/{owner}/{*rest}",
+    access: Access::Open,
+    handler: echo,
+}];
+
+/// Answers with the request's named pieces `owner` and `rest`.
+fn echo(_: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let params = request.extensions().get::<Params>();
+        let piece = |name| params.and_then(|params| params.get(name)).unwrap_or("?");
+        let body = format!("{}|{}", piece("owner"), piece("rest"));
+        json(StatusCode::OK, body.into_bytes())
+    })
+}
+
+#[tokio::test]
+async fn r25_named_pieces_reach_the_handler_in_the_request_extensions() {
+    let served = Served {
+        gate: Arc::new(gate(false)),
+        table: Table::build(NAMED.iter(), []).unwrap(),
+    };
+    let request = Request::get("/things/ann/a/b%20c")
+        .body(Body::empty())
+        .unwrap();
+    let answer = respond(&served, request).await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(answer.into_body(), 1024)
+        .await
+        .unwrap();
+    assert_eq!(&body[..], b"ann|a/b%20c");
+}
+
+#[test]
+fn r25_a_route_table_that_cannot_be_built_is_a_start_up_error() {
+    static TWICE: [Route; 2] = [NAMED[0], NAMED[0]];
+    let refusal = Table::build(TWICE.iter(), []).unwrap_err();
+    let error = crate::startup::StartError::from(refusal);
+    assert_eq!(
+        crate::startup::causes(&error),
+        "the route table cannot be built: the route GET /things/{owner}/{*rest} is signed up twice"
+    );
+}

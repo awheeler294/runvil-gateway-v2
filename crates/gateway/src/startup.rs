@@ -93,6 +93,10 @@ pub(crate) enum StartError {
     /// The discovery file could not be written.
     #[error(transparent)]
     Discovery(#[from] DiscoveryError),
+    /// The route table could not be built (R-25): two routes one request
+    /// could reach, or a pattern that is not valid.
+    #[error(transparent)]
+    Routes(#[from] http::registry::TableError),
     /// The chat relay could not be made.
     #[error("cannot make the chat relay: {0}")]
     Relay(String),
@@ -209,7 +213,7 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         stop: stop.clone(),
         chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
             .map_err(StartError::Relay)?,
-    });
+    })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
         let _ = closing.await;

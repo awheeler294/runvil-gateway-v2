@@ -8,6 +8,8 @@
 //! reader slower than the changes gets the newest summary, so its last event
 //! always matches the Gateway's state.
 
+mod routes;
+
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
