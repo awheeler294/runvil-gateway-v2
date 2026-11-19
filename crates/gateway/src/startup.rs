@@ -13,11 +13,13 @@
 //! (S-1.1 steps 6 and 7, [`crate::llama`]): it repairs an interrupted
 //! install, looks for the model server program and, when none is found,
 //! installs llama.cpp. Then, on the same thread, the profile's Hugging Face
-//! models are downloaded (S-1.1 step 8, [`crate::download`]).
+//! models are downloaded and their model servers started (S-1.1 step 8,
+//! [`crate::download`], [`crate::llama::load`]).
 //!
 //! Ctrl+C and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
 //! `shutting down` is logged, event streams end, no new connections are
-//! accepted, open ones get up to 10 seconds, the discovery file is removed
+//! accepted, open ones get up to 10 seconds,
+//! every model server is stopped (S-1.20), the discovery file is removed
 //! if it is still this process's (C-1.3), and the process exits with 0.
 
 pub(crate) mod cli;
@@ -33,6 +35,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use tokio::net::TcpListener;
@@ -187,13 +190,17 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     )?;
     let stop = Stop::new();
     let progress = Progress::new();
-    let loading = download::Loading::default();
+    let created = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let local_models = settings.local_models.iter().map(|model| model.name.clone());
+    let models = llama::models::Models::new(local_models, created);
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
         check_host: address.ip().is_loopback(),
         progress: progress.clone(),
-        loading: loading.clone(),
+        models: models.clone(),
         stop: stop.clone(),
     });
     let (close, closing) = oneshot::channel::<()>();
@@ -213,26 +220,7 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         "runvil-gateway {} serving on http://{address}",
         env!("CARGO_PKG_VERSION")
     );
-    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
-    if let Some(token) = &environment.token {
-        secrets.hide(token);
-    }
-    let models = download::StartUp {
-        models_dir: places.models_dir.clone(),
-        hf_base_url: settings.hf_base_url.clone(),
-        token: hf_token(settings.hf_token.as_deref(), secrets),
-        local_models: settings.local_models.clone(),
-        profile_models: settings.profile_models.clone(),
-        progress: progress.clone(),
-        loading,
-    };
-    llama::start_up(
-        places,
-        settings.llama_server_path.clone(),
-        environment,
-        progress,
-        Box::new(move |program| download::start_up_models(&models, &program)),
-    );
+    start_up(places, &settings, secrets, progress, &models);
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
@@ -251,6 +239,8 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
             );
             server.abort();
         }
+        // Every model server, ones still loading included (S-1.20).
+        models.stop_all();
     }
     if let Err(error) = discovery::withdraw(places, pid) {
         tracing::warn!("{}", causes(&error));
@@ -259,6 +249,47 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         tracing::info!("stopped");
     }
     outcome
+}
+
+/// Starts the background start-up work (S-1.1 steps 6 to 8): the
+/// llama.cpp side, then the profile's models.
+fn start_up(
+    places: &Places,
+    settings: &settings::Settings,
+    secrets: &Secrets,
+    progress: Progress,
+    models: &llama::models::Models,
+) {
+    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
+    if let Some(token) = &environment.token {
+        secrets.hide(token);
+    }
+    let loader = Arc::new(llama::load::Loader {
+        logs_dir: places.model_logs_dir.clone(),
+        ports: llama::port::Ports::default(),
+        limits: llama::server::Limits {
+            stall: Duration::from_secs(settings.load_stall_seconds),
+            max: Duration::from_secs(settings.load_max_seconds),
+        },
+        models: models.clone(),
+        progress: progress.clone(),
+    });
+    let start_up = download::StartUp {
+        models_dir: places.models_dir.clone(),
+        hf_base_url: settings.hf_base_url.clone(),
+        token: hf_token(settings.hf_token.as_deref(), secrets),
+        local_models: settings.local_models.clone(),
+        profile_models: settings.profile_models.clone(),
+        progress: progress.clone(),
+        loader,
+    };
+    llama::start_up(
+        places,
+        settings.llama_server_path.clone(),
+        environment,
+        progress,
+        Box::new(move |program| download::start_up_models(&start_up, &program)),
+    );
 }
 
 /// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`

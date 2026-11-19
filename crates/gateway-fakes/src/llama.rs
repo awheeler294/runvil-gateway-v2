@@ -12,7 +12,8 @@
 //!   like llama.cpp's builds, for the fake GitHub to serve.
 //! - **The control file**, `control.json` in the state folder ([`Control`]),
 //!   is read once at each start: how that start behaves (crash at start,
-//!   load slowly, never become ready) and how it answers chats (canned text,
+//!   load slowly, never become ready, exit while ready) and how it answers
+//!   chats (canned text,
 //!   held until released, crash or error part-way). [`write_control`] writes
 //!   it.
 //! - **Releasing a held reply:** the test creates the file `release` in the

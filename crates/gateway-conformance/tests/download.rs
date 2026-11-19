@@ -77,12 +77,20 @@ mod tests {
         Setup { home, hf, bytes }
     }
 
-    /// The command for a Gateway that finds the fake llama-server.
+    /// The command for a Gateway that finds the fake llama-server, installed
+    /// once in the test folder with its state folder, so it starts the
+    /// downloaded model (milestone 2.3).
     pub(super) fn command(home: &TestHome) -> GatewayCommand<'_> {
-        GatewayCommand::new(home).env(
-            "RUNVIL_LLAMA_SERVER",
-            fake_exe("fake-llama-server").unwrap(),
-        )
+        let bin = home.root().join("llama-bin");
+        let program = bin.join(gateway_fakes::llama::program_name());
+        if !program.exists() {
+            let state = home.root().join("llama-state");
+            fs::create_dir_all(&bin).unwrap();
+            fs::create_dir_all(&state).unwrap();
+            gateway_fakes::llama::install(&fake_exe("fake-llama-server").unwrap(), &bin, &state)
+                .unwrap();
+        }
+        GatewayCommand::new(home).env("RUNVIL_LLAMA_SERVER", program)
     }
 
     pub(super) fn launch(home: &TestHome) -> (RunningGateway, Discovery) {

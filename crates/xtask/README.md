@@ -2,8 +2,8 @@
 
 The workspace's architecture checks (R-20), run as ordinary tests with
 `cargo test -p xtask`; `cargo xtask tidy` prints the same report. The checks:
-every crate inherits the workspace lints; only crates on an allowlist (empty
-for now) contain `unsafe`; no doctests (`doctest = false` for every library);
+every crate inherits the workspace lints; only crates on an allowlist
+(`gateway`, for the Windows job object) contain `unsafe`; no doctests (`doctest = false` for every library);
 no Rust file over 500 lines; `Debug` written only as `fmt::Debug` (outside
 `derive`); neither `gateway-conformance` nor `gateway-fakes` depends on
 `gateway`, directly or indirectly (read with `cargo tree`); and the ID check

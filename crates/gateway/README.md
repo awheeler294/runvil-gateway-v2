@@ -1,11 +1,11 @@
 # gateway
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
-MVP Gateway does; so far (sprint 2, milestone 2.1) it starts up in the
+MVP Gateway does; so far (sprint 2, milestone 2.3) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
 `settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
-`127.0.0.1:0`, publishes `gateway.json`, and answers `/health`, an empty
+`127.0.0.1:0`, publishes `gateway.json`, and answers `/health`,
 `/v1/models`, `/admin/profiles` (always `default`), `/admin/status`, the
 `/admin/progress` event stream (heartbeat every 15 s) and `POST /shutdown`,
 with the `Host` check, the key check, the error envelope and 404/405 for
@@ -30,12 +30,23 @@ each local model the profile `default` names (the first-run file names
 resuming `.part` files, retrying, checking the SHA-256 Hugging Face lists and
 writing a download record; while it runs, `/admin/status` lists the model
 in `loading_models` and the progress summary says `Downloading <name> <p>%`.
-It ends with the log line `model "<name>": its file is ready at <path>`;
-starting the model server comes next.
+It logs `model "<name>": its file is ready at <path>` and starts llama-server
+for it (a GGUF file named as the `source` is started without a download):
+on a free loopback port, with a fresh key in `LLAMA_API_KEY`, `-c <context>`
+and `--fit on`, no console window, its output in
+`.runvil/gateway-v2/logs/llama-<name>-<port>.log`, and tied to the
+Gateway's lifetime by a Windows job object. While it starts the model is in
+`loading_models` and the summary says `Starting <name>`; once its health
+check answers, `/v1/models` lists it with the `context` and `thinking` its
+`/props` reports (or the entry sets). A start that fails, hangs (the
+`[timeouts]` load limits) or a ready server that dies leaves the model
+`failed` and unlisted, with the reason and the last output in the log; the
+stop sequence stops every model server.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (routes, checks,
-errors), `llama` (finding and installing llama.cpp), `download` (Hugging
+errors), `llama` (finding and installing llama.cpp; starting, watching and
+stopping model servers; the models' states and list), `download` (Hugging
 Face), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the

@@ -291,7 +291,10 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
   - Start and supervise the model server under a Windows job object.
   - `/v1/models` lists the model with `context` and `thinking` once it is ready.
   - Before that, 503 `model_provisioning` or `model_loading`.
+  - **Moved to 3.1 (2026-11-18, waiting for the owner's OK):** no MVP route names a model before the chat route, so these 503 answers cannot be seen yet. The model states they need are built; the answers come with the chat route.
+  - **Real-model check (2026-11-18):** the opt-in real-model test passed on this laptop with build b12503 and `Qwen3-1.7B-Q4_K_M.gguf` (checked against Hugging Face's SHA-256), both in a temporary folder deleted afterwards: the Gateway started the model server and listed the model with its context and thinking.
 - **Workshop test:**
+  - Before starting: delete `%USERPROFILE%\.runvil\gateway-v2` (the sprint-1 settings file loads no model; a new one names Qwen3-4B, and Workshop picks up the new key by itself).
   - The progress of both downloads is visible (about 38 MB of llama.cpp, then 2.5 GB of model).
   - The model appears in the picker.
   - A restart doesn't download it again.

@@ -92,7 +92,7 @@ fn every_line_starts_with_test_safeguard_and_names_the_place() {
     let system = system(&scratch);
     let outside = scratch.0.join("elsewhere");
     let text = refusal_text(&places_with_home(&outside), &system);
-    assert_eq!(text.lines().count(), 13, "{text}");
+    assert_eq!(text.lines().count(), 14, "{text}");
     for line in text.lines() {
         assert!(line.starts_with("test safeguard: "), "{line}");
         assert!(line.contains(&outside.display().to_string()), "{line}");

@@ -1,11 +1,17 @@
-//! llama.cpp: finding the model server program and installing the
-//! program's own copy (S-13).
+//! llama.cpp: finding the model server program, installing the program's
+//! own copy (S-13), and running model servers (S-1.7 to S-1.22).
 //!
 //! At start-up, after the Gateway is already answering, a background thread
 //! repairs an interrupted install (S-13.15), looks for the program
 //! (S-13.1) and, when nothing at all is found and the program's own
 //! llama.cpp folder is missing or empty, installs llama.cpp by itself
 //! (S-1.4, S-13.41).
+//!
+//! Once a start-up model's file is on the computer, its model server is
+//! started and watched ([`load`], [`server`]): on a free loopback port
+//! ([`port`]), with its output in its own log ([`output`]), tied to the
+//! Gateway's lifetime ([`job`]). The models' states and the model list are
+//! [`models`].
 //!
 //! The MVP installs one pinned official build (PLAN.md, the owner's
 //! decision 3): release [`PINNED_TAG`], its `win-vulkan-x64` build file,
@@ -18,10 +24,17 @@ pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
 pub(crate) mod install;
+pub(crate) mod job;
+pub(crate) mod load;
+pub(crate) mod models;
+pub(crate) mod output;
 pub(crate) mod place;
+pub(crate) mod port;
 pub(crate) mod record;
 #[cfg(test)]
 pub(crate) mod scratch;
+pub(crate) mod server;
+pub(crate) mod template;
 pub(crate) mod unpack;
 
 use std::ffi::OsString;

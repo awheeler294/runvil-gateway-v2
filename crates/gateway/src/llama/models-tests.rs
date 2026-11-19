@@ -1,0 +1,111 @@
+use serde_json::{Value, json};
+
+use super::{DIED, Listing, Models, State};
+use crate::llama::template::Thinking;
+
+fn listing(context: Option<u32>) -> Listing {
+    Listing {
+        context,
+        thinking: Thinking::Switchable,
+    }
+}
+
+fn list(models: &Models) -> Value {
+    serde_json::from_slice(&models.list_body()).unwrap()
+}
+
+#[test]
+fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
+    let models = Models::new(
+        ["a".to_owned(), "b".to_owned(), "c".to_owned()],
+        1_700_000_000,
+    );
+    assert_eq!(list(&models), json!({"object": "list", "data": []}));
+    models.downloading("a");
+    models.loading("c");
+    assert_eq!(models.loading_names(), ["a", "c"]);
+    models.ready("c", listing(Some(16_384)));
+    models.loading("b");
+    models.ready("b", listing(Some(8192)));
+    models.loading("a");
+    let body = String::from_utf8(models.list_body()).unwrap();
+    assert!(
+        body.starts_with(r#"{"object":"list","data":[{"id":"b","object":"model","created":1700000000,"owned_by":"runvil-gateway","kind":"chat","description":"","context":8192,"thinking":"switchable","images":false,"parallel_tool_calls":false},{"id":"c""#),
+        "{body}"
+    );
+    assert_eq!(models.listed_ids(), ["b", "c"]);
+    assert_eq!(models.loading_names(), ["a"]);
+}
+
+#[test]
+fn s9_2_s9_4_a_model_without_a_known_context_is_left_out_and_names_are_listed_once() {
+    let models = Models::new(["a".to_owned(), "a".to_owned(), "b".to_owned()], 0);
+    models.ready("a", listing(None));
+    models.ready("b", listing(Some(4096)));
+    let found = list(&models);
+    assert_eq!(found["data"].as_array().unwrap().len(), 1);
+    assert_eq!(found["data"][0]["id"], "b");
+    assert_eq!(found["data"][0]["context"], 4096);
+}
+
+#[test]
+fn s1_3_s1_18_s10_1_failed_and_dead_models_are_not_listed() {
+    let models = Models::new(["a".to_owned()], 0);
+    assert_eq!(models.state("a"), Some((State::Unloaded, None)));
+    models.loading("a");
+    models.failed("a", "model \"a\": it broke");
+    assert_eq!(
+        models.state("a"),
+        Some((State::Failed, Some("model \"a\": it broke".to_owned())))
+    );
+    // A new load clears `failed` (S-10.1).
+    models.loading("a");
+    assert_eq!(models.state("a"), Some((State::Loading, None)));
+    models.ready("a", listing(Some(4096)));
+    assert_eq!(models.listed_ids(), ["a"]);
+    models.failed("a", DIED);
+    assert_eq!(models.listed_ids(), Vec::<String>::new());
+    assert_eq!(models.state("a").unwrap().1.as_deref(), Some(DIED));
+}
+
+#[test]
+fn s9_5_a_big_list_leaves_out_the_extra_fields() {
+    let names: Vec<String> = (0..300).map(|n| format!("{n:0>200}")).collect();
+    let models = Models::new(names.clone(), 5);
+    for name in &names {
+        models.ready(name, listing(Some(4096)));
+    }
+    let body = models.list_body();
+    let found: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(found["data"].as_array().unwrap().len(), 300);
+    assert!(found["data"][0].get("created").is_none());
+    assert!(found["data"][0].get("owned_by").is_none());
+    assert_eq!(found["data"][0]["context"], 4096);
+    // Small enough: kept.
+    let models = Models::new(names[..10].to_vec(), 5);
+    for name in &names[..10] {
+        models.ready(name, listing(Some(4096)));
+    }
+    let found = list(&models);
+    assert_eq!(found["data"][0]["created"], 5);
+    assert_eq!(found["data"][0]["owned_by"], "runvil-gateway");
+}
+
+#[test]
+fn s9_5_a_list_still_over_64_kib_is_warned_about_once_per_start() {
+    let names: Vec<String> = (0..400).map(|n| format!("{n:0>200}")).collect();
+    let models = Models::new(names.clone(), 5);
+    for name in &names {
+        models.ready(name, listing(Some(4096)));
+    }
+    assert!(!models.0.warned.load(std::sync::atomic::Ordering::Relaxed));
+    assert!(models.list_body().len() > 65_536);
+    assert!(models.0.warned.load(std::sync::atomic::Ordering::Relaxed));
+    // Only once: the next answers do not warn again.
+    assert!(!models.warn_once(70_000));
+    // A list under 64 KiB never warns.
+    let small = Models::new(["a".to_owned()], 5);
+    small.ready("a", listing(Some(4096)));
+    small.list_body();
+    assert!(!small.0.warned.load(std::sync::atomic::Ordering::Relaxed));
+}

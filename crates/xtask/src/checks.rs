@@ -7,8 +7,9 @@ use crate::lexer::{Token, tokens};
 use crate::workspace::{Crate, has_section, read, rust_files, shown, value};
 
 /// Crates that may contain `unsafe` code; each block is documented
-/// (`clippy::undocumented_unsafe_blocks`). Empty for now.
-pub(crate) const UNSAFE_ALLOWED: &[&str] = &[];
+/// (`clippy::undocumented_unsafe_blocks`). `gateway` holds the Windows job
+/// object of S-1.22 (`llama::job`, through windows-sys, PLAN.md list).
+pub(crate) const UNSAFE_ALLOWED: &[&str] = &["gateway"];
 
 /// The most lines a Rust file may have.
 pub(crate) const MAX_LINES: usize = 500;

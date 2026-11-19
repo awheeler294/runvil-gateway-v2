@@ -58,6 +58,10 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 # aws-lc-rs and the system's certificates through rustls-platform-verifier)
 # to download llama.cpp from GitHub over https (S-13).
 reqwest = { version = "0.13.5", default-features = false }
+# MIT OR Apache-2.0. The Windows job object that ends model servers with the
+# Gateway (S-1.22), and starting them with no console window (S-1.7)
+# (PLAN.md list). Already in the tree through tokio and others.
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

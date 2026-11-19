@@ -55,6 +55,35 @@ the code).
     program; a stronger guard would be a way to name the Hugging Face
     address outside the settings file, which the spec does not have.
 
+- **Model servers** (left from milestone 2.3):
+  - the start-up options that depend on reading the build's `--help`
+    (S-11.13): `--flash-attn on` (S-11.8), `--no-context-shift` and
+    `--slot-save-path` (S-11.11); also `--metrics` (S-11.11), which only
+    the statistics routes use. The MVP passes `--fit on` without reading the
+    help, which the pinned build b12503 has;
+  - the model's `extra_args` and `env` keys (S-1.7, S-11.3, S-11.23) and the
+    other load settings of S-11.1;
+  - the resident memory counting as load progress and published as the
+    loaded bytes (S-1.11, S-10.22), and the `Starting <name> <p>%` text
+    (S-10.23);
+  - starting a dead model server again on the next request (S-1.17), and
+    the 503 `model_loading`, `model_provisioning` and `model_not_loaded`
+    answers (S-10.3, C-11.3): both need a route that names a model, which
+    comes with the chat route (sprint 3);
+  - a `[[local_model]]` whose `source` is a link (S-18.37) is skipped at
+    start-up without a log line;
+  - a profile naming a model twice loads it once, with a warning; the
+    configuration check that refuses the repeat (S-2.4) and repeated
+    `[[local_model]]` names (the first is used) come later;
+  - the record of running model servers, `gateway.children.json`, and
+    stopping leftovers at start-up (S-1.14, S-1.15); the job object already
+    ends model servers with the Gateway on Windows;
+  - the Gateway process joins its own job object (so a model server is in it
+    from the moment it exists), so every program it starts ends with it. A
+    program that must outlive the Gateway (opening the Settings page in the
+    browser, C-3.5, C-8.3) will need the job to allow breaking away
+    (`JOB_OBJECT_LIMIT_BREAKAWAY_OK`) and that program started outside it.
+
 ## Partly built IDs
 
 Spec IDs the MVP builds only in part are listed in `not-yet-built.txt`, each

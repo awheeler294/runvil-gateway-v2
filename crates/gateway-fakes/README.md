@@ -15,8 +15,10 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
   to start, so it never writes beside itself); `control.json` there
   (`llama::Control`, read at each start) chooses how each start behaves
   (crash at start, load slowly, stay loading until the file `release-load`
-  appears, never become ready) and how chats are answered (canned text and
-  reasoning, held until the file `release` appears, crash or error part-way,
+  appears, never become ready, exit a while after becoming ready, fail
+  `/props`, leave the context out of `/props`) and how chats are answered
+  (canned text and reasoning, held until the file `release` appears, crash
+  or error part-way,
   end without `[DONE]`, slow chunks). It records each start (`runs.jsonl`:
   arguments, unknown options, port, `LLAMA_API_KEY`) and each request
   (`requests.jsonl`). Routes: `/health`, `/props`, `/v1/models`,

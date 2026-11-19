@@ -53,6 +53,10 @@ impl Control {
 }
 
 /// How one start of the program behaves.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent switch a test sets on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Start {
@@ -70,7 +74,14 @@ pub struct Start {
     /// Stay loading (as with `load_ms`) until the test creates the file
     /// `release-load` in the state folder, then wait out `load_ms` if longer.
     pub load_until_released: bool,
-    /// The context size reported in `/props` when no `-c` was given.
+    /// Once ready, exit with code [`super::CRASH_CODE`] after this many
+    /// milliseconds (a model server that dies while ready, S-1.18).
+    pub exit_after_ready_ms: Option<u64>,
+    /// Answer `/props` with 500 (a model server whose details cannot be
+    /// read).
+    pub props_error: bool,
+    /// The context size reported in `/props` when no `-c` was given; 0
+    /// leaves `n_ctx` out of `/props` (a model whose context is unknown).
     pub context: u32,
     /// The chat template reported in `/props`.
     pub chat_template: String,
@@ -86,6 +97,8 @@ impl Default for Start {
             never_ready: false,
             quiet_load: false,
             load_until_released: false,
+            exit_after_ready_ms: None,
+            props_error: false,
             context: 4096,
             chat_template: THINKING_TEMPLATE.to_owned(),
             reply: Reply::default(),

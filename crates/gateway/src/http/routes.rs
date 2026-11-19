@@ -153,9 +153,9 @@ fn health(_: &Gate) -> Response {
     json(StatusCode::OK, br#"{"status":"ok"}"#.to_vec())
 }
 
-/// `GET /v1/models`: no model is ready yet, so the list is empty (C-5.1).
-fn models(_: &Gate) -> Response {
-    json(StatusCode::OK, br#"{"object":"list","data":[]}"#.to_vec())
+/// `GET /v1/models`: the models that can answer now (C-5.1, S-9.1).
+fn models(gate: &Gate) -> Response {
+    json(StatusCode::OK, gate.models.list_body())
 }
 
 #[cfg(test)]

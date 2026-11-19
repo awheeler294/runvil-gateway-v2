@@ -111,6 +111,9 @@ pub(super) async fn serve(setup: Setup) -> u8 {
         crash,
     });
     tokio::spawn(report_loading(Arc::clone(&shared), host, quiet));
+    if let Some(ms) = shared.setup.start.exit_after_ready_ms {
+        tokio::spawn(exit_after_ready(Arc::clone(&shared), ms));
+    }
     let app = Router::new().fallback(route).with_state(shared);
     tokio::select! {
         served = axum::serve(listener, app) => {
@@ -138,6 +141,17 @@ async fn report_loading(shared: Arc<Shared>, host: String, quiet: bool) {
         "main: server is listening on http://{host}:{} - starting the main loop",
         shared.port
     ));
+}
+
+/// Waits until ready, then `ms` milliseconds, then exits with
+/// [`super::CRASH_CODE`] (a model server that dies while ready).
+async fn exit_after_ready(shared: Arc<Shared>, ms: u64) {
+    while !shared.ready() {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(ms)).await;
+    say_err("fake-llama-server: exiting while ready, as told");
+    let _ = shared.crash.send(super::CRASH_CODE);
 }
 
 /// llama-server's error body.
@@ -170,6 +184,9 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         return error(503, "unavailable_error", "Loading model");
     }
     match (received.method.as_str(), path.as_str()) {
+        ("GET", "/props") if shared.setup.start.props_error => {
+            error(500, "server_error", "props failed, as told")
+        }
         ("GET", "/props") => props(&shared),
         ("GET", "/v1/models" | "/models") => models(&shared),
         ("POST", "/v1/chat/completions" | "/chat/completions") => {
@@ -189,12 +206,17 @@ pub(super) fn context(shared: &Shared) -> u32 {
         .unwrap_or(shared.setup.start.context)
 }
 
+/// `/props`; a context of 0 leaves `n_ctx` out.
 fn props(shared: &Shared) -> Response {
     let args = &shared.setup.args;
+    let settings = match context(shared) {
+        0 => json!({"params": {}}),
+        n_ctx => json!({"n_ctx": n_ctx, "params": {}}),
+    };
     json(
         200,
         &json!({
-            "default_generation_settings": {"n_ctx": context(shared), "params": {}},
+            "default_generation_settings": settings,
             "total_slots": args.parallel.unwrap_or(1),
             "model_alias": args.model_name(),
             "model_path": args.model.clone().unwrap_or_default(),

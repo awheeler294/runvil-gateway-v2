@@ -57,6 +57,9 @@ pub(crate) struct Places {
     pub(crate) llama_dir: PathBuf,
     /// `<own>/models`, the models folder.
     pub(crate) models_dir: PathBuf,
+    /// `<own>/logs`, the model servers' log files (S-1.12; PLAN.md, the
+    /// owner's sprint-1 answer on the runtime folder).
+    pub(crate) model_logs_dir: PathBuf,
     /// The Hugging Face cache (S-2.17): `HF_HUB_CACHE`, else
     /// `<HF_HOME>/hub`, else `<home>/.cache/huggingface/hub`.
     pub(crate) hf_cache: PathBuf,
@@ -101,6 +104,7 @@ impl Places {
             settings_file: own_dir.join("settings.toml"),
             llama_dir: own_dir.join("llama.cpp"),
             models_dir: own_dir.join("models"),
+            model_logs_dir: own_dir.join("logs"),
             home,
             state_dir,
             run_dir,
@@ -159,6 +163,7 @@ impl Places {
             place("settings file", &self.settings_file),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
+            place("model server logs folder", &self.model_logs_dir),
             place("Hugging Face cache", &self.hf_cache),
         ]
     }

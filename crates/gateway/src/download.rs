@@ -1,4 +1,5 @@
-//! Downloading the start-up profile's Hugging Face models (S-1.2, S-18).
+//! Downloading the start-up profile's Hugging Face models (S-1.2, S-18),
+//! then handing each model's file to its load ([`crate::llama::load`]).
 //!
 //! Once the llama.cpp start-up work has ended (S-1.1 steps 6 and 7), the
 //! same background thread takes each local model the profile names, in
@@ -11,16 +12,19 @@
 //! download record is written (S-18.6). Talking to Hugging Face is
 //! [`hub`] (S-17.4).
 //!
-//! While that runs, the model is listed in `loading_models` of
-//! `GET /admin/status` (S-10.24) and the progress summary is busy with
-//! `Downloading <name>`, or `Downloading <name> <p>%` while the total is
-//! known and below done (S-18.35). The load uses the Gateway's own token,
-//! `[hf] token`, else `HF_TOKEN` (S-18.13). When no model server program was
-//! found, the model's load fails at once with the reason and nothing is
-//! downloaded (S-1.4). Starting the model server is milestone 2.3: here the
-//! load ends with the log line `model "<name>": its file is ready at
-//! <path>`. Models are kept in `<home>/.runvil/gateway-v2/models` (PLAN.md,
-//! the owner's decision 1); the Hugging Face cache is never read or written.
+//! While that runs, the model is `downloading` (S-10.1), listed in
+//! `loading_models` of `GET /admin/status` (S-10.24), and the progress
+//! summary is busy with `Downloading <name>`, or `Downloading <name> <p>%`
+//! while the total is known and below done (S-18.35). The load uses the
+//! Gateway's own token, `[hf] token`, else `HF_TOKEN` (S-18.13). When no
+//! model server program was found, the model's load fails at once with the
+//! reason and nothing is downloaded (S-1.4). Once its file is ready (the
+//! log line `model "<name>": its file is ready at <path>`), its model server
+//! is started. A model whose `source` is a GGUF file on this computer is
+//! started from that file without a download; a link (S-18.37) is not
+//! loaded yet. Models are kept in `<home>/.runvil/gateway-v2/models`
+//! (PLAN.md, the owner's decision 1); the Hugging Face cache is never read
+//! or written.
 
 pub(crate) mod fetch;
 pub(crate) mod hub;
@@ -30,45 +34,17 @@ pub(crate) mod record;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use crate::llama::install::percent;
+use crate::llama::load::Loader;
 use crate::progress::{Progress, Summary};
 use crate::settings::LocalModel;
 use hub::Hub;
 use pick::HfSource;
 
-/// The local models whose files are being made sure of now, by name, for
-/// `loading_models` (S-10.24); clones share it.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Loading(Arc<Mutex<Vec<String>>>);
-
-impl Loading {
-    /// The names, in the order their downloads started.
-    pub(crate) fn names(&self) -> Vec<String> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
-    }
-
-    fn add(&self, name: &str) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(name.to_owned());
-    }
-
-    fn remove(&self, name: &str) {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|listed| listed != name);
-    }
-}
-
-/// What the start-up downloads need.
-#[derive(Debug, Clone)]
+/// What the start-up downloads and loads need.
+#[derive(Debug)]
 pub(crate) struct StartUp {
     /// The models folder.
     pub(crate) models_dir: PathBuf,
@@ -82,8 +58,8 @@ pub(crate) struct StartUp {
     pub(crate) profile_models: Vec<String>,
     /// The progress summary.
     pub(crate) progress: Progress,
-    /// The models whose files are being made sure of.
-    pub(crate) loading: Loading,
+    /// Starts the model servers, and holds the models' states.
+    pub(crate) loader: Arc<Loader>,
 }
 
 /// The progress text while `name` downloads: `done` of `total` bytes, the
@@ -110,33 +86,67 @@ fn is_path_or_link(source: &str) -> bool {
         || source.to_ascii_lowercase().ends_with(".gguf")
 }
 
-/// Start-up step 8 (S-1.1, S-1.2) as far as milestone 2.2 goes: makes sure
-/// of the files of each profile model whose source is a Hugging Face model,
-/// one at a time. `program` is the model server program, or why there is
-/// none.
+/// Whether `source` is a link (S-18.37) rather than a file or a Hugging
+/// Face model.
+fn is_link(source: &str) -> bool {
+    source.starts_with("https://") || source.starts_with("http://")
+}
+
+/// Start-up step 8 (S-1.1, S-1.2): loads each profile model, one at a time,
+/// in order: a Hugging Face model's files are made sure of first, then its
+/// model server is started. `program` is the model server program, or why
+/// there is none.
 pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>) {
+    let loader = &start.loader;
+    let mut seen: Vec<&str> = Vec::new();
     for name in &start.profile_models {
+        if loader.models.is_stopping() {
+            return;
+        }
+        // The configuration check that refuses a repeat is not built yet
+        // (S-2.4); each model loads once.
+        if seen.contains(&name.as_str()) {
+            tracing::warn!(
+                "model \"{name}\": the profile names it more than once; it is loaded once"
+            );
+            continue;
+        }
+        seen.push(name);
         let Some(model) = start.local_models.iter().find(|model| &model.name == name) else {
             tracing::error!("model \"{name}\": the profile names no [[local_model]] of that name");
             continue;
         };
-        if let Err(reason) = program {
-            tracing::error!("model \"{name}\": {reason}");
+        let program = match program {
+            Ok(program) => program,
+            Err(reason) => {
+                loader.fail(name, &format!("model \"{name}\": {reason}"));
+                continue;
+            }
+        };
+        if is_link(&model.source) {
             continue;
         }
-        if is_path_or_link(&model.source) {
-            continue;
-        }
-        start.loading.add(name);
-        let busy = |text: String| start.progress.set(Summary { busy: true, text });
-        busy(progress_text(name, 0, None));
-        let made_sure = in_runtime(start, name, &model.source);
-        start.loading.remove(name);
-        start.progress.set(Summary::default());
-        match made_sure {
-            Ok(file) => tracing::info!("model \"{name}\": its file is ready at {}", file.display()),
-            Err(reason) => tracing::error!("model \"{name}\": {reason}"),
-        }
+        let file = if is_path_or_link(&model.source) {
+            PathBuf::from(&model.source)
+        } else {
+            loader.models.downloading(name);
+            start.progress.set(Summary {
+                busy: true,
+                text: progress_text(name, 0, None),
+            });
+            match in_runtime(start, name, &model.source) {
+                Ok(file) => {
+                    tracing::info!("model \"{name}\": its file is ready at {}", file.display());
+                    file
+                }
+                Err(reason) => {
+                    loader.fail(name, &format!("model \"{name}\": {reason}"));
+                    start.progress.set(Summary::default());
+                    continue;
+                }
+            }
+        };
+        loader.load(program, model, &file);
     }
 }
 

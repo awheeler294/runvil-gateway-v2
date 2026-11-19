@@ -9,8 +9,9 @@
 //! (PLAN.md, first-run settings). An existing file is never overwritten.
 //! The MVP reads only `[server] bind` and `api_key`, `[local]
 //! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
-//! `[[local_model]]`'s `name`, `source` and `context`, and the `models` of
-//! the `[[profile]]` named `default`.
+//! `[[local_model]]`'s `name`, `source`, `context` and `thinking` (S-6.21),
+//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11), and the
+//! `models` of the `[[profile]]` named `default`.
 
 use std::fmt;
 use std::fs::{self, OpenOptions};
@@ -35,6 +36,15 @@ pub(crate) const FIRST_RUN_MODEL: &str = "Qwen/Qwen3-4B-GGUF:Q4_K_M";
 /// The first-run model's context, in tokens (PLAN.md, first-run settings).
 pub(crate) const FIRST_RUN_CONTEXT: u32 = 16_384;
 
+/// `[timeouts] load_stall_seconds` when left out (S-2.22).
+pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
+
+/// `[timeouts] load_max_seconds` when left out (S-2.22).
+pub(crate) const DEFAULT_LOAD_MAX_SECONDS: u64 = 3600;
+
+/// The values `[[local_model]] thinking` may take (S-6.21).
+pub(crate) const THINKING_VALUES: [&str; 3] = ["never", "always", "switchable"];
+
 /// Hugging Face's address when `[hf] base_url` is left out (S-2.25).
 pub(crate) const DEFAULT_HF_BASE_URL: &str = "https://huggingface.co";
 
@@ -49,6 +59,10 @@ pub(crate) struct LocalModel {
     /// Its context, in tokens; `None` when left out.
     #[serde(default)]
     pub(crate) context: Option<u32>,
+    /// `thinking`: `never`, `always` or `switchable` (S-6.21); `None` when
+    /// left out. Checked by [`parse`].
+    #[serde(default)]
+    pub(crate) thinking: Option<String>,
 }
 
 /// The Gateway's bearer key (C-10.1). Never shown by `Debug`.
@@ -93,6 +107,10 @@ pub(crate) struct Settings {
     /// The `models` of the profile [`PROFILE`], in order (S-1.2); empty
     /// when the file has no such profile.
     pub(crate) profile_models: Vec<String>,
+    /// `[timeouts] load_stall_seconds` (S-1.11, S-2.22).
+    pub(crate) load_stall_seconds: u64,
+    /// `[timeouts] load_max_seconds` (S-1.11, S-2.22).
+    pub(crate) load_max_seconds: u64,
 }
 
 /// Why the settings could not be had.
@@ -153,6 +171,8 @@ struct Document {
     #[serde(default)]
     hf: Hf,
     #[serde(default)]
+    timeouts: Timeouts,
+    #[serde(default)]
     local_model: Vec<LocalModel>,
     #[serde(default)]
     profile: Vec<Profile>,
@@ -163,6 +183,13 @@ struct Document {
 struct Hf {
     base_url: Option<String>,
     token: Option<String>,
+}
+
+/// `[timeouts]` as written: only the load limits (S-2.22).
+#[derive(Debug, Default, Deserialize)]
+struct Timeouts {
+    load_stall_seconds: Option<i64>,
+    load_max_seconds: Option<i64>,
 }
 
 /// One `[[profile]]` as written.
@@ -362,6 +389,28 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| DEFAULT_HF_BASE_URL.to_owned());
     let hf_token = document.hf.token.filter(|token| !token.trim().is_empty());
+    let load_stall_seconds = at_least_one(
+        "load_stall_seconds",
+        document.timeouts.load_stall_seconds,
+        DEFAULT_LOAD_STALL_SECONDS,
+        &mut problems,
+    );
+    let load_max_seconds = at_least_one(
+        "load_max_seconds",
+        document.timeouts.load_max_seconds,
+        DEFAULT_LOAD_MAX_SECONDS,
+        &mut problems,
+    );
+    for model in &document.local_model {
+        if let Some(thinking) = &model.thinking
+            && !THINKING_VALUES.contains(&thinking.as_str())
+        {
+            problems.push(format!(
+                "local_model \"{}\".thinking: one of never, always, switchable",
+                model.name
+            ));
+        }
+    }
     let profile_models = document
         .profile
         .into_iter()
@@ -376,6 +425,8 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             hf_token,
             local_models: document.local_model,
             profile_models,
+            load_stall_seconds,
+            load_max_seconds,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
@@ -402,6 +453,19 @@ pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
         "{setting} ({}) is a network or device path; only files and folders on this computer's drives may be named (Windows would contact the computer it names)",
         path.display()
     )
+}
+
+/// `[timeouts] <key>`: `value`, or `default` when left out; a value below 1
+/// is a problem (S-2.4) and gives `default`.
+fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Vec<String>) -> u64 {
+    match value.map(u64::try_from) {
+        None => default,
+        Some(Ok(value)) if value >= 1 => value,
+        Some(_) => {
+            problems.push(format!("timeouts.{key} must be at least 1"));
+            default
+        }
+    }
 }
 
 #[cfg(test)]

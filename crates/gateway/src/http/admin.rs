@@ -1,7 +1,7 @@
 //! Workshop's admin routes (C-7.1, C-7.2, C-7.4) and `POST /shutdown`
 //! (C-3.7). The MVP always serves the profile `default` (PLAN.md, the
 //! conductor's sprint-1 choice), and `/admin/status` has the contract's two
-//! fields and `loading_models` (S-10.24).
+//! fields, `models` and `loading_models` (S-10.24).
 
 use axum::body::Body;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
@@ -21,11 +21,12 @@ struct Profiles {
 }
 
 /// `GET /admin/status`'s body: the contract's minimum (C-7.2) and
-/// `loading_models` (S-10.24).
+/// `models` and `loading_models` (S-10.24).
 #[derive(Serialize)]
 struct Status {
     profile: &'static str,
     progress: Summary,
+    models: Vec<String>,
     loading_models: Vec<String>,
 }
 
@@ -47,7 +48,8 @@ pub(super) fn status(gate: &Gate) -> Response {
     ok_json(&Status {
         profile: PROFILE,
         progress: gate.progress.snapshot(),
-        loading_models: gate.loading.names(),
+        models: gate.models.listed_ids(),
+        loading_models: gate.models.loading_names(),
     })
 }
 

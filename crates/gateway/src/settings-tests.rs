@@ -251,3 +251,48 @@ fn s3_15_a_broken_hf_token_is_never_quoted() {
     let message = problems("[server]\napi_key = \"k\"\n[hf]\ntoken = hf_secret_value\n");
     assert!(!message.contains("hf_secret_value"), "{message}");
 }
+
+const MINIMAL: &str = "[server]\napi_key = \"k\"\n";
+
+#[test]
+fn s1_11_the_load_limits_default_and_must_be_at_least_one() {
+    let settings = parse(Path::new("s.toml"), MINIMAL).unwrap();
+    assert_eq!(settings.load_stall_seconds, 600);
+    assert_eq!(settings.load_max_seconds, 3600);
+    let text = format!("{MINIMAL}[timeouts]\nload_stall_seconds = 2\nload_max_seconds = 9\n");
+    let settings = parse(Path::new("s.toml"), &text).unwrap();
+    assert_eq!(settings.load_stall_seconds, 2);
+    assert_eq!(settings.load_max_seconds, 9);
+    let text = format!("{MINIMAL}[timeouts]\nload_stall_seconds = 0\nload_max_seconds = -3\n");
+    let found = problems(&text);
+    assert!(
+        found.contains("timeouts.load_stall_seconds must be at least 1"),
+        "{found}"
+    );
+    assert!(
+        found.contains("timeouts.load_max_seconds must be at least 1"),
+        "{found}"
+    );
+}
+
+#[test]
+fn s6_21_a_models_thinking_must_be_never_always_or_switchable() {
+    let entry = |thinking: &str| {
+        format!("{MINIMAL}[[local_model]]\nname = \"m\"\nsource = \"C:/m.gguf\"\n{thinking}")
+    };
+    for value in ["never", "always", "switchable"] {
+        let settings = parse(
+            Path::new("s.toml"),
+            &entry(&format!("thinking = \"{value}\"\n")),
+        )
+        .unwrap();
+        assert_eq!(settings.local_models[0].thinking.as_deref(), Some(value));
+    }
+    let settings = parse(Path::new("s.toml"), &entry("")).unwrap();
+    assert_eq!(settings.local_models[0].thinking, None);
+    let found = problems(&entry("thinking = \"sometimes\"\n"));
+    assert!(
+        found.contains("local_model \"m\".thinking: one of never, always, switchable"),
+        "{found}"
+    );
+}

@@ -12,30 +12,26 @@
 # ones that are not fully built, and record the new commit below.
 # spec commit: 0df2f7ecd3da5b3fc20ba38f663b6f0fa52ac05a
 
-S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); in step 8 starting the model servers of the profile's models (their downloads are built); a request that would start a model server waiting for step 6
-S-1.2  partly built: loading each model after its download (starting its model server, S-10), a request naming it answered as C-11.3 says, its `loading` state in `loading_models`, the busy summary while it starts, listing it in `/v1/models` once ready; local sources that are a file or a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
-S-1.3
-S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says (model loads come in milestone 2.3)
+S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray or the Settings URL (C-3.6, C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
+S-1.2  partly built: a request naming a loading model answered as C-11.3 says (no route names a model until the chat route, sprint 3); local sources that are a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
+S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
+S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
 S-1.5
 S-1.6
-S-1.7
-S-1.8
-S-1.9
-S-1.10
-S-1.11
-S-1.12
+S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the record of running model servers (S-1.14); the projector (`--mmproj`); the load options of S-11 beyond `-c` and `--fit on`
+S-1.11  partly built: the resident memory passing its highest value counts as progress, and that value published as the loaded bytes (S-10.22); only new output lines count as progress; the half-started model server's record entry removed (no record yet, S-1.14)
+S-1.12  partly built: the files are in `<home>/.runvil/gateway-v2/logs` (PLAN.md, the owner's decision 1 and sprint-1 answer), not `<home>/.runvil/logs`, until the move to the contract's locations
 S-1.13
 S-1.14
 S-1.15
 S-1.16
 S-1.17
-S-1.18
+S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page; `GET /v1/models/{id}` (S-9.6)
 S-1.19
-S-1.20
+S-1.20  partly built: removing the record entry (no record yet, S-1.14); the unload, making room and restart callers (S-10, S-1.17); the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
-S-1.22
 S-1.23
-S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); cancelling running downloads (S-1.25); stopping every model server, ones still loading included (S-1.20, S-1.21)
+S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); cancelling running downloads (S-1.25); stopping model servers on Linux and macOS (S-1.21)
 S-1.25
 S-1.26
 S-1.27
@@ -156,14 +152,14 @@ S-6.10
 S-6.11
 S-6.12
 S-6.13
-S-6.14
+S-6.14  partly built: the levels of the "on/off and effort" and "effort only" kinds, and whether a template keeps earlier thinking (`preserve_thinking`)
 S-6.15
 S-6.16
 S-6.17
 S-6.18
 S-6.19
 S-6.20
-S-6.21
+S-6.21  partly built: embedding and rerank models reporting `never` (no `kind` yet); online models (section 16)
 S-6.22
 S-7.1
 S-7.2
@@ -222,11 +218,10 @@ S-8.28
 S-8.29
 S-8.30
 S-8.31
-S-9.1
-S-9.2
+S-9.1  partly built: online models, live-transcription models and aliases in the list; a trailing `/`; keyless callers on this computer (S-3.2); the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
+S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_tool_calls`, `max_output` and `default_temperature` (always `chat`, `""`, `false`, `false`, left out); vision and embedding models (S-9.16); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9); the configuration checks of those keys
 S-9.3
-S-9.4
-S-9.5
+S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
 S-9.7
 S-9.8
@@ -245,7 +240,7 @@ S-9.20
 S-9.21
 S-9.22
 S-9.23
-S-10.1
+S-10.1  partly built: `unloaded` after an unload, making room, idleness, a cancelled, abandoned or refused load (none of these exist yet); the states shown in `/admin/status` `local_models` (S-10.25), the library, `/health` and `GET /models`
 S-10.2
 S-10.3
 S-10.4
@@ -267,8 +262,8 @@ S-10.19
 S-10.20
 S-10.21
 S-10.22
-S-10.23
-S-10.24  partly built: only `profile`, `progress` and `loading_models` are answered, and `loading_models` lists only models that are downloading (no `loading` state yet); `?model=`, `models`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech` and the Settings page's fields
+S-10.23  partly built: `Starting <name> <p>%` while the load fraction is known (S-10.22); applying settings (S-2.9)
+S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `version`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
 S-10.26
 S-10.27
@@ -280,7 +275,7 @@ S-10.32
 S-11.1
 S-11.2
 S-11.3
-S-11.4
+S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk at 8,192 tokens (S-19)
 S-11.5
 S-11.6
 S-11.7
@@ -570,7 +565,7 @@ S-17.33
 S-17.34
 S-17.35
 S-18.1  partly built: the cancel mark `.runvil-<QUANT>.cancelled` (S-18.29); `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
-S-18.2  partly built: only start-up loads download, and they stop once the files are there (the model server start, removing any download mark of the version (S-18.29), the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22) and the `downloading` and `failed` states; a cancel by an unload or the stop sequence; S-18.7 and S-18.21; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
+S-18.2  partly built: only start-up loads download (removing any download mark of the version (S-18.29), the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22); a cancel by an unload or the stop sequence; S-18.7 and S-18.21; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
 S-18.4  partly built: a refused token first going through S-17.6; the advice text for a download made with a caller's own token (S-18.13); a cancel
 S-18.6  partly built: `mmproj` and `helpers` are always null and empty (no projector or helper files yet); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
 S-18.7
@@ -778,8 +773,8 @@ C-4.2
 C-4.3
 C-4.4
 C-4.5
-C-5.1  partly built: the model entries and their fields (`kind`, `description`, `context`, `thinking`, the capability fields; speech-to-text entries) and listing the models that can answer now; the MVP's list is always empty (sprint 2)
-C-5.2
+C-5.1  partly built: the entry keys `kind` and `description` and the capability fields from the settings (local models are always `chat`, `""`, `images: false`, `parallel_tool_calls: false`); online models and speech-to-text entries
+C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
 C-6.1
 C-6.2
 C-7.1  partly built: listing the profiles the settings define, in their order; the MVP does not read the settings' profiles and always answers `["default"]`

@@ -36,6 +36,7 @@ fn mvp_layout_under_the_home_folder() {
     assert_eq!(found.settings_file, own.join("settings.toml"));
     assert_eq!(found.llama_dir, own.join("llama.cpp"));
     assert_eq!(found.models_dir, own.join("models"));
+    assert_eq!(found.model_logs_dir, own.join("logs"));
     assert_eq!(
         found.hf_cache,
         home.join(".cache").join("huggingface").join("hub")
@@ -46,12 +47,13 @@ fn mvp_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    assert_eq!(all.len(), 13);
+    assert_eq!(all.len(), 14);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
         &found.hf_cache,
         &found.models_dir,
+        &found.model_logs_dir,
         &found.launch_lock,
     ] {
         assert!(paths.contains(path), "{} missing", path.display());
