@@ -9,6 +9,7 @@
 //! test has to ask for it, and never `cargo build --release`, so users never
 //! get it. It runs before anything else.
 
+mod auth;
 mod chat;
 mod discovery;
 mod download;
@@ -18,12 +19,14 @@ mod log;
 mod progress;
 mod settings;
 mod startup;
+mod web;
 
 use std::io::Write as _;
 use std::process::ExitCode;
 
 use discovery::InstanceLock;
-use startup::cli::{self, Asked};
+use startup::cli::{self, Asked, Launch};
+use startup::hand_off::When;
 use startup::places::Places;
 #[cfg(debug_assertions)]
 use startup::safeguard;
@@ -53,9 +56,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
-    if let Asked::Exit(code) = cli::read(std::env::args_os()) {
-        return code;
-    }
+    let launch = match cli::read(std::env::args_os()) {
+        Asked::Serve(launch) => launch,
+        Asked::Exit(code) => return code,
+    };
     let places = match places {
         Ok(places) => places,
         Err(error) => {
@@ -78,8 +82,10 @@ fn main() -> ExitCode {
         tracing::warn!("{note}");
     }
     match claim.lock {
-        Ok(InstanceLock::Held(lock)) => startup::serve(&places, lock, &claim.sink.secrets()),
-        Ok(InstanceLock::HeldElsewhere) => second_launch(&places, &claim.sink.secrets()),
+        Ok(InstanceLock::Held(lock)) => {
+            startup::serve(&places, lock, &claim.sink.secrets(), launch)
+        }
+        Ok(InstanceLock::HeldElsewhere) => second_launch(&places, &claim.sink.secrets(), launch),
         Err(error) => {
             tracing::error!("runvil-gateway failed: {}", startup::causes(&error));
             ExitCode::FAILURE
@@ -96,9 +102,10 @@ fn say(line: &str) {
 }
 
 /// A launch that found the instance lock held: waits for the holder's live
-/// `gateway.json` and exits 0, or serves if the lock comes free first
+/// `gateway.json`, hands over its Settings page and exits 0, or serves if
+/// the lock comes free first
 /// (C-3.5, [`startup::second`]).
-fn second_launch(places: &Places, secrets: &log::Secrets) -> ExitCode {
+fn second_launch(places: &Places, secrets: &log::Secrets, launch: Launch) -> ExitCode {
     let wait = startup::second::WAIT;
     tracing::info!(
         "another process holds {}; waiting up to {} seconds for its gateway.json to go live",
@@ -118,10 +125,19 @@ fn second_launch(places: &Places, secrets: &log::Secrets) -> ExitCode {
                 "{} came free; this launch serves",
                 places.instance_lock.display()
             );
-            startup::serve(places, lock, secrets)
+            startup::serve(places, lock, secrets, launch)
         }
-        Ok(Waited::Live(port)) => {
-            tracing::info!("the Gateway on port {port} is live; this launch does not serve");
+        Ok(Waited::Live { live, at_once }) => {
+            tracing::info!(
+                "the Gateway on port {} is live; this launch does not serve",
+                live.port
+            );
+            let when = if at_once {
+                When::AlreadyLive
+            } else {
+                When::CameLive
+            };
+            startup::hand_off::hand_off(launch, when, live.port, &live.api_key, places);
             ExitCode::SUCCESS
         }
         Ok(Waited::TimedOut) => {

@@ -14,10 +14,11 @@ use crate::progress::Progress;
 use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
 
-fn gate(check_host: bool) -> Gate {
+pub(super) fn gate(check_host: bool) -> Gate {
     Gate {
         port: 8081,
         key: ApiKey::for_tests("the-key"),
+        session: crate::auth::Session::for_tests(7),
         check_host,
         progress: Progress::new(),
         models: crate::llama::models::Models::new([], 0),
@@ -31,7 +32,7 @@ fn real_table() -> Table {
     Table::build(ROUTES.iter(), REFUSED_PATHS.iter().copied()).unwrap()
 }
 
-fn served(check_host: bool) -> Served {
+pub(super) fn served(check_host: bool) -> Served {
     Served {
         gate: Arc::new(gate(check_host)),
         table: real_table(),
@@ -77,7 +78,7 @@ async fn shutdown_from_this_computer_with_the_key_asks_for_the_stop() {
 }
 
 #[test]
-fn r25_every_mvp1_route_is_signed_up_with_its_method_and_access() {
+fn r25_every_route_is_signed_up_with_its_method_and_access() {
     let table = real_table();
     let mut found: Vec<_> = table
         .routes()
@@ -86,24 +87,33 @@ fn r25_every_mvp1_route_is_signed_up_with_its_method_and_access() {
     found.sort_by_key(|(method, pattern, _)| (*pattern, *method));
     let mut expected = vec![
         ("GET", "/health", Access::Open),
-        ("GET", "/v1/models", Access::Key),
-        ("POST", "/v1/chat/completions", Access::Key),
-        ("GET", "/admin/profiles", Access::Key),
-        ("GET", "/admin/status", Access::Key),
-        ("GET", "/admin/progress", Access::Key),
-        ("POST", "/shutdown", Access::ThisComputerKey),
+        ("GET", "/v1/models", Access::KeyOrCookie),
+        ("POST", "/v1/chat/completions", Access::KeyOrCookie),
+        ("GET", "/admin/profiles", Access::KeyOrCookie),
+        ("GET", "/admin/status", Access::KeyOrCookie),
+        ("GET", "/admin/progress", Access::KeyOrCookie),
+        ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
+        ("GET", "/auth", Access::ThisComputerRouteChecks),
+        ("GET", "/config", Access::ThisComputerNoKey),
+        ("GET", "/config/", Access::ThisComputerNoKey),
+        ("GET", "/config/{*rest}", Access::ThisComputerNoKey),
     ];
     expected.sort_by_key(|(method, pattern, _)| (*pattern, *method));
     assert_eq!(found, expected);
     for (method, pattern, access) in expected {
-        let Found::Route(route, params) = table.find(method, pattern) else {
-            panic!("{method} {pattern} is not found");
+        let path = pattern.replace("{*rest}", "app.js");
+        let Found::Route(route, params) = table.find(method, &path) else {
+            panic!("{method} {path} is not found");
         };
         assert_eq!(
             (route.method, route.pattern, route.access),
             (method, pattern, access)
         );
-        assert_eq!(params, Params::default());
+        if path == pattern {
+            assert_eq!(params, Params::default());
+        } else {
+            assert_eq!(params.get("rest"), Some("app.js"));
+        }
     }
 }
 

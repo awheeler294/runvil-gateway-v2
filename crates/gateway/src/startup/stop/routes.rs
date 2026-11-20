@@ -1,5 +1,5 @@
 //! The route the stop signs up: `POST /shutdown` (C-3.7), for callers on
-//! this computer with the key.
+//! this computer with the key or the sign-in cookie.
 
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ use crate::http::registry::{Access, ROUTES, Route};
 static SHUTDOWN: Route = Route {
     method: "POST",
     pattern: "/shutdown",
-    access: Access::ThisComputerKey,
+    access: Access::ThisComputerKeyOrCookie,
     handler: shutdown,
 };
 

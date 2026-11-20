@@ -20,7 +20,7 @@ use crate::http::registry::{Access, ROUTES, Route};
 static MODELS: Route = Route {
     method: "GET",
     pattern: "/v1/models",
-    access: Access::Key,
+    access: Access::KeyOrCookie,
     handler: models,
 };
 

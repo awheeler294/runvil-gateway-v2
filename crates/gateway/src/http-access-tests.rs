@@ -1,0 +1,223 @@
+//! The access kinds through the real route table: the page's files without
+//! a key from this computer (C-10.2, S-3.2), the sign-in link and its
+//! cookie (C-8.3, S-3.3), and the routes kept to this computer (C-10.4).
+
+use std::net::SocketAddr;
+
+use axum::body::Body;
+use axum::extract::{ConnectInfo, Request};
+use axum::http::StatusCode;
+use axum::response::Response;
+
+use super::respond;
+use super::tests::served;
+
+const COOKIE_NAME: &str = "runvil-gateway-session";
+
+/// A `GET` of `path` from `peer` with `headers`, naming this computer.
+fn get(path: &str, peer: &str, headers: &[(&str, &str)]) -> Request {
+    let mut builder = Request::get(path).header("host", "127.0.0.1:8081");
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let mut request = builder.body(Body::empty()).unwrap();
+    let peer: SocketAddr = peer.parse().unwrap();
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+const HERE: &str = "127.0.0.1:5000";
+const ELSEWHERE: &str = "192.168.1.20:5000";
+
+async fn answer(path: &str, peer: &str, headers: &[(&str, &str)]) -> Response {
+    respond(&served(true), get(path, peer, headers)).await
+}
+
+async fn message(response: Response) -> String {
+    let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    value["error"]["message"].as_str().unwrap().to_owned()
+}
+
+/// The cookie `/auth` sets with the right key, as `name=value`.
+async fn signed_in() -> String {
+    let response = answer("/auth?key=the-key", HERE, &[]).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let set = response.headers()["set-cookie"].to_str().unwrap();
+    set.split(';').next().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn c10_2_s3_2_the_page_needs_no_key_from_this_computer() {
+    for path in [
+        "/config/",
+        "/config/app.js",
+        "/config/icons/runvil-icon.png",
+    ] {
+        for headers in [
+            &[][..],
+            &[("sec-fetch-site", "none")][..],
+            &[("sec-fetch-site", "same-origin")][..],
+            &[("origin", "http://127.0.0.1:8081")][..],
+        ] {
+            let response = answer(path, HERE, headers).await;
+            assert_eq!(response.status(), StatusCode::OK, "{path} {headers:?}");
+        }
+    }
+    let response = answer("/config", HERE, &[]).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.headers()["location"], "/config/");
+}
+
+#[tokio::test]
+async fn s3_2_a_keyless_page_request_that_fails_a_condition_is_refused() {
+    for (headers, expected) in [
+        (
+            &[("sec-fetch-site", "cross-site")][..],
+            "An API key is required: cross-site browser requests need a key.",
+        ),
+        (
+            &[("origin", "http://evil.example")][..],
+            "An API key is required: browser requests from other sites need a key.",
+        ),
+    ] {
+        let response = answer("/config/", HERE, headers).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{headers:?}");
+        assert_eq!(response.headers()["www-authenticate"], "Bearer");
+        assert_eq!(message(response).await, expected);
+    }
+}
+
+#[tokio::test]
+async fn s3_1_a_presented_key_on_the_page_is_judged_by_itself() {
+    let wrong = answer("/config/", HERE, &[("authorization", "Bearer nope")]).await;
+    assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(message(wrong).await, "Incorrect API key provided.");
+    let other_scheme = answer("/config/", HERE, &[("authorization", "Basic x")]).await;
+    assert_eq!(other_scheme.status(), StatusCode::UNAUTHORIZED);
+    let right = answer("/config/", HERE, &[("x-api-key", "the-key")]).await;
+    assert_eq!(right.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn c8_1_s3_3_the_page_and_the_sign_in_link_refuse_other_computers() {
+    for path in ["/config", "/config/", "/config/app.js", "/auth?key=the-key"] {
+        for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {
+            let response = answer(path, ELSEWHERE, headers).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+            assert!(response.headers().get("set-cookie").is_none());
+            assert_eq!(response.headers()["content-length"], "0");
+        }
+    }
+}
+
+#[tokio::test]
+async fn s3_3_c8_3_the_sign_in_link_sets_the_cookie_and_redirects() {
+    let response = answer("/auth?key=the-key", HERE, &[]).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let headers = response.headers();
+    assert_eq!(headers["location"], "/config/");
+    assert_eq!(headers["cache-control"], "no-store");
+    let set = headers["set-cookie"].to_str().unwrap();
+    let value = set
+        .strip_prefix(&format!("{COOKIE_NAME}="))
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    assert_eq!(value.len(), 64);
+    assert!(!value.contains("the-key"));
+    assert_eq!(
+        set,
+        format!("{COOKIE_NAME}={value}; HttpOnly; SameSite=Lax; Path=/")
+    );
+}
+
+#[tokio::test]
+async fn s3_3_a_missing_or_wrong_key_gets_401_and_no_cookie() {
+    for (path, expected) in [
+        (
+            "/auth",
+            "Missing API key: send Authorization: Bearer <key>.",
+        ),
+        (
+            "/auth?other=1",
+            "Missing API key: send Authorization: Bearer <key>.",
+        ),
+        ("/auth?key=", "Incorrect API key provided."),
+        ("/auth?key=nope", "Incorrect API key provided."),
+        ("/auth?key=the-key2", "Incorrect API key provided."),
+    ] {
+        // The headers' key is never looked at.
+        let response = answer(path, HERE, &[("authorization", "Bearer the-key")]).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
+        assert!(response.headers().get("set-cookie").is_none(), "{path}");
+        assert_eq!(message(response).await, expected, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn s3_3_the_cookie_counts_as_the_key_only_from_the_page_itself() {
+    let cookie = signed_in().await;
+    for site in ["same-origin", "none"] {
+        let response = answer(
+            "/admin/status",
+            HERE,
+            &[("cookie", &cookie), ("sec-fetch-site", site)],
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK, "{site}");
+    }
+    for headers in [
+        &[("cookie", cookie.as_str())][..],
+        &[
+            ("cookie", cookie.as_str()),
+            ("sec-fetch-site", "cross-site"),
+        ][..],
+        &[("cookie", cookie.as_str()), ("sec-fetch-site", "same-site")][..],
+    ] {
+        let response = answer("/admin/status", HERE, headers).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{headers:?}");
+    }
+    // A wrong key is refused whatever cookie comes with it.
+    let response = answer(
+        "/admin/status",
+        HERE,
+        &[
+            ("cookie", &cookie),
+            ("sec-fetch-site", "same-origin"),
+            ("authorization", "Bearer nope"),
+        ],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    // A cross-site page with the cookie is not let in to the page either.
+    let response = answer(
+        "/config/",
+        HERE,
+        &[("cookie", &cookie), ("sec-fetch-site", "cross-site")],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn s3_3_a_cookie_from_another_run_is_ignored() {
+    let other = crate::auth::Session::for_tests(8).value("the-key");
+    let response = answer(
+        "/admin/status",
+        HERE,
+        &[
+            ("cookie", &format!("{COOKIE_NAME}={other}")),
+            ("sec-fetch-site", "same-origin"),
+        ],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        message(response).await,
+        "Missing API key: send Authorization: Bearer <key>."
+    );
+}

@@ -161,7 +161,11 @@ fn another_live_gateway_is_found_by_its_file_and_health() {
     let mut file = published(8);
     file.port = port;
     publish(&places, &file).unwrap();
-    assert_eq!(live_elsewhere(&places.discovery_file, 7), Some(port));
+    let live = live_elsewhere(&places.discovery_file, 7).unwrap();
+    assert_eq!(
+        (live.port, live.api_key.as_str()),
+        (port, file.api_key.as_str())
+    );
     server.join().unwrap();
 }
 

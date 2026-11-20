@@ -208,6 +208,7 @@ Every milestone ends as in MVP 1:
   - The Gateway serves the page at `/config/`, with the spec's browser protections.
   - The sign-in link (`/auth?key=…`) sets a cookie the browser keeps.
   - A second launch of `runvil-gateway.exe` opens the page in your browser. `--print-url` and `--browser` work as the contract says.
+  - **Status (2026-11-19): done.** Reviewed: no clear bugs against the spec; a launch that had to wait for a Gateway still starting no longer opens a browser (C-3.5 says "a live one"; Workshop expects silence), fixed test-first with smaller fixes. The Gateway serves the page (still the 4.2 placeholder) and the Runvil icon at `/config/` with S-3.13's protections, to programs on this computer without a key; `/auth?key=…` sets the sign-in cookie, which counts in place of the key on every route from the page itself; a second launch opens the page signed in (`--print-url` prints the address instead, `--login` does nothing); `--print-url` and `--browser` work on a launch that serves. New library: hmac 0.13 (MIT OR Apache-2.0). Tests never open a browser: test builds record the address instead.
 - **4.4 The frame.**
   - The page's registry of screens and parts.
   - The title bar, the left menu and the screen addresses, built from it.

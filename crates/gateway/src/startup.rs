@@ -6,8 +6,11 @@
 //! the log, rotated only by the lock holder (C-12.5); the settings, written
 //! on first run; the listener; the discovery file (C-1.2). A failure before
 //! the discovery file is written goes to the log with its causes, and the
-//! process exits with a non-zero status. A launch that finds the lock held
-//! waits for the holder instead of serving ([`second`], C-3.5).
+//! process exits with a non-zero status. Once the discovery file is
+//! written, the Settings URL is printed or opened as the command line asks
+//! ([`hand_off`], C-3.6; S-1.1 step 5). A launch that finds the lock held waits for the
+//! holder instead of serving, then hands over its Settings page
+//! ([`second`], C-3.5).
 //!
 //! Once serving, a background thread does the llama.cpp start-up work
 //! (S-1.1 steps 6 and 7, [`crate::llama`]): it repairs an interrupted
@@ -23,6 +26,7 @@
 //! if it is still this process's (C-1.3), and the process exits with 0.
 
 pub(crate) mod cli;
+pub(crate) mod hand_off;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
 pub(crate) mod safeguard;
@@ -48,6 +52,7 @@ use crate::llama;
 use crate::log::{Secrets, Sink};
 use crate::progress::Progress;
 use crate::settings::{self, SettingsError};
+use cli::Launch;
 use places::Places;
 use stop::Stop;
 
@@ -97,6 +102,9 @@ pub(crate) enum StartError {
     /// could reach, or a pattern that is not valid.
     #[error(transparent)]
     Routes(#[from] http::registry::TableError),
+    /// The sign-in secret could not be chosen (S-3.3).
+    #[error("cannot choose the sign-in secret: {0}")]
+    Session(String),
     /// The chat relay could not be made.
     #[error("cannot make the chat relay: {0}")]
     Relay(String),
@@ -151,12 +159,12 @@ pub(crate) fn claim(places: &Places) -> Claim {
 }
 
 /// Serves until stopped, holding `lock` until the end. Logging must be on.
-pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets) -> ExitCode {
+pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets, launch: Launch) -> ExitCode {
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(StartError::Runtime)
-        .and_then(|runtime| runtime.block_on(serving(places, secrets)));
+        .and_then(|runtime| runtime.block_on(serving(places, secrets, launch)));
     let code = match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -171,7 +179,7 @@ pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets) -> ExitCode 
 /// Reads the settings, binds, publishes the discovery file and serves until
 /// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
 /// sequence (S-1.24).
-async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
+async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(), StartError> {
     let pid = std::process::id();
     let (settings, created) =
         settings::load_or_create(&places.settings_file, &places.settings_temp(pid))?;
@@ -207,6 +215,7 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
+        session: crate::auth::Session::new().map_err(StartError::Session)?,
         check_host: address.ip().is_loopback(),
         progress: progress.clone(),
         models: models.clone(),
@@ -231,6 +240,17 @@ async fn serving(places: &Places, secrets: &Secrets) -> Result<(), StartError> {
         "runvil-gateway {} serving on http://{address}",
         env!("CARGO_PKG_VERSION")
     );
+    // S-1.1 step 5: the Settings URL printed or opened, as asked, off the
+    // runtime's one thread on a thread left to run by itself, so opening a
+    // browser never holds up serving or the stop.
+    let (port, key, hand_places) = (
+        address.port(),
+        settings.api_key.as_str().to_owned(),
+        places.clone(),
+    );
+    drop(std::thread::spawn(move || {
+        hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
+    }));
     start_up(places, &settings, secrets, progress, &models);
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),

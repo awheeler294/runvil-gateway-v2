@@ -1,0 +1,76 @@
+use axum::http::StatusCode;
+
+use super::{CONTENT_SECURITY_POLICY, FILES, INDEX, PERMISSIONS_POLICY, answer, find, found};
+
+#[test]
+fn c8_1_the_built_page_is_packed_in_sorted_with_content_types() {
+    let names: Vec<_> = FILES.iter().map(|file| file.name).collect();
+    for name in [
+        "app.css",
+        "app.js",
+        "icons/runvil-icon.png",
+        "icons/runvil-icon@2x.png",
+        "index.html",
+    ] {
+        assert!(names.contains(&name), "{name} in {names:?}");
+    }
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    assert_eq!(names, sorted);
+    for (name, kind) in [
+        ("index.html", "text/html; charset=utf-8"),
+        ("app.js", "text/javascript; charset=utf-8"),
+        ("app.css", "text/css; charset=utf-8"),
+        ("icons/runvil-icon.png", "image/png"),
+    ] {
+        assert_eq!(find(name).unwrap().content_type, kind, "{name}");
+    }
+    let page = std::str::from_utf8(find(INDEX).unwrap().bytes).unwrap();
+    assert!(page.contains("<title>Runvil Gateway Config</title>"));
+}
+
+#[test]
+fn s3_13_the_page_gets_every_protection_and_other_files_nosniff() {
+    let page = answer(INDEX);
+    assert_eq!(page.status(), StatusCode::OK);
+    let headers = page.headers();
+    assert_eq!(headers["content-security-policy"], CONTENT_SECURITY_POLICY);
+    assert_eq!(
+        CONTENT_SECURITY_POLICY,
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    );
+    assert_eq!(headers["x-frame-options"], "DENY");
+    assert_eq!(headers["referrer-policy"], "no-referrer");
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(headers["permissions-policy"], PERMISSIONS_POLICY);
+    assert_eq!(
+        PERMISSIONS_POLICY,
+        "camera=(), microphone=(), geolocation=()"
+    );
+    let length = find(INDEX).unwrap().bytes.len().to_string();
+    assert_eq!(headers["content-length"], length.as_str());
+    for name in ["app.js", "app.css", "icons/runvil-icon@2x.png"] {
+        let file = answer(name);
+        assert_eq!(file.status(), StatusCode::OK, "{name}");
+        assert_eq!(file.headers()["x-content-type-options"], "nosniff");
+        assert!(file.headers().get("content-security-policy").is_none());
+    }
+}
+
+#[test]
+fn c8_1_unknown_files_are_not_found_and_config_redirects() {
+    for name in [
+        "",
+        "nope.js",
+        "icons/",
+        "../Cargo.toml",
+        "ICONS/runvil-icon.png",
+    ] {
+        assert_eq!(answer(name).status(), StatusCode::NOT_FOUND, "{name}");
+    }
+    let redirect = found("/config/");
+    assert_eq!(redirect.status(), StatusCode::FOUND);
+    assert_eq!(redirect.headers()["location"], "/config/");
+    assert_eq!(redirect.headers()["content-length"], "0");
+}

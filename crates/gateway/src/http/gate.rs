@@ -14,6 +14,9 @@ pub(crate) struct Gate {
     pub(crate) port: u16,
     /// The bearer key.
     pub(crate) key: ApiKey,
+    /// This run's sign-in secret, which makes and checks the sign-in
+    /// cookie (S-3.3).
+    pub(crate) session: crate::auth::Session,
     /// Whether the `Host` check applies: only while listening on a loopback
     /// address (C-1.5).
     pub(crate) check_host: bool,

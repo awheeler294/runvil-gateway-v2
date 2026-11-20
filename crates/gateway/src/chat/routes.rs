@@ -18,7 +18,7 @@ use crate::http::registry::{Access, ROUTES, Route};
 static COMPLETIONS: Route = Route {
     method: "POST",
     pattern: "/v1/chat/completions",
-    access: Access::Key,
+    access: Access::KeyOrCookie,
     handler: completions,
 };
 

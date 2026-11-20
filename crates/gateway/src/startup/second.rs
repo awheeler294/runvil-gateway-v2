@@ -2,7 +2,12 @@
 //!
 //! It never serves beside the holder. It waits until the holder's
 //! `gateway.json` is live (its `pid` is not this process's, and `/health`
-//! answers 200), then exits 0, because Workshop's launcher fails a launched
+//! answers 200), then hands over its Settings page (opened in the browser,
+//! or its URL printed, [`super::hand_off`]) and exits 0, even when that
+//! hand-over fails. A launch that had to wait for a Gateway still starting
+//! opens no browser: it is a launch that raced that Gateway's start, such
+//! as Workshop's (C-3.5 hands over only "while a live one exists"). It
+//! exits 0 because Workshop's launcher fails a launched
 //! process that exits before a live `gateway.json` exists. Meanwhile it
 //! keeps asking for the lock: if the holder was a Gateway that is still
 //! dying, Windows may release its lock a little late (C-3.8), and this
@@ -15,7 +20,7 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::discovery::{self, InstanceLock};
+use crate::discovery::{self, InstanceLock, Live};
 
 /// How often the lock and `gateway.json` are looked at (Workshop's poll,
 /// C-3.4).
@@ -28,8 +33,15 @@ pub(crate) const WAIT: Duration = Duration::from_secs(30);
 pub(crate) enum Waited {
     /// The lock came free and this launch now holds it: serve.
     Lock(File),
-    /// Another Gateway is live on this port: exit 0.
-    Live(u16),
+    /// Another Gateway is live: exit 0, after handing over its Settings
+    /// page when it was live `at_once` (C-3.5).
+    Live {
+        /// The live Gateway.
+        live: Live,
+        /// Whether it was live at the first look, so that this launch did
+        /// not have to wait for a Gateway still starting.
+        at_once: bool,
+    },
     /// Neither happened within the wait.
     TimedOut,
 }
@@ -45,16 +57,18 @@ pub(crate) fn wait_for_winner(
     wait: Duration,
 ) -> io::Result<Waited> {
     let deadline = Instant::now() + wait;
+    let mut at_once = true;
     loop {
         if let InstanceLock::Held(file) = discovery::take_instance_lock(instance_lock)? {
             return Ok(Waited::Lock(file));
         }
-        if let Some(port) = discovery::live_elsewhere(discovery_file, own_pid) {
-            return Ok(Waited::Live(port));
+        if let Some(live) = discovery::live_elsewhere(discovery_file, own_pid) {
+            return Ok(Waited::Live { live, at_once });
         }
         if Instant::now() >= deadline {
             return Ok(Waited::TimedOut);
         }
+        at_once = false;
         std::thread::sleep(poll);
     }
 }

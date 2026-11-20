@@ -20,7 +20,7 @@ fn routes(list: &[(&'static str, &'static str)]) -> &'static [Route] {
         .map(|&(method, pattern)| Route {
             method,
             pattern,
-            access: Access::Key,
+            access: Access::KeyOrCookie,
             handler: nothing,
         })
         .collect();

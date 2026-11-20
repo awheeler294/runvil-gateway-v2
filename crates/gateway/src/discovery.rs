@@ -17,7 +17,7 @@ use crate::startup::places::Places;
 
 mod live;
 
-pub(crate) use live::live_elsewhere;
+pub(crate) use live::{Live, live_elsewhere};
 
 /// How many times renaming a new discovery file into place, or removing
 /// it, is tried while Windows reports it as in use (a reader has it open).

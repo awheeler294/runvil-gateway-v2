@@ -21,16 +21,26 @@ use linkme::distributed_slice;
 use super::Gate;
 use pattern::Segment;
 
-/// Who may call a route.
+/// Who may call a route. "This computer" means a loopback peer; a peer
+/// elsewhere gets a bare 403 before any key is looked at (C-3.7, C-10.4).
+/// The sign-in cookie counts in place of the key on every route, but only
+/// on requests whose `Sec-Fetch-Site` is `same-origin` or `none` (S-3.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Access {
     /// Anyone the `Host` check admits; no key (C-2.1).
     Open,
-    /// Callers with the key (C-10.1).
-    Key,
-    /// Callers on this computer with the key; a peer elsewhere gets a bare
-    /// 403 before the key is looked at (C-3.7).
-    ThisComputerKey,
+    /// Callers with the key or the sign-in cookie (C-10.1, S-3.3).
+    KeyOrCookie,
+    /// Callers on this computer with the key or the sign-in cookie (C-3.7).
+    ThisComputerKeyOrCookie,
+    /// Callers on this computer; with no key at all, a program there is
+    /// let in on the conditions of loopback trust (C-10.2, S-3.2), else it
+    /// needs the key or the sign-in cookie. The page's files (C-8.1).
+    ThisComputerNoKey,
+    /// Callers on this computer; the route checks what it needs itself and
+    /// the headers' keys are not looked at (the sign-in link's `?key=`,
+    /// C-8.3, C-10.1).
+    ThisComputerRouteChecks,
 }
 
 /// The code that answers a route: the Gateway's state and the request, with
@@ -82,13 +92,6 @@ pub(crate) struct Params(Vec<(&'static str, String)>);
 
 impl Params {
     /// The piece named `name`, as it appears in the path.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "no MVP 1 route has a named piece; the Local page's routes will"
-        )
-    )]
     pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.0
             .iter()

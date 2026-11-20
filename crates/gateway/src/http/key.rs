@@ -10,7 +10,7 @@ use axum::http::header::AUTHORIZATION;
 use subtle::ConstantTimeEq as _;
 
 /// The header that can carry the key instead of `Authorization`.
-const X_API_KEY: &str = "x-api-key";
+pub(crate) const X_API_KEY: &str = "x-api-key";
 
 /// Why a request was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

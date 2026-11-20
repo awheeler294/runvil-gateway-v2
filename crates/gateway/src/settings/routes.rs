@@ -24,7 +24,7 @@ use crate::http::registry::{Access, ROUTES, Route, now};
 static PROFILES: Route = Route {
     method: "GET",
     pattern: "/admin/profiles",
-    access: Access::Key,
+    access: Access::KeyOrCookie,
     handler: profiles,
 };
 

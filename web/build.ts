@@ -1,5 +1,6 @@
 // Builds the page (R-71, R-91) into dist/: app.js and app.css from the
-// TypeScript in src/, and index.html copied as it is.
+// TypeScript in src/, index.html copied as it is, and the Runvil icon's
+// `.png` files from src/icons/ into icons/ (C-8.1).
 //
 // The entry point is virtual (PLAN-MVP2.md, "Page side"): a small esbuild
 // plugin makes it at build time, importing every src/**/register.ts (each
@@ -94,6 +95,17 @@ async function main(): Promise<void> {
     outdir: out,
   });
   cpSync(join(src, "index.html"), join(out, "index.html"));
+  copyIcons(join(src, "icons"), join(out, "icons"));
+}
+
+/** Copies the `.png` files of `from` (the Runvil icon, C-8.1) into `to`. */
+function copyIcons(from: string, to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith(".png")) {
+      cpSync(join(from, entry.name), join(to, entry.name));
+    }
+  }
 }
 
 main().catch((error: unknown) => {

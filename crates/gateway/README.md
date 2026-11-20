@@ -73,10 +73,20 @@ A known model not ready yet gets 503 with `Retry-After: 5`:
 `model_loading` while it starts or waits its start-up turn,
 `model_not_loaded` otherwise; an unknown
 one 404 `model_not_found`.
+It serves the page (`web/dist`, packed in by `build.rs`) at `/config/`
+with the browser protections of S-3.13, to programs on this computer
+without a key; `GET /auth?key=<key>` sets the sign-in cookie
+`runvil-gateway-session` (HMAC of the key with a secret chosen at each
+start), which counts in place of the key from the page itself
+(`Sec-Fetch-Site` `same-origin` or `none`). `--print-url` prints the
+Settings URL and `--browser` opens it once serving; a launch beside a live
+Gateway opens the page signed in (or prints the URL, or nothing under
+`--login`). Test builds never open a browser: they record the URL in
+`<home>/.runvil/gateway-v2/test-opened-urls.txt`.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
-instance lock, finding another live Gateway), `http` (routes, checks,
-errors), `chat` (the chat relay), `llama` (finding and installing
+instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
+sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
 Face), `progress` and `log`. In

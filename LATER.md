@@ -181,6 +181,12 @@ the code).
     `0%` while the repo's file list is read again (S-18.2), even when every
     file is already there and nothing is fetched; S-18.35 speaks only of a
     download that runs (question for the owner, 2026-11-19).
+- **The sign-in cookie** (from milestone 4.3's review; for the spec side
+  to consider, S-3.3): browsers do not keep cookies apart by port, so
+  every server on `127.0.0.1` the browser visits receives
+  `runvil-gateway-session`, and a program on this computer that gets it
+  could replay it with a forged `Sec-Fetch-Site: none`. This comes from
+  S-3.3's design (a cookie with `Path=/` and no port), not from the code.
 
 ## Partly built IDs
 

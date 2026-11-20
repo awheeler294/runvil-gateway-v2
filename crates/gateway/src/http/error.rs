@@ -108,6 +108,17 @@ impl ApiError {
         )
     }
 
+    /// 401 for a request from this computer with no key that fails a
+    /// condition of loopback trust, with S-3.2's `message`.
+    pub(crate) fn keyless_refused(message: &'static str) -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            ErrorType::Authentication,
+            "unauthorized",
+            message,
+        )
+    }
+
     /// 404 for a path no route serves (S-4.16, S-4.17).
     pub(crate) fn route_not_found() -> Self {
         Self::new(

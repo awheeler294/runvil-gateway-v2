@@ -145,6 +145,14 @@ impl Places {
         self.own_dir.join(format!("llama.cpp.{purpose}"))
     }
 
+    /// `test-opened-urls.txt`, where test builds record each URL they would
+    /// have opened in a browser instead of opening it (C-3.5, C-3.6), in
+    /// the Gateway v2 folder.
+    #[cfg(debug_assertions)]
+    pub(crate) fn opened_urls(&self) -> PathBuf {
+        self.own_dir.join("test-opened-urls.txt")
+    }
+
     /// Every place, named, in a fixed order.
     #[cfg_attr(
         not(debug_assertions),

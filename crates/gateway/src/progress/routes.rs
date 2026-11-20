@@ -27,7 +27,7 @@ use crate::settings::PROFILE;
 static STATUS: Route = Route {
     method: "GET",
     pattern: "/admin/status",
-    access: Access::Key,
+    access: Access::KeyOrCookie,
     handler: status,
 };
 
@@ -39,7 +39,7 @@ static STATUS: Route = Route {
 static PROGRESS: Route = Route {
     method: "GET",
     pattern: "/admin/progress",
-    access: Access::Key,
+    access: Access::KeyOrCookie,
     handler: progress,
 };
 

@@ -2,6 +2,7 @@
 //! `pid` is not this process's, and `GET /health` on its port answers 200.
 //! A launch that lost the instance lock waits for this (C-3.5).
 
+use std::fmt;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -18,18 +19,37 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 /// The most of the answer that is read: its status line is all that counts.
 const READ_LIMIT: usize = 256;
 
-/// The port of the live Gateway `discovery_file` names, unless it is
-/// `own_pid`, or the file is missing, unreadable, or names a Gateway that
-/// does not answer `/health` with 200.
-pub(crate) fn live_elsewhere(discovery_file: &Path, own_pid: u32) -> Option<u16> {
+/// Another Gateway, serving now, as its `gateway.json` names it.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Live {
+    /// Its port.
+    pub(crate) port: u16,
+    /// Its key.
+    pub(crate) api_key: String,
+}
+
+impl fmt::Debug for Live {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Live")
+            .field("port", &self.port)
+            .field("api_key", &"<redacted>")
+            .finish()
+    }
+}
+
+/// The live Gateway `discovery_file` names, unless it is `own_pid`, or the
+/// file is missing, unreadable, has no key, or names a Gateway that does
+/// not answer `/health` with 200.
+pub(crate) fn live_elsewhere(discovery_file: &Path, own_pid: u32) -> Option<Live> {
     let bytes = fs::read(discovery_file).ok()?;
     let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let pid = value.get("pid")?.as_u64()?;
     let port = u16::try_from(value.get("port")?.as_u64()?).ok()?;
+    let api_key = value.get("api_key")?.as_str()?.to_owned();
     if pid == u64::from(own_pid) || port == 0 {
         return None;
     }
-    healthy(port).then_some(port)
+    healthy(port).then_some(Live { port, api_key })
 }
 
 /// Whether `GET /health` on `127.0.0.1:port`, sent as Workshop's probe
