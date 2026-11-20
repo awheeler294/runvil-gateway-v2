@@ -31,6 +31,9 @@ mod chat;
 #[path = "real_harness.rs"]
 mod harness;
 
+#[path = "real_loads.rs"]
+mod loads;
+
 #[path = "real_downloads.rs"]
 mod downloads;
 

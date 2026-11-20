@@ -10,6 +10,12 @@ the code).
   sideways-scroll hint, and the cleaning tests. Libraries: marked (MIT),
   DOMPurify (MPL-2.0 or Apache-2.0). See PLAN-MVP2.md, "Next, right after
   MVP 2".
+- **An idea for the owner: check a model's file before unloading the one
+  before it** (milestone 5.2's review; OVERNIGHT-DECISIONS.md 15). The
+  load route follows S-10.5's order: it makes room, then looks for the
+  file, so loading a model whose file is missing unloads Workshop's model
+  for nothing. Checking first would keep it loaded, as D-83 already chose
+  for adapters. A spec question.
 - **Left out of MVP 2 (PLAN-MVP2.md section 5), for later stages:**
   - models already in the Hugging Face cache, LM Studio or Ollama, scan
     folders and chosen download folders (S-19.6, S-19.10 to S-19.19,

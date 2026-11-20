@@ -178,3 +178,50 @@ fn s1_20_stopping_one_that_already_exited_or_stopping_twice_does_nothing_more() 
         logs.text()
     );
 }
+
+#[test]
+fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_the_total() {
+    use std::time::Duration;
+
+    use super::{Launch, Limits, loaded};
+    use crate::llama::models::{Models, State};
+    use crate::llama::port::Ports;
+    use crate::progress::{Progress, Summary};
+
+    let models = Models::new(["m".to_owned()], 0);
+    models.try_begin("m", State::Loading);
+    models.load_bytes("m", 1000);
+    let (ports, progress) = (Ports::default(), Progress::new());
+    let launch = Launch {
+        program: Path::new("llama-server"),
+        name: "m",
+        file: Path::new("m.gguf"),
+        context: None,
+        logs_dir: Path::new("logs"),
+        ports: &ports,
+        limits: Limits {
+            stall: Duration::from_secs(1),
+            max: Duration::from_secs(1),
+        },
+        build_options: &[],
+        bytes_total: 1000,
+        progress: &progress,
+    };
+    loaded(&launch, &models, 427);
+    assert_eq!(
+        models.progress("m").map(|p| (p.loaded, p.total)),
+        Some((427, 1000))
+    );
+    assert_eq!(
+        progress.snapshot(),
+        Summary {
+            busy: true,
+            text: "Starting m 42%".to_owned()
+        }
+    );
+    // Past the total, the bytes still count but the text has no percent.
+    progress.set(Summary::default());
+    loaded(&launch, &models, 1500);
+    assert_eq!(models.progress("m").map(|p| p.loaded), Some(1500));
+    assert_eq!(progress.snapshot(), Summary::default());
+}

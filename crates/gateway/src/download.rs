@@ -22,7 +22,9 @@
 //! log line `model "<name>": its file is ready at <path>`), its model server
 //! is started. A model whose `source` is a GGUF file on this computer is
 //! started from that file without a download; a link (S-18.37) is not
-//! loaded yet. Models are kept in `<home>/.runvil/gateway-v2/models`
+//! loaded yet. A model a load route has loaded or begun loading before its
+//! turn is left as it is. The load route's own downloads use [`for_load`]
+//! too (S-10.5), and an unload cancels either (S-10.9). Models are kept in `<home>/.runvil/gateway-v2/models`
 //! (PLAN.md, the owner's decision 1); the Hugging Face cache is never read
 //! or written.
 
@@ -38,7 +40,9 @@ use std::sync::Arc;
 
 use crate::llama::install::percent;
 use crate::llama::load::Loader;
-use crate::progress::{Progress, Summary};
+use crate::llama::models::State;
+use crate::llama::server::CANCELLED;
+use crate::progress::Summary;
 use crate::settings::LocalModel;
 use hub::Hub;
 use pick::HfSource;
@@ -56,9 +60,8 @@ pub(crate) struct StartUp {
     pub(crate) local_models: Vec<LocalModel>,
     /// The profile's `models`, in order.
     pub(crate) profile_models: Vec<String>,
-    /// The progress summary.
-    pub(crate) progress: Progress,
-    /// Starts the model servers, and holds the models' states.
+    /// Starts the model servers, and holds the models' states and the
+    /// progress summary.
     pub(crate) loader: Arc<Loader>,
 }
 
@@ -127,52 +130,113 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             loader.models.not_waiting(name);
             continue;
         }
-        let file = if is_path_or_link(&model.source) {
+        let on_disk = is_path_or_link(&model.source);
+        let first = if on_disk {
+            State::Loading
+        } else {
+            State::Downloading
+        };
+        // Checked and begun at once: a load route may have loaded it, or
+        // begun loading it, before its turn (S-10.4, S-10.5).
+        if !loader.models.try_begin(name, first) {
+            continue;
+        }
+        let file = if on_disk {
             PathBuf::from(&model.source)
         } else {
-            loader.models.downloading(name);
-            start.progress.set(Summary {
-                busy: true,
-                text: progress_text(name, 0, None),
-            });
-            match in_runtime(start, name, &model.source) {
-                Ok(file) => {
-                    tracing::info!("model \"{name}\": its file is ready at {}", file.display());
-                    file
-                }
-                Err(reason) => {
-                    loader.fail(name, &format!("model \"{name}\": {reason}"));
-                    start.progress.set(Summary::default());
-                    continue;
-                }
+            let place = Place {
+                models_dir: &start.models_dir,
+                hf_base_url: &start.hf_base_url,
+                token: start.token.as_deref(),
+            };
+            match for_load(&place, loader, name, &model.source) {
+                Ok(file) => file,
+                Err(_) => continue,
             }
         };
-        loader.load(program, model, &file);
+        loader.load(program, model, &file, None);
     }
 }
 
-/// Makes sure of `source`'s files for the model `name` on a runtime of its
-/// own; the first model file.
-fn in_runtime(start: &StartUp, name: &str, source: &str) -> Result<PathBuf, String> {
+/// Where a load's files come from.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Place<'a> {
+    /// The models folder.
+    pub(crate) models_dir: &'a Path,
+    /// `[hf] base_url`.
+    pub(crate) hf_base_url: &'a str,
+    /// The Hugging Face token the download uses (S-18.13), if any.
+    pub(crate) token: Option<&'a str>,
+}
+
+/// Makes sure of `source`'s files for the model `name`, `downloading`, on
+/// a runtime of its own, with the progress text of S-18.35; the first
+/// model file. An unload cancels it (S-10.9): the model is then `unloaded`
+/// and the partial file kept (S-18.4). A failure leaves the model `failed`
+/// with the reason; either way the reason is given back.
+pub(crate) fn for_load(
+    place: &Place<'_>,
+    loader: &Loader,
+    name: &str,
+    source: &str,
+) -> Result<PathBuf, String> {
+    let progress = &loader.progress;
+    progress.set(Summary {
+        busy: true,
+        text: progress_text(name, 0, None),
+    });
+    let fetched = in_runtime(place, loader, name, source);
+    match &fetched {
+        Ok(file) => {
+            tracing::info!("model \"{name}\": its file is ready at {}", file.display());
+        }
+        Err(reason) if reason == CANCELLED => {
+            loader.models.cancelled(name, false);
+            progress.set(Summary::default());
+        }
+        Err(reason) => {
+            loader.fail(name, &format!("model \"{name}\": {reason}"));
+            progress.set(Summary::default());
+        }
+    }
+    fetched
+}
+
+/// [`for_load`]'s download, on a runtime of its own, unless an unload
+/// cancels it first.
+fn in_runtime(
+    place: &Place<'_>,
+    loader: &Loader,
+    name: &str,
+    source: &str,
+) -> Result<PathBuf, String> {
     let source = pick::parse_source(source)?;
-    let hub = Hub::new(&start.hf_base_url, start.token.as_deref())?;
+    let hub = Hub::new(place.hf_base_url, place.token)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
     let mut on_progress = |done: u64, total: u64| {
-        start.loader.models.download_progress(name, done, total);
-        start.progress.set(Summary {
+        loader.models.download_progress(name, done, total);
+        loader.progress.set(Summary {
             busy: true,
             text: progress_text(name, done, Some(total)),
         });
     };
-    runtime.block_on(ensure_files(
-        &hub,
-        &start.models_dir,
-        &source,
-        &mut on_progress,
-    ))
+    let mut changes = loader.models.changes();
+    runtime.block_on(async {
+        let cancelled = async {
+            while !loader.models.is_cancelled(name) {
+                if changes.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        };
+        tokio::select! {
+            fetched = ensure_files(&hub, place.models_dir, &source, &mut on_progress) => fetched,
+            () = cancelled => Err(CANCELLED.to_owned()),
+        }
+    })
 }
 
 /// Makes sure every file of `source`'s version is in `models_dir` (S-18.2

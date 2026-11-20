@@ -3,7 +3,7 @@ use serde_json::{Map, Value, json};
 
 use super::upstream::{own_error, read_bounded};
 use super::{choose, ready};
-use crate::llama::models::{Listing, Models, Upstream};
+use crate::llama::models::{Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn object(value: Value) -> Map<String, Value> {
@@ -49,7 +49,7 @@ fn parts(error: crate::http::error::ApiError) -> (u16, String, String, bool) {
 #[test]
 fn s10_3_s18_34_a_known_model_that_is_not_ready_answers_503_with_retry_after() {
     let models = Models::new(["m".to_owned()], 0);
-    models.downloading("m");
+    models.try_begin("m", State::Downloading);
     assert_eq!(
         parts(ready(&models, "m").unwrap_err()),
         (

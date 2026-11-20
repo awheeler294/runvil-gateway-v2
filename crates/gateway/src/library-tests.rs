@@ -252,7 +252,8 @@ async fn s9_17_a_bad_or_missing_file_leaves_the_values_unknown() {
     let bad = serde_json::to_value(&bad).unwrap();
     assert_eq!(bad["native_context"], json!(null));
     assert_eq!(bad["quant"], json!("Q4_0"));
-    assert_eq!(bad["load_settings"]["context"], json!(FOUND_CONTEXT));
+    // An unknown maximum: the model server's own (OVERNIGHT-DECISIONS.md).
+    assert_eq!(bad["load_settings"]["context"], json!(null));
     let missing = Arc::clone(&library)
         .details("missing".to_owned())
         .await

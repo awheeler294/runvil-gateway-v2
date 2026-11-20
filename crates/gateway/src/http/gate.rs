@@ -36,4 +36,6 @@ pub(crate) struct Gate {
     /// Every local model (`GET /admin/library`, S-9.7) and their
     /// details (`GET /admin/model-info`, S-9.17).
     pub(crate) library: Arc<crate::library::Library>,
+    /// Loading and unloading models (S-10.5, S-10.8, S-10.22).
+    pub(crate) loads: Arc<crate::llama::loads::Loads>,
 }

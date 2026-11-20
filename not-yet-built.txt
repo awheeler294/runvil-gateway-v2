@@ -19,7 +19,7 @@ S-1.4  partly built: loads from requests and load routes failing with the reason
 S-1.5
 S-1.6
 S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the record of running model servers (S-1.14); the projector (`--mmproj`); the load options of S-11 beyond `-c`, `--fit on`, flash attention and the memory formats (S-11.8) and the start-up defaults (S-11.11)
-S-1.11  partly built: the resident memory passing its highest value counts as progress, and that value published as the loaded bytes (S-10.22); only new output lines count as progress; the half-started model server's record entry removed (no record yet, S-1.14)
+S-1.11  partly built: the half-started model server's record entry removed (no record yet, S-1.14); the resident memory on Linux and macOS (read on Windows only)
 S-1.12  partly built: the files are in `<home>/.runvil/gateway-v2/logs` (PLAN.md, the owner's decision 1 and sprint-1 answer), not `<home>/.runvil/logs`, until the move to the contract's locations
 S-1.13
 S-1.14
@@ -28,7 +28,7 @@ S-1.16
 S-1.17
 S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page; `GET /v1/models/{id}` (S-9.6)
 S-1.19
-S-1.20  partly built: removing the record entry (no record yet, S-1.14); the unload, making room and restart callers (S-10, S-1.17); the warning when one does not exit within 5 seconds is built but has no test
+S-1.20  partly built: removing the record entry (no record yet, S-1.14); the restart caller (S-1.17); the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); cancelling running downloads (S-1.25); stopping model servers on Linux and macOS (S-1.21)
@@ -72,11 +72,11 @@ S-3.2  partly built: only the page's routes (`/config`, `/config/` and its files
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2); the tray's Settings item (C-3.9)
 S-3.4
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), and the public address's listener, which admits only that address's own name (S-3.22)
-S-3.6
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key, tested for the load and unload routes; embeddings, online models, downloads, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7
-S-3.8
-S-3.9  partly built: only `GET /admin/library` and `GET /admin/system` hide paths; `GET /admin/status`, `GET /admin/load-progress`, the download routes and the load and unload answers come with those routes
-S-3.11  partly built: codes are made and shown in the library; codes taken back by the load, unload, status and load-progress routes come with those routes (S-10.22)
+S-3.8  partly built: only a load route's download (the sign-in cookie gets the Gateway's own token, the key none); the `X-Runvil-HF-Token` header and its check, the download routes, the Hugging Face relay, the token check, the search, model, version-list and progress routes, and S-9.18's question
+S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
+S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
 S-3.14
 S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`; no test shows the `X-Runvil-HF-Token` header kept out of the log
@@ -222,8 +222,8 @@ S-9.6
 S-9.7  partly built: only the `[[local_model]]` entries and the Gateway's own downloads are listed (the Hugging Face cache, other apps' folders, scan folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25); `reload_required` is always false (no apply yet)
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads exist; the names of models found in the Hugging Face cache, Ollama and by their file (S-19) come with those places
 S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
-S-9.10  partly built: only `GET /admin/model-info` matches names (exact name, then public names with the loaded model first); location codes, aliases, forgiving names and the other routes
-S-9.11
+S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
+S-9.11  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
 S-9.12
 S-9.13
 S-9.14
@@ -236,17 +236,17 @@ S-9.20
 S-9.21
 S-9.22
 S-9.23
-S-10.1  partly built: `unloaded` after an unload, making room, idleness, a cancelled, abandoned or refused load (none of these exist yet); the states shown in `/admin/status` `local_models` (S-10.25), the library, `/health` and `GET /models`
+S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet; the states shown in `/admin/status` `local_models` (S-10.25), `/health` and `GET /models`
 S-10.2
-S-10.3  partly built: `[local] load_on_request` (S-10.2) and loads started by the load routes (S-10.5) are not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one, answers `model_not_loaded` as with the setting off; a ready model whose server died is not started again (S-1.17)
-S-10.4
-S-10.5
+S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one, answers `model_not_loaded` as with the setting off; a ready model whose server died is not started again (S-1.17)
+S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
+S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 (`max_context` is `null`, no plan is made, S-12); online models (`model_not_local`) and forgiving names (S-9.13, S-9.14); a model whose model server died started again (S-1.17); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
 S-10.6
 S-10.7
-S-10.8
-S-10.9
-S-10.10
-S-10.11
+S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); online models and forgiving names; `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
+S-10.9  partly built: only the unload route cancels a load (of the load route or the start-up profile); `POST /models/unload` and an apply (S-10.27); requests waiting on the cancelled load starting a fresh one (S-10.4)
+S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14) and `reload_required` restarts (S-10.7)
+S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
 S-10.12
 S-10.13
 S-10.14
@@ -257,21 +257,21 @@ S-10.18
 S-10.19
 S-10.20
 S-10.21
-S-10.22
-S-10.23  partly built: `Starting <name> <p>%` while the load fraction is known (S-10.22); applying settings (S-2.9)
+S-10.22  partly built: forgiving names (S-9.13, S-9.14) and online models (`model_not_local`); the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
+S-10.23  partly built: applying settings (S-2.9)
 S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `version`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
 S-10.26
 S-10.27
-S-10.28
+S-10.28  partly built: the refusals of load settings, chat templates, cards, `co_residency` and engines (S-11, S-12, S-10.12, S-22.14); online models (`model_not_local`); loads by a request (S-10.2), `POST /models/load` and `POST /models/unload` (S-4.13), and the Anthropic shape (S-4.8)
 S-10.29
 S-10.30
 S-10.31
-S-10.32
+S-10.32  partly built: a staged edit naming more local models than the limit (S-2.4, S-2.9)
 S-11.1
 S-11.2  partly built: only `thinking` (S-6.21) and `cache_type_k` and `cache_type_v` (not text: `` `<key>` must be a string ``; text that is no format accepted and not passed) are checked, at start-up; the checks of the other load settings (whole numbers out of range, `true` or `false` where a number belongs, `memory_mapping`, `gpu_layers`, `flash_attention`, `chat_template`, `chat_template_file`, `extra_args`, `env`; a `context` that is not a whole number still stops the start as a TOML error, not with S-11.2's message); staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
 S-11.3  partly built: the model's `extra_args` last and winning (the MVP has no `extra_args`); the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line counting as the same (S-10.7)
-S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk at 8,192 tokens (S-19)
+S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192
 S-11.5
 S-11.6
 S-11.7
@@ -567,7 +567,7 @@ S-18.9
 S-18.10
 S-18.11
 S-18.12
-S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`); the download routes, downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
+S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`) or by the load route (that token for the sign-in cookie, none for the key); the download routes, downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
 S-18.14
 S-18.15
 S-18.16
@@ -771,7 +771,7 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.2  partly built: the `rv-action` messages (`apply`, `revert`, `download-started`), sent when those screens exist
 C-8.3  partly built: the tray's Settings item opening the Settings URL (C-3.9); `--print-url`, `--browser`, the second-launch hand-off and `/auth` are built
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library` and `GET /admin/model-info` are built; the Local page's other routes come in sprints 5 and 6
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model` and `GET /admin/load-progress` are built; the Local page's other routes come in sprints 6 and 7
 C-9.1
 C-9.2
 C-9.3

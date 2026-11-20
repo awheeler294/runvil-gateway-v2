@@ -15,24 +15,23 @@ use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
 
 pub(super) fn gate(check_host: bool) -> Gate {
+    let models = crate::llama::models::Models::new([], 0);
+    let library = Arc::new(
+        crate::library::Library::new(std::path::PathBuf::new(), Vec::new(), models.clone())
+            .unwrap(),
+    );
     Gate {
         port: 8081,
         key: ApiKey::for_tests("the-key"),
         session: crate::auth::Session::for_tests(7),
         check_host,
         progress: Progress::new(),
-        models: crate::llama::models::Models::new([], 0),
+        models: models.clone(),
         stop: Stop::new(),
         chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
         system: Arc::new(crate::system::System::new(Vec::new())),
-        library: Arc::new(
-            crate::library::Library::new(
-                std::path::PathBuf::new(),
-                Vec::new(),
-                crate::llama::models::Models::new([], 0),
-            )
-            .unwrap(),
-        ),
+        library: Arc::clone(&library),
+        loads: Arc::new(crate::llama::loads::Loads::for_tests(models, library)),
     }
 }
 
@@ -104,6 +103,9 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
+        ("POST", "/admin/load-model", Access::KeyOrCookie),
+        ("POST", "/admin/unload-model", Access::KeyOrCookie),
+        ("GET", "/admin/load-progress", Access::KeyOrCookie),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),

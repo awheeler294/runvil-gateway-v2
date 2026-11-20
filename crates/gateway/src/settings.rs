@@ -28,7 +28,7 @@ use serde::Deserialize;
 mod model;
 mod routes;
 
-pub(crate) use model::LocalModel;
+pub(crate) use model::{LocalModel, Written};
 
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";

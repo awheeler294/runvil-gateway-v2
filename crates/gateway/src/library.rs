@@ -21,10 +21,11 @@
 mod facts;
 mod found;
 mod gguf;
-mod hide;
+pub(crate) mod hide;
 mod known;
 mod routes;
 mod shared;
+pub(crate) mod target;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -125,17 +126,6 @@ pub(crate) struct Library {
     last: Mutex<Option<Vec<Known>>>,
     /// How long a request waits for the disk.
     wait: Duration,
-}
-
-/// `state`'s name (S-10.1).
-fn state_name(state: State) -> &'static str {
-    match state {
-        State::Unloaded => "unloaded",
-        State::Downloading => "downloading",
-        State::Loading => "loading",
-        State::Ready => "ready",
-        State::Failed => "failed",
-    }
 }
 
 /// The time left until `deadline`.
@@ -240,7 +230,7 @@ impl Library {
                 .as_ref()
                 .map(|files| files.iter().map(shown).collect()),
             added_by: known.added_by,
-            state: state_name(state),
+            state: state.name(),
             error: if paths {
                 error
             } else {
@@ -314,24 +304,32 @@ impl Library {
         let Some(known) = self.lookup(known, &given) else {
             return Ok(None);
         };
+        let header = self.first_header(&known, deadline).await?;
+        Ok(Some(self.describe(given, &known, header.as_ref())))
+    }
+
+    /// The header of `known`'s first file, read by `deadline` (else not
+    /// known), or why the read failed.
+    async fn first_header(
+        self: &Arc<Self>,
+        known: &Known,
+        deadline: Instant,
+    ) -> Result<Option<Header>, String> {
         let first = known
             .files
             .as_ref()
             .and_then(|files| files.first().cloned());
-        let header = match first {
-            Some(file) => {
-                let library = Arc::clone(&self);
-                let key = file.clone();
-                let read = move || library.header(&file);
-                match self.reads.run(key, left(deadline), read).await {
-                    Outcome::Done(header) => header,
-                    Outcome::Failed(reason) => return Err(reason),
-                    Outcome::TimedOut => None,
-                }
-            }
-            None => None,
+        let Some(file) = first else {
+            return Ok(None);
         };
-        Ok(Some(self.describe(given, &known, header.as_ref())))
+        let library = Arc::clone(self);
+        let key = file.clone();
+        let read = move || library.header(&file);
+        match self.reads.run(key, left(deadline), read).await {
+            Outcome::Done(header) => Ok(header),
+            Outcome::Failed(reason) => Err(reason),
+            Outcome::TimedOut => Ok(None),
+        }
     }
 
     /// The details of `known`, asked for as `given`, with its header.
@@ -349,7 +347,7 @@ impl Library {
         let native_context = facts::native_context(header);
         let context = match known.added_by {
             "config" => known.context.map(u64::from),
-            _ => Some(native_context.map_or(FOUND_CONTEXT, |native| native.min(FOUND_CONTEXT))),
+            _ => native_context.map(|native| native.min(FOUND_CONTEXT)),
         };
         Details {
             model: given,

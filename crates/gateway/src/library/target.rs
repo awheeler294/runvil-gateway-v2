@@ -1,0 +1,161 @@
+//! The local model a load, unload or load-progress route names (S-9.10,
+//! S-9.11): its exact name, a location code (S-3.11), or the public name of
+//! models named by their location, the loaded one first; and what loading
+//! it takes. A `[[local_model]]` entry loads as written; a version the
+//! Gateway downloaded loads with an entry made for it: 32,768 tokens, or
+//! its own maximum when that is smaller, and its conversation memory at 8
+//! bits (PLAN-MVP2.md, the owner's answer to question 1, over S-11.4's
+//! 8,192).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::hide::is_location;
+use super::known::Known;
+use super::{FOUND_CONTEXT, Library, facts};
+use crate::settings::{FIRST_RUN_MEMORY_FORMAT, LocalModel, Written};
+
+/// How long a load waits for its model file's header, which gives its
+/// own maximum context.
+const HEADER_WAIT: Duration = Duration::from_secs(60);
+
+/// Where a model's files come from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// A file on this computer (S-1.7).
+    File,
+    /// A Hugging Face model, `org/repo:QUANT`, downloaded when its files
+    /// are missing (S-18).
+    Hub(String),
+    /// A link (S-18.37), not loaded yet.
+    Link,
+}
+
+/// A local model a route names, and what loading it takes.
+#[derive(Debug, Clone)]
+pub(crate) struct Target {
+    /// Its name (S-9.8).
+    pub(crate) name: String,
+    /// The entry it loads with.
+    pub(crate) model: LocalModel,
+    /// Where its files come from.
+    pub(crate) source: Source,
+    /// Its first model file, when every file is on the computer.
+    pub(crate) file: Option<PathBuf>,
+    /// Its projector (S-9.16), when on the computer.
+    pub(crate) projector: Option<PathBuf>,
+}
+
+/// What a route's name finds.
+#[derive(Debug)]
+pub(crate) enum Named {
+    /// The model.
+    Model(Box<Target>),
+    /// No model has that name.
+    NotFound,
+    /// No name was given, and the Gateway knows other than one model.
+    NotOne,
+}
+
+/// The entry a downloaded version `name` loads with, its header giving
+/// `native` tokens at most.
+fn downloaded_entry(name: &str, native: Option<u64>) -> LocalModel {
+    // An unknown maximum sets nothing: the model server uses its own, so
+    // the model is never given more than it has (OVERNIGHT-DECISIONS.md).
+    let context = native.map(|native| native.min(FOUND_CONTEXT));
+    let eight_bits = || Some(Written::Text(FIRST_RUN_MEMORY_FORMAT.to_owned()));
+    LocalModel {
+        name: name.to_owned(),
+        source: name.to_owned(),
+        context: context
+            .and_then(|context| u32::try_from(context).ok())
+            .filter(|context| *context > 0),
+        thinking: None,
+        cache_type_k: eight_bits(),
+        cache_type_v: eight_bits(),
+    }
+}
+
+impl Library {
+    /// `name` as a caller is shown it: a location is given to programs
+    /// holding the key as its location code (S-3.9); `paths` says the
+    /// caller may see paths (the sign-in cookie).
+    pub(crate) fn shown(&self, name: &str, paths: bool) -> String {
+        if !paths && is_location(name) {
+            self.codes.code(name).unwrap_or_default()
+        } else {
+            name.to_owned()
+        }
+    }
+
+    /// The model `given` names in `known`: its exact name, a location code,
+    /// else a public name.
+    fn named(&self, known: Vec<Known>, given: &str) -> Option<Known> {
+        let code = known.iter().position(|model| {
+            model.name != given
+                && is_location(&model.name)
+                && self.codes.code(&model.name).as_deref() == Some(given)
+        });
+        let exact = known.iter().any(|model| model.name == given);
+        match code {
+            Some(at) if !exact => known.into_iter().nth(at),
+            _ => self.lookup(known, given),
+        }
+    }
+
+    /// The local model `given` names on the load routes, or with no name
+    /// the only one the Gateway knows; or why the disk could not be read.
+    /// The disk is waited for at most the library's wait in all.
+    pub(crate) async fn target(self: Arc<Self>, given: Option<&str>) -> Result<Named, String> {
+        let deadline = Instant::now() + self.wait;
+        let mut known = self.current(deadline).await?;
+        let found = match given {
+            Some(given) => self.named(known, given),
+            None if known.len() == 1 => known.pop(),
+            None => return Ok(Named::NotOne),
+        };
+        let Some(known) = found else {
+            return Ok(Named::NotFound);
+        };
+        let entry = (known.added_by == "config")
+            .then(|| {
+                self.local_models
+                    .iter()
+                    .find(|model| model.name == known.name)
+            })
+            .flatten();
+        let (model, source) = if let Some(entry) = entry {
+            let source = match &known.repo {
+                Some(repo) => Source::Hub(repo.clone()),
+                None if entry.source.starts_with("https://")
+                    || entry.source.starts_with("http://") =>
+                {
+                    Source::Link
+                }
+                None => Source::File,
+            };
+            (entry.clone(), source)
+        } else {
+            // Loads are slow anyway: the header gets longer than the list.
+            let header = self
+                .first_header(&known, Instant::now() + HEADER_WAIT)
+                .await?;
+            let native = facts::native_context(header.as_ref());
+            (downloaded_entry(&known.name, native), Source::File)
+        };
+        let files = known.files.unwrap_or_default();
+        let projector = known.vision.then(|| files.last().cloned()).flatten();
+        Ok(Named::Model(Box::new(Target {
+            name: known.name,
+            model,
+            source,
+            file: files.first().cloned(),
+            projector,
+        })))
+    }
+}
+
+#[cfg(test)]
+#[path = "target-tests.rs"]
+mod tests;

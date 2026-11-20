@@ -225,14 +225,8 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     )?;
     let stop = Stop::new();
     let progress = Progress::new();
-    let created = SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let local_models = settings.local_models.iter().map(|model| model.name.clone());
-    let models = llama::models::Models::new(local_models, created);
-    let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
-    // Before serving, so a request never finds a start-up model not waiting.
-    models.waiting_for_start_up(&settings.profile_models);
+    let (models, system, library, loader, loads, token) =
+        services(places, &settings, secrets, &progress)?;
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
@@ -244,7 +238,8 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
             .map_err(StartError::Relay)?,
         system: Arc::clone(&system),
-        library: library(places, &settings, &models)?,
+        library,
+        loads: Arc::clone(&loads),
     })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
@@ -274,7 +269,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     drop(std::thread::spawn(move || {
         hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
     }));
-    start_up(places, &settings, secrets, progress, &models, system);
+    start_up(places, &settings, secrets, (loader, loads, token), system);
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
@@ -305,21 +300,56 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     outcome
 }
 
-/// Starts the background start-up work (S-1.1 steps 6 to 8): the
-/// llama.cpp side, then the profile's models.
-fn start_up(
+/// The services the routes and start-up share, as [`serving`] uses them.
+type Services = (
+    llama::models::Models,
+    Arc<crate::system::System>,
+    Arc<crate::library::Library>,
+    Arc<llama::load::Loader>,
+    Arc<llama::loads::Loads>,
+    Option<String>,
+);
+
+/// The models' states, the computer, the library, what starts the model
+/// servers, the loads and the Gateway's own Hugging Face token.
+fn services(
     places: &Places,
     settings: &settings::Settings,
     secrets: &Secrets,
-    progress: Progress,
+    progress: &Progress,
+) -> Result<Services, StartError> {
+    let created = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let local_models = settings.local_models.iter().map(|model| model.name.clone());
+    let models = llama::models::Models::new(local_models, created);
+    let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
+    // Before serving, so a request never finds a start-up model not waiting.
+    models.waiting_for_start_up(&settings.profile_models);
+    let library = library(places, settings, &models)?;
+    let loader = loader(places, settings, progress, &models);
+    let token = hf_token(settings.hf_token.as_deref(), secrets);
+    let loads = Arc::new(llama::loads::Loads::new(
+        Arc::clone(&loader),
+        Arc::clone(&library),
+        llama::loads::Hub {
+            models_dir: places.models_dir.clone(),
+            base_url: settings.hf_base_url.clone(),
+            own_token: token.clone(),
+        },
+    ));
+    Ok((models, system, library, loader, loads, token))
+}
+
+/// What starts the model servers, holding the models' states and the
+/// progress summary.
+fn loader(
+    places: &Places,
+    settings: &settings::Settings,
+    progress: &Progress,
     models: &llama::models::Models,
-    system: Arc<crate::system::System>,
-) {
-    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
-    if let Some(token) = &environment.token {
-        secrets.hide(token);
-    }
-    let loader = Arc::new(llama::load::Loader {
+) -> Arc<llama::load::Loader> {
+    Arc::new(llama::load::Loader {
         logs_dir: places.model_logs_dir.clone(),
         ports: llama::port::Ports::default(),
         limits: llama::server::Limits {
@@ -330,14 +360,34 @@ fn start_up(
         progress: progress.clone(),
         help: llama::help::Cache::default(),
         slots_dir: places.runtime_dir.join("llama-slots"),
-    });
+    })
+}
+
+/// Starts the background start-up work (S-1.1 steps 6 to 8): the
+/// llama.cpp side, then the profile's models. The loads learn the model
+/// server program first.
+fn start_up(
+    places: &Places,
+    settings: &settings::Settings,
+    secrets: &Secrets,
+    (loader, loads, token): (
+        Arc<llama::load::Loader>,
+        Arc<llama::loads::Loads>,
+        Option<String>,
+    ),
+    system: Arc<crate::system::System>,
+) {
+    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
+    if let Some(token) = &environment.token {
+        secrets.hide(token);
+    }
+    let progress = loader.progress.clone();
     let start_up = download::StartUp {
         models_dir: places.models_dir.clone(),
         hf_base_url: settings.hf_base_url.clone(),
-        token: hf_token(settings.hf_token.as_deref(), secrets),
+        token,
         local_models: settings.local_models.clone(),
         profile_models: settings.profile_models.clone(),
-        progress: progress.clone(),
         loader,
     };
     llama::start_up(
@@ -347,6 +397,7 @@ fn start_up(
         progress,
         Box::new(move |program| {
             system.use_program(program.as_ref().ok().cloned());
+            loads.program_found(program.clone());
             download::start_up_models(&start_up, &program);
         }),
     );

@@ -21,7 +21,7 @@ fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
         1_700_000_000,
     );
     assert_eq!(list(&models), json!({"object": "list", "data": []}));
-    models.downloading("a");
+    models.try_begin("a", State::Downloading);
     models.loading("c");
     assert_eq!(models.loading_names(), ["a", "c"]);
     models.ready("c", listing(Some(16_384)), upstream());
@@ -125,7 +125,7 @@ fn s10_3_s18_34_a_request_finds_the_models_state_address_and_download() {
     assert_eq!(models.find("A"), None);
     let found = models.find("a").unwrap();
     assert_eq!(found.state, State::Unloaded);
-    models.downloading("a");
+    models.try_begin("a", State::Downloading);
     // Progress counts only while downloading.
     models.download_progress("b", 1, 2);
     models.download_progress("a", 50, 200);

@@ -51,15 +51,75 @@ pub(crate) struct Loader {
     pub(crate) slots_dir: PathBuf,
 }
 
+/// How a load ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// The model is ready.
+    Ready,
+    /// The load failed with this reason; the model is `failed`.
+    Failed(String),
+    /// An unload cancelled it (S-10.9); the model is `unloaded`.
+    Cancelled,
+    /// The Gateway is stopping.
+    Stopping,
+}
+
+/// A split model's first file name `<prefix>-00001-of-<NNNNN>.gguf` (any
+/// letter case of `.gguf`): its prefix, `<NNNNN>` and `.gguf` as written.
+fn first_part(name: &str) -> Option<(&str, &str, &str)> {
+    let stem = name.get(..name.len().checked_sub(".gguf".len())?)?;
+    let extension = name.get(stem.len()..)?;
+    let (rest, count) = stem.rsplit_once("-of-")?;
+    let prefix = rest.strip_suffix("-00001")?;
+    (extension.eq_ignore_ascii_case(".gguf")
+        && count.len() == 5
+        && count.bytes().all(|byte| byte.is_ascii_digit()))
+    .then_some((prefix, count, extension))
+}
+
+/// The bytes a load of `file` loads (S-10.22): its size, or for a split
+/// model named `<prefix>-00001-of-<NNNNN>.gguf` the sizes of all its parts
+/// in the same folder, plus `projector`'s; a file that cannot be read
+/// counts as 0.
+pub(crate) fn bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
+    let size = |path: &Path| std::fs::metadata(path).map_or(0, |meta| meta.len());
+    let name = file
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let models = match first_part(&name) {
+        Some((prefix, count, extension)) => (1..=count.parse::<u32>().unwrap_or(1))
+            .map(|part| {
+                let part_name = format!("{prefix}-{part:05}-of-{count}{extension}");
+                size(&file.with_file_name(part_name))
+            })
+            .fold(0u64, u64::saturating_add),
+        None => size(file),
+    };
+    models.saturating_add(projector.map_or(0, size))
+}
+
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
-    /// thread, until it is ready or has failed.
-    pub(crate) fn load(&self, program: &Path, model: &LocalModel, file: &Path) {
+    /// thread, until it is ready, has failed or is cancelled. `projector`
+    /// counts toward the bytes to load (S-10.22).
+    pub(crate) fn load(
+        &self,
+        program: &Path,
+        model: &LocalModel,
+        file: &Path,
+        projector: Option<&Path>,
+    ) -> Outcome {
         let name = model.name.as_str();
         if self.models.is_stopping() {
-            return;
+            return Outcome::Stopping;
         }
+        if self.models.is_cancelled(name) {
+            self.models.cancelled(name, false);
+            return Outcome::Cancelled;
+        }
+        let bytes_total = bytes_total(file, projector);
         self.models.loading(name);
+        self.models.load_bytes(name, bytes_total);
         self.progress.set(Summary {
             busy: true,
             text: format!("Starting {name}"),
@@ -86,6 +146,8 @@ impl Loader {
             ports: &self.ports,
             limits: self.limits,
             build_options: &build_options,
+            bytes_total,
+            progress: &self.progress,
         };
         let started = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -94,7 +156,7 @@ impl Loader {
                 format!("model \"{name}\": cannot start the load's async runtime ({error})")
             })
             .and_then(|runtime| runtime.block_on(server::start(&launch, &self.models)));
-        match started {
+        let outcome = match started {
             Ok(started) => {
                 let listing = Listing {
                     context: started.context.or(model.context),
@@ -110,13 +172,28 @@ impl Loader {
                     key: started.key.clone(),
                     template: started.template.as_deref().map(Template::read),
                 };
-                self.models.ready(name, listing, upstream);
-                watch(self.models.clone(), name.to_owned(), started.server);
+                if self.models.ready(name, listing, upstream) {
+                    watch(self.models.clone(), name.to_owned(), started.server);
+                    Outcome::Ready
+                } else {
+                    started.server.stop();
+                    self.models.cancelled(name, true);
+                    Outcome::Cancelled
+                }
             }
-            Err(reason) if reason == STOPPING => {}
-            Err(reason) => self.fail(name, &reason),
-        }
+            Err(reason) if reason == STOPPING => Outcome::Stopping,
+            Err(_) if self.models.is_cancelled(name) => {
+                // A half-started model server was stopped if one was started.
+                self.models.cancelled(name, self.models.has_server(name));
+                Outcome::Cancelled
+            }
+            Err(reason) => {
+                self.fail(name, &reason);
+                Outcome::Failed(reason)
+            }
+        };
         self.progress.set(Summary::default());
+        outcome
     }
 
     /// Logs `reason` at error level and leaves `name` `failed` with it
@@ -162,3 +239,7 @@ fn watch(models: Models, name: String, server: Arc<Server>) {
         tracing::warn!("cannot watch the model server of \"{watched}\": {error}");
     }
 }
+
+#[cfg(test)]
+#[path = "load-tests.rs"]
+mod tests;

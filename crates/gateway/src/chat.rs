@@ -28,6 +28,7 @@ mod upstream;
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -37,7 +38,7 @@ use serde_json::{Map, Value};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::llama::install::percent;
-use crate::llama::models::{Models, State, Upstream};
+use crate::llama::models::{InProgress, Models, State, Upstream};
 
 /// How long connecting to a model server may take.
 const CONNECT_LIMIT: Duration = Duration::from_secs(5);
@@ -88,9 +89,23 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
         return Err(ApiError::malformed("request body must be a JSON object"));
     };
     let name = choose(&gate.models, &request)?;
+    // In progress from the moment its model is chosen (S-10.10).
+    let in_progress = gate.models.request(&name);
     let upstream = ready(&gate.models, &name)?;
     let body = body::build(&request, &name, upstream.template.as_ref());
-    upstream::send(&gate.chat, &name, &upstream, &body).await
+    let response = upstream::send(&gate.chat, &name, &upstream, &body).await?;
+    Ok(held(response, in_progress))
+}
+
+/// `response`, still counted in progress until its body's last byte has
+/// been sent or dropped (S-10.10).
+fn held(response: Response, in_progress: InProgress) -> Response {
+    let (parts, body) = response.into_parts();
+    let body = body.into_data_stream().map(move |chunk| {
+        let _counted = &in_progress;
+        chunk
+    });
+    Response::from_parts(parts, Body::from_stream(body))
 }
 
 /// The request's body, up to [`BODY_LIMIT`] bytes.

@@ -27,6 +27,8 @@ pub(crate) mod help;
 pub(crate) mod install;
 pub(crate) mod job;
 pub(crate) mod load;
+pub(crate) mod loads;
+pub(crate) mod memory;
 pub(crate) mod models;
 pub(crate) mod output;
 pub(crate) mod place;

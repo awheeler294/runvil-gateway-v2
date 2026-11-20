@@ -22,7 +22,9 @@ use std::time::{Duration, Instant};
 
 use super::models::Models;
 use super::output::{self, Output};
-use super::{job, port::Ports};
+use super::{job, memory, port::Ports};
+use crate::llama::install::percent;
+use crate::progress::{Progress, Summary};
 
 /// How often the health check is asked (S-1.10).
 const HEALTH_EVERY: Duration = Duration::from_millis(250);
@@ -38,6 +40,13 @@ const STOP_WAIT: Duration = Duration::from_secs(5);
 
 /// The failure of a load cut short by the stop sequence; never logged.
 pub(crate) const STOPPING: &str = "the Gateway is stopping";
+
+/// The failure of a load an unload cancelled (S-10.9); never logged.
+pub(crate) const CANCELLED: &str = "the load was cancelled";
+
+/// How much the resident memory must pass its highest value by to count
+/// as progress (S-1.11).
+const MEMORY_STEP: u64 = 1024 * 1024;
 
 /// The load time limits (S-1.11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +76,10 @@ pub(crate) struct Launch<'a> {
     pub(crate) limits: Limits,
     /// The options that depend on the build (S-11.8, S-11.11), last.
     pub(crate) build_options: &'a [OsString],
+    /// The load's `bytes_total` (S-10.22), for the progress text.
+    pub(crate) bytes_total: u64,
+    /// The progress summary (S-10.23).
+    pub(crate) progress: &'a Progress,
 }
 
 /// A model server that answered its health check, and what it reported.
@@ -103,6 +116,12 @@ impl Server {
     pub(crate) fn exited(&self) -> Option<ExitStatus> {
         let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
         child.try_wait().ok().flatten()
+    }
+
+    /// Its resident memory in bytes, when it can be read (S-1.11).
+    pub(crate) fn resident(&self) -> Option<u64> {
+        let child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
+        memory::resident(&child)
     }
 
     /// Whether the Gateway stopped it.
@@ -275,7 +294,11 @@ fn client() -> Result<reqwest::Client, String> {
 
 /// Asks `GET /health` every 250 ms until it answers 2xx (S-1.10), failing
 /// when the process exits, when no progress is seen for the stall limit or
-/// the whole load passes its limit (S-1.11), or when the Gateway stops.
+/// the whole load passes its limit (S-1.11), when an unload cancels the
+/// load (S-10.9), or when the Gateway stops. Progress is a new output line,
+/// or the resident memory passing its highest value by more than 1 MiB;
+/// that value is the model's loaded bytes (S-10.22) and, below the total,
+/// the percent of the progress text (S-10.23).
 async fn wait_until_ready(
     launch: &Launch<'_>,
     models: &Models,
@@ -289,9 +312,13 @@ async fn wait_until_ready(
     let began = Instant::now();
     let mut progressed = began;
     let mut lines = server.output().count();
+    let mut highest = 0u64;
     loop {
         if models.is_stopping() {
             return Err(STOPPING.to_owned());
+        }
+        if models.is_cancelled(name) {
+            return Err(CANCELLED.to_owned());
         }
         if let Some(status) = server.exited() {
             tokio::time::sleep(COLLECT).await;
@@ -309,6 +336,13 @@ async fn wait_until_ready(
             lines = count;
             progressed = now;
         }
+        if let Some(resident) = server.resident()
+            && resident > highest.saturating_add(MEMORY_STEP)
+        {
+            highest = resident;
+            progressed = now;
+            loaded(launch, models, highest);
+        }
         if now.duration_since(progressed) >= launch.limits.stall {
             return Err(server.output().quoted(&format!(
                 "model \"{name}\": llama-server showed no sign of loading progress for {} s.",
@@ -322,6 +356,19 @@ async fn wait_until_ready(
             )));
         }
         tokio::time::sleep(HEALTH_EVERY).await;
+    }
+}
+
+/// The model of `launch` has `bytes` in memory: its loaded bytes, and the
+/// progress text with the percent while that is below the total (S-10.23).
+fn loaded(launch: &Launch<'_>, models: &Models, bytes: u64) {
+    models.loaded_bytes(launch.name, bytes);
+    let total = launch.bytes_total;
+    if total > 0 && bytes < total {
+        launch.progress.set(Summary {
+            busy: true,
+            text: format!("Starting {} {}%", launch.name, percent(bytes, total)),
+        });
     }
 }
 

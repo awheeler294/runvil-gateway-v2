@@ -79,3 +79,52 @@ start. Existing code is not moved. For the new work only:
     `/v1/models`, S-9.1). A cut-off, random or hostile file
     reads as "unknown", never a crash (WHAT-TO-STEAL-CHECK.md, item 7).
     *Undo:* change the two numbers in `library/gguf.rs` and `library.rs`.
+
+## Load and unload (milestone 5.2)
+
+14. **A load keeps going when its caller goes away.** Workshop's panel
+    stops waiting for an answer after 30 seconds (C-8.4), and a big model
+    can take longer to load. So a `POST /admin/load-model` whose caller
+    goes away does not stop the load; the page follows it with
+    `GET /admin/load-progress`. S-1.19 ("a load abandoned by its caller")
+    is read as covering requests on the model routes. *Undo:* stop the
+    load when its caller goes.
+15. **A missing model file is found in S-10.5's order** (the review's
+    finding; the spec wins, the conductor's decision): room is made first,
+    then the file is looked for. So loading a model whose file is missing
+    unloads the model before it and then answers 400 `model_file_missing`.
+    Checking the file first, so Workshop's model stays loaded, is on
+    LATER.md as an idea for you. *Undo:* none needed.
+16. **`[local] max_loaded_models` is not read yet**: its default, 1,
+    applies (one model at a time, as the plan says). The settings file
+    reader is at its size limit; the key comes with the settings work.
+    *Undo:* read the key.
+17. **The load answer** gives `status`, `model`, `evicted`, `context` and
+    `max_context` (always `null`: the MVP makes no fitting plan, S-12);
+    `recommended_sampling` is left out as in decision 8. The unload
+    answer's `was_loaded` is true whenever a running model server was
+    stopped, a half-started one whose load was cancelled included (S-10.8).
+    *Undo:* none needed.
+18. **Small readings:** `GET /admin/load-progress` with no `model` and no
+    model known at all answers the same 400 as with several; a model given
+    by a web link cannot be loaded yet (502 `model_load_failed`, and it
+    shows as failed); the three routes take the key from other computers
+    too (S-3.4; the MVP still listens only on this computer). *Undo:* none
+    needed.
+19. **`force` cuts a reply by stopping its model server**; the
+    `model_unloaded` event of S-8.7 comes later. A vision model's picture
+    part counts toward the bytes to load (S-10.22) but is not given to the
+    model server yet (S-14 is later), so it loads without vision. *Undo:*
+    none needed; both follow the spec once built.
+20. **A downloaded model whose header cannot be read** (its own maximum
+    context unknown) loads with no context set, so the model server uses
+    the model's own; it is never given more than the model has, but the
+    memory used may be larger than at 32,768 tokens. At load time the
+    header gets 60 seconds to be read (the list's 10 seconds are too short
+    for a slow disk); `GET /admin/model-info` then shows `context` as
+    `null`. *Undo:* choose a fixed context for the unknown case.
+21. **The loaded bytes are an estimate.** They come from the model
+    server's resident memory (its working set on Windows), which leaves
+    out what goes to the graphics card and may go above the file's size;
+    the fraction is capped at 1, never goes back during a load, and is 1
+    once the model is ready. *Undo:* none needed.

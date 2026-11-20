@@ -436,3 +436,7 @@ mod harness_client;
 #[cfg(test)]
 #[path = "models/harness_errors.rs"]
 mod harness_errors;
+
+#[cfg(test)]
+#[path = "models/loads.rs"]
+mod loads;

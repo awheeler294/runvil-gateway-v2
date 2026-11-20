@@ -444,3 +444,7 @@ mod chat;
 #[cfg(test)]
 #[path = "download/first_run.rs"]
 mod first_run;
+
+#[cfg(test)]
+#[path = "download/load.rs"]
+mod load;
