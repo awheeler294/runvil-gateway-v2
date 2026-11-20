@@ -115,3 +115,54 @@ fn s17_16_a_quant_with_no_file_names_the_model_files() {
         "no GGUF file for quant \"Q4_K_M\". Files in the repo: none"
     );
 }
+
+#[test]
+fn s15_29_helper_files_are_never_a_model() {
+    for path in [
+        "mtp-X-Q8_0.gguf",
+        "DSpark-X.gguf",
+        "dflash-x.gguf",
+        "eagle3-x.gguf",
+        "lilicorr-x.gguf",
+        "mtp/X-Q8_0.gguf",
+        "sub/dspark/X-Q4_K_M.gguf",
+        "X-dspark-Q8_0.gguf",
+        "X-DSPARK-q4_k_m-00001-of-00002.gguf",
+    ] {
+        assert!(super::is_helper(path), "{path}");
+        assert!(!is_model_file(path), "{path}");
+    }
+    for path in [
+        "X-Q8_0.gguf",
+        "mtpx/X-Q8_0.gguf",
+        "X-dspark-big.gguf",
+        "smtp-X.gguf",
+    ] {
+        assert!(!super::is_helper(path), "{path}");
+    }
+    // A repo whose only Q8_0 file is a helper has no Q8_0 version.
+    assert!(picked(&["mtp-X-Q8_0.gguf", "X-Q4_K_M.gguf"], "Q8_0").is_err());
+}
+
+#[test]
+fn s17_16_the_projector_prefers_f16_then_bf16_then_f32() {
+    let pick = |paths: &[&str]| super::projector(&listed(paths)).map(|file| file.path.clone());
+    assert_eq!(pick(&["X-Q4_K_M.gguf"]), None);
+    assert_eq!(
+        pick(&[
+            "mmproj-X-F32.gguf",
+            "mmproj-X-BF16.gguf",
+            "MMPROJ-X-F16.gguf"
+        ])
+        .as_deref(),
+        Some("MMPROJ-X-F16.gguf")
+    );
+    assert_eq!(
+        pick(&["mmproj-X-F32.gguf", "mmproj-X-BF16.gguf"]).as_deref(),
+        Some("mmproj-X-BF16.gguf")
+    );
+    assert_eq!(
+        pick(&["mmproj-a.gguf", "mmproj-b.gguf", "../mmproj-f16.gguf"]).as_deref(),
+        Some("mmproj-a.gguf")
+    );
+}

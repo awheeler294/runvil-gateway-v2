@@ -112,6 +112,9 @@ pub(crate) enum StartError {
     /// The chat relay could not be made.
     #[error("cannot make the chat relay: {0}")]
     Relay(String),
+    /// The HTTP client for Hugging Face could not be made.
+    #[error("cannot set up the Hugging Face client: {0}")]
+    Hf(String),
     /// The server stopped without being asked to.
     #[error("the server stopped by itself: {0}")]
     ServerEnded(String),
@@ -239,6 +242,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
             .map_err(StartError::Relay)?,
         system: Arc::clone(&system),
         library,
+        hf: hf_area(places, &settings, token.clone())?,
         loads: Arc::clone(&loads),
     })?;
     let (close, closing) = oneshot::channel::<()>();
@@ -401,6 +405,22 @@ fn start_up(
             download::start_up_models(&start_up, &program);
         }),
     );
+}
+
+/// Hugging Face through the Gateway (`/admin/hf/*`, S-17), with the
+/// Gateway's own token for the sign-in cookie.
+fn hf_area(
+    places: &Places,
+    settings: &settings::Settings,
+    token: Option<String>,
+) -> Result<Arc<crate::hf::Hf>, StartError> {
+    crate::hf::Hf::new(
+        settings.hf_base_url.clone(),
+        token,
+        places.models_dir.clone(),
+    )
+    .map(Arc::new)
+    .map_err(StartError::Hf)
 }
 
 /// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`

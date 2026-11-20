@@ -124,6 +124,19 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
                 |lookup| resolve(&shared, &config, &received, &lookup, false),
             )
         }
+        ["api", "models"] if read => super::pages::search(&shared.root, &config, &received),
+        ["api", "models", org, repo] if read => {
+            // A gated repo's page is public; only its files are gated.
+            let lookup = Lookup::new(&shared, &config, None, org, repo, "main", &[]);
+            lookup.map_or_else(
+                |refusal| *refusal,
+                |lookup| {
+                    super::pages::model_page(&config, &received, &lookup.repo, &lookup.repo_dir)
+                },
+            )
+        }
+        // Everything else, publishers' pictures (`/api/avatars/<owner>`)
+        // included, is not found.
         _ => hf_error(404, None, "Not Found"),
     }
 }
@@ -226,15 +239,15 @@ impl Lookup {
 }
 
 /// A file's bytes and listed details.
-struct Listed {
-    bytes: Bytes,
+pub(super) struct Listed {
+    pub(super) bytes: Bytes,
     /// The SHA-256 listed (none when listed without `lfs`).
-    sha256: Option<String>,
+    pub(super) sha256: Option<String>,
     /// A stand-in for the git object id.
-    oid: String,
+    pub(super) oid: String,
 }
 
-fn listed(path: &Path, options: &FileOptions) -> Option<Listed> {
+pub(super) fn listed(path: &Path, options: &FileOptions) -> Option<Listed> {
     let bytes = Bytes::from(std::fs::read(path).ok()?);
     let real = sha256_hex(&bytes);
     let oid = sha256_hex(real.as_bytes())[..40].to_owned();
@@ -244,7 +257,12 @@ fn listed(path: &Path, options: &FileOptions) -> Option<Listed> {
 
 /// Every file and folder under `dir`, with paths relative to `base` (with
 /// `/`), going down into folders when `recursive`; sorted by path.
-fn entries(base: &Path, dir: &Path, recursive: bool, found: &mut Vec<(String, PathBuf)>) {
+pub(super) fn entries(
+    base: &Path,
+    dir: &Path,
+    recursive: bool,
+    found: &mut Vec<(String, PathBuf)>,
+) {
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
     };

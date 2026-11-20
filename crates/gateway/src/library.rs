@@ -19,12 +19,12 @@
 //! no paths ([`hide`], S-3.9).
 
 mod facts;
-mod found;
+pub(crate) mod found;
 mod gguf;
 pub(crate) mod hide;
 mod known;
 mod routes;
-mod shared;
+pub(crate) mod shared;
 pub(crate) mod target;
 
 use std::collections::HashMap;

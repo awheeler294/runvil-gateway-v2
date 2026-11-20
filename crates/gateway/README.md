@@ -92,13 +92,21 @@ file's models, then the versions the Gateway downloaded into its models
 folder; `GET /admin/model-info?model=` reads a model's GGUF header, with
 limits, for its vision, embedding, quant and native context. Programs
 holding the key see no paths.
+`GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its
+`/versions` (this computer, key or cookie) search Hugging Face, give a
+model's page, and list a repo's versions with their sizes and what is
+already in the models folder. They use the caller's `X-Runvil-HF-Token`,
+else the Gateway's own token for the sign-in cookie only, give a search
+or model page 30 seconds (the file list S-17.3's 15 and 60), and read
+answers within safety limits.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
-Face), `system` (the computer and its cards), `library` (every local model
+Face), `system` (the computer and its cards), `hf` (Hugging Face through the
+Gateway), `library` (every local model
 and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the

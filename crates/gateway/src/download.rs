@@ -30,6 +30,7 @@
 
 pub(crate) mod fetch;
 pub(crate) mod hub;
+pub(crate) mod label;
 pub(crate) mod list;
 pub(crate) mod pick;
 pub(crate) mod record;
@@ -249,7 +250,9 @@ pub(crate) async fn ensure_files(
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<PathBuf, String> {
     let repo = source.repo_name();
-    let files = list::list(hub, source).await?;
+    let files = list::list(hub, &source.org, &source.repo)
+        .await
+        .map_err(|error| error.text(&repo))?;
     let version = pick::version_files(&files, &source.quant)?;
     let repo_dir = models_dir.join(&source.org).join(&source.repo);
     let total: u64 = version.iter().map(|file| file.size).sum();

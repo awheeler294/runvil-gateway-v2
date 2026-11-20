@@ -16,6 +16,25 @@
 //!   `X-Linked-Etag` and `X-Repo-Commit`, and no `X-Xet-Hash` (so the
 //!   Gateway uses plain HTTP, S-18.9). `Range: bytes=<n>-` gets 206 with
 //!   `Content-Range`.
+//! - `GET /api/models?search=&filter=&sort=&direction=&limit=&full=&pipeline_tag=`:
+//!   the search (S-17.13): every repo whose `<org>/<repo>` holds `search`
+//!   (letter case ignored), with the tag `gguf` for `filter=gguf` and the
+//!   pipeline tag asked for, sorted by `downloads`, `trendingScore` or
+//!   `lastModified` (largest first) and cut at `limit`; each result is
+//!   `{"_id", "id", "modelId", "author", "likes", "downloads",
+//!   "trendingScore", "lastModified", "createdAt", "private", "gated",
+//!   "pipeline_tag", "library_name", "tags"}`, plus `siblings` (each
+//!   `{"rfilename"}`) with `full=true`.
+//! - `GET /api/models/<org>/<repo>[?blobs=true]`: the model page (S-17.14):
+//!   the same fields with `sha`, `disabled`, `usedStorage` and `siblings`;
+//!   with `blobs=true` each sibling also has `blobId`, `size` and, unless
+//!   listed without a checksum, `lfs` (`{"sha256", "size",
+//!   "pointerSize"}`).
+//! - `GET /api/avatars/<owner>`: 404, so the page falls back to its own
+//!   mark (S-20.29).
+//!
+//! The search and model pages take each repo's details from
+//! [`HfConfig::models`]; a repo with a `.gguf` file has the tag `gguf`.
 //!
 //! A missing repo is 401 with `X-Error-Code: RepoNotFound`, as Hugging Face
 //! answers a missing or private repo (S-17.17; 404 when chosen), a missing
@@ -31,6 +50,7 @@
 //! with another), and [`Rule`]s for any other status. Every request is
 //! recorded in `<folder>/requests.jsonl` before it is answered.
 
+mod pages;
 mod server;
 
 use std::collections::BTreeMap;
@@ -74,6 +94,33 @@ pub struct HfConfig {
     /// Answer a missing repo with 404 instead of Hugging Face's own 401
     /// (both with `X-Error-Code: RepoNotFound`).
     pub missing_repo_404: bool,
+    /// The search results' and model pages' details, by `<org>/<repo>`.
+    pub models: BTreeMap<String, ModelDetails>,
+}
+
+/// A repo's details on the search and model pages. Every field may be left
+/// out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ModelDetails {
+    /// `downloads`.
+    pub downloads: u64,
+    /// `likes`.
+    pub likes: u64,
+    /// `trendingScore`.
+    pub trending_score: i64,
+    /// `lastModified` and `createdAt`; `2026-01-01T00:00:00.000Z` when
+    /// left out.
+    pub last_modified: Option<String>,
+    /// `pipeline_tag`, null when left out.
+    pub pipeline_tag: Option<String>,
+    /// `tags`, beside `gguf`.
+    pub tags: Vec<String>,
+    /// `gated`: `"auto"` or `"manual"`; when left out, `"manual"` for a
+    /// repo in [`HfConfig::gated`], else `false`.
+    pub gated: Option<String>,
+    /// `private`.
+    pub private: bool,
 }
 
 /// Settings for one file. Every field may be left out.

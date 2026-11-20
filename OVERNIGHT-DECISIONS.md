@@ -212,3 +212,72 @@ start. Existing code is not moved. For the new work only:
     item 3 left that out for the same reason; a lost reply never stops
     the next ask (entry 3's timers). *Undo:* change `REFRESH_WAIT_MS` in
     `services/loads.ts`.
+
+## Hugging Face through the Gateway (milestone 6.1)
+
+31. **Time limits: the spec's figures only.** *Spec:* a search and a model
+    page have 30 seconds in all (S-17.13, S-17.14; a body that stalls hits
+    it too, answering 502 `upstream_transport`); the version list's file
+    list has 15 seconds to connect and 60 seconds for each read, with no
+    limit in all (S-17.3; S-17.17 names no other), and a read that stalls
+    answers 502 `model_lookup_failed`. Every call shares one HTTP client.
+    *Not added:* any limit of the Gateway's own (the 30 seconds in all on
+    the version list, first built, was removed after review). *Undo:* none
+    needed.
+32. **Safety nets against hostile answers** (not in the spec; for you to
+    confirm). Each is far above any real answer, and when hit the call
+    fails with the spec's own error answer, never a shortened list: a
+    search or model page larger than 32 MiB, or a success that is not
+    JSON, answers 502 `upstream_protocol` (the contract's code for a
+    broken answer, C-11.2; the spec passes back "Hugging Face's JSON
+    body"); a file-list page larger than 16 MiB, a list of more than
+    100,000 entries (files and folders), a page that is not JSON, or a list
+    with more than 10,000 GGUF model files (the largest real repos have a
+    few hundred) answers 502 `model_lookup_failed` with the reason. Only
+    8 KiB of a refusal is read, for its 2,000-character message. Every
+    version within these gets its row (S-17.17); the version list puts the
+    file names in lower case once, so even 10,000 files are worked through
+    in seconds. *Undo:* change the numbers in `hf/upstream.rs`,
+    `download/list.rs` and `hf/versions.rs`.
+33. **Wordings the spec leaves open:** a refusal is "Hugging Face answered
+    <status>: <up to 2,000 characters of its answer>" (just the status when
+    it sent nothing); no answer is 502 `upstream_transport`, "Hugging Face
+    could not be reached: <reason>" or "Hugging Face did not answer within
+    30 seconds"; a status that is neither success, 4xx nor 5xx is 502
+    `upstream_protocol`. Hugging Face's own 401 (for example a missing
+    repo's page) keeps its status as the spec says, so the page must tell
+    it from the Gateway's own 401 by its code `upstream_client_error`.
+    *Undo:* change the texts in `hf/upstream.rs`.
+34. **The version list reads Hugging Face's refusal the way its own client
+    does** (S-17.17 says so): `RevisionNotFound` and `EntryNotFound` first,
+    then `GatedRepo` (403 `model_access_denied`), then `RepoNotFound` or a
+    401 not about bad credentials (404 `model_not_found`), then 403.
+    **For you:** read in the spec's written order, a gated repo (Hugging
+    Face answers it 401 with `GatedRepo`) would be 404 "not found"; this
+    reading makes it 403, as Hugging Face's client does. You may want the
+    order written into S-17.17. *Undo:* reorder `list_refused` in
+    `hf/routes.rs`.
+35. **Small readings for the version list:** the preferred version's
+    "first member" is the first in listing order; a quant label starts
+    after `-`, `_`, `.`, `/`, `\` or a space and ends before `-`, `.`, `/`
+    or `\`; a helper file "sits in" the folder `mtp` or `dspark` when that
+    is its own folder; for `remaining_bytes` the projector counts 0 when
+    any projector of the repo is on the computer, whatever its size
+    (S-17.19 as written; corrected after review); a chosen projector with
+    no copy at all makes `has_update` true for a downloaded version
+    (S-17.21 read as written); a download mark makes a version partly
+    downloaded (marks are written from 6.2 on). The disk is waited for 10
+    seconds, as the library does, then 500 `blocking_task_failed`. The
+    helper-file rule (S-15.29) now applies to downloads and the library
+    too, as the spec says. *Undo:* none needed.
+36. **Small readings for the search:** `limit` must be written as a whole
+    number from 1 to 100, digits only (no sign, no leading zero: `+5` and
+    `005` are refused); a field whose value is not text once decoded is
+    "outside its set" (400 `unsupported <name> value`), a field name that
+    is not text is ignored, and Hugging Face gets the fields in a fixed
+    order. The search, model and version routes check their query or names
+    before the token header. The search and model answers pass back
+    Hugging Face's own `Content-Type`, as S-17.13 and S-17.14 say; the
+    Gateway adds `X-Content-Type-Options: nosniff` and S-3.13's other
+    browser protections, so a browser never reads the answer as anything
+    but what Hugging Face said it is. *Undo:* none needed.

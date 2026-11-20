@@ -92,7 +92,12 @@ fn records(repo_dir: &Path) -> Vec<Record> {
                     .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
         })
         .filter_map(|entry| {
-            let modified = entry.metadata().and_then(|meta| meta.modified()).ok()?;
+            let meta = entry.metadata().ok()?;
+            // Records are small; a larger file is not one.
+            if !meta.is_file() || meta.len() > MAX_RECORD_BYTES {
+                return None;
+            }
+            let modified = meta.modified().ok()?;
             let record = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
             Some((modified, record))
         })
@@ -101,35 +106,79 @@ fn records(repo_dir: &Path) -> Vec<Record> {
     found.into_iter().map(|(_, record)| record).collect()
 }
 
+/// The largest file read as a record.
+const MAX_RECORD_BYTES: u64 = 1024 * 1024;
+
 /// `path` (with `/`) inside `folder`.
 pub(crate) fn inside(folder: &Path, path: &str) -> PathBuf {
     path.split('/')
         .fold(folder.to_path_buf(), |place, part| place.join(part))
 }
 
+/// The copies in one repo's folder of the models folder, with its records
+/// read once (S-17.18, models folder only).
+#[derive(Debug)]
+pub(crate) struct Copies {
+    repo_dir: PathBuf,
+    records: Vec<Record>,
+}
+
+impl Copies {
+    /// The copies in `repo_dir`.
+    pub(crate) fn read(repo_dir: &Path) -> Self {
+        Self {
+            repo_dir: repo_dir.to_path_buf(),
+            records: records(repo_dir),
+        }
+    }
+
+    /// The repo's folder.
+    pub(crate) fn repo_dir(&self) -> &Path {
+        &self.repo_dir
+    }
+
+    /// The size of the file at `path` in the repo's folder, when one is
+    /// there.
+    pub(crate) fn size(&self, path: &str) -> Option<u64> {
+        fs::metadata(inside(&self.repo_dir, path))
+            .ok()
+            .filter(fs::Metadata::is_file)
+            .map(|meta| meta.len())
+    }
+
+    /// The identity of a copy of `size` bytes at `path`: the SHA-256 the
+    /// newest record listing that path at that size gives, or `None` when
+    /// it gives none or no record lists it (the copy is then known only by
+    /// its size).
+    pub(crate) fn identity(&self, path: &str, size: u64) -> Option<&str> {
+        self.records
+            .iter()
+            .find_map(|record| {
+                record
+                    .model
+                    .iter()
+                    .chain(&record.mmproj)
+                    .chain(&record.helpers)
+                    .find(|known| known.path == path && known.size == size)
+            })
+            .and_then(|known| known.sha256.as_deref())
+    }
+
+    /// Whether `file` has a counted copy: a file of exactly its listed size
+    /// at its path, not known to be another version.
+    pub(crate) fn counted(&self, file: &RepoFile) -> bool {
+        if self.size(&file.path) != Some(file.size) {
+            return false;
+        }
+        match (&file.sha256, self.identity(&file.path, file.size)) {
+            (Some(listed), Some(known)) => known.eq_ignore_ascii_case(listed),
+            _ => true,
+        }
+    }
+}
+
 /// Whether `file` has a counted copy in `repo_dir` (S-17.18, models folder
 /// only).
 pub(crate) fn has_counted_copy(repo_dir: &Path, file: &RepoFile) -> bool {
-    let copy = inside(repo_dir, &file.path);
-    let right_size =
-        fs::metadata(&copy).is_ok_and(|meta| meta.is_file() && meta.len() == file.size);
-    if !right_size {
-        return false;
-    }
-    let Some(listed) = &file.sha256 else {
-        return true;
-    };
-    let identity = records(repo_dir).into_iter().find_map(|record| {
-        record
-            .model
-            .into_iter()
-            .chain(record.mmproj)
-            .chain(record.helpers)
-            .find(|known| known.path == file.path && known.size == file.size)
-            .map(|known| known.sha256)
-    });
-    match identity {
-        Some(Some(known)) => known.eq_ignore_ascii_case(listed),
-        _ => true,
-    }
+    Copies::read(repo_dir).counted(file)
 }

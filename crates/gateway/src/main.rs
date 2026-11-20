@@ -13,6 +13,7 @@ mod auth;
 mod chat;
 mod discovery;
 mod download;
+mod hf;
 mod http;
 mod library;
 mod llama;

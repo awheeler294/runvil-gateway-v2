@@ -1,0 +1,142 @@
+//! Hugging Face through the Gateway (S-17): searching its models
+//! (`GET /admin/hf/search`, S-17.13), a model's page
+//! (`GET /admin/hf/model/{owner}/{name}`, S-17.14) and a repo's versions
+//! with their sizes and what is already on the computer
+//! (`GET /admin/hf/model/{owner}/{name}/versions`, S-17.17). Its routes are
+//! in [`routes`]; the model card (`.../readme`) comes after MVP 2.
+//!
+//! Every request to Hugging Face carries the token of S-17.5 ([`Hf::token`]):
+//! the caller's `X-Runvil-HF-Token` header; else, for the sign-in cookie
+//! (the owner's page), the Gateway's own token; else none, so a program
+//! holding the key never borrows the owner's token (S-3.8). The token goes
+//! only to the Hugging Face address (S-17.4, [`crate::download::hub`]) and
+//! is never kept or logged (S-3.15). All requests share one HTTP client
+//! (15 seconds to connect, 60 seconds for each read, S-17.3). Search and
+//! model pages are passed back as Hugging Face sent them ([`upstream`]),
+//! within the spec's 30 seconds in all ([`LIMIT`]). Answers are outside
+//! input: bodies are read up to size limits far above any real answer, so
+//! a huge or broken answer is an error answer, never an exhausted Gateway
+//! (OVERNIGHT-DECISIONS.md, entries 31 and 32). Nothing is kept between
+//! requests.
+
+mod names;
+mod routes;
+mod search;
+mod upstream;
+mod versions;
+
+use std::fmt;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use axum::http::HeaderMap;
+use reqwest::Client;
+
+use crate::download::hub;
+use crate::download::list::RepoFile;
+use crate::http::error::ApiError;
+use crate::http::registry::Credential;
+use crate::library::shared::Shared;
+
+/// How long a search or a model page may take in all (S-17.13, S-17.14).
+pub(crate) const LIMIT: Duration = Duration::from_secs(30);
+
+/// The header a caller sends its own Hugging Face token in (S-17.5).
+const TOKEN_HEADER: &str = "x-runvil-hf-token";
+
+/// The longest token header, in characters, as sent (S-17.5).
+const MAX_TOKEN_CHARS: usize = 512;
+
+/// The version list's disk work, by repo and file list.
+type DiskWork = Shared<(String, Vec<RepoFile>), versions::VersionList>;
+
+/// Hugging Face as the routes reach it; one per Gateway.
+pub(crate) struct Hf {
+    /// `[hf] base_url`.
+    base_url: String,
+    /// The Gateway's own token, for the sign-in cookie only (S-3.8).
+    own_token: Option<String>,
+    /// The models folder, where the version list looks for copies.
+    models_dir: PathBuf,
+    /// How long a search or a model page may take in all.
+    limit: Duration,
+    /// The one HTTP client every request uses.
+    client: Client,
+    /// The version list's disk work, one at a time per repo and list.
+    disk: DiskWork,
+}
+
+impl fmt::Debug for Hf {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Hf")
+            .field("base_url", &self.base_url)
+            .field("models_dir", &self.models_dir)
+            .field("limit", &self.limit)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Hf {
+    /// Hugging Face at `base_url`, with the Gateway's own token (hidden
+    /// from the log by start-up) and the models folder; or why its HTTP
+    /// client could not be made.
+    pub(crate) fn new(
+        base_url: String,
+        own_token: Option<String>,
+        models_dir: PathBuf,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            base_url,
+            own_token,
+            models_dir,
+            limit: LIMIT,
+            client: hub::client()?,
+            disk: Shared::new(),
+        })
+    }
+
+    /// Hugging Face for a request sending `token`, through the shared
+    /// client.
+    fn hub(&self, token: Option<&str>) -> hub::Hub {
+        hub::Hub::with_client(self.client.clone(), &self.base_url, token)
+    }
+
+    /// The token a request with `headers`, let in by `credential`, uses
+    /// (S-17.5), or S-17.5's 400 for a bad header.
+    pub(crate) fn token(
+        &self,
+        headers: &HeaderMap,
+        credential: Option<&Credential>,
+    ) -> Result<Option<String>, ApiError> {
+        if let Some(token) = caller_token(headers)? {
+            return Ok(Some(token));
+        }
+        Ok(match credential {
+            Some(Credential::Cookie) => self.own_token.clone(),
+            _ => None,
+        })
+    }
+}
+
+/// The caller's own token: the `X-Runvil-HF-Token` header with surrounding
+/// spaces removed, when it is not empty; S-17.5's 400 when the header is
+/// not text or is longer than 512 characters as sent.
+fn caller_token(headers: &HeaderMap) -> Result<Option<String>, ApiError> {
+    let Some(value) = headers.get(TOKEN_HEADER) else {
+        return Ok(None);
+    };
+    let text = std::str::from_utf8(value.as_bytes())
+        .ok()
+        .filter(|text| text.chars().count() <= MAX_TOKEN_CHARS)
+        .ok_or_else(|| {
+            ApiError::malformed(
+                "The X-Runvil-HF-Token header must be text of at most 512 characters.",
+            )
+        })?;
+    let token = text.trim();
+    Ok((!token.is_empty()).then(|| token.to_owned()))
+}
+
+#[cfg(test)]
+#[path = "hf-tests.rs"]
+mod tests;

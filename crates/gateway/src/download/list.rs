@@ -7,19 +7,55 @@
 //! type `file` are kept: one with `lfs` gives its size and SHA-256 as
 //! `lfs.size` and `lfs.oid`, any other its `size` and no checksum. The MVP
 //! lists from Hugging Face only; ModelScope (S-17.1) is stage 2.
+//!
+//! Hugging Face's answers are outside input: each page is read up to
+//! [`MAX_PAGE_BYTES`], and a list stops at [`MAX_ENTRIES`] entries or
+//! `MAX_PAGES` pages, so a hostile answer can never fill the memory.
 
 use reqwest::StatusCode;
-use reqwest::header::LINK;
+use reqwest::header::{HeaderMap, LINK};
 use serde::Deserialize;
 
-use super::hub::{Hub, encode_part};
-use super::pick::HfSource;
+use super::hub::{Body, Hub, encode_part, read_at_most};
 
 /// The most pages one list follows, so a `Link` loop cannot run forever.
 const MAX_PAGES: usize = 10_000;
 
-/// One file of a repo, as the file list gives it.
+/// The most bytes one page of the list may have.
+pub(crate) const MAX_PAGE_BYTES: usize = 16 * 1024 * 1024;
+
+/// The most entries one list may have, files and folders together.
+pub(crate) const MAX_ENTRIES: usize = 100_000;
+
+/// Why a file list could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ListError {
+    /// Hugging Face answered with a status that is not success.
+    Refused {
+        /// Its status.
+        status: StatusCode,
+        /// Its `X-Error-Code`, when it sent one.
+        error_code: Option<String>,
+        /// Its `X-Error-Message`, when it sent one.
+        error_message: Option<String>,
+    },
+    /// No usable answer, with S-17.3's text (`contacting Hugging Face:
+    /// <reason>`).
+    NoAnswer(String),
+}
+
+impl ListError {
+    /// S-17.3's text for `repo`.
+    pub(crate) fn text(&self, repo: &str) -> String {
+        match self {
+            Self::Refused { status, .. } => status_text(repo, *status),
+            Self::NoAnswer(text) => text.clone(),
+        }
+    }
+}
+
+/// One file of a repo, as the file list gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct RepoFile {
     /// Its path in the repo, with `/`.
     pub(crate) path: String,
@@ -70,24 +106,42 @@ pub(crate) fn no_answer(reason: &str) -> String {
     format!("contacting Hugging Face: {reason}")
 }
 
-/// The file list of `source`'s repo.
-pub(crate) async fn list(hub: &Hub, source: &HfSource) -> Result<Vec<RepoFile>, String> {
-    let repo = source.repo_name();
+/// A header's value as text, when it is.
+fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+}
+
+/// The file list of the repo `org/repo`.
+pub(crate) async fn list(hub: &Hub, org: &str, repo: &str) -> Result<Vec<RepoFile>, ListError> {
+    let name = format!("{org}/{repo}");
     let mut url = format!(
         "{}/api/models/{}/{}/tree/main?recursive=true",
         hub.base(),
-        encode_part(&source.org),
-        encode_part(&source.repo)
+        encode_part(org),
+        encode_part(repo)
     );
+    let unreadable = |why: &str| {
+        ListError::NoAnswer(no_answer(&format!(
+            "the file list of {name} is not readable ({why})"
+        )))
+    };
     let mut files = Vec::new();
+    let mut entries_seen = 0;
     for _ in 0..MAX_PAGES {
         let response = hub
             .get(&url, None)
             .await
-            .map_err(|reason| no_answer(&reason))?;
+            .map_err(|reason| ListError::NoAnswer(no_answer(&reason)))?;
         let status = response.status();
         if !status.is_success() {
-            return Err(status_text(&repo, status));
+            return Err(ListError::Refused {
+                status,
+                error_code: header_text(response.headers(), "x-error-code"),
+                error_message: header_text(response.headers(), "x-error-message"),
+            });
         }
         let next = response
             .headers()
@@ -95,22 +149,29 @@ pub(crate) async fn list(hub: &Hub, source: &HfSource) -> Result<Vec<RepoFile>, 
             .iter()
             .filter_map(|value| value.to_str().ok())
             .find_map(next_link);
-        let body = response
-            .bytes()
+        let read = read_at_most(response, MAX_PAGE_BYTES)
             .await
-            .map_err(|error| no_answer(&crate::llama::github::chain(&error)))?;
-        let entries: Vec<Entry> = serde_json::from_slice(&body).map_err(|error| {
-            no_answer(&format!(
-                "the file list of {repo} is not readable ({error})"
-            ))
-        })?;
+            .map_err(|reason| ListError::NoAnswer(no_answer(&reason)))?;
+        let Body::Whole(body) = read else {
+            return Err(unreadable(&format!(
+                "a page is larger than {MAX_PAGE_BYTES} bytes"
+            )));
+        };
+        let entries: Vec<Entry> =
+            serde_json::from_slice(&body).map_err(|error| unreadable(&error.to_string()))?;
+        entries_seen += entries.len();
+        if entries_seen > MAX_ENTRIES {
+            return Err(unreadable(&format!(
+                "it has more than {MAX_ENTRIES} entries"
+            )));
+        }
         files.extend(entries.into_iter().filter_map(file));
         match next {
             Some(next) => url = next,
             None => return Ok(files),
         }
     }
-    Err(no_answer("the file list never ended"))
+    Err(ListError::NoAnswer(no_answer("the file list never ended")))
 }
 
 /// The entry as a file, when it is one.

@@ -31,7 +31,10 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
 - **`fake-hf`** stands in for Hugging Face at `[hf] base_url`: the file list
   (`/api/models/<org>/<repo>/tree/main`, with sizes and SHA-256, paged on
   request) and file downloads (`/<org>/<repo>/resolve/main/<path>`, with
-  ranges). Settings in `fake-hf.json` choose wrong checksums, dropped
+  ranges), the search (`/api/models?search=…`), model pages
+  (`/api/models/<org>/<repo>?blobs=true`) and publishers' pictures that
+  answer 404 (`/api/avatars/<owner>`). Settings in `fake-hf.json` give each
+  repo's search details and choose wrong checksums, dropped
   connections, ignored ranges, slow transfer, gated repos, a 401 or 404 for
   missing repos, redirects to a file host on a second port, and any status.
 - **`fake-github`** stands in for llama.cpp's official releases at

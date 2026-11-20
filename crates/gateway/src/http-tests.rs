@@ -31,6 +31,14 @@ pub(super) fn gate(check_host: bool) -> Gate {
         chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
         system: Arc::new(crate::system::System::new(Vec::new())),
         library: Arc::clone(&library),
+        hf: Arc::new(
+            crate::hf::Hf::new(
+                "http://127.0.0.1:9".to_owned(),
+                None,
+                std::path::PathBuf::new(),
+            )
+            .unwrap(),
+        ),
         loads: Arc::new(crate::llama::loads::Loads::for_tests(models, library)),
     }
 }
@@ -106,6 +114,17 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("POST", "/admin/load-model", Access::KeyOrCookie),
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),
+        ("GET", "/admin/hf/search", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/hf/model/{owner}/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "GET",
+            "/admin/hf/model/{owner}/{name}/versions",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),
@@ -115,7 +134,10 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
     expected.sort_by_key(|(method, pattern, _)| (*pattern, *method));
     assert_eq!(found, expected);
     for (method, pattern, access) in expected {
-        let path = pattern.replace("{*rest}", "app.js");
+        let path = pattern
+            .replace("{*rest}", "app.js")
+            .replace("{owner}", "Qwen")
+            .replace("{name}", "Qwen3-4B-GGUF");
         let Found::Route(route, params) = table.find(method, &path) else {
             panic!("{method} {path} is not found");
         };
@@ -125,6 +147,9 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         );
         if path == pattern {
             assert_eq!(params, Params::default());
+        } else if pattern.contains("{owner}") {
+            assert_eq!(params.get("owner"), Some("Qwen"));
+            assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
         } else {
             assert_eq!(params.get("rest"), Some("app.js"));
         }

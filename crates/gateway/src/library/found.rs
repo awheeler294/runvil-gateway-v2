@@ -120,7 +120,7 @@ fn read_small(path: &Path) -> Option<Vec<u8>> {
 }
 
 /// Whether `quant` of `repo_dir` has a download mark.
-fn marked(repo_dir: &Path, quant: &str) -> bool {
+pub(crate) fn marked(repo_dir: &Path, quant: &str) -> bool {
     let mark = format!(".runvil-{quant}.cancelled").to_ascii_lowercase();
     entries(repo_dir)
         .iter()

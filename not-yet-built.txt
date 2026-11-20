@@ -74,12 +74,12 @@ S-3.4
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), and the public address's listener, which admits only that address's own name (S-3.22)
 S-3.6  partly built: keyless requests never reach the routes built so far that need the key, tested for the load and unload routes; embeddings, online models, downloads, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7
-S-3.8  partly built: only a load route's download (the sign-in cookie gets the Gateway's own token, the key none); the `X-Runvil-HF-Token` header and its check, the download routes, the Hugging Face relay, the token check, the search, model, version-list and progress routes, and S-9.18's question
+S-3.8  partly built: the load route's download (the sign-in cookie gets the Gateway's own token, the key none) without its `X-Runvil-HF-Token` header; the download routes, the Hugging Face relay, the token check, the progress routes and S-9.18's question
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
 S-3.14
-S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`; no test shows the `X-Runvil-HF-Token` header kept out of the log
+S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16
 S-3.17
 S-3.18
@@ -226,7 +226,7 @@ S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load
 S-9.11  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
 S-9.12
 S-9.13
-S-9.14
+S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
 S-9.16  partly built: the entry's `kind` and `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by the model list and loading
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); the 400 `model_not_local` (no online models yet); `load_settings` gives only the context
@@ -451,7 +451,6 @@ S-15.25
 S-15.26
 S-15.27
 S-15.28
-S-15.29
 S-15.30
 S-15.31
 S-15.32
@@ -525,8 +524,8 @@ S-16.54
 S-17.1
 S-17.2
 S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); a refused token read again without it (S-17.6); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
-S-17.4  partly built: the relay, token check, search and model routes (S-17.9 to S-17.14) do not exist yet, so the rule is shown only for file lists and downloads; a caller's own token
-S-17.5
+S-17.4  partly built: the relay and the token check (S-17.9, S-17.11) do not exist yet
+S-17.5  partly built: the relay (S-17.11), the token check (S-17.9) and S-9.18's question are not built yet
 S-17.6
 S-17.7
 S-17.8
@@ -534,15 +533,14 @@ S-17.9
 S-17.10
 S-17.11
 S-17.12
-S-17.13
-S-17.14
-S-17.15
-S-17.16  partly built: version labels and invalid version names (S-9.14); helper files (S-15.29); calibration files other than names starting `imatrix`; choosing the projector
-S-17.17
-S-17.18  partly built: copies in the Hugging Face cache (the MVP looks only in its own models folder); the version list (S-17.17) using the rule
-S-17.19
-S-17.20
-S-17.21
+S-17.14  partly built: the model card route `.../readme` (after MVP 2)
+S-17.15  partly built: the relay (S-17.11) and ModelScope's fields (S-17.29) are not built yet
+S-17.16  partly built: calibration files other than names starting `imatrix`
+S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1); a refused token read again without it (S-17.6)
+S-17.18  partly built: copies in the Hugging Face cache (the MVP looks only in its own models folder)
+S-17.19  partly built: copies in the Hugging Face cache; helper files (S-15.28: `missing_helper_file` is always null and `missing_helper_bytes` 0)
+S-17.20  partly built: the transport written in a download mark (S-18.29)
+S-17.21  partly built: copies in the Hugging Face cache; the MTP helper files a download brings (S-15.28)
 S-17.22
 S-17.23
 S-17.24
@@ -770,13 +768,13 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.2  partly built: the `rv-action` messages (`apply`, `revert`, `download-started`), sent when those screens exist
 C-8.3  partly built: the tray's Settings item opening the Settings URL (C-3.9); `--print-url`, `--browser`, the second-launch hand-off and `/auth` are built
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model` and `GET /admin/load-progress` are built; the Local page's other routes come in sprints 6 and 7
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, the Local page's other routes in sprints 6 and 7
 C-9.1
 C-9.2
 C-9.3
 C-10.2  partly built: only the page's routes (`/config`, `/config/` and its files) admit keyless callers; the other routes S-3.2 lists still need the key; `trust_loopback = false`
 C-10.4
-C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport` and `upstream_connect`, 503 `model_provisioning` and `model_loading`); every other row
+C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
 C-12.1
 C-12.2

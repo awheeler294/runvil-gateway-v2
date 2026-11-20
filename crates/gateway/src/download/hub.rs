@@ -9,6 +9,7 @@
 //! as whole segments; once a redirect leaves that address, the token is not
 //! sent again for that request, so a file host never sees it.
 
+use std::fmt;
 use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, LOCATION, RANGE, USER_AGENT};
@@ -18,17 +19,18 @@ use reqwest::{Client, Response, StatusCode, Url};
 use crate::llama::github::{chain, user_agent};
 
 /// How long making a connection may take (S-18.1).
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// How long Hugging Face may stay silent in the middle of an answer
 /// (S-18.1).
-const READ_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The most redirects one request follows (S-17.4).
 const MAX_REDIRECTS: usize = 20;
 
 /// Hugging Face at `[hf] base_url`, with the token a request may carry.
-#[derive(Debug, Clone)]
+/// Its `Debug` never shows the token.
+#[derive(Clone)]
 pub(crate) struct Hub {
     base: String,
     base_url: Option<Url>,
@@ -36,17 +38,41 @@ pub(crate) struct Hub {
     client: Client,
 }
 
+impl fmt::Debug for Hub {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Hub")
+            .field("base", &self.base)
+            .field("token", &self.token.as_ref().map(|_| "<hidden>"))
+            .finish_non_exhaustive()
+    }
+}
+
+/// An HTTP client for Hugging Face: 15 seconds to connect, 60 seconds for
+/// each read, redirects followed by [`Hub::get`] itself (S-17.3, S-17.4).
+pub(crate) fn client() -> Result<Client, String> {
+    client_with(CONNECT_TIMEOUT, READ_TIMEOUT)
+}
+
+/// An HTTP client with these limits.
+pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, String> {
+    Client::builder()
+        .connect_timeout(connect)
+        .read_timeout(read)
+        .redirect(Policy::none())
+        .build()
+        .map_err(|error| format!("cannot set up the HTTP client ({error})"))
+}
+
 impl Hub {
     /// Hugging Face at `base` (without a trailing `/`), sending `token`
-    /// only where S-17.4 allows.
+    /// only where S-17.4 allows, with a client of its own.
     pub(crate) fn new(base: &str, token: Option<&str>) -> Result<Self, String> {
-        let client = Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .read_timeout(READ_TIMEOUT)
-            .redirect(Policy::none())
-            .build()
-            .map_err(|error| format!("cannot set up the HTTP client ({error})"))?;
-        Ok(Self {
+        Ok(Self::with_client(client()?, base, token))
+    }
+
+    /// The same, through `client` (shared between requests).
+    pub(crate) fn with_client(client: Client, base: &str, token: Option<&str>) -> Self {
+        Self {
             base: base.trim_end_matches('/').to_owned(),
             base_url: Url::parse(base).ok(),
             token: token
@@ -54,7 +80,7 @@ impl Hub {
                 .filter(|token| !token.is_empty())
                 .map(str::to_owned),
             client,
-        })
+        }
     }
 
     /// `[hf] base_url`, without a trailing `/`.
@@ -111,6 +137,31 @@ impl Hub {
         }
         Err(format!("more than {MAX_REDIRECTS} redirects"))
     }
+}
+
+/// An answer's body, read with a limit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Body {
+    /// The whole body.
+    Whole(Vec<u8>),
+    /// Its first bytes: the body is longer than the limit, and the rest was
+    /// not read.
+    Cut(Vec<u8>),
+}
+
+/// `response`'s body, at most `max` bytes of it, so a huge answer never
+/// fills the memory; or why it broke off.
+pub(crate) async fn read_at_most(mut response: Response, max: usize) -> Result<Body, String> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|error| chain(&error))? {
+        let room = max - body.len();
+        if chunk.len() > room {
+            body.extend_from_slice(&chunk[..room]);
+            return Ok(Body::Cut(body));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(Body::Whole(body))
 }
 
 /// Where `response` to a request for `url` redirects to, if it does.
