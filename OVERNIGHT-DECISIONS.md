@@ -4,6 +4,10 @@ The owner asked: when a decision is within the spec and easy to change
 later, take the recommendation, write it here, and keep going. Each entry
 says what was decided, why, and how to undo it.
 
+**The owner's answers (2026-11-20):** the owner accepts the choices in
+entries 57, 37, 55, and 31, 32 and 36 as they stand. Every other entry
+marked for the owner (for example 58) is still open.
+
 ## Chrome (step 0)
 
 1. **The alarm may go off even when Chrome made no failed sign-in.** The

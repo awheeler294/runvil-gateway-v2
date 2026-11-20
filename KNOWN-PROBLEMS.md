@@ -334,3 +334,25 @@ the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
   (browser tests only), and S-20.4, S-20.5, S-20.6, S-20.9, S-20.10,
   S-20.16, S-20.18, S-20.29 (browser and Node tests), all in `SPEC.md`;
   C-8.2 (`COMPATIBILITY.md`; a Node test and browser tests).
+
+### The owner's one approved full run (2026-11-20, morning)
+
+- **Approved:** by the owner, for exactly one full run started by the
+  conductor, after confirming a full run starts Chrome only once (one
+  worker, one Chrome shared by every test, a second start refused, the run
+  stops at the first failure). The old alarm file was renamed
+  `web/CHROME-ALARM-2026-11-19.txt` and kept.
+- **Run:** `node test.ts --owner-approved`, on Chrome 157.0.8103.79,
+  started **7:51:25 AM** and ended **7:51:47 AM** (Pacific, 2026-11-20).
+  Chrome started once, inside that window. Nothing else was running.
+- **Result:** 3 passed, 1 failed, 46 did not run (the run stops at the
+  first failure). The failed test is
+  `s20_6_r76_errors_show_as_text_notices_and_a_lost_gateway_as_a_banner_in_workshops_panel`
+  (`web/tests/answers.spec.ts:168`): in Workshop's panel the "can't reach"
+  banner did not appear within 5 seconds after a lost answer. The same test
+  in a browser passed. Not yet known whether the page or the test is wrong.
+- **The alarm did not go off:** no new `CHROME-ALARM.txt` and no
+  `CHROME-RUN-UNCHECKED.txt`; no test Chrome was left running.
+- **Status:** waiting for the owner's Security-log check (4625 and 4740,
+  7:51 to 7:52 AM). Browser tests stay off in the pre-push checks until the
+  owner confirms the log is clean.
