@@ -16,15 +16,18 @@ export interface Answer {
 export class Bridge {
   private readonly pending = new Map<string, (answer: Answer) => void>();
   private next = 0;
+  // Plain fields, not constructor parameter properties: the Node tests'
+  // type check reaches this file and accepts only erasable syntax.
+  private readonly origin: string;
+  private readonly onRoute: (route: string) => void;
 
   /**
    * Listens to Workshop at `origin`; `onRoute` is told each `rv-context`'s
    * route. Call `start` to say the page is ready.
    */
-  constructor(
-    private readonly origin: string,
-    private readonly onRoute: (route: string) => void,
-  ) {
+  constructor(origin: string, onRoute: (route: string) => void) {
+    this.origin = origin;
+    this.onRoute = onRoute;
     window.addEventListener("message", (event) => this.receive(event));
   }
 

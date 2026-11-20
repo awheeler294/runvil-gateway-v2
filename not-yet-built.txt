@@ -651,13 +651,12 @@ S-19.50
 S-20.1
 S-20.2  partly built: the panel-mode differences that come with later screens: no stop button (S-20.28), no downloads roll-up (S-20.8), no "Show in Explorer" (S-20.34) and the announced actions (S-20.4)
 S-20.4  partly built: the actions (`rv-action` after an applied or reverted edit and a started download) and the log viewer's line, which come with those screens
-S-20.5  partly built: only `GET /admin/system` is called so far; the other routes come with their screens (S-20.9 onward)
+S-20.5  partly built: only `GET /admin/system` and the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress` and `POST /admin/unload-model` are called so far; the other routes come with their screens (removal, downloads and the screens after Local)
 S-20.6  partly built: the green notices for finished actions (a download done, a model removed, an edit applied) and what the entries' own codes add, which come with those screens
 S-20.7  partly built: the other screens and their addresses (`#/remote`, `#/discover`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "← Back" and "＋ Add a model", and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
-S-20.8  partly built: the downloads bar and its notices (`GET /admin/downloads`), and asking again after a load, unload, removal or download ends
-S-20.9
-S-20.10
-S-20.11
+S-20.8  partly built: the downloads bar and its notices (`GET /admin/downloads`), and asking again after a removal or download ends
+S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
+S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18), and "Remove from disk" with "Frees <n> GB" (S-20.12)
 S-20.12
 S-20.13
 S-20.14

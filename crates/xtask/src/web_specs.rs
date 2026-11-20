@@ -19,9 +19,14 @@
 //!   whatever the cause, so an alarm would show as a pass.
 //! - A Node test (`*.test.ts`) never reaches the browser fixtures, directly
 //!   or through another file.
+//! - A Node test may also sit beside the page's file it tests
+//!   (`web/src/**/<name>.test.ts` beside `<name>.ts`, OVERNIGHT-DECISIONS.md
+//!   entry 5); it imports only `node:` modules and that file. No file
+//!   imports a test file, so no test goes into the page.
 //! - Every test file is one a runner runs: `web/tests/**/*.spec.ts`
-//!   (Playwright) or `web/tests/**/*.test.ts` (Node's own runner, through
-//!   `npm run test:unit`, which the pre-push hook runs).
+//!   (Playwright), or `web/tests/**/*.test.ts` and `web/src/**/*.test.ts`
+//!   beside its file (Node's own runner, through `npm run test:unit`, which
+//!   the pre-push hook runs).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -37,7 +42,8 @@ const PLAYWRIGHT: &[&str] = &["@playwright/test", "playwright", "playwright-core
 const FIXTURES: &str = "fixtures.ts";
 
 /// The Node test script `web/package.json` must have.
-const UNIT_SCRIPT: &str = r#""test:unit": "node --test \"tests/**/*.test.ts\"""#;
+const UNIT_SCRIPT: &str =
+    r#""test:unit": "node --test \"tests/**/*.test.ts\" \"src/**/*.test.ts\"""#;
 
 /// Words that start or drive a browser, allowed only in the fixtures.
 const DENIED: &[&str] = &[
@@ -95,6 +101,19 @@ fn statement_is_type_only(tokens: &[TsToken], from: usize) -> bool {
         .iter()
         .rposition(|t| t.is_word("import") || t.is_word("export"));
     start.is_some_and(|start| tokens.get(start + 1).is_some_and(|t| t.is_word("type")))
+}
+
+/// Whether `path` is a Node test (`*.test.ts`).
+fn is_node_test(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().ends_with(".test.ts"))
+}
+
+/// The file a Node test `<name>.test.ts` sits beside: `<name>.ts`.
+fn beside_file(test: &Path) -> Option<PathBuf> {
+    let name = test.file_name()?.to_string_lossy().into_owned();
+    let stem = name.strip_suffix(".test.ts")?;
+    Some(test.with_file_name(format!("{stem}.ts")))
 }
 
 /// The files the relative imports of `file` point at.
@@ -167,10 +186,12 @@ impl ImportRules<'_> {
         target: Option<&PathBuf>,
     ) -> Option<String> {
         let in_tests = file.path.starts_with(self.tests);
-        let node_test = file
-            .path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().ends_with(".test.ts"));
+        let node_test = is_node_test(&file.path);
+        if target.is_some_and(|t| is_node_test(t)) {
+            return Some(format!(
+                "{place}:{line}: imports {module:?}, a test file; tests are run by their runner, never imported, so none goes into the page"
+            ));
+        }
         if node_test && target.is_some_and(|t| self.reach.contains(t)) {
             return Some(format!(
                 "{place}:{line}: a Node test must not use the browser fixtures, directly or through {module:?}; it runs without Chrome"
@@ -181,6 +202,14 @@ impl ImportRules<'_> {
                 file.path == self.fixtures || file.path == self.config || (in_tests && type_only);
             return (!allowed).then(|| format!(
                 "{place}:{line}: imports {module:?}; only web/tests/harness/fixtures.ts may use Playwright itself, so every test goes through its guard (tests use `import type` for types, and `expect` from the fixtures; the page and scripts never import it)"
+            ));
+        }
+        if node_test && file.path.starts_with(self.src) {
+            let beside = beside_file(&file.path);
+            let allowed =
+                module.starts_with("node:") || target.is_some_and(|t| Some(t) == beside.as_ref());
+            return (!allowed).then(|| format!(
+                "{place}:{line}: imports {module:?}; a test in web/src imports only `node:` modules and the file beside it, which it tests"
             ));
         }
         let inside = target.is_some_and(|t| t.starts_with(self.tests) || t.starts_with(self.src));
@@ -247,10 +276,11 @@ pub(crate) fn guarded_specs(root: &Path, web: &Path, files: &[TsFile]) -> Vec<St
     problems
 }
 
-/// Every test file under `web` is one a runner runs: `tests/**/*.spec.ts`
-/// or `tests/**/*.test.ts`.
+/// Every test file under `web` is one a runner runs: `tests/**/*.spec.ts`,
+/// `tests/**/*.test.ts`, or `src/**/<name>.test.ts` beside `<name>.ts`.
 pub(crate) fn test_files_run(root: &Path, web: &Path) -> Result<Vec<String>, String> {
     let tests = web.join("tests");
+    let src = web.join("src");
     let mut problems = Vec::new();
     for path in files_ending(web, "")? {
         let name = path
@@ -259,11 +289,14 @@ pub(crate) fn test_files_run(root: &Path, web: &Path) -> Result<Vec<String>, Str
         if !name.contains(".spec") && !name.contains(".test") {
             continue;
         }
-        let run =
+        let in_tests =
             path.starts_with(&tests) && (name.ends_with(".spec.ts") || name.ends_with(".test.ts"));
-        if !run {
+        let beside_its_file = path.starts_with(&src)
+            && name.ends_with(".test.ts")
+            && beside_file(&path).is_some_and(|file| file.is_file());
+        if !in_tests && !beside_its_file {
             problems.push(format!(
-                "{} is a test file no runner runs: browser tests are web/tests/**/*.spec.ts, Node tests web/tests/**/*.test.ts",
+                "{} is a test file no runner runs: browser tests are web/tests/**/*.spec.ts, Node tests web/tests/**/*.test.ts or web/src/**/<name>.test.ts beside <name>.ts",
                 shown(root, &path)
             ));
         }

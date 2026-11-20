@@ -128,3 +128,87 @@ start. Existing code is not moved. For the new work only:
     out what goes to the graphics card and may go above the file's size;
     the fraction is capped at 1, never goes back during a load, and is 1
     once the model is ready. *Undo:* none needed.
+
+## The Local screen (milestone 5.3)
+
+22. **Rows show the page's own mark** (the Runvil icon) for every model.
+    Publishers' pictures (S-20.29) load from Hugging Face's site and need
+    the fake Hugging Face's pictures in the browser tests; they come with
+    Discover (sprint 6). S-20.9 stays "partly built" for them.
+    *Undo:* show the picture for a row with a `repo`.
+23. **A model that is not downloaded follows the spec as written**
+    (S-20.10; the conductor's decision after review, the spec wins): the
+    list gives its size as 0, so it shows "0.0 GB" and the badge the rule
+    gives for 0 ("Fits GPU" on a computer with a card). No button yet:
+    "↓ Download" comes with downloads (S-20.18, sprint 6), "Remove from
+    disk" with milestone 7.1. Without a `repo` it says "File not found".
+    Hiding the size and badge for such a model is on LATER.md as an idea
+    for you. *Undo:* none needed.
+24. **The fit badge never guesses a figure.** Sizes and memory are
+    compared in bytes, "below" meaning strictly below. Before the first
+    `/admin/system` answer, or when a figure the rule must compare is
+    missing (the card's free or total memory, the computer's free memory),
+    no badge is shown; with no card at all, only "CPU only" or "Too large".
+    The memory comes from the very answers the pills show: one source
+    (`core/hardware.ts`), one timer and one call every 15 s.
+    *Undo:* none needed.
+25. **Small wordings:** sizes in GB (10⁹ bytes) with one decimal below
+    100 GB; "<n>k context" with k = 1,024 tokens, rounded (at least 1k);
+    load percentages are whole, rounded down, shown only while downloading
+    or loading, 100 % only once the progress says ready (a model loaded
+    before keeps 1.0 until its new load starts, S-10.22), and never lower
+    than the last one shown in the same phase; the count reads "1 model"
+    or "<n> models" once the list has answered; "Unloaded <a>, <b> to make
+    room." is a green notice. While a load runs, its button shows the
+    progress and cannot be pressed, and "Unload" cancels the load
+    (S-10.9; also for a load the page did not start). A load the page did
+    not start reads "Loading…" with no percentage. While an unload or a
+    cancel is sent, its buttons cannot be pressed (no new wording). A
+    progress refusal is shown once per load, not at every ask.
+    *Undo:* change the text in `screens/local/details.ts` or `list.ts`.
+26. **A failed `GET /admin/model-info` follows the spec as written**
+    (S-20.10; the conductor's decision after review, the spec wins): the
+    tags are left out and nothing else changes, so no notice is shown.
+    Showing the refusal as a notice is on LATER.md as an idea for you.
+    *Undo:* none needed.
+27. **The first row is selected** when none is, as the design does; a
+    selection stays while its row is listed (also across a filter
+    change), else the first row shown is selected. *Undo:* none needed.
+28. **A load is followed until it ends, not only until its answer.**
+    Workshop's panel stops waiting for an answer after 30 s (C-8.4) while
+    the load goes on (entry 14). An answer that never came from the
+    Gateway (no answer, or 500 and above without the Gateway's error
+    envelope) is not shown as an error: the page goes on asking the
+    progress until it says ready, or failed or unloaded after the load
+    began (a failure's error is then shown in red). The progress is asked
+    only while the Local screen is open and showing; coming back during a
+    load starts it again. *Undo:* none needed.
+29. **How entries 2 to 5 were built.** `core/store.ts` is a small helper
+    the services' stores use (a value, its watchers, and work that runs
+    only while watched); the stores are `services/library.ts`,
+    `services/system.ts` (the memory for the badge) and
+    `services/loads.ts`. `every()` and `watch()` now return a stop, and
+    the timers of one route can ask again at once (`askAgain`), used after
+    a load or unload for the list and the pills (S-20.8, S-20.11).
+    `core/hardware.ts` is the one `/admin/system` source the pills and the
+    badge's memory watch. `api.ts` gained a quiet call (`send`, then
+    `report` or `jsonOf`) for calls whose refusal is shown once or not at
+    all. `cargo
+    xtask web-check` now refuses `core` importing `services` (`services`
+    and `core` reaching into a screen or part was already refused). A test
+    beside a page file (`name.test.ts` beside `name.ts` in `web/src`)
+    imports only `node:` modules and that one file, and no file imports a
+    test; so each screen's logic takes what it needs as arguments.
+    `core/bridge.ts` and `core/router.ts` now use plain fields instead of
+    constructor parameter properties (no change in behaviour), because
+    the Node tests' type check reaches them and accepts only erasable
+    syntax. The 4.4 "Local" chip above the list gave way to the design's
+    All, Downloaded and Available filters. *Undo:* move the tests into
+    `web/tests` and the stores into `core`.
+30. **The page waits at most 10 s for the list after a load or unload**,
+    then its buttons work again whatever the list does. The calls
+    themselves keep no time limit of the page's own: S-20.4 says the page
+    sets none (Workshop bounds its wait, C-8.4), and WHAT-TO-STEAL-CHECK.md
+    item 3 left that out for the same reason; a lost reply never stops
+    the next ask (entry 3's timers). *Undo:* change `REFRESH_WAIT_MS` in
+    `services/loads.ts`.

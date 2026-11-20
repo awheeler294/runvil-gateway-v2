@@ -16,6 +16,12 @@ the code).
   file, so loading a model whose file is missing unloads Workshop's model
   for nothing. Checking first would keep it loaded, as D-83 already chose
   for adapters. A spec question.
+- **Ideas for the owner from milestone 5.3's review** (the code follows
+  the spec as written, S-20.10; the spec side may want these):
+  - a model that is not downloaded shows "0.0 GB" and the badge for size
+    0 ("Fits GPU"); hiding its size and badge would say more;
+  - a failed `GET /admin/model-info` shows nothing; a red notice would
+    say why the tags are missing.
 - **Left out of MVP 2 (PLAN-MVP2.md section 5), for later stages:**
   - models already in the Hugging Face cache, LM Studio or Ollama, scan
     folders and chosen download folders (S-19.6, S-19.10 to S-19.19,

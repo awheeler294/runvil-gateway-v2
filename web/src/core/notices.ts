@@ -3,6 +3,8 @@
 // "not signed in" alert and the note shown while waiting for Workshop. The
 // core keeps them here; a part of the frame draws them.
 
+import type { Stop } from "./store.ts";
+
 /** A red (error) or green (success) notice. */
 export interface Notice {
   readonly kind: "error" | "success";
@@ -70,8 +72,12 @@ export function setWaiting(text: string): void {
   change({ ...shown, waiting: text });
 }
 
-/** Calls `watcher` now and at every change. */
-export function watch(watcher: (now: Shown) => void): void {
-  watchers.add(watcher);
-  watcher(shown);
+/** Calls `watcher` now and at every change, until the stop it gives. */
+export function watch(watcher: (now: Shown) => void): Stop {
+  const own = (now: Shown): void => watcher(now);
+  watchers.add(own);
+  own(shown);
+  return () => {
+    watchers.delete(own);
+  };
 }

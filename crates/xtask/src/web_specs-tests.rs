@@ -2,8 +2,7 @@ use super::{guarded_specs, runners, test_files_run};
 use crate::fixture::Fixture;
 use crate::web::ts_files;
 
-const PACKAGE: &str =
-    "{ \"scripts\": { \"test:unit\": \"node --test \\\"tests/**/*.test.ts\\\"\" } }\n";
+const PACKAGE: &str = "{ \"scripts\": { \"test:unit\": \"node --test \\\"tests/**/*.test.ts\\\" \\\"src/**/*.test.ts\\\"\" } }\n";
 const CONFIG: &str = "import { defineConfig } from \"@playwright/test\";\nexport default defineConfig({ testDir: \"tests\", testMatch: \"**/*.spec.ts\" });\n";
 const HOOK: &str = "run npm run test:unit\n";
 const SPEC: &str = "import type { Page } from \"@playwright/test\";\nimport { expect, test } from \"./harness/fixtures.ts\";\ntest(\"a\", () => {});\n";
@@ -120,7 +119,7 @@ fn a_test_file_no_runner_runs_fails() {
     let fixture = Fixture::new("web-specs-unrun");
     good_tests(&fixture)
         .write(
-            "web/src/core/mode.test.ts",
+            "web/src/core/odd.test.ts",
             "import { test } from \"node:test\";\n",
         )
         .write("web/tests/f.spec.mts.txt", "")
@@ -146,7 +145,7 @@ fn a_test_file_no_runner_runs_fails() {
         "{found:?}"
     );
     assert!(
-        found[2].starts_with("web/src/core/mode.test.ts is a test file no runner runs"),
+        found[2].starts_with("web/src/core/odd.test.ts is a test file no runner runs"),
         "{found:?}"
     );
     assert!(
@@ -313,6 +312,68 @@ import { h } from \"./harness/helper.ts\";
     assert!(
         found[0]
             .starts_with("web/tests/l.test.ts:2: a Node test must not use the browser fixtures"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_node_test_beside_its_file_in_src_runs_and_imports_only_that_file() {
+    let fixture = Fixture::new("web-specs-beside");
+    good_tests(&fixture)
+        .write(
+            "web/src/core/mode.test.ts",
+            "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { a } from \"./mode.ts\";\n",
+        )
+        .write("web/src/services/x.ts", "export const x = 1;\n")
+        .write(
+            "web/src/services/x.test.ts",
+            "import { x } from \"./x.ts\";\nimport { a } from \"../core/mode.ts\";\nimport { y } from \"esbuild\";\nimport type { Page } from \"@playwright/test\";\nimport { test } from \"../../tests/harness/fixtures.ts\";\nimport \"./y.ts\";\n",
+        )
+        .write("web/src/services/y.ts", "export const y = 1;\n")
+        .write(
+            "web/src/core/uses.ts",
+            "import \"./mode.test.ts\";\nexport const u = 1;\n",
+        )
+        .write(
+            "web/tests/m.test.ts",
+            "import { test } from \"node:test\";\nimport \"../src/core/mode.test.ts\";\n",
+        );
+    let found = run(&fixture);
+    let expected = [
+        "web/src/core/uses.ts:1: imports \"./mode.test.ts\", a test file",
+        "web/src/services/x.test.ts:2: imports \"../core/mode.ts\"; a test in web/src",
+        "web/src/services/x.test.ts:3: imports \"esbuild\"; a test in web/src",
+        "web/src/services/x.test.ts:4: imports \"@playwright/test\"; only web/tests/harness/fixtures.ts",
+        "web/src/services/x.test.ts:5: a Node test must not use the browser fixtures",
+        "web/src/services/x.test.ts:6: imports \"./y.ts\"; a test in web/src",
+        "web/tests/m.test.ts:2: imports \"../src/core/mode.test.ts\", a test file",
+    ];
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for (problem, start) in found.iter().zip(expected) {
+        assert!(problem.starts_with(start), "{found:?}");
+    }
+}
+
+#[test]
+fn a_node_test_in_src_without_its_file_beside_it_is_not_run() {
+    let fixture = Fixture::new("web-specs-lonely");
+    good_tests(&fixture)
+        .write(
+            "web/src/core/lonely.test.ts",
+            "import { test } from \"node:test\";\n",
+        )
+        .write(
+            "web/src/core/mode.spec.ts",
+            "import { test } from \"../../tests/harness/fixtures.ts\";\n",
+        );
+    let found = run(&fixture);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(
+        found[0].starts_with("web/src/core/lonely.test.ts is a test file no runner runs"),
+        "{found:?}"
+    );
+    assert!(
+        found[1].starts_with("web/src/core/mode.spec.ts is a test file no runner runs"),
         "{found:?}"
     );
 }

@@ -2,9 +2,8 @@
 // (S-20.8): a plain mark, a value in bold, then its unit. Shared by the
 // hardware pills; it names none of them.
 
-import { get } from "./api.ts";
 import { element } from "./frame.ts";
-import { every } from "./poll.ts";
+import { systemAnswers } from "./hardware.ts";
 
 /** What a pill shows besides its value. */
 export interface PillLook {
@@ -33,19 +32,17 @@ export function pill(host: HTMLElement, look: PillLook): (value: string) => void
   };
 }
 
-/** How often a hardware pill asks again while showing (S-20.8). */
-export const HARDWARE_EVERY_MS = 15_000;
-
 /**
- * A hardware pill (S-20.8) in `host` with its own timer: at once and every
- * 15 seconds it asks `GET /admin/system` (S-12.10) and shows what `read`
- * makes of the answer; when `read` gives `undefined` (the answer leaves the
- * value out), the last value stays.
+ * A hardware pill (S-20.8) in `host`: it shows what `read` makes of each
+ * `GET /admin/system` answer (S-12.10), from the one source the pills and
+ * the fit badge share (hardware.ts: at once, every 15 seconds while
+ * showing, and again after a load or unload); when `read` gives
+ * `undefined` (the answer leaves the value out), the last value stays.
  */
 export function hardwarePill(host: HTMLElement, look: PillLook, read: (system: unknown) => string | undefined): void {
   const set = pill(host, look);
-  every(HARDWARE_EVERY_MS, async () => {
-    const system = await get("/admin/system");
+  // A part of the frame stays for the page's life, so its watch is never stopped.
+  systemAnswers.watch((system) => {
     const text = system === undefined ? undefined : read(system);
     if (text !== undefined) {
       set(text);

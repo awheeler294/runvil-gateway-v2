@@ -5,6 +5,8 @@
 //! - Each screen or part is its own: a file outside a folder
 //!   `src/screens/<name>/` or `src/parts/<name>/` never imports anything in
 //!   it (the build's virtual entry imports each `register.ts`).
+//! - Imports go one way: `src/core` never imports `src/services`
+//!   (OVERNIGHT-DECISIONS.md, entry 2).
 //! - `registerScreen(…)` is called only in `src/screens/<name>/register.ts`
 //!   and `registerPart(…)` only in `src/parts/<name>/register.ts`; each
 //!   screen's `hash` is a plain string, and no two screens share one.
@@ -164,6 +166,28 @@ pub(crate) fn own_imports(root: &Path, web: &Path, files: &[TsFile]) -> Vec<Stri
     problems
 }
 
+/// Imports go one way (OVERNIGHT-DECISIONS.md, entry 2): `core` (the base)
+/// never uses `services`, the shared state; screens and parts use both.
+/// (`core` and `services` reaching into a screen or part is refused by
+/// [`own_imports`].)
+pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
+    let core = web.join("src").join("core");
+    let services = web.join("src").join("services");
+    let mut problems = Vec::new();
+    for file in files.iter().filter(|file| file.path.starts_with(&core)) {
+        let folder = file.path.parent().unwrap_or(web);
+        for (module, line) in imports(&ts_tokens(&file.text)) {
+            if module.starts_with('.') && normalized(&folder.join(&module)).starts_with(&services) {
+                problems.push(format!(
+                    "{}:{line}: imports {module:?}; imports go one way: core, then services, then screens and parts, so core never uses services",
+                    shown(root, &file.path)
+                ));
+            }
+        }
+    }
+    problems
+}
+
 /// Each screen and part of the page (`web/src`) signs up only from its own
 /// `register.ts`, and no two screens share a hash.
 pub(crate) fn registrations(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
@@ -242,6 +266,10 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
         (
             "no file imports a screen or part from outside its folder",
             own_imports(root, &web, &files),
+        ),
+        (
+            "imports go one way: core, then services, then screens and parts",
+            layers(root, &web, &files),
         ),
         (
             "screens and parts sign up in their own register.ts, with unique hashes",

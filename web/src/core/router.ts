@@ -29,11 +29,14 @@ function find(hash: string, context: Context): { screen: Screen | undefined; has
 export class Router {
   private leave: (() => void) | undefined;
   private current: string | undefined;
+  // Plain fields, not constructor parameter properties: the Node tests'
+  // type check reaches this file and accepts only erasable syntax.
+  private readonly context: Context;
+  private readonly outlet: Outlet;
 
-  constructor(
-    private readonly context: Context,
-    private readonly outlet: Outlet,
-  ) {
+  constructor(context: Context, outlet: Outlet) {
+    this.context = context;
+    this.outlet = outlet;
     window.addEventListener("hashchange", () => this.show(window.location.hash));
   }
 

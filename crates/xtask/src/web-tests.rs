@@ -1,4 +1,4 @@
-use super::{own_imports, registrations, short_files, ts_files};
+use super::{layers, own_imports, registrations, short_files, ts_files};
 use crate::fixture::Fixture;
 
 const LOCAL: &str = "import { registerScreen } from \"../../core/registry.ts\";\nimport { draw } from \"./draw.ts\";\n\
@@ -37,6 +37,7 @@ fn run(fixture: &Fixture) -> Vec<String> {
     let mut problems = short_files(root, &files);
     problems.extend(own_imports(root, &web, &files));
     problems.extend(registrations(root, &web, &files));
+    problems.extend(layers(root, &web, &files));
     problems
 }
 
@@ -189,4 +190,48 @@ fn a_sign_up_function_imported_under_another_name_fails() {
         found[1].starts_with("web/src/screens/local/register.ts:1: registerScreen is renamed"),
         "{found:?}"
     );
+}
+
+#[test]
+fn core_using_services_fails_and_the_other_directions_pass() {
+    let fixture = Fixture::new("web-layers");
+    good_page(&fixture)
+        .write(
+            "web/src/services/models.ts",
+            "import { x } from \"../core/index.ts\";\nexport const m = 1;\n",
+        )
+        .write(
+            "web/src/services/loads.ts",
+            "import { m } from \"./models.ts\";\n",
+        )
+        .write(
+            "web/src/screens/local/use.ts",
+            "import { m } from \"../../services/models.ts\";\n",
+        )
+        .write(
+            "web/src/parts/pills/use.ts",
+            "import type { M } from \"../../services/models.ts\";\n",
+        )
+        .write(
+            "web/tests/models.test.ts",
+            "import { m } from \"../src/services/models.ts\";\n",
+        )
+        .write(
+            "web/src/core/bad.ts",
+            "import { m } from \"../services/models.ts\";\nexport type { M } from \"../services/models.ts\";\nconst l = import(\"../services/loads.ts\");\n",
+        );
+    let found = run(&fixture);
+    assert_eq!(found.len(), 3, "{found:?}");
+    for (problem, line) in found.iter().zip([1, 2, 3]) {
+        assert!(
+            problem.starts_with(&format!(
+                "web/src/core/bad.ts:{line}: imports \"../services/"
+            )),
+            "{found:?}"
+        );
+        assert!(
+            problem.contains("imports go one way: core, then services, then screens and parts"),
+            "{found:?}"
+        );
+    }
 }

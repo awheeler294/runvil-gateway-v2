@@ -20,5 +20,8 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  // Node tests beside the page's files run in Node.js; tsconfig.node.json
+  // checks them.
+  "exclude": ["src/**/*.test.ts"]
 }

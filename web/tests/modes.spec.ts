@@ -20,8 +20,10 @@ test("s20_2_in_a_browser_calls_go_to_the_pages_own_address_with_the_cookie_and_n
   const opened = await inBrowser(page, gateway);
   await expect(opened.root.locator(".rv-pill-value").nth(1)).not.toHaveText("…");
   expect(calls.length).toBeGreaterThan(0);
+  // The pills' route and the Local screen's list (the test Gateway has no
+  // model, so no model's details are asked).
   for (const call of calls) {
-    expect(call.url()).toBe(`${gateway.origin}/admin/system`);
+    expect([`${gateway.origin}/admin/system`, `${gateway.origin}/admin/library`]).toContain(call.url());
     const headers = await call.allHeaders();
     expect(headers["authorization"]).toBeUndefined();
     expect(headers["x-api-key"]).toBeUndefined();
@@ -65,7 +67,7 @@ test("c8_2_s20_4_in_workshops_panel_calls_go_through_the_bridge_and_the_page_req
   }
   expect(bridged.length).toBeGreaterThan(0);
   for (const call of bridged) {
-    expect(call).toBe("GET /gateway/api/admin/system");
+    expect(["GET /gateway/api/admin/system", "GET /gateway/api/admin/library"]).toContain(call);
   }
   // What the page posted to Workshop, from Workshop's own origin.
   const messages = sent as { origin: string; data: Record<string, unknown> }[];
@@ -75,7 +77,13 @@ test("c8_2_s20_4_in_workshops_panel_calls_go_through_the_bridge_and_the_page_req
   const apis = messages.filter((message) => message.data["type"] === "rv-api").map((message) => message.data);
   expect(apis.length).toBeGreaterThan(0);
   for (const api of apis) {
-    expect(api).toEqual({ type: "rv-api", id: expect.stringMatching(/.+/), method: "GET", path: "/admin/system", body: null });
+    expect(api).toEqual({
+      type: "rv-api",
+      id: expect.stringMatching(/.+/),
+      method: "GET",
+      path: expect.stringMatching(/^\/admin\/(system|library)$/),
+      body: null,
+    });
   }
   expect(new Set(apis.map((api) => api["id"])).size, "each call's id is its own").toBe(apis.length);
   expect(bridged.some((call) => call.includes("/admin/progress"))).toBe(false);

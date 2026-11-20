@@ -56,56 +56,297 @@
   color: var(--text);
 }
 
-/* src/screens/local/local.css */
-.rv-local-split {
+/* src/screens/local/details.css */
+.rv-local-d-head {
   display: flex;
-  flex: 1;
-  min-height: 0;
-  gap: 16px;
-  padding: 16px 20px 20px;
+  align-items: center;
+  gap: 14px;
 }
-.rv-local-list {
-  flex: 0 0 38%;
+.rv-local-d-logo {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 12px;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  display: grid;
+  place-items: center;
+}
+.rv-local-d-names {
   min-width: 0;
+}
+.rv-local-d-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.rv-local-d-author {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.rv-local-tags {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 16px 0 0;
+}
+.rv-local-tag {
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 18px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  color: var(--dim);
+}
+.rv-local-tag.rv-vision {
+  color: #8fb4ff;
+  border-color: rgba(77, 141, 254, 0.35);
+  background: rgba(77, 141, 254, 0.08);
+}
+.rv-local-quant {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+.rv-local-q {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.rv-local-size {
+  font-size: 13px;
+  color: var(--dim);
+}
+.rv-fit {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.rv-fit-ok {
+  color: var(--good);
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+}
+.rv-fit-tight {
+  color: #e8b06a;
+  border: 1px solid rgba(232, 161, 58, 0.35);
+  background: rgba(232, 161, 58, 0.08);
+}
+.rv-fit-no {
+  color: #e06a6a;
+  border: 1px solid rgba(224, 106, 106, 0.35);
+  background: rgba(224, 106, 106, 0.08);
+}
+.rv-local-action {
+  margin-left: auto;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--accent-dim);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 138, 30, 0.18),
+      rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+}
+.rv-local-action.rv-on {
+  background: rgba(75, 191, 115, 0.14);
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.4);
+}
+.rv-local-action:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+.rv-local-note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint2);
+}
+.rv-local-manage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rv-local-unload {
+  font: inherit;
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.rv-local-unload:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.rv-local-unload:disabled {
+  cursor: default;
+}
+.rv-local-error {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f0a0a0;
+  overflow-wrap: anywhere;
+}
+.rv-local-details [hidden] {
+  display: none !important;
+}
+
+/* src/screens/local/list.css */
+.rv-local-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
   background: var(--panel);
-  overflow-y: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  padding: 3px;
+}
+.rv-local-filter {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 13px;
+  border-radius: 18px;
+  cursor: pointer;
+  color: var(--faint2);
+}
+.rv-local-filter:hover {
+  color: var(--text);
+}
+.rv-local-filter.rv-on {
+  background: rgba(75, 191, 115, 0.14);
+  color: #5fd08a;
 }
 .rv-local-head {
   display: flex;
   align-items: center;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  padding: 12px 16px 8px;
 }
-.rv-local-tab {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 20px;
-  color: var(--good);
-  background: rgba(75, 191, 115, 0.12);
-  border: 1px solid rgba(75, 191, 115, 0.35);
+.rv-local-count {
+  font-size: 12px;
+  color: var(--faint2);
+  letter-spacing: 0.03em;
 }
 .rv-local-rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.rv-local-empty {
-  margin: 0;
-  padding: 18px 14px;
-  font-size: 13px;
-  color: var(--faint2);
+.rv-local-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rv-local-pick:hover,
+.rv-selected .rv-local-pick {
+  background: var(--panel-2);
+}
+.rv-selected .rv-local-pick {
+  border-left-color: var(--good);
+}
+.rv-local-mark {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 10px;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.rv-local-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.rv-local-name {
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rv-local-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-local-author {
+  font-size: 12.5px;
+  color: var(--dim);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.rv-local-live {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  color: #5fd08a;
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+  border-radius: 20px;
+  padding: 1px 7px;
+  margin-left: 2px;
+}
+.rv-local-status {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+/* src/screens/local/local.css */
+.rv-local-controls {
+  padding: 16px 20px 12px;
+}
+.rv-local-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+.rv-local-list {
+  flex: 0 0 38.2%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
 }
 .rv-local-details {
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel);
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px;
 }
 
 /* src/core/core.css */

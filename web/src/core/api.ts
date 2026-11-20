@@ -53,6 +53,11 @@ async function fetched(method: string, path: string, body: string | null): Promi
   }
 }
 
+/** S-20.6's notice for an answer that is not the JSON expected. */
+export function unreadable(status: number): string {
+  return `The Gateway sent an answer this page can't read (${status}).`;
+}
+
 /** Makes calls in `opened` mode: through `bridge` in Workshop's panel. */
 export function connect(opened: Mode, bridge?: Transport): void {
   mode = opened;
@@ -115,7 +120,7 @@ function read(answer: Answer): unknown {
   } else if (answer.status === 403) {
     notify("error", THIS_COMPUTER_ONLY);
   } else {
-    notify("error", `The Gateway sent an answer this page can't read (${answer.status}).`);
+    notify("error", unreadable(answer.status));
   }
   return undefined;
 }
@@ -126,6 +131,15 @@ function read(answer: Answer): unknown {
  * Calls the page may not make give `undefined` and are not sent.
  */
 export async function call(method: string, path: string, body: string | null = null): Promise<unknown> {
+  return report(await send(method, path, body));
+}
+
+/**
+ * Sends `method path` (always under `/admin/`) and gives the answer as it
+ * came, showing nothing: for a caller that decides whether to [`report`]
+ * it. `undefined` when the page may not call; such a call is not sent.
+ */
+export async function send(method: string, path: string, body: string | null): Promise<Answer | undefined> {
   if (!path.startsWith("/admin/")) {
     throw new Error(`the page calls only /admin/ routes, not ${path}`);
   }
@@ -133,10 +147,20 @@ export async function call(method: string, path: string, body: string | null = n
     return undefined;
   }
   const answer = await transport(method, path, body);
-  if (state !== "live") {
+  return state === "live" ? answer : undefined;
+}
+
+/** Reads `answer` as S-20.6 says (notices, banner, S-20.3); its JSON, or `undefined`. */
+export function report(answer: Answer | undefined): unknown {
+  return answer === undefined ? undefined : read(answer);
+}
+
+/** The JSON of a successful (2xx) JSON answer, else `undefined`; shows nothing. */
+export function jsonOf(answer: Answer | undefined): unknown {
+  if (answer === undefined || answer.status < 200 || answer.status >= 300 || !isJson(answer.contentType)) {
     return undefined;
   }
-  return read(answer);
+  return parsed(answer.body);
 }
 
 /**
@@ -152,4 +176,9 @@ export function get(path: string): Promise<unknown> {
   const entry = { at: Date.now(), answer: call("GET", path) };
   asked.set(path, entry);
   return entry.answer;
+}
+
+/** Drops the answer kept for `GET path`, so the next ask is a fresh call. */
+export function forget(path: string): void {
+  asked.delete(path);
 }

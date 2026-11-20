@@ -47,10 +47,14 @@ The profile cannot prove that Chrome made no failed sign-in; only the
 owner's look at Windows' Security log (Event 4625) can. Never delete either
 file without the owner's OK.
 
-- `npm run test:unit` runs the Node tests (`web/tests/**/*.test.ts`) with
-  Node's own test runner, without Chrome: the prepared profile and its
-  alarm, the harness's small checks and the page registries. The pre-push
-  hook runs it. A `.test.ts` file never imports the browser fixtures.
+- `npm run test:unit` runs the Node tests (`web/tests/**/*.test.ts`, and
+  `web/src/**/<name>.test.ts` beside the page's `<name>.ts`) with Node's
+  own test runner, without Chrome: the prepared profile and its alarm, the
+  harness's small checks, the page registries, and the page's own logic
+  (stores, timers, filters, the fit badge, progress; OVERNIGHT-DECISIONS.md
+  entry 5). The pre-push hook runs it. A `.test.ts` file never imports the
+  browser fixtures; one in `web/src` imports only `node:` modules and the
+  file beside it, and no file imports a test.
 
 - `npm ci` installs the exact versions in `web/package-lock.json`;
   `web/.npmrc` runs no install scripts and prefers npm's cache, so it works
@@ -58,11 +62,13 @@ file without the owner's OK.
   only (the owner's decision, 2026-11-19): nothing from them goes into the
   Gateway, and no browser is ever downloaded.
 - `npm run typecheck` is the TypeScript type check (`tsc --noEmit`, strict)
-  of the page (`tsconfig.json`) and of the build script and browser tests
-  (`tsconfig.node.json`).
+  of the page (`tsconfig.json`) and of the build script and the browser and
+  Node tests, those beside the page's files included (`tsconfig.node.json`).
 - `cargo xtask web-check`: no `.ts` file over 500 lines; no file outside a
   screen's or part's folder (`web/src/screens/<name>/`,
-  `web/src/parts/<name>/`) imports it; `registerScreen` and `registerPart`
+  `web/src/parts/<name>/`) imports it; imports go one way, `core` ←
+  `services` (shared state, one store per subject) ← screens and parts, so
+  `core` never imports `services`; `registerScreen` and `registerPart`
   are called only in that folder's `register.ts`, and no two screens share
   a hash; every package in `package-lock.json` has an allowed license (the
   list in `deny.toml`) and comes from the npm registry, and `package.json`
@@ -72,8 +78,9 @@ file without the owner's OK.
   `test.fail`; no other file names a way to start or drive a browser,
   overrides the fixtures (`.extend`, `.use`) or calls `.pause`; test files
   import only `node:` modules, Playwright's types and files under
-  `web/tests` or `web/src`; no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts` or
-  `web/tests/**/*.test.ts` that a runner runs; and a fresh build
+  `web/tests` or `web/src`; no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts`,
+  a `web/tests/**/*.test.ts` or a `web/src/**/<name>.test.ts` beside its
+  `<name>.ts`, which a runner runs; and a fresh build
   (`node build.ts`, into a temporary folder) equals the committed
   `web/dist`. After changing the page, run
   `npm run build` in `web` and commit `web/dist`.

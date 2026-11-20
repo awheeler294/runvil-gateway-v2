@@ -1,0 +1,134 @@
+/* The Local list (S-20.9), in the owner's design: the filters in the green
+   Local family, the count, and the rows with their mark, title, author and
+   chips; green marks the selected row. */
+
+.rv-local-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  padding: 3px;
+}
+
+.rv-local-filter {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 13px;
+  border-radius: 18px;
+  cursor: pointer;
+  color: var(--faint2);
+}
+
+.rv-local-filter:hover {
+  color: var(--text);
+}
+
+.rv-local-filter.rv-on {
+  background: rgba(75, 191, 115, 0.14);
+  color: #5fd08a;
+}
+
+.rv-local-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 8px;
+}
+
+.rv-local-count {
+  font-size: 12px;
+  color: var(--faint2);
+  letter-spacing: 0.03em;
+}
+
+.rv-local-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rv-local-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-left: 2px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rv-local-pick:hover,
+.rv-selected .rv-local-pick {
+  background: var(--panel-2);
+}
+
+.rv-selected .rv-local-pick {
+  border-left-color: var(--good);
+}
+
+.rv-local-mark {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 10px;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.rv-local-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.rv-local-name {
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rv-local-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-local-author {
+  font-size: 12.5px;
+  color: var(--dim);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.rv-local-live {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  color: #5fd08a;
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+  border-radius: 20px;
+  padding: 1px 7px;
+  margin-left: 2px;
+}
+
+.rv-local-status {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+}

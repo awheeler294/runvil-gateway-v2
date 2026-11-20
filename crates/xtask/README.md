@@ -36,7 +36,9 @@ as the fast or real-model suite.
 `cargo xtask web-check` runs the page's checks (`web/`, PLAN-MVP2.md
 milestone 4.2): no `.ts` file over 500 lines; no file outside a screen's or
 part's folder (`web/src/screens/<name>/`, `web/src/parts/<name>/`) imports
-it; `registerScreen` and `registerPart` are called only in that folder's
+it; `web/src/core` never imports `web/src/services` (imports go core,
+then services, then screens and parts); `registerScreen` and `registerPart`
+are called only in that folder's
 `register.ts`, each screen's hash is a plain string and no two screens share
 one; every package in `web/package-lock.json` has a license on `deny.toml`'s
 allow list and comes from the npm registry, and `web/package.json` pins
@@ -45,9 +47,12 @@ every browser test file (`*.spec.ts`) takes `test` from those guarded
 fixtures and none uses `test.fail`, no other file names a way to start or
 drive a browser, overrides the fixtures or calls `.pause`, test files import
 only `node:` modules, Playwright's types and files under `web/tests` or
-`web/src`, no Node test (`*.test.ts`) reaches the fixtures,
+`web/src`, no Node test (`*.test.ts`) reaches the fixtures, a Node test
+in `web/src` imports only `node:` modules and the file beside it, no file
+imports a test,
 and every test file is one a runner runs (`web/tests/**/*.spec.ts` by
-Playwright, `web/tests/**/*.test.ts` by `npm run test:unit`, which the
+Playwright, `web/tests/**/*.test.ts` and `web/src/**/<name>.test.ts`
+beside `<name>.ts` by `npm run test:unit`, which the
 pre-push hook runs); and `web/dist` equals a fresh build (`node build.ts`, run
 into a temporary folder that is removed and checked gone afterwards). It
 needs Node.js and `npm ci` in `web` for the build. The checks that need no

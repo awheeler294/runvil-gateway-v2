@@ -1,5 +1,6 @@
 {
-  // The build script, the Playwright settings and the browser tests: they
+  // The build script, the Playwright settings, the browser tests and the
+  // Node tests (also those beside the page's files in src/): they
   // run in Node.js (build.ts directly, by Node's own type stripping), strict.
   "compilerOptions": {
     "strict": true,
@@ -21,5 +22,5 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "include": ["build.ts", "test.ts", "playwright.config.ts", "tests/**/*.ts"]
+  "include": ["build.ts", "test.ts", "playwright.config.ts", "tests/**/*.ts", "src/**/*.test.ts"]
 }

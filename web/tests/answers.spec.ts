@@ -23,14 +23,23 @@ interface Calls {
   release(): Promise<void>;
 }
 
-/** Answers the page's `/admin/system` calls (direct, or through the stand-in). */
+/**
+ * Answers the page's `/admin/system` calls (direct, or through the
+ * stand-in). The Local screen's list (`/admin/library`, S-20.9) is answered
+ * with an empty list, or finds no Gateway while the last planned answer
+ * found none, so a Gateway that is down is down for every call.
+ */
 async function calls(page: Page): Promise<Calls> {
   const planned: Planned[] = [];
   let count = 0;
+  let down = false;
   const held: Route[] = [];
   await page.route("**/admin/system", async (route: Route) => {
     count += 1;
     const next = planned.shift();
+    if (next !== "lost") {
+      down = next === "unreachable";
+    }
     if (next === undefined) {
       await route.fallback();
     } else if (next === "lost") {
@@ -39,6 +48,13 @@ async function calls(page: Page): Promise<Calls> {
       await route.abort("connectionrefused");
     } else {
       await route.fulfill({ status: next.status, contentType: next.contentType ?? "application/json", body: next.body });
+    }
+  });
+  await page.route("**/admin/library", async (route: Route) => {
+    if (down) {
+      await route.abort("connectionrefused");
+    } else {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ models: [] }) });
     }
   });
   return {
