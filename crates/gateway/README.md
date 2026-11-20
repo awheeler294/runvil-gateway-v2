@@ -83,13 +83,17 @@ Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
 `--login`). Test builds never open a browser: they record the URL in
 `<home>/.runvil/gateway-v2/test-opened-urls.txt`.
+`GET /admin/system` (this computer, key or cookie) reports the processor,
+memory, the least free drive among the Gateway's folders (the folder
+shown only to the sign-in cookie) and the graphics cards from the model
+server's `--list-devices`, detected again when over 5 seconds old.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
-Face), `progress` and `log`. In
+Face), `system` (the computer and its cards), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it

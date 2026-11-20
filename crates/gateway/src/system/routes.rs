@@ -1,0 +1,40 @@
+//! The route the system area signs up: `GET /admin/system` (S-12.10), for
+//! this computer only (C-10.4, S-3.4), with the key or the sign-in cookie
+//! (S-3.6). Only the sign-in cookie sees the disk reading's folder (S-3.9).
+
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::Response;
+use futures_util::future::BoxFuture;
+use linkme::distributed_slice;
+
+use crate::http::Gate;
+use crate::http::error::json;
+use crate::http::registry::{Access, Credential, ROUTES, Route};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static SYSTEM: Route = Route {
+    method: "GET",
+    pattern: "/admin/system",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: system,
+};
+
+/// `GET /admin/system`: the computer and its cards (S-12.10).
+fn system(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
+    Box::pin(async move {
+        let report = gate.system.report(paths).await;
+        json(
+            StatusCode::OK,
+            serde_json::to_vec(&report).unwrap_or_default(),
+        )
+    })
+}

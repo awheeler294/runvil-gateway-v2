@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use super::args::{Args, HELP, Mode};
-use super::control::{Control, RunRecord};
+use super::control::{Control, DEVICES, RunRecord};
 use super::server::{Setup, serve};
 use super::{CONTROL_FILE, POINTER_FILE, RUNS_FILE, state_dir};
 use crate::http::{say, say_err};
@@ -57,6 +57,11 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
         (Mode::Help, _) => {
             say(control.help.as_deref().unwrap_or(HELP));
             ExitCode::SUCCESS
+        }
+        (Mode::ListDevices, _) => {
+            std::thread::sleep(Duration::from_millis(control.list_devices_delay_ms));
+            say(control.devices.as_deref().unwrap_or(DEVICES));
+            ExitCode::from(control.list_devices_exit_code)
         }
         (Mode::Version, _) => {
             say_err("version: 1 (fake)");

@@ -81,6 +81,25 @@ paths are in that repository.
     `download-started`: shown on Workshop's status bar, never answered.
 - Unknown message kinds are dropped.
 
+## When the panel is hidden
+
+Read on 2026-11-19 at the same commit (milestone 4.4, in a temporary copy
+deleted afterwards).
+
+- The panel is a dockview panel (`GatewayConfigPanel` extends
+  `crates/workshop/platform/workshop-part.ts`), registered as the panel
+  type `config` in `crates/workshop/ui/src/parts/gateway/gateway.contribution.ts`
+  and added with `dock.addPanel` in `crates/workshop/ui/src/parts/layout/zones.ts`.
+- `createDockview` in `crates/workshop/ui/src/main.ts` and `addPanel` set no
+  `renderer`, so dockview's default (`onlyWhenVisible`, per dockview's
+  documentation; dockview itself was not read) applies: a panel whose tab is
+  not showing has its content taken out of the document, which unloads the
+  iframe. Opening the tab again loads the page afresh. Workshop sends no
+  message for it.
+- So a hidden panel runs no page and makes no calls; the page's own
+  "only while showing" check (`document.visibilityState`) covers a minimised
+  or hidden Workshop window.
+
 ## The Runvil icon
 
 - `crates/workshop/ui/icons/runvil-icon.png` (128 x 128 PNG, sha256

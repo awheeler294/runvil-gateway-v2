@@ -295,16 +295,13 @@ S-11.23
 S-11.24
 S-11.25
 S-11.26
-S-12.1
 S-12.2
 S-12.3
 S-12.4
 S-12.5
-S-12.6
 S-12.7
-S-12.8
-S-12.9
-S-12.10
+S-12.9  partly built: only `GET /admin/system` detects the cards (again when its last detection is over 5 seconds old); detecting afresh at every planned load (S-12.33) or load that names cards (S-12.13), and the memory estimate's use (S-12.19), come with those
+S-12.10  partly built: the cards come only from the device list (S-12.6): `nvidia-smi`, `amd-smi` and llama.cpp's Vulkan library (S-12.2 to S-12.5) are not asked, so `gpu_source` is `list-devices` or `none` and `gpu_note` gives only the device list's failure; the folders measured are the MVP's own (`[local] model_storage_dir` is not read); `hub` is always `huggingface` until the download source (S-18) can be chosen; the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-12.11
 S-12.12
 S-12.13
@@ -653,13 +650,12 @@ S-19.48
 S-19.49
 S-19.50
 S-20.1
-S-20.2
-S-20.3
-S-20.4
-S-20.5
-S-20.6
-S-20.7
-S-20.8
+S-20.2  partly built: the panel-mode differences that come with later screens: no stop button (S-20.28), no downloads roll-up (S-20.8), no "Show in Explorer" (S-20.34) and the announced actions (S-20.4)
+S-20.4  partly built: the actions (`rv-action` after an applied or reverted edit and a started download) and the log viewer's line, which come with those screens
+S-20.5  partly built: only `GET /admin/system` is called so far; the other routes come with their screens (S-20.9 onward)
+S-20.6  partly built: the green notices for finished actions (a download done, a model removed, an edit applied) and what the entries' own codes add, which come with those screens
+S-20.7  partly built: the other screens and their addresses (`#/remote`, `#/discover`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "← Back" and "＋ Add a model", and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
+S-20.8  partly built: the downloads bar and its notices (`GET /admin/downloads`), and asking again after a load, unload, removal or download ends
 S-20.9
 S-20.10
 S-20.11
@@ -772,11 +768,11 @@ C-7.1  partly built: listing the profiles the settings define, in their order; t
 C-7.2  partly built: naming the running profile chosen from the settings, or `null` when none is; the MVP always answers `"default"`
 C-7.3
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
-C-8.1  partly built: the page showing the Runvil icon (`icons/runvil-icon.png` and its `@2x` copy are served; the page uses them from milestone 4.4's frame); the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
-C-8.2
+C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
+C-8.2  partly built: the `rv-action` messages (`apply`, `revert`, `download-started`), sent when those screens exist
 C-8.3  partly built: the tray's Settings item opening the Settings URL (C-3.9); `--print-url`, `--browser`, the second-launch hand-off and `/auth` are built
 C-8.4
-C-8.5
+C-8.5  partly built: of the routes the new page calls, only `GET /admin/system` is built; the Local page's other routes come in sprints 5 and 6
 C-9.1
 C-9.2
 C-9.3

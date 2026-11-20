@@ -19,6 +19,7 @@ mod log;
 mod progress;
 mod settings;
 mod startup;
+mod system;
 mod web;
 
 use std::io::Write as _;

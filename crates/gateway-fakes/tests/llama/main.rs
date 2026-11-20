@@ -264,6 +264,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn prints_a_device_list_its_own_or_the_one_it_is_given() {
+        let fake = Installed::new("devices", &Control::default());
+        let (status, devices) = fake.run(&["--list-devices"]);
+        assert!(status.success());
+        assert_eq!(devices.stdout().trim_end(), llama::DEVICES.trim_end());
+        fake.remove();
+        let control = Control {
+            devices: Some("Vulkan1: Other (1 MiB, 1 MiB free)".to_owned()),
+            list_devices_exit_code: 4,
+            ..Control::default()
+        };
+        let fake = Installed::new("devices-given", &control);
+        let (status, devices) = fake.run(&["--list-devices"]);
+        assert_eq!(status.code(), Some(4));
+        assert_eq!(
+            devices.stdout().trim_end(),
+            "Vulkan1: Other (1 MiB, 1 MiB free)"
+        );
+        let modes: Vec<(Mode, Option<usize>)> = llama::runs(&fake.state)
+            .unwrap()
+            .iter()
+            .map(|run| (run.args.mode, run.start))
+            .collect();
+        assert_eq!(modes, vec![(Mode::ListDevices, None)]);
+        fake.remove();
+    }
+
+    #[tokio::test]
     async fn prints_the_help_text_it_is_given() {
         let control = Control {
             help: Some("-x,    --only-this N   the one option".to_owned()),

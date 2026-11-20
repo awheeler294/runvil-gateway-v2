@@ -221,3 +221,21 @@ async fn s3_3_a_cookie_from_another_run_is_ignored() {
         "Missing API key: send Authorization: Bearer <key>."
     );
 }
+
+#[tokio::test]
+async fn s12_10_the_computers_report_is_for_this_computer_with_the_key_or_cookie() {
+    for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {
+        let response = answer("/admin/system", ELSEWHERE, headers).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.headers()["content-length"], "0");
+    }
+    let keyless = answer("/admin/system", HERE, &[]).await;
+    assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED);
+    let keyed = answer(
+        "/admin/system",
+        HERE,
+        &[("authorization", "Bearer the-key")],
+    )
+    .await;
+    assert_eq!(keyed.status(), StatusCode::OK);
+}

@@ -163,12 +163,15 @@ pub(crate) fn own_imports(root: &Path, web: &Path, files: &[TsFile]) -> Vec<Stri
     problems
 }
 
-/// Each screen and part signs up only from its own `register.ts`, and no
-/// two screens share a hash.
+/// Each screen and part of the page (`web/src`) signs up only from its own
+/// `register.ts`, and no two screens share a hash.
 pub(crate) fn registrations(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
     let mut problems = Vec::new();
     let mut hashes: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for file in files {
+    let page = web.join("src");
+    // The browser tests call the registries to check them; they sign up
+    // nothing in the page.
+    for file in files.iter().filter(|file| file.path.starts_with(&page)) {
         let tokens = ts_tokens(&file.text);
         let place = shown(root, &file.path);
         for (kind, function) in KINDS {

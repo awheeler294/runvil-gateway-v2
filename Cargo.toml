@@ -74,7 +74,10 @@ hmac = { version = "0.13.0", default-features = false }
 # (PLAN.md list). Already in the tree through tokio and others. `Win32_UI_Shell`,
 # `Win32_UI_WindowsAndMessaging` and `Win32_System_Com` open the Settings
 # page in the default browser (C-3.5, C-3.6: `ShellExecuteW`).
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# `Win32_System_SystemInformation` (memory and processor cores) and
+# `Win32_Storage_FileSystem` (a folder's drive and its free space) read the
+# computer for `GET /admin/system` (S-12.10; PLAN-MVP2.md milestone 4.4).
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

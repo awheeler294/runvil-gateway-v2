@@ -1,0 +1,66 @@
+/* The notices above the screen (S-20.3, S-20.6), in the design's colours. */
+
+.rv-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 20px;
+}
+
+.rv-notices:not(:empty) {
+  padding-top: 12px;
+}
+
+.rv-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: var(--r-sm);
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.rv-notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rv-error,
+.rv-signed-out,
+.rv-unreachable {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.35);
+  background: rgba(224, 106, 106, 0.08);
+}
+
+.rv-success {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+}
+
+.rv-waiting {
+  color: var(--dim);
+  border-style: dashed;
+}
+
+.rv-notice-close {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--faint2);
+  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 11px;
+}
+
+.rv-notice-close:hover {
+  color: var(--text);
+}

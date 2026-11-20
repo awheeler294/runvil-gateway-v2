@@ -21,11 +21,13 @@ const POLICY =
 /** Workshop's policy for the proxied page (`POLICY_FRAMEABLE`). */
 const POLICY_FRAMEABLE = POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 
-/** The stand-in's parent page: the panel's iframe and the bridge script. */
+/** The stand-in's parent page: the panel's iframe, about the size Workshop's
+ * panel gives it, and the bridge script. */
 const PARENT_PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Stand-in Workshop</title>
 <script src="/standin/bridge.js" defer></script></head>
-<body><iframe id="panel" title="Gateway Config" sandbox="allow-scripts allow-same-origin"></iframe></body></html>
+<body style="margin:0"><iframe id="panel" title="Gateway Config" sandbox="allow-scripts allow-same-origin"
+style="width:1200px;height:680px;border:0"></iframe></body></html>
 `;
 
 /** The bridge script, compiled from `standInBridge`. */

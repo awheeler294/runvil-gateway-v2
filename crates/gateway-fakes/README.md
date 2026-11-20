@@ -25,7 +25,9 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
   (`requests.jsonl`). Routes: `/health`, `/props`, `/v1/models`,
   `/v1/chat/completions` (plain and streamed); `--help` (llama-server's
   option list, or the control file's text; each `--help` run is recorded
-  too) and `--version`. `--flash-attn` may come with or without a value.
+  too), `--version` and `--list-devices` (one fake Vulkan card, or the
+  control file's text and exit code). `--flash-attn` may come with or
+  without a value.
 - **`fake-hf`** stands in for Hugging Face at `[hf] base_url`: the file list
   (`/api/models/<org>/<repo>/tree/main`, with sizes and SHA-256, paged on
   request) and file downloads (`/<org>/<repo>/resolve/main/<path>`, with

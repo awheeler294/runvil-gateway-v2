@@ -31,7 +31,9 @@
 //! `GET /v1/models` and `POST /v1/chat/completions`, plain and streamed. Every
 //! other route needs `Authorization: Bearer <LLAMA_API_KEY>` when that
 //! variable is set, as the real program does. `--help` prints an option list
-//! and `--version` a version, as the Gateway reads them (S-11.13, S-13.13).
+//! and `--version` a version, as the Gateway reads them (S-11.13, S-13.13);
+//! `--list-devices` prints a device list ([`DEVICES`] unless the control
+//! file says otherwise, S-12.6).
 
 mod args;
 mod chat;
@@ -48,7 +50,7 @@ use serde::{Deserialize, Serialize};
 
 pub use args::{Args, HELP, Mode};
 pub use control::{
-    BackendError, Control, Hold, PLAIN_TEMPLATE, Reply, RunRecord, Start, StreamError,
+    BackendError, Control, DEVICES, Hold, PLAIN_TEMPLATE, Reply, RunRecord, Start, StreamError,
     THINKING_TEMPLATE, ToolCallReply,
 };
 

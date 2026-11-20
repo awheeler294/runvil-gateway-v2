@@ -1,0 +1,77 @@
+// What the page tells the owner about its calls (S-20.3, S-20.4, S-20.6):
+// red and green notices, the "can't reach the Gateway" banner, the one
+// "not signed in" alert and the note shown while waiting for Workshop. The
+// core keeps them here; a part of the frame draws them.
+
+/** A red (error) or green (success) notice. */
+export interface Notice {
+  readonly kind: "error" | "success";
+  /** Its words, always shown as text. */
+  readonly text: string;
+}
+
+/** Everything there is to show. */
+export interface Shown {
+  /** The notices, oldest first. */
+  readonly notices: readonly Notice[];
+  /** Whether the last call found no Gateway (S-20.6). */
+  readonly unreachable: boolean;
+  /** The "not signed in" message, once a call was refused (S-20.3). */
+  readonly alert: string | null;
+  /** The note shown in Workshop's panel without a good bridge (S-20.4). */
+  readonly waiting: string | null;
+}
+
+/** S-20.6's banner while no answer arrives. */
+export const UNREACHABLE = "Can't reach the Gateway. Is it running?";
+
+let shown: Shown = { notices: [], unreachable: false, alert: null, waiting: null };
+const watchers = new Set<(now: Shown) => void>();
+
+function change(next: Shown): void {
+  shown = next;
+  for (const watcher of watchers) {
+    watcher(shown);
+  }
+}
+
+/** Adds a notice, unless the same one is already shown. */
+export function notify(kind: Notice["kind"], text: string): void {
+  if (shown.notices.some((notice) => notice.kind === kind && notice.text === text)) {
+    return;
+  }
+  change({ ...shown, notices: [...shown.notices, { kind, text }] });
+}
+
+/** Removes a notice the owner closed. */
+export function dismiss(notice: Notice): void {
+  change({ ...shown, notices: shown.notices.filter((known) => known !== notice) });
+}
+
+/** Shows or hides the "can't reach" banner. */
+export function setUnreachable(unreachable: boolean): void {
+  if (shown.unreachable !== unreachable) {
+    change({ ...shown, unreachable });
+  }
+}
+
+/** Whether the banner is shown. */
+export function isUnreachable(): boolean {
+  return shown.unreachable;
+}
+
+/** Shows the one "not signed in" message; the banner goes. */
+export function setAlert(text: string): void {
+  change({ ...shown, alert: text, unreachable: false });
+}
+
+/** Shows the note for a page waiting for Workshop. */
+export function setWaiting(text: string): void {
+  change({ ...shown, waiting: text });
+}
+
+/** Calls `watcher` now and at every change. */
+export function watch(watcher: (now: Shown) => void): void {
+  watchers.add(watcher);
+  watcher(shown);
+}

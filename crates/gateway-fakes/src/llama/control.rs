@@ -16,6 +16,15 @@ pub const THINKING_TEMPLATE: &str = "{%- if enable_thinking is defined and enabl
 pub const PLAIN_TEMPLATE: &str =
     "{%- for message in messages %}{{- message.content }}{%- endfor %}";
 
+/// What `--list-devices` prints unless the control file says otherwise:
+/// one Vulkan card, in llama-server's layout (S-12.6).
+pub const DEVICES: &str = "\
+ggml_vulkan: Found 1 Vulkan devices:
+ggml_vulkan: 0 = Fake Vulkan GPU (Fake Corporation) | uma: 0 | fp16: 1
+Available devices:
+  Vulkan0: Fake Vulkan GPU (8192 MiB, 7168 MiB free)
+";
+
 /// The control file (`control.json` in the state folder), read once at each
 /// start of the program. Every field may be left out.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -29,6 +38,13 @@ pub struct Control {
     pub help: Option<String>,
     /// The exit code of `--version` (0 when left out).
     pub version_exit_code: u8,
+    /// The text `--list-devices` prints, in place of [`DEVICES`].
+    pub devices: Option<String>,
+    /// The exit code of `--list-devices` (0 when left out).
+    pub list_devices_exit_code: u8,
+    /// How long `--list-devices` waits before printing, in milliseconds (a
+    /// slow or hung graphics driver).
+    pub list_devices_delay_ms: u64,
 }
 
 impl Control {
@@ -223,8 +239,8 @@ pub struct RunRecord {
     pub pid: u32,
     /// The program's own path.
     pub program: PathBuf,
-    /// For a serving start, its number (from 0); absent for `--help` and
-    /// `--version`.
+    /// For a serving start, its number (from 0); absent for `--help`,
+    /// `--version` and `--list-devices`.
     pub start: Option<usize>,
     /// The `LLAMA_API_KEY` it was given, if any.
     pub api_key: Option<String>,

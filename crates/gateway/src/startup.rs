@@ -210,6 +210,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         .map_or(0, |since| since.as_secs());
     let local_models = settings.local_models.iter().map(|model| model.name.clone());
     let models = llama::models::Models::new(local_models, created);
+    let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
     // Before serving, so a request never finds a start-up model not waiting.
     models.waiting_for_start_up(&settings.profile_models);
     let app = http::router(http::Gate {
@@ -222,6 +223,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         stop: stop.clone(),
         chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
             .map_err(StartError::Relay)?,
+        system: Arc::clone(&system),
     })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
@@ -251,7 +253,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     drop(std::thread::spawn(move || {
         hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
     }));
-    start_up(places, &settings, secrets, progress, &models);
+    start_up(places, &settings, secrets, progress, &models, system);
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
@@ -290,6 +292,7 @@ fn start_up(
     secrets: &Secrets,
     progress: Progress,
     models: &llama::models::Models,
+    system: Arc<crate::system::System>,
 ) {
     let environment = llama::Environment::from_env(|name| std::env::var_os(name));
     if let Some(token) = &environment.token {
@@ -321,7 +324,10 @@ fn start_up(
         settings.llama_server_path.clone(),
         environment,
         progress,
-        Box::new(move |program| download::start_up_models(&start_up, &program)),
+        Box::new(move |program| {
+            system.use_program(program.as_ref().ok().cloned());
+            download::start_up_models(&start_up, &program);
+        }),
     );
 }
 

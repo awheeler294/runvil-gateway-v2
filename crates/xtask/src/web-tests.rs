@@ -21,6 +21,11 @@ fn good_page(fixture: &Fixture) -> &Fixture {
         .write("web/src/screens/local/draw.ts", "import { x } from \"../../core/index.ts\";\nexport function draw() {}\n")
         .write("web/src/parts/pills/register.ts", PILLS)
         .write("web/tests/a.spec.ts", "import { test } from \"./harness/fixtures.ts\";\n")
+        // A browser test may call the registries to check them.
+        .write(
+            "web/tests/registry.spec.ts",
+            "import { registerScreen } from \"../src/core/registry.ts\";\nregisterScreen({ hash: \"#/local\" });\nregisterScreen({ hash: h });\n",
+        )
         .write("web/node_modules/x/index.ts", "import \"../../src/screens/local/draw.ts\";\n")
         .write("web/dist/app.ts", "import \"../src/parts/pills/register.ts\";\n")
 }

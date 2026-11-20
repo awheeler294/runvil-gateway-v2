@@ -2,6 +2,8 @@
 //! each area's service; that is state, not a list of routes (PLAN-MVP2.md,
 //! milestone 4.1), so it is the one file of `http` that names other areas.
 
+use std::sync::Arc;
+
 use crate::progress::Progress;
 use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
@@ -29,4 +31,6 @@ pub(crate) struct Gate {
     pub(crate) stop: Stop,
     /// The chat relay (`POST /v1/chat/completions`).
     pub(crate) chat: crate::chat::Relay,
+    /// The computer and its cards (`GET /admin/system`, S-12.10).
+    pub(crate) system: Arc<crate::system::System>,
 }

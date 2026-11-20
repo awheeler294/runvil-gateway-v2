@@ -24,6 +24,7 @@ pub(super) fn gate(check_host: bool) -> Gate {
         models: crate::llama::models::Models::new([], 0),
         stop: Stop::new(),
         chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
+        system: Arc::new(crate::system::System::new(Vec::new())),
     }
 }
 
@@ -92,6 +93,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/profiles", Access::KeyOrCookie),
         ("GET", "/admin/status", Access::KeyOrCookie),
         ("GET", "/admin/progress", Access::KeyOrCookie),
+        ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),

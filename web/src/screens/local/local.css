@@ -1,0 +1,59 @@
+/* The Local screen's layout: list (about 38 %) and details, as the owner's
+   design has them; green marks Local. */
+
+.rv-local-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+  padding: 16px 20px 20px;
+}
+
+.rv-local-list {
+  flex: 0 0 38%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  overflow-y: auto;
+}
+
+.rv-local-head {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rv-local-tab {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  color: var(--good);
+  background: rgba(75, 191, 115, 0.12);
+  border: 1px solid rgba(75, 191, 115, 0.35);
+}
+
+.rv-local-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rv-local-empty {
+  margin: 0;
+  padding: 18px 14px;
+  font-size: 13px;
+  color: var(--faint2);
+}
+
+.rv-local-details {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+}

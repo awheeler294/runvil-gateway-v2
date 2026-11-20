@@ -31,7 +31,9 @@ use axum::response::Response;
 
 use error::{ApiError, bare, method_not_allowed};
 pub(crate) use gate::Gate;
-use registry::{Access, Found, Params, REFUSED_PATHS, ROUTES, Route, Table, TableError};
+use registry::{
+    Access, Credential, Found, Params, REFUSED_PATHS, ROUTES, Route, Table, TableError,
+};
 
 /// The Gateway's state and its route table.
 #[derive(Debug)]
@@ -68,20 +70,21 @@ async fn dispatch(State(served): State<Arc<Served>>, request: Request) -> Respon
 async fn respond(served: &Served, mut request: Request) -> Response {
     match checked(&served.gate, &served.table, &request) {
         Err(refusal) => *refusal,
-        Ok((route, params)) => {
+        Ok((route, params, credential)) => {
             request.extensions_mut().insert(params);
+            request.extensions_mut().insert(credential);
             (route.handler)(Arc::clone(&served.gate), request).await
         }
     }
 }
 
-/// The route of `request`, with its named pieces, once it has passed the
-/// checks, in the order they apply; else the refusal.
+/// The route of `request`, with its named pieces and what let it in, once
+/// it has passed the checks, in the order they apply; else the refusal.
 fn checked(
     gate: &Gate,
     table: &Table,
     request: &Request,
-) -> Result<(&'static Route, Params), Box<Response>> {
+) -> Result<(&'static Route, Params, Credential), Box<Response>> {
     if gate.check_host && !host_admitted(request, gate.port) {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
@@ -104,23 +107,25 @@ fn checked(
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     let admitted = match route.access {
-        Access::Open | Access::ThisComputerRouteChecks => Ok(()),
+        Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => key_or_cookie(gate, request),
         Access::ThisComputerNoKey => no_key(gate, request),
     };
-    admitted.map_err(|error| Box::new(error.into_response()))?;
-    Ok((route, params))
+    let credential = admitted.map_err(|error| Box::new(error.into_response()))?;
+    Ok((route, params, credential))
 }
 
 /// Admits a request with the key or the sign-in cookie (C-10.1, S-3.1,
 /// S-3.3). A key that is presented is judged by itself: a wrong one is
 /// refused whatever cookie comes with it.
-fn key_or_cookie(gate: &Gate, request: &Request) -> Result<(), ApiError> {
+fn key_or_cookie(gate: &Gate, request: &Request) -> Result<Credential, ApiError> {
     let headers = request.headers();
     match key::check(headers, gate.key.as_str()) {
-        Ok(()) => Ok(()),
+        Ok(()) => Ok(Credential::Key),
         Err(key::Refusal::Wrong) => Err(ApiError::wrong_key()),
-        Err(key::Refusal::Missing) if gate.session.admits(headers, gate.key.as_str()) => Ok(()),
+        Err(key::Refusal::Missing) if gate.session.admits(headers, gate.key.as_str()) => {
+            Ok(Credential::Cookie)
+        }
         Err(key::Refusal::Missing) => Err(ApiError::missing_key()),
     }
 }
@@ -129,13 +134,13 @@ fn key_or_cookie(gate: &Gate, request: &Request) -> Result<(), ApiError> {
 /// conditions of loopback trust (C-10.2, S-3.2), or else as
 /// [`key_or_cookie`]. Any `Authorization` or `x-api-key` header counts as
 /// presenting a key.
-fn no_key(gate: &Gate, request: &Request) -> Result<(), ApiError> {
+fn no_key(gate: &Gate, request: &Request) -> Result<Credential, ApiError> {
     let headers = request.headers();
     let presented = headers.contains_key(AUTHORIZATION) || headers.contains_key(key::X_API_KEY);
     if presented || gate.session.admits(headers, gate.key.as_str()) {
         return key_or_cookie(gate, request);
     }
-    trust::keyless(headers)
+    trust::keyless(headers).map(|()| Credential::Nothing)
 }
 
 /// Whether the request's peer is a loopback address, an IPv4 one written

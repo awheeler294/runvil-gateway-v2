@@ -16,7 +16,8 @@ test("s3_3_c8_3_s3_13_the_settings_url_opens_the_page_signed_in_and_protected", 
   gateway,
 }) => {
   const answer = await page.goto(`${gateway.origin}/auth?key=${encodeURIComponent(gateway.apiKey)}`);
-  expect(page.url(), "the key does not stay in the address").toBe(`${gateway.origin}/config/`);
+  // The page adds its screen's address (S-20.7); the key is gone.
+  expect(page.url().split("#")[0], "the key does not stay in the address").toBe(`${gateway.origin}/config/`);
   expect(answer?.status()).toBe(200);
   const redirect = await answer?.request().redirectedFrom()?.response();
   expect(redirect?.status()).toBe(302);

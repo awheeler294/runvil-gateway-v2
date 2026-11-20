@@ -104,6 +104,8 @@ pub enum Mode {
     Help,
     /// Print the version (`--version`) and exit.
     Version,
+    /// Print the device list (`--list-devices`) and exit.
+    ListDevices,
 }
 
 /// The command line, as read.
@@ -148,6 +150,11 @@ impl Args {
                 "--version" => {
                     if parsed.mode == Mode::Serve {
                         parsed.mode = Mode::Version;
+                    }
+                }
+                "--list-devices" => {
+                    if parsed.mode == Mode::Serve {
+                        parsed.mode = Mode::ListDevices;
                     }
                 }
                 _ if WITHOUT_VALUE.contains(&word) => {}
@@ -232,6 +239,7 @@ mod tests {
         assert_eq!(parse("--help").mode, Mode::Help);
         assert_eq!(parse("-m x --version").mode, Mode::Version);
         assert_eq!(parse("--version --help").mode, Mode::Version);
+        assert_eq!(parse("--list-devices").mode, Mode::ListDevices);
     }
 
     #[test]

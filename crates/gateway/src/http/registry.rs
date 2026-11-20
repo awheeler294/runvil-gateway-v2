@@ -43,6 +43,19 @@ pub(crate) enum Access {
     ThisComputerRouteChecks,
 }
 
+/// What let a request in; in the request's extensions when its handler is
+/// called, so a route can tell the sign-in cookie from the key (S-3.9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Credential {
+    /// The key, as a bearer header or `x-api-key`.
+    Key,
+    /// The sign-in cookie (S-3.3).
+    Cookie,
+    /// Nothing: an open route, loopback trust (S-3.2) or a route that
+    /// checks for itself.
+    Nothing,
+}
+
 /// The code that answers a route: the Gateway's state and the request, with
 /// the pattern's named pieces in its extensions ([`Params`]).
 pub(crate) type Handler = fn(Arc<Gate>, Request) -> BoxFuture<'static, Response>;
