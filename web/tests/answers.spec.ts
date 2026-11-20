@@ -9,14 +9,22 @@ import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./harness/fixtures.ts";
 import { type Opened, inBrowser, inPanel, pills } from "./harness/open.ts";
 
-/** An answer the test gives in place of the Gateway's, a call that finds
- * no Gateway, or a call whose answer never comes. */
-type Planned = { status: number; contentType?: string; body: string } | "unreachable" | "lost";
+/** An answer the test gives in place of the Gateway's, or a call whose
+ * answer never comes. */
+type Planned = { status: number; contentType?: string; body: string } | "lost";
 
 /** The page's calls to `/admin/system`, answered from a plan. */
 interface Calls {
   /** Answers the next calls with these, in order. */
   plan(...answers: Planned[]): void;
+  /**
+   * From now on every call finds no Gateway (`true`), or reaches it again
+   * (`false`). The test switches it, not the first `/admin/system` call to
+   * arrive: a call asked just before that one could otherwise be answered
+   * after it, and that answer rightly takes the banner away (S-20.6: it
+   * stays "until an answer arrives").
+   */
+  down(gone: boolean): void;
   /** How many calls the page made so far. */
   count(): number;
   /** Ends the calls held as lost. */
@@ -25,10 +33,10 @@ interface Calls {
 
 /**
  * Answers the page's `/admin/system` calls (direct, or through the
- * stand-in). The Local screen's list (`/admin/library`, S-20.9) and, in a
- * browser, the downloads bar's list (`/admin/downloads`, S-20.8) are
- * answered empty, or find no Gateway while the last planned answer found
- * none, so a Gateway that is down is down for every call.
+ * stand-in). The Local screen's list (`/admin/library`, S-20.9) and the
+ * downloads list (`/admin/downloads`, S-20.8: the downloads bar asks it in
+ * a browser; the panel asks it only while a download runs) are answered
+ * empty. While the Gateway is down, every one of them finds no Gateway.
  */
 async function calls(page: Page): Promise<Calls> {
   const planned: Planned[] = [];
@@ -37,16 +45,15 @@ async function calls(page: Page): Promise<Calls> {
   const held: Route[] = [];
   await page.route("**/admin/system", async (route: Route) => {
     count += 1;
-    const next = planned.shift();
-    if (next !== "lost") {
-      down = next === "unreachable";
+    if (down) {
+      await route.abort("connectionrefused");
+      return;
     }
+    const next = planned.shift();
     if (next === undefined) {
       await route.fallback();
     } else if (next === "lost") {
       held.push(route);
-    } else if (next === "unreachable") {
-      await route.abort("connectionrefused");
     } else {
       await route.fulfill({ status: next.status, contentType: next.contentType ?? "application/json", body: next.body });
     }
@@ -65,6 +72,9 @@ async function calls(page: Page): Promise<Calls> {
   }
   return {
     plan: (...answers) => planned.push(...answers),
+    down: (gone) => {
+      down = gone;
+    },
     count: () => count,
     release: async () => {
       for (const route of held.splice(0)) {
@@ -156,7 +166,7 @@ async function errorsAreShown(page: Page, open: () => Promise<Opened>): Promise<
 
   // No answer: the banner stays until an answer arrives, asking every 5 s.
   expect((await pills(root)).values, "no answer to show yet").toEqual(["…", "…", "…", "…"]);
-  answers.plan("unreachable", "unreachable");
+  answers.down(true);
   await nextAsk(page);
   await expect.poll(() => answers.count()).toBe(5);
   const banner = root.locator(".rv-unreachable");
@@ -166,6 +176,7 @@ async function errorsAreShown(page: Page, open: () => Promise<Opened>): Promise<
   await nextAsk(page, 5_000);
   await expect.poll(() => answers.count()).toBe(lost + 1);
   await expect(banner).toHaveCount(1);
+  answers.down(false);
   await nextAsk(page, 5_000);
   await expect.poll(() => answers.count()).toBe(lost + 2);
   await expect(banner).toHaveCount(0);

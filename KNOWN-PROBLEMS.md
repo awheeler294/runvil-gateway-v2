@@ -356,3 +356,14 @@ the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
 - **Status:** waiting for the owner's Security-log check (4625 and 4740,
   7:51 to 7:52 AM). Browser tests stay off in the pre-push checks until the
   owner confirms the log is clean.
+- **Cause of the failed test (found without starting Chrome):** a fault in
+  the test, not the page, and a timing one, so it fails only sometimes. The
+  test's fake outage began only when the page's `/admin/system` call
+  reached it. In Workshop's panel the model list (`/admin/library`) is
+  asked at almost the same moment and could slip through first, answered
+  200 after the lost call, which rightly clears the banner (S-20.6: it
+  stays "until an answer arrives"). In a browser the downloads bar's own
+  failed calls put the banner straight back, so that mode passed.
+- **Fixed:** the test now switches its fake outage on and off itself
+  (`down(true/false)` in `web/tests/answers.spec.ts`). Page code unchanged.
+  No other browser test fakes an outage. Not yet run in Chrome.
