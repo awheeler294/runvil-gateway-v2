@@ -87,13 +87,19 @@ Gateway opens the page signed in (or prints the URL, or nothing under
 memory, the least free drive among the Gateway's folders (the folder
 shown only to the sign-in cookie) and the graphics cards from the model
 server's `--list-devices`, detected again when over 5 seconds old.
+`GET /admin/library` (this computer, key or cookie) lists the settings
+file's models, then the versions the Gateway downloaded into its models
+folder; `GET /admin/model-info?model=` reads a model's GGUF header, with
+limits, for its vision, embedding, quant and native context. Programs
+holding the key see no paths.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
-Face), `system` (the computer and its cards), `progress` and `log`. In
+Face), `system` (the computer and its cards), `library` (every local model
+and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it

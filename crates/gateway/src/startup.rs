@@ -105,6 +105,10 @@ pub(crate) enum StartError {
     /// The sign-in secret could not be chosen (S-3.3).
     #[error("cannot choose the sign-in secret: {0}")]
     Session(String),
+    /// The secret location codes are made with could not be chosen
+    /// (S-3.11).
+    #[error("cannot choose the location-code secret: {0}")]
+    Codes(String),
     /// The chat relay could not be made.
     #[error("cannot make the chat relay: {0}")]
     Relay(String),
@@ -156,6 +160,22 @@ pub(crate) fn claim(places: &Places) -> Claim {
     let rotate = matches!(lock, Ok(InstanceLock::Held(_)));
     let (sink, notes) = Sink::open(places, rotate);
     Claim { lock, sink, notes }
+}
+
+/// The library of the settings' models and the downloads in the models
+/// folder (S-9.7), with the states in `models`.
+fn library(
+    places: &Places,
+    settings: &settings::Settings,
+    models: &llama::models::Models,
+) -> Result<Arc<crate::library::Library>, StartError> {
+    crate::library::Library::new(
+        places.models_dir.clone(),
+        settings.local_models.clone(),
+        models.clone(),
+    )
+    .map(Arc::new)
+    .map_err(StartError::Codes)
 }
 
 /// Serves until stopped, holding `lock` until the end. Logging must be on.
@@ -224,6 +244,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
             .map_err(StartError::Relay)?,
         system: Arc::clone(&system),
+        library: library(places, &settings, &models)?,
     })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {

@@ -33,4 +33,7 @@ pub(crate) struct Gate {
     pub(crate) chat: crate::chat::Relay,
     /// The computer and its cards (`GET /admin/system`, S-12.10).
     pub(crate) system: Arc<crate::system::System>,
+    /// Every local model (`GET /admin/library`, S-9.7) and their
+    /// details (`GET /admin/model-info`, S-9.17).
+    pub(crate) library: Arc<crate::library::Library>,
 }

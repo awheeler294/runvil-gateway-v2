@@ -239,3 +239,23 @@ async fn s12_10_the_computers_report_is_for_this_computer_with_the_key_or_cookie
     .await;
     assert_eq!(keyed.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn s9_7_s9_17_the_library_and_model_details_are_for_this_computer_with_the_key_or_cookie() {
+    for path in ["/admin/library", "/admin/model-info?model=x"] {
+        for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {
+            let response = answer(path, ELSEWHERE, headers).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+            assert_eq!(response.headers()["content-length"], "0");
+        }
+        let keyless = answer(path, HERE, &[]).await;
+        assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+    let keyed = answer(
+        "/admin/library",
+        HERE,
+        &[("authorization", "Bearer the-key")],
+    )
+    .await;
+    assert_eq!(keyed.status(), StatusCode::OK);
+}

@@ -326,7 +326,6 @@ impl Models {
     }
 
     /// `name`'s state and error.
-    #[cfg(test)]
     pub(crate) fn state(&self, name: &str) -> Option<(State, Option<String>)> {
         let entries = self
             .0

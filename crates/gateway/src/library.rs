@@ -1,0 +1,384 @@
+//! Every local model on the computer, `GET /admin/library` (S-9.7), and
+//! one model's details, `GET /admin/model-info?model=` (S-9.17). Its routes
+//! are in [`routes`].
+//!
+//! The MVP's library is the `[[local_model]]` entries, in the file's
+//! order, then the versions the Gateway downloaded into its models folder
+//! ([`found`], S-19.7), each listed once (S-19.3, [`known`]). Other places
+//! models are found (the Hugging Face cache, other apps' folders, scan
+//! folders, files put into the models folder by hand) are on the later list
+//! (PLAN-MVP2.md, section 5). The disk is read at each call.
+//!
+//! A model's details read its first file's GGUF header ([`gguf`], S-9.16,
+//! [`facts`]), remembered while the file's size and modification time stay
+//! the same. Every disk read runs on its own, one at a time per subject
+//! ([`shared`]), and a request waits at most [`WAIT`] in all: past it, the
+//! library answers with the last list it read (or the settings' models,
+//! not looked for on disk) and the details without the header. Work that
+//! fails answers 500 `blocking_task_failed`. Programs holding the key see
+//! no paths ([`hide`], S-3.9).
+
+mod facts;
+mod found;
+mod gguf;
+mod hide;
+mod known;
+mod routes;
+mod shared;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
+
+use serde::Serialize;
+
+use crate::llama::models::{Models, State};
+use crate::settings::LocalModel;
+use gguf::Header;
+use hide::{Codes, hide_paths, is_location, public_name};
+use known::{Known, file_title};
+use shared::{Outcome, Shared};
+
+/// How long a request waits for the disk, in all.
+pub(crate) const WAIT: Duration = Duration::from_secs(10);
+
+/// The context a downloaded model loads with, unless its own maximum is
+/// smaller (PLAN-MVP2.md, the owner's answer to question 1, over S-11.4).
+pub(crate) const FOUND_CONTEXT: u64 = 32_768;
+
+/// The most headers remembered.
+const REMEMBERED: usize = 256;
+
+/// One row of `GET /admin/library` (S-9.7), in its order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the fields are the route's JSON fields (S-9.7)"
+)]
+pub(crate) struct Row {
+    name: String,
+    title: String,
+    author: String,
+    quant: String,
+    repo: Option<String>,
+    downloaded: bool,
+    size_bytes: u64,
+    location: Option<&'static str>,
+    removable: bool,
+    files: Option<Vec<String>>,
+    added_by: &'static str,
+    state: &'static str,
+    error: Option<String>,
+    loaded: bool,
+    reload_required: bool,
+}
+
+/// What a model would load with now (S-9.17): the MVP's entries set only
+/// the context.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct LoadSettings {
+    context: Option<u64>,
+    gpu_layers: Option<u32>,
+    parallel: Option<u32>,
+    extra_args: Vec<String>,
+    gpus: Option<Vec<u32>>,
+    tensor_split: Option<Vec<f64>>,
+}
+
+/// `GET /admin/model-info`'s answer for a local model (S-9.17).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the fields are the route's JSON fields (S-9.17)"
+)]
+pub(crate) struct Details {
+    model: String,
+    name: String,
+    vision: bool,
+    embedding: bool,
+    gguf: bool,
+    quant: Option<String>,
+    native_context: Option<u64>,
+    size_bytes: Option<u64>,
+    downloaded: bool,
+    loaded: bool,
+    load_settings: LoadSettings,
+}
+
+/// A header read, with the file's size and modification time then.
+type Remembered = (u64, Option<SystemTime>, Option<Header>);
+
+/// The library's state.
+#[derive(Debug)]
+pub(crate) struct Library {
+    models_dir: PathBuf,
+    local_models: Vec<LocalModel>,
+    models: Models,
+    codes: Codes,
+    headers: Mutex<HashMap<PathBuf, Remembered>>,
+    /// The scan of the disk under way, if any.
+    scans: Shared<(), Vec<Known>>,
+    /// The header reads under way, by file.
+    reads: Shared<PathBuf, Option<Header>>,
+    /// The last list a scan gave.
+    last: Mutex<Option<Vec<Known>>>,
+    /// How long a request waits for the disk.
+    wait: Duration,
+}
+
+/// `state`'s name (S-10.1).
+fn state_name(state: State) -> &'static str {
+    match state {
+        State::Unloaded => "unloaded",
+        State::Downloading => "downloading",
+        State::Loading => "loading",
+        State::Ready => "ready",
+        State::Failed => "failed",
+    }
+}
+
+/// The time left until `deadline`.
+fn left(deadline: Instant) -> Duration {
+    deadline.saturating_duration_since(Instant::now())
+}
+
+impl Library {
+    /// The library of `local_models` and the downloads in `models_dir`,
+    /// with the states in `models`; or why location codes cannot be made.
+    pub(crate) fn new(
+        models_dir: PathBuf,
+        local_models: Vec<LocalModel>,
+        models: Models,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            models_dir,
+            local_models,
+            models,
+            codes: Codes::new()?,
+            headers: Mutex::new(HashMap::new()),
+            scans: Shared::new(),
+            reads: Shared::new(),
+            last: Mutex::new(None),
+            wait: WAIT,
+        })
+    }
+
+    /// The same library, waiting `wait` for the disk.
+    #[cfg(test)]
+    pub(crate) fn with_wait(mut self, wait: Duration) -> Self {
+        self.wait = wait;
+        self
+    }
+
+    /// Every local model, read from the disk by `deadline`; else the last
+    /// list read, or the settings' models not looked for on disk; or why
+    /// the scan failed.
+    async fn current(self: &Arc<Self>, deadline: Instant) -> Result<Vec<Known>, String> {
+        let library = Arc::clone(self);
+        let scan = move || known::scan(&library.models_dir, &library.local_models);
+        match self.scans.run((), left(deadline), scan).await {
+            Outcome::Done(list) => {
+                *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(list.clone());
+                Ok(list)
+            }
+            Outcome::Failed(reason) => Err(reason),
+            Outcome::TimedOut => {
+                tracing::warn!("the models folder did not answer in time; listing what is known");
+                let last = self
+                    .last
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone();
+                Ok(last
+                    .unwrap_or_else(|| known::settings_only(&self.models_dir, &self.local_models)))
+            }
+        }
+    }
+
+    /// The library's rows (S-9.7); `paths` says whether the caller may see
+    /// paths (the sign-in cookie may, the key may not, S-3.9); or why the
+    /// disk could not be read.
+    pub(crate) async fn rows(self: Arc<Self>, paths: bool) -> Result<Vec<Row>, String> {
+        let deadline = Instant::now() + self.wait;
+        let known = self.current(deadline).await?;
+        Ok(known
+            .into_iter()
+            .map(|known| self.row(known, paths))
+            .collect())
+    }
+
+    /// `known`'s row.
+    fn row(&self, known: Known, paths: bool) -> Row {
+        let (state, error) = self
+            .models
+            .state(&known.name)
+            .unwrap_or((State::Unloaded, None));
+        let shown = |path: &PathBuf| {
+            if paths {
+                path.to_string_lossy().into_owned()
+            } else {
+                String::new()
+            }
+        };
+        Row {
+            name: if !paths && is_location(&known.name) {
+                self.codes.code(&known.name).unwrap_or_default()
+            } else {
+                known.name.clone()
+            },
+            title: known.title,
+            author: known.author,
+            quant: known.quant,
+            repo: known.repo,
+            downloaded: known.files.is_some(),
+            size_bytes: if known.files.is_some() { known.size } else { 0 },
+            location: known.location,
+            removable: known.removable,
+            files: known
+                .files
+                .as_ref()
+                .map(|files| files.iter().map(shown).collect()),
+            added_by: known.added_by,
+            state: state_name(state),
+            error: if paths {
+                error
+            } else {
+                error.as_deref().map(hide_paths)
+            },
+            loaded: state == State::Ready,
+            reload_required: false,
+        }
+    }
+
+    /// Whether `name`'s model server is running and ready.
+    fn is_loaded(&self, name: &str) -> bool {
+        self.models.state(name).map(|(state, _)| state) == Some(State::Ready)
+    }
+
+    /// The local model `given` names in `known` (S-9.10, S-9.11): its
+    /// exact name, else the public name of models named by their location,
+    /// the loaded one first, else the first.
+    fn lookup(&self, known: Vec<Known>, given: &str) -> Option<Known> {
+        let exact = known.iter().position(|model| model.name == given);
+        let public = || {
+            let named: Vec<usize> = known
+                .iter()
+                .enumerate()
+                .filter(|(_, model)| is_location(&model.name) && public_name(&model.name) == given)
+                .map(|(at, _)| at)
+                .collect();
+            named
+                .iter()
+                .copied()
+                .find(|at| {
+                    known
+                        .get(*at)
+                        .is_some_and(|model| self.is_loaded(&model.name))
+                })
+                .or_else(|| named.first().copied())
+        };
+        exact
+            .or_else(public)
+            .and_then(|at| known.into_iter().nth(at))
+    }
+
+    /// The header of `file`, remembered while its size and modification
+    /// time stay the same.
+    fn header(&self, file: &Path) -> Option<Header> {
+        let meta = std::fs::metadata(file).ok()?;
+        let stamp = (meta.len(), meta.modified().ok());
+        {
+            let headers = self.headers.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some((len, modified, header)) = headers.get(file)
+                && (*len, *modified) == stamp
+            {
+                return header.clone();
+            }
+        }
+        let header = gguf::read(file);
+        let mut headers = self.headers.lock().unwrap_or_else(PoisonError::into_inner);
+        if headers.len() >= REMEMBERED {
+            headers.clear();
+        }
+        headers.insert(file.to_path_buf(), (stamp.0, stamp.1, header.clone()));
+        header
+    }
+
+    /// The details of the local model `given` names (S-9.17), `None` when
+    /// it names none, or why the disk could not be read. The disk is
+    /// waited for at most the library's wait in all.
+    pub(crate) async fn details(self: Arc<Self>, given: String) -> Result<Option<Details>, String> {
+        let deadline = Instant::now() + self.wait;
+        let known = self.current(deadline).await?;
+        let Some(known) = self.lookup(known, &given) else {
+            return Ok(None);
+        };
+        let first = known
+            .files
+            .as_ref()
+            .and_then(|files| files.first().cloned());
+        let header = match first {
+            Some(file) => {
+                let library = Arc::clone(&self);
+                let key = file.clone();
+                let read = move || library.header(&file);
+                match self.reads.run(key, left(deadline), read).await {
+                    Outcome::Done(header) => header,
+                    Outcome::Failed(reason) => return Err(reason),
+                    Outcome::TimedOut => None,
+                }
+            }
+            None => None,
+        };
+        Ok(Some(self.describe(given, &known, header.as_ref())))
+    }
+
+    /// The details of `known`, asked for as `given`, with its header.
+    fn describe(&self, given: String, known: &Known, header: Option<&Header>) -> Details {
+        let file_name = known
+            .files
+            .as_ref()
+            .and_then(|files| files.first())
+            .map(|file| file_title(&file.to_string_lossy()));
+        let repo = known
+            .repo
+            .as_deref()
+            .map(|repo| repo.rsplit_once(':').map_or(repo, |(repo, _)| repo));
+        let names: Vec<&str> = repo.into_iter().chain(file_name.as_deref()).collect();
+        let native_context = facts::native_context(header);
+        let context = match known.added_by {
+            "config" => known.context.map(u64::from),
+            _ => Some(native_context.map_or(FOUND_CONTEXT, |native| native.min(FOUND_CONTEXT))),
+        };
+        Details {
+            model: given,
+            name: public_name(&known.name),
+            vision: known.vision,
+            embedding: facts::embedding(header, &names),
+            gguf: true,
+            quant: known.source_quant.clone().or_else(|| {
+                header
+                    .and_then(|header| header.file_type)
+                    .and_then(facts::file_type_name)
+                    .map(str::to_owned)
+            }),
+            native_context,
+            size_bytes: known.files.is_some().then_some(known.size),
+            downloaded: known.files.is_some(),
+            loaded: self.is_loaded(&known.name),
+            load_settings: LoadSettings {
+                context,
+                gpu_layers: None,
+                parallel: None,
+                extra_args: Vec::new(),
+                gpus: None,
+                tensor_split: None,
+            },
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "library-tests.rs"]
+mod tests;

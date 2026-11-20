@@ -14,6 +14,7 @@ mod chat;
 mod discovery;
 mod download;
 mod http;
+mod library;
 mod llama;
 mod log;
 mod progress;
