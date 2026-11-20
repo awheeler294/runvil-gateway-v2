@@ -62,9 +62,9 @@ mod tests {
     }
 
     #[test]
-    fn c8_1_c10_2_the_page_is_served_without_a_key_with_relative_assets() {
+    fn c8_1_c10_2_s20_1_the_page_is_served_without_a_key_with_relative_assets() {
         let (home, gateway, found) =
-            start("c8_1_c10_2_the_page_is_served_without_a_key_with_relative_assets");
+            start("c8_1_c10_2_s20_1_the_page_is_served_without_a_key_with_relative_assets");
         // As the installer's smoke test fetches it: plain, no key.
         let page = get(&found, "/config/", &[]);
         assert_eq!(page.status, 200, "{}", page.text());
@@ -77,6 +77,8 @@ mod tests {
             html.contains("<title>Runvil Gateway Config</title>"),
             "{html}"
         );
+        // Nothing is written into the page for being opened (S-20.1).
+        assert!(!html.contains(&found.api_key), "the page holds no key");
         let urls = asset_urls(&html);
         assert!(urls.contains(&"app.js".to_owned()), "{urls:?}");
         assert!(urls.contains(&"app.css".to_owned()), "{urls:?}");
@@ -120,9 +122,9 @@ mod tests {
     }
 
     #[test]
-    fn s3_13_the_page_has_the_browser_protections_and_no_inline_script() {
+    fn s3_13_s20_1_the_page_has_the_browser_protections_and_no_inline_script() {
         let (home, gateway, found) =
-            start("s3_13_the_page_has_the_browser_protections_and_no_inline_script");
+            start("s3_13_s20_1_the_page_has_the_browser_protections_and_no_inline_script");
         let page = get(&found, "/config/", &[]);
         for (name, value) in [
             (

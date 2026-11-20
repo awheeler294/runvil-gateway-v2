@@ -223,7 +223,7 @@ fn s3_15_a_hub_never_shows_its_token() {
 }
 
 #[tokio::test]
-async fn s17_13_c11_2_a_silent_huge_or_broken_answer_is_an_error_answer() {
+async fn s17_13_a_silent_huge_or_broken_answer_is_an_error_answer() {
     // Silent: the limit ends the call.
     let silent = serving(Vec::new(), true).await;
     let started = Instant::now();
@@ -276,7 +276,7 @@ async fn s17_13_c11_2_a_silent_huge_or_broken_answer_is_an_error_answer() {
 }
 
 #[test]
-fn s17_13_c11_2_refusals_become_the_contract_s_upstream_errors() {
+fn s17_13_refusals_become_the_contract_s_upstream_errors() {
     let long = "x".repeat(5000);
     let error = refused(404, long.as_bytes());
     assert_eq!(error.status(), StatusCode::NOT_FOUND);

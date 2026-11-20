@@ -439,14 +439,20 @@ impl Jobs {
         self.table().jobs.iter().find(|job| job.id == id).cloned()
     }
 
-    /// Why a load of `source` into `models_dir` must not go on (S-18.21): a
-    /// job writes that same version, or another version of its repo while
-    /// this one is not complete on the computer; `None` when it may.
+    /// Why a load of `source` into `models_dir` must not go on: its repo is
+    /// being removed from disk (S-19.24); or a job writes that same version,
+    /// or another version of its repo while this one is not complete on the
+    /// computer (S-18.21); `None` when it may.
     pub(crate) fn refuses_load(&self, models_dir: &Path, source: &str) -> Option<String> {
         let wanted = parse_source(source).ok()?;
         let repo = wanted.repo_name();
         let (same, other) = {
             let table = self.table();
+            if table.removing.contains(&repo.to_ascii_lowercase()) {
+                return Some(format!(
+                    "'{repo}' is being removed from disk; load it again when that is done"
+                ));
+            }
             let writing = table.jobs.iter().filter(|job| {
                 job.is_active() && job.parsed.repo_name().eq_ignore_ascii_case(&repo)
             });

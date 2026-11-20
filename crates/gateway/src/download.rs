@@ -45,6 +45,7 @@ use std::sync::Arc;
 
 use crate::llama::install::percent;
 use crate::llama::load::Loader;
+use crate::llama::loads::Loads;
 use crate::llama::models::State;
 use crate::llama::server::CANCELLED;
 use crate::progress::Summary;
@@ -68,6 +69,8 @@ pub(crate) struct StartUp {
     /// Starts the model servers, and holds the models' states and the
     /// progress summary.
     pub(crate) loader: Arc<Loader>,
+    /// The loads, whose lock every load begins under (S-10.11, S-19.24).
+    pub(crate) loads: Arc<Loads>,
 }
 
 /// The progress text while `name` downloads: `done` of `total` bytes, the
@@ -141,9 +144,11 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
         } else {
             State::Downloading
         };
-        // Checked and begun at once: a load route may have loaded it, or
-        // begun loading it, before its turn (S-10.4, S-10.5).
-        if !loader.models.try_begin(name, first) {
+        // Checked and begun at once, under the load routes' lock: a load
+        // route may have loaded it, or begun loading it, before its turn
+        // (S-10.4, S-10.5), and none begins while files are removed
+        // (S-19.24).
+        if !start.loads.begin_start_up(name, first) {
             continue;
         }
         let file = if on_disk {

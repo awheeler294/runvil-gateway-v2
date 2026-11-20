@@ -119,7 +119,7 @@ mod tests {
     }
 
     #[test]
-    fn c10_2_s3_2_keyless_conditions_and_their_messages() {
+    fn s3_2_keyless_conditions_and_their_messages() {
         let host = ("host", "127.0.0.1:8081");
         for pairs in [
             vec![host],

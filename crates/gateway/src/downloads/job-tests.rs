@@ -245,3 +245,35 @@ fn s18_21_a_cancelled_job_holds_its_repo_until_its_thread_has_stopped() {
     assert_eq!(jobs.refuses_load(dir.path(), "a/b:Q"), None);
     assert!(jobs.active().is_empty());
 }
+
+#[test]
+fn s19_24_a_load_is_refused_while_its_repo_is_removed_from_disk() {
+    let dir = Scratch::new("downloads-refuse-load-removing");
+    let jobs = Jobs::default();
+    jobs.table().removing.push("qwen/qwen3-4b-gguf".to_owned());
+    // Any version of the repo, any letter case, even one complete on disk.
+    let repo_dir = dir.path().join("Qwen").join("Qwen3-4B-GGUF");
+    fs::create_dir_all(&repo_dir).unwrap();
+    fs::write(repo_dir.join("Qwen3-4B-Q4_K_M.gguf"), b"abc").unwrap();
+    for (source, repo) in [
+        ("Qwen/Qwen3-4B-GGUF:Q4_K_M", "Qwen/Qwen3-4B-GGUF"),
+        ("QWEN/qwen3-4b-gguf:Q8_0", "QWEN/qwen3-4b-gguf"),
+    ] {
+        assert_eq!(
+            jobs.refuses_load(dir.path(), source),
+            Some(format!(
+                "'{repo}' is being removed from disk; load it again when that is done"
+            )),
+        );
+    }
+    // Another repo loads; once the removal is done, so does this one.
+    assert_eq!(
+        jobs.refuses_load(dir.path(), "Qwen/Qwen3-8B-GGUF:Q8_0"),
+        None
+    );
+    jobs.table().removing.clear();
+    assert_eq!(
+        jobs.refuses_load(dir.path(), "Qwen/Qwen3-4B-GGUF:Q8_0"),
+        None
+    );
+}

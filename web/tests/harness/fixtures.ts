@@ -188,13 +188,13 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   // A Gateway whose settings name the real Hugging Face, for the one test
-  // that downloads from it (real-hf.spec.ts). It is refused without the
-  // network switch (switch.ts); its downloads go into the test folder,
+  // that downloads from it (real-hf.spec.ts). It is refused without its
+  // one-run switch (switch.ts); its downloads go into the test folder,
   // removed and checked gone when it stops. The page still reaches only
   // the Gateway: Hugging Face is reached by the Gateway, not by Chrome.
   realHfGateway: async ({ network }, use, testInfo) => {
     if (!realHfOn(process.env)) {
-      throw new Error("the real Hugging Face test runs only with RUNVIL_GATEWAY_TEST_NETWORK=1 (switch.ts)");
+      throw new Error("the real Hugging Face test runs only in a run started with `node test.ts --owner-approved --real-hf` (switch.ts)");
     }
     const gateway = await startGateway(testInfo.title, true);
     network.allow(gateway.origin);

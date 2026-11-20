@@ -5,8 +5,8 @@
 // and the model on the Local list (S-20.15, S-20.16, S-20.18, S-18.1).
 //
 // It is left out of every normal run and runs only, and alone, when the
-// window also has RUNVIL_GATEWAY_TEST_NETWORK=1 on top of the owner's
-// one-run switch (`node test.ts --owner-approved`; tests/harness/switch.ts).
+// owner starts that one run with `node test.ts --owner-approved --real-hf`
+// (tests/harness/switch.ts); a variable left in a window never counts.
 // The Gateway reaches Hugging Face; Chrome still reaches only the Gateway
 // (publishers' pictures are answered 404 here, as in discover.spec.ts).
 // The download, about 429 MB, goes into the test's own temporary folder,

@@ -478,6 +478,18 @@ start. Existing code is not moved. For the new work only:
     a model answering a request is refused with the spec's 409
     `model_busy`, nothing deleted. *Undo:* remove `downloads/removal.rs`
     and `llama/loads/hold.rs`, or change the codes and texts there.
+
+    Added after the MVP 2 review (2026-11-20): the start-up profile's
+    loads begin under the same lock as the load routes', so they too wait
+    while files are deleted; a load that waited looks for its files only
+    then (so it downloads them again); a load of a repo being removed is
+    refused ("'<org/repo>' is being removed from disk; load it again when
+    that is done"); and a fourth answer the spec does not have, removing a
+    model still waiting for its start-up load (it would fetch the files
+    again at once): 409, type `invalid_request_error`, code `model_busy`,
+    "`<name>` is waiting for its start-up load; try again once it has
+    loaded". *Undo:* `begin_start_up` and the waiting check in
+    `llama/loads/hold.rs`.
 58. **Small readings:** a body that is not a JSON object with a text
     `model` is 400 `malformed_request`, "expected {"model": "<name>"}:
     <why>" (too large: 413, as the load routes); the model may be named as

@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn c3_6_a_serving_launch_prints_and_opens_only_when_asked() {
+    fn a_serving_launch_prints_and_opens_only_when_asked() {
         for (asked, expected) in [
             (launch(false, false, false), did(false, false)),
             (launch(true, false, false), did(true, false)),
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn c3_5_a_second_launch_opens_the_page_unless_asked_to_print_or_at_login() {
+    fn a_second_launch_opens_the_page_unless_asked_to_print_or_at_login() {
         for (asked, expected) in [
             (launch(false, false, false), did(false, true)),
             (launch(false, true, false), did(false, true)),
@@ -222,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn c3_5_a_launch_that_waited_for_a_starting_gateway_only_prints() {
+    fn a_launch_that_waited_for_a_starting_gateway_only_prints() {
         for print_url in [false, true] {
             for browser in [false, true] {
                 for login in [false, true] {

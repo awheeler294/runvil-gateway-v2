@@ -239,7 +239,15 @@ Changed without starting Chrome; the browser tests are still switched off.
   does.
 - **The switch:** the tests switch on only with `node test.ts
   --owner-approved`, for that one run, inside Playwright's own process; a
-  switch left in a window's environment does not count. Even then, UI
+  switch left in a window's environment does not count. (Since the MVP 2
+  review, 2026-11-20: each run gets a new random token that `test.ts`
+  writes, with its own process number, into
+  `web/node_modules/.cache/rgw-browser-run.json` and removes when the run
+  ends; the config counts the switch only when the token matches and that
+  `test.ts` still runs, so `npx playwright test` with `RGW_BROWSER_TESTS`
+  left in a window refuses. The real Hugging Face test likewise needs
+  `--real-hf` on the same line; a `RUNVIL_GATEWAY_TEST_NETWORK` left in a
+  window changes nothing.) Even then, UI
   mode, debug, headed and `PWDEBUG` are refused, since they can open
   Playwright's own browser or inspector outside the guard.
 - **Fixed tests:** the Chrome-start test now expects "HeadlessChrome"; the
@@ -262,6 +270,11 @@ keep every file, tell the conductor) if any step shows a failed sign-in
 (4625) or lockout (4740) from chrome.exe, if `web\CHROME-ALARM.txt` or
 `web\CHROME-RUN-UNCHECKED.txt` appears, or if the run says "ALARM" or
 does not pass.
+
+**Never run any other Playwright command** (`npx playwright codegen`,
+`npx playwright open`, `show-report`, `install` and the like) and never
+`npx playwright test` directly: those start a browser outside the guard,
+or are refused. Only the `node test.ts …` lines below.
 
 1. **Check last night's run in the Security log** (needs your
    administrator password).
@@ -297,3 +310,27 @@ does not pass.
 4. **Only then a full run:** the same line without
    `--grep harness_starts_chrome_and_a_gateway_in_a_temporary_home`,
    then the log check once more for that run's time.
+5. **Later, only with your go: the one test against the real Hugging
+   Face** (about 429 MB into the test's own folder; it is left out of
+   step 4). The switch for it is now a word on the same line, not a
+   setting in the window:
+
+   ```powershell
+   node test.ts --owner-approved --real-hf
+   ```
+
+   Then the log check once more for that run's time.
+
+## IDs whose only proof is browser tests not yet run
+
+The browser tests are switched off (above), so for these IDs the tests
+that would show the page doing it in Chrome are written but have never
+run. Node tests check parts of their logic; the whole is not proven until
+the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
+
+- Counted as built (not in `not-yet-built.txt`), all in the spec's
+  `SPEC.md`: S-20.3, S-20.8, S-20.11, S-20.12, S-20.13, S-20.15, S-20.17.
+- Partly built, whose built part rests on browser tests: S-20.2 and S-20.7
+  (browser tests only), and S-20.4, S-20.5, S-20.6, S-20.9, S-20.10,
+  S-20.16, S-20.18, S-20.29 (browser and Node tests), all in `SPEC.md`;
+  C-8.2 (`COMPATIBILITY.md`; a Node test and browser tests).

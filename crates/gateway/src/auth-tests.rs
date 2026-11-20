@@ -87,7 +87,7 @@ fn s3_3_the_cookie_is_found_among_others_and_needs_sec_fetch_site() {
 }
 
 #[test]
-fn c8_3_the_settings_url_holds_the_key_encoded() {
+fn the_settings_url_holds_the_key_encoded() {
     assert_eq!(
         settings_url(8081, "abc123"),
         "http://127.0.0.1:8081/auth?key=abc123"

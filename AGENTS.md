@@ -31,10 +31,17 @@ cargo xtask web-check
 2026-11-19; KNOWN-PROBLEMS.md): starting Chrome with a fresh profile made
 failed Windows sign-ins and locked the account. `web/playwright.config.ts`
 refuses to run unless the owner starts one run with
-`node test.ts --owner-approved` (the switch lives only in that run's own
-process; `web/tests/harness/switch.ts`), refuses UI mode, debug, headed
-and `PWDEBUG` even then, and the pre-push hook skips them. Do not run them,
-or anything else that starts Chrome, until the owner says so. A run
+`node test.ts --owner-approved` (that run's own random token, which the
+config checks against the mark `test.ts` writes and removes, so
+`npx playwright test` and a variable set or left in a window never count;
+the real Hugging Face test needs `--real-hf` on the same line;
+`web/tests/harness/switch.ts`), refuses UI mode, debug, headed and
+`PWDEBUG` even then, and the pre-push hook skips them. Do not run them,
+or anything else that starts Chrome, until the owner says so. **Never run
+any other Playwright command** (`npx playwright codegen`, `open`, `cr`,
+`ff`, `wk`, `screenshot`, `pdf`, `show-report`, `show-trace`, `install`
+and the like): they start a browser or server without the config, so the
+switch and the guard do not apply. The npm scripts expose none of them. A run
 starts Chrome once, on one profile prepared in global setup and shared by
 every test, and stops at the first failure
 (`web/tests/harness/chrome-profile.ts`, `fixtures.ts`). After Chrome

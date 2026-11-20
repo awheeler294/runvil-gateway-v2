@@ -6,26 +6,29 @@
 
 import { defineConfig } from "@playwright/test";
 
-import { checkSwitch, ignoredSpecs } from "./tests/harness/switch.ts";
+import { checkSwitch, ignoredSpecs, realHfOn } from "./tests/harness/switch.ts";
 
 // Switched OFF by the owner's order of 2026-11-19 (KNOWN-PROBLEMS.md): each
 // start of Chrome with a fresh profile made a failed Windows sign-in and
 // locked the account. This stops every way of running the browser tests
 // (`npm test`, `node test.ts`, `npx playwright test`) before Chrome starts,
-// unless RGW_BROWSER_TESTS is "owner-approved", meant to be set only by
-// `node test.ts --owner-approved`, in Playwright's own process, for
-// that one run (tests/harness/switch.ts). Only the owner turns them on.
-// Even then UI mode, debug, headed and PWDEBUG are refused: they can open
-// Playwright's own browser or inspector outside the guarded fixtures.
+// unless the run was started by `node test.ts --owner-approved`: its
+// one-run token in RGW_BROWSER_TESTS must be the one test.ts wrote into
+// the mark file, and that test.ts must still run (tests/harness/switch.ts).
+// A variable set or left in a window never counts. Only the owner turns
+// them on. Even then UI mode, debug, headed and PWDEBUG are refused: they
+// can open Playwright's own browser or inspector outside the guarded
+// fixtures.
 checkSwitch(process.argv, process.env);
 
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
   // The one test against the real Hugging Face (tests/real-hf.spec.ts) is
-  // left out unless RUNVIL_GATEWAY_TEST_NETWORK=1, and then runs alone
+  // left out unless the run was started with `node test.ts
+  // --owner-approved --real-hf`, and then runs alone
   // (tests/harness/switch.ts).
-  testIgnore: ignoredSpecs(process.env),
+  testIgnore: ignoredSpecs(realHfOn(process.env)),
   globalSetup: "./tests/harness/global-setup.ts",
   // Judges the run's one Chrome profile after Chrome closed; on any doubt it
   // writes web/CHROME-ALARM.txt (tests/harness/chrome-profile.ts).

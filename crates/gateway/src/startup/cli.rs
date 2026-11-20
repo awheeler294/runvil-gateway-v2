@@ -99,7 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn c3_6_print_url_browser_and_login_are_read() {
+    fn print_url_browser_and_login_are_read() {
         assert_eq!(
             read(args(&["x", "--print-url"])),
             Asked::Serve(Launch {

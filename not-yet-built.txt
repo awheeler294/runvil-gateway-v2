@@ -639,12 +639,12 @@ S-19.47
 S-19.48
 S-19.49
 S-19.50
-S-20.1
-S-20.2  partly built: the panel-mode differences that come with later screens: no stop button (S-20.28), no "Show in Explorer" (S-20.34) and the announced `apply` and `revert` actions (S-20.4)
+S-20.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
+S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the panel-mode differences that come with later screens: no stop button (S-20.28), no "Show in Explorer" (S-20.34) and the announced `apply` and `revert` actions (S-20.4)
 S-20.4  partly built: the actions `rv-action` `apply` and `revert` after an applied or reverted edit, and the log viewer's line, which come with those screens
 S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}` are called so far; `GET /admin/config-dirty`, the model card's `.../readme` and the screens after Local and Discover come later
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
-S-20.7  partly built: the other screens and their addresses (`#/remote`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "＋ Add a model" opening the providers list, and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
+S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/remote`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "＋ Add a model" opening the providers list, and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
 S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18)
 S-20.14
@@ -756,7 +756,7 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.2  partly built: the `rv-action` messages `apply` and `revert`, sent when those screens exist
 C-8.3  partly built: the tray's Settings item opening the Settings URL (C-3.9); `--print-url`, `--browser`, the second-launch hand-off and `/auth` are built
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads` and `DELETE /admin/downloads/{id}` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, the Local page's other routes in sprints 6 and 7
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads` and `DELETE /admin/downloads/{id}` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, and the routes of the page's later screens (`GET /admin/config-dirty` and the others) with those screens
 C-9.1
 C-9.2
 C-9.3

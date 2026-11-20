@@ -50,7 +50,7 @@ async fn signed_in() -> String {
 }
 
 #[tokio::test]
-async fn c10_2_s3_2_the_page_needs_no_key_from_this_computer() {
+async fn s3_2_the_page_needs_no_key_from_this_computer() {
     for path in [
         "/config/",
         "/config/app.js",
@@ -102,7 +102,7 @@ async fn s3_1_a_presented_key_on_the_page_is_judged_by_itself() {
 }
 
 #[tokio::test]
-async fn c8_1_s3_3_the_page_and_the_sign_in_link_refuse_other_computers() {
+async fn s3_3_the_page_and_the_sign_in_link_refuse_other_computers() {
     for path in ["/config", "/config/", "/config/app.js", "/auth?key=the-key"] {
         for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {
             let response = answer(path, ELSEWHERE, headers).await;
@@ -114,7 +114,7 @@ async fn c8_1_s3_3_the_page_and_the_sign_in_link_refuse_other_computers() {
 }
 
 #[tokio::test]
-async fn s3_3_c8_3_the_sign_in_link_sets_the_cookie_and_redirects() {
+async fn s3_3_the_sign_in_link_sets_the_cookie_and_redirects() {
     let response = answer("/auth?key=the-key", HERE, &[]).await;
     assert_eq!(response.status(), StatusCode::FOUND);
     let headers = response.headers();

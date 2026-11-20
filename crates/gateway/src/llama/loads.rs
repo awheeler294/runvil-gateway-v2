@@ -225,8 +225,7 @@ impl Loads {
         reload: bool,
         own_token: bool,
     ) -> Result<Loaded, ApiError> {
-        let target = self.find(Some(given)).await?;
-        let name = target.name.clone();
+        let name = self.find(Some(given)).await?.name;
         let models = &self.loader.models;
         let program = match self.program().await {
             Ok(program) => program,
@@ -262,6 +261,9 @@ impl Loads {
                 },
                 _ => {}
             }
+            // Its files are looked for under the lock, so a load that
+            // waited behind a removal (S-19.24) fetches them again.
+            let target = self.find(Some(given)).await?;
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
             if !models.try_begin(&name, State::Loading) {

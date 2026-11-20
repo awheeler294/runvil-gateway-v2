@@ -415,6 +415,7 @@ fn start_up(
         local_models: settings.local_models.clone(),
         profile_models: settings.profile_models.clone(),
         loader,
+        loads: Arc::clone(&loads),
     };
     llama::start_up(
         places,

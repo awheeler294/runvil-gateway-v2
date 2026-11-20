@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use super::{CONTENT_SECURITY_POLICY, FILES, INDEX, PERMISSIONS_POLICY, answer, find, found};
 
 #[test]
-fn c8_1_the_built_page_is_packed_in_sorted_with_content_types() {
+fn the_built_page_is_packed_in_sorted_with_content_types() {
     let names: Vec<_> = FILES.iter().map(|file| file.name).collect();
     for name in [
         "app.css",
@@ -59,7 +59,7 @@ fn s3_13_the_page_gets_every_protection_and_other_files_nosniff() {
 }
 
 #[test]
-fn c8_1_unknown_files_are_not_found_and_config_redirects() {
+fn unknown_files_are_not_found_and_config_redirects() {
     for name in [
         "",
         "nope.js",
