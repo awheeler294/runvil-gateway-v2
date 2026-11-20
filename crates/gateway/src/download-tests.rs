@@ -5,8 +5,9 @@ use reqwest::{StatusCode, Url};
 use super::hub::{Hub, encode_part, encode_path};
 use super::list::{RepoFile, next_link, status_text};
 use super::record::{self, Record, has_counted_copy, record_path};
-use super::{is_path_or_link, progress_text};
+use super::{fetch, is_path_or_link, progress_text};
 use crate::llama::scratch::Scratch;
+use crate::llama::server::CANCELLED;
 
 fn may_carry(base: &str, url: &str) -> bool {
     Hub::new(base, Some("t"))
@@ -146,12 +147,14 @@ fn s18_6_s17_18_the_record_says_which_copies_count() {
         &repo_dir,
         "Q4_K_M",
         &[file("sub/X-Q4_K_M.gguf", 3, Some("bb"))],
+        None,
     );
     assert!(!has_counted_copy(&repo_dir, &wanted));
     record::write(
         &repo_dir,
         "Q4_K_M",
         &[file("sub/X-Q4_K_M.gguf", 3, Some("aa"))],
+        None,
     );
     assert!(has_counted_copy(&repo_dir, &wanted));
     let text = fs::read_to_string(record_path(&repo_dir, "Q4_K_M")).unwrap();
@@ -163,4 +166,30 @@ fn s18_6_s17_18_the_record_says_which_copies_count() {
         text.starts_with("{\n  \"model\": [\n    {\n      \"path\": \"sub/X-Q4_K_M.gguf\",\n      \"size\": 3,\n      \"sha256\": \"aa\""),
         "{text}"
     );
+}
+
+#[tokio::test]
+async fn s18_17_s18_5_a_checked_file_is_not_placed_once_its_download_is_cancelled() {
+    let dir = Scratch::new("fetch-not-placed");
+    let target = dir.join("X-Q4_K_M.gguf");
+    let part = dir.join("X-Q4_K_M.gguf.part");
+    fs::write(&part, b"abc").unwrap();
+    let listed = file("X-Q4_K_M.gguf", 3, None);
+    let hub = Hub::new("http://127.0.0.1:9", None).unwrap();
+    let wanted = fetch::Wanted {
+        repo: "a/b",
+        file: &listed,
+        target: &target,
+    };
+    // Checked, but its job was cancelled: not placed, kept for later.
+    let refused = fetch::fetch(&hub, wanted, &mut |_| {}, &|| false).await;
+    assert_eq!(refused, Err(CANCELLED.to_owned()));
+    assert!(!target.exists());
+    assert_eq!(fs::read(&part).unwrap(), b"abc");
+    // Next time it is placed.
+    fetch::fetch(&hub, wanted, &mut |_| {}, &|| true)
+        .await
+        .unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"abc");
+    assert!(!part.exists());
 }

@@ -3,8 +3,10 @@
 //!
 //! Once every file of a version is on the computer, the Gateway writes
 //! `<models>/<org>/<repo>/.runvil-<QUANT>.json` as indented JSON: `{"model":
-//! [{"path", "size", "sha256"}, ...], "mmproj": null, "helpers": []}`. A
-//! failure to write it is ignored. A listed file has a counted copy when a
+//! [{"path", "size", "sha256"}, ...], "mmproj": {"path", "size", "sha256"}
+//! or null, "helpers": []}` (helper files, S-15.27, are not fetched yet),
+//! through a new file and a rename ([`save`]), so a stop half-way never
+//! leaves half a record. A failure to write it is ignored. A listed file has a counted copy when a
 //! file of exactly its listed size is at `<models>/<org>/<repo>/<path>` and
 //! is not known to be another version: when the list gives a SHA-256 and the
 //! newest record (by its file's modification time) that names that path at
@@ -13,7 +15,9 @@
 //! cache part is stage 2).
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -36,7 +40,7 @@ pub(crate) struct RecordFile {
 pub(crate) struct Record {
     /// The model files.
     pub(crate) model: Vec<RecordFile>,
-    /// The projector; always null in the MVP.
+    /// The projector a download brought, or null.
     pub(crate) mmproj: Option<RecordFile>,
     /// The helper files; always empty in the MVP.
     pub(crate) helpers: Vec<RecordFile>,
@@ -47,19 +51,36 @@ pub(crate) fn record_path(repo_dir: &Path, quant: &str) -> PathBuf {
     repo_dir.join(format!(".runvil-{quant}.json"))
 }
 
-/// Writes the record of `files` for `quant` in `repo_dir`, making the
-/// folder; a failure is only logged (S-18.6).
-pub(crate) fn write(repo_dir: &Path, quant: &str, files: &[RepoFile]) {
+/// `file` as a record lists it.
+fn listed(file: &RepoFile) -> RecordFile {
+    RecordFile {
+        path: file.path.clone(),
+        size: file.size,
+        sha256: file.sha256.clone(),
+    }
+}
+
+/// Writes `bytes` at `path` through a new file beside it and a rename
+/// ([`crate::discovery::write_replacing`]), so a stop half-way leaves the
+/// file as it was.
+pub(crate) fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(format!(
+        ".{}-{}.tmp",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    crate::discovery::write_replacing(path, Path::new(&temp), bytes)
+}
+
+/// Writes the record of the model `files` and the projector `mmproj` for
+/// `quant` in `repo_dir`, making the folder; a failure is only logged
+/// (S-18.6).
+pub(crate) fn write(repo_dir: &Path, quant: &str, files: &[RepoFile], mmproj: Option<&RepoFile>) {
     let record = Record {
-        model: files
-            .iter()
-            .map(|file| RecordFile {
-                path: file.path.clone(),
-                size: file.size,
-                sha256: file.sha256.clone(),
-            })
-            .collect(),
-        mmproj: None,
+        model: files.iter().map(listed).collect(),
+        mmproj: mmproj.map(listed),
         helpers: Vec::new(),
     };
     let path = record_path(repo_dir, quant);
@@ -67,7 +88,7 @@ pub(crate) fn write(repo_dir: &Path, quant: &str, files: &[RepoFile]) {
         .map_err(|error| error.to_string())
         .and_then(|bytes| {
             fs::create_dir_all(repo_dir).map_err(|error| error.to_string())?;
-            fs::write(&path, bytes).map_err(|error| error.to_string())
+            save(&path, &bytes).map_err(|error| error.to_string())
         });
     if let Err(error) = written {
         tracing::debug!(

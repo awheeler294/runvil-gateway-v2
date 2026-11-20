@@ -28,6 +28,7 @@ use super::hub::{Hub, encode_path};
 use super::list::{RepoFile, no_answer, status_text};
 use crate::llama::github::chain;
 use crate::llama::place::retried;
+use crate::llama::server::CANCELLED;
 
 /// The most tries per file (S-18.4).
 pub(crate) const TRIES: usize = 4;
@@ -72,11 +73,15 @@ fn length(path: &Path) -> u64 {
 
 /// Fetches `wanted` from `hub`, telling `progress` how many of its bytes
 /// are on the computer as they arrive (counted again from the `.part` file
-/// at each try).
+/// at each try). Once the file has passed its check, `place` says whether
+/// it may still be renamed into place: when it says no (its download was
+/// cancelled meanwhile), the checked `.part` file is kept for next time and
+/// the answer is [`CANCELLED`].
 pub(crate) async fn fetch(
     hub: &Hub,
     wanted: Wanted<'_>,
     progress: &mut dyn FnMut(u64),
+    place: &dyn Fn() -> bool,
 ) -> Result<(), String> {
     let mut last = String::new();
     for attempt in 0..TRIES {
@@ -84,7 +89,7 @@ pub(crate) async fn fetch(
             tokio::time::sleep(*wait).await;
         }
         match try_once(hub, wanted, progress).await {
-            Ok(()) => return check_and_place(wanted),
+            Ok(()) => return check_and_place(wanted, place),
             Err(Failure::Final(reason)) => return Err(reason),
             Err(Failure::Retry(reason)) => {
                 tracing::warn!("downloading {}: {reason}; trying again", wanted.file.path);
@@ -203,8 +208,9 @@ fn continues(response: &reqwest::Response, have: u64, size: u64) -> bool {
     start == Some(have) && (total.trim() == "*" || total.trim().parse::<u64>().ok() == Some(size))
 }
 
-/// Checks the finished `.part` file (S-18.5) and renames it into place.
-fn check_and_place(wanted: Wanted<'_>) -> Result<(), String> {
+/// Checks the finished `.part` file (S-18.5) and renames it into place when
+/// `place` allows.
+fn check_and_place(wanted: Wanted<'_>, place: &dyn Fn() -> bool) -> Result<(), String> {
     let part = part_path(wanted.target);
     if let Some(listed) = &wanted.file.sha256 {
         let found =
@@ -216,6 +222,9 @@ fn check_and_place(wanted: Wanted<'_>) -> Result<(), String> {
                 wanted.file.path
             ));
         }
+    }
+    if !place() {
+        return Err(CANCELLED.to_owned());
     }
     // An antivirus scan or an indexer may hold the new file for a moment
     // (S-13.14's retries, as the llama.cpp install does).

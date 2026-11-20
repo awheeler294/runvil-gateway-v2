@@ -40,4 +40,6 @@ pub(crate) struct Gate {
     pub(crate) hf: Arc<crate::hf::Hf>,
     /// Loading and unloading models (S-10.5, S-10.8, S-10.22).
     pub(crate) loads: Arc<crate::llama::loads::Loads>,
+    /// The download manager (`/admin/downloads`, S-18.15 to S-18.17).
+    pub(crate) downloads: Arc<crate::downloads::Downloads>,
 }

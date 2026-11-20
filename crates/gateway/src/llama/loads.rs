@@ -157,6 +157,7 @@ impl Loads {
             progress: crate::progress::Progress::new(),
             help: super::help::Cache::default(),
             slots_dir: PathBuf::new(),
+            jobs: crate::downloads::Jobs::default(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),
@@ -377,6 +378,14 @@ impl Loads {
         program: &std::path::Path,
         own_token: bool,
     ) -> Outcome {
+        // A version the download manager writes (S-18.21).
+        if let Source::Hub(source) = &target.source
+            && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
+        {
+            let reason = format!("model \"{}\": {reason}", target.name);
+            self.loader.fail(&target.name, &reason);
+            return Outcome::Failed(reason);
+        }
         let file = match (&target.file, &target.source) {
             (Some(file), _) => file.clone(),
             (None, Source::Hub(source)) => {

@@ -112,6 +112,8 @@ struct Entry {
     last_used: Instant,
     /// Its load's `bytes_loaded` and `bytes_total` (S-10.22).
     bytes: (u64, u64),
+    /// When its load's download first told its progress (S-18.16).
+    fetching_since: Option<Instant>,
 }
 
 impl Entry {
@@ -131,6 +133,7 @@ impl Entry {
             in_progress: 0,
             last_used: Instant::now(),
             bytes: (0, 0),
+            fetching_since: None,
         }
     }
 }
@@ -242,6 +245,10 @@ impl Models {
     pub(crate) fn download_progress(&self, name: &str, done: u64, total: u64) {
         self.change(name, |entry| {
             if entry.state == State::Downloading {
+                // Each load's download starts with no progress told.
+                if entry.download.is_none() {
+                    entry.fetching_since = Some(Instant::now());
+                }
                 entry.download = Some((done, total));
             }
         });

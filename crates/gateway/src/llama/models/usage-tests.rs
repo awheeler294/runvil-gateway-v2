@@ -159,3 +159,35 @@ fn s10_22_s1_11_loaded_bytes_never_go_backwards_during_a_load() {
     models.loaded_bytes("a", 30);
     assert_eq!(models.progress("a").map(|p| p.loaded), Some(60));
 }
+
+#[test]
+fn s18_16_loads_fetching_files_are_listed_until_their_bytes_have_come() {
+    let models = Models::new(["a".to_owned(), "b".to_owned(), "c".to_owned()], 0);
+    assert!(models.fetching().is_empty());
+    models.try_begin("a", State::Loading);
+    // Loading, not downloading: not listed.
+    assert!(models.fetching().is_empty());
+    models.downloading("a");
+    // The file list not read yet: listed with no bytes.
+    let listed = models.fetching();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(
+        (listed[0].name.as_str(), listed[0].done, listed[0].total),
+        ("a", 0, 0)
+    );
+    models.download_progress("a", 5, 10);
+    let since = models.fetching()[0].since;
+    models.download_progress("a", 7, 10);
+    let listed = models.fetching();
+    assert_eq!((listed[0].done, listed[0].total), (7, 10));
+    // It began fetching at its first progress.
+    assert_eq!(listed[0].since, since);
+    // Every byte there: no longer listed.
+    models.download_progress("a", 10, 10);
+    assert!(models.fetching().is_empty());
+    // A later load starts its own time.
+    models.cancelled("a", false);
+    models.try_begin("a", State::Downloading);
+    models.download_progress("a", 1, 10);
+    assert!(models.fetching()[0].since >= since);
+}

@@ -163,6 +163,19 @@ pub(crate) fn publish(places: &Places, published: &Published) -> Result<(), Disc
     renamed
 }
 
+/// Writes `bytes` so no reader ever sees half of them, as `gateway.json`
+/// is written: into `temp`, a new file beside `target`, synced, then
+/// renamed over `target`, retrying while Windows says `target` is in use.
+/// On failure `temp` is removed and `target` keeps what it held (the
+/// download record and mark, WHAT-TO-STEAL-CHECK.md item 2).
+pub(crate) fn write_replacing(target: &Path, temp: &Path, bytes: &[u8]) -> io::Result<()> {
+    let written = write_new(temp, bytes).and_then(|()| rename_retrying(temp, target));
+    if written.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    written
+}
+
 /// Creates `path` (owner-only on Unix), writes `bytes` and syncs. A file
 /// left there by a killed earlier process with the same id is removed
 /// first, so it never blocks publishing and never keeps its own

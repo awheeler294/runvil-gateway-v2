@@ -228,7 +228,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     )?;
     let stop = Stop::new();
     let progress = Progress::new();
-    let (models, system, library, loader, loads, token) =
+    let (models, system, library, loader, loads, token, downloads) =
         services(places, &settings, secrets, &progress)?;
     let app = http::router(http::Gate {
         port: address.port(),
@@ -244,6 +244,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         library,
         hf: hf_area(places, &settings, token.clone())?,
         loads: Arc::clone(&loads),
+        downloads: Arc::clone(&downloads),
     })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
@@ -283,6 +284,8 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         tracing::info!("shutting down");
         // Ends the event streams, which never end by themselves (C-7.4).
         stop.request();
+        // No new download starts meanwhile.
+        downloads.refuse_new();
         // No new connections; open ones may finish.
         let _ = close.send(());
         if tokio::time::timeout(STOP_GRACE, &mut server).await.is_err() {
@@ -292,6 +295,9 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
             );
             server.abort();
         }
+        // Then running downloads are cancelled and write their marks
+        // (S-1.24, S-1.25).
+        downloads.stop_all().await;
         // Every model server, ones still loading included (S-1.20).
         models.stop_all();
     }
@@ -312,10 +318,12 @@ type Services = (
     Arc<llama::load::Loader>,
     Arc<llama::loads::Loads>,
     Option<String>,
+    Arc<crate::downloads::Downloads>,
 );
 
 /// The models' states, the computer, the library, what starts the model
-/// servers, the loads and the Gateway's own Hugging Face token.
+/// servers, the loads, the Gateway's own Hugging Face token and the
+/// download manager.
 fn services(
     places: &Places,
     settings: &settings::Settings,
@@ -331,8 +339,21 @@ fn services(
     // Before serving, so a request never finds a start-up model not waiting.
     models.waiting_for_start_up(&settings.profile_models);
     let library = library(places, settings, &models)?;
-    let loader = loader(places, settings, progress, &models);
+    let jobs = crate::downloads::Jobs::default();
+    let loader = loader(places, settings, progress, (&models, &jobs));
     let token = hf_token(settings.hf_token.as_deref(), secrets);
+    let downloads = Arc::new(crate::downloads::Downloads::new(
+        jobs,
+        crate::downloads::run::Work {
+            models_dir: places.models_dir.clone(),
+            base_url: settings.hf_base_url.clone(),
+            token: None,
+            mmproj: None,
+            local_models: Arc::new(settings.local_models.clone()),
+        },
+        models.clone(),
+        Arc::clone(&library),
+    ));
     let loads = Arc::new(llama::loads::Loads::new(
         Arc::clone(&loader),
         Arc::clone(&library),
@@ -342,7 +363,7 @@ fn services(
             own_token: token.clone(),
         },
     ));
-    Ok((models, system, library, loader, loads, token))
+    Ok((models, system, library, loader, loads, token, downloads))
 }
 
 /// What starts the model servers, holding the models' states and the
@@ -351,7 +372,7 @@ fn loader(
     places: &Places,
     settings: &settings::Settings,
     progress: &Progress,
-    models: &llama::models::Models,
+    (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
 ) -> Arc<llama::load::Loader> {
     Arc::new(llama::load::Loader {
         logs_dir: places.model_logs_dir.clone(),
@@ -364,6 +385,7 @@ fn loader(
         progress: progress.clone(),
         help: llama::help::Cache::default(),
         slots_dir: places.runtime_dir.join("llama-slots"),
+        jobs: jobs.clone(),
     })
 }
 

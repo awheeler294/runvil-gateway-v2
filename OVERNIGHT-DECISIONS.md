@@ -281,3 +281,78 @@ start. Existing code is not moved. For the new work only:
     Gateway adds `X-Content-Type-Options: nosniff` and S-3.13's other
     browser protections, so a browser never reads the answer as anything
     but what Hugging Face said it is. *Undo:* none needed.
+
+## The download manager (milestone 6.2)
+
+37. **For you to decide: a chosen download folder is refused until it is
+    built.** S-18.22 to S-18.25 are on the later list (PLAN-MVP2.md
+    section 5), and the page never sends `target_dir` (S-20.18). S-18.22
+    says: "`target_dir` not sent, null or only spaces means the models
+    folder", and step 8: "The models folder itself (the same path, letter
+    case ignored on Windows) means an ordinary download into the models
+    folder." Both are followed (the models folder however it is written,
+    `.` and `..` worked out). A path that is not absolute gets step 3's
+    own refusal, "The download folder must be an absolute path." The spec
+    has no wording for a folder the Gateway cannot use yet, so any other
+    folder is 400 `invalid_folder`, "Choosing a download folder is not
+    available yet: leave out `target_dir` to download into the models
+    folder.", and a value that is not text 400 `malformed_request`;
+    nothing is created, written or fetched. Checked where S-18.22 puts it
+    (after S-18.21's refusal, before a running job is joined). The other
+    way would be to build S-18.22 to S-18.25 now. *Undo:* build S-18.22.
+38. **Wordings the spec leaves open:** a body that is not a JSON object,
+    or whose `source` is missing or not text, is 400 `malformed_request`,
+    "expected {"source": "org/repo:QUANT"}: <why>"; `mmproj` other than
+    true, false or null is "`mmproj` must be true, false or null". A job
+    is named by its number in digits only; anything else is 404
+    `download_not_found`, "no download <what was sent>". *Undo:* change the
+    texts in `downloads/routes.rs`.
+39. **A cancel answers once the mark is written**, waiting at most 5
+    seconds (the stop sequence's figure, S-1.25); the row reads
+    `cancelled` at once either way. Each job runs on a thread of its own
+    (as a load's download does), so checking a large file's checksum
+    never holds up the Gateway, but a cancel during that check takes
+    effect when it ends. *Undo:* change `STOP_WAIT` in `downloads.rs`.
+40. **The free-space check** compares the bytes still to fetch (each model
+    file and the projector without a counted copy, less its `.part`
+    file) with the space free on the models folder's drive, and names the
+    models folder (absolute) as `<folder>`; key holders see `<path>`.
+    *Undo:* none needed.
+41. **Two jobs never write one file at once.** Two versions of a repo
+    share its projector: the second job waits while the first writes it,
+    then uses it when it has come. Not in the spec (it changes nothing
+    you can see but a broken file). *Undo:* remove `Jobs::claim`.
+42. **Small readings:** "the 50 newest finished" jobs are the newest by
+    when they started; a load's row (`started_by` `load`) is listed from
+    the moment its model is `downloading`, with 0 bytes until its file
+    list is read, and its speed counts from its first bytes; the mark's
+    transport, with no unfinished file, is `http`, the only way the MVP
+    fetches; a job cancelled before its file list was read still writes
+    its mark (S-18.29: "when a job ends cancelled"); a finished job's
+    `model` is the `[[local_model]]` whose `source` is exactly the job's,
+    else `org/repo:QUANT` as the record's name spells it (the quant as
+    sent); repo names in S-18.21 are compared ignoring letter case.
+    *Undo:* none needed.
+43. **Not yet:** helper files (S-15.28, so `helpers` stays empty and
+    S-18.19 is partly built), a token Hugging Face refuses tried again
+    without it (S-18.14), and downloads in the progress line (S-18.35).
+    A load's own download now removes the version's mark once every file
+    is there (S-18.29) but still records no projector (S-18.2's projector
+    comes later). *Undo:* none needed.
+44. **A job's commit point (after review).** S-18.17 says a cancel adds
+    no model. A job's last fetched file is placed only if no cancel came
+    while it was checked; from that moment (or, with nothing to fetch,
+    from its record) a cancel is too late: the job ends `done`, with no
+    mark, and `DELETE` answers as for a job that has ended. A file checked
+    but not placed stays as its `.part` file and is placed at the next
+    download without being fetched again. *Undo:* none needed.
+45. **While stopping (after review):** following S-1.24's order, new
+    connections stop first and open ones get their 10 seconds; then
+    running downloads are cancelled. From the start of the stop, a new
+    download is refused with 503 `gateway_stopping`, "the Gateway is
+    shutting down" (S-8.7's code and wording for the stop). A cancelled
+    job still counts as writing its repo for S-18.21, and for the stop's
+    wait, until its thread has ended. *Undo:* none needed.
+46. **A job whose thread panics** (only a bug could make it) ends
+    `failed`, "the download stopped unexpectedly: <why>", and lets go of
+    the files it was writing. *Undo:* none needed.

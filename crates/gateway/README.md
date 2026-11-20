@@ -99,13 +99,19 @@ already in the models folder. They use the caller's `X-Runvil-HF-Token`,
 else the Gateway's own token for the sign-in cookie only, give a search
 or model page 30 seconds (the file list S-17.3's 15 and 60), and read
 answers within safety limits.
+`POST /admin/downloads`, `GET /admin/downloads` and
+`DELETE /admin/downloads/{id}` (this computer, key or cookie) start, list
+and cancel downloads of one version each into the models folder, with the
+repo's projector, resuming, checksums and a free-space check; a finished
+download is a model on `GET /admin/library`, a cancelled one leaves its
+mark, and the stop marks running ones.
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
-Face), `system` (the computer and its cards), `hf` (Hugging Face through the
+Face), `downloads` (the download manager), `system` (the computer and its cards), `hf` (Hugging Face through the
 Gateway), `library` (every local model
 and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard

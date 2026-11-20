@@ -39,7 +39,15 @@ pub(super) fn gate(check_host: bool) -> Gate {
             )
             .unwrap(),
         ),
-        loads: Arc::new(crate::llama::loads::Loads::for_tests(models, library)),
+        loads: Arc::new(crate::llama::loads::Loads::for_tests(
+            models.clone(),
+            Arc::clone(&library),
+        )),
+        downloads: Arc::new(crate::downloads::Downloads::for_tests(
+            models,
+            library,
+            std::path::PathBuf::new(),
+        )),
     }
 }
 
@@ -125,6 +133,13 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/hf/model/{owner}/{name}/versions",
             Access::ThisComputerKeyOrCookie,
         ),
+        ("POST", "/admin/downloads", Access::ThisComputerKeyOrCookie),
+        ("GET", "/admin/downloads", Access::ThisComputerKeyOrCookie),
+        (
+            "DELETE",
+            "/admin/downloads/{id}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),
@@ -137,7 +152,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         let path = pattern
             .replace("{*rest}", "app.js")
             .replace("{owner}", "Qwen")
-            .replace("{name}", "Qwen3-4B-GGUF");
+            .replace("{name}", "Qwen3-4B-GGUF")
+            .replace("{id}", "7");
         let Found::Route(route, params) = table.find(method, &path) else {
             panic!("{method} {path} is not found");
         };
@@ -150,6 +166,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         } else if pattern.contains("{owner}") {
             assert_eq!(params.get("owner"), Some("Qwen"));
             assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
+        } else if pattern.contains("{id}") {
+            assert_eq!(params.get("id"), Some("7"));
         } else {
             assert_eq!(params.get("rest"), Some("app.js"));
         }

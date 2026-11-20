@@ -9,8 +9,11 @@
 //! files with a counted copy in the models folder kept ([`record`],
 //! S-17.18), and the others fetched one after another ([`fetch`], S-18.3
 //! to S-18.5) into `<models>/<org>/<repo>/<path>` (S-18.1). Then the
-//! download record is written (S-18.6). Talking to Hugging Face is
-//! [`hub`] (S-17.4).
+//! download record is written (S-18.6) and any download mark of the
+//! version removed ([`mark`], S-18.29). Talking to Hugging Face is
+//! [`hub`] (S-17.4). A load whose repo the download manager is writing
+//! fails before fetching anything ([`crate::downloads`], S-18.21); the
+//! download manager reuses these parts for its own jobs.
 //!
 //! While that runs, the model is `downloading` (S-10.1), listed in
 //! `loading_models` of `GET /admin/status` (S-10.24), and the progress
@@ -32,6 +35,7 @@ pub(crate) mod fetch;
 pub(crate) mod hub;
 pub(crate) mod label;
 pub(crate) mod list;
+pub(crate) mod mark;
 pub(crate) mod pick;
 pub(crate) mod record;
 
@@ -144,6 +148,10 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
         }
         let file = if on_disk {
             PathBuf::from(&model.source)
+        } else if let Some(reason) = loader.jobs.refuses_load(&start.models_dir, &model.source) {
+            // A version the download manager writes (S-18.21).
+            loader.fail(name, &format!("model \"{name}\": {reason}"));
+            continue;
         } else {
             let place = Place {
                 models_dir: &start.models_dir,
@@ -270,12 +278,20 @@ pub(crate) async fn ensure_files(
                 file,
                 target: &target,
             };
-            fetch::fetch(hub, wanted, &mut |have| progress(done + have, total)).await?;
+            fetch::fetch(
+                hub,
+                wanted,
+                &mut |have| progress(done + have, total),
+                &|| true,
+            )
+            .await?;
         }
         done += file.size;
         progress(done, total);
     }
-    record::write(&repo_dir, &source.quant, &version);
+    record::write(&repo_dir, &source.quant, &version, None);
+    // Every file of the version is present (S-18.29).
+    mark::remove(&repo_dir, &source.quant);
     version
         .first()
         .map(|file| record::inside(&repo_dir, &file.path))

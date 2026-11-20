@@ -49,6 +49,9 @@ pub(crate) struct Loader {
     /// `<home>/.runvil/gateway-v2/runtime/llama-slots` (PLAN.md, the
     /// owner's sprint-1 and sprint-2 answers).
     pub(crate) slots_dir: PathBuf,
+    /// The download manager's jobs: a load of a version one writes is
+    /// refused (S-18.21).
+    pub(crate) jobs: crate::downloads::Jobs,
 }
 
 /// How a load ended.

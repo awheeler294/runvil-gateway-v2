@@ -40,6 +40,19 @@ pub(crate) struct LoadProgress {
     pub(crate) total: u64,
 }
 
+/// A load fetching its model's files right now (S-18.16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Fetching {
+    /// The model's name.
+    pub(crate) name: String,
+    /// The bytes on the computer so far.
+    pub(crate) done: u64,
+    /// All the bytes, 0 until the file list is read.
+    pub(crate) total: u64,
+    /// When it began fetching (its first progress), else now.
+    pub(crate) since: Instant,
+}
+
 /// A request in progress on a model (S-10.10), counted until it is
 /// dropped, when its reply's last byte has been sent or dropped.
 #[derive(Debug)]
@@ -167,6 +180,27 @@ impl Models {
                 entry.bytes.0 = entry.bytes.0.max(loaded);
             }
         });
+    }
+
+    /// The loads fetching files right now (S-18.16): `downloading`, with
+    /// bytes still to come (or not known yet), in the models' order.
+    pub(crate) fn fetching(&self) -> Vec<Fetching> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .filter(|entry| entry.state == State::Downloading)
+                .filter(|entry| entry.download.is_none_or(|(done, total)| done < total))
+                .map(|entry| {
+                    let (done, total) = entry.download.unwrap_or((0, 0));
+                    Fetching {
+                        name: entry.name.clone(),
+                        done,
+                        total,
+                        since: entry.fetching_since.unwrap_or_else(Instant::now),
+                    }
+                })
+                .collect()
+        })
     }
 
     /// `name`'s load progress, if the Gateway knows it.

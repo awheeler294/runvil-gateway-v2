@@ -107,6 +107,18 @@ pub(crate) fn folders(places: &Places) -> Vec<PathBuf> {
     ]
 }
 
+/// The space free to this user, in bytes, on the drive of `folder` at
+/// itself or its nearest existing parent (S-18.20), as `GET /admin/system`
+/// reads drives; `None` when it cannot be read.
+pub(crate) fn free_space(folder: &std::path::Path) -> Option<u64> {
+    use disk::Drives as _;
+    let located = disk::locate(folder)?;
+    let mount = SystemDrives.mount_point(&located)?;
+    SystemDrives
+        .space(&mount)
+        .map(|(total, free)| free.min(total))
+}
+
 /// `mutex`'s value, also after a panic elsewhere.
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)

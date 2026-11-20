@@ -31,8 +31,7 @@ S-1.19
 S-1.20  partly built: removing the record entry (no record yet, S-1.14); the restart caller (S-1.17); the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
 S-1.23
-S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); cancelling running downloads (S-1.25); stopping model servers on Linux and macOS (S-1.21)
-S-1.25
+S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26
 S-1.27
 S-2.1
@@ -555,25 +554,20 @@ S-17.32
 S-17.33
 S-17.34
 S-17.35
-S-18.1  partly built: the cancel mark `.runvil-<QUANT>.cancelled` (S-18.29); `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
-S-18.2  partly built: only start-up loads download (removing any download mark of the version (S-18.29), the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22); a cancel by an unload or the stop sequence; S-18.7 and S-18.21; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
-S-18.4  partly built: a refused token first going through S-17.6; the advice text for a download made with a caller's own token (S-18.13); a cancel
-S-18.6  partly built: `mmproj` and `helpers` are always null and empty (no projector or helper files yet); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
+S-18.1  partly built: `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
+S-18.2  partly built: only start-up loads download (the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22); a cancel by an unload or the stop sequence; S-18.7; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
+S-18.4  partly built: a refused token first going through S-17.6; the advice text for a download made with a caller's own token (S-18.13)
+S-18.6  partly built: `helpers` is always empty (no helper files yet, S-15.27); a load's own download records no projector (`mmproj` null; the download manager records it); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
 S-18.7
 S-18.8
 S-18.9
 S-18.10
 S-18.11
 S-18.12
-S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`) or by the load route (that token for the sign-in cookie, none for the key); the download routes, downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
+S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`), by the load route (that token for the sign-in cookie, none for the key) and the download routes; downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
 S-18.14
-S-18.15
-S-18.16
-S-18.17
-S-18.18
-S-18.19
-S-18.20
-S-18.21
+S-18.15  partly built: `target_dir` (S-18.22): any folder other than the models folder is refused with 400 `invalid_folder`; a token Hugging Face refuses is not tried again without it (S-18.14, S-17.6)
+S-18.19  partly built: the helper files (S-15.28)
 S-18.22
 S-18.23
 S-18.24
@@ -581,7 +575,7 @@ S-18.25
 S-18.26
 S-18.27
 S-18.28
-S-18.29
+S-18.29  partly built: what the mark changes in the transport route (S-18.28) and the progress route (S-18.26), and its transport in the version list (S-17.20), none of which read it yet; a cancel by the command queue (S-18.36); a mark in a chosen folder (S-18.22)
 S-18.30
 S-18.31
 S-18.32
@@ -768,7 +762,7 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.2  partly built: the `rv-action` messages (`apply`, `revert`, `download-started`), sent when those screens exist
 C-8.3  partly built: the tray's Settings item opening the Settings URL (C-3.9); `--print-url`, `--browser`, the second-launch hand-off and `/auth` are built
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, the Local page's other routes in sprints 6 and 7
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads` and `DELETE /admin/downloads/{id}` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, the Local page's other routes in sprints 6 and 7
 C-9.1
 C-9.2
 C-9.3
