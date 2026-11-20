@@ -6,7 +6,8 @@
 //! writes the first `not-yet-built.txt` and refuses to replace one.
 //! `cargo xtask harness-tests` runs the Harness client's own tests at the
 //! pinned commit in a temporary checkout ([`harness`]); it is not one of the
-//! checks before a push.
+//! checks before a push. `cargo xtask web-check` runs the page's checks
+//! ([`web`]), which need Node.js and `npm ci` in `web` for the build.
 
 mod checks;
 mod coverage;
@@ -17,6 +18,10 @@ mod ids;
 mod lexer;
 mod outside_only;
 mod registry;
+mod ts;
+mod web;
+mod web_dist;
+mod web_licenses;
 mod workspace;
 
 use std::path::{Path, PathBuf};
@@ -102,6 +107,30 @@ fn all_checks(root: &Path) -> Vec<Outcome> {
     outcomes
 }
 
+/// The page's checks (`cargo xtask web-check`): those that need no Node.js,
+/// then a fresh build compared with `web/dist`.
+fn web_checks(root: &Path) -> Vec<Outcome> {
+    let mut outcomes: Vec<Outcome> = web::static_checks(root)
+        .into_iter()
+        .map(|(name, problems)| Outcome { name, problems })
+        .collect();
+    outcomes.push(Outcome {
+        name: "web/dist is what the build makes",
+        problems: web_dist::check(root),
+    });
+    outcomes
+}
+
+/// Prints `outcomes` and says whether they all passed.
+fn finish(outcomes: &[Outcome]) -> ExitCode {
+    print!("{}", report(outcomes));
+    if outcomes.iter().all(|outcome| outcome.problems.is_empty()) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 /// The report `cargo xtask tidy` prints.
 fn report(outcomes: &[Outcome]) -> String {
     let mut lines = Vec::new();
@@ -119,20 +148,13 @@ fn report(outcomes: &[Outcome]) -> String {
     lines.concat()
 }
 
-/// Program entry point: `tidy` (the default), `init-not-yet-built` or
-/// `harness-tests`.
+/// Program entry point: `tidy` (the default), `web-check`,
+/// `init-not-yet-built` or `harness-tests`.
 fn main() -> ExitCode {
     let root = root();
     match std::env::args().nth(1).as_deref() {
-        None | Some("tidy") => {
-            let outcomes = all_checks(&root);
-            print!("{}", report(&outcomes));
-            if outcomes.iter().all(|outcome| outcome.problems.is_empty()) {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
-        }
+        None | Some("tidy") => finish(&all_checks(&root)),
+        Some("web-check") => finish(&web_checks(&root)),
         Some("init-not-yet-built") => match coverage::init(&root) {
             Ok(done) => {
                 println!("{done}");
@@ -155,7 +177,7 @@ fn main() -> ExitCode {
         },
         Some(other) => {
             eprintln!(
-                "unknown command {other:?}; use `tidy`, `init-not-yet-built` or `harness-tests`"
+                "unknown command {other:?}; use `tidy`, `web-check`, `init-not-yet-built` or `harness-tests`"
             );
             ExitCode::FAILURE
         }
@@ -223,6 +245,13 @@ mod tests {
             name: "ID check",
             problems: super::coverage::check(&root()),
         });
+    }
+
+    #[test]
+    fn workspace_web_page_passes_its_static_checks() {
+        for (name, problems) in super::web::static_checks(&root()) {
+            assert_passes(&Outcome { name, problems });
+        }
     }
 
     #[test]

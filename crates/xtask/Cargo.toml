@@ -8,5 +8,10 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[dependencies]
+# MIT OR Apache-2.0. Reads web/package-lock.json and package.json for the
+# page's library check (web-check); already in the workspace.
+serde_json.workspace = true
+
 [lints]
 workspace = true

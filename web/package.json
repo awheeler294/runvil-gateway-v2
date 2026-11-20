@@ -1,0 +1,21 @@
+{
+  "name": "runvil-gateway-page",
+  "private": true,
+  "version": "0.4.0-dev",
+  "description": "The Gateway's web page (R-71, R-91): TypeScript built by esbuild into dist/, tested in Chrome by Playwright.",
+  "license": "BSL-1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "build": "node build.ts",
+    "test": "node test.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1",
+    "playwright-core": "1.65.1",
+    "typescript": "7.0.2"
+  }
+}

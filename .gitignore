@@ -1,1 +1,4 @@
 /target
+# The page's tools (web/): npm's packages and Playwright's run notes.
+/web/node_modules
+/web/test-results

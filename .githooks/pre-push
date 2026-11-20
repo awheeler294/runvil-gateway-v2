@@ -33,4 +33,20 @@ run cargo fmt --all --check
 run env RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 run cargo deny check
 run cargo test -p xtask
+
+# The page's checks (PLAN-MVP2.md, "Checks before every push"). npm and the
+# installed Google Chrome are tools only (the owner's decision, 2026-11-19):
+# web/.npmrc runs no install scripts and prefers npm's cache, and no browser
+# is ever downloaded. `cargo xtask web-check` builds the page into a
+# temporary folder and compares it with the committed web/dist.
+(
+    cd web
+    run env PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
+    run npm run typecheck
+)
+run cargo xtask web-check
+(
+    cd web
+    run npm test
+)
 echo "pre-push: all checks passed"

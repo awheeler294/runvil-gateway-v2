@@ -12,6 +12,8 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::ids::{DOCUMENTS, Id, TestFn, defined_ids, ids_in_name, test_functions};
+use crate::ts::{test_titles, ts_tokens};
+use crate::web::files_ending;
 use crate::workspace::{read, rust_files, shown};
 
 /// The list's file name, at the workspace root.
@@ -125,7 +127,8 @@ pub(crate) fn render_list(commit: &str, ids: &BTreeSet<Id>) -> String {
     text
 }
 
-/// Every test function in the workspace, with where it is.
+/// Every test function in the workspace, with where it is: the Rust tests
+/// under `crates/`, and the browser tests' titles in `web/tests/*.spec.ts`.
 pub(crate) fn workspace_tests(root: &Path) -> Result<Vec<(TestFn, String)>, String> {
     let mut found = Vec::new();
     for path in rust_files(&root.join("crates"))? {
@@ -133,6 +136,16 @@ pub(crate) fn workspace_tests(root: &Path) -> Result<Vec<(TestFn, String)>, Stri
         for test in test_functions(&text) {
             let place = format!("{}:{}", shown(root, &path), test.line);
             found.push((test, place));
+        }
+    }
+    let web_tests = root.join("web").join("tests");
+    if web_tests.is_dir() {
+        for path in files_ending(&web_tests, ".spec.ts")? {
+            let text = read(&path)?;
+            for (name, line) in test_titles(&ts_tokens(&text)) {
+                let place = format!("{}:{line}", shown(root, &path));
+                found.push((TestFn { name, line }, place));
+            }
         }
     }
     Ok(found)

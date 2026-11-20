@@ -203,6 +203,7 @@ Every milestone ends as in MVP 1:
     - the ID check reading the browser tests;
     - the page's own registry checks (above).
   - First, a look at Workshop's own code, to see how its panel frames the page, before anything depends on it.
+  - **Status (2026-11-19): done.** Reviewed: one clear bug (an interrupted browser test left its Gateway running), fixed test-first, plus a flaky test fixed and two check gaps closed. Open for the owner: Playwright, a test tool, carries bundled code under Blue Oak 1.0.0 (minimatch) and CC-BY-4.0 (caniuse-lite), neither of which ships. Workshop's panel serves the page from Workshop's own address under its own policy, so the page's framing protections do not block it (`web/WORKSHOP-PANEL.md`). The `web` folder, the type check, `cargo xtask web-check` and the browser-test harness (Chrome, a Gateway per test in a temporary folder, the stand-in Workshop) are in place and in the pre-push checks.
 - **4.3 Serving and signing in.**
   - The Gateway serves the page at `/config/`, with the spec's browser protections.
   - The sign-in link (`/auth?key=…`) sets a cookie the browser keeps.

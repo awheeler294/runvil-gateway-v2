@@ -15,7 +15,7 @@ use std::time::SystemTime;
 
 use gateway_conformance::discovery::{Discovery, settings_path, start_live};
 use gateway_conformance::http::request;
-use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe};
+use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe, rename_folder};
 use gateway_fakes::github::{self, Asset, GithubConfig, Release};
 use gateway_fakes::hf::{self, HfConfig};
 use gateway_fakes::{FakeServer, llama, record, sha256_hex};
@@ -218,14 +218,14 @@ fn s1_2_s2_15_s18_6_a_deleted_settings_file_is_written_afresh_and_nothing_is_dow
     // aside for it and put back, untouched, before the start that loads.)
     fs::remove_file(settings_path(home)).unwrap();
     let aside = home.root().join("llama.cpp-aside");
-    fs::rename(&install, &aside).unwrap();
+    rename_folder(&install, &aside).unwrap();
     let (fresh, fresh_key) = first_run(home, &setup.hf.url());
     assert!(
         !install.exists(),
         "the first run left {}",
         install.display()
     );
-    fs::rename(&aside, &install).unwrap();
+    rename_folder(&aside, &install).unwrap();
     assert_first_run_model(&fresh);
     assert_ne!(fresh_key, first_key, "the fresh file has a new key");
     assert!(

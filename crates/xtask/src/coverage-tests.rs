@@ -281,3 +281,30 @@ fn a_spec_checkout_with_uncommitted_changes_fails() {
     assert!(problem.contains("uncommitted changes"), "{problem}");
     assert!(problem.contains("SPEC.md"), "{problem}");
 }
+
+#[test]
+fn browser_test_titles_count_as_tests() {
+    let fixture = Fixture::new("coverage-web-titles");
+    fixture
+        .write("crates/a/src/lib.rs", "#[test]\nfn s1_1_rust() {}\n")
+        .write(
+            "web/tests/local.spec.ts",
+            "import { test } from \"./harness/fixtures.ts\";\n\ntest(\"s20_9_rows_show_names\", async () => {});\n",
+        )
+        .write("web/tests/harness/fixtures.ts", "test(\"s1_2_not_a_spec_file\", () => {});\n");
+    let found: Vec<(String, String)> = super::workspace_tests(fixture.root())
+        .unwrap()
+        .into_iter()
+        .map(|(test, place)| (test.name, place))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("s1_1_rust".to_owned(), "crates/a/src/lib.rs:2".to_owned()),
+            (
+                "s20_9_rows_show_names".to_owned(),
+                "web/tests/local.spec.ts:3".to_owned()
+            ),
+        ]
+    );
+}

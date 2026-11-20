@@ -32,3 +32,16 @@ no longer running. It builds with this workspace's pinned toolchain
 toolchain is installed. It needs the network and compiles much of Runvil,
 so it is not one of the checks before a push; never run it at the same time
 as the fast or real-model suite.
+
+`cargo xtask web-check` runs the page's checks (`web/`, PLAN-MVP2.md
+milestone 4.2): no `.ts` file over 500 lines; no file outside a screen's or
+part's folder (`web/src/screens/<name>/`, `web/src/parts/<name>/`) imports
+it; `registerScreen` and `registerPart` are called only in that folder's
+`register.ts`, each screen's hash is a plain string and no two screens share
+one; every package in `web/package-lock.json` has a license on `deny.toml`'s
+allow list and comes from the npm registry, and `web/package.json` pins
+exact versions; and `web/dist` equals a fresh build (`node build.ts`, run
+into a temporary folder that is removed and checked gone afterwards). It
+needs Node.js and `npm ci` in `web` for the build. The checks that need no
+Node.js also run in `cargo test -p xtask`. The ID check also reads the
+browser tests' titles (`test("s20_9_...")` in `web/tests/*.spec.ts`).

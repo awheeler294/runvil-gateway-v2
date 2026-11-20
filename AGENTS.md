@@ -17,6 +17,43 @@ cargo deny check
 cargo test -p xtask
 ```
 
+Then the page's checks (`web/`, PLAN-MVP2.md milestone 4.2), also one at a
+time, from the repository root:
+
+```sh
+(cd web && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
+(cd web && npm run typecheck)
+cargo xtask web-check
+(cd web && npm test)
+```
+
+- `npm ci` installs the exact versions in `web/package-lock.json`;
+  `web/.npmrc` runs no install scripts and prefers npm's cache, so it works
+  offline after the first run. npm and the installed Google Chrome are tools
+  only (the owner's decision, 2026-11-19): nothing from them goes into the
+  Gateway, and no browser is ever downloaded.
+- `npm run typecheck` is the TypeScript type check (`tsc --noEmit`, strict)
+  of the page (`tsconfig.json`) and of the build script and browser tests
+  (`tsconfig.node.json`).
+- `cargo xtask web-check`: no `.ts` file over 500 lines; no file outside a
+  screen's or part's folder (`web/src/screens/<name>/`,
+  `web/src/parts/<name>/`) imports it; `registerScreen` and `registerPart`
+  are called only in that folder's `register.ts`, and no two screens share
+  a hash; every package in `package-lock.json` has an allowed license (the
+  list in `deny.toml`) and comes from the npm registry, and `package.json`
+  pins exact versions; and a fresh build (`node build.ts`, into a temporary
+  folder) equals the committed `web/dist`. After changing the page, run
+  `npm run build` in `web` and commit `web/dist`.
+- `npm test` runs the browser tests (`web/tests/*.spec.ts`) with Playwright
+  in the installed Chrome. Each test starts the built Gateway through the
+  conformance crate's `browser-gateway` program, in its own temporary
+  folder with the test safeguard, and stops it and removes the folder
+  afterwards; it fails on any request to a host other than the Gateway and
+  the stand-in Workshop (`web/tests/harness/standin.ts`, which copies
+  Workshop's panel as `web/WORKSHOP-PANEL.md` describes). A browser test's
+  title starts with its spec ID like a Rust test's name (`s20_9_...`), and
+  the ID check reads those titles too.
+
 `cargo xtask tidy` prints the architecture-check report.
 
 `cargo xtask harness-tests` runs the Harness client's own tests at the pinned
@@ -64,7 +101,7 @@ git config core.hooksPath .githooks
 ```
 
 `pre-commit` runs the formatting check; `pre-push` runs the rest of the list
-above.
+above, then the page's checks.
 
 ## The two test suites
 

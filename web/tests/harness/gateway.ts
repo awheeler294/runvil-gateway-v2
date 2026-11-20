@@ -1,0 +1,170 @@
+// One Gateway per browser test, started by the conformance crate's
+// `browser-gateway` program: a temporary home of its own, the test
+// environment, the place check and the executable's test safeguard, exactly
+// as the Rust conformance tests start one (AGENTS.md, "Test safety"). If the
+// test run is interrupted, that program still stops the Gateway and removes
+// the folder (see its own description).
+
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+import { buildProgram } from "./cargo.ts";
+
+/**
+ * How long the Gateway may take to start: its own wait for a live Gateway
+ * (30 s) and a quick up-to-date check by Cargo (the global setup built it).
+ * With the stop below, well inside a test's time limit (playwright.config.ts).
+ */
+const START_TIMEOUT_MS = 40_000;
+
+/** How long stopping it and removing its folder may take. */
+const STOP_TIMEOUT_MS = 25_000;
+
+/** A running Gateway in its own temporary home. */
+export interface TestGateway {
+  /** `http://127.0.0.1:<port>`. */
+  readonly origin: string;
+  /** Its port. */
+  readonly port: number;
+  /** The Gateway's process id. */
+  readonly pid: number;
+  /** Its key, from its discovery file. */
+  readonly apiKey: string;
+  /** The test's temporary folder, which holds the Gateway's home. */
+  readonly root: string;
+  /** Stops it by its handle, removes the folder and checks it is gone. */
+  stop(): Promise<void>;
+}
+
+/** A test title as a short folder-name part. */
+function folderName(title: string): string {
+  const name = title.toLowerCase().replace(/[^a-z0-9_]+/g, "_");
+  return `web_${name.slice(0, 48)}`;
+}
+
+/** Collects lines from a stream, letting a caller wait for the next one. */
+class Lines {
+  private readonly seen: string[] = [];
+  private waiting: ((line: string | null) => void) | undefined;
+  private ended = false;
+
+  constructor(stream: NodeJS.ReadableStream) {
+    const reader = createInterface({ input: stream });
+    reader.on("line", (line) => this.push(line));
+    reader.on("close", () => {
+      this.ended = true;
+      this.waiting?.(null);
+      this.waiting = undefined;
+    });
+  }
+
+  private push(line: string): void {
+    if (this.waiting !== undefined) {
+      const waiting = this.waiting;
+      this.waiting = undefined;
+      waiting(line);
+    } else {
+      this.seen.push(line);
+    }
+  }
+
+  /** The next line, or null when the stream ended or `ms` passed. */
+  next(ms: number): Promise<string | null> {
+    const line = this.seen.shift();
+    if (line !== undefined) {
+      return Promise.resolve(line);
+    }
+    if (this.ended) {
+      return Promise.resolve(null);
+    }
+    return new Promise((done) => {
+      const timer = setTimeout(() => {
+        this.waiting = undefined;
+        done(null);
+      }, ms);
+      this.waiting = (value) => {
+        clearTimeout(timer);
+        done(value);
+      };
+    });
+  }
+}
+
+/** Waits for `child` to exit, at most `ms`; its exit code, or null. */
+function exited(child: ChildProcessWithoutNullStreams, ms: number): Promise<number | null> {
+  if (child.exitCode !== null) {
+    return Promise.resolve(child.exitCode);
+  }
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(null), ms);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      done(code ?? -1);
+    });
+  });
+}
+
+/** Stops `child` and the Gateway it started (`pid`), by handle and pid. */
+function forceStop(child: ChildProcessWithoutNullStreams, pid: number | undefined): void {
+  child.kill();
+  if (pid !== undefined) {
+    try {
+      process.kill(pid);
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+/** Starts a Gateway for the test titled `title`. */
+export async function startGateway(title: string): Promise<TestGateway> {
+  const exe = buildProgram("gateway-conformance", "browser-gateway");
+  const child = spawn(exe, [folderName(title)], { windowsHide: true, stdio: "pipe" });
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+  const lines = new Lines(child.stdout);
+  const first = await lines.next(START_TIMEOUT_MS);
+  if (first === null) {
+    // Ending its input makes it stop the Gateway, if one started, and remove
+    // the folder; only if that does not happen in time is it ended outright.
+    child.stdin.end();
+    if ((await exited(child, STOP_TIMEOUT_MS)) === null) {
+      forceStop(child, undefined);
+      await exited(child, STOP_TIMEOUT_MS);
+    }
+    throw new Error(`the Gateway did not start:\n${stderr}`);
+  }
+  const ready = JSON.parse(first) as { port: number; api_key: string; pid: number; root: string };
+  let stopped = false;
+  return {
+    origin: `http://127.0.0.1:${ready.port}`,
+    port: ready.port,
+    pid: ready.pid,
+    apiKey: ready.api_key,
+    root: ready.root,
+    async stop(): Promise<void> {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      child.stdin.end();
+      const code = await exited(child, STOP_TIMEOUT_MS);
+      const last = await lines.next(1_000);
+      if (code === null) {
+        forceStop(child, ready.pid);
+        await exited(child, STOP_TIMEOUT_MS);
+        throw new Error(`browser-gateway did not stop in time; stopped by handle:\n${stderr}`);
+      }
+      if (code !== 0 || last === null || !last.includes('"stopped":true')) {
+        throw new Error(`browser-gateway failed to stop cleanly (exit ${code}):\n${stderr}`);
+      }
+      if (existsSync(ready.root)) {
+        throw new Error(`the test folder ${ready.root} is still there`);
+      }
+    },
+  };
+}

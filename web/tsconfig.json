@@ -1,0 +1,24 @@
+{
+  // The page's own code (R-91): browser only, strict. The build tools and
+  // the browser tests are checked by tsconfig.node.json.
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "types": [],
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": ["src/**/*.ts"]
+}

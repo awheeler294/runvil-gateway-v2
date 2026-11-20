@@ -44,6 +44,15 @@ its own is written afresh while the model, its download record and the
 llama.cpp install are used again, nothing downloaded or installed. Each
 first run there finds no model server program; the test then adds the fake
 Hugging Face's address to the file the Gateway wrote.
+The program `browser-gateway` starts one Gateway for one browser test
+(`web/tests`, R-72) with this harness: a `TestHome`, the test environment,
+the place check and the safeguard. It prints one line of JSON (`port`,
+`api_key`, `pid`, `root`) once the Gateway is live, and when its standard
+input ends it stops the Gateway by its handle, removes the folder, checks it
+is gone and prints `{"stopped": true}`. It runs as a relay plus a serving
+copy of itself, so that a test runner ended outright (Node.js ends the
+programs it started, but not their children) still leaves no Gateway or
+folder behind: the copy sees its input end and cleans up.
 The fake outside services are in `gateway-fakes`; the Gateway's own unit
 tests are in `gateway`.
 

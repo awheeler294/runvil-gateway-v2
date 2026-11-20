@@ -28,7 +28,7 @@ use std::time::Duration;
 
 pub use env::{CLEARED, NO_GITHUB, gateway_environment, github_is_local};
 pub use exe::{fake_exe, gateway_exe};
-pub use home::TestHome;
+pub use home::{TestHome, rename_folder};
 pub use launch::{Finished, GatewayCommand, NETWORK_VARIABLE, RunningGateway, run_program};
 pub use places::{Place, gateway_places};
 pub use settings::{NO_HF, hf_is_local, test_settings_text};

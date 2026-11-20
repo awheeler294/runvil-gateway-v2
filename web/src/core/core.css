@@ -1,0 +1,7 @@
+/* The page's base styles: a placeholder until milestone 4.4. The system
+   font only; nothing is loaded from outside (R-71). */
+
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
