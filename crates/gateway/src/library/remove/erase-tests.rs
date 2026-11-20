@@ -1,0 +1,167 @@
+use std::fs;
+use std::path::Path;
+
+use super::{Refused, delete_inside, is_inside, measure_inside, resolved};
+use crate::llama::scratch::Scratch;
+
+/// Makes `link` lead to the folder `target`: a symbolic link where allowed,
+/// otherwise (Windows without the privilege) a junction.
+pub(crate) fn link_folder(target: &Path, link: &Path) {
+    #[cfg(windows)]
+    {
+        if std::os::windows::fs::symlink_dir(target, link).is_err() {
+            let status = std::process::Command::new("cmd")
+                .arg("/C")
+                .arg("mklink")
+                .arg("/J")
+                .arg(link)
+                .arg(target)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success(), "mklink /J failed");
+        }
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+/// A models folder and a folder beside it, outside it, each made.
+fn folders(scratch: &Scratch) -> (std::path::PathBuf, std::path::PathBuf) {
+    let models = scratch.join("models");
+    let outside = scratch.join("outside");
+    fs::create_dir_all(&models).unwrap();
+    fs::create_dir_all(&outside).unwrap();
+    (resolved(&models).unwrap(), outside)
+}
+
+#[test]
+fn s19_24_a_file_inside_the_models_folder_is_deleted_with_its_size() {
+    let scratch = Scratch::new("erase-inside");
+    let (models, _) = folders(&scratch);
+    let file = models.join("acme").join("Tiny").join("Tiny-Q8_0.gguf");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, b"weights").unwrap();
+    assert_eq!(delete_inside(&models, &file).unwrap(), Some(7));
+    assert!(!file.exists());
+    // Gone already: nothing to delete, no error.
+    assert_eq!(delete_inside(&models, &file).unwrap(), None);
+}
+
+#[test]
+fn s19_26_a_path_climbing_out_of_the_models_folder_deletes_nothing() {
+    let scratch = Scratch::new("erase-climb");
+    let (models, outside) = folders(&scratch);
+    let victim = outside.join("keep.gguf");
+    fs::write(&victim, b"not yours").unwrap();
+    let climbing = models.join("..").join("outside").join("keep.gguf");
+    let refused = delete_inside(&models, &climbing).unwrap_err();
+    assert!(matches!(refused, Refused::Outside(_)), "{refused:?}");
+    assert_eq!(fs::read(&victim).unwrap(), b"not yours");
+}
+
+#[test]
+fn s19_26_a_link_or_junction_leading_out_of_the_models_folder_deletes_nothing() {
+    let scratch = Scratch::new("erase-junction");
+    let (models, outside) = folders(&scratch);
+    // A fake Hugging Face cache, outside the models folder.
+    let cache = outside
+        .join("hub")
+        .join("models--acme--Tiny")
+        .join("snapshots");
+    fs::create_dir_all(&cache).unwrap();
+    let victim = cache.join("Tiny-Q8_0.gguf");
+    fs::write(&victim, b"cached").unwrap();
+    let acme = models.join("acme");
+    fs::create_dir_all(&acme).unwrap();
+    link_folder(&cache, &acme.join("Tiny"));
+    let through = acme.join("Tiny").join("Tiny-Q8_0.gguf");
+    assert!(through.exists());
+    let refused = delete_inside(&models, &through).unwrap_err();
+    assert!(matches!(refused, Refused::Outside(_)), "{refused:?}");
+    assert_eq!(fs::read(&victim).unwrap(), b"cached");
+}
+
+#[test]
+fn s19_25_s19_26_a_hard_link_into_the_cache_deletes_only_the_models_folder_s_name_and_frees_nothing()
+ {
+    let scratch = Scratch::new("erase-hard-link");
+    let (models, outside) = folders(&scratch);
+    let victim = outside.join("blob");
+    fs::write(&victim, b"cached bytes").unwrap();
+    let name = models.join("linked.gguf");
+    fs::hard_link(&victim, &name).unwrap();
+    // Another name keeps the bytes: removing this one frees no space.
+    assert_eq!(measure_inside(&models, &name).unwrap(), Some(0));
+    assert_eq!(delete_inside(&models, &name).unwrap(), Some(0));
+    assert!(!name.exists());
+    assert_eq!(fs::read(&victim).unwrap(), b"cached bytes");
+}
+
+#[test]
+fn s19_24_a_folder_is_never_deleted() {
+    let scratch = Scratch::new("erase-folder");
+    let (models, _) = folders(&scratch);
+    let folder = models.join("acme");
+    fs::create_dir_all(&folder).unwrap();
+    let refused = delete_inside(&models, &folder).unwrap_err();
+    assert!(matches!(refused, Refused::Failed(..)), "{refused:?}");
+    assert!(folder.is_dir());
+    // Nor the models folder itself.
+    assert!(delete_inside(&models, &models).is_err());
+    assert!(models.is_dir());
+}
+
+#[test]
+fn s19_26_inside_means_strictly_below_the_folder() {
+    let folder = Path::new(if cfg!(windows) {
+        r"C:\m\models"
+    } else {
+        "/m/models"
+    });
+    let sep = std::path::MAIN_SEPARATOR;
+    let child = format!("{}{sep}a.gguf", folder.display());
+    assert!(is_inside(folder, Path::new(&child)));
+    assert!(!is_inside(folder, folder));
+    let sibling = format!("{}2{sep}a.gguf", folder.display());
+    assert!(!is_inside(folder, Path::new(&sibling)));
+    if cfg!(windows) {
+        assert!(is_inside(folder, Path::new(r"c:\M\MODELS\x.gguf")));
+    }
+}
+
+#[test]
+fn s19_26_a_file_link_is_only_a_link_its_target_is_never_touched() {
+    let scratch = Scratch::new("erase-file-link");
+    let (models, outside) = folders(&scratch);
+    let victim = outside.join("ollama-blob");
+    fs::write(&victim, b"another app's bytes").unwrap();
+    let link = models.join("linked.gguf");
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(&victim, &link);
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&victim, &link);
+    if let Err(error) = made {
+        // Windows without Developer Mode cannot make file links at all.
+        assert_eq!(error.raw_os_error(), Some(1314), "{error}");
+        eprintln!("skipped: this account may not make file links ({error})");
+        return;
+    }
+    assert_eq!(measure_inside(&models, &link).unwrap(), Some(0));
+    assert_eq!(delete_inside(&models, &link).unwrap(), Some(0));
+    assert!(fs::symlink_metadata(&link).is_err(), "the link is gone");
+    assert_eq!(fs::read(&victim).unwrap(), b"another app's bytes");
+}
+
+#[test]
+fn s19_26_a_junction_at_the_end_of_a_path_is_never_followed() {
+    let scratch = Scratch::new("erase-final-junction");
+    let (models, outside) = folders(&scratch);
+    fs::write(outside.join("keep.gguf"), b"not yours").unwrap();
+    let junction = models.join("looks-like.gguf");
+    link_folder(&outside, &junction);
+    assert!(delete_inside(&models, &junction).is_err());
+    assert!(measure_inside(&models, &junction).is_err());
+    assert!(fs::symlink_metadata(&junction).is_ok(), "left as it is");
+    assert_eq!(fs::read(outside.join("keep.gguf")).unwrap(), b"not yours");
+}

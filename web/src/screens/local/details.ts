@@ -1,5 +1,6 @@
-// The Local details panel's rules (S-20.10, S-20.11), apart from drawing
-// it: what the selected model's panel shows and which button it offers.
+// The Local details panel's rules (S-20.10 to S-20.13), apart from drawing
+// it: what the selected model's panel shows, which button it offers, and
+// "Remove from disk" with what it frees and its confirmation.
 
 import type { LibraryRow } from "../../services/library.ts";
 import type { Pending, Progress } from "../../services/loads.ts";
@@ -52,7 +53,21 @@ export function progressText(progress: Progress | null): string {
 }
 
 /** What a button does; `null` while it cannot be pressed. */
-export type Does = "load" | "unload";
+export type Does = "load" | "unload" | "remove" | "confirm-remove" | "cancel-remove";
+
+/** The note of a model Remove from disk would not delete (S-20.12). */
+export const NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
+
+/** What the screen knows of a removal of the selected model. */
+export interface Removal {
+  /** What it would free (S-20.13), `undefined` while not known. */
+  readonly frees: number | undefined;
+  /** Its confirmation is shown. */
+  readonly confirming: boolean;
+}
+
+/** No removal asked, nothing known yet. */
+export const NO_REMOVAL: Removal = { frees: undefined, confirming: false };
 
 /** A button of the panel. */
 export interface Button {
@@ -79,6 +94,14 @@ export interface DetailsView {
   readonly unload: Button | null;
   /** A failed model's error, shown as text. */
   readonly error: string | null;
+  /** "Remove from disk" for a downloaded model, greyed when not removable (S-20.12). */
+  readonly remove: Button | null;
+  /** "Frees <n> GB" once known (S-20.13). */
+  readonly frees: string | null;
+  /** Why it is greyed, or `null`. */
+  readonly removeNote: string | null;
+  /** The confirmation's question while it shows, with Remove and Cancel. */
+  readonly confirm: string | null;
 }
 
 /** The row's button (S-20.10, S-20.11). */
@@ -93,7 +116,7 @@ function button(row: LibraryRow, pending: Pending | undefined): Button | null {
     // "↓ Download" for a model with a repo comes with downloads (S-20.18).
     return null;
   }
-  const busy = pending?.kind === "unload";
+  const busy = pending !== undefined;
   return row.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
 }
 
@@ -103,16 +126,40 @@ function unloadButton(row: LibraryRow, pending: Pending | undefined): Button | n
   if (!row.loaded && !loading) {
     return null;
   }
-  const asked = pending?.kind === "unload" || (pending?.kind === "load" && pending.cancelling);
+  const asked = pending?.kind === "unload" || pending?.kind === "remove" || (pending?.kind === "load" && pending.cancelling);
   return { label: "Unload", does: asked ? null : "unload" };
 }
 
-/** The panel for `row`, with its model-info `info`, a pending load or unload, and the memory. */
+/** "Remove from disk", what it frees, its note and its confirmation (S-20.12, S-20.13). */
+function removeParts(
+  row: LibraryRow,
+  pending: Pending | undefined,
+  removal: Removal,
+): Pick<DetailsView, "remove" | "frees" | "removeNote" | "confirm"> {
+  // Greyed, with its note, whenever `removable` is false (S-20.12).
+  if (!row.removable) {
+    return { remove: { label: "Remove from disk", does: null }, frees: null, removeNote: NOT_REMOVED_HERE, confirm: null };
+  }
+  const frees = removal.frees === undefined ? null : sizeText(removal.frees);
+  // Not while a load, unload or removal of the model is pending: its
+  // removal would not be sent.
+  const open = frees !== null && pending === undefined;
+  return {
+    // Pressed only once the number its question gives is known.
+    remove: { label: "Remove from disk", does: open && !removal.confirming ? "remove" : null },
+    frees: frees === null ? null : `Frees ${frees}`,
+    removeNote: null,
+    confirm: open && removal.confirming ? `Remove ${row.title} ${row.quant} from disk? This frees ${frees}.` : null,
+  };
+}
+
+/** The panel for `row`, with its model-info `info`, a pending call, the memory and its removal. */
 export function detailsView(
   row: LibraryRow,
   info: Info | undefined,
   pending: Pending | undefined,
   memory: Memory,
+  removal: Removal = NO_REMOVAL,
 ): DetailsView {
   const tags: string[] = [];
   if (info?.vision === true) {
@@ -135,5 +182,6 @@ export function detailsView(
     note: !row.downloaded && row.repo === null ? "File not found" : null,
     unload: unloadButton(row, pending),
     error: row.state === "failed" ? row.error : null,
+    ...removeParts(row, pending, removal),
   };
 }

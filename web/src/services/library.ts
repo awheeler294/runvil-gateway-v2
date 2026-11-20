@@ -34,6 +34,8 @@ export interface LibraryRow {
   readonly error: string | null;
   /** Its model server is running and ready. */
   readonly loaded: boolean;
+  /** Remove from disk would delete it (S-9.7, S-20.12). */
+  readonly removable: boolean;
 }
 
 /** The list: `known` once a first answer was read. */
@@ -73,6 +75,7 @@ function readRow(value: unknown): LibraryRow | undefined {
     state: text(at(value, "state"), "unloaded"),
     error: text(at(value, "error"), null),
     loaded: at(value, "loaded") === true,
+    removable: at(value, "removable") === true,
   };
 }
 

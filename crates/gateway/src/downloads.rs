@@ -17,6 +17,7 @@
 //! cancelled and given up to [`STOP_WAIT`] to write its mark (S-1.25).
 
 mod job;
+pub(crate) mod removal;
 mod routes;
 pub(crate) mod run;
 
@@ -165,6 +166,9 @@ impl Downloads {
             }
             if self.repo_loading(&repo) {
                 return Err(load_in_progress(&repo));
+            }
+            if table.removing.contains(&repo.to_ascii_lowercase()) {
+                return Err(removal::being_removed(&repo));
             }
             asked.target_dir?;
             if let Some(job) = table.running(&asked.source) {

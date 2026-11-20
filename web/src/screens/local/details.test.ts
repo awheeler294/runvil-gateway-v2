@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { contextText, detailsView, progressText, readInfo, sizeText } from "./details.ts";
+import { NOT_REMOVED_HERE, contextText, detailsView, progressText, readInfo, sizeText } from "./details.ts";
 
 const GB = 1e9;
 const MEMORY = { card: { free: 8 * GB, total: 9 * GB }, ramFree: 12 * GB };
@@ -24,6 +24,7 @@ const ROW = {
   state: "unloaded",
   error: null,
   loaded: false,
+  removable: true,
 };
 
 test("s20_10_model_info_gives_vision_and_context_and_never_crashes_on_bad_fields", () => {
@@ -72,6 +73,10 @@ test("s20_10_a_downloaded_model_shows_its_row_badge_and_load_button", () => {
     note: null,
     unload: null,
     error: null,
+    remove: { label: "Remove from disk", does: null },
+    frees: null,
+    removeNote: null,
+    confirm: null,
   });
   const noInfo = detailsView(ROW, undefined, undefined, { card: undefined, ramFree: undefined });
   assert.deepEqual(noInfo.tags, [], "model-info failing leaves the tags out");
@@ -120,4 +125,50 @@ test("s20_10_a_failed_model_shows_its_error_as_given", () => {
   assert.equal(failed.error, "<b>out of memory</b>");
   assert.deepEqual(failed.button, { label: "Load", does: "load" });
   assert.equal(detailsView({ ...ROW, error: "old" }, undefined, undefined, MEMORY).error, null, "only while failed");
+});
+
+test("s20_12_s20_13_remove_from_disk_says_what_it_frees_and_asks_first", () => {
+  const known = { frees: 1.25 * GB, confirming: false };
+  const view = detailsView(ROW, undefined, undefined, MEMORY, known);
+  assert.deepEqual(view.remove, { label: "Remove from disk", does: "remove" });
+  assert.equal(view.frees, "Frees 1.3 GB");
+  assert.equal(view.removeNote, null);
+  assert.equal(view.confirm, null);
+  const asking = detailsView(ROW, undefined, undefined, MEMORY, { ...known, confirming: true });
+  assert.equal(asking.confirm, "Remove Qwen3-4B-GGUF Q4_K_M from disk? This frees 1.3 GB.");
+  assert.deepEqual(asking.remove, { label: "Remove from disk", does: null }, "not pressed again while it asks");
+  // Not pressed before the number its question gives is known.
+  const unknown = detailsView(ROW, undefined, undefined, MEMORY, { frees: undefined, confirming: true });
+  assert.deepEqual(unknown.remove, { label: "Remove from disk", does: null });
+  assert.equal(unknown.frees, null);
+  assert.equal(unknown.confirm, null);
+  // While it is sent: nothing can be pressed twice, Load and Unload neither.
+  const sending = detailsView({ ...ROW, loaded: true, state: "ready" }, undefined, { kind: "remove" }, MEMORY, known);
+  assert.deepEqual(sending.remove, { label: "Remove from disk", does: null });
+  assert.equal(sending.confirm, null);
+  assert.deepEqual(sending.button, { label: "✓ Loaded", does: null });
+  assert.deepEqual(sending.unload, { label: "Unload", does: null });
+});
+
+test("s20_12_a_model_not_removable_is_greyed_with_its_note", () => {
+  const kept = detailsView({ ...ROW, removable: false }, undefined, undefined, MEMORY, { frees: GB, confirming: true });
+  assert.deepEqual(kept.remove, { label: "Remove from disk", does: null });
+  assert.equal(kept.removeNote, NOT_REMOVED_HERE);
+  assert.equal(kept.removeNote, "Stored outside the Gateway's models folder; not removed here.");
+  assert.equal(kept.frees, null);
+  assert.equal(kept.confirm, null, "never asked");
+  // Greyed whenever `removable` is false, also with nothing downloaded (S-20.12).
+  const missing = detailsView({ ...ROW, downloaded: false, removable: false }, undefined, undefined, MEMORY);
+  assert.deepEqual(missing.remove, { label: "Remove from disk", does: null });
+  assert.equal(missing.removeNote, NOT_REMOVED_HERE);
+});
+
+test("s20_12_remove_is_greyed_while_a_load_or_unload_of_the_model_is_pending", () => {
+  const known = { frees: GB, confirming: true };
+  const loading = { kind: "load", progress: null, cancelling: false } as const;
+  for (const pending of [loading, { kind: "unload" } as const]) {
+    const view = detailsView(ROW, undefined, pending, MEMORY, known);
+    assert.deepEqual(view.remove, { label: "Remove from disk", does: null }, pending.kind);
+    assert.equal(view.confirm, null, pending.kind);
+  }
 });

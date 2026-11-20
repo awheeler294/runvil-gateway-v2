@@ -17,12 +17,16 @@
 //! not looked for on disk) and the details without the header. Work that
 //! fails answers 500 `blocking_task_failed`. Programs holding the key see
 //! no paths ([`hide`], S-3.9).
+//!
+//! Remove from disk and what it would free (S-19.24 to S-19.28) are in
+//! [`remove`].
 
 mod facts;
 pub(crate) mod found;
 mod gguf;
 pub(crate) mod hide;
 mod known;
+pub(crate) mod remove;
 mod routes;
 pub(crate) mod shared;
 pub(crate) mod target;

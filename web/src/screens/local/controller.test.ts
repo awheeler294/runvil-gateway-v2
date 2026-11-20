@@ -52,6 +52,7 @@ const row = (name: string, more: Record<string, unknown> = {}) => ({
   state: "unloaded",
   error: null,
   loaded: false,
+  removable: true,
   ...more,
 });
 
@@ -63,12 +64,19 @@ function setup() {
   const asked: string[] = [];
   const infos = new Map<string, (value: { vision: boolean; context: number | null } | undefined) => void>();
   const sent: string[] = [];
+  const freed = new Map<string, (bytes: number) => void>();
+  const freesAsked: string[] = [];
   const sources: Sources = {
     library: library.store,
     memory: memory.store,
     loads: loads.store,
     load: (name) => sent.push(`load ${name}`),
     unload: (name) => sent.push(`unload ${name}`),
+    remove: (name, title) => sent.push(`remove ${name} ${title}`),
+    frees(row) {
+      freesAsked.push(row.name);
+      return new Promise((done) => freed.set(row.name, done));
+    },
     info(name) {
       asked.push(name);
       return new Promise((done) => infos.set(name, done));
@@ -76,7 +84,7 @@ function setup() {
   };
   const views: LocalView[] = [];
   const local = openLocal(sources, (view) => views.push(view));
-  return { clock, library, memory, loads, asked, infos, sent, views, local, last: () => views.at(-1) };
+  return { clock, library, memory, loads, asked, infos, freed, freesAsked, sent, views, local, last: () => views.at(-1) };
 }
 
 async function settle(): Promise<void> {
@@ -164,4 +172,35 @@ test("s20_5_when_the_screen_closes_every_watch_stops_and_no_timer_remains", asyn
   s.local.press("load");
   assert.equal(s.views.length, shown, "a closed screen draws nothing more");
   assert.deepEqual(s.sent, [], "and sends nothing");
+});
+
+test("s20_12_s20_13_remove_asks_first_with_what_it_frees_and_cancel_sends_nothing", async () => {
+  const s = setup();
+  s.library.set({ known: true, rows: [row("a", { title: "Alpha", quant: "Q8_0" }), row("b", { removable: false }), row("c", { downloaded: false, removable: false })] });
+  assert.deepEqual(s.freesAsked, ["a"], "asked once for the downloaded, removable selection");
+  assert.deepEqual(s.last()?.details?.remove, { label: "Remove from disk", does: null }, "not before the number is known");
+  s.freed.get("a")?.(0.6e9);
+  await settle();
+  assert.equal(s.last()?.details?.frees, "Frees 0.6 GB");
+  s.local.press("remove");
+  assert.equal(s.last()?.details?.confirm, "Remove Alpha Q8_0 from disk? This frees 0.6 GB.");
+  s.local.press("cancel-remove");
+  assert.equal(s.last()?.details?.confirm, null);
+  s.local.press("confirm-remove");
+  assert.deepEqual(s.sent, [], "nothing sent without the question");
+  s.local.press("remove");
+  s.local.press("confirm-remove");
+  assert.deepEqual(s.sent, ["remove a Alpha"]);
+  assert.equal(s.last()?.details?.confirm, null);
+  // A new selection closes the question; a greyed one asks nothing.
+  s.local.press("remove");
+  s.local.choose("b");
+  assert.equal(s.last()?.details?.confirm, null);
+  assert.equal(s.last()?.details?.removeNote, "Stored outside the Gateway's models folder; not removed here.");
+  s.local.choose("c");
+  assert.deepEqual(s.last()?.details?.remove, { label: "Remove from disk", does: null }, "greyed, not hidden");
+  assert.deepEqual(s.freesAsked, ["a"]);
+  s.local.choose("a");
+  assert.equal(s.last()?.details?.confirm, null, "the question does not come back by itself");
+  s.local.stop();
 });

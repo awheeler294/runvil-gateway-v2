@@ -431,3 +431,80 @@ start. Existing code is not moved. For the new work only:
     whose picture failed is not asked again while the page is open. An
     owner or name that is only dots (`.`, `..`) is refused (S-17.14).
     *Undo:* change `CLICK_WAIT_MS` in `screens/discover/controller.ts`.
+
+## Remove from disk (milestone 7.1)
+
+55. **What may be removed: only versions the Gateway downloaded into its
+    models folder** (`removable` true, S-19.14). A file the settings name
+    by its path is refused, also inside the models folder (S-19.26), and
+    files put into the models folder by hand stay on the later list
+    (S-19.43, not built: deleting less). **For you:** a settings model
+    named by its Hugging Face `source` (Qwen3-4B, the start-up model) is
+    removable, as S-19.24 says: it stays listed, not downloaded, and its
+    next load downloads it again. *Undo:* none needed.
+56. **Everything is checked before anything is unloaded or deleted**
+    (safer than the spec's order, same answers): nothing on disk, not
+    removable, no models folder, or any file or record that sits outside
+    the models folder refuses the removal with nothing deleted (S-19.24
+    allows earlier files to be gone already; here none are). The folders on
+    a file's path are followed where they lead (a junction or link leading
+    out is refused), but a link that is the file itself is only a link
+    (S-19.26): only the link is deleted, never what it leads to. Each file
+    is checked again on the very file deleted: on Windows it is opened as
+    itself, its own final path checked, and deleted through that same
+    handle, so a folder swapped for a junction meanwhile cannot make it
+    delete anything else. A link, or a file whose bytes another name (a
+    hard link) keeps, frees nothing: `freed_bytes` and the preview count it
+    as 0, and agree. *Undo:* none needed.
+57. **For the owner to decide: downloads, loads and a removal never
+    overlap.** The spec is silent; the safest reading is built, with three
+    answers the spec does not have:
+    - removing while a download writes any version of the repo, or another
+      model of the repo loads (a load may fetch the shared projector):
+      409, type `invalid_request_error`, code `download_in_progress`,
+      "'<name>' was not removed: a download or load of '<org/repo>' is in
+      progress; wait for it to finish (or cancel it), then try again";
+    - a download asked for while its repo's files are being deleted: 409,
+      type `invalid_request_error`, code `remove_in_progress`, "'<org/repo>'
+      is being removed from disk; start the download again when that is
+      done";
+    - a model loaded again each of three times it is unloaded for a
+      removal: 409, type `invalid_request_error`, code `model_busy` (the
+      spec's code), "`<name>` was loaded again while it was being removed;
+      try again".
+
+    Also: while files are deleted, every new load waits. The model itself
+    is unloaded, not forced (S-19.24): a load of it is cancelled (S-10.9);
+    a model answering a request is refused with the spec's 409
+    `model_busy`, nothing deleted. *Undo:* remove `downloads/removal.rs`
+    and `llama/loads/hold.rs`, or change the codes and texts there.
+58. **Small readings:** a body that is not a JSON object with a text
+    `model` is 400 `malformed_request`, "expected {"model": "<name>"}:
+    <why>" (too large: 413, as the load routes); the model may be named as
+    on the load routes (name, location code, public name); `freed_bytes`
+    leaves out the `.part` files (deleted too); paths in messages are shown
+    without Windows' `\?\` prefix and hidden from key holders (S-3.10). A
+    repo with no owner matches nothing (0); a whole-repo preview counts the
+    files its own versions share; the preview waits at most 10 s for the
+    disk (then 500 `blocking_task_failed`, and the page shows the size). A
+    removal has no time limit: an answer before the deleting ends would not
+    be true. *Undo:* none needed.
+
+    **For the owner to decide: a `version` with spaces around it.** S-19.28
+    says both "blank after trimming means the whole repo" (and answers
+    "`version`: <trimmed, or null>") and that a valid version has "no
+    surrounding spaces". Built: a blank one means the whole repo; any other
+    must be valid as sent, so " Q4_K_M" is refused, 400 "Invalid version:
+    ' Q4_K_M'" (the page never sends one). The other reading would trim it
+    first and accept it. *Undo:* trim before the check in
+    `library/remove/routes.rs`.
+59. **The page, as S-20.12 says:** "Remove from disk" is shown greyed, with
+    the note "Stored outside the Gateway's models folder; not removed
+    here.", whenever the row's `removable` is false (a model not downloaded
+    included); otherwise it can be pressed once "Frees <n> GB" is known
+    (the preview, else the size when it fails, S-20.13), and not while a
+    load, unload or removal of that model is pending (greyed, not a press
+    that does nothing). The question sits in the panel below it, with
+    Remove and Cancel, and closes when another model is chosen; a refusal
+    is a red notice with the Gateway's message (S-20.6). *Undo:* change
+    `screens/local/details.ts`.

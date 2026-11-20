@@ -652,7 +652,9 @@
   align-items: center;
   gap: 12px;
 }
-.rv-local-unload {
+.rv-local-unload,
+.rv-local-remove,
+.rv-local-confirm-cancel {
   font: inherit;
   font-size: 13px;
   color: var(--dim);
@@ -662,12 +664,51 @@
   padding: 9px 16px;
   cursor: pointer;
 }
-.rv-local-unload:hover:not(:disabled) {
+.rv-local-unload:hover:not(:disabled),
+.rv-local-remove:hover:not(:disabled),
+.rv-local-confirm-cancel:hover:not(:disabled) {
   background: var(--panel-3);
   color: var(--text);
 }
-.rv-local-unload:disabled {
+.rv-local-unload:disabled,
+.rv-local-remove:disabled {
   cursor: default;
+  opacity: 0.55;
+}
+.rv-local-remove {
+  color: #f0a0a0;
+}
+.rv-local-frees {
+  font-size: 12px;
+  color: var(--faint2);
+}
+.rv-local-confirm {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(240, 100, 100, 0.35);
+  border-radius: var(--r-sm);
+  background: rgba(240, 100, 100, 0.06);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rv-local-question {
+  margin: 0;
+  flex: 1 1 100%;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rv-local-confirm-remove {
+  font: inherit;
+  font-size: 13px;
+  color: #fff;
+  background: #c84a4a;
+  border: 1px solid #c84a4a;
+  border-radius: 9px;
+  padding: 9px 16px;
+  cursor: pointer;
 }
 .rv-local-error {
   margin: 14px 0 0;

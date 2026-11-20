@@ -539,7 +539,8 @@
       sizeBytes: typeof size2 === "number" && Number.isFinite(size2) && size2 > 0 ? size2 : 0,
       state: text(at(value, "state"), "unloaded"),
       error: text(at(value, "error"), null),
-      loaded: at(value, "loaded") === true
+      loaded: at(value, "loaded") === true,
+      removable: at(value, "removable") === true
     };
   }
   function readLibrary(value) {
@@ -2066,6 +2067,24 @@
     const evicted = at4(value, "evicted");
     return Array.isArray(evicted) ? evicted.filter((name) => typeof name === "string" && name !== "") : [];
   }
+  function readFreed(value) {
+    const freed = at4(value, "freed_bytes");
+    return typeof freed === "number" && Number.isFinite(freed) && freed >= 0 ? freed : void 0;
+  }
+  function gbText(bytes) {
+    const gb = bytes / 1e9;
+    return `${gb < 100 ? gb.toFixed(1) : Math.round(gb).toString()} GB`;
+  }
+  function removedText(title, freed) {
+    return `Removed ${title}: ${gbText(freed)} freed`;
+  }
+  function previewBody(repo) {
+    const colon = repo?.lastIndexOf(":") ?? -1;
+    if (repo === null || colon <= 0 || colon === repo.length - 1) {
+      return null;
+    }
+    return JSON.stringify({ repo: repo.slice(0, colon), version: repo.slice(colon + 1) });
+  }
   function isEnvelope(answer) {
     try {
       return typeof at4(at4(JSON.parse(answer.body), "error"), "message") === "string";
@@ -2207,6 +2226,22 @@
           await refresh();
           put(name, void 0);
         }
+      },
+      async remove(name, title) {
+        if (pending[name] !== void 0) {
+          return;
+        }
+        put(name, { kind: "remove" });
+        try {
+          const answer = await deps.send("POST", "/admin/library/remove", body(name));
+          const freed = readFreed(deps.report(answer));
+          if (answer !== void 0 && answer.status >= 200 && answer.status < 300 && freed !== void 0) {
+            deps.notify("success", removedText(title, freed));
+          }
+        } finally {
+          await refresh();
+          put(name, void 0);
+        }
       }
     };
   }
@@ -2260,6 +2295,8 @@
     const fraction = shown2 ? progress.fraction : null;
     return fraction === null ? words : `${words} ${Math.floor(fraction * 100)}%`;
   }
+  var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
+  var NO_REMOVAL = { frees: void 0, confirming: false };
   function button(row, pending) {
     if (pending?.kind === "load") {
       return { label: progressText(pending.progress), does: null };
@@ -2270,7 +2307,7 @@
     if (!row.downloaded) {
       return null;
     }
-    const busy = pending?.kind === "unload";
+    const busy = pending !== void 0;
     return row.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
   }
   function unloadButton(row, pending) {
@@ -2278,10 +2315,24 @@
     if (!row.loaded && !loading) {
       return null;
     }
-    const asked2 = pending?.kind === "unload" || pending?.kind === "load" && pending.cancelling;
+    const asked2 = pending?.kind === "unload" || pending?.kind === "remove" || pending?.kind === "load" && pending.cancelling;
     return { label: "Unload", does: asked2 ? null : "unload" };
   }
-  function detailsView(row, info2, pending, memory2) {
+  function removeParts(row, pending, removal) {
+    if (!row.removable) {
+      return { remove: { label: "Remove from disk", does: null }, frees: null, removeNote: NOT_REMOVED_HERE, confirm: null };
+    }
+    const frees2 = removal.frees === void 0 ? null : sizeText2(removal.frees);
+    const open = frees2 !== null && pending === void 0;
+    return {
+      // Pressed only once the number its question gives is known.
+      remove: { label: "Remove from disk", does: open && !removal.confirming ? "remove" : null },
+      frees: frees2 === null ? null : `Frees ${frees2}`,
+      removeNote: null,
+      confirm: open && removal.confirming ? `Remove ${row.title} ${row.quant} from disk? This frees ${frees2}.` : null
+    };
+  }
+  function detailsView(row, info2, pending, memory2, removal = NO_REMOVAL) {
     const tags = [];
     if (info2?.vision === true) {
       tags.push("Vision");
@@ -2302,7 +2353,8 @@
       button: button(row, pending),
       note: !row.downloaded && row.repo === null ? "File not found" : null,
       unload: unloadButton(row, pending),
-      error: row.state === "failed" ? row.error : null
+      error: row.state === "failed" ? row.error : null,
+      ...removeParts(row, pending, removal)
     };
   }
 
@@ -2363,6 +2415,8 @@
     let selected = null;
     let asked2 = null;
     let info2;
+    let freesAsked = null;
+    let removal = NO_REMOVAL;
     const stops = [];
     const update = () => {
       if (!open) {
@@ -2376,12 +2430,16 @@
         ask(selected);
       }
       const row = rows.find((one) => one.name === selected);
+      const key = row !== void 0 && row.downloaded && row.removable ? `${row.name} ${row.sizeBytes}` : null;
+      if (key !== freesAsked) {
+        askFrees(key, row);
+      }
       show({
         known: library2.known,
         filter,
         count: countText(rows.length),
         rows: rowViews(rows, selected, loads2),
-        details: row === void 0 ? null : detailsView(row, info2, loads2[row.name], sources.memory.now())
+        details: row === void 0 ? null : detailsView(row, info2, loads2[row.name], sources.memory.now(), removal)
       });
     };
     function ask(name) {
@@ -2397,6 +2455,19 @@
         }
       });
     }
+    function askFrees(key, row) {
+      freesAsked = key;
+      removal = NO_REMOVAL;
+      if (key === null || row === void 0) {
+        return;
+      }
+      void sources.frees(row).then((frees2) => {
+        if (open && freesAsked === key) {
+          removal = { ...removal, frees: frees2 };
+          update();
+        }
+      });
+    }
     stops.push(sources.library.watch(update), sources.memory.watch(update), sources.loads.watch(update));
     return {
       filter(next) {
@@ -2404,6 +2475,9 @@
         update();
       },
       choose(name) {
+        if (name !== selected) {
+          removal = { ...removal, confirming: false };
+        }
         selected = name;
         update();
       },
@@ -2411,10 +2485,25 @@
         if (!open || selected === null) {
           return;
         }
-        if (does === "load") {
-          sources.load(selected);
-        } else {
-          sources.unload(selected);
+        const name = selected;
+        const title = sources.library.now().rows.find((one) => one.name === name)?.title ?? name;
+        switch (does) {
+          case "load":
+            sources.load(name);
+            break;
+          case "unload":
+            sources.unload(name);
+            break;
+          case "confirm-remove":
+            if (removal.confirming) {
+              sources.remove(name, title);
+            }
+            removal = { ...removal, confirming: false };
+            update();
+            break;
+          default:
+            removal = { ...removal, confirming: does === "remove" };
+            update();
         }
       },
       stop() {
@@ -2480,10 +2569,19 @@
     quant.append(q, size2, fit, action.element, note);
     const manage = element("div", "rv-local-manage");
     const unload = liveButton("rv-local-unload", press);
-    manage.append(unload.element);
+    const remove = liveButton("rv-local-remove", press);
+    const frees2 = element("span", "rv-local-frees");
+    const removeNote = element("span", "rv-local-note");
+    manage.append(unload.element, remove.element, frees2, removeNote);
+    const confirm = element("div", "rv-local-confirm");
+    confirm.setAttribute("role", "alertdialog");
+    const question = element("p", "rv-local-question");
+    const yes = liveButton("rv-local-confirm-remove", press);
+    const no = liveButton("rv-local-confirm-cancel", press);
+    confirm.append(question, yes.element, no.element);
     const error = element("p", "rv-local-error");
     error.setAttribute("role", "status");
-    const parts2 = [head, tags, quant, manage, error];
+    const parts2 = [head, tags, quant, manage, confirm, error];
     let tagsShown = "";
     return (view) => {
       if (view === null) {
@@ -2513,7 +2611,16 @@
       showIf(note, view.button === null && view.note !== null);
       text4(note, view.note ?? "");
       unload.set(view.unload);
-      showIf(manage, view.unload !== null);
+      remove.set(view.remove);
+      showIf(frees2, view.frees !== null);
+      text4(frees2, view.frees ?? "");
+      showIf(removeNote, view.removeNote !== null);
+      text4(removeNote, view.removeNote ?? "");
+      showIf(manage, view.unload !== null || view.remove !== null);
+      showIf(confirm, view.confirm !== null);
+      text4(question, view.confirm ?? "");
+      yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });
+      no.set(view.confirm === null ? null : { label: "Cancel", does: "cancel-remove" });
       showIf(error, view.error !== null);
       text4(error, view.error ?? "");
     };
@@ -2593,6 +2700,13 @@
   async function info(name) {
     return readInfo(jsonOf(await send("GET", `/admin/model-info?model=${encodeURIComponent(name)}`, null)));
   }
+  async function frees(row) {
+    const body = previewBody(row.repo);
+    if (body === null) {
+      return row.sizeBytes;
+    }
+    return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row.sizeBytes;
+  }
   function draw3(host) {
     const controls2 = element("div", "rv-local-controls");
     const list = element("div", "rv-local-list");
@@ -2617,7 +2731,9 @@
         loads,
         load: (name) => void loads.load(name),
         unload: (name) => void loads.unload(name),
-        info
+        remove: (name, title) => void loads.remove(name, title),
+        info,
+        frees
       },
       (view) => {
         showList(view);

@@ -252,3 +252,58 @@ fn s3_15_the_token_never_shows_in_debug_output() {
         assert!(shown.contains("<hidden>"), "{shown}");
     }
 }
+
+#[tokio::test]
+async fn s19_24_a_repo_being_written_is_not_removed_and_one_being_removed_is_not_downloaded() {
+    let dir = Scratch::new("downloads-removal");
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let models = Models::new(["mine".to_owned(), "other".to_owned()], 0);
+    let entries = vec![
+        local("mine", "acme/Eyes-GGUF:Q8_0"),
+        local("other", "acme/Eyes-GGUF:Q4_K_M"),
+    ];
+    let downloads = manager(&dir, &models, entries, &silent);
+    // The model being removed may itself be loading: its unload cancels it.
+    models.try_begin("mine", State::Loading);
+    downloads
+        .check_removal("acme/Eyes-GGUF", "mine", "mine")
+        .unwrap();
+    // Another version of the repo loading may be fetching the projector.
+    models.try_begin("other", State::Downloading);
+    let error = downloads
+        .check_removal("ACME/eyes-gguf", "mine", "mine")
+        .unwrap_err()
+        .object();
+    assert_eq!(error["code"], "download_in_progress");
+    assert_eq!(
+        error["message"],
+        "'mine' was not removed: a download or load of 'ACME/eyes-gguf' is in progress; wait for it to finish (or cancel it), then try again"
+    );
+    models.cancelled("other", false);
+    models.cancelled("mine", false);
+    // While it is removed, no download of it starts; another repo does.
+    let held = downloads
+        .hold_removal("acme/Eyes-GGUF", "mine", "mine")
+        .unwrap();
+    let error = downloads
+        .start(asked("ACME/Eyes-GGUF:Q2_K"))
+        .unwrap_err()
+        .object();
+    assert_eq!(error["code"], "remove_in_progress");
+    let (other, _) = downloads.start(asked("acme/Ears-GGUF:Q4_K_M")).unwrap();
+    drop(held);
+    // Once it is done, it downloads, and while it downloads it is not removed.
+    let (job, new) = downloads.start(asked("acme/Eyes-GGUF:Q2_K")).unwrap();
+    assert!(new);
+    let error = downloads
+        .hold_removal("acme/eyes-GGUF", "mine", "mine")
+        .unwrap_err();
+    assert_eq!(error.object()["code"], "download_in_progress");
+    assert!(
+        downloads
+            .check_removal("acme/Eyes-GGUF", "mine", "mine")
+            .is_err()
+    );
+    downloads.stop_all().await;
+    assert!(!job.is_running() && !other.is_running());
+}

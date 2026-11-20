@@ -91,7 +91,7 @@ impl Library {
 
     /// The model `given` names in `known`: its exact name, a location code,
     /// else a public name.
-    fn named(&self, known: Vec<Known>, given: &str) -> Option<Known> {
+    pub(super) fn named(&self, known: Vec<Known>, given: &str) -> Option<Known> {
         let code = known.iter().position(|model| {
             model.name != given
                 && is_location(&model.name)

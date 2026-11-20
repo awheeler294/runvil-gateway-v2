@@ -350,3 +350,7 @@ mod refusals;
 #[cfg(test)]
 #[path = "downloads/loads.rs"]
 mod loads;
+
+#[cfg(test)]
+#[path = "downloads/remove.rs"]
+mod remove;

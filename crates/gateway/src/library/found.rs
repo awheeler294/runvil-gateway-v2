@@ -111,6 +111,25 @@ fn record(repo_dir: &Path, quant: &str) -> Option<(String, Record)> {
     Some((spelled, serde_json::from_slice(&bytes).ok()?))
 }
 
+/// The record of `org/repo:quant` in `models_dir` as it is named on disk
+/// (any letter case), when there is one.
+pub(crate) fn record_file(
+    models_dir: &Path,
+    org: &str,
+    repo: &str,
+    quant: &str,
+) -> Option<PathBuf> {
+    if !valid_part(org) || !valid_part(repo) {
+        return None;
+    }
+    let repo_dir = models_dir.join(org).join(repo);
+    let wanted = format!(".runvil-{quant}.json").to_ascii_lowercase();
+    entries(&repo_dir)
+        .into_iter()
+        .find(|name| name.to_ascii_lowercase() == wanted)
+        .map(|name| repo_dir.join(name))
+}
+
 /// The file at `path` when it is at most 1 MiB, as records are.
 fn read_small(path: &Path) -> Option<Vec<u8>> {
     let meta = fs::metadata(path).ok()?;

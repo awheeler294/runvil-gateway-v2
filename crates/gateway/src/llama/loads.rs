@@ -21,6 +21,7 @@
 //! The kept saved conversations an unload deletes (S-10.20) do not exist
 //! yet: idle unload is not built.
 
+mod hold;
 mod routes;
 
 use std::fmt;

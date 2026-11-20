@@ -20,6 +20,7 @@ const row = (name: string, more: Record<string, unknown> = {}) => ({
   state: "unloaded",
   error: null,
   loaded: false,
+  removable: true,
   ...more,
 });
 

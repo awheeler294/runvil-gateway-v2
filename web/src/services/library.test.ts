@@ -38,6 +38,7 @@ const QWEN_ROW: LibraryRow = {
   state: "ready",
   error: null,
   loaded: true,
+  removable: true,
 };
 
 test("s20_9_the_list_is_read_from_the_library_in_its_order", () => {
@@ -72,6 +73,7 @@ test("s20_9_bad_or_missing_fields_never_crash_the_list", () => {
         state: {},
         error: 9,
         loaded: "true",
+        removable: "yes",
       },
       { name: "big", title: "", size_bytes: Number.POSITIVE_INFINITY, downloaded: true },
     ],
@@ -88,6 +90,7 @@ test("s20_9_bad_or_missing_fields_never_crash_the_list", () => {
       state: "unloaded",
       error: null,
       loaded: false,
+      removable: false,
     },
     {
       name: "big",
@@ -100,6 +103,7 @@ test("s20_9_bad_or_missing_fields_never_crash_the_list", () => {
       state: "unloaded",
       error: null,
       loaded: false,
+      removable: false,
     },
   ]);
 });

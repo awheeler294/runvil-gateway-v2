@@ -1,4 +1,4 @@
-// Draws the Local screen (S-20.9 to S-20.11): the filters above, the list
+// Draws the Local screen (S-20.9 to S-20.13): the filters above, the list
 // on the left (about 38 % of the width) and the selected model's details on
 // the right, as the owner's design lays them out. Everything shown comes
 // from the Gateway through the shared services; the screen gives back the
@@ -7,8 +7,8 @@
 import { jsonOf, send } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import type { Stop } from "../../core/store.ts";
-import { library } from "../../services/library.ts";
-import { loads } from "../../services/loads.ts";
+import { type LibraryRow, library } from "../../services/library.ts";
+import { loads, previewBody, readFreed } from "../../services/loads.ts";
 import { memory } from "../../services/system.ts";
 import { type Local, openLocal } from "./controller.ts";
 import { readInfo } from "./details.ts";
@@ -23,6 +23,19 @@ import "./local.css";
  */
 async function info(name: string): Promise<ReturnType<typeof readInfo>> {
   return readInfo(jsonOf(await send("GET", `/admin/model-info?model=${encodeURIComponent(name)}`, null)));
+}
+
+/**
+ * What removing `row` would free (S-20.13): for a model with a `repo`,
+ * `POST /admin/library/remove-preview`, so a file another model still uses
+ * is not promised; for any other, or when the preview fails, its size.
+ */
+async function frees(row: LibraryRow): Promise<number> {
+  const body = previewBody(row.repo);
+  if (body === null) {
+    return row.sizeBytes;
+  }
+  return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row.sizeBytes;
 }
 
 /** Draws the screen into `host`; gives what closes it. */
@@ -52,7 +65,9 @@ export function draw(host: HTMLElement): Stop {
       loads,
       load: (name) => void loads.load(name),
       unload: (name) => void loads.unload(name),
+      remove: (name, title) => void loads.remove(name, title),
       info,
+      frees,
     },
     (view) => {
       showList(view);

@@ -613,11 +613,10 @@ S-19.20
 S-19.21
 S-19.22
 S-19.23
-S-19.24
-S-19.25
-S-19.26
+S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), and the refusals for the Hugging Face cache, other apps' folders and scan folders, whose models are not listed yet
+S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19); the Hugging Face cache, other apps' and scan folders are not listed yet
 S-19.27
-S-19.28
+S-19.28  partly built: versions found in the Hugging Face cache and in remembered download folders, which are not listed yet
 S-19.29
 S-19.30
 S-19.31
@@ -643,14 +642,11 @@ S-19.50
 S-20.1
 S-20.2  partly built: the panel-mode differences that come with later screens: no stop button (S-20.28), no "Show in Explorer" (S-20.34) and the announced `apply` and `revert` actions (S-20.4)
 S-20.4  partly built: the actions `rv-action` `apply` and `revert` after an applied or reverted edit, and the log viewer's line, which come with those screens
-S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress` and `POST /admin/unload-model`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}` are called so far; `GET /admin/config-dirty`, the model card's `.../readme`, removal and the screens after Local and Discover come later
-S-20.6  partly built: the green notices for a model removed and an edit applied, and what the entries' own codes add, which come with those screens
+S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}` are called so far; `GET /admin/config-dirty`, the model card's `.../readme` and the screens after Local and Discover come later
+S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
 S-20.7  partly built: the other screens and their addresses (`#/remote`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "＋ Add a model" opening the providers list, and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
-S-20.8  partly built: asking again after a removal (S-20.12)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
-S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18), and "Remove from disk" with "Frees <n> GB" (S-20.12)
-S-20.12
-S-20.13
+S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18)
 S-20.14
 S-20.16  partly built: the "README" part (the model card from `.../readme`, its front matter removed, rendered from Markdown, cleaned as S-3.14 says, "Scroll sideways for more", links in a new tab), after MVP 2
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)

@@ -317,6 +317,8 @@ pub(crate) struct Table {
     writing: Vec<String>,
     /// Set by the stop sequence: no new job starts (S-1.24).
     stopping: bool,
+    /// The repos being removed from disk (S-19.24), in lower case.
+    pub(super) removing: Vec<String>,
 }
 
 /// A file one job writes, so no other writes it at the same time (two
@@ -343,6 +345,14 @@ impl Table {
     /// Whether the stop sequence has begun.
     pub(crate) fn is_stopping(&self) -> bool {
         self.stopping
+    }
+
+    /// Whether a job whose thread has not ended writes a version of `repo`
+    /// (`org/repo`, letter case ignored).
+    pub(crate) fn writes_repo(&self, repo: &str) -> bool {
+        self.jobs
+            .iter()
+            .any(|job| job.is_active() && job.parsed.repo_name().eq_ignore_ascii_case(repo))
     }
 
     /// The running job of `source`, letter case ignored.

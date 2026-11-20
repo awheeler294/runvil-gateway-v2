@@ -31,7 +31,7 @@ pub(super) fn model_page(owner: &str, name: &str) -> Result<(), ApiError> {
 /// characters of letters, digits, `.`, `_` and `-`, starting and ending
 /// with a letter, digit or `_`, without `--` or `..`, and not ending
 /// `.git`.
-fn repo_part(part: &str) -> bool {
+pub(crate) fn repo_part(part: &str) -> bool {
     let edge =
         |byte: Option<&u8>| byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
     (1..=96).contains(&part.len())

@@ -19,7 +19,7 @@
 //! (OVERNIGHT-DECISIONS.md, entries 31 and 32). Nothing is kept between
 //! requests.
 
-mod names;
+pub(crate) mod names;
 mod routes;
 mod search;
 mod upstream;

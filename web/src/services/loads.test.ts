@@ -17,8 +17,11 @@ import {
   REFRESH_WAIT_MS,
   gaveUp,
   loadsStore,
+  previewBody,
   readEvicted,
+  readFreed,
   readProgress,
+  removedText,
   shownProgress,
 } from "./loads.ts";
 
@@ -323,4 +326,45 @@ test("s20_5_load_progress_is_asked_only_while_a_screen_watches_and_no_timer_rema
   assert.equal(fake.timers(), 0);
   again();
   assert.equal(fake.timers(), 0);
+});
+
+test("s20_12_s20_13_removal_figures_and_the_preview_body_never_crash_on_bad_fields", () => {
+  assert.equal(readFreed({ removed: "m", freed_bytes: 1_500_000_000 }), 1_500_000_000);
+  assert.equal(readFreed({ freed_bytes: 0 }), 0);
+  for (const bad of [undefined, null, {}, { freed_bytes: -1 }, { freed_bytes: "1" }, { freed_bytes: Number.NaN }]) {
+    assert.equal(readFreed(bad), undefined, JSON.stringify(bad));
+  }
+  assert.equal(removedText("Qwen3-4B-GGUF", 2_497_281_120), "Removed Qwen3-4B-GGUF: 2.5 GB freed");
+  assert.equal(previewBody(NAME), JSON.stringify({ repo: "Qwen/Qwen3-4B-GGUF", version: "Q4_K_M" }));
+  for (const none of [null, "plain", ":Q4", "a/b:"]) {
+    assert.equal(previewBody(none), null, String(none));
+  }
+});
+
+test("s20_12_remove_sends_only_the_name_says_what_it_freed_and_asks_the_list_again", async () => {
+  const fake = fakeLoads();
+  const seen: Loads[] = [];
+  const stop = fake.store.watch((now) => seen.push(now));
+  const removing = fake.store.remove(NAME, "Qwen3-4B-GGUF");
+  assert.deepEqual(fake.store.now()[NAME], { kind: "remove" });
+  void fake.store.remove(NAME, "Qwen3-4B-GGUF");
+  void fake.store.load(NAME);
+  assert.deepEqual(fake.calls, [`POST /admin/library/remove ${JSON.stringify({ model: NAME })}`], "sent once, nothing else meanwhile");
+  await fake.answer("POST /admin/library/remove", ok({ removed: NAME, freed_bytes: 2_497_281_120 }));
+  await removing;
+  assert.deepEqual(fake.notices, ["success: Removed Qwen3-4B-GGUF: 2.5 GB freed"]);
+  assert.equal(fake.refreshed(), 1, "the list and the free space are asked again");
+  assert.equal(fake.store.now()[NAME], undefined);
+  stop();
+});
+
+test("s20_12_a_refused_removal_is_reported_and_claims_nothing", async () => {
+  const fake = fakeLoads();
+  const removing = fake.store.remove(NAME, "Qwen3-4B-GGUF");
+  await fake.answer("POST /admin/library/remove", refused(409, "it is answering"));
+  await removing;
+  assert.deepEqual(fake.reported, [409], "shown as S-20.6 says");
+  assert.deepEqual(fake.notices, [], "no green notice");
+  assert.equal(fake.refreshed(), 1);
+  assert.equal(fake.store.now()[NAME], undefined, "its buttons work again");
 });

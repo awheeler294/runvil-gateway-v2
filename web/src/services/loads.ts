@@ -6,8 +6,9 @@
 // page is showing, until the answer, or, when Workshop stopped waiting for
 // the answer (it waits 30 s, C-8.4) while the load goes on, until the
 // progress says it ended. "Unload" sends `POST /admin/unload-model`
-// (S-10.8); during a load it cancels it (S-10.9). Afterwards the list and
-// the title bar are asked again.
+// (S-10.8); during a load it cancels it (S-10.9). "Remove from disk" sends
+// `POST /admin/library/remove` (S-20.12) and says what it freed.
+// Afterwards the list and the title bar are asked again.
 
 import type { Answer } from "../core/bridge.ts";
 import { report, send } from "../core/api.ts";
@@ -37,10 +38,11 @@ export interface Reading extends Progress {
   readonly error: string | null;
 }
 
-/** A load or an unload sent and not yet ended. */
+/** A load, an unload or a removal sent and not yet ended. */
 export type Pending =
   | { readonly kind: "load"; readonly progress: Progress | null; readonly cancelling: boolean }
-  | { readonly kind: "unload" };
+  | { readonly kind: "unload" }
+  | { readonly kind: "remove" };
 
 /** The pending loads and unloads, by model name. */
 export type Loads = Readonly<Record<string, Pending>>;
@@ -92,6 +94,35 @@ export function readEvicted(value: unknown): string[] {
     : [];
 }
 
+/** The bytes a removal or its preview frees (`freed_bytes`, S-19.24, S-19.28), or `undefined`. */
+export function readFreed(value: unknown): number | undefined {
+  const freed = at(value, "freed_bytes");
+  return typeof freed === "number" && Number.isFinite(freed) && freed >= 0 ? freed : undefined;
+}
+
+/** A size in GB (10⁹ bytes), one decimal below 100, as the Local screen shows sizes. */
+export function gbText(bytes: number): string {
+  const gb = bytes / 1e9;
+  return `${gb < 100 ? gb.toFixed(1) : Math.round(gb).toString()} GB`;
+}
+
+/** The green notice after a removal (S-20.12). */
+export function removedText(title: string, freed: number): string {
+  return `Removed ${title}: ${gbText(freed)} freed`;
+}
+
+/**
+ * The preview's body for a model's `repo` (`org/repo:QUANT`, S-20.13):
+ * `{"repo": "<org/repo>", "version": "<QUANT>"}`; `null` when it has none.
+ */
+export function previewBody(repo: string | null): string | null {
+  const colon = repo?.lastIndexOf(":") ?? -1;
+  if (repo === null || colon <= 0 || colon === repo.length - 1) {
+    return null;
+  }
+  return JSON.stringify({ repo: repo.slice(0, colon), version: repo.slice(colon + 1) });
+}
+
 /** Whether `answer` holds the Gateway's error envelope (C-11.1). */
 function isEnvelope(answer: Answer): boolean {
   try {
@@ -132,6 +163,8 @@ export interface LoadsStore extends Watchable<Loads> {
   load(name: string): Promise<void>;
   /** Unloads `name`, or cancels its load; nothing when already asked. */
   unload(name: string): Promise<void>;
+  /** Removes `name` (titled `title`) from disk; nothing while anything of it is pending. */
+  remove(name: string, title: string): Promise<void>;
 }
 
 /** What the store knows of one load while it runs. */
@@ -282,6 +315,23 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
       put(name, { kind: "unload" });
       try {
         deps.report(await deps.send("POST", "/admin/unload-model", body(name)));
+      } finally {
+        await refresh();
+        put(name, undefined);
+      }
+    },
+    async remove(name, title) {
+      if (pending[name] !== undefined) {
+        return;
+      }
+      put(name, { kind: "remove" });
+      try {
+        // A refusal is shown as S-20.6 says, with S-19.24's message.
+        const answer = await deps.send("POST", "/admin/library/remove", body(name));
+        const freed = readFreed(deps.report(answer));
+        if (answer !== undefined && answer.status >= 200 && answer.status < 300 && freed !== undefined) {
+          deps.notify("success", removedText(title, freed));
+        }
       } finally {
         await refresh();
         put(name, undefined);

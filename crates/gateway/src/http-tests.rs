@@ -119,6 +119,16 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
+        (
+            "POST",
+            "/admin/library/remove",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "POST",
+            "/admin/library/remove-preview",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/load-model", Access::KeyOrCookie),
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),
