@@ -109,3 +109,191 @@ order.
   has not been read.
 - **Status:** browser tests still off; `web/CHROME-ALARM.txt` stays until
   the owner says otherwise. Waiting for the owner.
+
+### What Chromium's source says (read 2026-11-19, night)
+
+Read from Chromium's public source only (the owner's permission, for this
+problem only); Chrome was not started and nothing on the laptop changed.
+
+**In plain language:**
+
+- **Our far-future time was accepted, as far as the source shows.** Chrome
+  157 and 158 skip the empty-password sign-in whenever the kept time is
+  above zero and not earlier than the password's last change. The largest
+  64-bit number passes that test, so by the source the 6:36 PM start did
+  *not* try to sign in.
+- **The alarm went off for the wrong reason.** Every time Chrome runs this
+  check it writes the kept time again (the password's last change plus one
+  second), *whether or not* it tried to sign in. So a changed
+  `os_password_last_changed` does not show a sign-in attempt, and the
+  sentence above ("Chrome writes that only after checking the password
+  again") is wrong. Only Windows' security log can say for certain: the
+  owner can look for a failed sign-in (4625) from chrome.exe at about
+  6:36:14 to 6:36:20 PM. If there is none, the source and the laptop agree.
+- **What does tell:** `os_password_blank`. When Chrome skips the sign-in it
+  keeps our "not blank" answer; it stays `false` either way on this
+  account, so it cannot prove anything either.
+- **Nothing found that switches the check off.** No command-line switch,
+  feature switch, profile setting or headless mode stops it in 157 or 158.
+  Being joined to a work domain stops it, and so may a Windows policy, but
+  those change Windows and are not usable.
+- **What starts the check at start-up was not found.** In the source it is
+  reached only through Chrome's "verify it's you" helper (used by payment
+  card, Autofill AI and password settings features). None of them obviously
+  runs on our page, but Chrome did run the check within six seconds, so
+  some path was missed.
+- **Recommendation:** keep the far-future time (it already satisfies the
+  rule; no need to ask Windows anything). Change the alarm so it no longer
+  treats the rewritten time as a sign-in, and prove the fix with the
+  security log rather than with the profile. Before any more runs, the
+  owner checks the log for 6:36 PM. Confidence: high on the rule (read
+  line by line in both versions); medium that 6:36 PM made no failed
+  sign-in (the log will settle it); low on what triggers the check.
+
+**Technical details** (tags `157.0.8103.79` and `158.0.8127.36` on
+chromium.googlesource.com; line numbers are the same in both unless said):
+
+- `chrome/browser/password_manager/password_manager_util_win.cc` (file is
+  identical in both tags):
+  - Lines 195-217 `GetPasswordLastChanged`: `NetUserGetInfo(nullptr,
+    username, 1, ...)`, `age = user_info->usri1_password_age` (seconds,
+    whole), then `base::Time::Now() - base::Seconds(age)` and
+    `changed.ToInternalValue()`: microseconds since 1601-01-01 UTC (not
+    seconds since 1970, despite the comment in the prefs header). If
+    `NetUserGetInfo` fails it returns -1 and the check assumes "not blank"
+    with no sign-in (lines 234-238).
+  - Lines 240-245, the skip rule:
+    `if (prefs->pref_last_changed > 0 && last_changed <= prefs->pref_last_changed) need_recheck = false;`
+  - Lines 247-270: only when `need_recheck`, `LogonUser(name, L".", L"",
+    LOGON32_LOGON_INTERACTIVE, ...)`; blank if it succeeds or fails with
+    `ERROR_ACCOUNT_RESTRICTION`.
+  - Lines 272-279: *always* `last_changed += kMicrosecondsPerSecond` and
+    stores it, and lines 283-289 `CheckBlankPassword` always calls
+    `prefs.Write(local_state)`. So the rewrite happens on both paths.
+  - Lines 293-301 `DeviceAuthenticationPresent`: skips everything if
+    `base::win::IsEnrolledToDomain()`.
+  - Callers: `AuthenticateUser` (line 321, before the Windows password
+    prompt) and `CanAuthenticateWithScreenLock` (lines 380-389).
+- Reading the kept value: `components/prefs/pref_service.cc` 426-435
+  `GetInt64` uses `base::ValueToInt64`, which (`base/json/values_util.cc`
+  30-39) parses a JSON *string* with `StringToInt64`; our
+  `"9223372036854775807"` parses exactly. The pref is registered as
+  `RegisterInt64Pref(prefs::kOsPasswordLastChanged, 0)`
+  (`components/password_manager/core/browser/password_manager.cc` 660-661),
+  whose default is also a string, so our value is not discarded for its
+  type. A JSON number instead of a string would be read as missing (0) and
+  force the sign-in.
+- Check of the kept value: 13439613127365810 microseconds after 1601 is
+  2026-11-20 01:52:07.365810 UTC = 5:52:07 PM Pacific, i.e. the password
+  change (about 5:52:06) plus one second.
+- Path to the check: `chrome/browser/device_reauth/win/authenticator_win.cc`
+  (`AuthenticatorWin::CanAuthenticateWithScreenLock`, line 396 in 157, 386
+  in 158) is the only caller of `CanAuthenticateWithScreenLock`. It is
+  reached from `DeviceAuthenticatorWin::CanAuthenticateWithBiometricOrScreenLock`
+  (`device_authenticator_win.cc` 55-58 in 157) and
+  `DeviceAuthAvailabilityCheckerWin::CanAuthenticateWithBiometricOrScreenLock`
+  (`device_auth_availability_checker_win.cc` 58-62 in 158), both of which
+  first return true without the check if the `Local State` boolean
+  `password_manager.is_biometric_avaliable` (Chromium's spelling,
+  `password_manager_pref_names.h` 148-149) is true. That boolean is set
+  in the background from Windows Hello availability
+  (`CacheIfBiometricsAvailable`, which asks `UserConsentVerifier` and does
+  not sign in), so pre-writing it is not reliable. Callers of
+  `CanAuthenticateWithBiometricOrScreenLock` on Windows in 157 (searched
+  by name): `mandatory_reauth_manager.cc` 173 and 317 (payment cards),
+  `autofill_ai_access_manager.cc` 107, `autofill_private_api.cc` 1386,
+  1681, 1730 (settings pages), `internals_ui_handler.cc` 414
+  (chrome://autofill-internals). None found that runs at every start.
+  158 adds, behind feature `kDeviceReauthRefactor`, a start-up task 30
+  seconds after launch (`chrome_browser_main_win.cc` 886-895), but it only
+  checks Windows Hello, not the password.
+- `LogonUser` appears in the browser only in
+  `password_manager_util_win.cc` (code search of current Chromium); the
+  `LsaLogonUser` in the same file runs only after the user types into the
+  Windows password prompt.
+- Not confirmed (guesses): which code path called the check during the
+  6:36 PM run; whether `NetUserGetInfo` level 1 on the local computer
+  writes anything to the security log (it presents no password, so it
+  should not cause a 4625, but Windows' own code cannot be read). Neither
+  matters for the recommendation, which needs no query to Windows.
+
+### The harness after the review (2026-11-19, night)
+
+Changed without starting Chrome; the browser tests are still switched off.
+
+- **One Chrome per run.** Global setup prepares one profile; every test
+  shares the one Chrome started on it. The run stops at the first failed
+  test, and a second Chrome start in the same run is refused.
+- **An honest alarm.** This account cannot read Windows' Security log
+  without an administrator (checked read-only: "Access is denied"), so the
+  harness cannot see a failed sign-in. After Chrome closes, it trips the
+  alarm (`web/CHROME-ALARM.txt`) on any doubt: Chrome cut off before
+  closing cleanly, `Local State` missing or unreadable, or an answer other
+  than ours or what Chrome writes when it skips the sign-in. A run that is
+  cut off leaves `web/CHROME-RUN-UNCHECKED.txt`, which also stops the next
+  run. Since Chrome writes its own answer back whenever it checks, a
+  Chrome that started and closed but left our prepared answer untouched
+  also trips the alarm (it was probably killed before saving), as does a
+  close that takes more than 20 seconds. A quiet alarm does not prove
+  there was no failed sign-in; only the owner's look at the Security log
+  does.
+- **The switch:** the tests switch on only with `node test.ts
+  --owner-approved`, for that one run, inside Playwright's own process; a
+  switch left in a window's environment does not count. Even then, UI
+  mode, debug, headed and `PWDEBUG` are refused, since they can open
+  Playwright's own browser or inspector outside the guard.
+- **Fixed tests:** the Chrome-start test now expects "HeadlessChrome"; the
+  test that could show an alarm as a pass (`test.fail`) now checks the
+  guard directly; the registry test runs under Node's own test runner; and
+  `cargo xtask web-check` now fails any browser test file that skips the
+  guarded fixtures, uses `test.fail`, or is a test file no runner runs;
+  any file but the fixtures that names a way to start or drive a browser
+  (`browser`, `playwright`, `chromium`, `launch`, `connectOverCDP`…),
+  overrides the fixtures (`.extend`, `.use`) or calls `.pause`; a test
+  file importing anything outside `web/tests` and `web/src` (other than
+  `node:` modules and Playwright's types); the page or its scripts
+  importing Playwright; and a Node test that reaches the fixtures through
+  another file.
+
+### The safest next trial (proposed for the morning)
+
+Each step needs the one before it to be clean. **Stop** (no more runs,
+keep every file, tell the conductor) if any step shows a failed sign-in
+(4625) or lockout (4740) from chrome.exe, if `web\CHROME-ALARM.txt` or
+`web\CHROME-RUN-UNCHECKED.txt` appears, or if the run says "ALARM" or
+does not pass.
+
+1. **Check last night's run in the Security log** (needs your
+   administrator password).
+   - Press Windows key + R, type `eventvwr.msc`, press Enter.
+   - On the left: Windows Logs > Security.
+   - On the right: "Filter Current Log…". In the box that says
+     "<All Event IDs>" type `4625,4740` and press OK.
+   - Look for entries on 2026-11-19 between 6:35 and 6:40 PM (Chrome
+     ran at about 6:36:14 to 6:36:20 PM; the wider window allows for
+     clock differences).
+   - None: the source reading and the laptop agree; go on. Any one: stop.
+2. **Only with your go: run ONE browser test.**
+   - The tests refuse to start while `web\CHROME-ALARM.txt` exists. Keep
+     it as a record by renaming it: open PowerShell in
+     `C:\Users\cleanroom\Documents\gateway-v2\web` and run
+     `Rename-Item CHROME-ALARM.txt CHROME-ALARM-2026-11-19.txt`
+   - Note the time on the clock, then run this one line. The words
+     `--owner-approved` switch the tests on for this one run only, inside
+     the program it starts; nothing stays switched on in your window, even
+     if you stop it with Ctrl+C:
+
+     ```powershell
+     node test.ts --owner-approved --grep harness_starts_chrome_and_a_gateway_in_a_temporary_home
+     ```
+
+   - Close the PowerShell window afterwards anyway.
+
+   - It first builds the Gateway (a few minutes), then starts Chrome
+     once. A good result says "1 passed", and afterwards neither
+     `CHROME-ALARM.txt` nor `CHROME-RUN-UNCHECKED.txt` is in `web`.
+3. **Check the Security log again** as in step 1, for the time from when
+   you pressed Enter to when the run ended. None: go on. Any: stop.
+4. **Only then a full run:** the same line without
+   `--grep harness_starts_chrome_and_a_gateway_in_a_temporary_home`,
+   then the log check once more for that run's time.

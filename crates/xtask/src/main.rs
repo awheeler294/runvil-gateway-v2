@@ -22,6 +22,7 @@ mod ts;
 mod web;
 mod web_dist;
 mod web_licenses;
+mod web_specs;
 mod workspace;
 
 use std::path::{Path, PathBuf};

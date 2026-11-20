@@ -8,6 +8,7 @@
 //! - `registerScreen(…)` is called only in `src/screens/<name>/register.ts`
 //!   and `registerPart(…)` only in `src/parts/<name>/register.ts`; each
 //!   screen's `hash` is a plain string, and no two screens share one.
+//! - Every test is guarded and run ([`crate::web_specs`]).
 //! - The libraries ([`crate::web_licenses`]).
 //! - `dist/` is what the build makes from the sources ([`crate::web_dist`]).
 
@@ -111,7 +112,7 @@ pub(crate) fn short_files(root: &Path, files: &[TsFile]) -> Vec<String> {
 }
 
 /// `path` with `.` and `..` worked out, without touching the disk.
-fn normalized(path: &Path) -> PathBuf {
+pub(crate) fn normalized(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {
@@ -245,6 +246,18 @@ pub(crate) fn static_checks(root: &Path) -> Vec<(&'static str, Vec<String>)> {
         (
             "screens and parts sign up in their own register.ts, with unique hashes",
             registrations(root, &web, &files),
+        ),
+        (
+            "every browser test goes through the guarded fixtures",
+            crate::web_specs::guarded_specs(root, &web, &files),
+        ),
+        (
+            "every test file is one a runner runs",
+            crate::web_specs::test_files_run(root, &web).unwrap_or_else(|problem| vec![problem]),
+        ),
+        (
+            "the runners cover every test file",
+            crate::web_specs::runners(root),
         ),
         (
             "every web library has an allowed license and an exact version",

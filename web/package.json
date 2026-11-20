@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "build": "node build.ts",
     "test": "node test.ts",
-    "test:profile": "node --test tests/harness/chrome-profile.test.ts"
+    "test:unit": "node --test \"tests/**/*.test.ts\""
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

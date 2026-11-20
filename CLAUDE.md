@@ -9,6 +9,13 @@ developer: report briefly and in plain language. The current plan is
   design gist (https://gist.github.com/cprevatte/f57166942926204739650e1d0d6c20c8),
   and public github.com/cppalliance repos whose names start with "runvil",
   except runvil-design and runvil-gateway.
+- Chromium's public source code (the owner's OK, 2026-11-19), only to
+  solve the Chrome blank-password check in KNOWN-PROBLEMS.md.
+- In the public repo github.com/cppalliance/tools-public, folder
+  exhibits/what-to-steal, only these three reports (the owner's OK,
+  2026-11-19): the UI-stack report, the single-crate SPA servers report and
+  the server-delivered UI report. Not the outside projects they mention;
+  never copy Workshop's code from them.
 - Start fresh: do not read or use the existing Gateway
   (cppalliance/runvil-gateway): not its code, layout, settings files or
   conventions. Design everything new. To learn how Workshop connects, use

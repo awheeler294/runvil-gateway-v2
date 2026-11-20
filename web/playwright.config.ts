@@ -6,36 +6,45 @@
 
 import { defineConfig } from "@playwright/test";
 
+import { checkSwitch } from "./tests/harness/switch.ts";
+
 // Switched OFF by the owner's order of 2026-11-19 (KNOWN-PROBLEMS.md): each
 // start of Chrome with a fresh profile made a failed Windows sign-in and
 // locked the account. This stops every way of running the browser tests
 // (`npm test`, `node test.ts`, `npx playwright test`) before Chrome starts,
-// unless RGW_BROWSER_TESTS is "owner-approved": set it only for a run the
-// owner has approved, that one run. Only the owner turns them back on.
-if (process.env["RGW_BROWSER_TESTS"] !== "owner-approved") {
-  throw new Error(
-    "The browser tests are switched off: starting Chrome locked the Windows account (KNOWN-PROBLEMS.md, 2026-11-19). Only the owner turns them back on.",
-  );
-}
+// unless RGW_BROWSER_TESTS is "owner-approved", meant to be set only by
+// `node test.ts --owner-approved`, in Playwright's own process, for
+// that one run (tests/harness/switch.ts). Only the owner turns them on.
+// Even then UI mode, debug, headed and PWDEBUG are refused: they can open
+// Playwright's own browser or inspector outside the guarded fixtures.
+checkSwitch(process.argv, process.env);
 
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
   globalSetup: "./tests/harness/global-setup.ts",
+  // Judges the run's one Chrome profile after Chrome closed; on any doubt it
+  // writes web/CHROME-ALARM.txt (tests/harness/chrome-profile.ts).
+  globalTeardown: "./tests/harness/global-teardown.ts",
   // One test at a time: each starts its own Gateway, and the laptop also
   // runs the Rust suites (CLAUDE.md, "Working routine").
   workers: 1,
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,
+  // ONE Chrome per run: after a failed test Playwright would start a new
+  // worker, and with it a second Chrome, so the run stops at the first
+  // failure (and the fixtures refuse a second start anyway).
+  maxFailures: 1,
   timeout: 90_000,
   reporter: "list",
   outputDir: "test-results",
   preserveOutput: "never",
-  // Chrome itself is started by the `context` fixture (tests/harness/
-  // fixtures.ts), headless, from the installed Google Chrome, with service
-  // workers blocked, on a profile prepared so it never signs in to Windows
-  // (tests/harness/chrome-profile.ts). Playwright's own `browser` is refused.
+  // Chrome itself is started once per run by the `chrome` fixture (tests/
+  // harness/fixtures.ts), headless, from the installed Google Chrome, with
+  // service workers blocked, on the run's one profile, prepared so it should
+  // never sign in to Windows (tests/harness/chrome-profile.ts); every test
+  // shares it. Playwright's own `browser` is refused.
   use: {
     browserName: "chromium",
     trace: "off",

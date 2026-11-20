@@ -3,7 +3,9 @@
 // that runs in both modes gets a `Root` to find the page's elements in, and
 // the page's own frame to read its address from.
 
-import { type Frame, type FrameLocator, type Page, expect } from "@playwright/test";
+import type { Frame, FrameLocator, Page } from "@playwright/test";
+
+import { expect } from "./fixtures.ts";
 
 import type { TestGateway } from "./gateway.ts";
 import type { StandIn } from "./standin.ts";

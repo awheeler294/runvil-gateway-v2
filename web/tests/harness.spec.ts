@@ -1,8 +1,11 @@
-// The browser-test harness's own checks (milestone 4.2): Chrome starts
-// through Playwright, a Gateway starts in a temporary home and answers, the
-// stand-in Workshop speaks the bridge, the network guard catches other
-// hosts, and everything is cleaned up (the fixtures check the folder is
-// gone). The page itself is served from milestone 4.3.
+// The browser-test harness's own checks (milestone 4.2): the run's one
+// Chrome starts through Playwright on the prepared profile, a Gateway
+// starts in a temporary home and answers, the stand-in Workshop speaks the
+// bridge, the network guard catches other hosts, and everything is cleaned
+// up (the fixtures check the folder is gone). Whether Chrome kept its
+// answer is judged once, after it closes, by global teardown
+// (chrome-profile.ts); nothing a test reads while Chrome runs can show it.
+// The page itself is served from milestone 4.3.
 
 import { spawn } from "node:child_process";
 import { existsSync, realpathSync, rmSync } from "node:fs";
@@ -11,12 +14,14 @@ import { basename, dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { checkProfile } from "./harness/chrome-profile.ts";
+import type { Page } from "@playwright/test";
+
+import { HEADLESS_CHROME, foreignProblem } from "./harness/checks.ts";
 import { expect, test } from "./harness/fixtures.ts";
 
 /** Posts `message` to the page's own window and waits for a reply of `type`. */
 async function bridgeCall(
-  page: import("@playwright/test").Page,
+  page: Page,
   message: Record<string, unknown>,
   type: string,
 ): Promise<Record<string, unknown>> {
@@ -38,10 +43,9 @@ async function bridgeCall(
 }
 
 test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ chromeProfile, page, gateway }) => {
-  expect(await page.evaluate(() => navigator.userAgent)).toMatch(/ Chrome\/\d+\./);
+  expect(await page.evaluate(() => navigator.userAgent)).toMatch(HEADLESS_CHROME);
   const profile = relative(realpathSync.native(tmpdir()), realpathSync.native(chromeProfile));
   expect(profile.startsWith("..") || profile === "", `${chromeProfile} is in the temporary folder`).toBe(false);
-  expect(checkProfile(chromeProfile), "Chrome kept the prepared answer while running").toBeUndefined();
   const inside = relative(realpathSync.native(tmpdir()), realpathSync.native(gateway.root));
   expect(inside.startsWith("..") || inside === "", `${gateway.root} is in the temporary folder`).toBe(false);
 
@@ -92,11 +96,17 @@ test("harness_blocks_and_reports_requests_to_other_hosts", async ({ page, gatewa
   network.foreign.length = 0;
 });
 
-test("harness_fails_a_test_whose_page_reaches_another_host", async ({ page, gateway }) => {
-  // Expected to fail: the network guard's check at the end of the test.
-  test.fail();
+test("harness_the_guards_end_check_fails_a_test_whose_page_reached_another_host", async ({ page, gateway, network }) => {
+  // The very check the network fixture makes at the end of every test
+  // (fixtures.ts), asked directly: an expected failure (test.fail) would
+  // pass whatever made the test fail, a Chrome alarm included.
   await page.goto(`${gateway.origin}/health`);
-  await page.evaluate((url) => fetch(url).then(() => "reached", () => "blocked"), "http://192.0.2.1/outside");
+  expect(foreignProblem(network.foreign), "nothing foreign yet").toBeUndefined();
+  const outside = "http://192.0.2.1/outside";
+  await page.evaluate((url) => fetch(url).then(() => "reached", () => "blocked"), outside);
+  expect(foreignProblem(network.foreign)).toBe(`requests to hosts other than the Gateway and the stand-in: ${outside}`);
+  // Cleared, so the guard's own check at the end of this test passes.
+  network.foreign.length = 0;
 });
 
 /** Whether the process `pid` is running. */

@@ -23,20 +23,34 @@ time, from the repository root:
 ```sh
 (cd web && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
 (cd web && npm run typecheck)
+(cd web && npm run test:unit)
 cargo xtask web-check
 ```
 
 **The browser tests (`npm test`) are switched off** (the owner's order,
 2026-11-19; KNOWN-PROBLEMS.md): starting Chrome with a fresh profile made
 failed Windows sign-ins and locked the account. `web/playwright.config.ts`
-refuses to run unless `RGW_BROWSER_TESTS=owner-approved` is set for one
-run the owner approved, and the pre-push hook skips them. Do not run them,
-or anything else that starts Chrome, until the owner says so. Each test's
-Chrome starts on a prepared profile (`web/tests/harness/chrome-profile.ts`,
-checked without Chrome by `npm run test:profile`, which the pre-push hook
-runs); if Chrome changes the prepared answer, `web/CHROME-ALARM.txt` is
-written and stops every later browser test. Never delete that file without
-the owner's OK.
+refuses to run unless the owner starts one run with
+`node test.ts --owner-approved` (the switch lives only in that run's own
+process; `web/tests/harness/switch.ts`), refuses UI mode, debug, headed
+and `PWDEBUG` even then, and the pre-push hook skips them. Do not run them,
+or anything else that starts Chrome, until the owner says so. A run
+starts Chrome once, on one profile prepared in global setup and shared by
+every test, and stops at the first failure
+(`web/tests/harness/chrome-profile.ts`, `fixtures.ts`). After Chrome
+closes, global teardown judges the profile; on any doubt (Chrome cut off,
+`Local State` missing or unreadable, an answer other than ours or what
+Chrome writes when it skips the check) it writes `web/CHROME-ALARM.txt`,
+which stops every later run. `web/CHROME-RUN-UNCHECKED.txt` is there while
+a run has not finished its checks, so a run cut off also stops the next.
+The profile cannot prove that Chrome made no failed sign-in; only the
+owner's look at Windows' Security log (Event 4625) can. Never delete either
+file without the owner's OK.
+
+- `npm run test:unit` runs the Node tests (`web/tests/**/*.test.ts`) with
+  Node's own test runner, without Chrome: the prepared profile and its
+  alarm, the harness's small checks and the page registries. The pre-push
+  hook runs it. A `.test.ts` file never imports the browser fixtures.
 
 - `npm ci` installs the exact versions in `web/package-lock.json`;
   `web/.npmrc` runs no install scripts and prefers npm's cache, so it works
@@ -52,10 +66,18 @@ the owner's OK.
   are called only in that folder's `register.ts`, and no two screens share
   a hash; every package in `package-lock.json` has an allowed license (the
   list in `deny.toml`) and comes from the npm registry, and `package.json`
-  pins exact versions; and a fresh build (`node build.ts`, into a temporary
-  folder) equals the committed `web/dist`. After changing the page, run
+  pins exact versions; only `web/tests/harness/fixtures.ts` uses
+  Playwright itself (other test files `import type` only), every
+  `*.spec.ts` takes `test` from those guarded fixtures and none uses
+  `test.fail`; no other file names a way to start or drive a browser,
+  overrides the fixtures (`.extend`, `.use`) or calls `.pause`; test files
+  import only `node:` modules, Playwright's types and files under
+  `web/tests` or `web/src`; no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts` or
+  `web/tests/**/*.test.ts` that a runner runs; and a fresh build
+  (`node build.ts`, into a temporary folder) equals the committed
+  `web/dist`. After changing the page, run
   `npm run build` in `web` and commit `web/dist`.
-- `npm test` runs the browser tests (`web/tests/*.spec.ts`) with Playwright
+- `npm test` runs the browser tests (`web/tests/**/*.spec.ts`) with Playwright
   in the installed Chrome. Each test starts the built Gateway through the
   conformance crate's `browser-gateway` program, in its own temporary
   folder with the test safeguard, and stops it and removes the folder
