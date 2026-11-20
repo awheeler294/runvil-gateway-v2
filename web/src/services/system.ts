@@ -103,3 +103,25 @@ export function memoryStore(system: Watchable<unknown>): Watchable<Memory> {
 
 /** The page's memory figures, from the answers the pills show. */
 export const memory: Watchable<Memory> = memoryStore(systemAnswers);
+
+/** The free space of `disk` (S-12.10: `free_gb`, in 10⁹ bytes), in bytes; `undefined` when left out. */
+export function readDiskFree(system: unknown): number | undefined {
+  const free = amount(field(field(system, "disk"), "free_gb"));
+  return free === undefined ? undefined : free * 1e9;
+}
+
+/** The free disk space of the `/admin/system` answers of `system`, for "No disk space" (S-20.16); a value left out keeps the last. */
+export function diskStore(system: Watchable<unknown>): Watchable<number | undefined> {
+  const made = makeStore<number | undefined>(undefined, () =>
+    system.watch((answer) => {
+      const free = answer === undefined ? undefined : readDiskFree(answer);
+      if (free !== undefined) {
+        made.set(free);
+      }
+    }),
+  );
+  return made.store;
+}
+
+/** The page's free disk space, from the answers the pills show (S-20.8). */
+export const diskFree: Watchable<number | undefined> = diskStore(systemAnswers);

@@ -40,6 +40,10 @@ export function draw(host: HTMLElement): Stop {
     filter: (filter) => local?.filter(filter),
     choose: (name) => local?.choose(name),
   });
+  // "＋ Add a model" opens Discover (S-20.7; the owner's answer to question 4).
+  const add = element("a", "rv-local-add", "＋ Add a model");
+  add.href = "#/discover";
+  controls.append(add);
   const showDetails = drawDetails(details, (does) => local?.press(does));
   local = openLocal(
     {

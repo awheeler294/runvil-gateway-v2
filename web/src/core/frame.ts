@@ -29,8 +29,8 @@ export interface Frame extends Outlet {
   slot(slot: Slot): HTMLElement;
 }
 
-/** The title bar: icon, product name, screen name, then its parts. */
-function titleBar(screenName: HTMLElement, right: HTMLElement): HTMLElement {
+/** The title bar: icon, product name, "← Back" and the screen name, then its parts. */
+function titleBar(back: HTMLElement, screenName: HTMLElement, right: HTMLElement): HTMLElement {
   const bar = element("header", "rv-titlebar");
   const mark = element("img", "rv-mark");
   mark.src = "icons/runvil-icon.png";
@@ -39,7 +39,7 @@ function titleBar(screenName: HTMLElement, right: HTMLElement): HTMLElement {
   mark.width = 32;
   mark.height = 32;
   const section = element("div", "rv-section");
-  section.append(screenName);
+  section.append(back, screenName);
   bar.append(mark, element("span", "rv-product", PRODUCT), section, right);
   return bar;
 }
@@ -88,6 +88,8 @@ function mountParts(slot: Slot, host: HTMLElement, context: Context): void {
 /** Builds the frame into `root` for `context`. */
 export function buildFrame(root: HTMLElement, context: Context): Frame {
   const screenName = element("h1", "rv-screen-name");
+  const back = element("a", "rv-back", "← Back");
+  back.hidden = true;
   const slots: Record<Slot, HTMLElement> = {
     "titlebar.right": element("div", "rv-slot rv-titlebar-right"),
     "screen.top": element("div", "rv-slot rv-screen-top"),
@@ -99,7 +101,7 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
   const body = element("div", "rv-body");
   body.append(nav, content);
   const frame = element("div", "rv-frame");
-  frame.append(titleBar(screenName, slots["titlebar.right"]), body);
+  frame.append(titleBar(back, screenName, slots["titlebar.right"]), body);
   root.replaceChildren(frame);
   for (const slot of Object.keys(slots) as Slot[]) {
     mountParts(slot, slots[slot], context);
@@ -109,8 +111,11 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
     slot: (slot) => slots[slot],
     shown(screen) {
       screenName.textContent = screen?.title ?? "";
+      back.hidden = screen?.back === undefined;
+      back.href = screen?.back ?? "";
+      const lit = screen?.menu === undefined ? screen?.back : screen.hash;
       for (const [hash, entry] of entries) {
-        const active = screen?.hash === hash;
+        const active = lit === hash;
         entry.classList.toggle("rv-active", active);
         if (active) {
           entry.setAttribute("aria-current", "page");

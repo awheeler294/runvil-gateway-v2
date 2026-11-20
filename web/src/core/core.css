@@ -79,8 +79,31 @@ body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* "← Back" on a screen opened from another (S-20.7), as the design has it. */
+.rv-back {
+  pointer-events: auto;
+  color: var(--dim);
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 8px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+
+.rv-back:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.rv-back[hidden] {
+  display: none;
 }
 
 .rv-screen-name {

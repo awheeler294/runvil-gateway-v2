@@ -1,0 +1,64 @@
+/* The downloads bar in the title bar, as the owner's design draws it. */
+
+.rv-dl-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+
+.rv-dl-bar[hidden] {
+  display: none;
+}
+
+.rv-dl-spin {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  animation: rv-dl-spin 0.7s linear infinite;
+}
+
+@keyframes rv-dl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rv-dl-name {
+  font-size: 11.5px;
+  color: var(--dim);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-dl-track {
+  width: 70px;
+  height: 4px;
+  appearance: none;
+  border: none;
+  border-radius: 3px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.rv-dl-track::-webkit-progress-bar {
+  background: var(--line-soft);
+}
+
+.rv-dl-track::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.rv-dl-pct {
+  min-width: 30px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--accent);
+}

@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Memory, fitFor, memoryStore, merged, readMemory } from "./system.ts";
+import { type Memory, diskStore, fitFor, memoryStore, merged, readDiskFree, readMemory } from "./system.ts";
 
 const GB = 1e9;
 
@@ -108,4 +108,28 @@ test("s20_8_s20_10_the_memory_comes_from_the_pills_system_answers_with_no_timer_
   ], "a value an answer leaves out keeps the last one");
   stop();
   assert.equal(watchers.size, 0, "its watch stops with the last watcher");
+});
+
+test("s20_16_the_free_disk_space_is_read_from_the_same_answers", () => {
+  assert.equal(readDiskFree({ disk: { free_gb: 230.5 } }), 230.5e9);
+  for (const bad of [undefined, null, {}, { disk: null }, { disk: { free_gb: -1 } }, { disk: { free_gb: "9" } }]) {
+    assert.equal(readDiskFree(bad), undefined, JSON.stringify(bad));
+  }
+  let watcher: ((now: unknown) => void) | undefined;
+  const store = diskStore({
+    now: () => undefined,
+    watch(next) {
+      watcher = next;
+      return () => {
+        watcher = undefined;
+      };
+    },
+  });
+  const heard: (number | undefined)[] = [];
+  const stop = store.watch((now) => heard.push(now));
+  watcher?.({ disk: { free_gb: 2 } });
+  watcher?.({ disk: null });
+  assert.deepEqual(heard, [undefined, 2e9], "a value an answer leaves out keeps the last one");
+  stop();
+  assert.equal(watcher, undefined, "its watch stops with the last watcher");
 });

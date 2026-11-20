@@ -34,7 +34,11 @@ export function start(): void {
     setWaiting(WAITING);
   } else {
     const panel = new Bridge(how.bridge, (route) => router?.show(route));
-    connect("panel", (method, path, body) => panel.call(method, path, body));
+    connect(
+      "panel",
+      (method, path, body) => panel.call(method, path, body),
+      (action) => panel.action(action),
+    );
     // Workshop's answers arrive as later events, once the router exists.
     panel.start();
   }

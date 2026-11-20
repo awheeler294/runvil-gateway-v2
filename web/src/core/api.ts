@@ -7,8 +7,8 @@ import type { Answer } from "./bridge.ts";
 import { notify, setAlert, setUnreachable } from "./notices.ts";
 import type { Mode } from "./registry.ts";
 
-/** How a call is made. */
-type Transport = (method: string, path: string, body: string | null) => Promise<Answer>;
+/** How a call is made; `signal` may stop it (a browser's request is cancelled). */
+type Transport = (method: string, path: string, body: string | null, signal?: AbortSignal) => Promise<Answer>;
 
 /** Whether the page may call: `live`, or never (`inert`, `signed-out`). */
 type State = "live" | "inert" | "signed-out";
@@ -27,6 +27,7 @@ export const THIS_COMPUTER_ONLY = "The Settings page works only on the computer 
 let state: State = "inert";
 let mode: Mode = "browser";
 let transport: Transport = () => Promise.resolve({ status: 0, body: "", contentType: null });
+let announcer: (action: string) => void = () => undefined;
 
 /** How long a `GET`'s answer is shared with identical ones. */
 const SHARED_MS = 1_000;
@@ -35,8 +36,11 @@ const SHARED_MS = 1_000;
 const asked = new Map<string, { at: number; answer: Promise<unknown> }>();
 
 /** A call from a browser: the page's own address, with its cookie. */
-async function fetched(method: string, path: string, body: string | null): Promise<Answer> {
+async function fetched(method: string, path: string, body: string | null, signal?: AbortSignal): Promise<Answer> {
   const init: RequestInit = { method, credentials: "same-origin", cache: "no-store" };
+  if (signal !== undefined) {
+    init.signal = signal;
+  }
   if (body !== null) {
     init.body = body;
     init.headers = { "content-type": "application/json" };
@@ -58,11 +62,22 @@ export function unreadable(status: number): string {
   return `The Gateway sent an answer this page can't read (${status}).`;
 }
 
-/** Makes calls in `opened` mode: through `bridge` in Workshop's panel. */
-export function connect(opened: Mode, bridge?: Transport): void {
+/**
+ * Makes calls in `opened` mode: through `bridge` in Workshop's panel, where
+ * `tell` posts the actions of S-20.4 to Workshop.
+ */
+export function connect(opened: Mode, bridge?: Transport, tell?: (action: string) => void): void {
   mode = opened;
   transport = bridge ?? fetched;
+  announcer = tell ?? (() => undefined);
   state = "live";
+}
+
+/** Tells Workshop's panel `action` (S-20.4: `download-started`, …); nothing in a browser. */
+export function announce(action: string): void {
+  if (state === "live" && mode === "panel") {
+    announcer(action);
+  }
 }
 
 /** Whether calls may be made now. */
@@ -77,7 +92,7 @@ function isJson(contentType: string | null): boolean {
 }
 
 /** `text` as JSON, or `undefined`. */
-function parsed(text: string): unknown {
+export function parsed(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -86,7 +101,7 @@ function parsed(text: string): unknown {
 }
 
 /** The error envelope's message (C-11.1), if `value` is one. */
-function envelopeMessage(value: unknown): string | undefined {
+export function envelopeMessage(value: unknown): string | undefined {
   if (value === null || typeof value !== "object") {
     return undefined;
   }
@@ -137,17 +152,21 @@ export async function call(method: string, path: string, body: string | null = n
 /**
  * Sends `method path` (always under `/admin/`) and gives the answer as it
  * came, showing nothing: for a caller that decides whether to [`report`]
- * it. `undefined` when the page may not call; such a call is not sent.
+ * it. `undefined` when the page may not call, or `signal` stopped the call
+ * (in a browser the request is cancelled; through Workshop, which has no
+ * way to cancel, its answer is dropped); such a call is never shown.
  */
-export async function send(method: string, path: string, body: string | null): Promise<Answer | undefined> {
+export async function send(method: string, path: string, body: string | null, signal?: AbortSignal): Promise<Answer | undefined> {
   if (!path.startsWith("/admin/")) {
     throw new Error(`the page calls only /admin/ routes, not ${path}`);
   }
-  if (state !== "live") {
+  // Asked afresh each time: the signal may stop the call while it runs.
+  const usable = (): boolean => state === "live" && signal?.aborted !== true;
+  if (!usable()) {
     return undefined;
   }
-  const answer = await transport(method, path, body);
-  return state === "live" ? answer : undefined;
+  const answer = await transport(method, path, body, signal);
+  return usable() ? answer : undefined;
 }
 
 /** Reads `answer` as S-20.6 says (notices, banner, S-20.3); its JSON, or `undefined`. */

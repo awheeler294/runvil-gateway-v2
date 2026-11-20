@@ -25,9 +25,10 @@ interface Calls {
 
 /**
  * Answers the page's `/admin/system` calls (direct, or through the
- * stand-in). The Local screen's list (`/admin/library`, S-20.9) is answered
- * with an empty list, or finds no Gateway while the last planned answer
- * found none, so a Gateway that is down is down for every call.
+ * stand-in). The Local screen's list (`/admin/library`, S-20.9) and, in a
+ * browser, the downloads bar's list (`/admin/downloads`, S-20.8) are
+ * answered empty, or find no Gateway while the last planned answer found
+ * none, so a Gateway that is down is down for every call.
  */
 async function calls(page: Page): Promise<Calls> {
   const planned: Planned[] = [];
@@ -50,13 +51,18 @@ async function calls(page: Page): Promise<Calls> {
       await route.fulfill({ status: next.status, contentType: next.contentType ?? "application/json", body: next.body });
     }
   });
-  await page.route("**/admin/library", async (route: Route) => {
-    if (down) {
-      await route.abort("connectionrefused");
-    } else {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ models: [] }) });
-    }
-  });
+  for (const [path, empty] of [
+    ["**/admin/library", { models: [] }],
+    ["**/admin/downloads", { downloads: [] }],
+  ] as const) {
+    await page.route(path, async (route: Route) => {
+      if (down) {
+        await route.abort("connectionrefused");
+      } else {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(empty) });
+      }
+    });
+  }
   return {
     plan: (...answers) => planned.push(...answers),
     count: () => count,

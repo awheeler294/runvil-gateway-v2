@@ -10,7 +10,7 @@ mod tests {
     use std::fs;
 
     use gateway_conformance::discovery::{Discovery, discovery_path, start_live};
-    use gateway_conformance::http::{RawResponse, exchange, request};
+    use gateway_conformance::http::{PAGE_FILE_LIMIT, RawResponse, exchange, request_within};
     use gateway_conformance::{GatewayCommand, RunningGateway, TestHome};
     use serde_json::json;
 
@@ -28,7 +28,9 @@ mod tests {
     }
 
     fn get(found: &Discovery, path: &str, headers: &[&str]) -> RawResponse {
-        request(found.port, "GET", path, headers).unwrap()
+        // The page's files are read as a browser or Workshop's panel reads
+        // them, without Workshop's discovery limit (C-2.2).
+        request_within(found.port, "GET", path, headers, PAGE_FILE_LIMIT).unwrap()
     }
 
     /// Every `src` and `href` value in `html`.

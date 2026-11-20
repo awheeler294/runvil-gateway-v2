@@ -34,6 +34,11 @@ export interface Screen {
   readonly menu?: MenuEntry;
   /** The modes it shows in. */
   readonly modes: readonly Mode[];
+  /**
+   * The address "← Back" in the title bar returns to (S-20.7), for a screen
+   * opened from another; while it shows, that screen's rail entry is lit.
+   */
+  readonly back?: string;
   /** Draws it into `host`; may return what to do when it is left. */
   render(host: HTMLElement, context: Context): (() => void) | void;
 }

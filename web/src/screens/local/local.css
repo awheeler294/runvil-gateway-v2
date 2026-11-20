@@ -2,7 +2,27 @@
    and the details, as the owner's design has them. */
 
 .rv-local-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 16px 20px 12px;
+}
+
+/* "＋ Add a model", as the design draws it. */
+.rv-local-add {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--accent);
+  background: rgba(255, 138, 30, 0.1);
+  border: 1px solid var(--accent-dim);
+  border-radius: 20px;
+  padding: 7px 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rv-local-add:hover {
+  background: rgba(255, 138, 30, 0.18);
 }
 
 .rv-local-split {

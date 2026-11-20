@@ -13,6 +13,9 @@ use crate::HarnessError;
 pub const HEAD_LIMIT: usize = 16 * 1024;
 /// The largest response body Workshop reads (C-2.2).
 pub const BODY_LIMIT: usize = 64 * 1024;
+/// The largest page file the tests read ([`request_within`]): Workshop's
+/// panel and browsers read the page's files (C-8.1) without C-2.2's limit.
+pub const PAGE_FILE_LIMIT: usize = 4 * 1024 * 1024;
 
 /// How long a read or write may take before the test fails.
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -126,6 +129,15 @@ impl RawConnection {
     /// When the connection ends early, or the response breaks C-2.2's
     /// framing rules.
     pub fn read_response(&mut self) -> Result<RawResponse, HarnessError> {
+        self.read_response_within(BODY_LIMIT)
+    }
+
+    /// [`Self::read_response`] with a body of at most `limit` bytes.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read_response`].
+    pub fn read_response_within(&mut self, limit: usize) -> Result<RawResponse, HarnessError> {
         let mut response = self.read_head()?;
         if response.header("transfer-encoding").is_some() {
             return Err(protocol("the response uses Transfer-Encoding"));
@@ -134,8 +146,11 @@ impl RawConnection {
             .header("content-length")
             .and_then(|value| value.parse().ok())
             .ok_or_else(|| protocol(&format!("no Content-Length in {:?}", response.headers)))?;
-        if length > BODY_LIMIT {
-            return Err(protocol("the response body is over 64 KiB"));
+        if length > limit {
+            return Err(protocol(&format!(
+                "the response body is over {} KiB",
+                limit / 1024
+            )));
         }
         response.body = self.take(length)?;
         Ok(response)
@@ -284,6 +299,22 @@ pub fn request(
     path: &str,
     headers: &[&str],
 ) -> Result<RawResponse, HarnessError> {
+    request_within(port, method, path, headers, BODY_LIMIT)
+}
+
+/// [`request`] reading a body of at most `limit` bytes, for the page's
+/// files ([`PAGE_FILE_LIMIT`]).
+///
+/// # Errors
+///
+/// As [`request`].
+pub fn request_within(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[&str],
+    limit: usize,
+) -> Result<RawResponse, HarnessError> {
     let mut connection = RawConnection::open(port)?;
     let mut text =
         format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
@@ -293,7 +324,7 @@ pub fn request(
     }
     text.push_str("\r\n");
     connection.send(&text)?;
-    connection.read_response()
+    connection.read_response_within(limit)
 }
 
 /// Sends one `HTTP/1.1` `POST` with `Connection: close`, `Host:

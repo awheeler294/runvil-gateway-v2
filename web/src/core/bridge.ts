@@ -46,6 +46,11 @@ export class Bridge {
     });
   }
 
+  /** Tells Workshop an action (`rv-action`, S-20.4); never answered. */
+  action(action: string): void {
+    this.post({ type: "rv-action", action });
+  }
+
   private post(message: Record<string, unknown>): void {
     window.parent.postMessage(message, this.origin);
   }

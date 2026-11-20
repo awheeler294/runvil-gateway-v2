@@ -356,3 +356,78 @@ start. Existing code is not moved. For the new work only:
 46. **A job whose thread panics** (only a bug could make it) ends
     `failed`, "the download stopped unexpectedly: <why>", and lets go of
     the files it was writing. *Undo:* none needed.
+
+## Discover (milestone 6.3)
+
+47. **No rail entry for Discover** (the spec over the brief's wording). S-20.7's
+    rail has no Discover entry: Discover is an "Add a model" screen opened by
+    "＋ Add a model" on Local, with "← Back" in the title bar (your answer to
+    question 4). So a screen may name the address "← Back" returns to
+    (`back` in the screen registry); while it shows, that screen's rail entry
+    (Local) is lit. The title bar names it "Add a model", as the design does.
+    *Undo:* give the screen a `menu` entry in `screens/discover/register.ts`.
+48. **Wordings the spec leaves open:** a finished download's green notice is
+    "Download finished: <source>"; a failed one's red notice is "Download
+    failed: <error>" (the source when there is no error); a cancel is
+    "Download cancelled" (S-20.18's words). Only jobs the page saw running,
+    or started itself, get a notice, so old finished jobs say nothing when
+    the page opens. The list's head says "1 result" for one. Percentages are
+    whole, rounded down (0 % while not known), in the version's row and the
+    title bar (the average of the running rows). "<n> parts" shows only for
+    two parts or more. Sizes in the table: MiB whole, GiB with one decimal.
+    Updated dates are `YYYY-MM-DD`, downloads in short form (1.2M), as the
+    design shows them. *Undo:* change the texts in `services/downloads.ts`
+    and `screens/discover/`.
+49. **Never on a guessed memory figure, with the spec's fallback (after
+    review).** "Recommended" follows S-20.17's order: the largest version
+    below the card's free memory, else the largest below its total; a figure
+    not known is passed over, so with the free memory unknown and the total
+    known it is the largest below the total; with neither (or no card) none.
+    Without the card's total memory "Fits my machine" hides nothing; without
+    the free disk space no version shows "No disk space". "Recommended" is
+    picked among all the repo's versions (a "Too large" one can never be
+    it). The fit filter's smallest version leaves out helper files as well
+    as projectors and calibration files (S-15.29: a helper is never a
+    model). *Undo:* none needed.
+50. **Small readings for the search:** an empty box sends no `q`; only
+    `https://` links are read as links (S-20.15 names those); while a search
+    runs the list shows only its head; a failed search's message (or S-20.6's
+    "can't read" text) replaces the results, and no answer or a 401 is shown
+    as S-20.6 and S-20.3 say instead. Model pages and version lists are asked
+    quietly: their failure changes only the screen ("Could not load quant
+    sizes for this repo."; a pasted repo that is refused matches nothing).
+    The first result is selected, as on Local; a version list is asked again
+    when a download of that repo stops running, keeping the table shown
+    meanwhile. *Undo:* none needed.
+51. **When the downloads list is asked (after review, S-20.5, S-20.8).**
+    Only while the page is showing, every second while a row runs, else
+    every 5 seconds, and only while someone needs it: in a browser the
+    title bar's bar (S-20.8), in either mode Discover, and, on any screen
+    and in either mode, the list itself while one of its rows runs, so a
+    download started on Discover is followed to its end after you leave it
+    and its notice appears wherever you are. Once nothing runs and nobody
+    watches, nothing is asked. Each ended job gets its notice once: a job no
+    longer listed is forgotten (jobs are numbered afresh after a restart),
+    so reopening Discover never brings an old notice. *Undo:* none needed.
+52. **Not built in 6.3:** "↓ Download" on a not-downloaded local model
+    (S-20.10, S-20.18) and publishers' pictures on the Local list (S-20.9);
+    the README part (after MVP 2). *Undo:* none needed.
+53. **The conformance tests read the page's files up to 4 MiB.** With
+    Discover, `app.js` is about 90 KB, over the 64 KiB the test client read
+    (the limit Workshop's discovery code uses, C-2.2). Browsers and
+    Workshop's panel read the page's files without that limit (C-8.1), so
+    the page tests now read them with `request_within` and
+    `PAGE_FILE_LIMIT`; every other test keeps the 64 KiB limit. The build
+    is unchanged (not minified). *Undo:* minify the build instead.
+54. **After review: searches, size checks, ✕ and pictures.** A chip or
+    sort click searches 0.15 s after the last click (typing keeps the
+    spec's 0.3 s), and a new search stops the one before: in a browser its
+    requests are cancelled; through Workshop, which has no way to cancel,
+    their answers are dropped (`send` takes a stop signal). A new search,
+    or turning "Fits my machine" off, stops the size checks at once (those
+    asked are stopped, the rest dropped) and the new results are checked.
+    ✕ cannot be pressed again until the list has been asked again. A
+    result's picture is made once and kept across redraws, and a publisher
+    whose picture failed is not asked again while the page is open. An
+    owner or name that is only dots (`.`, `..`) is refused (S-17.14).
+    *Undo:* change `CLICK_WAIT_MS` in `screens/discover/controller.ts`.
