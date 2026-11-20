@@ -11,6 +11,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { checkProfile } from "./harness/chrome-profile.ts";
 import { expect, test } from "./harness/fixtures.ts";
 
 /** Posts `message` to the page's own window and waits for a reply of `type`. */
@@ -36,9 +37,11 @@ async function bridgeCall(
   );
 }
 
-test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ browser, page, gateway }) => {
-  expect(browser.browserType().name()).toBe("chromium");
-  expect(browser.version()).toMatch(/^\d+\./);
+test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ chromeProfile, page, gateway }) => {
+  expect(await page.evaluate(() => navigator.userAgent)).toMatch(/ Chrome\/\d+\./);
+  const profile = relative(realpathSync.native(tmpdir()), realpathSync.native(chromeProfile));
+  expect(profile.startsWith("..") || profile === "", `${chromeProfile} is in the temporary folder`).toBe(false);
+  expect(checkProfile(chromeProfile), "Chrome kept the prepared answer while running").toBeUndefined();
   const inside = relative(realpathSync.native(tmpdir()), realpathSync.native(gateway.root));
   expect(inside.startsWith("..") || inside === "", `${gateway.root} is in the temporary folder`).toBe(false);
 

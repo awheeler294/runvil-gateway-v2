@@ -2,3 +2,6 @@
 # The page's tools (web/): npm's packages and Playwright's run notes.
 /web/node_modules
 /web/test-results
+# Written by the browser tests when Chrome may have signed in to Windows
+# (web/tests/harness/chrome-profile.ts); deleted only with the owner's OK.
+/web/CHROME-ALARM.txt

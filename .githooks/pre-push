@@ -43,6 +43,8 @@ run cargo test -p xtask
     cd web
     run env PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
     run npm run typecheck
+    # The prepared Chrome profile and its alarm, checked without Chrome.
+    run npm run test:profile
 )
 run cargo xtask web-check
 # The browser tests (`npm test`) are switched OFF, by the owner's order of

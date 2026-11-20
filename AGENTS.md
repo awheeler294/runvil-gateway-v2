@@ -29,8 +29,14 @@ cargo xtask web-check
 **The browser tests (`npm test`) are switched off** (the owner's order,
 2026-11-19; KNOWN-PROBLEMS.md): starting Chrome with a fresh profile made
 failed Windows sign-ins and locked the account. `web/playwright.config.ts`
-refuses to run, and the pre-push hook skips them. Do not run them, or
-anything else that starts Chrome, until the owner says so.
+refuses to run unless `RGW_BROWSER_TESTS=owner-approved` is set for one
+run the owner approved, and the pre-push hook skips them. Do not run them,
+or anything else that starts Chrome, until the owner says so. Each test's
+Chrome starts on a prepared profile (`web/tests/harness/chrome-profile.ts`,
+checked without Chrome by `npm run test:profile`, which the pre-push hook
+runs); if Chrome changes the prepared answer, `web/CHROME-ALARM.txt` is
+written and stops every later browser test. Never delete that file without
+the owner's OK.
 
 - `npm ci` installs the exact versions in `web/package-lock.json`;
   `web/.npmrc` runs no install scripts and prefers npm's cache, so it works

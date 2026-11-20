@@ -4,8 +4,9 @@
 // (PLAN-MVP2.md, "Browser tests"). Test titles start with the spec ID they
 // cover, as Rust test names do (`s20_9_...`).
 
-import { test as base, expect } from "@playwright/test";
+import { type BrowserContext, test as base, expect } from "@playwright/test";
 
+import { checkProfile, makeProfile, raiseAlarm, refuseIfAlarm, removeProfile } from "./chrome-profile.ts";
 import { type TestGateway, startGateway } from "./gateway.ts";
 import { type StandIn, startStandIn } from "./standin.ts";
 
@@ -23,12 +24,58 @@ function isLocalScheme(url: URL): boolean {
 }
 
 interface Fixtures {
+  chromeProfile: string;
   network: NetworkGuard;
   gateway: TestGateway;
   standIn: StandIn;
 }
 
 export const test = base.extend<Fixtures>({
+  // Playwright's own browser would start Chrome with a profile of its own,
+  // which makes a failed Windows sign-in (chrome-profile.ts), so no test may
+  // use it.
+  browser: [
+    async ({}, _use) => {
+      throw new Error("no test may use `browser`: it would start Chrome on an unprepared profile; use `context`");
+    },
+    { scope: "worker" },
+  ],
+
+  /** This test's Chrome profile folder, prepared, checked and removed afterwards. */
+  chromeProfile: async ({}, use) => {
+    refuseIfAlarm();
+    const dir = makeProfile();
+    try {
+      await use(dir);
+    } finally {
+      const problem = checkProfile(dir);
+      try {
+        removeProfile(dir);
+      } finally {
+        if (problem !== undefined) {
+          raiseAlarm(problem);
+        }
+      }
+    }
+  },
+
+  // Each test's own Chrome, started on its prepared profile (one Chrome per
+  // test, so tests share nothing, as with Playwright's own contexts). The
+  // settings Playwright would take from the config are set here.
+  context: async ({ playwright, chromeProfile }, use) => {
+    const context: BrowserContext = await playwright.chromium.launchPersistentContext(chromeProfile, {
+      channel: "chrome",
+      headless: true,
+      serviceWorkers: "block",
+      handleSIGINT: false,
+    });
+    try {
+      await use(context);
+    } finally {
+      await context.close();
+    }
+  },
+
   network: [
     async ({ context }, use) => {
       const allowed = new Set<string>();

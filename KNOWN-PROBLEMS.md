@@ -84,3 +84,28 @@ order.
   sign-in). No Windows setting was changed.
 - **Status:** open. A fix and a way to prove it are proposed to the owner;
   nothing is built until the owner answers.
+
+### The fix's one approved run (2026-11-19, 6:36 PM)
+
+- **Built:** each browser test starts its own Chrome on a new temporary
+  profile whose `Local State` already holds the answer ("not blank",
+  `os_password_last_changed` set to the largest 64-bit number); Playwright's
+  own `browser` is refused; an alarm (`web/CHROME-ALARM.txt`) stops every
+  later browser test if Chrome changes that answer
+  (`web/tests/harness/chrome-profile.ts`).
+- **Run (the owner's go, on Chrome 157.0.8103.79 because the owner kept
+  Chrome open):** started 6:36:13 PM, ended 6:36:30 PM (Pacific). Chrome
+  started once, for the first test (about 6:36:14 to 6:36:20 PM).
+- **Result: the fix did not hold.** After that Chrome closed, its
+  `Local State` held `os_password_last_changed` "13439613127365810", which
+  is 5:52:07 PM today: the account's password-change time as Chrome reads
+  it from Windows, plus Chrome's one second. Chrome writes that only after
+  checking the password again, so this start probably made one failed
+  sign-in. The alarm worked: it wrote `web/CHROME-ALARM.txt` at 6:36:21 PM
+  and the other 27 Chrome tests refused to start Chrome (the one test that
+  needs no browser passed). No test Chrome or test folder was left behind.
+- **Why the far-future time did not work:** not known yet. Chrome 157 may
+  treat a kept time later than now as invalid; its source for that version
+  has not been read.
+- **Status:** browser tests still off; `web/CHROME-ALARM.txt` stays until
+  the owner says otherwise. Waiting for the owner.
