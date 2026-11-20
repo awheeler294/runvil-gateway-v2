@@ -6,6 +6,18 @@
 
 import { defineConfig } from "@playwright/test";
 
+// Switched OFF by the owner's order of 2026-11-19 (KNOWN-PROBLEMS.md): each
+// start of Chrome with a fresh profile made a failed Windows sign-in and
+// locked the account. This stops every way of running the browser tests
+// (`npm test`, `node test.ts`, `npx playwright test`) before Chrome starts.
+// Only the owner turns them back on.
+const switchedOff = true;
+if (switchedOff) {
+  throw new Error(
+    "The browser tests are switched off: starting Chrome locked the Windows account (KNOWN-PROBLEMS.md, 2026-11-19). Only the owner turns them back on.",
+  );
+}
+
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",

@@ -73,7 +73,12 @@ developer: report briefly and in plain language. The current plan is
   instead of Edge. Nothing from them may end up in the Gateway or its page;
   every library that does must still have one of the licenses above. Do not
   download browsers for the tests. If Chrome can't work for the browser
-  tests, stop and tell the owner why.
+  tests, stop and tell the owner why. Playwright, a test tool, may carry
+  bundled code under Blue Oak 1.0.0 and CC-BY-4.0 (the owner's OK,
+  2026-11-19), as a tool only; nothing from it ships.
+- The browser tests are switched off (the owner's order, 2026-11-19; see
+  KNOWN-PROBLEMS.md). Do not run them, or anything else that starts Chrome,
+  until the owner says so.
 - llama.cpp only from github.com/ggml-org/llama.cpp official releases; every
   download is checked against its published checksum.
 - There is no CI for the MVP. Before every push, all of these pass on this
@@ -97,6 +102,13 @@ developer: report briefly and in plain language. The current plan is
   A test that would touch real settings, model, run or log folders, the real
   Hugging Face cache, another app's folder or the Workshop install must fail
   outright.
+- Tests must never cause a failed Windows sign-in or trigger Windows
+  authentication in any way (the owner's rule, 2026-11-19, after sprint 4's
+  browser tests locked the account; KNOWN-PROBLEMS.md). Before any test
+  starts a program that might check the Windows password (a browser, for
+  example), prove with the owner that it causes no failed sign-in. Never
+  change Windows settings (lockout rules, accounts, passwords, security
+  policies) to get around this.
 - Test downloads: at most 3 GB, only with at least 5 GB free, into a
   temporary folder that is deleted and checked to be gone.
 - A test that fails once and then passes is not just rerun: record which

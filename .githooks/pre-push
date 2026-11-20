@@ -45,8 +45,9 @@ run cargo test -p xtask
     run npm run typecheck
 )
 run cargo xtask web-check
-(
-    cd web
-    run npm test
-)
-echo "pre-push: all checks passed"
+# The browser tests (`npm test`) are switched OFF, by the owner's order of
+# 2026-11-19: each start of Chrome with a fresh profile made a failed
+# Windows sign-in and locked the account (KNOWN-PROBLEMS.md). Nothing in
+# this hook starts Chrome. Only the owner turns them back on.
+echo "pre-push: browser tests SKIPPED (switched off by the owner, see KNOWN-PROBLEMS.md)"
+echo "pre-push: all other checks passed"

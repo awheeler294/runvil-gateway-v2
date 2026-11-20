@@ -24,8 +24,13 @@ time, from the repository root:
 (cd web && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci)
 (cd web && npm run typecheck)
 cargo xtask web-check
-(cd web && npm test)
 ```
+
+**The browser tests (`npm test`) are switched off** (the owner's order,
+2026-11-19; KNOWN-PROBLEMS.md): starting Chrome with a fresh profile made
+failed Windows sign-ins and locked the account. `web/playwright.config.ts`
+refuses to run, and the pre-push hook skips them. Do not run them, or
+anything else that starts Chrome, until the owner says so.
 
 - `npm ci` installs the exact versions in `web/package-lock.json`;
   `web/.npmrc` runs no install scripts and prefers npm's cache, so it works

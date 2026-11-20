@@ -40,3 +40,47 @@ rerun; it is recorded here with what it printed and what else was running).
   (its own test holds a file open, checks a plain rename is refused, and
   checks the retrying rename succeeds once the file is closed). Both renames
   in `tests/download/first_run.rs` use it.
+
+## 2026-11-19, sprint 4: the browser tests locked the Windows account
+
+Not a test that failed once; an incident, recorded here by the owner's
+order.
+
+- **What happened:** Windows' security log shows 36 failed sign-ins
+  (Event 4625) between 5:19 PM and 5:48 PM, made by
+  `C:\Program Files\Google\Chrome\Application\chrome.exe` in the cleanroom
+  account, and the account was locked out (Event 4740) at 5:21 PM and
+  5:48 PM. The owner was not using Chrome in this account.
+- **When the browser tests ran** (from sprint 4's session records): helpers
+  ran Playwright at 3:48, 4:00, 4:05, 4:15, 4:36, 4:37, 4:43 and 4:57 PM,
+  then at 5:20, 5:21, 5:22, 5:23, 5:31, 5:37, 5:49 and 5:52 PM; each push
+  (4:18, 5:00 and 5:56 PM) ran them again through the pre-push hook. The
+  5:19 to 5:48 PM failures fall on the helpers' runs during milestone 4.4.
+  Not yet known: whether the earlier runs (3:48 to 5:00 PM) and the later
+  ones (5:49 to 5:56 PM) also made failed sign-ins (the owner to check).
+- **Cause (from reading, Chrome was not started):** at start-up, Chrome on
+  Windows checks whether the Windows password is blank by trying to sign in
+  with an empty password (`CheckBlankPasswordWithPrefs`, which calls
+  `LogonUser` with `""`, in Chromium's
+  `chrome/browser/password_manager/password_manager_util_win.cc`). Windows
+  counts it as a wrong password (4625, logon type 2). Chrome keeps the
+  answer in the profile's `Local State` file
+  (`password_manager.os_password_blank` and
+  `password_manager.os_password_last_changed`) and skips the check when
+  the cached time is not older than the password's last change. Playwright
+  starts Chrome with a brand-new temporary profile every time (and again
+  after every failed test), so the answer is never kept and each start
+  makes one failed sign-in. The same behaviour is reported publicly for
+  Chrome 152 to 156 (vercel-labs/agent-browser issue 2232,
+  ryanportfolio/Harness-Firmware pull request 274). The installed Chrome
+  is 157.0.8103.79; 158.0.8127.36 is downloaded and waiting to install.
+- **Not the cause:** the Chrome that has been open in this account since
+  5:18 AM (started from the Start menu at sign-in) uses the account's
+  normal profile, where the answer is kept. The Rust tests never open a
+  browser (test builds of the Gateway write the address to a file instead).
+- **Done so far:** the browser tests are switched off:
+  `web/playwright.config.ts` refuses to run and the pre-push hook skips
+  them. CLAUDE.md has the new rule (tests never cause a failed Windows
+  sign-in). No Windows setting was changed.
+- **Status:** open. A fix and a way to prove it are proposed to the owner;
+  nothing is built until the owner answers.
