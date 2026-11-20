@@ -52,7 +52,12 @@ input ends it stops the Gateway by its handle, removes the folder, checks it
 is gone and prints `{"stopped": true}`. It runs as a relay plus a serving
 copy of itself, so that a test runner ended outright (Node.js ends the
 programs it started, but not their children) still leaves no Gateway or
-folder behind: the copy sees its input end and cleans up.
+folder behind: the copy sees its input end and cleans up. With
+`--real-hf` (the one browser test against the real Hugging Face,
+`web/tests/real-hf.spec.ts`) its settings name `https://huggingface.co` and
+it asks for the real network, so it starts nothing unless
+`RUNVIL_GATEWAY_TEST_NETWORK=1`; GitHub stays unreachable and every folder
+check and the safeguard still run.
 The fake outside services are in `gateway-fakes`; the Gateway's own unit
 tests are in `gateway`.
 

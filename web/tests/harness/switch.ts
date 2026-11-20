@@ -60,3 +60,33 @@ export function checkSwitch(argv: readonly string[], env: Env): void {
     );
   }
 }
+
+// The one browser test against the real Hugging Face (PLAN-MVP2.md,
+// milestone 7.2: one small download into the test's own temporary folder)
+// has a second switch on top of the one above, the real-model suite's own
+// network switch (crates/gateway-conformance/README.md): it runs only when
+// the window has RUNVIL_GATEWAY_TEST_NETWORK=1, and then it runs alone; in
+// every other run it is left out. `browser-gateway --real-hf` refuses to
+// start without the same switch.
+
+/** The network switch, shared with the Rust real-model suite. */
+export const NETWORK_ENV = "RUNVIL_GATEWAY_TEST_NETWORK";
+
+/** The file of the one browser test that reaches the real Hugging Face. */
+export const REAL_HF_SPEC = "real-hf.spec.ts";
+
+/** Whether `env` switches on the real Hugging Face test. */
+export function realHfOn(env: Env): boolean {
+  return env[NETWORK_ENV] === "1";
+}
+
+/**
+ * What Playwright leaves out (`testIgnore`, matched against each file's
+ * full path): normally the real Hugging Face test; with the network switch,
+ * every other test, so it runs alone.
+ */
+export function ignoredSpecs(env: Env): RegExp {
+  const name = REAL_HF_SPEC.replaceAll(".", String.raw`\.`);
+  const slash = String.raw`[\\/]`;
+  return realHfOn(env) ? new RegExp(`^(?!.*${slash}${name}$)`) : new RegExp(`${slash}${name}$`);
+}

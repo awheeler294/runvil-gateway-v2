@@ -6,7 +6,7 @@
 
 import { defineConfig } from "@playwright/test";
 
-import { checkSwitch } from "./tests/harness/switch.ts";
+import { checkSwitch, ignoredSpecs } from "./tests/harness/switch.ts";
 
 // Switched OFF by the owner's order of 2026-11-19 (KNOWN-PROBLEMS.md): each
 // start of Chrome with a fresh profile made a failed Windows sign-in and
@@ -22,6 +22,10 @@ checkSwitch(process.argv, process.env);
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
+  // The one test against the real Hugging Face (tests/real-hf.spec.ts) is
+  // left out unless RUNVIL_GATEWAY_TEST_NETWORK=1, and then runs alone
+  // (tests/harness/switch.ts).
+  testIgnore: ignoredSpecs(process.env),
   globalSetup: "./tests/harness/global-setup.ts",
   // Judges the run's one Chrome profile after Chrome closed; on any doubt it
   // writes web/CHROME-ALARM.txt (tests/harness/chrome-profile.ts).

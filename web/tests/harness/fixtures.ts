@@ -13,7 +13,7 @@ import { ALARM_FILE, type ChromeRun, claimLaunch, markClosed, refuseIfAlarm, run
 import { foreignProblem } from "./checks.ts";
 import { type TestGateway, startGateway } from "./gateway.ts";
 import { type StandIn, startStandIn } from "./standin.ts";
-import { refusedModes } from "./switch.ts";
+import { realHfOn, refusedModes } from "./switch.ts";
 
 /** How long Chrome may take to close by itself before the close counts as doubtful. */
 const CLOSE_LIMIT_MS = 20_000;
@@ -82,6 +82,7 @@ interface Fixtures {
   chromeProfile: string;
   network: NetworkGuard;
   gateway: TestGateway;
+  realHfGateway: TestGateway;
   standIn: StandIn;
 }
 
@@ -178,6 +179,24 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
   gateway: async ({ network }, use, testInfo) => {
     const gateway = await startGateway(testInfo.title);
+    network.allow(gateway.origin);
+    try {
+      await use(gateway);
+    } finally {
+      await gateway.stop();
+    }
+  },
+
+  // A Gateway whose settings name the real Hugging Face, for the one test
+  // that downloads from it (real-hf.spec.ts). It is refused without the
+  // network switch (switch.ts); its downloads go into the test folder,
+  // removed and checked gone when it stops. The page still reaches only
+  // the Gateway: Hugging Face is reached by the Gateway, not by Chrome.
+  realHfGateway: async ({ network }, use, testInfo) => {
+    if (!realHfOn(process.env)) {
+      throw new Error("the real Hugging Face test runs only with RUNVIL_GATEWAY_TEST_NETWORK=1 (switch.ts)");
+    }
+    const gateway = await startGateway(testInfo.title, true);
     network.allow(gateway.origin);
     try {
       await use(gateway);

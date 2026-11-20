@@ -117,10 +117,15 @@ function forceStop(child: ChildProcessWithoutNullStreams, pid: number | undefine
   }
 }
 
-/** Starts a Gateway for the test titled `title`. */
-export async function startGateway(title: string): Promise<TestGateway> {
+/**
+ * Starts a Gateway for the test titled `title`. With `realHf` its settings
+ * name the real Hugging Face (`browser-gateway --real-hf`, which starts
+ * nothing without RUNVIL_GATEWAY_TEST_NETWORK=1; switch.ts).
+ */
+export async function startGateway(title: string, realHf = false): Promise<TestGateway> {
   const exe = buildProgram("gateway-conformance", "browser-gateway");
-  const child = spawn(exe, [folderName(title)], { windowsHide: true, stdio: "pipe" });
+  const args = realHf ? [folderName(title), "--real-hf"] : [folderName(title)];
+  const child = spawn(exe, args, { windowsHide: true, stdio: "pipe" });
   let stderr = "";
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk: string) => {

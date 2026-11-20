@@ -282,6 +282,7 @@ Every milestone ends as in MVP 1:
   - The real-model suite.
   - A full review of MVP 2.
   - One plain-language summary for you.
+  - **Status (2026-11-20): checks run; the full review follows.** **The real-model suite ran, alone, and passed: all 8 real-model tests** (build `b12503`, digest matched; `Qwen3-1.7B-Q4_K_M.gguf`, matched Hugging Face's SHA-256; both in a temporary folder deleted and checked gone afterwards), in 74 s, **and the first run on the real network** (`RUNVIL_GATEWAY_TEST_NETWORK=1`, about 1.32 GB into the test's home) in 53 s. No model server or Gateway was left running and no test folder was left. **Written but not run:** the browser test against the real Hugging Face, `web/tests/real-hf.spec.ts` (`ggml-org/Qwen3-0.6B-GGUF`, version `Q4_0`, one file of about 429 MB; it refuses more than 1 GB or less than 5 GB free, and checks the file landed in the test's own folder, which is removed and checked gone). It is left out of every normal browser run and runs only, and alone, when the window also has `RUNVIL_GATEWAY_TEST_NETWORK=1` on top of your one-run switch (`web/tests/harness/switch.ts`); for it, `browser-gateway --real-hf` names the real Hugging Face in its settings and refuses to start without that switch. **No browser test has run** (they stay switched off). All the quick checks pass (type check, Node tests, `cargo xtask web-check`, the fast suite, clippy, fmt, doc, deny, xtask).
 - **Try it:** the whole Local page in Workshop and in a browser, end to end.
 
 ## 3. New tools and libraries
