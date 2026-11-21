@@ -1,7 +1,8 @@
 //! The Gateway's HTTP side: every request passes the `Host` check (C-1.5,
 //! S-3.5), finds its route in the [`registry`] or gets 404/405 without a
 //! key (S-4.16, S-4.17), then, for routes for this computer only, the peer
-//! check (C-3.7, C-10.4), then the key check where its route needs it
+//! check (C-3.7, C-10.4), then the cross-site check, whatever key or cookie
+//! it carries (S-3.18), then the key check where its route needs it
 //! (C-10.1, S-3.1), where the sign-in cookie counts in place of the key
 //! (S-3.3) and, on the page's routes, loopback trust in place of both
 //! (C-10.2, S-3.2), and is answered by its route's handler. Every answer carries
@@ -110,6 +111,7 @@ fn checked(
     if this_computer_only && !from_this_computer(request) {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
+    trust::origin(request.headers()).map_err(|error| Box::new(error.into_response()))?;
     let admitted = match route.access {
         Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => key_or_cookie(gate, request),
@@ -184,3 +186,7 @@ mod tests;
 #[cfg(test)]
 #[path = "http-access-tests.rs"]
 mod access_tests;
+
+#[cfg(test)]
+#[path = "http-origin-tests.rs"]
+mod origin_tests;

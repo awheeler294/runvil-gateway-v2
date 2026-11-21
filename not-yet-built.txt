@@ -79,7 +79,7 @@ S-3.12
 S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16
 S-3.17
-S-3.18
+S-3.18  partly built: no website other than the Gateway's own address is let through yet, since the allow-list (S-3.19, `[server] cors_origins` is read and checked but has no effect) and the public address (S-3.21) are not built; the refusal names no allow-list until S-3.19 is built (D-124)
 S-3.19
 S-3.20
 S-3.21

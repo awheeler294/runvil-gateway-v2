@@ -687,3 +687,13 @@ R-91 asks for the type check "in CI". There is no CI until stage 6, so it runs h
     - **With speech declined at install**, profile `default` keeps the Qwen model and drops only the speech models (your answer A).
     - **Ctrl+C now has an outside test** (your answer A): a small test helper sends Ctrl+C only to the test's own Gateway, which runs in a console and process group of their own, so it can never reach your console or any other program. That helper is the only place in the test code allowed `unsafe` code. OVERNIGHT-DECISIONS.md 116, 120, 126, 127.
   - **How to try the answers by hand:** the error state cannot be caused by hand (only a bug stops serving by itself); the tests check it. The speech answer: as in "The speech choice" above, with speech unticked the file now has `models = ["Qwen/Qwen3-4B-GGUF:Q4_K_M"]`. Ctrl+C: nothing new to try; it works as before.
+
+## 10. Sprint 9 (started 2026-11-21 afternoon)
+
+- **10.1 Cross-site blocking for every request** (S-3.18; DECISIONS.md D-108, D-124; SPEC-UPDATE-2026-11-21.md section 1).
+  - **Status (2026-11-21): built, all checks pass; waiting for the fresh helper's review.** What the Gateway now does:
+    - **A web page from another site can no longer use the Gateway, even with the key.** Before, only requests without a key were checked. Now every request a browser marks with another site's address (the `Origin` header) is refused before anything runs, whether it carries the key, the sign-in cookie or nothing: 403 with the code `origin_not_allowed` and the message `Requests from <that site> are not allowed.` This holds on every route: chat, model lists, loading, downloads, removing from disk, `/shutdown`, the page and the sign-in link.
+    - **Nothing changes for Workshop, the Harness client or curl.** They send no `Origin` (checked in Workshop's public code: its proxy sends only the key, the path and the body), so they are untouched. The Settings page in your browser keeps working: its own calls carry its own address. In Workshop's panel the page talks only to Workshop, which calls the Gateway itself.
+    - **Earlier answers stay first:** a wrong address in `Host` and another computer still get the bare 403, an unknown path 404, a wrong method 405.
+    - **Not yet** (not-yet-built.txt, partly built): letting chosen websites in (the allow-list, S-3.19) and the public address (S-3.21); until then the message does not mention the allow-list (D-124). OVERNIGHT-DECISIONS.md 129 to 132.
+  - **How to try it by hand:** nothing to try in Workshop (it should simply work as before). In a Command Prompt, with the Gateway running: `curl -i -H "Origin: http://evil.example" http://127.0.0.1:<port>/health` answers 403 with that message; the same without `-H ...` answers 200.

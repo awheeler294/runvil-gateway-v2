@@ -1224,3 +1224,37 @@ to change.
     `c3_5_c3_6_c8_3_the_page_opens_in_the_default_browser_not_explorer`
     checks them (it failed first, showing `C:\Windows\explorer.exe`).
     *Undo:* none needed.
+
+129. **Where the cross-site check (S-3.18) sits among the checks.** After
+    the `Host` check (S-3.5), the route lookup and the routes-for-this-
+    computer check (S-3.4), before the key, the cookie and loopback trust.
+    So a path no route serves still gets 404 and a wrong method 405 (S-4.17;
+    an `OPTIONS` preflight from another site gets S-3.12's 405), and another
+    computer still gets S-3.4's bare 403; every request that would reach a
+    route gets S-3.18's 403 first. S-3.18 says only "before the route runs";
+    this order keeps every earlier answer as it was. *Undo:* move the one
+    line in `http.rs` (`checked`).
+130. **Every `Origin` header counts, `null` and an empty one included.**
+    S-3.18 lets through only the Gateway's own address (`http://` or
+    `https://` and exactly the request's `Host`, letter case and surrounding
+    spaces ignored, the same comparison as S-3.2's); `null` (sent by
+    sandboxed frames and local files) is not that, so it is refused. With
+    several `Origin` headers all must match; the message names the first
+    that does not, as sent (bytes that are not text shown as `�`). A request
+    with no `Origin` is untouched, as S-3.18 says, even with
+    `Sec-Fetch-Site: cross-site`; such a request is still refused without a
+    key by S-3.2 and S-3.3, and a browser cannot attach a key without
+    sending `Origin`. *Undo:* none needed.
+131. **No other website is let through yet.** The allow-list (S-3.19) and
+    the public address (S-3.21) are not built: `[server] cors_origins` is
+    read and checked but has no effect, and the message is only `Requests
+    from <origin> are not allowed.` (D-124). *Undo:* build S-3.19 and
+    S-3.21.
+132. **S-3.2's own `Origin` condition is kept.** Today a keyless request
+    from another website is refused first by S-3.18 (403), so S-3.2's
+    "browser requests from other sites need a key" (401) is not reached; it
+    is kept for websites the allow-list will let through, which must still
+    send the key (S-3.19). Two milestone-8.1 outside tests and one inside
+    test changed from 401 to 403 for that case (`security.rs`, `page.rs`,
+    `http-access-tests.rs`); their cases without `Origin` still expect 401.
+    *Undo:* none needed.

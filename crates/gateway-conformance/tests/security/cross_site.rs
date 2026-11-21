@@ -1,0 +1,120 @@
+//! The cross-site check for every request, from outside (S-3.18): a request
+//! whose `Origin` is not the Gateway's own address is refused with 403
+//! `origin_not_allowed` on every route, whatever key or cookie it carries,
+//! and changes nothing; the page itself, Workshop (bearer key, no `Origin`
+//! or `Sec-Fetch-*`, C-8.4), the Harness client and plain programs keep
+//! working.
+
+use serde_json::json;
+
+use super::tests::{CHANGING, cookie, finish, nothing_changed, send, start};
+
+#[test]
+fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
+    let (home, gateway, found) = start("s3_18_a_request_from_another_website_is_refused");
+    let cookie = cookie(&found);
+    let bearer = found.bearer();
+    let x_api_key = format!("x-api-key: {}", found.api_key);
+    let auth = format!("/auth?key={}", found.api_key);
+    // One of each access kind (open, key or cookie, this computer only,
+    // the page's, the sign-in link), then every route that changes
+    // something.
+    let mut routes: Vec<(&str, &str, Option<&str>)> = vec![
+        ("GET", "/health", None),
+        ("GET", "/v1/models", None),
+        ("GET", "/admin/status", None),
+        ("GET", "/admin/system", None),
+        ("GET", "/admin/library", None),
+        ("GET", "/admin/downloads", None),
+        ("GET", "/openapi.json", None),
+        ("GET", "/config/", None),
+        ("GET", "/config/app.js", None),
+        ("GET", auth.as_str(), None),
+    ];
+    routes.extend(CHANGING);
+    let credentials = [
+        vec![],
+        vec![bearer.as_str()],
+        vec![x_api_key.as_str()],
+        vec![cookie.as_str(), "Sec-Fetch-Site: cross-site"],
+        vec![cookie.as_str(), "Sec-Fetch-Site: same-origin"],
+    ];
+    for (method, path, body) in routes {
+        for credential in &credentials {
+            for origin in ["http://evil.example", "null"] {
+                let origin_header = format!("Origin: {origin}");
+                let mut headers = credential.clone();
+                headers.push(&origin_header);
+                if body.is_some() {
+                    headers.push("Content-Type: application/json");
+                }
+                let answer = send(&found, method, path, &headers, body);
+                assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
+                assert_eq!(answer.header("content-type"), Some("application/json"));
+                assert_eq!(answer.header("set-cookie"), None);
+                assert_eq!(
+                    answer.json().unwrap(),
+                    json!({"error": {
+                        "message": format!("Requests from {origin} are not allowed."),
+                        "type": "authentication_error",
+                        "code": "origin_not_allowed",
+                    }}),
+                    "{method} {path} {headers:?}"
+                );
+            }
+        }
+    }
+    nothing_changed(&found);
+    finish(home, gateway);
+}
+
+#[test]
+fn s3_18_the_page_workshop_and_programs_keep_working() {
+    let (home, gateway, found) = start("s3_18_the_page_workshop_and_programs_keep_working");
+    let cookie = cookie(&found);
+    let bearer = found.bearer();
+    let own = format!("Origin: http://127.0.0.1:{}", found.port);
+    let preview = Some(r#"{"repo": "org/repo"}"#);
+    let json_type = "Content-Type: application/json";
+    // The page in a browser: its reads carry no Origin, its posts its own.
+    let reads = [cookie.as_str(), "Sec-Fetch-Site: same-origin"];
+    let answer = send(&found, "GET", "/admin/status", &reads, None);
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let posts = [
+        cookie.as_str(),
+        "Sec-Fetch-Site: same-origin",
+        own.as_str(),
+        json_type,
+    ];
+    let answer = send(
+        &found,
+        "POST",
+        "/admin/library/remove-preview",
+        &posts,
+        preview,
+    );
+    assert!(![401, 403].contains(&answer.status), "{}", answer.text());
+    let answer = send(&found, "GET", "/config/", &["Sec-Fetch-Site: none"], None);
+    assert_eq!(answer.status, 200);
+    // Workshop's server, for itself and for the page in its panel: the
+    // bearer key, `application/json` on a body, no Origin or Sec-Fetch-*.
+    for path in ["/admin/status", "/config/", "/config/app.css", "/v1/models"] {
+        let answer = send(&found, "GET", path, &[bearer.as_str()], None);
+        assert_eq!(answer.status, 200, "{path}");
+    }
+    let workshop = [bearer.as_str(), json_type];
+    let answer = send(
+        &found,
+        "POST",
+        "/admin/library/remove-preview",
+        &workshop,
+        preview,
+    );
+    assert!(![401, 403].contains(&answer.status), "{}", answer.text());
+    // Plain programs and curl: no headers at all.
+    for path in ["/health", "/config/"] {
+        let answer = send(&found, "GET", path, &[], None);
+        assert_eq!(answer.status, 200, "{path}");
+    }
+    finish(home, gateway);
+}

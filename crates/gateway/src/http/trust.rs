@@ -1,6 +1,7 @@
 //! Loopback trust (C-10.2, S-3.2): when a program on this computer may come
 //! without a key, and what `Sec-Fetch-Site` says about a request (which the
-//! sign-in cookie needs too, S-3.3).
+//! sign-in cookie needs too, S-3.3); and the cross-site check every request
+//! passes, whatever it carries (S-3.18).
 //!
 //! The MVP has no `[server] trust_loopback` setting yet: trust is on, its
 //! default.
@@ -52,22 +53,52 @@ pub(crate) fn keyless(headers: &HeaderMap) -> Result<(), ApiError> {
             "An API key is required: cross-site browser requests need a key.",
         ));
     }
-    let mut origins = headers.get_all(ORIGIN).iter().peekable();
-    if origins.peek().is_some() {
-        let host = headers.get(HOST).map(|host| host.as_bytes().trim_ascii());
-        let matches = |origin: &[u8]| {
-            let origin = origin.trim_ascii();
-            let rest = strip_prefix_ignoring_case(origin, b"http://")
-                .or_else(|| strip_prefix_ignoring_case(origin, b"https://"));
-            matches!((rest, host), (Some(rest), Some(host)) if rest.eq_ignore_ascii_case(host))
-        };
-        if !origins.all(|origin| matches(origin.as_bytes())) {
-            return Err(ApiError::keyless_refused(
-                "An API key is required: browser requests from other sites need a key.",
-            ));
-        }
+    let host = request_host(headers);
+    if !headers
+        .get_all(ORIGIN)
+        .iter()
+        .all(|origin| own_origin(origin.as_bytes(), host))
+    {
+        return Err(ApiError::keyless_refused(
+            "An API key is required: browser requests from other sites need a key.",
+        ));
     }
     Ok(())
+}
+
+/// The cross-site check every request passes, whatever key or cookie it
+/// carries (S-3.18): every `Origin` header must be the Gateway's own
+/// address, `http://` or `https://` followed by exactly the request's
+/// `Host`; a request without one passes. Else 403 `origin_not_allowed`
+/// naming the first origin that is not. The allow-list (S-3.19) and the
+/// public address (S-3.21) are not built, so no other website passes.
+pub(crate) fn origin(headers: &HeaderMap) -> Result<(), ApiError> {
+    let host = request_host(headers);
+    match headers
+        .get_all(ORIGIN)
+        .iter()
+        .find(|origin| !own_origin(origin.as_bytes(), host))
+    {
+        Some(origin) => Err(ApiError::origin_not_allowed(&String::from_utf8_lossy(
+            origin.as_bytes().trim_ascii(),
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// The request's `Host`, without surrounding spaces.
+fn request_host(headers: &HeaderMap) -> Option<&[u8]> {
+    headers.get(HOST).map(|host| host.as_bytes().trim_ascii())
+}
+
+/// Whether `origin` (an `Origin` header's value) is `http://` or
+/// `https://` followed by exactly `host`, letter case and surrounding
+/// spaces ignored.
+fn own_origin(origin: &[u8], host: Option<&[u8]>) -> bool {
+    let origin = origin.trim_ascii();
+    let rest = strip_prefix_ignoring_case(origin, b"http://")
+        .or_else(|| strip_prefix_ignoring_case(origin, b"https://"));
+    matches!((rest, host), (Some(rest), Some(host)) if rest.eq_ignore_ascii_case(host))
 }
 
 /// `text` without `prefix` at its start, letter case ignored.
@@ -82,7 +113,7 @@ fn strip_prefix_ignoring_case<'t>(text: &'t [u8], prefix: &[u8]) -> Option<&'t [
 mod tests {
     use axum::http::{HeaderMap, HeaderValue};
 
-    use super::{FetchSite, fetch_site, keyless};
+    use super::{FetchSite, fetch_site, keyless, origin};
 
     fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
         let mut map = HeaderMap::new();
@@ -167,6 +198,82 @@ mod tests {
             let refusal = keyless(&headers(&pairs)).unwrap_err();
             assert_eq!(refusal.object()["message"], message, "{pairs:?}");
             assert_eq!(refusal.object()["code"], "unauthorized");
+        }
+    }
+
+    #[test]
+    fn s3_18_only_the_gateway_s_own_origin_or_none_passes() {
+        let host = ("host", "127.0.0.1:8081");
+        for pairs in [
+            vec![host],
+            vec![],
+            vec![host, ("sec-fetch-site", "cross-site")],
+            vec![host, ("origin", "http://127.0.0.1:8081")],
+            vec![host, ("origin", "https://127.0.0.1:8081")],
+            vec![host, ("origin", " Http://127.0.0.1:8081 ")],
+            vec![
+                ("host", "LocalHost:8081"),
+                ("origin", "http://localhost:8081"),
+            ],
+            vec![
+                host,
+                ("origin", "http://127.0.0.1:8081"),
+                ("origin", "http://127.0.0.1:8081"),
+            ],
+        ] {
+            assert!(origin(&headers(&pairs)).is_ok(), "{pairs:?}");
+        }
+        for (pairs, named) in [
+            (
+                vec![host, ("origin", "http://evil.example")],
+                "http://evil.example",
+            ),
+            (vec![host, ("origin", "null")], "null"),
+            (vec![host, ("origin", "")], ""),
+            (
+                vec![host, ("origin", "http://127.0.0.1:8082")],
+                "http://127.0.0.1:8082",
+            ),
+            (
+                vec![host, ("origin", "http://localhost:8081")],
+                "http://localhost:8081",
+            ),
+            (
+                vec![host, ("origin", "ftp://127.0.0.1:8081")],
+                "ftp://127.0.0.1:8081",
+            ),
+            (
+                vec![host, ("origin", "http://127.0.0.1:8081/")],
+                "http://127.0.0.1:8081/",
+            ),
+            (
+                vec![host, ("origin", "chrome-extension://abc")],
+                "chrome-extension://abc",
+            ),
+            (
+                vec![("origin", "http://127.0.0.1:8081")],
+                "http://127.0.0.1:8081",
+            ),
+            (
+                vec![
+                    host,
+                    ("origin", "http://127.0.0.1:8081"),
+                    ("origin", "https://evil.example"),
+                ],
+                "https://evil.example",
+            ),
+        ] {
+            let refusal = origin(&headers(&pairs)).unwrap_err();
+            assert_eq!(refusal.status(), axum::http::StatusCode::FORBIDDEN);
+            assert_eq!(
+                refusal.object(),
+                serde_json::json!({
+                    "message": format!("Requests from {named} are not allowed."),
+                    "type": "authentication_error",
+                    "code": "origin_not_allowed",
+                }),
+                "{pairs:?}"
+            );
         }
     }
 }

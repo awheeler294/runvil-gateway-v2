@@ -120,7 +120,14 @@ with the browser protections of S-3.13, to programs on this computer
 without a key; `GET /auth?key=<key>` sets the sign-in cookie
 `runvil-gateway-session` (HMAC of the key with a secret chosen at each
 start), which counts in place of the key from the page itself
-(`Sec-Fetch-Site` `same-origin` or `none`). `--print-url` prints the
+(`Sec-Fetch-Site` `same-origin` or `none`). Every request with an
+`Origin` header that is not the Gateway's own address (`http://` or
+`https://` and the request's `Host`) is refused before its route runs,
+whatever key or cookie it carries: 403 `authentication_error`
+`origin_not_allowed`, `Requests from <origin> are not allowed.` (S-3.18,
+`http/trust.rs`; after the `Host`, route and this-computer checks).
+Requests without `Origin` (Workshop, the Harness client, `curl`) are
+untouched; the allow-list (S-3.19) is not built. `--print-url` prints the
 Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
 `--login`). The page opens through `rundll32.exe

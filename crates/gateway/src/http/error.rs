@@ -131,6 +131,18 @@ impl ApiError {
         )
     }
 
+    /// 403 for a request from a website that is not the Gateway's own
+    /// (S-3.18). Until the allow-list (S-3.19) is built, the message names
+    /// no setting (DECISIONS.md D-124).
+    pub(crate) fn origin_not_allowed(origin: &str) -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorType::Authentication,
+            "origin_not_allowed",
+            format!("Requests from {origin} are not allowed."),
+        )
+    }
+
     /// 404 for a path no route serves (S-4.16, S-4.17).
     pub(crate) fn route_not_found() -> Self {
         Self::new(

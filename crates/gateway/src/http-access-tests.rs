@@ -72,22 +72,23 @@ async fn s3_2_the_page_needs_no_key_from_this_computer() {
 }
 
 #[tokio::test]
-async fn s3_2_a_keyless_page_request_that_fails_a_condition_is_refused() {
-    for (headers, expected) in [
-        (
-            &[("sec-fetch-site", "cross-site")][..],
-            "An API key is required: cross-site browser requests need a key.",
-        ),
-        (
-            &[("origin", "http://evil.example")][..],
-            "An API key is required: browser requests from other sites need a key.",
-        ),
-    ] {
-        let response = answer("/config/", HERE, headers).await;
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{headers:?}");
-        assert_eq!(response.headers()["www-authenticate"], "Bearer");
-        assert_eq!(message(response).await, expected);
-    }
+async fn s3_2_s3_18_a_keyless_page_request_that_fails_a_condition_is_refused() {
+    let headers = [("sec-fetch-site", "cross-site")];
+    let response = answer("/config/", HERE, &headers).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.headers()["www-authenticate"], "Bearer");
+    assert_eq!(
+        message(response).await,
+        "An API key is required: cross-site browser requests need a key."
+    );
+    // Another website's Origin is refused first, by S-3.18, for every
+    // request (it was S-3.2's 401 before S-3.18 was built).
+    let response = answer("/config/", HERE, &[("origin", "http://evil.example")]).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+        message(response).await,
+        "Requests from http://evil.example are not allowed."
+    );
 }
 
 #[tokio::test]

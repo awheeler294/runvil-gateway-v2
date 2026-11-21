@@ -1,12 +1,15 @@
 //! The owner's security checks of milestone 8.1, from outside: every route
 //! that changes something refuses the sign-in cookie unless the browser
 //! says the request came from the page itself (S-3.3) and refuses keyless
-//! requests from other sites (S-3.2, S-3.6); a body marked as another type
+//! requests from other sites (S-3.2, S-3.6; since sprint 9 with S-3.18's
+//! 403); a body marked as another type
 //! than JSON is refused with 415 while a body with no type, or Workshop's
 //! `application/json`, is read (OVERNIGHT-DECISIONS.md 60, 61); and a
 //! client that stops half-way through its request's headers is cut off
 //! after 120 seconds, while a kept-alive connection left idle longer than
 //! Workshop's client keeps one is still served (OVERNIGHT-DECISIONS.md 62).
+//! The cross-site check for every request (S-3.18) is in
+//! `security/cross_site.rs`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -22,19 +25,19 @@ mod tests {
     use gateway_conformance::{GatewayCommand, RunningGateway, TestHome};
     use serde_json::json;
 
-    fn start(test: &str) -> (TestHome, RunningGateway, Discovery) {
+    pub(super) fn start(test: &str) -> (TestHome, RunningGateway, Discovery) {
         let home = TestHome::new(test).unwrap();
         let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
         (home, gateway, found)
     }
 
-    fn finish(home: TestHome, gateway: RunningGateway) {
+    pub(super) fn finish(home: TestHome, gateway: RunningGateway) {
         gateway.kill().unwrap();
         home.remove().unwrap();
     }
 
     /// The sign-in cookie `/auth` sets, as a `Cookie:` header.
-    fn cookie(found: &Discovery) -> String {
+    pub(super) fn cookie(found: &Discovery) -> String {
         let path = format!("/auth?key={}", found.api_key);
         let answer = request(found.port, "GET", &path, &[]).unwrap();
         assert_eq!(answer.status, 302);
@@ -44,7 +47,7 @@ mod tests {
 
     /// `method path` with `headers` and, when given, `body` (with its
     /// `Content-Length`, and no `Content-Type` unless `headers` has one).
-    fn send(
+    pub(super) fn send(
         found: &Discovery,
         method: &str,
         path: &str,
@@ -68,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    const CHANGING: [(&str, &str, Option<&str>); 8] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 8] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -97,7 +100,7 @@ mod tests {
 
     /// Checks nothing was started or stopped: the Gateway still answers
     /// and has no download.
-    fn nothing_changed(found: &Discovery) {
+    pub(super) fn nothing_changed(found: &Discovery) {
         assert_eq!(
             request(found.port, "GET", "/health", &[]).unwrap().status,
             200
@@ -152,22 +155,33 @@ mod tests {
     }
 
     #[test]
-    fn s3_2_s3_6_a_keyless_request_from_another_site_changes_nothing() {
+    fn s3_2_s3_6_s3_18_a_keyless_request_from_another_site_changes_nothing() {
         let (home, gateway, found) =
-            start("s3_2_s3_6_a_keyless_request_from_another_site_changes_nothing");
+            start("s3_2_s3_6_s3_18_a_keyless_request_from_another_site_changes_nothing");
         for (method, path, body) in CHANGING {
             for headers in [
                 &["Origin: http://evil.example"][..],
                 &["Origin: http://evil.example", "Sec-Fetch-Site: cross-site"][..],
                 &["Origin: http://evil.example", "Content-Type: text/plain"][..],
             ] {
+                // S-3.18 refuses another website's Origin first (403); it
+                // was S-3.2's 401 before S-3.18 was built.
                 let answer = send(&found, method, path, headers, body);
-                assert_eq!(answer.status, 401, "{method} {path} {headers:?}");
+                assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
                 assert_eq!(
-                    answer.json().unwrap()["error"]["type"],
-                    "authentication_error"
+                    answer.json().unwrap()["error"]["code"],
+                    "origin_not_allowed"
                 );
             }
+            // Without an Origin, a browser's cross-site request is still
+            // refused by S-3.2.
+            let headers = ["Sec-Fetch-Site: cross-site"];
+            let answer = send(&found, method, path, &headers, body);
+            assert_eq!(answer.status, 401, "{method} {path}");
+            assert_eq!(
+                answer.json().unwrap()["error"]["type"],
+                "authentication_error"
+            );
         }
         nothing_changed(&found);
         finish(home, gateway);
@@ -305,3 +319,7 @@ mod tests {
         finish(home, gateway);
     }
 }
+
+#[cfg(test)]
+#[path = "security/cross_site.rs"]
+mod cross_site;

@@ -169,9 +169,9 @@ mod tests {
     }
 
     #[test]
-    fn s3_2_c10_2_a_keyless_browser_request_from_another_site_is_refused() {
+    fn s3_2_c10_2_s3_18_a_keyless_browser_request_from_another_site_is_refused() {
         let (home, gateway, found) =
-            start("s3_2_c10_2_a_keyless_browser_request_from_another_site_is_refused");
+            start("s3_2_c10_2_s3_18_a_keyless_browser_request_from_another_site_is_refused");
         let origin = format!("Origin: http://127.0.0.1:{}", found.port);
         for headers in [
             &["Sec-Fetch-Site: none"][..],
@@ -188,10 +188,6 @@ mod tests {
                 &["Sec-Fetch-Site: same-site"][..],
                 "An API key is required: cross-site browser requests need a key.",
             ),
-            (
-                &["Origin: http://evil.example"][..],
-                "An API key is required: browser requests from other sites need a key.",
-            ),
         ] {
             let answer = get(&found, "/config/", headers);
             assert_eq!(answer.status, 401, "{headers:?}");
@@ -201,6 +197,14 @@ mod tests {
                 json!({"error": {"message": message, "type": "authentication_error", "code": "unauthorized"}})
             );
         }
+        // Another website's Origin is refused first by S-3.18, for every
+        // request (it was S-3.2's 401 before S-3.18 was built).
+        let answer = get(&found, "/config/", &["Origin: http://evil.example"]);
+        assert_eq!(answer.status, 403);
+        assert_eq!(
+            answer.json().unwrap(),
+            json!({"error": {"message": "Requests from http://evil.example are not allowed.", "type": "authentication_error", "code": "origin_not_allowed"}})
+        );
         let wrong = get(&found, "/config/", &["Authorization: Bearer wrong"]);
         assert_eq!(wrong.status, 401);
         assert_eq!(get(&found, "/config/", &[&found.bearer()]).status, 200);
