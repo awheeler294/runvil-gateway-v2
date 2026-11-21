@@ -58,7 +58,10 @@ developer: report briefly and in plain language. The current plan is
   owner in plain language. Neither side wins by default. Never edit the
   spec; when code and spec disagree, ask the owner.
 - The code organization is the owner's to approve; changes to it go to the
-  owner before any code.
+  owner before any code. Exception (the owner, 2026-11-21): splitting files
+  inside an existing area to stay under the 500-line limit needs no
+  approval; just mention it in the summary. Ask first only for a new
+  top-level area, or for moving code between areas.
 - Stop and ask before going on if: the standing rule doesn't settle a
   decision; something could change the owner's own install, files or
   settings; a download is over 3 GB; or a helper is blocked or fails twice
