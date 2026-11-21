@@ -92,7 +92,11 @@ export function refusedModes(argv: readonly string[], env: Env): string[] {
       arg === "--debug" ||
       arg.startsWith("--debug=") ||
       arg === "--headed" ||
-      arg === "-u",
+      arg === "-u" ||
+      // The run has one Chrome context, shared by one worker at a time.
+      arg === "--workers" ||
+      arg.startsWith("--workers=") ||
+      arg.startsWith("-j"),
   );
   if (env["PWDEBUG"] !== undefined) {
     refused.push("PWDEBUG");

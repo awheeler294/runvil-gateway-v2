@@ -6,17 +6,62 @@
 // the spec ID they cover, as Rust test names do (`s20_9_...`). This is the
 // only file under web/tests that may use Playwright itself
 // (`cargo xtask web-check`).
+//
+// Since 2026-11-21 a run goes on past a failing test (KNOWN-PROBLEMS.md,
+// "The owner's standing order"). Playwright starts a new worker after every
+// failed test, so the run's Chrome is started by global setup instead, in
+// the test runner's own process (`startRunChrome`), and each worker only
+// connects to it (the `chrome` fixture): a new worker connects again, and
+// no worker ever starts Chrome.
 
-import { type BrowserContext, type Page, test as base, expect } from "@playwright/test";
+import { type BrowserContext, type Page, test as base, chromium, expect } from "@playwright/test";
 
-import { ALARM_FILE, type ChromeRun, claimLaunch, markClosed, refuseIfAlarm, runAt } from "./chrome-profile.ts";
-import { foreignProblem } from "./checks.ts";
+import { ALARM_FILE, type ChromeRun, claimLaunch, closerFor, readEndpoint, refuseIfAlarm, runAt } from "./chrome-profile.ts";
+import { HEADLESS_CHROME, foreignProblem } from "./checks.ts";
 import { type TestGateway, startGateway } from "./gateway.ts";
 import { type StandIn, startStandIn } from "./standin.ts";
-import { realHfOn, refusedModes } from "./switch.ts";
+import { checkSwitch, realHfOn, refusedModes } from "./switch.ts";
 
-/** How long Chrome may take to close by itself before the close counts as doubtful. */
-const CLOSE_LIMIT_MS = 20_000;
+/**
+ * The page script with which Playwright's `serviceWorkers: "block"` stops
+ * service workers, added again by each worker's connection.
+ */
+const NO_SERVICE_WORKERS =
+  "if (self.ServiceWorkerContainer) ServiceWorkerContainer.prototype.register = async () => { console.warn('Service Worker registration blocked'); };";
+
+/**
+ * Starts the run's one Chrome, once, from global setup (global-setup.ts),
+ * in the test runner's own process, which keeps it for the whole run; it
+ * returns how to close it, which the run's teardown does once every worker
+ * has stopped (chrome-profile.ts, `endRun`). It refuses before Chrome
+ * starts unless the run is switched on (switch.ts), and while the alarm
+ * file exists or a mode that opens Playwright's inspector is asked for. A
+ * second start in the same run is refused (`claimLaunch`).
+ *
+ * Chrome is started as it always was: the installed Google Chrome, headless,
+ * service workers blocked, on the run's prepared profile. The one addition
+ * is `--remote-debugging-port=0`: Chrome then also listens on 127.0.0.1
+ * only, on a port Windows picks, and writes it into the profile
+ * (`readEndpoint`), so the test workers connect to this Chrome instead of
+ * starting their own.
+ */
+export async function startRunChrome(run: ChromeRun): Promise<() => Promise<void>> {
+  refuseIfAlarm([ALARM_FILE]);
+  checkSwitch(process.argv, process.env);
+  claimLaunch(run);
+  const context = await chromium.launchPersistentContext(run.profile, {
+    channel: "chrome",
+    headless: true,
+    serviceWorkers: "block",
+    handleSIGINT: false,
+    viewport: { width: 1280, height: 720 },
+    locale: "en-US",
+    colorScheme: "light",
+    args: ["--remote-debugging-port=0"],
+    timeout: 60_000,
+  });
+  return closerFor(context);
+}
 
 /** The network guard: which origins pages may reach, and what else they tried. */
 export interface NetworkGuard {
@@ -97,43 +142,50 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
-  // The run's one Chrome. It starts at most once per run: a second start
-  // (a new worker after a failed test) is refused, and the config stops the
-  // run at the first failure. If it does not close cleanly, global teardown
-  // raises the alarm.
+  // The run's one Chrome, started by global setup (`startRunChrome`). Each
+  // worker, a new one after a failed test included, only connects to it at
+  // the address Chrome wrote into the run's profile (127.0.0.1 only), uses
+  // its one existing context, the one Chrome was started with (its
+  // viewport, language and colour scheme are applied by global setup's own
+  // connection; harness.spec.ts checks them), and installs its own network
+  // guard. At the end only this worker's connection closes: Chrome runs on
+  // for the next worker, and the run's teardown closes it once and then
+  // judges the profile. If Chrome is not there, the worker fails; it never
+  // starts one.
   chrome: [
     async ({ playwright }, use) => {
       refuseIfAlarm([ALARM_FILE]);
       const refused = refusedModes([], process.env);
       if (refused.length > 0) {
-        throw new Error(`Chrome not started: ${refused.join(", ")} would open Playwright's inspector`);
+        throw new Error(`Chrome not used: ${refused.join(", ")} would open Playwright's inspector`);
       }
       const run = currentRun();
-      claimLaunch(run);
-      const context = await playwright.chromium.launchPersistentContext(run.profile, {
-        channel: "chrome",
-        headless: true,
-        serviceWorkers: "block",
-        handleSIGINT: false,
-        viewport: { width: 1280, height: 720 },
-        locale: "en-US",
-        colorScheme: "light",
-      });
+      const endpoint = readEndpoint(run.profile);
+      if (endpoint === undefined) {
+        throw new Error(
+          `the run's Chrome is not running (no debugging address in ${run.profile}); a test worker never starts Chrome itself`,
+        );
+      }
+      const connection = await playwright.chromium.connectOverCDP(endpoint, { timeout: 30_000 });
       try {
+        const session = await connection.newBrowserCDPSession();
+        const { userAgent } = await session.send("Browser.getVersion");
+        await session.detach();
+        if (!HEADLESS_CHROME.test(userAgent)) {
+          throw new Error(`the Chrome at ${endpoint} is not the run's headless Chrome (${userAgent})`);
+        }
+        const [context, ...others] = connection.contexts();
+        if (context === undefined || others.length > 0) {
+          throw new Error(`the run's Chrome should have exactly its one context, not ${connection.contexts().length}`);
+        }
+        await context.addInitScript(NO_SERVICE_WORKERS);
         const shared: SharedChrome = { context, profile: run.profile, guard: { allowed: new Set(), foreign: [] } };
         await installGuard(shared);
         await use(shared);
       } finally {
-        // Marked closed only when Chrome closed by itself, quickly; a close
-        // that throws or is slow enough that Playwright may have killed it
-        // leaves no mark, and global teardown raises the alarm. A Chrome
-        // killed before saving also leaves our answer in place, which
-        // global teardown treats as an alarm too (chrome-profile.ts).
-        const started = Date.now();
-        await context.close();
-        if (Date.now() - started <= CLOSE_LIMIT_MS) {
-          markClosed(run);
-        }
+        // Ends this worker's connection only (Playwright's `close` of a
+        // connected Chrome disconnects; it does not close Chrome).
+        await connection.close();
       }
     },
     { scope: "worker", timeout: 60_000 },
@@ -145,7 +197,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   // Each test gets the run's Chrome with nothing kept from the test before:
-  // no cookies, no permissions, and only its own pages, closed afterwards.
+  // no cookies, no permissions, and only its own pages, closed afterwards
+  // (also when the test failed, before its worker goes).
   context: async ({ chrome }, use) => {
     await chrome.context.clearCookies();
     await chrome.context.clearPermissions();

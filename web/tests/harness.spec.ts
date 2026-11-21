@@ -3,7 +3,7 @@
 // starts in a temporary home and answers, the stand-in Workshop speaks the
 // bridge, the network guard catches other hosts, and everything is cleaned
 // up (the fixtures check the folder is gone). Whether Chrome kept its
-// answer is judged once, after it closes, by global teardown
+// answer is judged once, after it closes, by the run's teardown
 // (chrome-profile.ts); nothing a test reads while Chrome runs can show it.
 // The page itself is served from milestone 4.3.
 
@@ -52,6 +52,16 @@ test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ chromeP
   const answer = await page.goto(`${gateway.origin}/health`);
   expect(answer?.status()).toBe(200);
   expect(await answer?.json()).toEqual({ status: "ok" });
+
+  // The page has the settings Chrome was started with, although this test
+  // reaches Chrome through its worker's connection (fixtures.ts, 2026-11-21).
+  const settings = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    language: navigator.language,
+    light: window.matchMedia("(prefers-color-scheme: light)").matches,
+  }));
+  expect(settings).toEqual({ width: 1280, height: 720, language: "en-US", light: true });
 });
 
 test("harness_stand_in_workshop_speaks_the_bridge_and_adds_the_key", async ({ page, gateway, standIn }) => {

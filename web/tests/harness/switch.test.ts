@@ -64,6 +64,10 @@ test("modes that open a browser or inspector outside the guard are refused", () 
   for (const arg of ["--ui", "--ui-port=0", "--ui-host", "--debug", "--headed", "-u"]) {
     assert.notDeepEqual(refusedModes(["node", "cli.js", "test", arg], {}), [], arg);
   }
+  // More than one worker would share the run's one Chrome context.
+  for (const arg of ["--workers", "--workers=2", "-j", "-j2", "-j=2"]) {
+    assert.notDeepEqual(refusedModes(["node", "cli.js", "test", arg], {}), [], arg);
+  }
   assert.notDeepEqual(refusedModes([], { PWDEBUG: "1" }), []);
   assert.notDeepEqual(refusedModes([], { PWDEBUG: "" }), [], "set at all");
   assert.deepEqual(refusedModes(["node", "cli.js", "test", "--grep", "x", "--list"], { PATH: "x" }), []);

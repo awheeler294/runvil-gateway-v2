@@ -36,16 +36,20 @@ config checks against the mark `test.ts` writes and removes, so
 `npx playwright test` and a variable set or left in a window never count;
 the real Hugging Face test needs `--real-hf` on the same line;
 `web/tests/harness/switch.ts`), refuses UI mode, debug, headed and
-`PWDEBUG` even then, and the pre-push hook skips them. Do not run them,
-or anything else that starts Chrome, until the owner says so. **Never run
+`PWDEBUG` and more than one worker even then, and the pre-push hook
+skips them for now. Full runs may run as needed, one Chrome per run with
+the alarm on (the owner's order, 2026-11-21); nothing else may start
+Chrome. **Never run
 any other Playwright command** (`npx playwright codegen`, `open`, `cr`,
 `ff`, `wk`, `screenshot`, `pdf`, `show-report`, `show-trace`, `install`
 and the like): they start a browser or server without the config, so the
 switch and the guard do not apply. The npm scripts expose none of them. A run
 starts Chrome once, on one profile prepared in global setup and shared by
-every test, and stops at the first failure
-(`web/tests/harness/chrome-profile.ts`, `fixtures.ts`). After Chrome
-closes, global teardown judges the profile; on any doubt (Chrome cut off,
+every test, and goes on past failing tests: Chrome is started by global
+setup in the runner, and each worker, a new one after a failure included,
+only connects to it (`web/tests/harness/global-setup.ts`,
+`chrome-profile.ts`, `fixtures.ts`). After Chrome closes, the run's
+teardown judges the profile; on any doubt (Chrome cut off,
 `Local State` missing or unreadable, an answer other than ours or what
 Chrome writes when it skips the check) it writes `web/CHROME-ALARM.txt`,
 which stops every later run. `web/CHROME-RUN-UNCHECKED.txt` is there while

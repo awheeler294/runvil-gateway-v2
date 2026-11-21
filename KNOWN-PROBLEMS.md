@@ -262,6 +262,16 @@ Changed without starting Chrome; the browser tests are still switched off.
   `node:` modules and Playwright's types); the page or its scripts
   importing Playwright; and a Node test that reaches the fixtures through
   another file.
+- **A run goes on past a failing test (2026-11-21, the owner's standing
+  order below).** Chrome is now started once by global setup, in
+  Playwright's own runner process, with the same settings plus one:
+  `--remote-debugging-port=0`, so it also listens on 127.0.0.1 only and
+  writes its address into the run's profile. Each test worker, also the
+  new one Playwright starts after a failed test, only connects to that
+  Chrome and sets up its own network guard; no worker starts Chrome, and a
+  second start is still refused. At the end Chrome is closed once and only
+  then is the profile judged (the alarm is unchanged). `maxFailures: 1` is
+  gone. Not yet run in Chrome.
 
 ### The safest next trial (proposed for the morning)
 

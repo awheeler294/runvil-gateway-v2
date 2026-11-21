@@ -28,6 +28,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 /** The latest time Chrome can keep (the largest 64-bit number), as Chrome writes it: a string. */
 export const KEPT_LAST_CHANGE = "9223372036854775807";
@@ -211,7 +212,7 @@ export function startRun(
   return run;
 }
 
-/** Global teardown's part: judges the run, removes it, and raises the alarm on any doubt. */
+/** Judges the run, removes it, and raises the alarm on any doubt (only once its Chrome has closed: `endRun`). */
 export function finishRun(run: ChromeRun, alarm: string = ALARM_FILE, unchecked: string = UNCHECKED_FILE): void {
   const problem = judgeRun(run);
   let removal: string | undefined;
@@ -225,4 +226,138 @@ export function finishRun(run: ChromeRun, alarm: string = ALARM_FILE, unchecked:
     raiseAlarm(reason, alarm);
   }
   rmSync(unchecked, { force: true });
+}
+
+// Since 2026-11-21 a run goes on past a failing test (the owner's standing
+// order, KNOWN-PROBLEMS.md), still on its one Chrome. Playwright starts a new
+// test worker after every failed test, so Chrome is no longer started by a
+// worker: global setup starts it once, in the test runner's own process,
+// keeps it for the whole run, and closes it at the end (`endRun`). Chrome is
+// started as before plus `--remote-debugging-port=0`: it then listens on
+// 127.0.0.1 only, on a port Windows picks, and writes that port and its own
+// address into `PORT_FILE` in the run's profile. Each worker reads it there
+// (`readEndpoint`) and connects to that one Chrome; none starts its own.
+
+/** How long Chrome may take to close by itself before the close counts as doubtful. */
+export const CLOSE_LIMIT_MS = 20_000;
+
+/** The file Chrome writes into its profile folder when it listens for a debugging connection. */
+export const PORT_FILE = "DevToolsActivePort";
+
+/** How long global setup waits for Chrome to write `PORT_FILE`. */
+const PORT_WAIT_MS = 10_000;
+
+/**
+ * The loopback address of the Chrome whose `PORT_FILE` holds `text` (its
+ * port, then its own path, one per line, as Chrome writes them), or
+ * `undefined` when the text is not that.
+ */
+export function endpointFrom(text: string): string | undefined {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") {
+    lines.pop();
+  }
+  const [port, path] = lines;
+  if (lines.length !== 2 || port === undefined || path === undefined) {
+    return undefined;
+  }
+  if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65_535) {
+    return undefined;
+  }
+  if (!/^\/devtools\/browser\/[0-9A-Za-z-]+$/.test(path)) {
+    return undefined;
+  }
+  return `ws://127.0.0.1:${port}${path}`;
+}
+
+/** The address the Chrome running on `profile` wrote there, or `undefined` while there is none. */
+export function readEndpoint(profile: string): string | undefined {
+  let text: string;
+  try {
+    text = readFileSync(join(profile, PORT_FILE), "utf8");
+  } catch {
+    return undefined;
+  }
+  return endpointFrom(text);
+}
+
+/** Waits up to `limitMs` for the Chrome just started on `profile` to write its address there. */
+export async function waitForEndpoint(profile: string, limitMs: number = PORT_WAIT_MS): Promise<string> {
+  const until = Date.now() + limitMs;
+  for (;;) {
+    const endpoint = readEndpoint(profile);
+    if (endpoint !== undefined) {
+      return endpoint;
+    }
+    if (Date.now() >= until) {
+      throw new Error(`Chrome wrote no debugging address into ${join(profile, PORT_FILE)} within ${limitMs} ms`);
+    }
+    await delay(100);
+  }
+}
+
+/** What the run's Chrome must offer to be closed at the end: a "close" event and close(). */
+export interface Closable {
+  on(event: "close", listener: () => void): unknown;
+  close(): Promise<void>;
+}
+
+/**
+ * The run's close for `chrome`: a Chrome that closed by itself before the
+ * run ended (it crashed, or something killed it) throws instead, so it is
+ * never marked closed cleanly and the judgement raises the alarm.
+ */
+export function closerFor(chrome: Closable): () => Promise<void> {
+  let gone = false;
+  chrome.on("close", () => {
+    gone = true;
+  });
+  return async () => {
+    if (gone) {
+      throw new Error("the run's Chrome closed before the run ended");
+    }
+    await chrome.close();
+  };
+}
+
+/**
+ * Closes the run's Chrome with `close`, and marks it closed only when it
+ * closed by itself within `limitMs`: a close that throws or is slow enough
+ * that Playwright may have killed Chrome leaves no mark, and the judgement
+ * raises the alarm. A Chrome killed before saving also leaves our answer in
+ * place, which the judgement treats as an alarm too.
+ */
+export async function closeAndMark(
+  run: ChromeRun,
+  close: () => Promise<void>,
+  limitMs: number = CLOSE_LIMIT_MS,
+  clock: () => number = Date.now,
+): Promise<void> {
+  const started = clock();
+  await close();
+  if (clock() - started <= limitMs) {
+    markClosed(run);
+  }
+}
+
+/**
+ * The end of every run, after the last worker has gone: first the run's
+ * Chrome is closed (`close`, when it was started), and only then is the run
+ * judged and removed (`finishRun`), so the judgement sees what Chrome wrote
+ * when it closed. On any doubt it raises the alarm.
+ */
+export async function endRun(
+  run: ChromeRun,
+  close: (() => Promise<void>) | undefined,
+  alarm: string = ALARM_FILE,
+  unchecked: string = UNCHECKED_FILE,
+  limitMs: number = CLOSE_LIMIT_MS,
+): Promise<void> {
+  try {
+    if (close !== undefined) {
+      await closeAndMark(run, close, limitMs);
+    }
+  } finally {
+    finishRun(run, alarm, unchecked);
+  }
 }
