@@ -1110,3 +1110,50 @@ to change.
     the sketch says ("the icon goes away"). The icon is the Runvil icon
     scaled to 32 pixels, with the tooltip `Runvil Gateway`; a `&` in the
     progress text is shown as written. *Undo:* none needed.
+120. **Pending the owner's answer: what profile `default` names when the
+    installer declined speech** (feature 6, part 3; C-3.11, S-23.3). The
+    first-run file's `default` also names the local model
+    `Qwen/Qwen3-4B-GGUF:Q4_K_M` (PLAN.md, the owner's decision 2). S-23.3
+    says that with speech declined "profile `default` names nothing", so
+    until the owner answers, that literal reading is built: `models = []`,
+    and no model loads at start (the `[[local_model]]` entry is still
+    written). The other answer, dropping only the speech models and
+    keeping the local model, is also built and tested; it is one constant,
+    `DECLINED_SPEECH_KEEPS_LOCAL_MODEL` in `settings/first_run.rs`
+    (`false` now). With speech included, `default` names the local model,
+    then `whisper-base-en` and `whisper-small-en`. *Undo:* flip the
+    constant.
+121. **Test builds never touch the real registry** (R-41, like the
+    browser): any build with debug assertions uses an empty in-memory
+    stand-in and logs `the Windows registry is left alone in test builds
+    (R-41): a stand-in is used`. So in tests the installer's choice is
+    always "absent" (speech included), and the tray (not shown in test
+    builds anyway) never writes a login entry. The real registry is used
+    only by a release build. Other systems than Windows use the same empty
+    stand-in, so speech is included there (C-3.11). *Undo:* none needed.
+122. **Only DWORD 0 declines speech.** `InstallSTT` absent, any other
+    number, a text value (even `"0"`), another kind, or a registry that
+    cannot be read (logged as a warning) all include speech, as C-3.11
+    says absent does. A decline is logged: `the installer declined speech
+    (InstallSTT = 0): the first-run file has no speech models`.
+    *Undo:* none needed.
+123. **The tick is whether the `RunvilGateway` value is there**, whatever
+    it says (C-3.10: "reads its state from the operating system only"):
+    an entry written by an older Gateway or by hand counts as ticked;
+    unticking removes it by name, as the uninstaller does; ticking writes
+    `"<this runvil-gateway.exe>" --login` (a `REG_SZ`), replacing any
+    other text. Turning an entry off in Windows' Startup apps list keeps
+    the value (Windows records that elsewhere), so the item stays ticked.
+    The tick is read when the icon appears and again after each click (the
+    menu shows the registry, not the click); a change made elsewhere while
+    the Gateway runs shows after the next click or restart. A failure to
+    read counts as unticked; a failure to write is logged and the tick
+    shows what is really there. *Undo:* none needed.
+124. **The speech models' entries are S-23.3's exactly**, `vram_gb`
+    included, so at every start the log has the usual line saying
+    `stt_model "<name>".vram_gb` is accepted but has no effect (S-2.5).
+    *Undo:* none needed.
+125. **New library: `windows-registry` 0.6.1** (MIT OR Apache-2.0, from
+    Microsoft's windows-rs), only on Windows, to read and write the two
+    values with no unsafe code. It was already built into the Gateway
+    through hyper-util, so nothing new is compiled. *Undo:* none needed.

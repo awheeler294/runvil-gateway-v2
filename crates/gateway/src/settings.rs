@@ -7,7 +7,9 @@
 //! `default` (C-12.1), selected in `gateway.state.toml` beside it, which loads the MVP's
 //! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
 //! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
-//! first-run settings; [`first_run`]). An existing file is never overwritten.
+//! first-run settings), and the recommended speech models unless the
+//! installer declined them (C-3.11, S-23.3; [`first_run`]). An existing
+//! file is never overwritten.
 //!
 //! Reading a file: its `${NAME}` references are resolved ([`expand`],
 //! S-2.3, with the `.env` beside it loaded first, [`dot_env`]); every
@@ -51,6 +53,7 @@ mod schema;
 mod timeouts;
 mod values;
 
+pub(crate) use first_run::Speech;
 #[cfg(test)]
 pub(crate) use first_run::first_run_text;
 pub(crate) use first_run::{create_new, first_run_state_text, new_key};
@@ -255,16 +258,19 @@ struct Server {
 /// new file `temp` in the same folder. Also says whether it was written now.
 /// `earlier` are problems found before the file was read (its `.env`
 /// file's, S-2.3), reported with the file's own.
+/// `speech` gives the installer's speech choice (C-3.11); it is asked only
+/// when the first-run file is written.
 pub(crate) fn load_or_create(
     path: &Path,
     temp: &Path,
     may_create: bool,
     earlier: &[String],
+    speech: &dyn Fn() -> Speech,
 ) -> Result<(Settings, bool), SettingsError> {
     let created = if !may_create || path.exists() {
         false
     } else {
-        first_run::create_first_run(path, temp)?
+        first_run::create_first_run(path, temp, speech)?
     };
     let text = fs::read_to_string(path).map_err(|source| SettingsError::Read {
         path: path.to_path_buf(),

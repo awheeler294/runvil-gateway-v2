@@ -96,6 +96,10 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 # (Apache-2.0 OR MIT), comes with it as `tray_icon::menu`. No default
 # features: those are for Linux (libappindicator, GTK), which is stage 6.
 tray-icon = { version = "=0.26.1", default-features = false }
+# MIT OR Apache-2.0. Reading and writing the current user's registry values
+# without unsafe code: the Launch at Login entry (C-3.10) and the
+# installer's speech choice (C-3.11). Already in the tree through hyper-util.
+windows-registry = "0.6.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -722,7 +722,7 @@ S-22.24
 S-22.25
 S-23.1
 S-23.2  partly built: the section is read and checked; live transcription is not built (S-23.5, S-23.7)
-S-23.3  partly built: the entries and the profile rules are checked at start-up; the recommended speech models in the first-run file (C-12.1, C-3.11) and loading them (S-23.5) are not built
+S-23.3  partly built: the entries and the profile rules are checked at start-up, and the first-run file holds the recommended speech models (C-12.1, C-3.11); loading them (S-23.5) is not built
 S-23.4
 S-23.5
 S-23.6
@@ -736,9 +736,9 @@ C-1.6
 C-2.3  partly built: the speech engine's load coming after publication (the speech engine, S-23, is not built yet)
 C-3.1  partly built: on Linux and macOS, the executable bit and the macOS app bundle layout (stage 6, other platforms); only the Windows `runvil-gateway.exe` is built and tested
 C-3.7  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs the explicit address, C-1.6, stage 2)
-C-3.9  partly built: the Launch at Login item is shown disabled (C-3.10, part 3); on macOS, not showing in the Dock (stage 6, other platforms)
-C-3.10
-C-3.11
+C-3.9  partly built: on macOS, not showing in the Dock (stage 6, other platforms)
+C-3.10  partly built: the Linux and macOS login entries (stage 6, other platforms); built and tested for Windows
+C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
 C-5.1  partly built: the entry keys `kind` and `description` and the capability fields from the settings (local models are always `chat`, `""`, `images: false`, `parallel_tool_calls: false`); online models and speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
 C-5.3
@@ -756,7 +756,6 @@ C-10.2  partly built: only the page's routes (`/config`, `/config/` and its file
 C-10.4
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
-C-12.1  partly built: the recommended speech models and the installer's choice (C-3.11) in the first-run file
 C-12.3  partly built: its online and speech models (S-16, S-23)
 C-13.1
 C-13.2

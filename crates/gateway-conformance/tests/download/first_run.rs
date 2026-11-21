@@ -75,8 +75,12 @@ fn assert_first_run_model(written: &str) {
          cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n"
     );
     assert!(written.contains(&model), "{written}");
+    // Beside the recommended speech models: test builds never read the
+    // real registry, so the installer's choice is "absent" (C-3.11).
     assert!(
-        written.contains(&format!("models = [\"{MODEL}\"]")),
+        written.contains(&format!(
+            "models = [\"{MODEL}\", \"whisper-base-en\", \"whisper-small-en\"]"
+        )),
         "{written}"
     );
 }

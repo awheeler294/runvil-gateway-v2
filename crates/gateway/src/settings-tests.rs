@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{SettingsError, first_run_text, load_or_create, new_key, parse};
+use super::{SettingsError, Speech, first_run_text, load_or_create, new_key, parse};
 
 /// A folder for one test inside the temporary folder, removed at the end.
 struct Scratch(PathBuf);
@@ -52,7 +52,7 @@ fn s2_15_new_keys_are_64_lower_case_hex_digits_and_differ() {
 #[test]
 fn the_first_run_file_reads_back() {
     let key = "ab".repeat(32);
-    let text = first_run_text(&key);
+    let text = first_run_text(&key, Speech::Included);
     assert!(text.starts_with("config-version = 0\n"), "{text}");
     let settings = parse(Path::new("s.toml"), &text).unwrap();
     assert_eq!(settings.bind.to_string(), "127.0.0.1:0");
@@ -64,13 +64,25 @@ fn the_first_run_file_reads_back() {
 fn first_run_writes_the_file_and_later_runs_keep_it() {
     let scratch = Scratch::new("first-run");
     let path = scratch.0.join("gateway-v2").join("settings.toml");
-    let (settings, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
+    let (settings, created) = load_or_create(
+        &path,
+        &path.with_extension("toml.rv-tmp"),
+        true,
+        &[],
+        &|| Speech::Included,
+    )
+    .unwrap();
     assert!(created);
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains(settings.api_key.as_str()));
-    let (again, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
+    let (again, created) = load_or_create(
+        &path,
+        &path.with_extension("toml.rv-tmp"),
+        true,
+        &[],
+        &|| Speech::Included,
+    )
+    .unwrap();
     assert!(!created);
     assert_eq!(again, settings);
     assert_eq!(fs::read_to_string(&path).unwrap(), written);
@@ -82,8 +94,14 @@ fn an_existing_file_is_used_and_never_replaced() {
     let path = scratch.0.join("settings.toml");
     let text = "config-version = 0\n[server]\napi_key = \"mine\"\nbind = \"127.0.0.1:0\"\n";
     fs::write(&path, text).unwrap();
-    let (settings, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
+    let (settings, created) = load_or_create(
+        &path,
+        &path.with_extension("toml.rv-tmp"),
+        true,
+        &[],
+        &|| Speech::Included,
+    )
+    .unwrap();
     assert!(!created);
     assert_eq!(settings.api_key.as_str(), "mine");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
@@ -176,7 +194,8 @@ fn a_leftover_half_written_first_run_file_does_not_break_the_first_run() {
     let path = folder.join("settings.toml");
     let temp = folder.join("settings.toml.4242.rv-tmp");
     fs::write(&temp, "config-version = 0\n[server]\napi_k").unwrap();
-    let (settings, created) = load_or_create(&path, &temp, true, &[]).unwrap();
+    let (settings, created) =
+        load_or_create(&path, &temp, true, &[], &|| Speech::Included).unwrap();
     assert!(created);
     assert_eq!(settings.api_key.as_str().len(), 64);
     assert!(!temp.exists(), "the new file was left behind");
@@ -193,7 +212,7 @@ fn the_first_run_file_never_replaces_one_that_appears_meanwhile() {
         "config-version = 0\n[server]\napi_key = \"theirs\"\n",
     )
     .unwrap();
-    assert!(!super::first_run::create_first_run(&path, &temp).unwrap());
+    assert!(!super::first_run::create_first_run(&path, &temp, &|| Speech::Included).unwrap());
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         "config-version = 0\n[server]\napi_key = \"theirs\"\n"
@@ -251,7 +270,11 @@ fn a_network_or_device_llama_server_path_is_a_problem() {
 
 #[test]
 fn the_first_run_profile_loads_the_mvp_model() {
-    let settings = parse(Path::new("s.toml"), &first_run_text(&"ab".repeat(32))).unwrap();
+    let settings = parse(
+        Path::new("s.toml"),
+        &first_run_text(&"ab".repeat(32), Speech::Included),
+    )
+    .unwrap();
     assert_eq!(
         settings.start_up_models(Some("default")),
         ["Qwen/Qwen3-4B-GGUF:Q4_K_M"]

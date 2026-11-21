@@ -34,6 +34,7 @@ pub(crate) mod detached;
 pub(crate) mod diagnostics;
 pub(crate) mod hand_off;
 pub(crate) mod places;
+pub(crate) mod registry;
 #[cfg(debug_assertions)]
 pub(crate) mod safeguard;
 pub(crate) mod second;
@@ -208,13 +209,15 @@ pub(crate) fn serve(
 /// or opened, as `launch` asks, off the runtime's one thread on a thread
 /// left to run by itself, so opening a browser never holds up serving or
 /// the stop; and the tray (C-3.9), unless the launch serves headless. Gives
-/// the tray's status feed and the tray, when shown.
+/// the tray's status feed and the tray, when shown; the tray keeps the
+/// login entry in `registry` (C-3.10).
 fn hand_over(
     launch: Launch,
     port: u16,
     key: &str,
     places: &Places,
     (progress, stop): (&Progress, &Stop),
+    registry: Arc<dyn registry::Registry>,
 ) -> (tray::Feed, Option<tray::Tray>) {
     let (hand_key, hand_places) = (key.to_owned(), places.clone());
     drop(std::thread::spawn(move || {
@@ -232,6 +235,8 @@ fn hand_over(
         settings_url: crate::auth::settings_url(port, key),
         places: places.clone(),
         workshop: tray::workshop_beside_gateway(),
+        registry,
+        program: std::env::current_exe().ok(),
     };
     let tray = tray::show(launch, &feed, gateway);
     (feed, tray)
@@ -247,7 +252,8 @@ async fn serving(
     profile: Option<&str>,
 ) -> Result<(), StartError> {
     let pid = std::process::id();
-    let (settings, places) = &config_file::read_settings(places, secrets, pid)?;
+    let registry = registry::for_this_run();
+    let (settings, places) = &config_file::read_settings(places, secrets, registry.as_ref(), pid)?;
     // S-1.1 step 4: the profile is chosen (C-12.2).
     let (profiles, start_up_models) = config_file::selection(settings, places, profile, pid)?;
     let listener = TcpListener::bind(settings.bind)
@@ -305,6 +311,7 @@ async fn serving(
         settings.api_key.as_str(),
         places,
         (&progress, &stop),
+        registry,
     );
     start_up(
         places,

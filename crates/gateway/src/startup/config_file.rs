@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use super::StartError;
 use super::places::Places;
+use super::registry::{self, Registry};
 use crate::log::Secrets;
 use crate::settings;
 use crate::settings::profiles::Selection;
@@ -127,10 +128,13 @@ fn chosen(path: PathBuf, how: How) -> Chosen {
 /// beside it (S-2.3; `main` loaded its variables already), hides its key
 /// from the log, logs each key accepted with no effect (S-2.5), and gives
 /// the places with the folders the settings place (S-2.16), which test
-/// builds check first (R-41).
+/// builds check first (R-41). The first-run file holds the speech models
+/// unless the installer declined them, read from `registry` only then
+/// (C-3.11).
 pub(crate) fn read_settings(
     places: &Places,
     secrets: &Secrets,
+    registry: &dyn Registry,
     pid: u32,
 ) -> Result<(settings::Settings, Places), StartError> {
     let path = &places.settings_file;
@@ -142,6 +146,7 @@ pub(crate) fn read_settings(
         &Places::first_run_temp(path, pid),
         is_default,
         &dot_env.problems,
+        &|| first_run_speech(registry),
     )?;
     secrets.hide(settings.api_key.as_str());
     for note in &settings.notes {
@@ -215,6 +220,18 @@ pub(crate) fn selection(
     let temp = Places::first_run_temp(&state_file, pid);
     let selection = Selection::new(&settings.profiles, running, state_file, temp);
     Ok((Arc::new(selection), start_up_models))
+}
+
+/// The installer's speech choice for the first-run file (C-3.11), logged.
+fn first_run_speech(registry: &dyn Registry) -> settings::Speech {
+    let speech = registry::installer_speech(registry);
+    if speech == settings::Speech::Declined {
+        tracing::info!(
+            "the installer declined speech ({} = 0): the first-run file has no speech models",
+            registry::INSTALL_STT
+        );
+    }
+    speech
 }
 
 /// Writes the first-run profile selection, `default`, beside the first-run

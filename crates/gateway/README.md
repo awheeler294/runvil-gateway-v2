@@ -8,7 +8,12 @@ settings file at the contract's place (C-12.1: `--config <PATH>`, then
 `RUNVIL_GATEWAY_CONFIG` naming an existing file, then `gateway.toml` beside
 the program, in the working folder, and in `<home>/.runvil`; when none exists
 it writes `<home>/.runvil/gateway.toml`, starting `config-version = 0`, with a
-random key, `trust_loopback = true` and the profile `default`, and
+random key, `trust_loopback = true`, the recommended speech models
+`whisper-base-en` and `whisper-small-en` unless the Windows installer
+declined them (C-3.11: `HKCU\Software\Runvil\Runvil` value `InstallSTT`
+DWORD 0, read only then; with speech declined the profile names nothing
+until the owner decides, OVERNIGHT-DECISIONS.md 120) and the profile
+`default`, and
 `gateway.state.toml` beside it selecting `default`; it never replaces
 either), loads the `.env` file beside the settings file into its environment
 (variables already set win) and resolves `${NAME}` in text values, reads and
@@ -137,12 +142,16 @@ with `--no-tray` or `--print-url`: a disabled status line (`Starting`
 while its start-up work runs, `Running - ready`, `Running - <progress
 text>` while busy, `Error - serving stopped`), Workshop (starts
 `runvil-workshop.exe` from the Gateway's folder; disabled when it is not
-there), Settings (opens the Settings URL), Launch at Login (disabled until
-C-3.10 is built) and Quit (the same clean stop as `POST /shutdown`).
+there), Settings (opens the Settings URL), Launch at Login (ticked when
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` has the value
+`RunvilGateway`; choosing it writes `"<runvil-gateway.exe>" --login` there
+or removes it, C-3.10, `startup::registry`)
+and Quit (the same clean stop as `POST /shutdown`).
 Workshop and the browser are started detached and outside the Gateway's
 job object (`startup::detached`; the browser through `explorer.exe`), so
 they stay open after it. Test builds never show the icon: they log
-`the tray icon is left out in test builds (R-41)`.
+`the tray icon is left out in test builds (R-41)`, and never touch the
+real registry: they use an empty stand-in (speech included).
 `GET /admin/system` (this computer, key or cookie) reports the processor,
 memory, the least free drive among the Gateway's folders (the folder
 shown only to the sign-in cookie) and the graphics cards from the model
@@ -177,7 +186,7 @@ come from the Rust types through `schemars`. The committed copy is
 refresh it and the page's types (`web/src/types`).
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
-waiting launch, the stop, the tray, starting programs that outlive the Gateway), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
+waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and

@@ -5,8 +5,9 @@
 //! The menu, top to bottom: a disabled status line, **Workshop** (starts
 //! `runvil-workshop(.exe)` from the Gateway's own folder; disabled when it
 //! is not there), **Settings** (opens the Settings URL, C-8.3), a
-//! separator, **Launch at Login** (a check item, shown disabled until
-//! C-3.10 is built), a separator and **Quit** (the same clean stop as
+//! separator, **Launch at Login** (a check item, ticked when the login
+//! entry is there; choosing it writes or removes that entry, C-3.10,
+//! [`super::registry`]), a separator and **Quit** (the same clean stop as
 //! `POST /shutdown`, S-1.26, C-3.7). The status line is `Starting` while
 //! the start-up work runs (S-1.1 steps 6 to 8), `Running - ready` when
 //! nothing is busy, `Running - <text>` while the progress summary is busy
@@ -30,6 +31,7 @@ use tokio::sync::watch;
 
 use super::cli::Launch;
 use super::places::Places;
+use super::registry::{self, Registry};
 use super::stop::Stop;
 use crate::progress::{Progress, Summary};
 
@@ -69,7 +71,7 @@ pub(crate) enum Choice {
     Workshop,
     /// Open the Settings page.
     Settings,
-    /// Launch at Login (C-3.10, not built yet).
+    /// Launch at Login (C-3.10): writes or removes the login entry.
     LaunchAtLogin,
     /// Stop the Gateway.
     Quit,
@@ -130,8 +132,9 @@ pub(crate) enum Entry {
 }
 
 /// The menu, top to bottom (C-3.9), with `status` on its first line and
-/// Workshop enabled when `workshop` is beside the Gateway.
-pub(crate) fn layout(status: String, workshop: bool) -> Vec<Entry> {
+/// Workshop enabled when `workshop` is beside the Gateway and Launch at
+/// Login ticked when `login` (the login entry is there, C-3.10).
+pub(crate) fn layout(status: String, workshop: bool, login: bool) -> Vec<Entry> {
     let item = |choice, text, enabled| Entry::Item {
         choice,
         text,
@@ -142,12 +145,11 @@ pub(crate) fn layout(status: String, workshop: bool) -> Vec<Entry> {
         item(Choice::Workshop, "Workshop", workshop),
         item(Choice::Settings, "Settings", true),
         Entry::Separator,
-        // Part 3 builds it (C-3.10); until then it is shown disabled.
         Entry::Check {
             choice: Choice::LaunchAtLogin,
             text: "Launch at Login",
-            enabled: false,
-            checked: false,
+            enabled: true,
+            checked: login,
         },
         Entry::Separator,
         item(Choice::Quit, "Quit", true),
@@ -180,6 +182,8 @@ pub(crate) trait Actions {
     fn settings(&self);
     /// Stops the Gateway.
     fn quit(&self);
+    /// Writes the login entry when it is not there, else removes it.
+    fn launch_at_login(&self);
 }
 
 /// Does what `choice` asks with `actions`.
@@ -188,7 +192,7 @@ pub(crate) fn react(choice: Choice, actions: &dyn Actions) {
         Choice::Workshop => actions.workshop(),
         Choice::Settings => actions.settings(),
         Choice::Quit => actions.quit(),
-        Choice::LaunchAtLogin => {}
+        Choice::LaunchAtLogin => actions.launch_at_login(),
     }
 }
 
@@ -202,6 +206,18 @@ pub(crate) struct Gateway {
     pub(crate) places: Places,
     /// Workshop's program beside the Gateway, if there.
     pub(crate) workshop: Option<PathBuf>,
+    /// Where the login entry is kept (C-3.10; a stand-in in test builds).
+    pub(crate) registry: Arc<dyn Registry>,
+    /// The Gateway's own program, which the login entry starts; `None`
+    /// when it cannot be found.
+    pub(crate) program: Option<PathBuf>,
+}
+
+impl Gateway {
+    /// Whether the login entry is there now (C-3.10): the tick.
+    pub(crate) fn launches_at_login(&self) -> bool {
+        registry::launches_at_login(self.registry.as_ref())
+    }
 }
 
 impl Actions for Gateway {
@@ -226,6 +242,21 @@ impl Actions for Gateway {
     fn quit(&self) {
         tracing::info!("the tray's Quit asked the Gateway to stop");
         self.stop.request();
+    }
+
+    fn launch_at_login(&self) {
+        let Some(program) = &self.program else {
+            tracing::warn!(
+                "cannot change Launch at Login: the Gateway's own program was not found"
+            );
+            return;
+        };
+        let on = !self.launches_at_login();
+        match registry::set_launch_at_login(self.registry.as_ref(), program, on) {
+            Ok(()) if on => tracing::info!("Launch at Login is on: wrote the login entry"),
+            Ok(()) => tracing::info!("Launch at Login is off: removed the login entry"),
+            Err(error) => tracing::warn!("cannot change Launch at Login: {error}"),
+        }
     }
 }
 

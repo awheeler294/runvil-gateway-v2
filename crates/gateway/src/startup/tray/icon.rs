@@ -75,9 +75,14 @@ mod windows {
     /// Builds the menu from [`layout`], shows the icon and runs its loop.
     pub(super) fn run(feed: &Feed, gateway: &Gateway) -> Result<(), String> {
         let mut shown = feed.line();
-        let entries = layout(shown.clone(), gateway.workshop.is_some());
+        let entries = layout(
+            shown.clone(),
+            gateway.workshop.is_some(),
+            gateway.launches_at_login(),
+        );
         let menu = Menu::new();
         let mut status = None;
+        let mut login = None;
         for entry in entries {
             let item: Box<dyn IsMenuItem> = match entry {
                 Entry::Status(text) => {
@@ -95,13 +100,11 @@ mod windows {
                     text,
                     enabled,
                     checked,
-                } => Box::new(CheckMenuItem::with_id(
-                    choice.id(),
-                    text,
-                    enabled,
-                    checked,
-                    None,
-                )),
+                } => {
+                    let check = CheckMenuItem::with_id(choice.id(), text, enabled, checked, None);
+                    login = Some(check.clone());
+                    Box::new(check)
+                }
                 Entry::Separator => Box::new(PredefinedMenuItem::separator()),
             };
             menu.append(item.as_ref())
@@ -124,6 +127,10 @@ mod windows {
             while let Ok(event) = MenuEvent::receiver().try_recv() {
                 if let Some(choice) = Choice::from_id(event.id.as_ref()) {
                     react(choice, gateway);
+                    // The tick shows the registry, not the click (C-3.10).
+                    if let (Choice::LaunchAtLogin, Some(login)) = (choice, &login) {
+                        login.set_checked(gateway.launches_at_login());
+                    }
                 }
             }
             let line = feed.line();

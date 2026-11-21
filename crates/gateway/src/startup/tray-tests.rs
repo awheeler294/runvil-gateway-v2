@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::fs;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use super::{
@@ -11,6 +11,7 @@ use crate::llama::scratch::Scratch;
 use crate::progress::{Progress, Summary};
 use crate::startup::cli::Launch;
 use crate::startup::places::{HOME_VARIABLE, Places};
+use crate::startup::registry::{self, Registry as _, StandIn};
 use crate::startup::stop::Stop;
 
 fn busy(text: &str) -> Summary {
@@ -29,26 +30,73 @@ fn item(choice: Choice, text: &'static str, enabled: bool) -> Entry {
 }
 
 #[test]
-fn c3_9_the_menu_has_the_contracts_items_in_its_order() {
-    for workshop in [true, false] {
+fn c3_9_c3_10_the_menu_has_the_contracts_items_in_its_order() {
+    for (workshop, login) in [(true, false), (false, true), (true, true), (false, false)] {
         assert_eq!(
-            layout("Running - ready".to_owned(), workshop),
+            layout("Running - ready".to_owned(), workshop, login),
             [
                 Entry::Status("Running - ready".to_owned()),
                 item(Choice::Workshop, "Workshop", workshop),
                 item(Choice::Settings, "Settings", true),
                 Entry::Separator,
+                // Ticked when the login entry is there (C-3.10).
                 Entry::Check {
                     choice: Choice::LaunchAtLogin,
                     text: "Launch at Login",
-                    enabled: false,
-                    checked: false,
+                    enabled: true,
+                    checked: login,
                 },
                 Entry::Separator,
                 item(Choice::Quit, "Quit", true),
             ]
         );
     }
+}
+
+#[test]
+fn c3_10_the_trays_launch_at_login_toggles_the_entry() {
+    let folder = Scratch::new("c3_10_tray_toggle");
+    let program = folder.join("runvil-gateway.exe");
+    let stand_in = Arc::new(StandIn::default());
+    let gateway = Gateway {
+        stop: Stop::new(),
+        settings_url: String::new(),
+        places: places_in(&folder),
+        workshop: None,
+        registry: stand_in.clone(),
+        program: Some(program.clone()),
+    };
+    assert!(!gateway.launches_at_login());
+    react(Choice::LaunchAtLogin, &gateway);
+    assert!(gateway.launches_at_login());
+    assert_eq!(
+        stand_in
+            .get(registry::RUN_KEY, registry::RUN_VALUE)
+            .unwrap(),
+        Some(registry::Value::Text(registry::login_entry(&program)))
+    );
+    react(Choice::LaunchAtLogin, &gateway);
+    assert!(!gateway.launches_at_login());
+    assert_eq!(stand_in.len(), 0);
+    // Nothing else happened.
+    assert!(!*gateway.stop.watch().borrow());
+    assert!(!folder.join("home").exists());
+}
+
+#[test]
+fn c3_10_with_no_program_path_ticking_writes_nothing() {
+    let folder = Scratch::new("c3_10_no_program");
+    let stand_in = Arc::new(StandIn::default());
+    let gateway = Gateway {
+        stop: Stop::new(),
+        settings_url: String::new(),
+        places: places_in(&folder),
+        workshop: None,
+        registry: stand_in.clone(),
+        program: None,
+    };
+    react(Choice::LaunchAtLogin, &gateway);
+    assert_eq!(stand_in.len(), 0);
 }
 
 #[test]
@@ -161,6 +209,9 @@ impl Actions for Recorded {
     fn quit(&self) {
         self.0.borrow_mut().push("quit");
     }
+    fn launch_at_login(&self) {
+        self.0.borrow_mut().push("launch at login");
+    }
 }
 
 #[test]
@@ -169,8 +220,7 @@ fn c3_9_each_item_calls_its_own_action() {
         (Choice::Workshop, vec!["workshop"]),
         (Choice::Settings, vec!["settings"]),
         (Choice::Quit, vec!["quit"]),
-        // Launch at Login is part 3 (C-3.10): shown disabled, does nothing.
-        (Choice::LaunchAtLogin, vec![]),
+        (Choice::LaunchAtLogin, vec!["launch at login"]),
     ] {
         let recorded = Recorded::default();
         react(choice, &recorded);
@@ -210,6 +260,8 @@ fn s1_26_c3_7_the_trays_quit_asks_for_the_same_stop_as_shutdown() {
         settings_url: "http://127.0.0.1:1/auth?key=k".to_owned(),
         places: places_in(&folder),
         workshop: None,
+        registry: Arc::new(StandIn::default()),
+        program: None,
     };
     assert!(!*stop.watch().borrow());
     react(Choice::Quit, &gateway);
@@ -226,6 +278,8 @@ fn c8_3_s3_3_the_trays_settings_item_opens_the_settings_url() {
         settings_url: url.clone(),
         places: places.clone(),
         workshop: None,
+        registry: Arc::new(StandIn::default()),
+        program: None,
     };
     react(Choice::Settings, &gateway);
     // Test builds record the URL in place of opening a browser (R-41).
@@ -242,6 +296,8 @@ fn c3_9_choosing_workshop_with_none_beside_starts_nothing() {
         settings_url: String::new(),
         places: places_in(&folder),
         workshop: None,
+        registry: Arc::new(StandIn::default()),
+        program: None,
     };
     react(Choice::Workshop, &gateway);
     assert!(!*gateway.stop.watch().borrow());

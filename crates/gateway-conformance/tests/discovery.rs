@@ -132,11 +132,16 @@ mod tests {
         let (gateway, first) = start_live(&home, GatewayCommand::new(&home).first_run()).unwrap();
         gateway.kill().unwrap();
         let settings = fs::read_to_string(settings_path(&home)).unwrap();
-        // The first-run profile loads the MVP's model (PLAN.md).
+        // The first-run profile loads the MVP's model (PLAN.md) and names
+        // the recommended speech models: test builds never read the real
+        // registry, so the installer's choice is "absent" (C-3.11, S-23.3).
         assert!(
-            settings.contains("models = [\"Qwen/Qwen3-4B-GGUF:Q4_K_M\"]"),
+            settings.contains(
+                "models = [\"Qwen/Qwen3-4B-GGUF:Q4_K_M\", \"whisper-base-en\", \"whisper-small-en\"]"
+            ),
             "{settings}"
         );
+        assert_eq!(settings.matches("[[stt_model]]\n").count(), 2, "{settings}");
         // At a 32,768-token context with 8-bit conversation memory (PLAN.md,
         // the owner's decision of 2026-11-19).
         assert!(
