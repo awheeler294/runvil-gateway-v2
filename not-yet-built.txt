@@ -13,7 +13,7 @@
 # ones that are not fully built, and record the new commit below.
 # spec commit: 4a7197d39c05f297eed6627b23ee2ba667ccbdd7
 
-S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 5 the tray (C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
+S-1.1  partly built: in step 5 the tray (C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
 S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
@@ -33,7 +33,6 @@ S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26
-S-1.27
 S-2.1
 S-2.2
 S-2.3  partly built: `GET /admin/env` and its answer (with `env_file_error`), and `PUT /admin/env`'s 405
@@ -737,7 +736,7 @@ C-1.6
 C-2.3  partly built: the speech engine's load coming after publication (the speech engine, S-23, is not built yet)
 C-3.1  partly built: on Linux and macOS, the executable bit and the macOS app bundle layout (stage 6, other platforms); only the Windows `runvil-gateway.exe` is built and tested
 C-3.2  partly built: the tray icon where a desktop exists (C-3.9)
-C-3.6  partly built: `--config`, `--no-tray` and the `diagnostics` subcommand; `--version`, `--help`, `--profile`, `--print-url`, `--browser` and `--login` are built; `--help` has only an inside test
+C-3.6  partly built: `--no-tray` leaving out the tray icon (no tray yet, C-3.9); every option and `diagnostics` are built and tested from outside
 C-3.7  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs the explicit address, C-1.6, stage 2)
 C-3.9
 C-3.10

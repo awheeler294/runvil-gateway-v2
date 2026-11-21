@@ -20,7 +20,7 @@
 //! models are downloaded and their model servers started (S-1.1 step 8,
 //! [`crate::download`], [`crate::llama::load`]).
 //!
-//! Ctrl+C and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
+//! Ctrl+C, closing the console window and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
 //! `shutting down` is logged, event streams end, no new connections are
 //! accepted, open ones get up to 10 seconds,
 //! every model server is stopped (S-1.20), the discovery file is removed
@@ -29,6 +29,7 @@
 pub(crate) mod cli;
 pub(crate) mod config_file;
 mod connections;
+pub(crate) mod diagnostics;
 pub(crate) mod hand_off;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
@@ -300,7 +301,7 @@ async fn serving(
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
-        () = ctrl_c() => Ok(()),
+        () = stop::from_console() => Ok(()),
     };
     if outcome.is_ok() {
         tracing::info!("shutting down");
@@ -481,12 +482,4 @@ fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
         .filter(|token| !token.is_empty())?;
     secrets.hide(&token);
     Some(token)
-}
-
-/// Waits for Ctrl+C; never ends when it cannot be listened for.
-async fn ctrl_c() {
-    if let Err(error) = tokio::signal::ctrl_c().await {
-        tracing::warn!("cannot listen for Ctrl+C: {error}");
-        std::future::pending::<()>().await;
-    }
 }

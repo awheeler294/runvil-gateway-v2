@@ -65,11 +65,36 @@ pub(crate) struct Candidates {
 }
 
 impl Candidates {
+    /// Where to look, given `--config`'s value, the environment read
+    /// through `var`, and the default file `default`.
+    pub(crate) fn from_env(
+        command_line: Option<PathBuf>,
+        var: impl Fn(&str) -> Option<OsString>,
+        default: PathBuf,
+    ) -> Self {
+        Self {
+            command_line,
+            variable: var(VARIABLE),
+            program_dir: std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(Path::to_path_buf)),
+            working_dir: std::env::current_dir().ok(),
+            default,
+        }
+    }
+
     /// Chooses the file as the module says; `is_file` says whether a path
     /// names an existing file.
     pub(crate) fn choose(&self, is_file: impl Fn(&Path) -> bool) -> Chosen {
+        self.found(is_file)
+            .unwrap_or_else(|| chosen(self.default.clone(), How::StateFolder))
+    }
+
+    /// The file chosen before the default one: `--config`'s, or the first
+    /// existing file of the others; `None` when only the default is left.
+    pub(crate) fn found(&self, is_file: impl Fn(&Path) -> bool) -> Option<Chosen> {
         if let Some(path) = &self.command_line {
-            return chosen(path.clone(), How::CommandLine);
+            return Some(chosen(path.clone(), How::CommandLine));
         }
         let variable = self
             .variable
@@ -89,10 +114,7 @@ impl Candidates {
         ]
         .into_iter()
         .find_map(|(path, how)| path.filter(|path| is_file(path)).map(|path| (path, how)));
-        match found {
-            Some((path, how)) => chosen(path, how),
-            None => chosen(self.default.clone(), How::StateFolder),
-        }
+        found.map(|(path, how)| chosen(path, how))
     }
 }
 

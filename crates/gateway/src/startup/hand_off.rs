@@ -186,6 +186,7 @@ mod tests {
             print_url,
             browser,
             login,
+            no_tray: false,
         }
     }
 

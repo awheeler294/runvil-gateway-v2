@@ -75,9 +75,10 @@ the code).
     `gateway.log` (it opened the log to append before it held the lock),
     and a losing launch that opens `gateway.log` just before the winner
     rotates it writes into `gateway.log.1`;
-  - closing the console window (`CTRL_CLOSE_EVENT`) is not handled, only
-    Ctrl+C, so `gateway.json` is left behind (Workshop treats it as stale);
-  - Ctrl+C has no outside test (the owner checks it by hand).
+  - Ctrl+C has no outside test (the owner checks it by hand). A tried
+    helper that sends it needs a few lines of `unsafe` code in the test
+    crate, which is not on the `unsafe` allowlist (feature 6, part 1:
+    a question for the owner).
 
 - **The llama.cpp install** (left from milestone 2.1's review):
   - checking the download also against the digest and size PLAN.md

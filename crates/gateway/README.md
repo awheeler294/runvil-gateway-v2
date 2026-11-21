@@ -26,9 +26,12 @@ no profile; loads and unloads nothing until the next start),
 `/admin/status` (with the running profile, or null), the
 `/admin/progress` event stream (heartbeat every 15 s) and `POST /shutdown`,
 with the `Host` check, the key check, the error envelope and 404/405 for
-anything else. `POST /shutdown` and Ctrl+C run the same stop: `shutting
+anything else. `POST /shutdown`, Ctrl+C and closing its console window
+(Windows ends the process a few seconds later) run the same stop: `shutting
 down` in the log, event streams end, no new connections, up to 10 seconds
 for open ones, `gateway.json` removed if it is still this process's, exit 0.
+That order is the spec's (S-1.24), so a console close during a chat or a
+download may leave `gateway.json` behind; readers find it stale (C-1.4).
 A launch that finds the instance lock held never serves beside the holder:
 it waits up to 30 s for the holder's live `gateway.json` and exits 0, or
 serves if the lock comes free first; on time-out it logs why and exits 1.
@@ -116,6 +119,19 @@ Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
 `--login`). Test builds never open a browser: they record the URL in
 `<home>/.runvil/test-opened-urls.txt`.
+The command line (C-3.6) also has `--no-tray` (no tray icon) and
+`runvil-gateway diagnostics [--config <PATH>]` (S-1.27,
+`startup::diagnostics`): a pretty-printed JSON report of the state folder,
+the settings file C-12.1 would use, `gateway.log` and its five rotated
+copies, `gateway.json` (each `{"path", "exists"}`), whether a Gateway runs
+(its `gateway.json` is live) and the version, printed before the log or
+any file is touched; it reads no settings and prints no key. There is no
+`help` subcommand (C-3.6): `help` is an unknown argument. `--help`,
+`--version` and `diagnostics` need no home folder (the old bug
+runvil-gateway#2): places under it are then `null`, and test builds'
+safeguard checks only the settings files named on the command line or in
+`RUNVIL_GATEWAY_CONFIG`; serving still stops, saying on standard error
+that the home folder is unknown.
 `GET /admin/system` (this computer, key or cookie) reports the processor,
 memory, the least free drive among the Gateway's folders (the folder
 shown only to the sign-in cookie) and the graphics cards from the model

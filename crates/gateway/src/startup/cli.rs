@@ -1,6 +1,8 @@
-//! The command line (C-3.6). The MVP has `--version`, `--help`, `--profile <NAME>` (C-12.2),
-//! `--config <PATH>` (C-12.1), `--print-url`, `--browser` and `--login`; `--version` and `--help`
-//! answer before any file is touched (the owner's sprint-1 answer).
+//! The command line (C-3.6): `--version`, `--help`, `--config <PATH>` (C-12.1), `--profile
+//! <NAME>` (C-12.2), `--no-tray`, `--print-url`, `--browser`, `--login` and the `diagnostics`
+//! subcommand (S-1.27), which takes `--config` too, before or after it. `--version`, `--help`
+//! and `diagnostics` answer before any file is written or the log is touched (S-1.1 step 1;
+//! the owner's sprint-1 answer).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -14,6 +16,10 @@ pub(crate) const PROGRAM: &str = "runvil-gateway";
 /// What the command line asks of a launch that serves, or that finds a
 /// Gateway already serving (C-3.5, C-3.6).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent on-or-off option of the command line (C-3.6)"
+)]
 pub(crate) struct Launch {
     /// `--print-url`: print the Settings URL on a line of its own.
     pub(crate) print_url: bool,
@@ -22,6 +28,8 @@ pub(crate) struct Launch {
     /// `--login`: the launch came from the login entry; never open a
     /// browser.
     pub(crate) login: bool,
+    /// `--no-tray`: serve headless, with no tray icon.
+    pub(crate) no_tray: bool,
 }
 
 /// What the command line asks for.
@@ -29,6 +37,8 @@ pub(crate) struct Launch {
 pub(crate) enum Asked {
     /// Serve, or hand over to the Gateway already serving.
     Serve(Launch),
+    /// Print the `diagnostics` report and exit (S-1.27).
+    Diagnostics,
     /// The answer was printed (`--version`, `--help`, or a usage error);
     /// exit with this status.
     Exit(ExitCode),
@@ -53,12 +63,16 @@ fn command() -> clap::Command {
         .bin_name(PROGRAM)
         .display_name(PROGRAM)
         .version(env!("CARGO_PKG_VERSION"))
+        // C-3.6 has `--help` but no `help` subcommand: it is an unknown
+        // argument.
+        .disable_help_subcommand(true)
         .about("The Runvil Gateway: serves local models to Runvil Workshop and other programs.")
         .arg(
             Arg::new("config")
                 .long("config")
                 .value_name("PATH")
                 .value_parser(clap::value_parser!(PathBuf))
+                .global(true)
                 .help("Use this settings file instead of looking for gateway.toml"),
         )
         .arg(
@@ -67,6 +81,10 @@ fn command() -> clap::Command {
                 .value_name("NAME")
                 .help("Start with this profile for this run, without saving it as the selection"),
         )
+        .arg(flag(
+            "no-tray",
+            "Serve without a tray icon; Ctrl+C stops the Gateway cleanly",
+        ))
         .arg(flag(
             "print-url",
             "Print the Settings page's sign-in URL once serving (or the running Gateway's)",
@@ -79,7 +97,13 @@ fn command() -> clap::Command {
             "login",
             "Started by the login entry (Launch at Login): never open a browser",
         ))
+        .subcommand(clap::Command::new(DIAGNOSTICS).about(
+            "Print a read-only JSON report of where the Gateway keeps its files and whether one runs, then exit",
+        ))
 }
+
+/// The `diagnostics` subcommand's name (C-3.6, S-1.27).
+const DIAGNOSTICS: &str = "diagnostics";
 
 /// Reads the command line `args` (the program's own path first), printing
 /// nothing yet.
@@ -108,10 +132,12 @@ impl CommandLine {
     /// What the command line asks for, printing any answer it asks for.
     pub(crate) fn answer(self) -> Asked {
         match self.0 {
+            Ok(matches) if matches.subcommand_name() == Some(DIAGNOSTICS) => Asked::Diagnostics,
             Ok(matches) => Asked::Serve(Launch {
                 print_url: matches.get_flag("print-url"),
                 browser: matches.get_flag("browser"),
                 login: matches.get_flag("login"),
+                no_tray: matches.get_flag("no-tray"),
             }),
             Err(error) => {
                 // Standard output may be missing; there is nowhere else to say it.
@@ -207,6 +233,56 @@ mod tests {
         assert_eq!(
             read(args(&["x", "--profile"])),
             Asked::Exit(ExitCode::from(2))
+        );
+    }
+
+    #[test]
+    fn c3_6_no_tray_is_read() {
+        assert_eq!(
+            read(args(&["x", "--no-tray", "--login"])),
+            Asked::Serve(Launch {
+                no_tray: true,
+                login: true,
+                ..Launch::default()
+            })
+        );
+    }
+
+    #[test]
+    fn s1_27_diagnostics_is_a_subcommand_taking_config_before_or_after() {
+        for list in [
+            &["x", "diagnostics"][..],
+            &["x", "diagnostics", "--config", "my.toml"],
+            &["x", "--config", "my.toml", "diagnostics"],
+        ] {
+            let parsed = super::parse(args(list));
+            let config = parsed.config();
+            assert_eq!(parsed.answer(), Asked::Diagnostics, "{list:?}");
+            if list.len() > 2 {
+                assert_eq!(config, Some(std::path::PathBuf::from("my.toml")));
+            }
+        }
+        assert_eq!(
+            read(args(&["x", "diagnostics", "--nope"])),
+            Asked::Exit(ExitCode::from(2))
+        );
+    }
+
+    /// C-3.6 lists no `help` subcommand, so it is an unknown argument and
+    /// `--help` does not offer it.
+    #[test]
+    fn c3_6_there_is_no_help_subcommand() {
+        assert_eq!(read(args(&["x", "help"])), Asked::Exit(ExitCode::from(2)));
+        assert_eq!(
+            read(args(&["x", "help", "diagnostics"])),
+            Asked::Exit(ExitCode::from(2))
+        );
+        let usage = super::command().render_help().to_string();
+        assert!(
+            !usage
+                .lines()
+                .any(|line| line.trim_start().starts_with("help")),
+            "{usage}"
         );
     }
 

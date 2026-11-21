@@ -13,6 +13,9 @@ use crate::places::check_inside;
 use crate::{
     HarnessError, TestHome, gateway_environment, gateway_exe, gateway_places, github_is_local,
 };
+use spawn::spawn_detached;
+
+mod spawn;
 
 /// How often a running process is looked at while waiting for it.
 const POLL: Duration = Duration::from_millis(20);
@@ -34,7 +37,7 @@ pub struct GatewayCommand<'home> {
     home: &'home TestHome,
     args: Vec<OsString>,
     overrides: Vec<(OsString, OsString)>,
-    check_places: bool,
+    home_folder: HomeFolder,
     first_run: bool,
     real_network: bool,
     style: Style,
@@ -55,6 +58,19 @@ enum Style {
     WorkshopExact,
 }
 
+/// The Gateway's home folder, and how its places are checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HomeFolder {
+    /// In the test folder; every place is checked before the start.
+    Checked,
+    /// In the test folder, but not checked: only for the safeguard's own
+    /// tests.
+    Unchecked,
+    /// None at all (`without_home`): only the temporary folders are
+    /// checked.
+    Missing,
+}
+
 impl<'home> GatewayCommand<'home> {
     /// A command with no arguments and the test environment of
     /// [`gateway_environment`].
@@ -64,7 +80,7 @@ impl<'home> GatewayCommand<'home> {
             home,
             args: Vec::new(),
             overrides: Vec::new(),
-            check_places: true,
+            home_folder: HomeFolder::Checked,
             first_run: false,
             real_network: false,
             style: Style::Collected,
@@ -92,7 +108,7 @@ impl<'home> GatewayCommand<'home> {
     /// refuse such folders itself (R-41.5).
     #[must_use]
     pub fn skip_place_check_for_safeguard_test(mut self) -> Self {
-        self.check_places = false;
+        self.home_folder = HomeFolder::Unchecked;
         self
     }
 
@@ -142,12 +158,27 @@ impl<'home> GatewayCommand<'home> {
         self
     }
 
+    /// Gives the Gateway no home folder: `USERPROFILE` and `HOME` are left
+    /// out of its environment (the old bug runvil-gateway#2). No settings
+    /// file is written for it, and only the temporary folders are checked,
+    /// since no other place can be worked out without a home folder.
+    #[must_use]
+    pub fn without_home(mut self) -> Self {
+        self.home_folder = HomeFolder::Missing;
+        self
+    }
+
     /// The whole environment the Gateway gets.
     #[must_use]
     pub fn environment(&self) -> Vec<(OsString, OsString)> {
         let mut vars = gateway_environment(self.home);
         if self.real_network {
             vars.retain(|(key, _)| !key.eq_ignore_ascii_case("RUNVIL_GITHUB_API_URL"));
+        }
+        if self.home_folder == HomeFolder::Missing {
+            vars.retain(|(key, _)| {
+                !(key.eq_ignore_ascii_case("USERPROFILE") || key.eq_ignore_ascii_case("HOME"))
+            });
         }
         for (name, value) in &self.overrides {
             let same = |key: &OsString| {
@@ -166,7 +197,7 @@ impl<'home> GatewayCommand<'home> {
     /// The process to start, after the place check.
     fn command(&self) -> Result<Command, HarnessError> {
         let vars = self.environment();
-        if self.real_network && !self.check_places {
+        if self.real_network && self.home_folder == HomeFolder::Unchecked {
             return Err(HarnessError::NetworkWithoutPlaceCheck);
         }
         if self.real_network {
@@ -176,7 +207,13 @@ impl<'home> GatewayCommand<'home> {
         } else {
             check_github(&vars)?;
         }
-        if self.check_places {
+        if self.home_folder == HomeFolder::Missing {
+            let temporary: Vec<_> = gateway_places(&vars)
+                .into_iter()
+                .filter(|place| place.may_be_root)
+                .collect();
+            check_inside(self.home.root(), &temporary)?;
+        } else if self.home_folder == HomeFolder::Checked {
             let places = gateway_places(&vars);
             check_inside(self.home.root(), &places)?;
             let place = |name: &str| {
@@ -410,53 +447,6 @@ impl RunningGateway {
 impl Drop for RunningGateway {
     fn drop(&mut self) {
         self.stop();
-    }
-}
-
-/// Windows: a new process group (C-3.2).
-#[cfg(windows)]
-const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-/// Windows: no console (C-3.2).
-#[cfg(windows)]
-const DETACHED_PROCESS: u32 = 0x0000_0008;
-/// Windows: outside the starting process's job object, where allowed
-/// (C-3.2).
-#[cfg(windows)]
-const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-
-/// Spawns `command` detached as Workshop does (C-3.2): on Windows in a new
-/// process group with no console, elsewhere in its own process group. With
-/// `breakaway`, on Windows it first asks to break away from the job object
-/// too, and tries again without when that is refused (a job that forbids
-/// breakaway refuses with "access denied"), exactly as Workshop does.
-fn spawn_detached(command: &mut Command, breakaway: bool) -> std::io::Result<Child> {
-    #[cfg(not(windows))]
-    let _ = breakaway;
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        let detached = CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS;
-        if !breakaway {
-            return command.creation_flags(detached).spawn();
-        }
-        match command
-            .creation_flags(detached | CREATE_BREAKAWAY_FROM_JOB)
-            .spawn()
-        {
-            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
-                command.creation_flags(detached).spawn()
-            }
-            result => result,
-        }
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt as _;
-        command.process_group(0).spawn()
-    }
-    #[cfg(not(any(windows, unix)))]
-    {
-        command.spawn()
     }
 }
 

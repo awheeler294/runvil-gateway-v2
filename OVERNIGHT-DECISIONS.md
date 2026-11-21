@@ -1019,3 +1019,46 @@ to change.
     `default`, as a first run does; tests that write their own settings
     with a profile call `select_profile`. Without it those homes would now
     start with no profile.
+107. **Closing the console window stops cleanly** (feature 6, part 1; the
+    LATER.md item): on Windows the Gateway listens for its console window
+    closing as well as Ctrl+C, and runs the same stop sequence (S-1.24).
+    Windows ends the process a few seconds after the window closes, so a
+    slow stop may be cut short there (model servers still end with the
+    Gateway, S-1.22). Ctrl+Break, signing out and shutting Windows down
+    are not listened for (the spec names only Ctrl+C). The log says which
+    one asked: `Ctrl+C asked the Gateway to stop` or `the console window
+    was closed`.
+108. **`diagnostics` judges "running" by a live `gateway.json`** (its
+    `pid` is not the report's own, and `/health` answers 200), as a second
+    launch finally does (C-3.5). It never takes the instance lock, so it
+    cannot make a Gateway starting at the same moment wait.
+109. **The `diagnostics` report's form:** pretty-printed JSON (two-space
+    indent) and a newline, paths written as Windows writes them; `exists`
+    is `false` for a file that cannot be looked at. With no home folder,
+    `state_dir`, the logs and `connection_file` are `null` (still five
+    `retained` entries, each `{"path": null, "exists": false}`), `running`
+    is `false`, and `config` is the file `--config`, the variable, or a
+    `gateway.toml` beside the program or in the working folder names, else
+    `null`. `--config` may come before or after `diagnostics`; the other
+    options may come only before it, and are then ignored.
+110. **No home folder in test builds:** the safeguard (R-41) then checks
+    only the settings files named with `--config` or
+    `RUNVIL_GATEWAY_CONFIG` (no other place can be worked out), so
+    `--help`, `--version` and `diagnostics` answer as in a release build
+    (runvil-gateway#2). Serving stops at once, before touching anything,
+    with `runvil-gateway: the home folder is unknown: the USERPROFILE
+    environment variable is not set` on standard error and exit status 1,
+    as before.
+111. **On a console close, `gateway.json` is still removed last.** S-1.24
+    fixes the stop's order (open connections get up to 10 seconds,
+    downloads are cancelled, model servers stop, then the discovery file is
+    removed) and says every way to stop runs the same sequence; C-3.7 lists
+    the same order. Windows ends the process about 5 seconds after its
+    console window closes, so during a chat or download the file may be
+    left behind. Workshop's stale rule (C-1.4) and the next Gateway's
+    second-launch check (C-3.5) treat it as stale and delete it.
+    PLAN-MVP2.md 9.4 says so.
+112. **No `help` subcommand.** C-3.6 has `--help` but no `help`
+    subcommand, so the one the command-line library adds by itself is
+    switched off: `runvil-gateway help` is an unknown argument (usage
+    error, status 2) and `--help` does not list it.

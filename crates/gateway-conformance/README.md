@@ -22,7 +22,9 @@ processes it started, by handle. `fake_exe` builds the fake programs of
 collected, or as Workshop starts it (`GatewayCommand::like_workshop`: no
 arguments, standard streams sent to null, detached in a new process group,
 but kept in the test runner's job; `with_workshops_exact_flags` also breaks
-away from the job as Workshop does, for the one test that checks it). It also has a raw
+away from the job as Workshop does, for the one test that checks it), or with no home folder
+(`without_home`: `USERPROFILE` and `HOME` left out, only the temporary
+folders checked, no settings file written; the old bug runvil-gateway#2). It also has a raw
 HTTP client that frames answers by `Content-Length` as Workshop's discovery
 code does, reads chunked bodies, and sends `POST /shutdown` byte for byte as
 Workshop does, and sends JSON `POST`s such as chats (`http`); an event-stream

@@ -1,6 +1,7 @@
-//! Asking the Gateway to stop. Ctrl+C and `POST /shutdown` (C-3.7, S-1.26)
-//! both ask here, so both run the same stop sequence (S-1.24); open event
-//! streams watch it to end when the stop begins (C-7.4).
+//! Asking the Gateway to stop. Ctrl+C, closing the console window
+//! ([`from_console`]) and `POST /shutdown` (C-3.7, S-1.26) all ask here, so
+//! all run the same stop sequence (S-1.24); open event streams watch it to
+//! end when the stop begins (C-7.4).
 
 mod routes;
 
@@ -41,6 +42,39 @@ impl Stop {
         // The sender lives in `self`, so this ends only when asked.
         let _ = stopping.wait_for(|stopping| *stopping).await;
     }
+}
+
+/// Waits until the console asks the Gateway to stop: Ctrl+C (S-1.24,
+/// C-3.6) or, on Windows, its console window being closed (ROADMAP-MENU.md
+/// feature 6; OVERNIGHT-DECISIONS.md 107). Windows ends a process a few
+/// seconds after its window closes, so the stop sequence may be cut short
+/// there. A signal that cannot be listened for is logged and never comes.
+pub(crate) async fn from_console() {
+    tokio::select! {
+        () = ctrl_c() => tracing::info!("Ctrl+C asked the Gateway to stop"),
+        () = window_closed() => tracing::info!("the console window was closed"),
+    }
+}
+
+/// Waits for Ctrl+C.
+async fn ctrl_c() {
+    if let Err(error) = tokio::signal::ctrl_c().await {
+        tracing::warn!("cannot listen for Ctrl+C: {error}");
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Waits for the console window to be closed (Windows only).
+async fn window_closed() {
+    #[cfg(windows)]
+    match tokio::signal::windows::ctrl_close() {
+        Ok(mut closed) => {
+            closed.recv().await;
+            return;
+        }
+        Err(error) => tracing::warn!("cannot listen for the console window closing: {error}"),
+    }
+    std::future::pending::<()>().await;
 }
 
 #[cfg(test)]

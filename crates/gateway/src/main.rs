@@ -69,8 +69,18 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     let profile = command_line.profile();
+    let config = command_line.config();
     let launch = match command_line.answer() {
         Asked::Serve(launch) => launch,
+        Asked::Diagnostics => {
+            // Needs no home folder (S-1.27; runvil-gateway#2).
+            let without_home = places
+                .is_err()
+                .then(|| startup::diagnostics::config_without_home(config, var))
+                .flatten();
+            startup::diagnostics::print(places.as_ref().ok(), without_home);
+            return ExitCode::SUCCESS;
+        }
         Asked::Exit(code) => return code,
     };
     let places = match places {
@@ -148,17 +158,24 @@ fn set_variable(name: &str, value: &str) {
 
 /// The test safeguard (R-41) over every place in `places` and `extra`: the
 /// refusal's text when one is not inside the temporary folder.
+///
+/// With no home folder no place under it can be worked out, so only `extra`
+/// (the settings files the command line and the environment name) is
+/// checked: `--help`, `--version` and `diagnostics` need no home
+/// (runvil-gateway#2), and serving stops at the missing home folder before
+/// it touches anything.
 #[cfg(debug_assertions)]
 fn guard(
     places: &Result<Places, startup::places::NoHome>,
     extra: Vec<startup::places::Place>,
 ) -> Result<(), String> {
-    match places {
-        Ok(places) => safeguard::System::current()
-            .and_then(|system| safeguard::check(&[places.all(), extra].concat(), &system))
-            .map_err(|refusal| refusal.to_string()),
-        Err(error) => Err(format!("{}: {error}", safeguard::MESSAGE_START)),
-    }
+    let all = match places {
+        Ok(places) => [places.all(), extra].concat(),
+        Err(_) => extra,
+    };
+    safeguard::System::current()
+        .and_then(|system| safeguard::check(&all, &system))
+        .map_err(|refusal| refusal.to_string())
 }
 
 /// The settings files `--config` and `RUNVIL_GATEWAY_CONFIG` name (C-12.1).

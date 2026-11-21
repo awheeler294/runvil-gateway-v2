@@ -139,15 +139,11 @@ impl Places {
         command_line: Option<PathBuf>,
         var: impl Fn(&str) -> Option<OsString>,
     ) -> Candidates {
-        Candidates {
+        Candidates::from_env(
             command_line,
-            variable: var(config_file::VARIABLE),
-            program_dir: std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(Path::to_path_buf)),
-            working_dir: std::env::current_dir().ok(),
-            default: self.state_dir.join(config_file::FILE_NAME),
-        }
+            var,
+            self.state_dir.join(config_file::FILE_NAME),
+        )
     }
 
     /// These places with the settings file at `path`.
