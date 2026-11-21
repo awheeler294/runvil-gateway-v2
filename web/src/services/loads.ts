@@ -11,6 +11,8 @@
 // Afterwards the list and the title bar are asked again.
 
 import type { Answer } from "../core/bridge.ts";
+import type { Method } from "../types/routes.ts";
+import type { PathOf } from "../core/api.ts";
 import { report, send } from "../core/api.ts";
 import { SYSTEM } from "../core/hardware.ts";
 import { notify } from "../core/notices.ts";
@@ -144,7 +146,7 @@ export function gaveUp(answer: Answer | undefined): boolean {
 /** What the store needs: the page's own, or a test's. */
 export interface LoadsDeps {
   /** Sends a call; the answer as it came (`undefined`: the page may not call). */
-  send(method: string, path: string, body: string | null): Promise<Answer | undefined>;
+  send<M extends Method>(method: M, path: PathOf<M>, body: string | null): Promise<Answer | undefined>;
   /** Reads an answer as S-20.6 says (notices, banner); its JSON, or `undefined`. */
   report(answer: Answer | undefined): unknown;
   /** A timer running `task` now and every `intervalMs`; gives its stop. */
@@ -248,7 +250,7 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
     if (!watching || followers.has(name)) {
       return;
     }
-    const path = `/admin/load-progress?model=${encodeURIComponent(name)}`;
+    const path: PathOf<"GET"> = `/admin/load-progress?model=${encodeURIComponent(name)}`;
     followers.set(
       name,
       deps.every(PROGRESS_EVERY_MS, async () => progressed(name, await deps.send("GET", path, null))),

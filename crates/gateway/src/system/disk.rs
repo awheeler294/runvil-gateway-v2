@@ -4,14 +4,15 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// Bytes in a GB (10⁹).
 const GB: f64 = 1_000_000_000.0;
 
-/// The drive reading: all four fields, or all `None` when a folder on the
+/// The drive reading: all four fields, or all null when a folder on the
 /// way cannot be read or no drive holds it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(crate) struct Disk {
     /// The located folder; empty for key holders (S-3.9).
     pub(crate) path: Option<String>,

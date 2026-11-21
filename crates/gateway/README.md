@@ -115,6 +115,17 @@ and cancel downloads of one version each into the models folder, with the
 repo's projector, resuming, checksums and a free-space check; a finished
 download is a model on `GET /admin/library`, a cancelled one leaves its
 mark, and the stop marks running ones.
+
+Every route also answers in `GET /openapi.json` (E-2.1, chunk 38a): an
+OpenAPI 3.1 document made from the routes themselves. Each route's sign-up
+(`Route` in `http/registry.rs`) carries a required `doc` (its operation's
+name, three to five sentences, section tag, marks, query parameters,
+request body and answers, `http/registry/operation.rs`), with example
+bodies in an `examples/` folder beside each area's `routes.rs`; body shapes
+come from the Rust types through `schemars`. The committed copy is
+`docs/openapi.json`; after changing a route, run `cargo xtask docs` to
+refresh it and the page's types (`web/src/types`).
+
 Its modules are `startup` (places, safeguard, command line, start order, the
 waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
@@ -122,7 +133,8 @@ sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `ll
 llama.cpp; starting, watching and
 stopping model servers; the models' states and list), `download` (Hugging
 Face), `downloads` (the download manager), `system` (the computer and its cards), `hf` (Hugging Face through the
-Gateway), `library` (every local model
+Gateway), `docs` (the OpenAPI document `GET /openapi.json`, made from each
+route's description in the registry), `library` (every local model
 and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the

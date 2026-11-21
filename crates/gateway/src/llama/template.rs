@@ -1,6 +1,7 @@
 //! What a model's chat template understands about thinking (S-6.14), and
 //! the `thinking` a local model shows in the model list (S-6.21).
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 /// The thinking levels a template may quote, weakest first (S-6.14).
@@ -111,7 +112,7 @@ pub(crate) fn kind(template: &str) -> Kind {
 }
 
 /// `thinking` in the model list (S-6.21, C-5.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Thinking {
     /// It never thinks.

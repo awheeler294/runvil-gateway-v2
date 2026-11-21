@@ -59,8 +59,13 @@ export function gib(bytes: number): string {
   return `${value < 100 ? value.toFixed(1) : Math.round(value).toString()} GiB`;
 }
 
-/** The object at `key` of `value`, if it is one. */
-export function field(value: unknown, key: string): unknown {
+/**
+ * The field `key` of `value`, if `value` is an object. `T` is the answer's
+ * type (`web/src/types/api.ts`, made from `docs/openapi.json`), so `tsc`
+ * refuses a field the Gateway does not send; the value is still read with
+ * care, as S-20.6 says.
+ */
+export function field<T extends object>(value: unknown, key: keyof T & string): unknown {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }

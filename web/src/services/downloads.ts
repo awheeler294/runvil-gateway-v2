@@ -10,6 +10,8 @@
 // (`DELETE /admin/downloads/{id}`, S-18.17).
 
 import type { Answer } from "../core/bridge.ts";
+import type { Method } from "../types/routes.ts";
+import type { PathOf } from "../core/api.ts";
 import { announce, report, send } from "../core/api.ts";
 import { SYSTEM } from "../core/hardware.ts";
 import { notify } from "../core/notices.ts";
@@ -156,7 +158,7 @@ export function endings(seen: ReadonlySet<number>, rows: readonly DownloadRow[])
 
 /** What the store needs: the page's own, or a test's. */
 export interface DownloadsDeps {
-  send(method: string, path: string, body: string | null): Promise<Answer | undefined>;
+  send<M extends Method>(method: M, path: PathOf<M>, body: string | null): Promise<Answer | undefined>;
   /** Reads an answer as S-20.6 says (notices, banner); its JSON, or `undefined`. */
   report(answer: Answer | undefined): unknown;
   /** A timer running `task` now and every `intervalMs`; gives its stop. */

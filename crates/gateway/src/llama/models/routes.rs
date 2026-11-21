@@ -8,8 +8,10 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
+use super::list::List;
 use crate::http::Gate;
 use crate::http::error::json;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -22,6 +24,25 @@ static MODELS: Route = Route {
     pattern: "/v1/models",
     access: Access::KeyOrCookie,
     handler: models,
+    doc: Operation {
+        id: "list_models",
+        description: "Lists the local models that can answer a chat now, in the OpenAI list shape, with each model's context size and thinking support. \
+            It changes nothing and starts no model. \
+            A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        tag: Tag::ModelList,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The models that can answer now.",
+            content: Content::Json {
+                schema: schema::<List<'static>>,
+                example: include_str!("examples/list_models.json"),
+            },
+        }],
+    },
 };
 
 /// `GET /v1/models`: the models that can answer now (C-5.1, S-9.1).

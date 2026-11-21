@@ -12,6 +12,7 @@
 mod auth;
 mod chat;
 mod discovery;
+mod docs;
 mod download;
 mod downloads;
 mod hf;

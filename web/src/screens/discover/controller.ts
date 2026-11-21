@@ -7,6 +7,7 @@
 // the screen stops every watch and wait, and nothing is asked afterwards
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
+import type { PathOf } from "../../core/api.ts";
 import type { Stop, Watchable } from "../../core/store.ts";
 import type { Downloads } from "../../services/downloads.ts";
 import type { Memory } from "../../services/system.ts";
@@ -26,7 +27,7 @@ export interface Sources {
   start(source: string): void;
   cancel(id: number): void;
   /** `GET <path>` of the search route; `signal` stops it. */
-  search(path: string, signal: AbortSignal): Promise<SearchAnswer>;
+  search(path: PathOf<"GET">, signal: AbortSignal): Promise<SearchAnswer>;
   /** `GET /admin/hf/model/{owner}/{name}`, quiet: its JSON, or `undefined`; `signal` stops it. */
   model(owner: string, name: string, signal?: AbortSignal): Promise<unknown>;
   /** `GET .../versions`, quiet: its JSON, or `undefined`. */

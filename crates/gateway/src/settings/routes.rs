@@ -9,11 +9,13 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::PROFILE;
 use crate::http::Gate;
 use crate::http::error::json;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route, now};
 
 #[distributed_slice(ROUTES)]
@@ -26,11 +28,32 @@ static PROFILES: Route = Route {
     pattern: "/admin/profiles",
     access: Access::KeyOrCookie,
     handler: profiles,
+    doc: Operation {
+        id: "list_profiles",
+        description: "Lists the Gateway's profiles, in order. \
+            This version always has one profile, `default`. \
+            It changes nothing. \
+            To see which profile is running and what it is doing, use get_status instead.",
+        tag: Tag::Status,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "Every profile.",
+            content: Content::Json {
+                schema: schema::<Profiles>,
+                example: include_str!("examples/list_profiles.json"),
+            },
+        }],
+    },
 };
 
 /// `GET /admin/profiles`'s body (C-7.1).
-#[derive(Serialize)]
-struct Profiles {
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct Profiles {
+    /// Every profile's name, in order.
     profiles: [&'static str; 1],
 }
 

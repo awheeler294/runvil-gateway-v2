@@ -3,6 +3,8 @@
 // answers (passed back unchanged by the Gateway, S-17.13, so every field is
 // checked and a bad one never breaks the list), and the list's head.
 
+import type { PathOf } from "../../core/api.ts";
+
 /** What the box asks for. */
 export type Input = { readonly kind: "repo"; readonly owner: string; readonly name: string } | { readonly kind: "words"; readonly q: string };
 
@@ -68,7 +70,7 @@ export function chipsAfter(ticked: readonly string[], pressed: string): string[]
 export const LIMIT = 100;
 
 /** The search calls for `q`, `sort` and the ticked chips: one per chip tag, or one with none. */
-export function searchPaths(q: string, sort: string, ticked: readonly string[]): string[] {
+export function searchPaths(q: string, sort: string, ticked: readonly string[]): PathOf<"GET">[] {
   const query = new URLSearchParams();
   if (q !== "") {
     query.set("q", q);
@@ -79,8 +81,8 @@ export function searchPaths(q: string, sort: string, ticked: readonly string[]):
   query.set("limit", String(LIMIT));
   query.set("full", "true");
   const tags = CHIPS.filter((chip) => ticked.includes(chip.label)).flatMap((chip) => chip.tags);
-  const base = `/admin/hf/search?${query.toString()}`;
-  return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
+  const base: `/admin/hf/search?${string}` = `/admin/hf/search?${query.toString()}`;
+  return tags.length === 0 ? [base] : tags.map((tag): PathOf<"GET"> => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
 }
 
 /** One result, as the list shows it. */

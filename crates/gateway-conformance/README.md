@@ -44,6 +44,10 @@ its own is written afresh while the model, its download record and the
 llama.cpp install are used again, nothing downloaded or installed. Each
 first run there finds no model server program; the test then adds the fake
 Hugging Face's address to the file the Gateway wrote.
+The program `openapi-snapshot <file>` (for `cargo xtask docs`, E-2.5)
+starts one Gateway with this harness, writes its `GET /openapi.json` to
+`<file>` as it came, stops it by its handle and removes the folder, checked
+gone.
 The program `browser-gateway` starts one Gateway for one browser test
 (`web/tests`, R-72) with this harness: a `TestHome`, the test environment,
 the place check and the safeguard. It prints one line of JSON (`port`,

@@ -1,0 +1,21 @@
+{
+  "models": [
+    {
+      "name": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+      "title": "Qwen3-8B-GGUF",
+      "author": "Qwen",
+      "quant": "Q4_K_M",
+      "repo": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+      "downloaded": true,
+      "size_bytes": 5027783488,
+      "location": "gateway",
+      "removable": true,
+      "files": ["Qwen3-8B-Q4_K_M.gguf"],
+      "added_by": "download",
+      "state": "ready",
+      "error": null,
+      "loaded": true,
+      "reload_required": false
+    }
+  ]
+}

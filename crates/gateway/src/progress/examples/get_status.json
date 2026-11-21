@@ -1,0 +1,6 @@
+{
+  "profile": "default",
+  "progress": {"busy": false, "text": ""},
+  "models": ["Qwen3-8B-Q4_K_M"],
+  "loading_models": []
+}

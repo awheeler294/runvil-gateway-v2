@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::sync::watch;
 
@@ -73,7 +74,8 @@ struct Detections {
 }
 
 /// `GET /admin/system`'s body (S-12.10).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[schemars(rename = "SystemReport")]
 pub(crate) struct Report {
     cpu: Cpu,
     ram: Option<Ram>,

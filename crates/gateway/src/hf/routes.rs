@@ -11,17 +11,73 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
+use serde_json::{Map, Value};
 
 use super::upstream::{MAX_BODY, Purpose, pass_on};
-use super::{Hf, names, readme, search, versions};
+use super::versions::VersionList;
+use super::{Hf, TOKEN_PARAMETER, names, readme, search, versions};
 use crate::download::hub::{Hub, encode_part};
 use crate::download::list::{self, ListError};
 use crate::download::record::Copies;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 use crate::library::WAIT;
 use crate::library::shared::Outcome;
+
+/// The search's query fields (S-17.13), each optional.
+const SEARCH_QUERY: &[Parameter] = &[
+    Parameter {
+        name: "q",
+        description: "Words to look for in model names.",
+        required: false,
+        schema: schema::<String>,
+        example: "qwen3",
+    },
+    Parameter {
+        name: "filter",
+        description: "Only `gguf`: models with GGUF files.",
+        required: false,
+        schema: schema::<String>,
+        example: "gguf",
+    },
+    Parameter {
+        name: "sort",
+        description: "`downloads`, `trendingScore` or `lastModified`.",
+        required: false,
+        schema: schema::<String>,
+        example: "downloads",
+    },
+    Parameter {
+        name: "direction",
+        description: "Only `-1`: largest first.",
+        required: false,
+        schema: schema::<String>,
+        example: "-1",
+    },
+    Parameter {
+        name: "limit",
+        description: "How many models, from 1 through 100.",
+        required: false,
+        schema: schema::<u8>,
+        example: "20",
+    },
+    Parameter {
+        name: "full",
+        description: "Only `true`: each model's file list too.",
+        required: false,
+        schema: schema::<String>,
+        example: "true",
+    },
+    Parameter {
+        name: "pipeline_tag",
+        description: "A task, such as `text-generation`.",
+        required: false,
+        schema: schema::<String>,
+        example: "text-generation",
+    },
+];
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -33,6 +89,26 @@ static SEARCH: Route = Route {
     pattern: "/admin/hf/search",
     access: Access::ThisComputerKeyOrCookie,
     handler: hf_search,
+    doc: Operation {
+        id: "search_hugging_face",
+        description: "Searches Hugging Face's models and passes back its answer, a JSON list of models in Hugging Face's own shape. \
+            It changes nothing on this computer. \
+            Fields outside the known set are ignored, and a known field with a value outside its set is refused before anything is sent. \
+            For one repo's downloadable versions, use list_model_versions instead.",
+        tag: Tag::Finding,
+        marks: Marks::READ,
+        query: SEARCH_QUERY,
+        headers: &[TOKEN_PARAMETER],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "Hugging Face's list of models, passed back.",
+            content: Content::Json {
+                schema: schema::<Vec<Map<String, Value>>>,
+                example: include_str!("examples/search_hugging_face.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -45,6 +121,25 @@ static MODEL: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_page,
+    doc: Operation {
+        id: "get_hugging_face_model",
+        description: "Gives a Hugging Face repo's model page, with its files' sizes, in Hugging Face's own shape, passed back. \
+            It changes nothing on this computer. \
+            For the versions the Gateway can download from it, use list_model_versions instead; for its model card, use get_model_readme.",
+        tag: Tag::Finding,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[TOKEN_PARAMETER],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "Hugging Face's model page, passed back.",
+            content: Content::Json {
+                schema: schema::<Map<String, Value>>,
+                example: include_str!("examples/get_hugging_face_model.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -57,6 +152,25 @@ static VERSIONS: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}/versions",
     access: Access::ThisComputerKeyOrCookie,
     handler: version_list,
+    doc: Operation {
+        id: "list_model_versions",
+        description: "Lists the versions of a Hugging Face repo the Gateway can download, one per quantization, with their sizes and what is already on this computer. \
+            It changes nothing on this computer, and asks Hugging Face for the repo's file list. \
+            To download a version, pass `owner/repo:QUANT` to start_download.",
+        tag: Tag::Finding,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[TOKEN_PARAMETER],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The repo's versions.",
+            content: Content::Json {
+                schema: schema::<VersionList>,
+                example: include_str!("examples/list_model_versions.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -69,6 +183,26 @@ static README: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}/readme",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_card,
+    doc: Operation {
+        id: "get_model_readme",
+        description: "Gives a Hugging Face repo's model card, its README, as Markdown cut at 1 MiB. \
+            It changes nothing on this computer. \
+            A repo with no model card gets 404 with an empty body. \
+            For the repo's files and sizes, use get_hugging_face_model instead.",
+        tag: Tag::Finding,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[TOKEN_PARAMETER],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The model card.",
+            content: Content::Text {
+                media: "text/markdown",
+                example: "# Qwen3-8B-GGUF\n",
+            },
+        }],
+    },
 };
 
 /// Hugging Face with the token the request uses (S-17.5), through the

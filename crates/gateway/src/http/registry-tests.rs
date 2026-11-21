@@ -22,6 +22,7 @@ fn routes(list: &[(&'static str, &'static str)]) -> &'static [Route] {
             pattern,
             access: Access::KeyOrCookie,
             handler: nothing,
+            doc: super::operation::FOR_TESTS,
         })
         .collect();
     Vec::leak(made)

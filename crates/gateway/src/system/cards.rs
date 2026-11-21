@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::llama::place::run_with_limit;
@@ -21,7 +22,7 @@ pub(crate) const LIST_LIMIT: Duration = Duration::from_secs(30);
 const OUTPUT_GRACE: Duration = Duration::from_secs(2);
 
 /// One graphics card (S-12.9).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Card {
     /// Its number: the digits in its device name.
     pub(crate) index: u32,
@@ -37,7 +38,7 @@ pub(crate) struct Card {
     pub(crate) total_bytes: u64,
     /// Its free memory, in bytes, at most the total.
     pub(crate) free_bytes: u64,
-    /// Whether it is built into the processor; `None` when not known.
+    /// Whether it is built into the processor; null when not known.
     pub(crate) integrated: Option<bool>,
 }
 

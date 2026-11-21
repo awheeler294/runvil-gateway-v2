@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::download::fetch::part_path;
@@ -29,11 +30,12 @@ use crate::library::found::marked;
 pub(super) const MAX_MODEL_FILES: usize = 10_000;
 
 /// One row of the version list (S-17.17), in its order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the fields are the route's JSON fields (S-17.17)"
 )]
+#[schemars(rename = "ModelVersion")]
 pub(crate) struct Row {
     file: String,
     quant: String,
@@ -50,7 +52,8 @@ pub(crate) struct Row {
 }
 
 /// The version list (S-17.17).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "ModelVersions")]
 pub(crate) struct VersionList {
     repo: String,
     versions: Vec<Row>,

@@ -1,0 +1,3062 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Runvil Gateway",
+    "version": "0.4.0-dev",
+    "description": "The Runvil Gateway's routes on this computer. Refusals and failures are the error envelope (ErrorEnvelope)."
+  },
+  "tags": [
+    {
+      "name": "Starting, running and stopping"
+    },
+    {
+      "name": "Access and security"
+    },
+    {
+      "name": "Serving routes for local models"
+    },
+    {
+      "name": "The model list and asking about a model"
+    },
+    {
+      "name": "Loading and unloading models"
+    },
+    {
+      "name": "Graphics cards, memory and fitting"
+    },
+    {
+      "name": "Finding models"
+    },
+    {
+      "name": "Downloads"
+    },
+    {
+      "name": "Models already on the computer"
+    },
+    {
+      "name": "The web pages"
+    },
+    {
+      "name": "Profiles, status and progress"
+    },
+    {
+      "name": "Docs generated from the code"
+    }
+  ],
+  "paths": {
+    "/admin/downloads": {
+      "get": {
+        "operationId": "list_downloads",
+        "description": "Lists the running downloads and the 50 newest finished ones since the Gateway started, then a row for each model load fetching files, each with its progress. It changes nothing. Folders are shown only to the Settings page signed in with its cookie. To start a download, use start_download instead.",
+        "tags": [
+          "Downloads"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every download.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadList"
+                },
+                "example": {
+                  "downloads": [
+                    {
+                      "id": 1,
+                      "source": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "status": "running",
+                      "error": null,
+                      "bytes_done": 1048576000,
+                      "bytes_total": 5027783488,
+                      "fraction": 0.2085,
+                      "bytes_per_second": 52428800,
+                      "eta_seconds": 76,
+                      "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "started_by": "download"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "start_download",
+        "description": "Starts downloading a model from Hugging Face into the models folder, named as `owner/repo:QUANT` in `source`. It answers 202 with the new download, or 200 with the download already running for the same `source`; the files arrive in the background. A Hugging Face token for gated models may be sent in the `X-Runvil-HF-Token` header. To follow it, use list_downloads; to stop it, use cancel_download.",
+        "tags": [
+          "Downloads"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadRequest"
+              },
+              "example": {
+                "source": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The download already running for this `source`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                },
+                "example": {
+                  "id": 1,
+                  "source": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "status": "running",
+                  "error": null,
+                  "bytes_done": 1048576000,
+                  "bytes_total": 5027783488,
+                  "fraction": 0.2085,
+                  "bytes_per_second": 52428800,
+                  "eta_seconds": 76,
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "started_by": "download"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The new download.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                },
+                "example": {
+                  "id": 1,
+                  "source": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "status": "running",
+                  "error": null,
+                  "bytes_done": 1048576000,
+                  "bytes_total": 5027783488,
+                  "fraction": 0.2085,
+                  "bytes_per_second": 52428800,
+                  "eta_seconds": 76,
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "started_by": "download"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/downloads/{id}": {
+      "delete": {
+        "operationId": "cancel_download",
+        "description": "Cancels the download with this `id`, as list_downloads gives it, at once; it ends `cancelled` and adds no model. Its unfinished files stay, so a later start_download of the same `source` picks up where it stopped. A download that has already ended is left as it is with the same answer; an `id` the Gateway does not know gets 404 `download_not_found`. To remove a finished model's files, use remove_model_files instead.",
+        "tags": [
+          "Downloads"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The download was cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledDownload"
+                },
+                "example": {
+                  "cancelled": true,
+                  "id": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/hf/model/{owner}/{name}": {
+      "get": {
+        "operationId": "get_hugging_face_model",
+        "description": "Gives a Hugging Face repo's model page, with its files' sizes, in Hugging Face's own shape, passed back. It changes nothing on this computer. For the versions the Gateway can download from it, use list_model_versions instead; for its model card, use get_model_readme.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hugging Face's model page, passed back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "id": "Qwen/Qwen3-8B-GGUF",
+                  "author": "Qwen",
+                  "gated": false,
+                  "pipeline_tag": "text-generation",
+                  "siblings": [
+                    {
+                      "rfilename": "Qwen3-8B-Q4_K_M.gguf",
+                      "size": 5027783488
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/hf/model/{owner}/{name}/readme": {
+      "get": {
+        "operationId": "get_model_readme",
+        "description": "Gives a Hugging Face repo's model card, its README, as Markdown cut at 1 MiB. It changes nothing on this computer. A repo with no model card gets 404 with an empty body. For the repo's files and sizes, use get_hugging_face_model instead.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model card.",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# Qwen3-8B-GGUF\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/hf/model/{owner}/{name}/versions": {
+      "get": {
+        "operationId": "list_model_versions",
+        "description": "Lists the versions of a Hugging Face repo the Gateway can download, one per quantization, with their sizes and what is already on this computer. It changes nothing on this computer, and asks Hugging Face for the repo's file list. To download a version, pass `owner/repo:QUANT` to start_download.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The repo's versions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelVersions"
+                },
+                "example": {
+                  "repo": "Qwen/Qwen3-8B-GGUF",
+                  "versions": [
+                    {
+                      "file": "Qwen3-8B-Q4_K_M.gguf",
+                      "quant": "Q4_K_M",
+                      "size_bytes": 5027783488,
+                      "download_bytes": 5027783488,
+                      "downloaded": false,
+                      "partly_downloaded": false,
+                      "remaining_bytes": null,
+                      "unfinished_transport": null,
+                      "resumable": false,
+                      "has_update": false,
+                      "missing_helper_file": null,
+                      "missing_helper_bytes": 0
+                    }
+                  ],
+                  "vision": false,
+                  "default_version": "Q4_K_M",
+                  "from_disk": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/hf/search": {
+      "get": {
+        "operationId": "search_hugging_face",
+        "description": "Searches Hugging Face's models and passes back its answer, a JSON list of models in Hugging Face's own shape. It changes nothing on this computer. Fields outside the known set are ignored, and a known field with a value outside its set is refused before anything is sent. For one repo's downloadable versions, use list_model_versions instead.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words to look for in model names.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Only `gguf`: models with GGUF files.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "gguf"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "`downloads`, `trendingScore` or `lastModified`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "downloads"
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "description": "Only `-1`: largest first.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "-1"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many models, from 1 through 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "example": "20"
+          },
+          {
+            "name": "full",
+            "in": "query",
+            "description": "Only `true`: each model's file list too.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "true"
+          },
+          {
+            "name": "pipeline_tag",
+            "in": "query",
+            "description": "A task, such as `text-generation`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "text-generation"
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hugging Face's list of models, passed back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "example": [
+                  {
+                    "id": "Qwen/Qwen3-8B-GGUF",
+                    "downloads": 250000,
+                    "likes": 300,
+                    "lastModified": "2025-05-01T00:00:00.000Z",
+                    "pipeline_tag": "text-generation",
+                    "tags": [
+                      "gguf",
+                      "text-generation"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/library": {
+      "get": {
+        "operationId": "list_library",
+        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: downloads, models named in the settings, and whether each is loaded. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every local model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryList"
+                },
+                "example": {
+                  "models": [
+                    {
+                      "name": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "title": "Qwen3-8B-GGUF",
+                      "author": "Qwen",
+                      "quant": "Q4_K_M",
+                      "repo": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "downloaded": true,
+                      "size_bytes": 5027783488,
+                      "location": "gateway",
+                      "removable": true,
+                      "files": [
+                        "Qwen3-8B-Q4_K_M.gguf"
+                      ],
+                      "added_by": "download",
+                      "state": "ready",
+                      "error": null,
+                      "loaded": true,
+                      "reload_required": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/library/remove": {
+      "post": {
+        "operationId": "remove_model_files",
+        "description": "Deletes a local model's files from the disk and forgets the model; this cannot be undone. A loaded model is unloaded first, and a download or load of its repo in progress makes it refuse. Only models the Gateway may remove are removed; a model outside the models folder is refused. To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model's files were deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedModel"
+                },
+                "example": {
+                  "removed": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "freed_bytes": 5027783488
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/library/remove-preview": {
+      "post": {
+        "operationId": "preview_model_removal",
+        "description": "Says how many bytes removing a downloaded repo, or one version of it, would free on the disk. It deletes nothing and changes nothing. To delete the files, use remove_model_files instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePreviewRequest"
+              },
+              "example": {
+                "repo": "Qwen/Qwen3-8B-GGUF",
+                "version": "Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What removing it would free.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovalPreview"
+                },
+                "example": {
+                  "repo": "Qwen/Qwen3-8B-GGUF",
+                  "version": "Q4_K_M",
+                  "freed_bytes": 5027783488
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/load-model": {
+      "post": {
+        "operationId": "load_model",
+        "description": "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model is ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadedModel"
+                },
+                "example": {
+                  "status": "loaded",
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "evicted": [],
+                  "context": 32768,
+                  "max_context": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/load-progress": {
+      "get": {
+        "operationId": "get_load_progress",
+        "description": "Reports one local model's load progress, for polling while load_model runs: its phase, the bytes loaded and the share done. While the model downloads, the numbers are the download's; while its model server starts, `bytes_loaded` is the memory it uses and can pass `bytes_total`. It changes nothing. `model` may be left out when only one local model is known.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model's name, as list_library gives it.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model's load progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadProgress"
+                },
+                "example": {
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "phase": "loading",
+                  "bytes_loaded": 2147483648,
+                  "bytes_total": 5027783488,
+                  "fraction": 0.4271,
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/model-info": {
+      "get": {
+        "operationId": "get_model_info",
+        "description": "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. It changes nothing. A model the Gateway does not know gets 404 `model_not_found`. To list every local model, use list_library instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model's name, as list_library gives it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model's details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfo"
+                },
+                "example": {
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "name": "Qwen3-8B-GGUF",
+                  "vision": false,
+                  "embedding": false,
+                  "gguf": true,
+                  "quant": "Q4_K_M",
+                  "native_context": 40960,
+                  "size_bytes": 5027783488,
+                  "downloaded": true,
+                  "loaded": true,
+                  "load_settings": {
+                    "context": 32768,
+                    "gpu_layers": null,
+                    "parallel": null,
+                    "extra_args": [],
+                    "gpus": null,
+                    "tensor_split": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/profiles": {
+      "get": {
+        "operationId": "list_profiles",
+        "description": "Lists the Gateway's profiles, in order. This version always has one profile, `default`. It changes nothing. To see which profile is running and what it is doing, use get_status instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profiles"
+                },
+                "example": {
+                  "profiles": [
+                    "default"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/progress": {
+      "get": {
+        "operationId": "stream_progress",
+        "description": "Opens a stream of server-sent events, each a progress summary (`busy` and `text`): one at once, then one each time it changes, with a heartbeat comment after each quiet spell. It changes nothing, and the stream never ends by itself; close it when done. For one reading without a stream, use get_status instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event stream.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "data: {\"busy\":true,\"text\":\"Loading Qwen3-8B-Q4_K_M\"}\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/status": {
+      "get": {
+        "operationId": "get_status",
+        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Gateway's status now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusReport"
+                },
+                "example": {
+                  "profile": "default",
+                  "progress": {
+                    "busy": false,
+                    "text": ""
+                  },
+                  "models": [
+                    "Qwen3-8B-Q4_K_M"
+                  ],
+                  "loading_models": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/system": {
+      "get": {
+        "operationId": "get_system_report",
+        "description": "Reports this computer: processor cores, memory, the models folder's drive and its free space, and the graphics cards the model server can use. It changes nothing. The drive's folder is shown only to the Settings page signed in with its cookie; a program holding the key gets an empty `path`. To learn whether a model fits, read this before calling load_model.",
+        "tags": [
+          "Graphics cards, memory and fitting"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The computer and its cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemReport"
+                },
+                "example": {
+                  "cpu": {
+                    "logical_cores": 16,
+                    "physical_cores": 8
+                  },
+                  "ram": {
+                    "total_bytes": 34359738368,
+                    "free_bytes": 17179869184
+                  },
+                  "disk": {
+                    "path": "",
+                    "total_gb": 953.9,
+                    "free_gb": 412.3,
+                    "percent_used": 56.8
+                  },
+                  "gpu_backend": "cuda",
+                  "gpu_source": "llama-server",
+                  "gpu_note": null,
+                  "gpus": [
+                    {
+                      "index": 0,
+                      "device": "CUDA0",
+                      "vendor": "nvidia",
+                      "backend": "cuda",
+                      "name": "NVIDIA GeForce RTX 4070",
+                      "total_bytes": 12878610432,
+                      "free_bytes": 11811160064,
+                      "integrated": false
+                    }
+                  ],
+                  "hub": "huggingface.co"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/unload-model": {
+      "post": {
+        "operationId": "unload_model",
+        "description": "Unloads a local model, or cancels its load in progress, stopping its model server and freeing its memory; its files stay on the disk. Without `force` it is refused while the model has a chat in progress; with `force` those chats are cut off. Unloading a model that is not loaded succeeds, and every unload deletes the model's kept saved conversations. To delete the model's files, use remove_model_files instead.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnloadRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                "force": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model is unloaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnloadedModel"
+                },
+                "example": {
+                  "status": "unloaded",
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "was_loaded": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth": {
+      "get": {
+        "operationId": "sign_in_browser",
+        "description": "Signs a browser on this computer in to the Settings page: with the Gateway's key in the query it answers 302 to the page and sets the sign-in cookie. With a missing or wrong key it answers 401 and sets no cookie. The key travels in the address, so only the tray's Open Settings uses it; programs send the key in a header on each call instead.",
+        "tags": [
+          "Access and security"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "description": "The Gateway's key.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "the-gateways-key"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Signed in: sent to the Settings page with the sign-in cookie."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config": {
+      "get": {
+        "operationId": "open_settings_page",
+        "description": "Sends a browser on to the Settings page at `/config/` with 302. It changes nothing and needs no key from a program on this computer. Programs that want data should call the `/admin/` routes instead.",
+        "tags": [
+          "The web pages"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Sent on to `/config/`."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config/": {
+      "get": {
+        "operationId": "get_settings_page",
+        "description": "Gives the Settings page's HTML, which runs in a browser or in Workshop's panel. It changes nothing and needs no key from a program on this computer. The page itself reads its data from the `/admin/` routes with the sign-in cookie; programs should call those routes instead.",
+        "tags": [
+          "The web pages"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<!doctype html>"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config/{rest}": {
+      "get": {
+        "operationId": "get_settings_page_file",
+        "description": "Gives one of the Settings page's own files, such as its script, styles or icons, or 404 for a file it does not have. It changes nothing and needs no key from a program on this computer. Only the page loads these; programs should call the `/admin/` routes instead.",
+        "tags": [
+          "The web pages"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "rest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The rest of the path; it may hold `/`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, with its media type.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "(the file's bytes)"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "check_health",
+        "description": "Says the Gateway is running and answering, with no key needed. It changes nothing and does not say whether any model is loaded. To learn which models can answer, use list_models or get_status instead.",
+        "tags": [
+          "Starting, running and stopping"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The Gateway is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "get_openapi_document",
+        "description": "Gives this OpenAPI 3.1 document: every route the Gateway serves, with its parameters, request body, answers, error envelope, sign-in methods and marks. It is made from the same definitions the Gateway builds its routes from, so it always matches the running Gateway. It changes nothing. Read it to learn which operation to call and how before calling one.",
+        "tags": [
+          "Docs generated from the code"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "openapi": "3.1.0",
+                  "info": {
+                    "title": "Runvil Gateway",
+                    "version": "0.4.0-dev"
+                  },
+                  "paths": {
+                    "/health": {
+                      "get": {
+                        "operationId": "check_health"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shutdown": {
+      "post": {
+        "operationId": "shut_down_gateway",
+        "description": "Stops the Gateway: it answers 202 at once, then stops every model server it started and exits. Every model is unloaded and every chat and download in progress is cut off. Only a program on this computer may call it. To free one model's memory without stopping the Gateway, use unload_model instead.",
+        "tags": [
+          "Starting, running and stopping"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The stop has begun."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "operationId": "create_chat_completion",
+        "description": "Sends a chat to a local model in OpenAI's chat completions shape and gives its reply, whole or, with `stream` true, as server-sent events. The model named in `model` must be loaded and ready; this call never loads one, and a model still loading gets a refusal. The request and reply are OpenAI's shapes, cleaned up for the model server, so only their main fields are described here. To load a model first, use load_model.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "Qwen3-8B-Q4_K_M",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Say hello."
+                  }
+                ],
+                "stream": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model's reply, whole. The model's reply as server-sent events, when `stream` is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "id": "chatcmpl-1",
+                  "object": "chat.completion",
+                  "created": 1763712000,
+                  "model": "Qwen3-8B-Q4_K_M",
+                  "choices": [
+                    {
+                      "index": 0,
+                      "message": {
+                        "role": "assistant",
+                        "content": "Hello."
+                      },
+                      "finish_reason": "stop"
+                    }
+                  ],
+                  "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 2,
+                    "total_tokens": 12
+                  }
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "data: {\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello.\"}}]}\n\ndata: [DONE]\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "operationId": "list_models",
+        "description": "Lists the local models that can answer a chat now, in the OpenAI list shape, with each model's context size and thinking support. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        "tags": [
+          "The model list and asking about a model"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models that can answer now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                },
+                "example": {
+                  "object": "list",
+                  "data": [
+                    {
+                      "id": "Qwen3-8B-Q4_K_M",
+                      "object": "model",
+                      "created": 1763712000,
+                      "owned_by": "runvil-gateway",
+                      "kind": "chat",
+                      "description": "",
+                      "context": 32768,
+                      "thinking": "switchable",
+                      "images": false,
+                      "parallel_tool_calls": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CancelledDownload": {
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "id": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The download's number."
+          }
+        },
+        "required": [
+          "cancelled",
+          "id"
+        ],
+        "description": "`DELETE /admin/downloads/{id}`'s body (S-18.17)."
+      },
+      "Card": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Its number: the digits in its device name."
+          },
+          "device": {
+            "type": "string",
+            "description": "Its device name, such as `Vulkan0`."
+          },
+          "vendor": {
+            "type": "string",
+            "description": "Its maker (S-12.8)."
+          },
+          "backend": {
+            "type": "string",
+            "description": "Its graphics library (S-12.6)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its memory, in bytes."
+          },
+          "free_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its free memory, in bytes, at most the total."
+          },
+          "integrated": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it is built into the processor; null when not known."
+          }
+        },
+        "required": [
+          "index",
+          "device",
+          "vendor",
+          "backend",
+          "name",
+          "total_bytes",
+          "free_bytes",
+          "integrated"
+        ],
+        "description": "One graphics card (S-12.9)."
+      },
+      "Cpu": {
+        "type": "object",
+        "properties": {
+          "logical_cores": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Logical processors, in every processor group."
+          },
+          "physical_cores": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Physical cores."
+          }
+        },
+        "required": [
+          "logical_cores",
+          "physical_cores"
+        ],
+        "description": "The processor: `{\"logical_cores\", \"physical_cores\"}`, each null when\nthe system does not say."
+      },
+      "Disk": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The located folder; empty for key holders (S-3.9)."
+          },
+          "total_gb": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The drive's size, in GB with 2 decimals."
+          },
+          "free_gb": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Its space free to this user, in GB with 2 decimals."
+          },
+          "percent_used": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "`(total − free) ÷ total × 100`, with 1 decimal (0 for a total of 0)."
+          }
+        },
+        "required": [
+          "path",
+          "total_gb",
+          "free_gb",
+          "percent_used"
+        ],
+        "description": "The drive reading: all four fields, or all null when a folder on the\nway cannot be read or no drive holds it."
+      },
+      "Download": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bytes_done": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "bytes_total": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "bytes_per_second": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "eta_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "error",
+          "bytes_done",
+          "bytes_total",
+          "fraction",
+          "bytes_per_second",
+          "eta_seconds",
+          "model",
+          "started_by"
+        ],
+        "description": "One row of `GET /admin/downloads` (S-18.16), in its order."
+      },
+      "DownloadList": {
+        "type": "object",
+        "properties": {
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Download"
+            },
+            "description": "Every download, in the order they were created."
+          }
+        },
+        "required": [
+          "downloads"
+        ],
+        "description": "`GET /admin/downloads`'s body (S-18.16)."
+      },
+      "DownloadRequest": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The version to download: `owner/repo:QUANT`."
+          },
+          "mmproj": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to fetch the vision projector too; left out or null, it is\nfetched when the version has one."
+          },
+          "target_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder to download into; left out, null or empty, the models\nfolder (choosing another folder is not available yet)."
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "description": "A download to start (S-18.15)."
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What went wrong, in a sentence."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ErrorType",
+            "description": "The kind of failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "A short code for the failure, such as `model_not_found`."
+          }
+        },
+        "required": [
+          "message",
+          "type",
+          "code"
+        ],
+        "description": "The envelope's inner object, in the contract's order."
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail",
+            "description": "The failure."
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "The error envelope every refusal and failure is answered with (C-11.1)."
+      },
+      "ErrorType": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "authentication_error",
+            "description": "A missing or wrong key."
+          },
+          {
+            "type": "string",
+            "const": "invalid_request_error",
+            "description": "A request the Gateway cannot serve as asked."
+          },
+          {
+            "type": "string",
+            "const": "rate_limit_error",
+            "description": "Too many requests."
+          },
+          {
+            "type": "string",
+            "const": "server_error",
+            "description": "A failure on the Gateway's or the model server's side."
+          }
+        ],
+        "description": "The error types of the envelope (C-11.1)."
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `ok`."
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "`GET /health`'s body (C-2.1)."
+      },
+      "LibraryList": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryModel"
+            }
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "description": "`GET /admin/library`'s body."
+      },
+      "LibraryModel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "quant": {
+            "type": "string"
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downloaded": {
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removable": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "added_by": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "reload_required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "author",
+          "quant",
+          "repo",
+          "downloaded",
+          "size_bytes",
+          "location",
+          "removable",
+          "files",
+          "added_by",
+          "state",
+          "error",
+          "loaded",
+          "reload_required"
+        ],
+        "description": "One row of `GET /admin/library` (S-9.7), in its order."
+      },
+      "LoadProgress": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model, as the caller may see it."
+          },
+          "phase": {
+            "type": "string",
+            "description": "Its state: `unloaded`, `downloading`, `loading`, `ready` or `failed`."
+          },
+          "bytes_loaded": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes loaded so far."
+          },
+          "bytes_total": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes to load, or 0 when not known."
+          },
+          "fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The share loaded, from 0 to 1, when known."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the load failed, when it did."
+          }
+        },
+        "required": [
+          "model",
+          "phase",
+          "bytes_loaded",
+          "bytes_total",
+          "fraction",
+          "error"
+        ],
+        "description": "`GET /admin/load-progress`'s answer (S-10.22)."
+      },
+      "LoadRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model's name, as list_library gives it."
+          },
+          "reload": {
+            "type": "boolean",
+            "description": "Load it afresh even when it is loaded.",
+            "default": false
+          },
+          "keep_loaded": {
+            "type": "boolean",
+            "description": "Read and ignored by this version.",
+            "default": false
+          },
+          "allow_partial_fit": {
+            "type": "boolean",
+            "description": "Read and ignored by this version.",
+            "default": false
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "description": "The model to load (S-10.5)."
+      },
+      "LoadSettings": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "gpu_layers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
+          },
+          "parallel": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
+          },
+          "extra_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gpus": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "tensor_split": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "required": [
+          "context",
+          "gpu_layers",
+          "parallel",
+          "extra_args",
+          "gpus",
+          "tensor_split"
+        ],
+        "description": "What a model would load with now (S-9.17): the MVP's entries set only\nthe context."
+      },
+      "LoadedModel": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `loaded`."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model, as the caller may see it."
+          },
+          "evicted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models unloaded to make room."
+          },
+          "context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The context its model server runs with."
+          },
+          "max_context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Always null in this version."
+          }
+        },
+        "required": [
+          "status",
+          "model",
+          "evicted",
+          "context",
+          "max_context"
+        ],
+        "description": "`POST /admin/load-model`'s answer (S-10.5)."
+      },
+      "ModelInfo": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "vision": {
+            "type": "boolean"
+          },
+          "embedding": {
+            "type": "boolean"
+          },
+          "gguf": {
+            "type": "boolean"
+          },
+          "quant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "native_context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "downloaded": {
+            "type": "boolean"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "load_settings": {
+            "$ref": "#/components/schemas/LoadSettings"
+          }
+        },
+        "required": [
+          "model",
+          "name",
+          "vision",
+          "embedding",
+          "gguf",
+          "quant",
+          "native_context",
+          "size_bytes",
+          "downloaded",
+          "loaded",
+          "load_settings"
+        ],
+        "description": "`GET /admin/model-info`'s answer for a local model (S-9.17)."
+      },
+      "ModelList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelListEntry"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "description": "The model list (C-5.1)."
+      },
+      "ModelListEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "created": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "owned_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "context": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "thinking": {
+            "$ref": "#/components/schemas/Thinking"
+          },
+          "images": {
+            "type": "boolean"
+          },
+          "parallel_tool_calls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "kind",
+          "description",
+          "context",
+          "thinking",
+          "images",
+          "parallel_tool_calls"
+        ],
+        "description": "One entry of the list, in S-9.2's order."
+      },
+      "ModelVersion": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "quant": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "download_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "downloaded": {
+            "type": "boolean"
+          },
+          "partly_downloaded": {
+            "type": "boolean"
+          },
+          "remaining_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "unfinished_transport": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resumable": {
+            "type": "boolean"
+          },
+          "has_update": {
+            "type": "boolean"
+          },
+          "missing_helper_file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing_helper_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "file",
+          "quant",
+          "size_bytes",
+          "download_bytes",
+          "downloaded",
+          "partly_downloaded",
+          "remaining_bytes",
+          "unfinished_transport",
+          "resumable",
+          "has_update",
+          "missing_helper_file",
+          "missing_helper_bytes"
+        ],
+        "description": "One row of the version list (S-17.17), in its order."
+      },
+      "ModelVersions": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelVersion"
+            }
+          },
+          "vision": {
+            "type": "boolean"
+          },
+          "default_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_disk": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "repo",
+          "versions",
+          "vision",
+          "default_version",
+          "from_disk"
+        ],
+        "description": "The version list (S-17.17)."
+      },
+      "Profiles": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 1,
+            "description": "Every profile's name, in order."
+          }
+        },
+        "required": [
+          "profiles"
+        ],
+        "description": "`GET /admin/profiles`'s body (C-7.1)."
+      },
+      "ProgressSummary": {
+        "type": "object",
+        "properties": {
+          "busy": {
+            "type": "boolean",
+            "description": "Whether something is running."
+          },
+          "text": {
+            "type": "string",
+            "description": "What, in words for people; never a key or a path."
+          }
+        },
+        "required": [
+          "busy",
+          "text"
+        ],
+        "description": "The summary: exactly the contract's two fields (C-7.4)."
+      },
+      "Ram": {
+        "type": "object",
+        "properties": {
+          "total_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its size, in bytes."
+          },
+          "free_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its available memory, in bytes."
+          }
+        },
+        "required": [
+          "total_bytes",
+          "free_bytes"
+        ],
+        "description": "The computer's memory: total, and available (\"free\")."
+      },
+      "RemovalPreview": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "The repo, as sent."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The version, or null for the whole repo."
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes removing it would free."
+          }
+        },
+        "required": [
+          "repo",
+          "version",
+          "freed_bytes"
+        ],
+        "description": "`POST /admin/library/remove-preview`'s answer (S-19.28)."
+      },
+      "RemovePreviewRequest": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "The repo: `name` or `owner/name`."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One version of it; left out, null or blank, the whole repo."
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "description": "What to preview the removal of (S-19.28)."
+      },
+      "RemoveRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model's name, as list_library gives it."
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "description": "The model to remove (S-19.24)."
+      },
+      "RemovedModel": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "string",
+            "description": "The model removed, as the caller may see it."
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes freed on the disk."
+          }
+        },
+        "required": [
+          "removed",
+          "freed_bytes"
+        ],
+        "description": "`POST /admin/library/remove`'s answer (S-19.24)."
+      },
+      "StatusReport": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ProgressSummary"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loading_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "profile",
+          "progress",
+          "models",
+          "loading_models"
+        ],
+        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2) and\n`models` and `loading_models` (S-10.24)."
+      },
+      "SystemReport": {
+        "type": "object",
+        "properties": {
+          "cpu": {
+            "$ref": "#/components/schemas/Cpu"
+          },
+          "ram": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ram"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disk": {
+            "$ref": "#/components/schemas/Disk"
+          },
+          "gpu_backend": {
+            "type": "string"
+          },
+          "gpu_source": {
+            "type": "string"
+          },
+          "gpu_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gpus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            }
+          },
+          "hub": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cpu",
+          "ram",
+          "disk",
+          "gpu_backend",
+          "gpu_source",
+          "gpu_note",
+          "gpus",
+          "hub"
+        ],
+        "description": "`GET /admin/system`'s body (S-12.10)."
+      },
+      "Thinking": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "never",
+            "description": "It never thinks."
+          },
+          {
+            "type": "string",
+            "const": "always",
+            "description": "It always thinks."
+          },
+          {
+            "type": "string",
+            "const": "switchable",
+            "description": "A request can switch it on and off."
+          }
+        ],
+        "description": "`thinking` in the model list (S-6.21, C-5.1)."
+      },
+      "UnloadRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model's name."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Unload it even while chats are using it.",
+            "default": false
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "description": "The model to unload (S-10.8)."
+      },
+      "UnloadedModel": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Always `unloaded`."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model, as the caller may see it."
+          },
+          "was_loaded": {
+            "type": "boolean",
+            "description": "Whether it was loaded."
+          }
+        },
+        "required": [
+          "status",
+          "model",
+          "was_loaded"
+        ],
+        "description": "`POST /admin/unload-model`'s answer (S-10.8)."
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The Gateway's key as `Authorization: Bearer <key>`."
+      },
+      "api_key": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "The Gateway's key as `x-api-key: <key>`."
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "runvil-gateway-session",
+        "description": "The sign-in cookie `GET /auth` sets, on requests whose `Sec-Fetch-Site` is `same-origin` or `none`."
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ use linkme::distributed_slice;
 
 use crate::http::Gate;
 use crate::http::error::bare;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag};
 use crate::http::registry::{Access, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -23,6 +24,23 @@ static SHUTDOWN: Route = Route {
     pattern: "/shutdown",
     access: Access::ThisComputerKeyOrCookie,
     handler: shutdown,
+    doc: Operation {
+        id: "shut_down_gateway",
+        description: "Stops the Gateway: it answers 202 at once, then stops every model server it started and exits. \
+            Every model is unloaded and every chat and download in progress is cut off. \
+            Only a program on this computer may call it. \
+            To free one model's memory without stopping the Gateway, use unload_model instead.",
+        tag: Tag::Running,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 202,
+            description: "The stop has begun.",
+            content: Content::Empty,
+        }],
+    },
 };
 
 /// `POST /shutdown`: 202 with an empty body (PLAN.md, the conductor's

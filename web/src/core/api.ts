@@ -6,6 +6,14 @@
 import type { Answer } from "./bridge.ts";
 import { notify, setAlert, setUnreachable } from "./notices.ts";
 import type { Mode } from "./registry.ts";
+import type { Method, Routes } from "../types/routes.ts";
+
+/**
+ * A path the Gateway documents for `M` (`web/src/types/routes.ts`, made from
+ * `docs/openapi.json`), with or without a query: the page calls only
+ * documented routes (E-2.5, S-20.5), which `tsc` checks.
+ */
+export type PathOf<M extends Method> = Routes[M] | `${Routes[M]}?${string}`;
 
 /** How a call is made; `signal` may stop it (a browser's request is cancelled). */
 type Transport = (method: string, path: string, body: string | null, signal?: AbortSignal) => Promise<Answer>;
@@ -145,7 +153,7 @@ function read(answer: Answer): unknown {
  * its JSON, or `undefined` when there is none to use (the reason is shown).
  * Calls the page may not make give `undefined` and are not sent.
  */
-export async function call(method: string, path: string, body: string | null = null): Promise<unknown> {
+export async function call<M extends Method>(method: M, path: PathOf<M>, body: string | null = null): Promise<unknown> {
   return report(await send(method, path, body));
 }
 
@@ -156,7 +164,12 @@ export async function call(method: string, path: string, body: string | null = n
  * (in a browser the request is cancelled; through Workshop, which has no
  * way to cancel, its answer is dropped); such a call is never shown.
  */
-export async function send(method: string, path: string, body: string | null, signal?: AbortSignal): Promise<Answer | undefined> {
+export async function send<M extends Method>(
+  method: M,
+  path: PathOf<M>,
+  body: string | null,
+  signal?: AbortSignal,
+): Promise<Answer | undefined> {
   if (!path.startsWith("/admin/")) {
     throw new Error(`the page calls only /admin/ routes, not ${path}`);
   }
@@ -187,7 +200,7 @@ export function jsonOf(answer: Answer | undefined): unknown {
  * so parts that ask together make one call. A call whose answer never
  * comes is not shared after that, so the next ask is a call of its own.
  */
-export function get(path: string): Promise<unknown> {
+export function get(path: PathOf<"GET">): Promise<unknown> {
   const last = asked.get(path);
   if (last !== undefined && Date.now() - last.at < SHARED_MS) {
     return last.answer;

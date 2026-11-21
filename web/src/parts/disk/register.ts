@@ -3,10 +3,11 @@
 
 import { amount, field, gib, hardwarePill } from "../../core/pill.ts";
 import { registerPart } from "../../core/registry.ts";
+import type { Disk, SystemReport } from "../../types/api.ts";
 
 /** The pill's text for an answer, or `undefined` when it leaves it out. */
 function disk(system: unknown): string | undefined {
-  const free = amount(field(field(system, "disk"), "free_gb"));
+  const free = amount(field<Disk>(field<SystemReport>(system, "disk"), "free_gb"));
   return free === undefined ? undefined : gib(free * 1e9);
 }
 

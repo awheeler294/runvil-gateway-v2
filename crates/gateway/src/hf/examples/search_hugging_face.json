@@ -1,0 +1,10 @@
+[
+  {
+    "id": "Qwen/Qwen3-8B-GGUF",
+    "downloads": 250000,
+    "likes": 300,
+    "lastModified": "2025-05-01T00:00:00.000Z",
+    "pipeline_tag": "text-generation",
+    "tags": ["gguf", "text-generation"]
+  }
+]

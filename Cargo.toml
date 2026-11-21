@@ -46,6 +46,13 @@ time = { version = "0.3.55", default-features = false, features = ["std", "forma
 serde = { version = "1.0.229", features = ["derive"] }
 # MIT OR Apache-2.0. JSON (PLAN.md list).
 serde_json = "1.0.154"
+# MIT. The OpenAPI document (E-2.1; PLAN-38A.md): the JSON shape of each
+# type the Gateway sends or reads, following serde's renames (JSON Schema
+# 2020-12). Pinned exactly, since an upgrade can change the document's
+# wording. Its macro crate schemars_derive (MIT) and its helpers
+# serde_derive_internals, dyn-clone and ref-cast (MIT OR Apache-2.0) come
+# with it.
+schemars = { version = "=1.2.3", default-features = false, features = ["derive", "std"] }
 # MIT OR Apache-2.0. SHA-256 checksums (PLAN.md list).
 sha2 = { version = "0.11.1", default-features = false }
 # MIT. Zip archives shaped like llama.cpp's builds (PLAN.md list), deflated

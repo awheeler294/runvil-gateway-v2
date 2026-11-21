@@ -17,7 +17,9 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
-use serde_json::{Map, Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use super::erase::plain;
 use super::{Failure, Refusal};
@@ -25,6 +27,9 @@ use crate::hf::names::repo_part;
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, RequestBody, Tag, schema,
+};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 use crate::library::hide::hide_paths;
 
@@ -38,6 +43,29 @@ static REMOVE: Route = Route {
     pattern: "/admin/library/remove",
     access: Access::ThisComputerKeyOrCookie,
     handler: remove,
+    doc: Operation {
+        id: "remove_model_files",
+        description: "Deletes a local model's files from the disk and forgets the model; this cannot be undone. \
+            A loaded model is unloaded first, and a download or load of its repo in progress makes it refuse. \
+            Only models the Gateway may remove are removed; a model outside the models folder is refused. \
+            To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
+        tag: Tag::OnComputer,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<RemoveRequest>,
+            example: include_str!("examples/remove_model_files-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The model's files were deleted.",
+            content: Content::Json {
+                schema: schema::<Removed>,
+                example: include_str!("examples/remove_model_files.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -50,7 +78,86 @@ static PREVIEW: Route = Route {
     pattern: "/admin/library/remove-preview",
     access: Access::ThisComputerKeyOrCookie,
     handler: preview,
+    doc: Operation {
+        id: "preview_model_removal",
+        description: "Says how many bytes removing a downloaded repo, or one version of it, would free on the disk. \
+            It deletes nothing and changes nothing. \
+            To delete the files, use remove_model_files instead.",
+        tag: Tag::OnComputer,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<RemovePreviewRequest>,
+            example: include_str!("examples/preview_model_removal-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "What removing it would free.",
+            content: Content::Json {
+                schema: schema::<Previewed>,
+                example: include_str!("examples/preview_model_removal.json"),
+            },
+        }],
+    },
 };
+
+/// `POST /admin/library/remove`'s body (S-19.24), for the OpenAPI document
+/// only: the route reads the body itself, so its refusals keep the spec's
+/// words.
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(description = "The model to remove (S-19.24).")]
+pub(super) struct RemoveRequest {
+    /// The model's name, as list_library gives it.
+    pub(super) model: String,
+}
+
+/// `POST /admin/library/remove`'s answer (S-19.24).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "RemovedModel")]
+pub(super) struct Removed {
+    /// The model removed, as the caller may see it.
+    removed: String,
+    /// The bytes freed on the disk.
+    freed_bytes: u64,
+}
+
+/// `POST /admin/library/remove-preview`'s body (S-19.28), for the OpenAPI
+/// document only, as [`RemoveRequest`].
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(description = "What to preview the removal of (S-19.28).")]
+pub(super) struct RemovePreviewRequest {
+    /// The repo: `name` or `owner/name`.
+    pub(super) repo: String,
+    /// One version of it; left out, null or blank, the whole repo.
+    pub(super) version: Option<String>,
+}
+
+/// `POST /admin/library/remove-preview`'s answer (S-19.28).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "RemovalPreview")]
+pub(super) struct Previewed {
+    /// The repo, as sent.
+    repo: String,
+    /// The version, or null for the whole repo.
+    version: Option<String>,
+    /// The bytes removing it would free.
+    freed_bytes: u64,
+}
 
 /// The request's body as a JSON object, and whether it came with the
 /// sign-in cookie; `shape` is the body expected, for the 400's message.
@@ -150,7 +257,7 @@ fn remove(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 }
 
 /// [`remove`]'s work: its answer's body, or its refusal.
-async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Value, ApiError> {
+async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError> {
     const SHAPE: &str = "{\"model\": \"<name>\"}";
     let (object, cookie) = object(request, SHAPE).await?;
     let given = text(&object, "model", SHAPE)?;
@@ -179,7 +286,10 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Value, ApiError> 
         None => None,
     };
     match Arc::clone(library).remove(name.clone()).await {
-        Ok(freed) => Ok(json!({"removed": shown(&name), "freed_bytes": freed})),
+        Ok(freed) => Ok(Removed {
+            removed: shown(&name),
+            freed_bytes: freed,
+        }),
         Err(Failure::Refused(refusal)) => Err(refused(refusal, shown, cookie)),
         Err(Failure::Delete(path, error)) => {
             let message = format!("could not delete {}: {error}", plain(&path));
@@ -254,7 +364,11 @@ fn preview(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                 .preview(repo.clone(), version.clone())
                 .await
                 .map_err(|reason| task_failed(&reason))?;
-            Ok::<_, ApiError>(json!({"repo": repo, "version": version, "freed_bytes": freed}))
+            Ok::<_, ApiError>(Previewed {
+                repo,
+                version,
+                freed_bytes: freed,
+            })
         };
         match previewed.await {
             Ok(body) => answer(

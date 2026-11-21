@@ -7,6 +7,7 @@
 
 import { systemAnswers } from "../core/hardware.ts";
 import { amount, field } from "../core/pill.ts";
+import type { Card as CardAnswer, Disk, Ram, SystemReport } from "../types/api.ts";
 import { type Watchable, makeStore } from "../core/store.ts";
 
 /** The first card's memory, in bytes; `null` where the answer gives none. */
@@ -25,7 +26,7 @@ export interface Memory {
 
 /** The memory in a `GET /admin/system` answer; what it leaves out is `undefined`. */
 export function readMemory(system: unknown): Memory {
-  const cards = field(system, "gpus");
+  const cards = field<SystemReport>(system, "gpus");
   let card: Card | null | undefined;
   if (Array.isArray(cards)) {
     const first: unknown = cards[0];
@@ -33,11 +34,11 @@ export function readMemory(system: unknown): Memory {
       cards.length === 0
         ? null
         : {
-            free: amount(field(first, "free_bytes")) ?? null,
-            total: amount(field(first, "total_bytes")) ?? null,
+            free: amount(field<CardAnswer>(first, "free_bytes")) ?? null,
+            total: amount(field<CardAnswer>(first, "total_bytes")) ?? null,
           };
   }
-  return { card, ramFree: amount(field(field(system, "ram"), "free_bytes")) };
+  return { card, ramFree: amount(field<Ram>(field<SystemReport>(system, "ram"), "free_bytes")) };
 }
 
 /** `next`, keeping from `last` what `next` leaves out (S-20.8). */
@@ -106,7 +107,7 @@ export const memory: Watchable<Memory> = memoryStore(systemAnswers);
 
 /** The free space of `disk` (S-12.10: `free_gb`, in 10⁹ bytes), in bytes; `undefined` when left out. */
 export function readDiskFree(system: unknown): number | undefined {
-  const free = amount(field(field(system, "disk"), "free_gb"));
+  const free = amount(field<Disk>(field<SystemReport>(system, "disk"), "free_gb"));
   return free === undefined ? undefined : free * 1e9;
 }
 

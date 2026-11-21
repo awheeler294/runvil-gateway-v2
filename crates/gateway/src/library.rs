@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::llama::models::{Models, State};
@@ -56,11 +57,12 @@ pub(crate) const FOUND_CONTEXT: u64 = 32_768;
 const REMEMBERED: usize = 256;
 
 /// One row of `GET /admin/library` (S-9.7), in its order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the fields are the route's JSON fields (S-9.7)"
 )]
+#[schemars(rename = "LibraryModel")]
 pub(crate) struct Row {
     name: String,
     title: String,
@@ -81,7 +83,7 @@ pub(crate) struct Row {
 
 /// What a model would load with now (S-9.17): the MVP's entries set only
 /// the context.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 struct LoadSettings {
     context: Option<u64>,
     gpu_layers: Option<u32>,
@@ -92,11 +94,12 @@ struct LoadSettings {
 }
 
 /// `GET /admin/model-info`'s answer for a local model (S-9.17).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the fields are the route's JSON fields (S-9.17)"
 )]
+#[schemars(rename = "ModelInfo")]
 pub(crate) struct Details {
     model: String,
     name: String,

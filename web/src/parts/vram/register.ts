@@ -5,17 +5,18 @@
 
 import { amount, field, gib, hardwarePill } from "../../core/pill.ts";
 import { registerPart } from "../../core/registry.ts";
+import type { Card, SystemReport } from "../../types/api.ts";
 
 /** The pill's text for an answer, or `undefined` when it leaves it out. */
 function vram(system: unknown): string | undefined {
-  const cards = field(system, "gpus");
+  const cards = field<SystemReport>(system, "gpus");
   if (!Array.isArray(cards)) {
     return undefined;
   }
   if (cards.length === 0) {
     return "—";
   }
-  const total = amount(field(cards[0], "total_bytes"));
+  const total = amount(field<Card>(cards[0], "total_bytes"));
   return total === undefined ? undefined : gib(total);
 }
 

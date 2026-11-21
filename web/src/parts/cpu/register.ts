@@ -3,12 +3,13 @@
 
 import { amount, field, hardwarePill } from "../../core/pill.ts";
 import { registerPart } from "../../core/registry.ts";
+import type { Cpu, SystemReport } from "../../types/api.ts";
 
 /** The pill's text for an answer, or `undefined` when it leaves it out. */
 function cpu(system: unknown): string | undefined {
-  const cores = field(system, "cpu");
-  const physical = amount(field(cores, "physical_cores"));
-  const logical = amount(field(cores, "logical_cores"));
+  const cores = field<SystemReport>(system, "cpu");
+  const physical = amount(field<Cpu>(cores, "physical_cores"));
+  const logical = amount(field<Cpu>(cores, "logical_cores"));
   if (physical === undefined && logical === undefined) {
     return undefined;
   }

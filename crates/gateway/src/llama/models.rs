@@ -8,7 +8,7 @@
 //! known context are listed, in the entries' order, one entry per name.
 //! Clones share the states.
 
-mod list;
+pub(crate) mod list;
 mod routes;
 mod usage;
 

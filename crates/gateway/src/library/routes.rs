@@ -10,12 +10,14 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
+use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::Row;
+use super::{Details, Row};
 use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -28,6 +30,26 @@ static LIBRARY: Route = Route {
     pattern: "/admin/library",
     access: Access::ThisComputerKeyOrCookie,
     handler: library,
+    doc: Operation {
+        id: "list_library",
+        description: "Lists every model on this computer that the Gateway knows, read from the disk now: downloads, models named in the settings, and whether each is loaded. \
+            It changes nothing. \
+            File names and folders are shown only to the Settings page signed in with its cookie. \
+            For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
+        tag: Tag::OnComputer,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "Every local model.",
+            content: Content::Json {
+                schema: schema::<Listed>,
+                example: include_str!("examples/list_library.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -40,11 +62,38 @@ static MODEL_INFO: Route = Route {
     pattern: "/admin/model-info",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_info,
+    doc: Operation {
+        id: "get_model_info",
+        description: "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. \
+            It changes nothing. \
+            A model the Gateway does not know gets 404 `model_not_found`. \
+            To list every local model, use list_library instead.",
+        tag: Tag::OnComputer,
+        marks: Marks::READ,
+        query: &[Parameter {
+            name: "model",
+            description: "The model's name, as list_library gives it.",
+            required: true,
+            schema: schema::<String>,
+            example: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+        }],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The model's details.",
+            content: Content::Json {
+                schema: schema::<Details>,
+                example: include_str!("examples/get_model_info.json"),
+            },
+        }],
+    },
 };
 
 /// `GET /admin/library`'s body.
-#[derive(Serialize)]
-struct Listed {
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "LibraryList")]
+pub(crate) struct Listed {
     models: Vec<Row>,
 }
 

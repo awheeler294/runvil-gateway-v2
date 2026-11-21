@@ -10,8 +10,10 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
+use super::Report;
 use crate::http::Gate;
 use crate::http::error::json;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -24,6 +26,26 @@ static SYSTEM: Route = Route {
     pattern: "/admin/system",
     access: Access::ThisComputerKeyOrCookie,
     handler: system,
+    doc: Operation {
+        id: "get_system_report",
+        description: "Reports this computer: processor cores, memory, the models folder's drive and its free space, and the graphics cards the model server can use. \
+            It changes nothing. \
+            The drive's folder is shown only to the Settings page signed in with its cookie; a program holding the key gets an empty `path`. \
+            To learn whether a model fits, read this before calling load_model.",
+        tag: Tag::Cards,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The computer and its cards.",
+            content: Content::Json {
+                schema: schema::<Report>,
+                example: include_str!("examples/get_system_report.json"),
+            },
+        }],
+    },
 };
 
 /// `GET /admin/system`: the computer and its cards (S-12.10).

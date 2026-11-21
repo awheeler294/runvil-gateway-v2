@@ -2,12 +2,14 @@
 //! routes in its own `routes.rs`, and no file lists them all.
 //!
 //! An area signs up a route with
-//! `#[distributed_slice(ROUTES)] static NAME: Route = Route { … };`, and
+//! `#[distributed_slice(ROUTES)] static NAME: Route = Route { … };`, its
+//! description ([`Operation`]) included, and
 //! llama-server's own paths, which the Gateway refuses (S-4.16), with
 //! `#[distributed_slice(REFUSED_PATHS)]`. The linker gathers both slices;
 //! [`Table::build`] turns them into the lookup table once, at start, and
 //! refuses two routes that one request could reach.
 
+pub(crate) mod operation;
 mod pattern;
 
 use std::fmt;
@@ -19,6 +21,7 @@ use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
 use super::Gate;
+pub(crate) use operation::Operation;
 use pattern::Segment;
 
 /// Who may call a route. "This computer" means a loopback peer; a peer
@@ -74,6 +77,8 @@ pub(crate) struct Route {
     pub(crate) access: Access,
     /// The code that answers it.
     pub(crate) handler: Handler,
+    /// Its description in the OpenAPI document (E-2.1, E-2.2).
+    pub(crate) doc: Operation,
 }
 
 impl fmt::Debug for Route {

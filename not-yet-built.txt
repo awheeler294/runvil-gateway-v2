@@ -803,11 +803,11 @@ E-1.20
 E-1.21
 E-1.22
 E-1.23
-E-2.1
-E-2.2
+E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet); the structured error list (E-1.5)
+E-2.2  partly built: x-scope (with scoped keys, chunk 27); x-applies staged and x-restart true have no route yet
 E-2.3
 E-2.4
-E-2.5
+E-2.5  partly built: docs/config.schema.json and its freshness (E-2.3); every changeable setting has a route; the breaking-change check against the last release's copy (no release yet)
 E-3.1
 E-3.2
 E-3.3

@@ -5,7 +5,7 @@
 // the Gateway (Hugging Face only through its routes, S-20.5) and is set as
 // text; the screen gives back the stop the router calls when it is left.
 
-import { envelopeMessage, jsonOf, parsed, report, send, unreadable } from "../../core/api.ts";
+import { type PathOf, envelopeMessage, jsonOf, parsed, report, send, unreadable } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import type { Stop } from "../../core/store.ts";
 import { downloads } from "../../services/downloads.ts";
@@ -23,7 +23,7 @@ import "./card.css";
 const ONLY_GGUF = "Only GGUF runs on the Gateway today";
 
 /** A call whose failure only changes what the screen shows; no answer and 401 are still read (S-20.3, S-20.6). */
-async function quiet(path: string, signal?: AbortSignal): Promise<unknown> {
+async function quiet(path: PathOf<"GET">, signal?: AbortSignal): Promise<unknown> {
   const answer = await send("GET", path, null, signal);
   if (answer !== undefined && (answer.status === 0 || answer.status === 401)) {
     report(answer);
@@ -33,7 +33,7 @@ async function quiet(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 
 /** A search: its JSON, or the message the list shows in place of results (S-20.15). */
-async function search(path: string, signal: AbortSignal): Promise<SearchAnswer> {
+async function search(path: PathOf<"GET">, signal: AbortSignal): Promise<SearchAnswer> {
   const answer = await send("GET", path, null, signal);
   if (answer === undefined || answer.status === 0 || answer.status === 401) {
     report(answer);
@@ -47,7 +47,7 @@ async function search(path: string, signal: AbortSignal): Promise<SearchAnswer> 
 }
 
 /** A model card: its Markdown, or `null` when there is none to show; no answer and 401 are still read (S-20.3, S-20.6, S-20.16). */
-async function readme(path: string): Promise<string | null> {
+async function readme(path: PathOf<"GET">): Promise<string | null> {
   const answer = await send("GET", path, null);
   if (answer !== undefined && (answer.status === 0 || answer.status === 401)) {
     report(answer);
@@ -57,7 +57,8 @@ async function readme(path: string): Promise<string | null> {
 }
 
 /** A repo's route under `/admin/hf/model/`. */
-const repoPath = (owner: string, name: string): string => `/admin/hf/model/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+const repoPath = (owner: string, name: string): `/admin/hf/model/${string}/${string}` =>
+  `/admin/hf/model/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
 /** A `<select>` of `options`. */
 function select(className: string, label: string, options: readonly { label: string; value: string; disabled?: boolean }[]): HTMLSelectElement {

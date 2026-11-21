@@ -1,0 +1,13 @@
+{
+  "id": 1,
+  "source": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+  "status": "running",
+  "error": null,
+  "bytes_done": 1048576000,
+  "bytes_total": 5027783488,
+  "fraction": 0.2085,
+  "bytes_per_second": 52428800,
+  "eta_seconds": 76,
+  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+  "started_by": "download"
+}

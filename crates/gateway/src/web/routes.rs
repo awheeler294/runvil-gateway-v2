@@ -11,6 +11,7 @@ use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
 use crate::http::Gate;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag};
 use crate::http::registry::{Access, Params, ROUTES, Route, now};
 
 #[distributed_slice(ROUTES)]
@@ -23,6 +24,22 @@ static CONFIG: Route = Route {
     pattern: "/config",
     access: Access::ThisComputerNoKey,
     handler: config,
+    doc: Operation {
+        id: "open_settings_page",
+        description: "Sends a browser on to the Settings page at `/config/` with 302. \
+            It changes nothing and needs no key from a program on this computer. \
+            Programs that want data should call the `/admin/` routes instead.",
+        tag: Tag::Pages,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 302,
+            description: "Sent on to `/config/`.",
+            content: Content::Empty,
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -35,6 +52,25 @@ static PAGE: Route = Route {
     pattern: "/config/",
     access: Access::ThisComputerNoKey,
     handler: page,
+    doc: Operation {
+        id: "get_settings_page",
+        description: "Gives the Settings page's HTML, which runs in a browser or in Workshop's panel. \
+            It changes nothing and needs no key from a program on this computer. \
+            The page itself reads its data from the `/admin/` routes with the sign-in cookie; programs should call those routes instead.",
+        tag: Tag::Pages,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The page.",
+            content: Content::Text {
+                media: "text/html",
+                example: "<!doctype html>",
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -47,6 +83,25 @@ static PAGE_FILE: Route = Route {
     pattern: "/config/{*rest}",
     access: Access::ThisComputerNoKey,
     handler: page_file,
+    doc: Operation {
+        id: "get_settings_page_file",
+        description: "Gives one of the Settings page's own files, such as its script, styles or icons, or 404 for a file it does not have. \
+            It changes nothing and needs no key from a program on this computer. \
+            Only the page loads these; programs should call the `/admin/` routes instead.",
+        tag: Tag::Pages,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The file, with its media type.",
+            content: Content::Text {
+                media: "application/octet-stream",
+                example: "(the file's bytes)",
+            },
+        }],
+    },
 };
 
 /// `GET /config`: `302 Found` to `/config/` (C-8.1).

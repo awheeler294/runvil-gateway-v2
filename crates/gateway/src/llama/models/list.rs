@@ -5,6 +5,7 @@
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{Models, State};
@@ -18,8 +19,10 @@ const EXTRAS_LIMIT: usize = 48 * 1024;
 const DISCOVERY_LIMIT: usize = 65_536;
 
 /// One entry of the list, in S-9.2's order.
+#[derive(JsonSchema)]
+#[schemars(rename = "ModelListEntry")]
 #[derive(Serialize)]
-struct ListEntry<'a> {
+pub(crate) struct ListEntry<'a> {
     id: &'a str,
     object: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -34,9 +37,11 @@ struct ListEntry<'a> {
     parallel_tool_calls: bool,
 }
 
-/// The list (C-5.1).
+/// The model list (C-5.1).
+#[derive(JsonSchema)]
+#[schemars(rename = "ModelList")]
 #[derive(Serialize)]
-struct List<'a> {
+pub(crate) struct List<'a> {
     object: &'static str,
     data: Vec<ListEntry<'a>>,
 }

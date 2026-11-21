@@ -149,3 +149,40 @@ fn s19_24_s3_10_a_resolved_windows_path_is_shown_and_hidden_like_any_other() {
         r"\\server\share\m.gguf"
     );
 }
+
+#[test]
+fn e2_2_the_readers_accept_the_documented_removal_examples() {
+    let example = include_str!("examples/remove_model_files-request.json");
+    let typed: super::RemoveRequest = serde_json::from_str(example).unwrap();
+    let sent = object(serde_json::from_str(example).unwrap());
+    assert_eq!(super::text(&sent, "model", "").unwrap(), typed.model);
+    let example = include_str!("examples/preview_model_removal-request.json");
+    let typed: super::RemovePreviewRequest = serde_json::from_str(example).unwrap();
+    let sent = object(serde_json::from_str(example).unwrap());
+    assert_eq!(preview_body(&sent).unwrap(), (typed.repo, typed.version));
+}
+
+/// The typed answers send the bytes the `json!` answers before them sent.
+#[test]
+fn typed_answers_send_the_bytes_the_json_answers_sent() {
+    let removed = super::Removed {
+        removed: "m".to_owned(),
+        freed_bytes: 9,
+    };
+    assert_eq!(
+        serde_json::to_vec(&removed).unwrap(),
+        serde_json::to_vec(&json!({"removed": "m", "freed_bytes": 9})).unwrap()
+    );
+    for version in [None, Some("Q4_K_M".to_owned())] {
+        let previewed = super::Previewed {
+            repo: "o/r".to_owned(),
+            version: version.clone(),
+            freed_bytes: 9,
+        };
+        let before = json!({"repo": "o/r", "version": version, "freed_bytes": 9});
+        assert_eq!(
+            serde_json::to_vec(&previewed).unwrap(),
+            serde_json::to_vec(&before).unwrap()
+        );
+    }
+}

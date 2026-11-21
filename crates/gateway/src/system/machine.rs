@@ -3,11 +3,12 @@
 //! `windows-sys`. Other systems answer what the standard library knows
 //! and `None` for the rest.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The processor: `{"logical_cores", "physical_cores"}`, each `None` when
+/// The processor: `{"logical_cores", "physical_cores"}`, each null when
 /// the system does not say.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Cpu {
     /// Logical processors, in every processor group.
     pub(crate) logical_cores: Option<u32>,
@@ -16,7 +17,7 @@ pub(crate) struct Cpu {
 }
 
 /// The computer's memory: total, and available ("free").
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) struct Ram {
     /// Its size, in bytes.
     pub(crate) total_bytes: u64,

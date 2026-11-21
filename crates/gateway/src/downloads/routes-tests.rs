@@ -115,3 +115,33 @@ fn s18_17_a_job_is_named_by_its_number_in_digits() {
         assert_eq!(job_id(bad), None, "{bad}");
     }
 }
+
+#[test]
+fn e2_2_the_reader_accepts_the_documented_download_example() {
+    let example = include_str!("examples/start_download-request.json");
+    let typed: super::DownloadRequest = serde_json::from_str(example).unwrap();
+    let sent = parse(example.as_bytes()).unwrap();
+    assert_eq!(sent.source, typed.source);
+    assert_eq!(sent.mmproj, typed.mmproj);
+    assert_eq!(sent.target_dir.is_some(), typed.target_dir.is_some());
+}
+
+/// The typed answers send the bytes the `json!` answers before them sent.
+#[test]
+fn typed_answers_send_the_bytes_the_json_answers_sent() {
+    let cancelled = super::Cancelled {
+        cancelled: true,
+        id: 3,
+    };
+    assert_eq!(
+        serde_json::to_vec(&cancelled).unwrap(),
+        serde_json::to_vec(&json!({"cancelled": true, "id": 3})).unwrap()
+    );
+    let listed = super::DownloadList {
+        downloads: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_vec(&listed).unwrap(),
+        serde_json::to_vec(&json!({"downloads": []})).unwrap()
+    );
+}

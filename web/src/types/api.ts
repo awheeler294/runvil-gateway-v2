@@ -1,0 +1,307 @@
+// Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
+// The Gateway's answers and request bodies (E-2.1), as TypeScript types.
+
+/** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
+export interface CancelledDownload {
+  cancelled: boolean;
+  id: number;
+}
+
+/** One graphics card (S-12.9). */
+export interface Card {
+  index: number;
+  device: string;
+  vendor: string;
+  backend: string;
+  name: string;
+  total_bytes: number;
+  free_bytes: number;
+  integrated: boolean | null;
+}
+
+/** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
+export interface Cpu {
+  logical_cores: number | null;
+  physical_cores: number | null;
+}
+
+/** The drive reading: all four fields, or all null when a folder on the way cannot be read or no drive holds it. */
+export interface Disk {
+  path: string | null;
+  total_gb: number | null;
+  free_gb: number | null;
+  percent_used: number | null;
+}
+
+/** One row of `GET /admin/downloads` (S-18.16), in its order. */
+export interface Download {
+  id: number | null;
+  source: string;
+  status: string;
+  error: string | null;
+  bytes_done: number;
+  bytes_total: number;
+  fraction: number | null;
+  bytes_per_second: number;
+  eta_seconds: number | null;
+  model: string | null;
+  started_by: string;
+}
+
+/** `GET /admin/downloads`'s body (S-18.16). */
+export interface DownloadList {
+  downloads: Download[];
+}
+
+/** A download to start (S-18.15). */
+export interface DownloadRequest {
+  source: string;
+  mmproj?: boolean | null;
+  target_dir?: string | null;
+}
+
+/** The envelope's inner object, in the contract's order. */
+export interface ErrorDetail {
+  message: string;
+  type: ErrorType;
+  code: string;
+}
+
+/** The error envelope every refusal and failure is answered with (C-11.1). */
+export interface ErrorEnvelope {
+  error: ErrorDetail;
+}
+
+/** The error types of the envelope (C-11.1). */
+export type ErrorType = "authentication_error" | "invalid_request_error" | "rate_limit_error" | "server_error";
+
+/** `GET /health`'s body (C-2.1). */
+export interface Health {
+  status: string;
+}
+
+/** `GET /admin/library`'s body. */
+export interface LibraryList {
+  models: LibraryModel[];
+}
+
+/** One row of `GET /admin/library` (S-9.7), in its order. */
+export interface LibraryModel {
+  name: string;
+  title: string;
+  author: string;
+  quant: string;
+  repo: string | null;
+  downloaded: boolean;
+  size_bytes: number;
+  location: string | null;
+  removable: boolean;
+  files: string[] | null;
+  added_by: string;
+  state: string;
+  error: string | null;
+  loaded: boolean;
+  reload_required: boolean;
+}
+
+/** `GET /admin/load-progress`'s answer (S-10.22). */
+export interface LoadProgress {
+  model: string;
+  phase: string;
+  bytes_loaded: number;
+  bytes_total: number;
+  fraction: number | null;
+  error: string | null;
+}
+
+/** The model to load (S-10.5). */
+export interface LoadRequest {
+  model: string;
+  allow_partial_fit?: boolean;
+  keep_loaded?: boolean;
+  reload?: boolean;
+}
+
+/** What a model would load with now (S-9.17): the MVP's entries set only the context. */
+export interface LoadSettings {
+  context: number | null;
+  gpu_layers: number | null;
+  parallel: number | null;
+  extra_args: string[];
+  gpus: number[] | null;
+  tensor_split: number[] | null;
+}
+
+/** `POST /admin/load-model`'s answer (S-10.5). */
+export interface LoadedModel {
+  status: string;
+  model: string;
+  evicted: string[];
+  context: number | null;
+  max_context: number | null;
+}
+
+/** `GET /admin/model-info`'s answer for a local model (S-9.17). */
+export interface ModelInfo {
+  model: string;
+  name: string;
+  vision: boolean;
+  embedding: boolean;
+  gguf: boolean;
+  quant: string | null;
+  native_context: number | null;
+  size_bytes: number | null;
+  downloaded: boolean;
+  loaded: boolean;
+  load_settings: LoadSettings;
+}
+
+/** The model list (C-5.1). */
+export interface ModelList {
+  object: string;
+  data: ModelListEntry[];
+}
+
+/** One entry of the list, in S-9.2's order. */
+export interface ModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+  description: string;
+  context: number;
+  thinking: Thinking;
+  images: boolean;
+  parallel_tool_calls: boolean;
+  created?: number | null;
+  owned_by?: string | null;
+}
+
+/** One row of the version list (S-17.17), in its order. */
+export interface ModelVersion {
+  file: string;
+  quant: string;
+  size_bytes: number;
+  download_bytes: number;
+  downloaded: boolean;
+  partly_downloaded: boolean;
+  remaining_bytes: number | null;
+  unfinished_transport: string | null;
+  resumable: boolean;
+  has_update: boolean;
+  missing_helper_file: string | null;
+  missing_helper_bytes: number;
+}
+
+/** The version list (S-17.17). */
+export interface ModelVersions {
+  repo: string;
+  versions: ModelVersion[];
+  vision: boolean;
+  default_version: string | null;
+  from_disk: boolean;
+}
+
+/** `GET /admin/profiles`'s body (C-7.1). */
+export interface Profiles {
+  profiles: string[];
+}
+
+/** The summary: exactly the contract's two fields (C-7.4). */
+export interface ProgressSummary {
+  busy: boolean;
+  text: string;
+}
+
+/** The computer's memory: total, and available ("free"). */
+export interface Ram {
+  total_bytes: number;
+  free_bytes: number;
+}
+
+/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
+export interface RemovalPreview {
+  repo: string;
+  version: string | null;
+  freed_bytes: number;
+}
+
+/** What to preview the removal of (S-19.28). */
+export interface RemovePreviewRequest {
+  repo: string;
+  version?: string | null;
+}
+
+/** The model to remove (S-19.24). */
+export interface RemoveRequest {
+  model: string;
+}
+
+/** `POST /admin/library/remove`'s answer (S-19.24). */
+export interface RemovedModel {
+  removed: string;
+  freed_bytes: number;
+}
+
+/** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
+export interface StatusReport {
+  profile: string;
+  progress: ProgressSummary;
+  models: string[];
+  loading_models: string[];
+}
+
+/** `GET /admin/system`'s body (S-12.10). */
+export interface SystemReport {
+  cpu: Cpu;
+  ram: Ram | null;
+  disk: Disk;
+  gpu_backend: string;
+  gpu_source: string;
+  gpu_note: string | null;
+  gpus: Card[];
+  hub: string;
+}
+
+/** `thinking` in the model list (S-6.21, C-5.1). */
+export type Thinking = "never" | "always" | "switchable";
+
+/** The model to unload (S-10.8). */
+export interface UnloadRequest {
+  model: string;
+  force?: boolean;
+}
+
+/** `POST /admin/unload-model`'s answer (S-10.8). */
+export interface UnloadedModel {
+  status: string;
+  model: string;
+  was_loaded: boolean;
+}
+
+// Each operation's answer when it works, and its request body.
+export type ListDownloadsAnswer = DownloadList;
+export type StartDownloadAnswer = Download;
+export type StartDownloadBody = DownloadRequest;
+export type CancelDownloadAnswer = CancelledDownload;
+export type GetHuggingFaceModelAnswer = Record<string, unknown>;
+export type ListModelVersionsAnswer = ModelVersions;
+export type SearchHuggingFaceAnswer = Record<string, unknown>[];
+export type ListLibraryAnswer = LibraryList;
+export type RemoveModelFilesAnswer = RemovedModel;
+export type RemoveModelFilesBody = RemoveRequest;
+export type PreviewModelRemovalAnswer = RemovalPreview;
+export type PreviewModelRemovalBody = RemovePreviewRequest;
+export type LoadModelAnswer = LoadedModel;
+export type LoadModelBody = LoadRequest;
+export type GetLoadProgressAnswer = LoadProgress;
+export type GetModelInfoAnswer = ModelInfo;
+export type ListProfilesAnswer = Profiles;
+export type GetStatusAnswer = StatusReport;
+export type GetSystemReportAnswer = SystemReport;
+export type UnloadModelAnswer = UnloadedModel;
+export type UnloadModelBody = UnloadRequest;
+export type CheckHealthAnswer = Health;
+export type GetOpenapiDocumentAnswer = Record<string, unknown>;
+export type CreateChatCompletionAnswer = Record<string, unknown>;
+export type CreateChatCompletionBody = Record<string, unknown>;
+export type ListModelsAnswer = ModelList;

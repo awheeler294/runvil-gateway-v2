@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::Stream;
+use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::sync::watch;
 
@@ -27,7 +28,8 @@ pub(crate) const HEARTBEAT: Duration = Duration::from_secs(15);
 const HEARTBEAT_BLOCK: &str = ": heartbeat\n\n";
 
 /// The summary: exactly the contract's two fields (C-7.4).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "ProgressSummary")]
 pub(crate) struct Summary {
     /// Whether something is running.
     pub(crate) busy: bool,

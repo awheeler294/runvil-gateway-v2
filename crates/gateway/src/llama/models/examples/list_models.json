@@ -1,0 +1,17 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "Qwen3-8B-Q4_K_M",
+      "object": "model",
+      "created": 1763712000,
+      "owned_by": "runvil-gateway",
+      "kind": "chat",
+      "description": "",
+      "context": 32768,
+      "thinking": "switchable",
+      "images": false,
+      "parallel_tool_calls": false
+    }
+  ]
+}

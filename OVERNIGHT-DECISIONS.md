@@ -771,3 +771,64 @@ start. Existing code is not moved. For the new work only:
     change:* one check in `web/tests/card.spec.ts`; the other way, removing
     `on...` attributes before parsing, would mean hand-written HTML
     scanning, so it was not chosen.
+
+## Day of 2026-11-21
+
+Chunk 38a, docs from the code (PLAN-38A.md). Each is the simplest choice
+within the spec; each is easy to change.
+
+71. **Refusals are one `default` answer per operation.** Each operation in
+    `/openapi.json` lists its answers when it works (status, body,
+    example) and one `default` answer, the error envelope (C-11.1), for
+    every refusal and failure, rather than each error status one by one.
+    *How easy to change:* add answers to a route's `doc`.
+72. **Tags are section titles.** An operation's tag is its SPEC.md
+    section's title; `GET /admin/status`, `GET /admin/progress` and
+    `GET /admin/profiles`, which are the contract's own, use
+    COMPATIBILITY.md section 7's ("Profiles, status and progress"), and
+    `GET /openapi.json` uses ENHANCEMENTS.md section 2's. *How easy:* one
+    `match` in `http/registry/operation.rs`.
+73. **Passed-through bodies are described as any JSON object.** The chat
+    completion request and reply (OpenAI's shapes), Hugging Face's model
+    page and search list, and the document itself are "any object" (the
+    page's types: `Record<string, unknown>`), as PLAN-38A.md's risks said.
+74. **Marks.** `x-applies` is `none` for every call that changes nothing
+    on the Gateway, chat completions and `GET /auth` included (the cookie
+    is the browser's; the Gateway keeps nothing); `at_once` for
+    `start_download`, `load_model`, and the destructive ones;
+    `x-destructive` is true for `shut_down_gateway`, `cancel_download`,
+    `remove_model_files` and `unload_model`. No route has `staged` or
+    `x-restart` true yet. *How easy:* one field per route.
+75. **Sign-in in the document.** Open routes and `GET /auth` (its key is
+    in the query, marked `writeOnly`) list no sign-in; key-or-cookie
+    routes list the bearer key, `x-api-key` and the cookie; the page's
+    files list "none" first (loopback trust, S-3.2), then the three.
+    Path pieces (`{id}`, `{owner}`) are text with no example; `{*rest}` is
+    written `{rest}`.
+76. **The served document is written with two-space indents, and the
+    committed copy is its exact bytes.** The conformance test compares
+    them byte for byte (Windows line endings put back), so key order counts
+    too. Two answers with one status (chat: whole JSON or a stream) become
+    one answer with two media types.
+77. **The page's generated types.** `web/src/types/api.ts` has one type
+    per named shape (with its description, no per-field comments, so the
+    file stays under 500 lines), fields in the Rust order of the required
+    ones and then the rest by name, and an alias per operation
+    (`<Name>Answer`: its first 2xx JSON answer; `<Name>Body`).
+    `routes.ts` has the documented paths per method. The page's calls
+    take `PathOf<method>` (a documented path, with or without a query),
+    and `field<T>(value, key)` needs `T`.
+78. **What counts as a sentence (E-2.2's three to five):** text ending in
+    `.`, `?` or `!` before a space or the end; `cargo test -p xtask`
+    counts them in the committed copy.
+79. **`cargo xtask docs` runs the conformance helper with `cargo run`.**
+    The helper (`openapi-snapshot`) starts the test build in a temporary
+    home like the tests do, so `xtask` never depends on the Gateway.
+80. **Request headers in the document.** An operation also lists the
+    request headers it reads beyond sign-in; the Hugging Face token header
+    (`X-Runvil-HF-Token`, S-3.8) is listed for `start_download` and every
+    Hugging Face route, marked `writeOnly`, and a test checks exactly
+    those routes list it. *Known limit:* the example for
+    `GET /openapi.json` names version `0.4.0-dev` by hand, so it goes stale
+    at the next version (it is only an example; the real `info.version`
+    is checked).

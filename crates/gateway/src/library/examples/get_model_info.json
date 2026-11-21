@@ -1,0 +1,20 @@
+{
+  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+  "name": "Qwen3-8B-GGUF",
+  "vision": false,
+  "embedding": false,
+  "gguf": true,
+  "quant": "Q4_K_M",
+  "native_context": 40960,
+  "size_bytes": 5027783488,
+  "downloaded": true,
+  "loaded": true,
+  "load_settings": {
+    "context": 32768,
+    "gpu_layers": null,
+    "parallel": null,
+    "extra_args": [],
+    "gpus": null,
+    "tensor_split": null
+  }
+}

@@ -12,13 +12,19 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::Asked;
+use super::{Asked, Row};
 use crate::download::pick::parse_source;
+use crate::hf::TOKEN_PARAMETER;
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, RequestBody, Tag, schema,
+};
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -31,6 +37,39 @@ static START: Route = Route {
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
     handler: start_download,
+    doc: Operation {
+        id: "start_download",
+        description: "Starts downloading a model from Hugging Face into the models folder, named as `owner/repo:QUANT` in `source`. \
+            It answers 202 with the new download, or 200 with the download already running for the same `source`; the files arrive in the background. \
+            A Hugging Face token for gated models may be sent in the `X-Runvil-HF-Token` header. \
+            To follow it, use list_downloads; to stop it, use cancel_download.",
+        tag: Tag::Downloads,
+        marks: Marks::AT_ONCE,
+        query: &[],
+        headers: &[TOKEN_PARAMETER],
+        body: Some(RequestBody {
+            schema: schema::<DownloadRequest>,
+            example: include_str!("examples/start_download-request.json"),
+        }),
+        answers: &[
+            Answer {
+                status: 200,
+                description: "The download already running for this `source`.",
+                content: Content::Json {
+                    schema: schema::<Row>,
+                    example: include_str!("examples/start_download.json"),
+                },
+            },
+            Answer {
+                status: 202,
+                description: "The new download.",
+                content: Content::Json {
+                    schema: schema::<Row>,
+                    example: include_str!("examples/start_download.json"),
+                },
+            },
+        ],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -43,6 +82,26 @@ static LIST: Route = Route {
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
     handler: list_downloads,
+    doc: Operation {
+        id: "list_downloads",
+        description: "Lists the running downloads and the 50 newest finished ones since the Gateway started, then a row for each model load fetching files, each with its progress. \
+            It changes nothing. \
+            Folders are shown only to the Settings page signed in with its cookie. \
+            To start a download, use start_download instead.",
+        tag: Tag::Downloads,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "Every download.",
+            content: Content::Json {
+                schema: schema::<DownloadList>,
+                example: include_str!("examples/list_downloads.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -55,8 +114,67 @@ static CANCEL: Route = Route {
     pattern: "/admin/downloads/{id}",
     access: Access::ThisComputerKeyOrCookie,
     handler: cancel_download,
+    doc: Operation {
+        id: "cancel_download",
+        description: "Cancels the download with this `id`, as list_downloads gives it, at once; it ends `cancelled` and adds no model. \
+            Its unfinished files stay, so a later start_download of the same `source` picks up where it stopped. \
+            A download that has already ended is left as it is with the same answer; an `id` the Gateway does not know gets 404 `download_not_found`. \
+            To remove a finished model's files, use remove_model_files instead.",
+        tag: Tag::Downloads,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The download was cancelled.",
+            content: Content::Json {
+                schema: schema::<Cancelled>,
+                example: include_str!("examples/cancel_download.json"),
+            },
+        }],
+    },
 };
 
+/// A download body (S-18.15), for the OpenAPI document only: [`parse`]
+/// reads the body itself, so its refusals keep the spec's words.
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(description = "A download to start (S-18.15).")]
+pub(super) struct DownloadRequest {
+    /// The version to download: `owner/repo:QUANT`.
+    pub(super) source: String,
+    /// Whether to fetch the vision projector too; left out or null, it is
+    /// fetched when the version has one.
+    pub(super) mmproj: Option<bool>,
+    /// The folder to download into; left out, null or empty, the models
+    /// folder (choosing another folder is not available yet).
+    pub(super) target_dir: Option<String>,
+}
+
+/// `GET /admin/downloads`'s body (S-18.16).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "DownloadList")]
+pub(super) struct DownloadList {
+    /// Every download, in the order they were created.
+    downloads: Vec<Row>,
+}
+
+/// `DELETE /admin/downloads/{id}`'s body (S-18.17).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "CancelledDownload")]
+pub(super) struct Cancelled {
+    /// Always true.
+    cancelled: bool,
+    /// The download's number.
+    id: u64,
+}
 /// A download body's fields (S-18.15), before `source` is read.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Sent {
@@ -206,7 +324,7 @@ fn list_downloads(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
     let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {
         let rows = gate.downloads.rows(paths);
-        send(StatusCode::OK, &json!({ "downloads": rows }))
+        send(StatusCode::OK, &DownloadList { downloads: rows })
     })
 }
 
@@ -233,7 +351,13 @@ fn cancel_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Resp
             None => None,
         };
         match cancelled {
-            Some(number) => send(StatusCode::OK, &json!({ "cancelled": true, "id": number })),
+            Some(number) => send(
+                StatusCode::OK,
+                &Cancelled {
+                    cancelled: true,
+                    id: number,
+                },
+            ),
             None => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,

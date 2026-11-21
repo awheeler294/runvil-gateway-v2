@@ -37,6 +37,7 @@ use crate::download::hub;
 use crate::download::list::RepoFile;
 use crate::http::error::ApiError;
 use crate::http::registry::Credential;
+use crate::http::registry::operation::{Parameter, secret};
 use crate::library::shared::Shared;
 
 /// How long a search, a model page or a model card may take in all
@@ -45,6 +46,16 @@ pub(crate) const LIMIT: Duration = Duration::from_secs(30);
 
 /// The header a caller sends its own Hugging Face token in (S-17.5).
 const TOKEN_HEADER: &str = "x-runvil-hf-token";
+
+/// The token header in the OpenAPI document (E-2.1), for each route that
+/// reads it (S-3.8, S-18.13): a secret, so marked `writeOnly`.
+pub(crate) const TOKEN_PARAMETER: Parameter = Parameter {
+    name: "X-Runvil-HF-Token",
+    description: "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+    required: false,
+    schema: secret,
+    example: "hf_example",
+};
 
 /// The longest token header, in characters, as sent (S-17.5).
 const MAX_TOKEN_CHARS: usize = 512;

@@ -12,13 +12,18 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::Loads;
 use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, json as answer};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
+};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 use crate::library::hide::hide_paths;
 use crate::llama::models::{LoadProgress, State};
@@ -33,6 +38,29 @@ static LOAD_MODEL: Route = Route {
     pattern: "/admin/load-model",
     access: Access::KeyOrCookie,
     handler: load_model,
+    doc: Operation {
+        id: "load_model",
+        description: "Loads a local model so it can answer chats, and answers once it is ready. \
+            Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. \
+            A model already ready is left as it is unless `reload` is true. \
+            To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
+        tag: Tag::Loading,
+        marks: Marks::AT_ONCE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<LoadRequest>,
+            example: include_str!("examples/load_model-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The model is ready.",
+            content: Content::Json {
+                schema: schema::<Loaded>,
+                example: include_str!("examples/load_model.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -45,6 +73,29 @@ static UNLOAD_MODEL: Route = Route {
     pattern: "/admin/unload-model",
     access: Access::KeyOrCookie,
     handler: unload_model,
+    doc: Operation {
+        id: "unload_model",
+        description: "Unloads a local model, or cancels its load in progress, stopping its model server and freeing its memory; its files stay on the disk. \
+            Without `force` it is refused while the model has a chat in progress; with `force` those chats are cut off. \
+            Unloading a model that is not loaded succeeds, and every unload deletes the model's kept saved conversations. \
+            To delete the model's files, use remove_model_files instead.",
+        tag: Tag::Loading,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<UnloadRequest>,
+            example: include_str!("examples/unload_model-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The model is unloaded.",
+            content: Content::Json {
+                schema: schema::<Unloaded>,
+                example: include_str!("examples/unload_model.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -57,7 +108,123 @@ static LOAD_PROGRESS: Route = Route {
     pattern: "/admin/load-progress",
     access: Access::KeyOrCookie,
     handler: load_progress,
+    doc: Operation {
+        id: "get_load_progress",
+        description: "Reports one local model's load progress, for polling while load_model runs: its phase, the bytes loaded and the share done. \
+            While the model downloads, the numbers are the download's; while its model server starts, `bytes_loaded` is the memory it uses and can pass `bytes_total`. \
+            It changes nothing. \
+            `model` may be left out when only one local model is known.",
+        tag: Tag::Loading,
+        marks: Marks::READ,
+        query: &[Parameter {
+            name: "model",
+            description: "The model's name, as list_library gives it.",
+            required: false,
+            schema: schema::<String>,
+            example: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+        }],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The model's load progress.",
+            content: Content::Json {
+                schema: schema::<Progress>,
+                example: include_str!("examples/get_load_progress.json"),
+            },
+        }],
+    },
 };
+
+/// A load body (S-10.5), for the OpenAPI document only: [`parse`] reads
+/// the body itself, so its refusals keep the spec's words.
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(description = "The model to load (S-10.5).")]
+pub(crate) struct LoadRequest {
+    /// The model's name, as list_library gives it.
+    pub(crate) model: String,
+    /// Load it afresh even when it is loaded.
+    #[serde(default)]
+    pub(crate) reload: bool,
+    /// Read and ignored by this version.
+    #[serde(default)]
+    pub(crate) keep_loaded: bool,
+    /// Read and ignored by this version.
+    #[serde(default)]
+    pub(crate) allow_partial_fit: bool,
+}
+
+/// An unload body (S-10.8), for the OpenAPI document only, as
+/// [`LoadRequest`].
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(description = "The model to unload (S-10.8).")]
+pub(crate) struct UnloadRequest {
+    /// The model's name.
+    pub(crate) model: String,
+    /// Unload it even while chats are using it.
+    #[serde(default)]
+    pub(crate) force: bool,
+}
+
+/// `POST /admin/load-model`'s answer (S-10.5).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "LoadedModel")]
+pub(crate) struct Loaded {
+    /// Always `loaded`.
+    status: &'static str,
+    /// The model, as the caller may see it.
+    model: String,
+    /// The models unloaded to make room.
+    evicted: Vec<String>,
+    /// The context its model server runs with.
+    context: Option<u32>,
+    /// Always null in this version.
+    max_context: Option<u32>,
+}
+
+/// `POST /admin/unload-model`'s answer (S-10.8).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "UnloadedModel")]
+pub(crate) struct Unloaded {
+    /// Always `unloaded`.
+    status: &'static str,
+    /// The model, as the caller may see it.
+    model: String,
+    /// Whether it was loaded.
+    was_loaded: bool,
+}
+
+/// `GET /admin/load-progress`'s answer (S-10.22).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "LoadProgress")]
+pub(crate) struct Progress {
+    /// The model, as the caller may see it.
+    model: String,
+    /// Its state: `unloaded`, `downloading`, `loading`, `ready` or `failed`.
+    phase: &'static str,
+    /// The bytes loaded so far.
+    bytes_loaded: u64,
+    /// The bytes to load, or 0 when not known.
+    bytes_total: u64,
+    /// The share loaded, from 0 to 1, when known.
+    fraction: Option<f64>,
+    /// Why the load failed, when it did.
+    error: Option<String>,
+}
 
 /// A load or unload body (S-10.5, S-10.8): its `model`, and each of
 /// `flags` (`true` or `false`, `false` when left out). Other fields are
@@ -98,7 +265,7 @@ async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
 }
 
 /// `value` as a JSON answer with 200.
-fn ok(value: &Value) -> Response {
+fn ok(value: &impl Serialize) -> Response {
     answer(
         StatusCode::OK,
         serde_json::to_vec(value).unwrap_or_default(),
@@ -114,13 +281,13 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             let (model, flags) = parse(&bytes, &["reload", "keep_loaded", "allow_partial_fit"])?;
             let reload = flags.first().copied().unwrap_or_default();
             let loaded = loads.load(&model, reload, cookie).await?;
-            Ok::<_, ApiError>(json!({
-                "status": "loaded",
-                "model": loads.shown(&loaded.name, cookie),
-                "evicted": loaded.evicted,
-                "context": loaded.context,
-                "max_context": null,
-            }))
+            Ok::<_, ApiError>(Loaded {
+                status: "loaded",
+                model: loads.shown(&loaded.name, cookie),
+                evicted: loaded.evicted,
+                context: loaded.context,
+                max_context: None,
+            })
         };
         match loaded.await {
             Ok(body) => ok(&body),
@@ -138,11 +305,11 @@ fn unload_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
             let (model, flags) = parse(&bytes, &["force"])?;
             let force = flags.first().copied().unwrap_or_default();
             let (name, was_loaded) = loads.unload(&model, force).await?;
-            Ok::<_, ApiError>(json!({
-                "status": "unloaded",
-                "model": loads.shown(&name, cookie),
-                "was_loaded": was_loaded,
-            }))
+            Ok::<_, ApiError>(Unloaded {
+                status: "unloaded",
+                model: loads.shown(&name, cookie),
+                was_loaded,
+            })
         };
         match unloaded.await {
             Ok(body) => ok(&body),
@@ -186,14 +353,14 @@ fn load_progress(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respon
                 } else {
                     progress.error.as_deref().map(hide_paths)
                 };
-                ok(&json!({
-                    "model": loads.shown(&name, paths),
-                    "phase": progress.state.name(),
-                    "bytes_loaded": progress.loaded,
-                    "bytes_total": progress.total,
-                    "fraction": fraction(&progress),
-                    "error": error,
-                }))
+                ok(&Progress {
+                    model: loads.shown(&name, paths),
+                    phase: progress.state.name(),
+                    bytes_loaded: progress.loaded,
+                    bytes_total: progress.total,
+                    fraction: fraction(&progress),
+                    error,
+                })
             }
             Err(error) => error.into_response(),
         }

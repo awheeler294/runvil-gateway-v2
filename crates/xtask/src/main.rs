@@ -8,6 +8,9 @@
 //! pinned commit in a temporary checkout ([`harness`]); it is not one of the
 //! checks before a push. `cargo xtask web-check` runs the page's checks
 //! ([`web`]), which need Node.js and `npm ci` in `web` for the build.
+//! `cargo xtask docs` refreshes the committed OpenAPI document
+//! `docs/openapi.json` from a test Gateway and the page's types made from it
+//! ([`openapi_check`], [`ts_gen`]).
 
 mod checks;
 mod coverage;
@@ -16,9 +19,11 @@ mod fixture;
 mod harness;
 mod ids;
 mod lexer;
+mod openapi_check;
 mod outside_only;
 mod registry;
 mod ts;
+mod ts_gen;
 mod web;
 mod web_dist;
 mod web_licenses;
@@ -102,6 +107,17 @@ fn all_checks(root: &Path) -> Vec<Outcome> {
         problems: registry::check(root),
     });
     outcomes.push(Outcome {
+        name: "every documented operation has its name, words, examples and marks (E-2.2)",
+        problems: openapi_check::committed(root).map_or_else(
+            |problem| vec![problem],
+            |document| openapi_check::operations(&document),
+        ),
+    });
+    outcomes.push(Outcome {
+        name: "the page's types are made from docs/openapi.json (E-2.5)",
+        problems: openapi_check::page_types(root),
+    });
+    outcomes.push(Outcome {
         name: "every spec ID is tested or not yet built",
         problems: coverage::check(root),
     });
@@ -149,7 +165,7 @@ fn report(outcomes: &[Outcome]) -> String {
     lines.concat()
 }
 
-/// Program entry point: `tidy` (the default), `web-check`,
+/// Program entry point: `tidy` (the default), `web-check`, `docs`,
 /// `init-not-yet-built` or `harness-tests`.
 fn main() -> ExitCode {
     let root = root();
@@ -157,6 +173,16 @@ fn main() -> ExitCode {
         None | Some("tidy") => finish(&all_checks(&root)),
         Some("web-check") => finish(&web_checks(&root)),
         Some("init-not-yet-built") => match coverage::init(&root) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(problem) => {
+                eprintln!("{problem}");
+                ExitCode::FAILURE
+            }
+        },
+        Some("docs") => match openapi_check::refresh(&root) {
             Ok(done) => {
                 println!("{done}");
                 ExitCode::SUCCESS
@@ -178,7 +204,7 @@ fn main() -> ExitCode {
         },
         Some(other) => {
             eprintln!(
-                "unknown command {other:?}; use `tidy`, `web-check`, `init-not-yet-built` or `harness-tests`"
+                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built` or `harness-tests`"
             );
             ExitCode::FAILURE
         }
@@ -248,6 +274,22 @@ mod tests {
         });
     }
 
+    #[test]
+    fn e2_2_every_documented_operation_has_its_words_examples_and_marks() {
+        let document = super::openapi_check::committed(&root()).unwrap();
+        assert_passes(&Outcome {
+            name: "E-2.2",
+            problems: super::openapi_check::operations(&document),
+        });
+    }
+
+    #[test]
+    fn e2_5_the_page_types_are_made_from_the_committed_document() {
+        assert_passes(&Outcome {
+            name: "page types",
+            problems: super::openapi_check::page_types(&root()),
+        });
+    }
     #[test]
     fn workspace_web_page_passes_its_static_checks() {
         for (name, problems) in super::web::static_checks(&root()) {

@@ -15,6 +15,7 @@ use subtle::ConstantTimeEq as _;
 
 use crate::http::Gate;
 use crate::http::error::{ApiError, bare};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, secret};
 use crate::http::registry::{Access, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -27,6 +28,28 @@ static AUTH: Route = Route {
     pattern: "/auth",
     access: Access::ThisComputerRouteChecks,
     handler: auth,
+    doc: Operation {
+        id: "sign_in_browser",
+        description: "Signs a browser on this computer in to the Settings page: with the Gateway's key in the query it answers 302 to the page and sets the sign-in cookie. \
+            With a missing or wrong key it answers 401 and sets no cookie. \
+            The key travels in the address, so only the tray's Open Settings uses it; programs send the key in a header on each call instead.",
+        tag: Tag::Access,
+        marks: Marks::READ,
+        query: &[Parameter {
+            name: "key",
+            description: "The Gateway's key.",
+            required: true,
+            schema: secret,
+            example: "the-gateways-key",
+        }],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 302,
+            description: "Signed in: sent to the Settings page with the sign-in cookie.",
+            content: Content::Empty,
+        }],
+    },
 };
 
 /// Where a signed-in browser is sent: the page (S-3.3).

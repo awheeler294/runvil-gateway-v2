@@ -6,7 +6,8 @@
 //!   `src/screens/<name>/` or `src/parts/<name>/` never imports anything in
 //!   it (the build's virtual entry imports each `register.ts`).
 //! - Imports go one way: `src/core` never imports `src/services`
-//!   (OVERNIGHT-DECISIONS.md, entry 2).
+//!   (OVERNIGHT-DECISIONS.md, entry 2); the generated `src/types` imports
+//!   nothing (`cargo xtask docs`).
 //! - `registerScreen(…)` is called only in `src/screens/<name>/register.ts`
 //!   and `registerPart(…)` only in `src/parts/<name>/register.ts`; each
 //!   screen's `hash` is a plain string, and no two screens share one.
@@ -167,13 +168,23 @@ pub(crate) fn own_imports(root: &Path, web: &Path, files: &[TsFile]) -> Vec<Stri
 }
 
 /// Imports go one way (OVERNIGHT-DECISIONS.md, entry 2): `core` (the base)
-/// never uses `services`, the shared state; screens and parts use both.
+/// never uses `services`, the shared state; screens and parts use both; the
+/// generated types in `types` (`cargo xtask docs`) import nothing.
 /// (`core` and `services` reaching into a screen or part is refused by
 /// [`own_imports`].)
 pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
     let core = web.join("src").join("core");
     let services = web.join("src").join("services");
+    let types = web.join("src").join("types");
     let mut problems = Vec::new();
+    for file in files.iter().filter(|file| file.path.starts_with(&types)) {
+        for (module, line) in imports(&ts_tokens(&file.text)) {
+            problems.push(format!(
+                "{}:{line}: imports {module:?}; the generated types (`cargo xtask docs`) import nothing",
+                shown(root, &file.path)
+            ));
+        }
+    }
     for file in files.iter().filter(|file| file.path.starts_with(&core)) {
         let folder = file.path.parent().unwrap_or(web);
         for (module, line) in imports(&ts_tokens(&file.text)) {

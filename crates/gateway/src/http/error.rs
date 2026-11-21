@@ -5,10 +5,11 @@ use axum::body::Body;
 use axum::http::header::{ALLOW, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
 /// The error types of the envelope (C-11.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub(crate) enum ErrorType {
     /// A missing or wrong key.
     #[serde(rename = "authentication_error")]
@@ -36,18 +37,29 @@ pub(crate) struct ApiError {
 }
 
 /// The envelope's inner object, in the contract's order.
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "ErrorDetail")]
 struct Inner<'a> {
+    /// What went wrong, in a sentence.
     message: &'a str,
+    /// The kind of failure.
     #[serde(rename = "type")]
     kind: ErrorType,
+    /// A short code for the failure, such as `model_not_found`.
     code: &'a str,
 }
 
-/// The envelope.
-#[derive(Serialize)]
+/// The error envelope every refusal and failure is answered with (C-11.1).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "ErrorEnvelope")]
 struct Envelope<'a> {
+    /// The failure.
     error: Inner<'a>,
+}
+
+/// The error envelope's shape, for the OpenAPI document (E-2.1).
+pub(crate) fn envelope_schema(generator: &mut SchemaGenerator) -> Schema {
+    generator.subschema_for::<Envelope<'static>>()
 }
 
 impl ApiError {

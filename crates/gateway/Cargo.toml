@@ -24,6 +24,7 @@ linkme.workspace = true
 # Downloads the llama.cpp build from GitHub (S-13); https through rustls.
 reqwest = { workspace = true, features = ["rustls"] }
 rand.workspace = true
+schemars.workspace = true
 serde.workspace = true
 # `preserve_order`: JSON objects keep their keys in the order they came
 # (S-5.16); it uses indexmap, already in the tree (Apache-2.0 OR MIT).

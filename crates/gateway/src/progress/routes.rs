@@ -11,11 +11,13 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::{HEARTBEAT, Summary};
 use crate::http::Gate;
 use crate::http::error::json;
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::PROFILE;
 
@@ -29,6 +31,25 @@ static STATUS: Route = Route {
     pattern: "/admin/status",
     access: Access::KeyOrCookie,
     handler: status,
+    doc: Operation {
+        id: "get_status",
+        description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. \
+            It changes nothing. \
+            To be told of each change as it happens rather than asking again, use stream_progress instead.",
+        tag: Tag::Status,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The Gateway's status now.",
+            content: Content::Json {
+                schema: schema::<Status>,
+                example: include_str!("examples/get_status.json"),
+            },
+        }],
+    },
 };
 
 #[distributed_slice(ROUTES)]
@@ -41,12 +62,32 @@ static PROGRESS: Route = Route {
     pattern: "/admin/progress",
     access: Access::KeyOrCookie,
     handler: progress,
+    doc: Operation {
+        id: "stream_progress",
+        description: "Opens a stream of server-sent events, each a progress summary (`busy` and `text`): one at once, then one each time it changes, with a heartbeat comment after each quiet spell. \
+            It changes nothing, and the stream never ends by itself; close it when done. \
+            For one reading without a stream, use get_status instead.",
+        tag: Tag::Status,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The event stream.",
+            content: Content::Text {
+                media: "text/event-stream",
+                example: "data: {\"busy\":true,\"text\":\"Loading Qwen3-8B-Q4_K_M\"}\n\n",
+            },
+        }],
+    },
 };
 
 /// `GET /admin/status`'s body: the contract's minimum (C-7.2) and
 /// `models` and `loading_models` (S-10.24).
-#[derive(Serialize)]
-struct Status {
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "StatusReport")]
+pub(crate) struct Status {
     profile: &'static str,
     progress: Summary,
     models: Vec<String>,

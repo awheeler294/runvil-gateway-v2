@@ -1,0 +1,21 @@
+{
+  "cpu": {"logical_cores": 16, "physical_cores": 8},
+  "ram": {"total_bytes": 34359738368, "free_bytes": 17179869184},
+  "disk": {"path": "", "total_gb": 953.9, "free_gb": 412.3, "percent_used": 56.8},
+  "gpu_backend": "cuda",
+  "gpu_source": "llama-server",
+  "gpu_note": null,
+  "gpus": [
+    {
+      "index": 0,
+      "device": "CUDA0",
+      "vendor": "nvidia",
+      "backend": "cuda",
+      "name": "NVIDIA GeForce RTX 4070",
+      "total_bytes": 12878610432,
+      "free_bytes": 11811160064,
+      "integrated": false
+    }
+  ],
+  "hub": "huggingface.co"
+}

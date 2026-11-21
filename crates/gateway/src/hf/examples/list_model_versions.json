@@ -1,0 +1,22 @@
+{
+  "repo": "Qwen/Qwen3-8B-GGUF",
+  "versions": [
+    {
+      "file": "Qwen3-8B-Q4_K_M.gguf",
+      "quant": "Q4_K_M",
+      "size_bytes": 5027783488,
+      "download_bytes": 5027783488,
+      "downloaded": false,
+      "partly_downloaded": false,
+      "remaining_bytes": null,
+      "unfinished_transport": null,
+      "resumable": false,
+      "has_update": false,
+      "missing_helper_file": null,
+      "missing_helper_bytes": 0
+    }
+  ],
+  "vision": false,
+  "default_version": "Q4_K_M",
+  "from_disk": false
+}

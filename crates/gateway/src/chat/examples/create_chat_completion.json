@@ -1,0 +1,14 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "created": 1763712000,
+  "model": "Qwen3-8B-Q4_K_M",
+  "choices": [
+    {
+      "index": 0,
+      "message": {"role": "assistant", "content": "Hello."},
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}
+}

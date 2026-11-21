@@ -35,7 +35,8 @@ use crate::library::Library;
 use crate::library::hide::hide_paths;
 use crate::llama::models::Models;
 pub(crate) use job::Jobs;
-use job::{Counts, Job, Row};
+pub(crate) use job::Row;
+use job::{Counts, Job};
 use run::Work;
 
 /// How long a cancel, and the stop sequence, wait for a job to write its

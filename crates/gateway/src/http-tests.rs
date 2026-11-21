@@ -111,6 +111,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
     found.sort_by_key(|(method, pattern, _)| (*pattern, *method));
     let mut expected = vec![
         ("GET", "/health", Access::Open),
+        ("GET", "/openapi.json", Access::KeyOrCookie),
         ("GET", "/v1/models", Access::KeyOrCookie),
         ("POST", "/v1/chat/completions", Access::KeyOrCookie),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
@@ -232,6 +233,7 @@ static NAMED: [Route; 1] = [Route {
     pattern: "/things/{owner}/{*rest}",
     access: Access::Open,
     handler: echo,
+    doc: crate::http::registry::operation::FOR_TESTS,
 }];
 
 /// Answers with the request's named pieces `owner` and `rest`.

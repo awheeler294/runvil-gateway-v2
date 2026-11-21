@@ -33,6 +33,14 @@ toolchain is installed. It needs the network and compiles much of Runvil,
 so it is not one of the checks before a push; never run it at the same time
 as the fast or real-model suite.
 
+`cargo xtask docs` (chunk 38a, E-2.5) refreshes `docs/openapi.json` from a
+test Gateway (the conformance helper `openapi-snapshot`) and writes the
+page's types, `web/src/types/api.ts` and `routes.ts`, from it. `cargo test
+-p xtask` checks every operation in the committed copy (a unique
+snake_case name, three to five sentences, a tag, examples and its marks,
+E-2.2) and that `web/src/types` is what the generator makes; the generated
+folder imports nothing.
+
 `cargo xtask web-check` runs the page's checks (`web/`, PLAN-MVP2.md
 milestone 4.2): no `.ts` file over 500 lines; no file outside a screen's or
 part's folder (`web/src/screens/<name>/`, `web/src/parts/<name>/`) imports

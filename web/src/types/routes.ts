@@ -1,0 +1,38 @@
+// Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
+
+/** The paths the Gateway documents for each method (E-2.5); the page calls only these. */
+export interface Routes {
+  GET:
+    | "/admin/downloads"
+    | `/admin/hf/model/${string}/${string}`
+    | `/admin/hf/model/${string}/${string}/readme`
+    | `/admin/hf/model/${string}/${string}/versions`
+    | "/admin/hf/search"
+    | "/admin/library"
+    | "/admin/load-progress"
+    | "/admin/model-info"
+    | "/admin/profiles"
+    | "/admin/progress"
+    | "/admin/status"
+    | "/admin/system"
+    | "/auth"
+    | "/config"
+    | "/config/"
+    | `/config/${string}`
+    | "/health"
+    | "/openapi.json"
+    | "/v1/models";
+  POST:
+    | "/admin/downloads"
+    | "/admin/library/remove"
+    | "/admin/library/remove-preview"
+    | "/admin/load-model"
+    | "/admin/unload-model"
+    | "/shutdown"
+    | "/v1/chat/completions";
+  DELETE:
+    | `/admin/downloads/${string}`;
+}
+
+/** A method the Gateway documents. */
+export type Method = keyof Routes;
