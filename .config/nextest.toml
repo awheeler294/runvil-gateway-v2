@@ -29,6 +29,12 @@ threads-required = 1
 # Model loads and small downloads are slow: stopped after 30 minutes.
 slow-timeout = { period = "120s", terminate-after = 15 }
 
+[[profile.default.overrides]]
+# The request-head limit's tests wait out the real two-minute limit
+# (OVERNIGHT-DECISIONS.md 62): stopped after 4 minutes.
+filter = "test(/a_client_that_stops_half_way_through_its_headers_is_cut_off$|quiet_longer_than_the_head_limit/)"
+slow-timeout = { period = "60s", terminate-after = 4 }
+
 [profile.real]
 default-filter = "test(/(^|::)real::/)"
 test-threads = 1

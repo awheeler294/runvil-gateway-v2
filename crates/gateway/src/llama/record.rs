@@ -56,10 +56,12 @@ pub(crate) fn read(folder: &Path) -> Option<Record> {
     serde_json::from_slice(&bytes).ok()
 }
 
-/// Writes `record` in `folder`.
+/// Writes `record` in `folder` through a new file and a rename
+/// ([`crate::discovery::save`]), so a stop half-way never leaves half a
+/// record.
 pub(crate) fn write(folder: &Path, record: &Record) -> io::Result<()> {
     let text = serde_json::to_vec_pretty(record).map_err(io::Error::other)?;
-    fs::write(folder.join(RECORD_FILE), text)
+    crate::discovery::save(&folder.join(RECORD_FILE), &text)
 }
 
 /// `when` as UTC `YYYY-MM-DDTHH:MM:SSZ`.

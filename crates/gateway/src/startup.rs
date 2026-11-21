@@ -26,6 +26,7 @@
 //! if it is still this process's (C-1.3), and the process exits with 0.
 
 pub(crate) mod cli;
+mod connections;
 pub(crate) mod hand_off;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
@@ -250,14 +251,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     let signal = async move {
         let _ = closing.await;
     };
-    let mut server = tokio::spawn(
-        axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(signal)
-        .into_future(),
-    );
+    let mut server = tokio::spawn(connections::serve(listener, app, signal));
     discovery::publish(places, &published)?;
     tracing::info!(
         "runvil-gateway {} serving on http://{address}",

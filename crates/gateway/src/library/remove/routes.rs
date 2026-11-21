@@ -23,12 +23,10 @@ use super::erase::plain;
 use super::{Failure, Refusal};
 use crate::hf::names::repo_part;
 use crate::http::Gate;
+use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 use crate::library::hide::hide_paths;
-
-/// The largest body read: S-2.29's default of 64 MiB.
-const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -59,19 +57,8 @@ static PREVIEW: Route = Route {
 async fn object(request: Request, shape: &str) -> Result<(Map<String, Value>, bool), ApiError> {
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
     let expected = |detail: &str| ApiError::malformed(format!("expected {shape}: {detail}"));
-    let bytes = axum::body::to_bytes(request.into_body(), BODY_LIMIT)
-        .await
-        .map_err(|_| {
-            ApiError::new(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                ErrorType::InvalidRequest,
-                "request_too_large",
-                format!(
-                    "request body is larger than {} MB (server.max_request_mb)",
-                    BODY_LIMIT / (1024 * 1024)
-                ),
-            )
-        })?;
+    let (parts, body) = request.into_parts();
+    let bytes = read_json(&parts.headers, body).await?;
     match serde_json::from_slice(&bytes) {
         Ok(Value::Object(object)) => Ok((object, cookie)),
         Ok(_) => Err(expected("the body is not a JSON object")),

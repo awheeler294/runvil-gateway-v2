@@ -454,3 +454,18 @@ Every stop was a fault in the test, not the page (page code unchanged):
 pre-push checks. 12 tests have still never run in Chrome. The approved runs
 are used up; the next one needs the owner's go. The owner's end-of-day log
 check covers runs 2 to 5 (6:37 PM, then 7:22 to 7:28 PM).
+
+## 2026-11-20, milestone 8.1: one "leaky" test in nextest's report
+
+- **Test:** `gateway` `llama::place::tests::s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`.
+- **What nextest prints:** the test passes and is marked `LEAK`: it leaves
+  a process behind holding its output open.
+- **Why, by design (since milestones 2.1 and 2.2):** the test proves that a
+  program which ends while a process it started still holds its output
+  does not hold up the Gateway's try (S-13.13). It starts `cmd.exe`, which
+  starts `PING.EXE -n 8 127.0.0.1` in the background and ends at once; the
+  test passes when the try returns within 5 seconds.
+- **Does the test stop PING.EXE?** No. It leaves PING.EXE running after the
+  test ends. PING.EXE stops by itself after about 7 seconds (8 pings, one
+  second apart). Nothing else is left behind. Not a fault; the test is
+  unchanged.

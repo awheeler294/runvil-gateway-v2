@@ -17,13 +17,11 @@ use serde_json::{Value, json};
 use super::Loads;
 use crate::auth::query_value;
 use crate::http::Gate;
-use crate::http::error::{ApiError, ErrorType, json as answer};
+use crate::http::body::read_json;
+use crate::http::error::{ApiError, json as answer};
 use crate::http::registry::{Access, Credential, ROUTES, Route};
 use crate::library::hide::hide_paths;
 use crate::llama::models::{LoadProgress, State};
-
-/// The largest body read: S-2.29's default of 64 MiB.
-const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -95,20 +93,8 @@ pub(crate) fn parse(bytes: &[u8], flags: &[&str]) -> Result<(String, Vec<bool>),
 /// The request's body, and whether it came with the sign-in cookie.
 async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
-    let bytes = axum::body::to_bytes(request.into_body(), BODY_LIMIT)
-        .await
-        .map_err(|_| {
-            ApiError::new(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                ErrorType::InvalidRequest,
-                "request_too_large",
-                format!(
-                    "request body is larger than {} MB (server.max_request_mb)",
-                    BODY_LIMIT / (1024 * 1024)
-                ),
-            )
-        })?;
-    Ok((bytes.to_vec(), cookie))
+    let (parts, body) = request.into_parts();
+    Ok((read_json(&parts.headers, body).await?, cookie))
 }
 
 /// `value` as a JSON answer with 200.

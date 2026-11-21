@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
-use super::{InstanceLock, Published, live_elsewhere, publish, take_instance_lock, withdraw};
+use super::{InstanceLock, Published, live_elsewhere, publish, save, take_instance_lock, withdraw};
 use crate::startup::places::{HOME_VARIABLE, Places};
 
 /// A folder for one test inside the temporary folder, removed at the end.
@@ -185,4 +185,36 @@ fn our_own_file_or_a_silent_port_is_not_another_live_gateway() {
     assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
     fs::write(&places.discovery_file, "{\"pid\":8}").unwrap();
     assert_eq!(live_elsewhere(&places.discovery_file, 7), None);
+}
+
+/// The names of the files in `folder`, sorted.
+fn names_in(folder: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_safe_save_replaces_the_file_and_leaves_no_temporary_file() {
+    let scratch = Scratch::new("save");
+    let target = scratch.0.join("state.json");
+    save(&target, b"first").unwrap();
+    save(&target, b"second").unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"second");
+    assert_eq!(names_in(&scratch.0), ["state.json"]);
+}
+
+#[test]
+fn a_safe_save_that_fails_keeps_what_was_there_and_removes_its_temporary_file() {
+    let scratch = Scratch::new("save-fails");
+    // A folder in the target's place: the rename over it fails.
+    let target = scratch.0.join("state.json");
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("kept"), b"kept").unwrap();
+    assert!(save(&target, b"new").is_err());
+    assert_eq!(fs::read(target.join("kept")).unwrap(), b"kept");
+    assert_eq!(names_in(&scratch.0), ["state.json"]);
 }

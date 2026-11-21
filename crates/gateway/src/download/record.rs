@@ -15,9 +15,7 @@
 //! cache part is stage 2).
 
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -60,19 +58,9 @@ fn listed(file: &RepoFile) -> RecordFile {
     }
 }
 
-/// Writes `bytes` at `path` through a new file beside it and a rename
-/// ([`crate::discovery::write_replacing`]), so a stop half-way leaves the
-/// file as it was.
-pub(crate) fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let mut temp = path.as_os_str().to_owned();
-    temp.push(format!(
-        ".{}-{}.tmp",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    ));
-    crate::discovery::write_replacing(path, Path::new(&temp), bytes)
-}
+/// Writes a file through a new file beside it and a rename, the one safe
+/// save the Gateway uses for its records and marks.
+pub(crate) use crate::discovery::save;
 
 /// Writes the record of the model `files` and the projector `mmproj` for
 /// `quant` in `repo_dir`, making the folder; a failure is only logged

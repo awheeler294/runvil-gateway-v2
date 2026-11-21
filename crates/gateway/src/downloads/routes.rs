@@ -7,7 +7,6 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -18,11 +17,9 @@ use serde_json::{Value, json};
 use super::Asked;
 use crate::download::pick::parse_source;
 use crate::http::Gate;
+use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
-
-/// The largest body read: S-2.29's default of 64 MiB.
-const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -163,22 +160,6 @@ pub(super) fn folder(target_dir: Option<&Value>, models_dir: &Path) -> Result<()
     ))
 }
 
-/// The request's body, read up to [`BODY_LIMIT`].
-async fn read(body: Body) -> Result<Vec<u8>, ApiError> {
-    let bytes = axum::body::to_bytes(body, BODY_LIMIT).await.map_err(|_| {
-        ApiError::new(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            ErrorType::InvalidRequest,
-            "request_too_large",
-            format!(
-                "request body is larger than {} MB (server.max_request_mb)",
-                BODY_LIMIT / (1024 * 1024)
-            ),
-        )
-    })?;
-    Ok(bytes.to_vec())
-}
-
 /// `value` as a JSON answer with `status`.
 fn send(status: StatusCode, value: &impl serde::Serialize) -> Response {
     answer(status, serde_json::to_vec(value).unwrap_or_default())
@@ -195,7 +176,7 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
     Box::pin(async move {
         let started = async {
             let token = token?;
-            let sent = parse(&read(body).await?)?;
+            let sent = parse(&read_json(&parts.headers, body).await?)?;
             let parsed = parse_source(&sent.source).map_err(ApiError::malformed)?;
             gate.downloads.start(Asked {
                 source: sent.source,

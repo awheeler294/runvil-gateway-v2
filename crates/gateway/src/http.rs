@@ -12,6 +12,7 @@
 //! This file and the registry name no area of the Gateway: each area signs
 //! up its own routes (R-25), and `cargo xtask tidy` checks it.
 
+pub(crate) mod body;
 pub(crate) mod error;
 mod gate;
 mod host;
@@ -43,8 +44,8 @@ struct Served {
 }
 
 /// The router serving every signed-up route ([`registry::ROUTES`]), or why
-/// the route table cannot be built. Serve it with the peer's address
-/// (`into_make_service_with_connect_info::<SocketAddr>`), or routes for
+/// the route table cannot be built. Serve it with the peer's address in
+/// each request's extensions (`ConnectInfo<SocketAddr>`), or routes for
 /// this computer only refuse every caller.
 pub(crate) fn router(gate: Gate) -> Result<Router, TableError> {
     let table = Table::build(ROUTES.iter(), REFUSED_PATHS.iter().copied())?;

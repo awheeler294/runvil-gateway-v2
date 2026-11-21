@@ -163,6 +163,24 @@ pub(crate) fn publish(places: &Places, published: &Published) -> Result<(), Disc
     renamed
 }
 
+/// Writes `bytes` at `path` through [`write_replacing`], with a new file
+/// beside it named after `path`, this process and a counter
+/// (`<name>.<pid>-<n>.tmp`), so a stop half-way leaves the file as it was.
+/// The download record and mark and the llama.cpp install record are saved
+/// here (milestone 8.1); `gateway.json` through [`write_replacing`]; the
+/// first-run settings file is written whole, then linked into place only
+/// if no file is there.
+pub(crate) fn save(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(format!(
+        ".{}-{}.tmp",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    write_replacing(path, Path::new(&temp), bytes)
+}
+
 /// Writes `bytes` so no reader ever sees half of them, as `gateway.json`
 /// is written: into `temp`, a new file beside `target`, synced, then
 /// renamed over `target`, retrying while Windows says `target` is in use.

@@ -259,3 +259,74 @@ async fn s9_7_s9_17_the_library_and_model_details_are_for_this_computer_with_the
     .await;
     assert_eq!(keyed.status(), StatusCode::OK);
 }
+
+/// A `POST` of `body` to `path` from this computer with `headers`.
+async fn post(path: &str, headers: &[(&str, &str)], body: &'static str) -> Response {
+    let mut builder = Request::post(path).header("host", "127.0.0.1:8081");
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let mut request = builder.body(Body::from(body)).unwrap();
+    let peer: SocketAddr = HERE.parse().unwrap();
+    request.extensions_mut().insert(ConnectInfo(peer));
+    respond(&served(true), request).await
+}
+
+#[tokio::test]
+async fn a_json_body_marked_as_another_type_is_refused_with_the_key_or_the_cookie() {
+    let cookie = signed_in().await;
+    let credentials = [
+        vec![("authorization", "Bearer the-key")],
+        vec![
+            ("cookie", cookie.as_str()),
+            ("sec-fetch-site", "same-origin"),
+        ],
+    ];
+    let body = "{\"model\": \"nothing-here\"}";
+    for path in ["/admin/unload-model", "/v1/chat/completions"] {
+        for credential in &credentials {
+            for kind in [
+                "text/plain",
+                "application/x-www-form-urlencoded",
+                "multipart/form-data; boundary=x",
+            ] {
+                let mut headers = credential.clone();
+                headers.push(("content-type", kind));
+                let response = post(path, &headers, body).await;
+                assert_eq!(
+                    response.status(),
+                    StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                    "{path} {headers:?}"
+                );
+                let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+                    .await
+                    .unwrap();
+                let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(value["error"]["code"], "unsupported_media_type");
+                assert_eq!(value["error"]["type"], "invalid_request_error");
+            }
+            for kind in [
+                None,
+                Some("application/json"),
+                Some("application/json; charset=utf-8"),
+            ] {
+                let mut headers = credential.clone();
+                headers.extend(kind.map(|kind| ("content-type", kind)));
+                let status = post(path, &headers, body).await.status();
+                assert!(
+                    status != StatusCode::UNSUPPORTED_MEDIA_TYPE
+                        && status != StatusCode::UNAUTHORIZED,
+                    "{path} {headers:?}: {status}"
+                );
+            }
+        }
+    }
+    // Without a credential the type is never looked at: 401 first.
+    let response = post(
+        "/admin/unload-model",
+        &[("content-type", "text/plain")],
+        body,
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}

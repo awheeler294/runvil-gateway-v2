@@ -440,3 +440,7 @@ mod harness_errors;
 #[cfg(test)]
 #[path = "models/loads.rs"]
 mod loads;
+
+#[cfg(test)]
+#[path = "models/workshop.rs"]
+mod workshop;

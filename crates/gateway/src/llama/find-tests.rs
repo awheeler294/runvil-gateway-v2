@@ -164,3 +164,19 @@ fn s13_1_path_folders_are_searched_in_order() {
     assert_eq!(found, Found::Nothing);
     assert_eq!(found.reason(), Some(NOTHING_FOUND));
 }
+
+#[test]
+fn the_install_record_is_saved_through_a_new_file_and_a_rename() {
+    let dir = Scratch::new("record-save");
+    let own = dir.join("own");
+    fs::create_dir_all(&own).unwrap();
+    record::write(&own, &record_naming("a")).unwrap();
+    record::write(&own, &record_naming("b")).unwrap();
+    assert_eq!(record::read(&own).unwrap().binary, "b");
+    // Only the record is left: no temporary file beside it.
+    let names: Vec<_> = fs::read_dir(&own)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, [OsString::from(record::RECORD_FILE)]);
+}

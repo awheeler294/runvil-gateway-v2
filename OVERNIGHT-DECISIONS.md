@@ -524,3 +524,65 @@ start. Existing code is not moved. For the new work only:
     Remove and Cancel, and closes when another model is chosen; a refusal
     is a red notice with the Gateway's message (S-20.6). *Undo:* change
     `screens/local/details.ts`.
+
+## Night of 2026-11-20
+
+60. **A body marked as another type than JSON gets 415.** The spec names
+    no answer for this, so it is 415, type `invalid_request_error`, code
+    `unsupported_media_type`, "the request body must be JSON: send it with
+    Content-Type: application/json", in the usual error shape. JSON means
+    `application/json` or `application/<name>+json`, with any parameters
+    such as `charset`, in any letter case; several `Content-Type` headers
+    must all say JSON. A body with no `Content-Type` is read, as E-1.6
+    asks. It applies only to the six routes that read a JSON body; routes
+    with no body (`/shutdown`, `DELETE /admin/downloads/{id}`, the reads)
+    never look at the type. The type is checked after the key, so a caller
+    without one still gets 401 first. Routes the spec gives another type
+    (speech-to-text's file upload, C-15.4; ModelScope's `paths-info` form)
+    will not use this check when they are built. *Why:* the owner asked
+    for it (milestone 8.1); the check list had put it on the later list
+    because the spec never refuses a body for its type. *How easy to
+    change:* one function, `json_type` in `http/body.rs`.
+
+61. **One way to read a body: 64 MiB, and 60 seconds between pieces.**
+    The six body routes now share `read_json` (`http/body.rs`). A body
+    that stops arriving for 60 seconds is 408, code `request_timeout`, "the
+    request body stopped arriving for 60 seconds". A body that breaks off
+    is 400 `malformed_request`, "the request body could not be read:
+    <why>" (before, three of the routes called that 413 too large). The
+    size limit and its 413 are unchanged. *Why:* the owner's recommendation
+    (a limit between body reads), and one reader instead of four copies.
+    *How easy to change:* the constant `BODY_READ_LIMIT`.
+
+62. **2 minutes to send a request's headers.** A client that opens a
+    connection and does not finish its request's headers within 120
+    seconds is cut off, with no answer. There is still no limit on a whole
+    request or its answer (the progress stream never ends, C-7.4; a first
+    word may take 20 minutes, S-8.5). The same limit also closes a
+    kept-alive connection left idle 120 seconds between requests; clients
+    then open a new one. axum's ready-made server cannot set this limit, so
+    the Gateway now serves its connections with hyper's HTTP/1 server
+    directly (`startup/connections.rs`: the peer's address on every
+    request, upgrades on as `axum::serve` had them, for Workshop's live
+    transcription WebSocket, C-9.1, and the same clean stop: no new
+    connection, open ones finish). `hyper` and `hyper-util` (MIT) were
+    already in the build through axum and are now named directly. *Why:*
+    the owner's recommendation; 120 seconds rather than 30 (the review's
+    finding, the conductor's decision) because Workshop's client keeps an
+    idle connection for 90 seconds, and a request sent on one just as the
+    Gateway closed it could fail, so the Gateway never closes an idle
+    connection before Workshop's client drops it; 120 seconds still bounds
+    a slow request head. *How easy to change:* the constant `HEAD_LIMIT`
+    (and the same constant in two outside tests); going back to
+    `axum::serve` is one line in `startup.rs`.
+
+63. **The llama.cpp install record is saved safely too.** It was written
+    in one plain step (inside the staging folder, which is renamed into
+    place only afterwards, so the risk was small). It now goes through the
+    same "new file, sync, rename" helper as the download record and mark,
+    which moved beside `gateway.json`'s writer (`discovery::save`). Not
+    changed: the logs (appended), the model servers' output files, the
+    first-run settings file (written whole, then linked into place only if
+    no file is there), and the list of opened addresses that test builds
+    keep for the tests. *Why:* the owner's rule for records and state
+    files. *How easy to change:* one line in `llama/record.rs`.

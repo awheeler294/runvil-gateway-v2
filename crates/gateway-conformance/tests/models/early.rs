@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use gateway_conformance::http::post;
+use gateway_conformance::http::{post, send_post};
 use gateway_fakes::llama::{self, BackendError, Hold, Reply};
 use serde_json::json;
 
@@ -155,5 +155,41 @@ fn s8_2_a_plain_chat_is_never_turned_into_a_stream() {
     release.join().unwrap();
     assert_eq!(answer.status, 200);
     assert_eq!(answer.json().unwrap()["object"], "chat.completion");
+    finish(setup, gateway);
+}
+
+/// How long the Gateway gives a client to send a request's headers
+/// (OVERNIGHT-DECISIONS.md 62).
+const HEAD_LIMIT: Duration = Duration::from_secs(120);
+
+/// A slow test (over two minutes, the real limit): nextest gives it more
+/// time (.config/nextest.toml).
+#[test]
+fn a_plain_chat_quiet_longer_than_the_head_limit_gets_its_whole_answer() {
+    let reply = Reply {
+        hold: Some(Hold::BeforeHeaders),
+        ..Reply::default()
+    };
+    let (setup, gateway, found) = ready_model("a_plain_chat_quiet_longer", reply, QUICK);
+    let quiet = HEAD_LIMIT + Duration::from_secs(5);
+    let release = release_after(&setup.state, quiet);
+    let started = Instant::now();
+    let mut connection = send_post(
+        found.port,
+        "/v1/chat/completions",
+        &[&found.bearer()],
+        &chat(&json!({"stream": false})),
+    )
+    .unwrap();
+    connection
+        .set_read_timeout(quiet + Duration::from_secs(30))
+        .unwrap();
+    let answer = connection.read_response().unwrap();
+    release.join().unwrap();
+    assert!(started.elapsed() >= quiet, "{:?}", started.elapsed());
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let completion = answer.json().unwrap();
+    assert_eq!(completion["object"], "chat.completion");
+    assert_eq!(completion["choices"][0]["message"]["role"], "assistant");
     finish(setup, gateway);
 }

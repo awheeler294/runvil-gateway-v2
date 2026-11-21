@@ -71,7 +71,7 @@ S-3.2  partly built: only the page's routes (`/config`, `/config/` and its files
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2); the tray's Settings item (C-3.9)
 S-3.4
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), and the public address's listener, which admits only that address's own name (S-3.22)
-S-3.6  partly built: keyless requests never reach the routes built so far that need the key, tested for the load and unload routes; embeddings, online models, downloads, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key, tested for the load and unload routes and the download routes; embeddings, online models, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7
 S-3.8  partly built: the load route's download (the sign-in cookie gets the Gateway's own token, the key none) without its `X-Runvil-HF-Token` header; the download routes, the Hugging Face relay, the token check, the progress routes and S-9.18's question
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes

@@ -36,6 +36,7 @@ use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
 use crate::http::Gate;
+use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
@@ -45,9 +46,6 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 
 /// How long an unused connection to a model server is kept (S-1.13).
 const IDLE_LIMIT: Duration = Duration::from_secs(2);
-
-/// The largest request body, in bytes: S-2.29's default of 64 MiB.
-const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 /// What the chat route needs; one per Gateway.
 #[derive(Debug)]
@@ -108,28 +106,10 @@ fn held(response: Response, in_progress: InProgress) -> Response {
     Response::from_parts(parts, Body::from_stream(body))
 }
 
-/// The request's body, up to [`BODY_LIMIT`] bytes.
+/// The request's JSON body ([`read_json`]).
 async fn read_body(request: Request) -> Result<Vec<u8>, ApiError> {
-    let mut stream = request.into_body().into_data_stream();
-    let mut bytes = Vec::new();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| {
-            ApiError::malformed(format!("the request body could not be read: {error}"))
-        })?;
-        if bytes.len() + chunk.len() > BODY_LIMIT {
-            return Err(ApiError::new(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                ErrorType::InvalidRequest,
-                "request_too_large",
-                format!(
-                    "request body is larger than {} MB (server.max_request_mb)",
-                    BODY_LIMIT / (1024 * 1024)
-                ),
-            ));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+    let (parts, body) = request.into_parts();
+    read_json(&parts.headers, body).await
 }
 
 /// The model the request names (S-4.1): its exact name, letter case

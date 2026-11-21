@@ -683,6 +683,8 @@ dependencies = [
  "dirs",
  "futures-util",
  "hmac",
+ "hyper",
+ "hyper-util",
  "linkme",
  "rand 0.10.4",
  "reqwest",

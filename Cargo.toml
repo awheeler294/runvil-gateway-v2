@@ -69,6 +69,13 @@ linkme = "0.3.38"
 # proves the key without holding it. Its `digest` library is already in the
 # tree through sha2.
 hmac = { version = "0.13.0", default-features = false }
+# MIT. Both already in the tree through axum (indirect libraries made
+# direct, milestone 8.1): the Gateway serves its connections with hyper's
+# HTTP/1 server itself, so a client that stops sending a request's headers
+# is cut off after 120 seconds (hyper's header limit needs hyper-util's
+# timer, which axum::serve does not set).
+hyper = { version = "1.12.0", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server", "service", "http1"] }
 # MIT OR Apache-2.0. The Windows job object that ends model servers with the
 # Gateway (S-1.22), and starting them with no console window (S-1.7)
 # (PLAN.md list). Already in the tree through tokio and others. `Win32_UI_Shell`,
