@@ -1,5 +1,6 @@
 //! Asking Hugging Face for a search or a model page and passing its answer
-//! back (S-17.13, S-17.14): its JSON body unchanged, with its status and
+//! back (S-17.13, S-17.14), with the pieces the model card shares
+//! ([`super::readme`]): its JSON body unchanged, with its status and
 //! its own `Content-Type`, plus `X-Content-Type-Options: nosniff` and
 //! S-3.13's other browser protections, so a browser never reads it as
 //! anything else. The whole
@@ -39,6 +40,8 @@ pub(super) enum Purpose {
     Search,
     /// A model page.
     ModelPage,
+    /// A model card.
+    Card,
 }
 
 impl Purpose {
@@ -46,6 +49,7 @@ impl Purpose {
         match self {
             Self::Search => "searching Hugging Face",
             Self::ModelPage => "reading a model page from Hugging Face",
+            Self::Card => "reading a model card from Hugging Face",
         }
     }
 }
@@ -59,17 +63,22 @@ pub(super) async fn pass_on(
     max_body: usize,
     purpose: Purpose,
 ) -> Response {
-    let answer = match tokio::time::timeout(limit, fetch(hub, url, max_body)).await {
+    within(limit, purpose, fetch(hub, url, max_body)).await
+}
+
+/// `call`'s answer when it ends within `limit` (S-17.13, S-17.14), else
+/// 502 `upstream_transport`; an error answer is logged as for `purpose`.
+pub(super) async fn within(
+    limit: Duration,
+    purpose: Purpose,
+    call: impl Future<Output = Result<Response, ApiError>>,
+) -> Response {
+    let answer = match tokio::time::timeout(limit, call).await {
         Ok(answer) => answer,
-        Err(_) => Err(ApiError::new(
-            StatusCode::BAD_GATEWAY,
-            ErrorType::Server,
-            "upstream_transport",
-            format!(
-                "Hugging Face did not answer within {} seconds",
-                limit.as_secs()
-            ),
-        )),
+        Err(_) => Err(transport(format!(
+            "Hugging Face did not answer within {} seconds",
+            limit.as_secs()
+        ))),
     };
     answer.unwrap_or_else(|error| {
         tracing::warn!("{} failed: {}", purpose.what(), error.object()["message"]);
@@ -77,24 +86,47 @@ pub(super) async fn pass_on(
     })
 }
 
+/// 502 `upstream_transport` with `message`: no whole answer came.
+fn transport(message: String) -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        ErrorType::Server,
+        "upstream_transport",
+        message,
+    )
+}
+
+/// `GET url` from Hugging Face; its answer, or `upstream_transport` when
+/// it could not be reached.
+pub(super) async fn ask(hub: &Hub, url: &str) -> Result<reqwest::Response, ApiError> {
+    hub.get(url, None)
+        .await
+        .map_err(|reason| transport(format!("Hugging Face could not be reached: {reason}")))
+}
+
+/// The contract's error for Hugging Face's refusal `response` (C-11.2),
+/// with the first bytes of its body in the message.
+pub(super) async fn refusal(response: reqwest::Response) -> ApiError {
+    let status = response.status().as_u16();
+    let text = match read_at_most(response, REFUSAL_BYTES).await {
+        Ok(hub::Body::Whole(text) | hub::Body::Cut(text)) => text,
+        Err(_) => Vec::new(),
+    };
+    refused(status, &text)
+}
+
+/// 502 `upstream_transport`: the answer's body broke off for `reason`.
+pub(super) fn broke_off(reason: &str) -> ApiError {
+    transport(format!("Hugging Face's answer broke off: {reason}"))
+}
+
 /// The call itself.
 async fn fetch(hub: &Hub, url: &str, max_body: usize) -> Result<Response, ApiError> {
-    let response = hub.get(url, None).await.map_err(|reason| {
-        ApiError::new(
-            StatusCode::BAD_GATEWAY,
-            ErrorType::Server,
-            "upstream_transport",
-            format!("Hugging Face could not be reached: {reason}"),
-        )
-    })?;
+    let response = ask(hub, url).await?;
     let status = response.status().as_u16();
     let content_type = response.headers().get(CONTENT_TYPE).cloned();
     if !response.status().is_success() {
-        let text = match read_at_most(response, REFUSAL_BYTES).await {
-            Ok(hub::Body::Whole(text) | hub::Body::Cut(text)) => text,
-            Err(_) => Vec::new(),
-        };
-        return Err(refused(status, &text));
+        return Err(refusal(response).await);
     }
     let body = match read_at_most(response, max_body).await {
         Ok(hub::Body::Whole(body)) => body,
@@ -103,25 +135,28 @@ async fn fetch(hub: &Hub, url: &str, max_body: usize) -> Result<Response, ApiErr
                 "Hugging Face's answer is larger than {max_body} bytes"
             )));
         }
-        Err(reason) => {
-            return Err(ApiError::new(
-                StatusCode::BAD_GATEWAY,
-                ErrorType::Server,
-                "upstream_transport",
-                format!("Hugging Face's answer broke off: {reason}"),
-            ));
-        }
+        Err(reason) => return Err(broke_off(&reason)),
     };
     if serde_json::from_slice::<IgnoredAny>(&body).is_err() {
         return Err(protocol("Hugging Face's answer is not JSON".to_owned()));
     }
-    let length = body.len();
     let mut answer = Response::new(Body::from(body));
     *answer.status_mut() = StatusCode::from_u16(status).unwrap_or(StatusCode::OK);
-    let headers = answer.headers_mut();
     if let Some(content_type) = content_type {
-        headers.insert(CONTENT_TYPE, content_type);
+        answer.headers_mut().insert(CONTENT_TYPE, content_type);
     }
+    protect(&mut answer);
+    Ok(answer)
+}
+
+/// Adds `Content-Length`, `X-Content-Type-Options: nosniff` and S-3.13's
+/// other browser protections to `answer`, whose body is whole, so a
+/// browser never reads it as anything else.
+pub(super) fn protect(answer: &mut Response) {
+    let length = axum::body::HttpBody::size_hint(answer.body())
+        .exact()
+        .unwrap_or_default();
+    let headers = answer.headers_mut();
     headers.insert(CONTENT_LENGTH, HeaderValue::from(length));
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(
@@ -135,7 +170,6 @@ async fn fetch(hub: &Hub, url: &str, max_body: usize) -> Result<Response, ApiErr
         HeaderName::from_static("permissions-policy"),
         HeaderValue::from_static(PERMISSIONS_POLICY),
     );
-    Ok(answer)
 }
 
 /// 502 `upstream_protocol` with `message`.

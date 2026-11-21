@@ -81,7 +81,7 @@ fn s17_13_s17_14_calls_to_hugging_face_have_a_30_second_limit() {
 /// A server on this computer that sends every request `answer`, then
 /// closes the connection, or holds it open (sending nothing more) when
 /// `hold`; its address.
-async fn serving(answer: Vec<u8>, hold: bool) -> String {
+pub(super) async fn serving(answer: Vec<u8>, hold: bool) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move {
@@ -109,7 +109,7 @@ async fn serving(answer: Vec<u8>, hold: bool) -> String {
     address
 }
 
-fn http(status: &str, content_type: &str, body: &[u8]) -> Vec<u8> {
+pub(super) fn http(status: &str, content_type: &str, body: &[u8]) -> Vec<u8> {
     let mut answer = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()

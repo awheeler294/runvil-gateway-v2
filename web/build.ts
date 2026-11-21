@@ -1,6 +1,9 @@
 // Builds the page (R-71, R-91) into dist/: app.js and app.css from the
-// TypeScript in src/, index.html copied as it is, and the Runvil icon's
-// `.png` files from src/icons/ into icons/ (C-8.1).
+// TypeScript in src/, index.html copied as it is, the Runvil icon's
+// `.png` files from src/icons/ into icons/ (C-8.1). app.js ends with one
+// block comment holding the license of each library bundled into it
+// (package.json's `dependencies`); no other file carries them, since C-8.1
+// names the page's files.
 //
 // The entry point is virtual (PLAN-MVP2.md, "Page side"): a small esbuild
 // plugin makes it at build time, importing every src/**/register.ts (each
@@ -12,7 +15,7 @@
 // committed; `cargo xtask web-check` builds into a temporary folder and
 // compares it with dist/.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { argv, exit } from "node:process";
@@ -91,11 +94,31 @@ async function main(): Promise<void> {
     platform: "browser",
     charset: "utf8",
     legalComments: "none",
+    footer: { js: licenseComment() },
     logLevel: "warning",
     outdir: out,
   });
   cpSync(join(src, "index.html"), join(out, "index.html"));
   copyIcons(join(src, "icons"), join(out, "icons"));
+}
+
+/** licenses() as one block comment for the end of app.js; any `*` + `/` inside is split so it cannot close the comment early. */
+function licenseComment(): string {
+  return `/*\n${licenses().replaceAll("*/", "* /")}*/`;
+}
+
+/** The licenses of the libraries bundled into app.js, each with its name, version and license text. */
+function licenses(): string {
+  const manifest = JSON.parse(readFileSync(join(web, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+  const rule = "=".repeat(72);
+  const parts = ["Libraries bundled into app.js, with their licenses.\n"];
+  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
+    const folder = join(web, "node_modules", name);
+    const own = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as { version?: string; license?: string };
+    const text = readFileSync(join(folder, "LICENSE"), "utf8").replace(/\r\n?/g, "\n").trimEnd();
+    parts.push(`${rule}\n${name} ${own.version ?? ""} (${own.license ?? ""})\n${rule}\n\n${text}\n`);
+  }
+  return parts.join("\n");
 }
 
 /** Copies the `.png` files of `from` (the Runvil icon, C-8.1) into `to`. */

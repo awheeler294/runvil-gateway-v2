@@ -125,6 +125,7 @@ fn s3_15_s17_5_a_caller_s_token_never_reaches_the_log() {
         "/admin/hf/search?q=qwen",
         "/admin/hf/model/Qwen/Qwen3-4B-GGUF",
         "/admin/hf/model/Qwen/Qwen3-4B-GGUF/versions",
+        "/admin/hf/model/Qwen/Qwen3-4B-GGUF/readme",
         "/admin/hf/model/nobody/nothing/versions",
     ] {
         get(&setup.found, path, &[&key, own]);
@@ -150,6 +151,7 @@ fn s3_3_the_hf_routes_take_the_cookie_only_from_the_page_itself() {
         "/admin/hf/search?q=qwen",
         "/admin/hf/model/Qwen/Qwen3-4B-GGUF",
         "/admin/hf/model/Qwen/Qwen3-4B-GGUF/versions",
+        "/admin/hf/model/Qwen/Qwen3-4B-GGUF/readme",
     ] {
         for headers in [
             &[cookie.as_str()][..],
@@ -169,7 +171,7 @@ fn s3_3_the_hf_routes_take_the_cookie_only_from_the_page_itself() {
     }
     assert_eq!(
         sent(&setup, "/").len(),
-        3,
+        4,
         "only the page's own calls reach Hugging Face"
     );
     finish(setup);

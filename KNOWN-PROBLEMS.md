@@ -329,10 +329,13 @@ run. Node tests check parts of their logic; the whole is not proven until
 the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
 
 - Counted as built (not in `not-yet-built.txt`), all in the spec's
-  `SPEC.md`: S-20.3, S-20.8, S-20.11, S-20.12, S-20.13, S-20.15, S-20.17.
+  `SPEC.md`: S-20.3, S-20.8, S-20.11, S-20.12, S-20.13, S-20.15, S-20.16,
+  S-20.17. For S-20.16 (milestone 8.3), the cleaning of a model card is
+  proven by Node tests (`web/src/core/card.test.ts`), but its display on
+  the page only by browser tests not yet run (`web/tests/card.spec.ts`).
 - Partly built, whose built part rests on browser tests: S-20.2 and S-20.7
   (browser tests only), and S-20.4, S-20.5, S-20.6, S-20.9, S-20.10,
-  S-20.16, S-20.18, S-20.29 (browser and Node tests), all in `SPEC.md`;
+  S-20.18, S-20.29 (browser and Node tests), all in `SPEC.md`;
   C-8.2 (`COMPATIBILITY.md`; a Node test and browser tests).
 
 ### The owner's one approved full run (2026-11-20, morning)

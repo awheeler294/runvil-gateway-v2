@@ -27,6 +27,12 @@ fn the_built_page_is_packed_in_sorted_with_content_types() {
     }
     let page = std::str::from_utf8(find(INDEX).unwrap().bytes).unwrap();
     assert!(page.contains("<title>Runvil Gateway Config</title>"));
+    // The libraries bundled into app.js keep their licenses inside it; no
+    // other file carries them (C-8.1 names the page's files).
+    let script = std::str::from_utf8(find("app.js").unwrap().bytes).unwrap();
+    assert!(script.contains("dompurify 3.4.18 ((MPL-2.0 OR Apache-2.0))"));
+    assert!(script.contains("marked 18.2.1 (MIT)"));
+    assert!(find("licenses.txt").is_none());
 }
 
 #[test]
@@ -66,6 +72,7 @@ fn unknown_files_are_not_found_and_config_redirects() {
         "icons/",
         "../Cargo.toml",
         "ICONS/runvil-icon.png",
+        "licenses.txt",
     ] {
         assert_eq!(answer(name).status(), StatusCode::NOT_FOUND, "{name}");
     }

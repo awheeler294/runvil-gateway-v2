@@ -30,6 +30,10 @@
 //!   with `blobs=true` each sibling also has `blobId`, `size` and, unless
 //!   listed without a checksum, `lfs` (`{"sha256", "size",
 //!   "pointerSize"}`).
+//! - `GET /<org>/<repo>/raw/main/<path>`: the file as text (the model
+//!   card, S-17.14, is `README.md`): 200 with `text/plain; charset=utf-8`,
+//!   or 404 with `X-Error-Code: EntryNotFound` when the repo has no such
+//!   file. Cards are public, so gated repos answer too.
 //! - `GET /api/avatars/<owner>`: 404, so the page falls back to its own
 //!   mark (S-20.29).
 //!

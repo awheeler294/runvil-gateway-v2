@@ -124,6 +124,11 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
                 |lookup| resolve(&shared, &config, &received, &lookup, false),
             )
         }
+        [org, repo, "raw", revision, rest @ ..] if read && !rest.is_empty() => {
+            // A model card is public, as a gated repo's page is.
+            let lookup = Lookup::new(&shared, &config, None, org, repo, revision, rest);
+            lookup.map_or_else(|refusal| *refusal, |lookup| raw(&lookup))
+        }
         ["api", "models"] if read => super::pages::search(&shared.root, &config, &received),
         ["api", "models", org, repo] if read => {
             // A gated repo's page is public; only its files are gated.
@@ -339,6 +344,23 @@ fn tree(shared: &Shared, config: &HfConfig, received: &Received, lookup: &Lookup
     }
     let headers: Vec<(&str, &str)> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
     answer(200, &headers, body)
+}
+
+/// A file as text (`/raw/`), as Hugging Face sends a model card: 200 with
+/// `text/plain; charset=utf-8`, or 404 with `EntryNotFound` when the repo
+/// has no such file.
+fn raw(lookup: &Lookup) -> Response {
+    match std::fs::read(&lookup.place) {
+        Ok(bytes) if lookup.place.is_file() => answer(
+            200,
+            &[
+                ("content-type", "text/plain; charset=utf-8"),
+                ("x-repo-commit", COMMIT),
+            ],
+            bytes,
+        ),
+        _ => hf_error(404, Some("EntryNotFound"), "Entry not found"),
+    }
 }
 
 /// A file download. On Hugging Face itself with `redirect_downloads` set, a

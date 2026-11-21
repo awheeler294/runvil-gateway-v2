@@ -1,0 +1,188 @@
+// Model cards (S-17.14, S-20.16, S-3.14, R-75): a repo's card from
+// `GET /admin/hf/model/{owner}/{name}/readme`, its leading front matter
+// removed, turned from Markdown into HTML by marked, then cleaned by
+// DOMPurify before anything of it reaches the page. Anyone can write a
+// card, so the cleaning keeps only the allow-listed tags and attributes
+// below: scripts, frames, forms, styles, pictures in SVG, every `on…`,
+// `style`, `class`, `id` and `data-` attribute are dropped. DOMPurify parses
+// in an inert document of its own and gives back the cleaned nodes, never
+// HTML text to parse again. Links keep their address only when it leads to
+// `http:`, `https:`, `mailto:` or one of this page's own paths or anchors,
+// and open in a new tab without telling the site where they came from;
+// pictures keep theirs only for `https:` (the only outside pictures the
+// page's policy loads, S-3.13). Where DOMPurify cannot run, nothing is
+// shown (OVERNIGHT-DECISIONS.md, entries 66 and 67).
+
+import createDOMPurify, { type DOMPurify, type WindowLike } from "dompurify";
+import { Marked } from "marked";
+
+/** The tags a cleaned card keeps: what Markdown makes, and plain layout. */
+export const TAGS: readonly string[] = [
+  "a",
+  "b",
+  "blockquote",
+  "br",
+  "caption",
+  "code",
+  "del",
+  "details",
+  "div",
+  "em",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+  "i",
+  "img",
+  "kbd",
+  "li",
+  "ol",
+  "p",
+  "pre",
+  "s",
+  "span",
+  "strong",
+  "sub",
+  "summary",
+  "sup",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "ul",
+];
+
+/** The attributes a cleaned card keeps (links' `target` and `rel` are the page's own). */
+export const ATTRIBUTES: readonly string[] = ["align", "alt", "colspan", "height", "href", "rowspan", "src", "start", "title", "width"];
+
+/** The hint beside a table or code too wide for the panel (S-20.16). */
+export const SIDEWAYS = "Scroll sideways for more";
+
+/** Where a card's own paths are read from; only the scheme of the result matters. */
+const BASE = "http://page.invalid/config/";
+
+/** The schemes a link may lead to (S-3.14). */
+const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+
+/** `text` without leading front matter: a first line `---`, through the next line `---`. */
+export function withoutFrontMatter(text: string): string {
+  const body = text.startsWith("﻿") ? text.slice(1) : text;
+  const lines = body.split("\n");
+  if (lines[0]?.trimEnd() !== "---") {
+    return body;
+  }
+  const end = lines.findIndex((line, at) => at > 0 && line.trimEnd() === "---");
+  return end === -1 ? body : lines.slice(end + 1).join("\n");
+}
+
+/** `markdown` as HTML, not yet clean; raw HTML in it is kept for the cleaning. */
+export function markdownToHtml(markdown: string): string {
+  return new Marked({ gfm: true, breaks: false }).parse(markdown, { async: false });
+}
+
+/** `address` read as the browser reads it, against the page's own address; `null` when it cannot be. */
+function resolved(address: string): URL | null {
+  try {
+    return new URL(address, BASE);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a link to `href` keeps its address (S-3.14): `http:`, `https:`, `mailto:`, or a path or anchor of this page. */
+export function linkAllowed(href: string): boolean {
+  const url = resolved(href);
+  return url !== null && LINK_SCHEMES.has(url.protocol);
+}
+
+/** Whether a picture at `src` keeps its address: `https:` only. */
+export function pictureAllowed(src: string): boolean {
+  return resolved(src)?.protocol === "https:";
+}
+
+/** Cleans HTML into nodes owned by DOMPurify's inert document; they belong to the page only once added to it. */
+export type Cleaner = (html: string) => DocumentFragment;
+
+/** The links' and pictures' own rules, after DOMPurify's checks. */
+function finish(node: Element): void {
+  const tag = node.tagName.toLowerCase();
+  if (tag === "a") {
+    const href = node.getAttribute("href");
+    if (href !== null && !linkAllowed(href)) {
+      node.removeAttribute("href");
+    }
+    node.setAttribute("target", "_blank");
+    node.setAttribute("rel", "noopener noreferrer");
+  } else if (tag === "img") {
+    const src = node.getAttribute("src");
+    if (src !== null && !pictureAllowed(src)) {
+      node.removeAttribute("src");
+    }
+    node.setAttribute("referrerpolicy", "no-referrer");
+  }
+}
+
+/** A cleaner for `window`, or `null` where DOMPurify cannot run (it would then clean nothing). */
+export function makeCleaner(window: WindowLike): Cleaner | null {
+  const purify: DOMPurify = createDOMPurify(window);
+  if (!purify.isSupported) {
+    return null;
+  }
+  purify.addHook("afterSanitizeAttributes", finish);
+  return (html) =>
+    purify.sanitize(html, {
+      ALLOWED_TAGS: [...TAGS],
+      ALLOWED_ATTR: [...ATTRIBUTES],
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+      ALLOW_UNKNOWN_PROTOCOLS: false,
+      ALLOW_SELF_CLOSE_IN_ATTR: false,
+      SAFE_FOR_TEMPLATES: false,
+      WHOLE_DOCUMENT: false,
+      RETURN_DOM_FRAGMENT: true,
+    });
+}
+
+/** The card `markdown` ready to show: front matter removed, Markdown rendered, cleaned; `null` when it cannot be. */
+export function cleanCard(markdown: string, clean: Cleaner): DocumentFragment | null {
+  try {
+    return clean(markdownToHtml(withoutFrontMatter(markdown)));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Puts each outermost table and code block of `card` in a box that scrolls
+ * sideways, after a hint (hidden until the box is found too wide); gives
+ * the boxes with their hints.
+ */
+export function wrapWide(card: DocumentFragment | Element): { box: HTMLElement; hint: HTMLElement }[] {
+  const document = card.ownerDocument;
+  if (document === null) {
+    return [];
+  }
+  const wrapped: { box: HTMLElement; hint: HTMLElement }[] = [];
+  for (const wide of Array.from(card.querySelectorAll("table, pre"))) {
+    if (wide.parentElement?.closest("table, pre") != null || wide.parentNode === null) {
+      continue;
+    }
+    const hint = document.createElement("p");
+    hint.className = "rv-card-hint";
+    hint.textContent = SIDEWAYS;
+    hint.hidden = true;
+    const box = document.createElement("div");
+    box.className = "rv-card-wide";
+    wide.parentNode.insertBefore(hint, wide);
+    wide.parentNode.insertBefore(box, wide);
+    box.append(wide);
+    wrapped.push({ box, hint });
+  }
+  return wrapped;
+}

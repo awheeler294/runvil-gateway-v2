@@ -85,7 +85,9 @@ file without the owner's OK.
   `test.fail`; no other file names a way to start or drive a browser,
   overrides the fixtures (`.extend`, `.use`) or calls `.pause`; test files
   import only `node:` modules, Playwright's types and files under
-  `web/tests` or `web/src`; no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts`,
+  `web/tests` or `web/src` (Node tests may also import `jsdom`, a
+  test-only document for checking the cleaning of model cards;
+  OVERNIGHT-DECISIONS.md entry 66); no Node test reaches the fixtures; every test file is a `web/tests/**/*.spec.ts`,
   a `web/tests/**/*.test.ts` or a `web/src/**/<name>.test.ts` beside its
   `<name>.ts`, which a runner runs; and a fresh build
   (`node build.ts`, into a temporary folder) equals the committed

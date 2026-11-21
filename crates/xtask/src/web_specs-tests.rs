@@ -377,3 +377,33 @@ fn a_node_test_in_src_without_its_file_beside_it_is_not_run() {
         "{found:?}"
     );
 }
+
+#[test]
+fn only_a_node_test_may_import_the_test_only_document() {
+    let fixture = Fixture::new("web-specs-test-dom");
+    good_tests(&fixture)
+        .write("web/src/core/card.ts", "export const c = 1;\n")
+        .write(
+            "web/src/core/card.test.ts",
+            "import { test } from \"node:test\";\nimport { JSDOM } from \"jsdom\";\nimport { c } from \"./card.ts\";\n",
+        )
+        .write(
+            "web/tests/n.test.ts",
+            "import { test } from \"node:test\";\nimport { JSDOM } from \"jsdom\";\nimport \"jsdom/lib/x.js\";\n",
+        )
+        .write("web/src/core/mode.ts", "import { JSDOM } from \"jsdom\";\n")
+        .write(
+            "web/tests/o.spec.ts",
+            "import { test } from \"./harness/fixtures.ts\";\nimport { JSDOM } from \"jsdom\";\n",
+        );
+    let found = run(&fixture);
+    let expected = [
+        "web/src/core/mode.ts:1: imports \"jsdom\"; only a Node test",
+        "web/tests/n.test.ts:3: imports \"jsdom/lib/x.js\"; only a Node test",
+        "web/tests/o.spec.ts:2: imports \"jsdom\"; only a Node test",
+    ];
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for (problem, start) in found.iter().zip(expected) {
+        assert!(problem.starts_with(start), "{found:?}");
+    }
+}

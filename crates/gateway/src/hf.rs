@@ -1,9 +1,9 @@
 //! Hugging Face through the Gateway (S-17): searching its models
-//! (`GET /admin/hf/search`, S-17.13), a model's page
-//! (`GET /admin/hf/model/{owner}/{name}`, S-17.14) and a repo's versions
-//! with their sizes and what is already on the computer
-//! (`GET /admin/hf/model/{owner}/{name}/versions`, S-17.17). Its routes are
-//! in [`routes`]; the model card (`.../readme`) comes after MVP 2.
+//! (`GET /admin/hf/search`, S-17.13), a model's page and its model card
+//! (`GET /admin/hf/model/{owner}/{name}` and `.../readme`, S-17.14, the
+//! card in [`readme`]) and a repo's versions with their sizes and what is
+//! already on the computer (`GET /admin/hf/model/{owner}/{name}/versions`,
+//! S-17.17). Its routes are in [`routes`].
 //!
 //! Every request to Hugging Face carries the token of S-17.5 ([`Hf::token`]):
 //! the caller's `X-Runvil-HF-Token` header; else, for the sign-in cookie
@@ -20,6 +20,7 @@
 //! requests.
 
 pub(crate) mod names;
+mod readme;
 mod routes;
 mod search;
 mod upstream;
@@ -38,7 +39,8 @@ use crate::http::error::ApiError;
 use crate::http::registry::Credential;
 use crate::library::shared::Shared;
 
-/// How long a search or a model page may take in all (S-17.13, S-17.14).
+/// How long a search, a model page or a model card may take in all
+/// (S-17.13, S-17.14).
 pub(crate) const LIMIT: Duration = Duration::from_secs(30);
 
 /// The header a caller sends its own Hugging Face token in (S-17.5).
@@ -58,7 +60,7 @@ pub(crate) struct Hf {
     own_token: Option<String>,
     /// The models folder, where the version list looks for copies.
     models_dir: PathBuf,
-    /// How long a search or a model page may take in all.
+    /// How long a search, a model page or a model card may take in all.
     limit: Duration,
     /// The one HTTP client every request uses.
     client: Client,

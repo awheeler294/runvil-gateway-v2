@@ -71,6 +71,9 @@ async function fakeGateway(page: Page): Promise<Fake> {
         await json({ models: fake.library });
       } else if (path.startsWith("/admin/hf/search")) {
         await json(fake.search);
+      } else if (path.endsWith("/readme")) {
+        // No model card (card.spec.ts tests them): left out (S-20.16).
+        await route.fulfill({ status: 404, body: "" });
       } else if (path.endsWith("/versions")) {
         await json({ repo: "Qwen/Qwen3-4B-GGUF", versions: fake.versions, vision: false, default_version: "Q4_K_M", from_disk: false });
       } else if (path.startsWith("/admin/hf/model/")) {

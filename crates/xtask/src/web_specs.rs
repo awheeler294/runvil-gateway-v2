@@ -21,7 +21,9 @@
 //!   or through another file.
 //! - A Node test may also sit beside the page's file it tests
 //!   (`web/src/**/<name>.test.ts` beside `<name>.ts`, OVERNIGHT-DECISIONS.md
-//!   entry 5); it imports only `node:` modules and that file. No file
+//!   entry 5); it imports only `node:` modules and that file. Node tests
+//!   may also import the test-only document `jsdom` (entry 66), which no
+//!   other file may import. No file
 //!   imports a test file, so no test goes into the page.
 //! - Every test file is one a runner runs: `web/tests/**/*.spec.ts`
 //!   (Playwright), or `web/tests/**/*.test.ts` and `web/src/**/*.test.ts`
@@ -40,6 +42,11 @@ const PLAYWRIGHT: &[&str] = &["@playwright/test", "playwright", "playwright-core
 
 /// The one file that may use Playwright itself.
 const FIXTURES: &str = "fixtures.ts";
+
+/// The test-only document a Node test may import to check the page's
+/// cleaning of model cards without Chrome (OVERNIGHT-DECISIONS.md entry
+/// 66); nothing else may import it, so it never reaches the page.
+const TEST_DOM: &str = "jsdom";
 
 /// The Node test script `web/package.json` must have.
 const UNIT_SCRIPT: &str =
@@ -195,6 +202,11 @@ impl ImportRules<'_> {
         if node_test && target.is_some_and(|t| self.reach.contains(t)) {
             return Some(format!(
                 "{place}:{line}: a Node test must not use the browser fixtures, directly or through {module:?}; it runs without Chrome"
+            ));
+        }
+        if module == TEST_DOM || module.starts_with(&format!("{TEST_DOM}/")) {
+            return (!node_test || module != TEST_DOM).then(|| format!(
+                "{place}:{line}: imports {module:?}; only a Node test (`*.test.ts`) may import the test-only document `jsdom`, and only by that name, so it never reaches the page"
             ));
         }
         if is_playwright(module) {

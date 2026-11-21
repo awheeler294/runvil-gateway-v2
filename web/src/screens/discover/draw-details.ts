@@ -5,11 +5,13 @@
 // with ✕, "✓ Downloaded", "No disk space" or "↓ Download"). The repo's part
 // is drawn again only when the repo changes, and each version's row is kept
 // and changed in place, so the progress shown every second never replaces
-// a button under the mouse. Everything from Hugging Face is set as text.
-// (The README comes after MVP 2.)
+// a button under the mouse. Everything from Hugging Face is set as text,
+// except the "README" below, the model card cleaned first (draw-card.ts).
 
 import { element } from "../../core/frame.ts";
+import type { Stop } from "../../core/store.ts";
 import type { DetailsView, VersionsView } from "./controller.ts";
+import { drawCard } from "./draw-card.ts";
 import { avatar } from "./draw-list.ts";
 import type { Action, VersionRow } from "./versions.ts";
 
@@ -117,8 +119,8 @@ function versionRow(row: VersionRow, act: TableActions): { element: HTMLElement;
   return { element: made, set };
 }
 
-/** Draws the panel into `host`; gives what shows a view (`null`: none). */
-export function drawDetails(host: HTMLElement, act: TableActions): (view: DetailsView | null) => void {
+/** Draws the panel into `host`; gives what shows a view (`null`: none), and the stop. */
+export function drawDetails(host: HTMLElement, act: TableActions): { show(view: DetailsView | null): void; stop: Stop } {
   let repo: string | null = null;
   let headShown = "";
   const head = element("div", "rv-disc-d-head");
@@ -128,6 +130,7 @@ export function drawDetails(host: HTMLElement, act: TableActions): (view: Detail
   const hiddenNote = element("span", "rv-q-hidden");
   const note = element("p", "rv-disc-note");
   const table = element("div", "rv-q-table");
+  const card = drawCard();
   const rows = new Map<string, ReturnType<typeof versionRow>>();
   const tableHead = element("div", "rv-q-row rv-q-head");
   for (const label of ["Quant", "Size", "Fit", "Actions"]) {
@@ -167,9 +170,10 @@ export function drawDetails(host: HTMLElement, act: TableActions): (view: Detail
     }
   };
 
-  return (view) => {
+  const show = (view: DetailsView | null): void => {
     if (view === null) {
       repo = null;
+      card.show(null);
       host.replaceChildren();
       return;
     }
@@ -181,7 +185,7 @@ export function drawDetails(host: HTMLElement, act: TableActions): (view: Detail
       names.append(element("h2", "rv-disc-d-title", view.name), element("div", "rv-disc-d-owner", view.owner));
       head.replaceChildren(avatar(view.owner, 46, "rv-disc-d-mark"), names);
       section.replaceChildren("Available GGUF quantizations", hiddenNote);
-      host.replaceChildren(head, specs, tags, section, note, table);
+      host.replaceChildren(head, specs, tags, section, note, table, card.element);
       headShown = "";
     }
     const headText = JSON.stringify([view.downloaded, view.downloads, view.likes, view.updated, view.tags]);
@@ -211,5 +215,7 @@ export function drawDetails(host: HTMLElement, act: TableActions): (view: Detail
       tags.hidden = view.tags.length === 0;
     }
     showVersions(view.versions);
+    card.show(view.card);
   };
+  return { show, stop: card.stop };
 }

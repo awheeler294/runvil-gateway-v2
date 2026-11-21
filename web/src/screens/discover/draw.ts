@@ -17,6 +17,7 @@ import { drawList } from "./draw-list.ts";
 import { ALL, CHIPS, SORTS } from "./search.ts";
 
 import "./discover.css";
+import "./card.css";
 
 /** The format box's note (S-20.15). */
 const ONLY_GGUF = "Only GGUF runs on the Gateway today";
@@ -43,6 +44,16 @@ async function search(path: string, signal: AbortSignal): Promise<SearchAnswer> 
     return { ok: true, value };
   }
   return { ok: false, message: envelopeMessage(parsed(answer.body)) ?? unreadable(answer.status) };
+}
+
+/** A model card: its Markdown, or `null` when there is none to show; no answer and 401 are still read (S-20.3, S-20.6, S-20.16). */
+async function readme(path: string): Promise<string | null> {
+  const answer = await send("GET", path, null);
+  if (answer !== undefined && (answer.status === 0 || answer.status === 401)) {
+    report(answer);
+    return null;
+  }
+  return answer?.status === 200 ? answer.body : null;
 }
 
 /** A repo's route under `/admin/hf/model/`. */
@@ -140,6 +151,7 @@ export function draw(host: HTMLElement): Stop {
       search,
       model: (owner, name, signal) => quiet(repoPath(owner, name), signal),
       versions: (owner, name) => quiet(`${repoPath(owner, name)}/versions`),
+      readme: (owner, name) => readme(`${repoPath(owner, name)}/readme`),
       later(run, ms) {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
@@ -148,8 +160,11 @@ export function draw(host: HTMLElement): Stop {
     (view) => {
       showControls(view);
       showList(view);
-      showDetails(view.details);
+      showDetails.show(view.details);
     },
   );
-  return () => screen?.stop();
+  return () => {
+    screen?.stop();
+    showDetails.stop();
+  };
 }

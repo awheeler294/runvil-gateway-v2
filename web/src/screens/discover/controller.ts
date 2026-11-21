@@ -2,8 +2,8 @@
 // the box, the sort, the type chips and "Fits my machine"; the searches
 // (only the newest is shown, and a newer one stops the one before); the
 // model pages asked six at a time for the filter, stopped at once by a new
-// search or by turning the filter off; the selected repo's page and
-// versions; and its downloads. Closing
+// search or by turning the filter off; the selected repo's page,
+// versions and model card (asked once); and its downloads. Closing
 // the screen stops every watch and wait, and nothing is asked afterwards
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
@@ -31,6 +31,8 @@ export interface Sources {
   model(owner: string, name: string, signal?: AbortSignal): Promise<unknown>;
   /** `GET .../versions`, quiet: its JSON, or `undefined`. */
   versions(owner: string, name: string): Promise<unknown>;
+  /** `GET .../readme`, quiet: the model card's Markdown, or `null` when there is none to show (S-20.16). */
+  readme(owner: string, name: string): Promise<string | null>;
   /** Runs `run` after `ms`; gives the stop. */
   later(run: () => void, ms: number): Stop;
 }
@@ -81,6 +83,8 @@ export interface DetailsView {
   /** Up to 14 of its tags. */
   readonly tags: readonly string[];
   readonly versions: VersionsView;
+  /** The model card's Markdown, once it came; `null` while it is asked, or when there is none to show. */
+  readonly card: string | null;
 }
 
 /** Everything the screen shows. */
@@ -127,6 +131,7 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
   const pageValues = new Map<string, unknown>();
   const smallest = new Map<string, number | null>();
   const versions = new Map<string, Versions>();
+  const cards = new Map<string, string | null>();
   let running = new Set<string>();
   const stops: Stop[] = [];
   const key = (id: string): string => id.toLowerCase();
@@ -165,6 +170,19 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
     });
   }
 
+  /** Asks the model card of `result` once while the screen is open (S-20.16). */
+  function askCard(result: Result): void {
+    const id = key(result.id);
+    if (cards.has(id)) {
+      return;
+    }
+    cards.set(id, null);
+    void sources.readme(result.owner, result.name).then((text) => {
+      cards.set(id, text);
+      update();
+    });
+  }
+
   const shownResults = (): Result[] =>
     fitsOnly ? results.filter((one) => !hiddenByFit(one.name, smallest.get(key(one.id)), sources.memory.now())) : results;
 
@@ -180,6 +198,9 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
     if (chosen !== undefined && !versions.has(key(chosen.id))) {
       askVersions(chosen);
       void page(chosen).then(update);
+    }
+    if (chosen !== undefined) {
+      askCard(chosen);
     }
     const mine = downloadedRepos(sources.library.now().rows);
     const checking = results.some((one) => !smallest.has(key(one.id)));
@@ -246,6 +267,7 @@ export function openDiscover(sources: Sources, show: (view: DiscoverView) => voi
       updated: fresh?.updated ?? result.updated,
       tags: Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === "string").slice(0, 14) : [],
       versions: shown,
+      card: cards.get(key(result.id)) ?? null,
     };
   }
 

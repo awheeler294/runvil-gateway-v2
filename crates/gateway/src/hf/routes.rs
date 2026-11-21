@@ -1,6 +1,6 @@
 //! The routes the Hugging Face area signs up: `GET /admin/hf/search`
-//! (S-17.13), `GET /admin/hf/model/{owner}/{name}` (S-17.14) and
-//! `GET /admin/hf/model/{owner}/{name}/versions` (S-17.17), for this
+//! (S-17.13), `GET /admin/hf/model/{owner}/{name}` and `.../readme`
+//! (S-17.14) and `GET /admin/hf/model/{owner}/{name}/versions` (S-17.17), for this
 //! computer only (C-10.4), with the key or the sign-in cookie (S-3.6).
 
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
 use super::upstream::{MAX_BODY, Purpose, pass_on};
-use super::{Hf, names, search, versions};
+use super::{Hf, names, readme, search, versions};
 use crate::download::hub::{Hub, encode_part};
 use crate::download::list::{self, ListError};
 use crate::download::record::Copies;
@@ -57,6 +57,18 @@ static VERSIONS: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}/versions",
     access: Access::ThisComputerKeyOrCookie,
     handler: version_list,
+};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static README: Route = Route {
+    method: "GET",
+    pattern: "/admin/hf/model/{owner}/{name}/readme",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: model_card,
 };
 
 /// Hugging Face with the token the request uses (S-17.5), through the
@@ -114,6 +126,27 @@ fn model_page(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             encode_part(&name)
         );
         pass_on(&hub, &url, gate.hf.limit, MAX_BODY, Purpose::ModelPage).await
+    })
+}
+
+/// `GET /admin/hf/model/{owner}/{name}/readme`: the repo's model card
+/// (S-17.14).
+fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let (owner, name) = owner_and_name(&parts);
+    let hub = names::model_page(&owner, &name).and_then(|()| hub_for(&gate.hf, &parts));
+    Box::pin(async move {
+        let hub = match hub {
+            Ok(hub) => hub,
+            Err(error) => return error.into_response(),
+        };
+        let url = format!(
+            "{}/{}/{}/raw/main/README.md",
+            hub.base(),
+            encode_part(&owner),
+            encode_part(&name)
+        );
+        readme::card(&hub, &url, gate.hf.limit, readme::MAX_CARD).await
     })
 }
 

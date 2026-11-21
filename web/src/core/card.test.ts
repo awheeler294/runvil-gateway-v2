@@ -1,0 +1,291 @@
+// Model cards (card.ts, S-20.16, S-3.14, R-75): front matter removed,
+// Markdown rendered, and the cleaning proven against hostile cards in
+// jsdom, a test-only document for Node (OVERNIGHT-DECISIONS.md entry 66):
+// scripts, event handlers, `javascript:` and `data:` addresses, frames,
+// objects, forms, styles, SVG and MathML tricks, raw HTML inside Markdown,
+// while allowed formatting survives. Node's own test runner.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { JSDOM } from "jsdom";
+
+import { ATTRIBUTES, type Cleaner, SIDEWAYS, TAGS, cleanCard, linkAllowed, makeCleaner, markdownToHtml, pictureAllowed, withoutFrontMatter, wrapWide } from "./card.ts";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>");
+const made = makeCleaner(dom.window as unknown as Parameters<typeof makeCleaner>[0]);
+if (made === null) {
+  throw new Error("DOMPurify does not run in jsdom");
+}
+const clean: Cleaner = made;
+
+/** The card `markdown` cleaned, in a `<div>` of jsdom's document. */
+function shown(markdown: string): HTMLElement {
+  const fragment = cleanCard(markdown, clean);
+  assert.notEqual(fragment, null);
+  const box = dom.window.document.createElement("div");
+  if (fragment !== null) {
+    box.append(fragment);
+  }
+  return box;
+}
+
+/** Every attribute name in `box`. */
+function attributeNames(box: HTMLElement): Set<string> {
+  const names = new Set<string>();
+  for (const element of Array.from(box.querySelectorAll("*"))) {
+    for (const attribute of Array.from(element.attributes)) {
+      names.add(attribute.name.toLowerCase());
+    }
+  }
+  return names;
+}
+
+/** Fails when `box` holds anything outside the allow-list, or anything that runs. */
+function onlyAllowed(box: HTMLElement): void {
+  for (const element of Array.from(box.querySelectorAll("*"))) {
+    assert.ok(TAGS.includes(element.tagName.toLowerCase()), `kept <${element.tagName}>: ${box.innerHTML}`);
+  }
+  const own = new Set([...ATTRIBUTES, "target", "rel", "referrerpolicy"]);
+  for (const name of attributeNames(box)) {
+    assert.ok(own.has(name), `kept the attribute ${name}: ${box.innerHTML}`);
+  }
+  for (const link of Array.from(box.querySelectorAll("a[href]"))) {
+    assert.ok(linkAllowed(link.getAttribute("href") ?? ""), link.outerHTML);
+  }
+  for (const picture of Array.from(box.querySelectorAll("img[src]"))) {
+    assert.ok(pictureAllowed(picture.getAttribute("src") ?? ""), picture.outerHTML);
+  }
+  assert.doesNotMatch(box.innerHTML, /javascript:|vbscript:|data:text|<script|<style|onerror|onload|onclick/i);
+}
+
+test("s20_16_the_leading_front_matter_is_removed", () => {
+  assert.equal(withoutFrontMatter("---\nlicense: mit\ntags:\n- a\n---\n# Card\n"), "# Card\n");
+  assert.equal(withoutFrontMatter("\uFEFF---\r\nlicense: mit\r\n---\r\nText"), "Text");
+  assert.equal(withoutFrontMatter("# Card\n---\nnot front matter\n---\n"), "# Card\n---\nnot front matter\n---\n");
+  assert.equal(withoutFrontMatter("---\nnever closed\n# Card"), "---\nnever closed\n# Card");
+  assert.equal(withoutFrontMatter(""), "");
+  const box = shown("---\nlicense: apache-2.0\n---\n# Title\n");
+  assert.equal(box.textContent?.includes("license"), false);
+  assert.equal(box.querySelector("h1")?.textContent, "Title");
+});
+
+test("s20_16_s3_14_allowed_formatting_survives", () => {
+  const box = shown(
+    [
+      "# One",
+      "## Two",
+      "Some *emphasis*, **strong**, ~~gone~~ and `code`.",
+      "",
+      "- a",
+      "- b",
+      "",
+      "3. c",
+      "",
+      "> quoted",
+      "",
+      "| Name | Size |",
+      "|:-----|-----:|",
+      "| q4 | 2 GB |",
+      "",
+      "```python",
+      "print('hi')",
+      "```",
+      "",
+      "[site](https://example.com/x?a=1) [mail](mailto:a@example.com) [part](#usage) [file](docs/usage.md)",
+      "",
+      "![logo](https://example.com/logo.png \"Logo\")",
+      "",
+      "---",
+      "",
+      '<div align="center"><img src="https://example.com/b.png" width="200" alt="banner"></div>',
+      "",
+      "<details><summary>More</summary>Hidden <sup>1</sup> <sub>2</sub> <kbd>Ctrl</kbd></details>",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.querySelector("h1")?.textContent, "One");
+  assert.equal(box.querySelector("h2")?.textContent, "Two");
+  assert.equal(box.querySelector("em")?.textContent, "emphasis");
+  assert.equal(box.querySelector("strong")?.textContent, "strong");
+  assert.equal(box.querySelector("del")?.textContent, "gone");
+  assert.equal(box.querySelectorAll("ul li").length, 2);
+  assert.equal(box.querySelector("ol")?.getAttribute("start"), "3");
+  assert.equal(box.querySelector("blockquote")?.textContent?.trim(), "quoted");
+  assert.deepEqual(
+    Array.from(box.querySelectorAll("th")).map((cell) => [cell.textContent, cell.getAttribute("align")]),
+    [
+      ["Name", "left"],
+      ["Size", "right"],
+    ],
+  );
+  assert.equal(box.querySelector("pre code")?.textContent, "print('hi')\n");
+  assert.equal(box.querySelector("hr") !== null, true);
+  const links = Array.from(box.querySelectorAll("a")).map((link) => [link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]);
+  assert.deepEqual(links, [
+    ["https://example.com/x?a=1", "_blank", "noopener noreferrer"],
+    ["mailto:a@example.com", "_blank", "noopener noreferrer"],
+    ["#usage", "_blank", "noopener noreferrer"],
+    ["docs/usage.md", "_blank", "noopener noreferrer"],
+  ]);
+  const pictures = Array.from(box.querySelectorAll("img")).map((img) => [img.getAttribute("src"), img.getAttribute("alt"), img.getAttribute("referrerpolicy")]);
+  assert.deepEqual(pictures, [
+    ["https://example.com/logo.png", "logo", "no-referrer"],
+    ["https://example.com/b.png", "banner", "no-referrer"],
+  ]);
+  assert.equal(box.querySelector("img[title]")?.getAttribute("title"), "Logo");
+  assert.equal(box.querySelector("div")?.getAttribute("align"), "center");
+  assert.equal(box.querySelector("details summary")?.textContent, "More");
+  assert.equal(box.querySelector("kbd")?.textContent, "Ctrl");
+});
+
+test("s3_14_r75_scripts_and_event_handlers_are_removed", () => {
+  const box = shown(
+    [
+      "# Card <script>window.x = 1</script>",
+      "",
+      "<script src=https://evil.example/x.js></script>",
+      '<img src="https://example.com/a.png" onerror="alert(1)" onload="alert(2)">',
+      '<p onclick="alert(3)" onmouseover="alert(4)">text</p>',
+      '<a href="https://example.com" onfocus="alert(5)" autofocus>link</a>',
+      "<details open ontoggle=alert(6)><summary>s</summary></details>",
+      "<body onload=alert(7)>",
+      "<noscript><p title=\"</noscript><img src=x onerror=alert(8)>\"></noscript>",
+      "<template><script>alert(9)</script></template>",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.querySelector("p")?.textContent, "text");
+  assert.equal(box.querySelector("a")?.textContent, "link");
+});
+
+test("s3_14_r75_javascript_and_data_addresses_lose_their_address", () => {
+  const box = shown(
+    [
+      "[a](javascript:alert(1)) [b](JaVaScRiPt:alert(2)) [c](data:text/html,<script>alert(3)</script>)",
+      "[d](vbscript:msgbox) [e](file:///C:/Windows) [f](blob:https://x/y) [g](  javascript:alert(4))",
+      "<a href=\"java&#x09;script:alert(5)\">h</a> <a href=\"&#106;avascript:alert(6)\">i</a>",
+      "<a href=\"\njavascript:alert(7)\">j</a> <a href=\"data:image/png;base64,AAAA\">k</a>",
+      "![l](data:image/svg+xml;base64,PHN2Zz4=) ![m](javascript:alert(8)) ![n](http://example.com/a.png) ![o](pics/a.png)",
+      "<img src=\"//example.com/p.png\" alt=\"p\">",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.querySelectorAll("a[href]").length, 0, box.innerHTML);
+  assert.equal(box.querySelectorAll("a").length, 11);
+  assert.equal(box.querySelectorAll("img[src]").length, 0, box.innerHTML);
+});
+
+test("s3_14_r75_frames_objects_forms_and_page_tags_are_removed", () => {
+  const box = shown(
+    [
+      '<iframe src="https://evil.example"></iframe>',
+      '<frameset><frame src="https://evil.example"></frameset>',
+      '<object data="https://evil.example/x.swf"></object><embed src="https://evil.example/x.swf">',
+      '<form action="/shutdown" method="post"><input name="key" value="x"><button formaction="/admin/library/remove">Go</button></form>',
+      '<input type="checkbox" checked> <select><option>o</option></select> <textarea>t</textarea>',
+      '<base href="https://evil.example/"> <meta http-equiv="refresh" content="0;url=https://evil.example">',
+      '<link rel="stylesheet" href="https://evil.example/x.css"> <portal src="https://evil.example"></portal>',
+      '<video src="https://evil.example/v.mp4"></video><audio src="https://evil.example/a.mp3"></audio>',
+      "- [x] a task",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.textContent?.includes("a task"), true);
+});
+
+test("s3_14_r75_styles_classes_ids_and_data_attributes_are_removed", () => {
+  const box = shown(
+    [
+      "<style>body { background: url(https://evil.example/track.png) }</style>",
+      '<p style="background:url(https://evil.example/t.png)" class="rv-notice rv-q-download" id="app" name="x" data-action="remove" aria-label="x" tabindex="1">styled</p>',
+      '<div style="position:fixed;inset:0">cover</div>',
+      '<img src="https://example.com/a.png" srcset="https://evil.example/b.png 2x" usemap="#m" ismap>',
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.deepEqual([...attributeNames(box)].sort(), ["referrerpolicy", "src"]);
+  assert.equal(box.querySelector("p")?.textContent, "styled");
+});
+
+test("s3_14_r75_svg_and_mathml_tricks_are_removed", () => {
+  const box = shown(
+    [
+      "<svg onload=alert(1)><script>alert(2)</script><a xlink:href=\"javascript:alert(3)\"><text>t</text></a>",
+      '<animate attributeName="href" to="javascript:alert(4)"/><foreignObject><img src=x onerror=alert(5)></foreignObject>',
+      '<use href="data:image/svg+xml,<svg id=x onload=alert(6)>"/></svg>',
+      '<math><mtext><table><mglyph><style><img src=x onerror=alert(7)></style></mglyph></table></mtext></math>',
+      '<math href="javascript:alert(8)">m</math>',
+      "<svg><style><img src=x onerror=alert(9)></style></svg>",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.querySelectorAll("svg, math, use, animate, foreignobject").length, 0);
+});
+
+test("s3_14_r75_raw_html_inside_markdown_is_cleaned_like_any_other", () => {
+  const box = shown(
+    [
+      "Some **bold** <span onclick=alert(1)>inline</span> text.",
+      "",
+      "<div>",
+      "",
+      "*Markdown inside HTML* and [a link](javascript:alert(2))",
+      "",
+      "</div>",
+      "",
+      "| a | <img src=x onerror=alert(3)> |",
+      "|---|---|",
+      "| <script>alert(4)</script> | [x](https://example.com) |",
+      "",
+      "`<script>alert(5)</script>` stays text in code",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  assert.equal(box.querySelector("span")?.textContent, "inline");
+  assert.equal(box.querySelector("div em")?.textContent, "Markdown inside HTML");
+  assert.equal(box.querySelector("code")?.textContent, "<script>alert(5)</script>");
+  assert.equal(box.querySelector("td a")?.getAttribute("href"), "https://example.com");
+});
+
+test("s3_14_links_keep_only_http_https_mailto_and_the_pages_own_paths", () => {
+  for (const good of ["https://example.com", "http://example.com/a", "HTTPS://EXAMPLE.COM", "mailto:a@b.c", "#part", "docs/x.md", "./x", "../x", "/config/", "?q=1", "//example.com/x"]) {
+    assert.equal(linkAllowed(good), true, good);
+  }
+  for (const bad of ["javascript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "\u0001javascript:alert(1)", "data:text/html,x", "vbscript:x", "file:///C:/x", "blob:https://a/b", "ftp://a/b", "tel:123", "http://[bad"]) {
+    assert.equal(linkAllowed(bad), false, JSON.stringify(bad));
+  }
+  assert.equal(pictureAllowed("https://example.com/a.png"), true);
+  for (const bad of ["http://example.com/a.png", "data:image/png;base64,AAAA", "pics/a.png", "/config/icons/runvil-icon.png", "//example.com/a.png", "javascript:x"]) {
+    assert.equal(pictureAllowed(bad), false, bad);
+  }
+});
+
+test("s3_14_where_the_cleaning_cannot_run_nothing_is_shown", () => {
+  // A window without a document: DOMPurify cannot clean there.
+  assert.equal(makeCleaner({} as Parameters<typeof makeCleaner>[0]), null);
+  const failing: Cleaner = () => {
+    throw new Error("broken");
+  };
+  assert.equal(cleanCard("# x", failing), null);
+});
+
+test("s20_16_markdown_is_rendered_with_raw_html_kept_for_the_cleaning", () => {
+  assert.equal(markdownToHtml("# a"), "<h1>a</h1>\n");
+  assert.match(markdownToHtml("<b onclick=x>b</b>"), /onclick/);
+  assert.match(markdownToHtml("line one\nline two"), /line one\nline two/);
+});
+
+test("s20_16_wide_tables_and_code_scroll_sideways_with_the_hint", () => {
+  const box = shown(["| a |", "|---|", "| 1 |", "", "```", "code", "```", "", "<table><tr><td><table><tr><td>inner</td></tr></table></td></tr></table>"].join("\n"));
+  const wrapped = wrapWide(box);
+  assert.equal(wrapped.length, 3);
+  for (const { box: wide, hint } of wrapped) {
+    assert.equal(wide.className, "rv-card-wide");
+    assert.equal(hint.textContent, SIDEWAYS);
+    assert.equal(hint.hidden, true);
+    assert.equal(hint.nextElementSibling, wide);
+    assert.match(wide.firstElementChild?.tagName ?? "", /^(TABLE|PRE)$/);
+  }
+  assert.equal(box.querySelectorAll(".rv-card-wide .rv-card-wide").length, 0);
+});

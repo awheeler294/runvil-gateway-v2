@@ -3,13 +3,6 @@
 Things left for later stages (CLAUDE.md: anything extra goes here, not into
 the code).
 
-- **Model descriptions: the first sprint right after MVP 2** (the owner's
-  decision, 2026-11-19). A model's Hugging Face model card in Discover's
-  details: `GET /admin/hf/model/{owner}/{name}/readme` (S-17.14), Markdown
-  to HTML and cleaning to the allow-list (S-20.16, S-3.14, R-75), the
-  sideways-scroll hint, and the cleaning tests. Libraries: marked (MIT),
-  DOMPurify (MPL-2.0 or Apache-2.0). See PLAN-MVP2.md, "Next, right after
-  MVP 2".
 - **An idea for the owner: check a model's file before unloading the one
   before it** (milestone 5.2's review; OVERNIGHT-DECISIONS.md 15). The
   load route follows S-10.5's order: it makes room, then looks for the
@@ -22,6 +15,15 @@ the code).
     0 ("Fits GPU"); hiding its size and badge would say more;
   - a failed `GET /admin/model-info` shows nothing; a red notice would
     say why the tags are missing.
+- **Ideas for the owner from milestone 8.3 (model descriptions)** (the
+  spec says nothing of these; OVERNIGHT-DECISIONS.md 65 to 68):
+  - a model card that fails to load (not a 404) is left out quietly, as a
+    failed `GET /admin/model-info` is; a note could say why it is missing;
+  - nothing shows while the card is asked; a "Loading README…" line
+    could;
+  - links in the card cannot open inside Workshop's panel (its frame
+    allows no new tabs, S-20.16); the page could say so, or show the
+    address to copy.
 - **Left out of MVP 2 (PLAN-MVP2.md section 5), for later stages:**
   - models already in the Hugging Face cache, LM Studio or Ollama, scan
     folders and chosen download folders (S-19.6, S-19.10 to S-19.19,

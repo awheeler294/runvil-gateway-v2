@@ -2,8 +2,9 @@
 // searches at once when opened and 0.3 s after the last key press, only the
 // newest search is shown, a pasted repo is opened, a failed search shows its
 // message; "Fits my machine" asks the model pages six at a time; a selection
-// asks its versions once and again when its download ends; nothing is
-// asked after the screen closes. Node's own test runner.
+// asks its versions once and again when its download ends, and its model
+// card once; nothing is asked after the screen closes. Node's own test
+// runner.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -73,6 +74,7 @@ function fakeSources() {
     search: (path, signal) => hold(`search ${path}`, signal) as ReturnType<Sources["search"]>,
     model: (owner, name, signal) => hold(`model ${owner}/${name}`, signal),
     versions: (owner, name) => hold(`versions ${owner}/${name}`),
+    readme: (owner, name) => hold(`readme ${owner}/${name}`) as Promise<string | null>,
     later(run) {
       timers.push(run);
       return () => {
@@ -266,5 +268,24 @@ test("s20_15_rapid_chip_and_sort_clicks_make_one_search_and_stop_the_one_before"
     ["pipeline_tag=text-generation", "pipeline_tag=automatic-speech-recognition"],
   );
   assert.ok(searches.every((one) => one.what.includes("sort=trendingScore")));
+  screen.stop();
+});
+
+test("s20_16_a_selection_asks_its_model_card_once_and_shows_it_when_it_comes", async () => {
+  const fake = fakeSources();
+  let view: DiscoverView | undefined;
+  const screen = openDiscover(fake.sources, (now) => {
+    view = now;
+  });
+  await answer(fake.held, "search", { ok: true, value: [result("a/b"), result("c/d")] });
+  assert.equal(view?.details?.card, null, "nothing while it is asked");
+  await answer(fake.held, "readme a/b", "# Card");
+  assert.equal(view?.details?.card, "# Card");
+  screen.choose("c/d");
+  await answer(fake.held, "readme c/d", null);
+  assert.equal(view?.details?.card, null, "none to show: left out");
+  screen.choose("a/b");
+  assert.equal(view?.details?.card, "# Card");
+  assert.equal(fake.held.filter((one) => one.what.startsWith("readme")).length, 0, "each card is asked once");
   screen.stop();
 });

@@ -617,3 +617,102 @@ start. Existing code is not moved. For the new work only:
     (a) A model server's own comment line counts as the first word;
     harmless with llama-server, but online providers send "processing"
     comments. Both are spec questions; the code follows the spec as written.
+
+65. **Model cards: what the Gateway's `.../readme` route does where the
+    spec is silent (S-17.14).** (a) "A repo without a card" is Hugging
+    Face's 404 marked `X-Error-Code: EntryNotFound` (the repo is there,
+    the file is not): the Gateway answers 404 with an empty body. Any
+    other refusal, a missing repo (Hugging Face's 401 `RepoNotFound`) or
+    revision included, is answered as the search's (S-17.13, C-11.2), so a
+    typing mistake is not mistaken for "no card"; the page leaves the
+    card out either way. (b) Any 2xx from Hugging Face is answered 200.
+    (c) The cut at 1 MiB is exact, in bytes, even inside a character.
+    (d) The answer carries the same browser protections as the other
+    Hugging Face answers (`nosniff`, the page's policy, `no-store`), so a
+    card opened directly in a browser never runs. (e) In the fake Hugging
+    Face, cards are public (a gated repo's card answers without a token).
+    *Why:* the spec's words, read literally; the rest is the simplest
+    choice. *How easy to change:* a line each in `hf/readme.rs`.
+
+66. **The page's cleaning allow-list and its Node test document (S-3.14,
+    R-75, S-20.16).** The spec names the kinds of content, not the tags.
+    Kept tags: what Markdown makes (headings, paragraphs, lists, block
+    quotes, tables, code, emphasis, strike-through, links, pictures, rules,
+    line breaks) plus plain layout cards often use (`div`, `span`, `b`,
+    `i`, `s`, `sub`, `sup`, `kbd`, `details`, `summary`, `caption`,
+    `tfoot`). Kept attributes: `href`, `src`, `alt`, `title`, `width`,
+    `height`, `align`, `colspan`, `rowspan`, `start`. Everything else goes,
+    `class` and `id` too (a card could otherwise borrow the page's own
+    look, such as a download button, or shadow its names); task-list
+    check boxes go with the other form controls. The cleaning tests run in
+    Node with **jsdom 26.1.0** (MIT), a test-only document: the newest
+    jsdom (31) needs `lru-cache` 11, licensed BlueOak-1.0.0, which is not
+    on the allowed list, while 26.1.0's 39 packages are all MIT, ISC,
+    BSD-2/3-Clause, Apache-2.0 or MIT-0. happy-dom and linkedom (both
+    allowed) were tried and refused: DOMPurify cleaned nothing in them. So
+    that a test may import jsdom, `cargo xtask web-check` now lets Node
+    tests (`*.test.ts`), and only them, import `jsdom` by that name; the
+    page and the browser tests may not. jsdom's own type package fails the
+    strict check, so `web/tests/jsdom.d.ts` declares the one class used.
+    *Why:* the owner's rule for tested cleaning without Chrome; the
+    smallest list that shows real cards. *How easy to change:* the lists
+    `TAGS` and `ATTRIBUTES` in `web/src/core/card.ts`; the exception is
+    `TEST_DOM` in `crates/xtask/src/web_specs.rs`.
+
+67. **Links and pictures in a card (S-3.14, S-20.16, S-20.29).** Links
+    keep their address for `http:`, `https:`, `mailto:` and relative
+    addresses (this page's own paths and anchors), read as the browser
+    reads them, so `java\tscript:` and the like are caught; every link,
+    anchors too, opens in a new tab with `rel="noopener noreferrer"` (in
+    Workshop's panel the frame opens none, as the spec says). Pictures keep
+    their address only for absolute `https:` (the only outside pictures
+    the page's policy loads; `data:`, `http:` and relative ones lose it and
+    show their alt text) and get `referrerpolicy="no-referrer"`. Where
+    DOMPurify cannot run, or Markdown or cleaning fails, the card is left
+    out, never shown uncleaned. *Why:* S-3.14's list read literally; no
+    referrer so card sites do not learn the page's address (in the panel,
+    Workshop's). *How easy to change:* `linkAllowed`, `pictureAllowed` and
+    `finish` in `web/src/core/card.ts`.
+
+68. **How the card shows on the page (S-20.16).** The "README" heading and
+    card come after the versions table. Nothing shows while the card is
+    asked; a 404, a failure or a card that cannot be cleaned leaves the
+    whole part out, quietly, as a failed `GET /admin/model-info` does (a
+    401 or no answer is still shown as everywhere else, S-20.3, S-20.6).
+    Each card is asked once while Discover is open. Front matter is a
+    first line `---` through the next line `---` (one not closed is kept).
+    "Scroll sideways for more" sits above each outermost table or code
+    block, shown only while it is wider than the panel (measured again
+    when its size changes). The libraries' licenses: see 69. *Why:* the
+    simplest reading; loading notes and failure notes are on LATER.md as
+    ideas. *How easy to change:* `web/src/screens/discover/draw-card.ts`
+    and `controller.ts`.
+
+69. **After review: the libraries' licenses, links to the page's own
+    paths, and jsdom (S-3.14, S-20.16, C-8.1).**
+    (a) **The licenses stay inside `app.js`; the Gateway serves no new
+    file.** C-8.1 names the page's files (`app.js`, `app.css`, the two
+    icons), so no `licenses.txt` is served beside them. Instead the build
+    ends `app.js` with one comment holding, for each library bundled into
+    it (package.json's `dependencies`, sorted), its name, version, license
+    and full license text; a `*/` inside the text is written `* /` so the
+    comment cannot end early, and line endings are made the same so the
+    build always gives the same file. *Why:* C-8.1's list of files; the
+    notices must still ship with the code. *How easy to change:* easy,
+    `licenses()` and `licenseComment()` in `web/build.ts`.
+    (b) **For the owner to decide: S-3.14 says two things that pull
+    apart.** It keeps links that lead to "this page's own paths", yet
+    nothing in a card may "send a request carrying the page's sign-in". A
+    relative link in a card, such as `/admin/library`, is kept by the
+    first rule; clicked in a browser, it opens as a request from the
+    page's own address, which the sign-in cookie unlocks (every such route
+    only reads and changes nothing; in Workshop's panel the link points at
+    Workshop's own address instead). The code keeps such links, as
+    S-3.14's first rule says. If you prefer, relative links could lose
+    their address like other refused links (a line in `linkAllowed`,
+    `web/src/core/card.ts`). Your call.
+    (c) **For the owner to see: the web check now allows jsdom in Node
+    tests only.** `cargo xtask web-check` lets Node test files
+    (`*.test.ts`), and only them, import `jsdom` (26.1.0, MIT, a test-only
+    document; its whole tree is on the allowed license list). The page and
+    the browser tests still may not, and nothing from it ships (66).

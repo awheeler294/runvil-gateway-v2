@@ -16,7 +16,8 @@ fn path_safe(part: &str) -> bool {
         && !part.bytes().all(|byte| byte == b'.')
 }
 
-/// `owner` and `name` for the model page (S-17.14), or its 400.
+/// `owner` and `name` for the model page and the model card (S-17.14), or
+/// their 400.
 pub(super) fn model_page(owner: &str, name: &str) -> Result<(), ApiError> {
     if path_safe(owner) && path_safe(name) {
         Ok(())

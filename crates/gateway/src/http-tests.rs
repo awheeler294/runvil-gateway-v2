@@ -143,6 +143,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/hf/model/{owner}/{name}/versions",
             Access::ThisComputerKeyOrCookie,
         ),
+        (
+            "GET",
+            "/admin/hf/model/{owner}/{name}/readme",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/downloads", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/downloads", Access::ThisComputerKeyOrCookie),
         (

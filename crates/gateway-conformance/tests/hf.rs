@@ -1,9 +1,10 @@
 //! Hugging Face through the Gateway, checked from outside: searching
 //! (`GET /admin/hf/search`), a model's page (`GET
-//! /admin/hf/model/{owner}/{name}`) and, in `hf/versions.rs`, a repo's
-//! versions, against the fake Hugging Face named by `[hf] base_url`, with
-//! the key, the sign-in cookie and a caller's own token (S-17.4, S-17.5,
-//! S-17.13 to S-17.17, S-3.3, S-3.8, S-3.15, C-8.5, C-11.2).
+//! /admin/hf/model/{owner}/{name}`), in `hf/readme.rs` its model card and,
+//! in `hf/versions.rs`, a repo's versions, against the fake Hugging Face
+//! named by `[hf] base_url`, with the key, the sign-in cookie and a
+//! caller's own token (S-17.4, S-17.5, S-17.13 to S-17.17, S-3.3, S-3.8,
+//! S-3.15, C-8.5, C-11.2).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -352,3 +353,7 @@ mod versions;
 #[cfg(test)]
 #[path = "hf/tokens.rs"]
 mod tokens;
+
+#[cfg(test)]
+#[path = "hf/readme.rs"]
+mod readme;
