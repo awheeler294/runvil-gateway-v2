@@ -335,3 +335,108 @@ fn lines_without_keys_and_other_scripts_are_left_alone() {
     let line = "INFO serving on http://127.0.0.1:8080 – ünïcode ✓";
     assert_eq!(hidden(line), line);
 }
+
+#[test]
+fn s21_28_the_gateways_own_key_is_hidden_wherever_it_stands_case_kept() {
+    // D-106: by its value, before every other rule, whatever is around it.
+    let key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let secrets = [key.to_owned()];
+    for (line, shown) in [
+        (
+            format!("GET http://127.0.0.1:1/auth?key={key}&x=1"),
+            "GET http://127.0.0.1:1/auth?key=<redacted>&x=1".to_owned(),
+        ),
+        (format!("word{key}word"), "word<redacted>word".to_owned()),
+        (
+            format!("msg=\"x {key} y\""),
+            "msg=\"x <redacted> y\"".to_owned(),
+        ),
+        (format!("{key}{key}"), "<redacted><redacted>".to_owned()),
+    ] {
+        assert_eq!(mask(&line, &secrets), shown, "{line}");
+    }
+    // Letter case is kept as is: another spelling is not the key.
+    let upper = key.to_uppercase();
+    assert_eq!(mask(&format!("k {upper}"), &secrets), format!("k {upper}"));
+}
+
+#[test]
+fn s21_29_a_quoted_secret_after_every_listed_name_is_hidden_whole() {
+    // D-106, D-125: every name of S-21.11's and S-21.12's lists, each
+    // optionally starting `x-`, letter case ignored, `=` or `:` with any
+    // spaces around it, double or single quotes kept.
+    let names = [
+        "api_key",
+        "api-key",
+        "apikey",
+        "access_token",
+        "hf_token",
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "authorization",
+        "cookie",
+        "sig",
+    ];
+    for name in names {
+        for written in [name.to_owned(), format!("x-{name}"), name.to_uppercase()] {
+            for (separator, quote) in [("=", '"'), (": ", '\''), (" = ", '"'), (" :", '\'')] {
+                let line = format!("a {written}{separator}{quote}my secret{quote} b");
+                assert_eq!(
+                    hidden(&line),
+                    format!("a {written}{separator}{quote}{REDACTED}{quote} b"),
+                    "{line}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn s21_29_the_spec_examples_and_options_escapes_and_open_quotes() {
+    assert_eq!(
+        hidden(r#"password="my secret""#),
+        r#"password="<redacted>""#
+    );
+    assert_eq!(hidden("api_key='abc'"), "api_key='<redacted>'");
+    assert_eq!(hidden(r#"token: "x y""#), r#"token: "<redacted>""#);
+    assert_eq!(hidden(r#"--password "x y""#), r#"--password "<redacted>""#);
+    for option in [
+        "--api-key",
+        "--hf-token",
+        "--token",
+        "--password",
+        "--secret",
+    ] {
+        for between in [" ", "="] {
+            let line = format!("run {option}{between}'a b' next");
+            assert_eq!(
+                hidden(&line),
+                format!("run {option}{between}'{REDACTED}' next"),
+                "{line}"
+            );
+        }
+    }
+    assert_eq!(
+        hidden(r#"secret="a \" b" after"#),
+        r#"secret="<redacted>" after"#
+    );
+    assert_eq!(
+        hidden("apikey='never closed and more"),
+        "apikey='<redacted>"
+    );
+}
+
+#[test]
+fn s21_29_a_name_is_matched_only_as_a_whole_word() {
+    for line in [
+        r#"tokens="12""#,
+        r#"mytoken="12""#,
+        r#"signal="a b""#,
+        r#"secrets: "a b""#,
+        "api_keys='x y'",
+    ] {
+        assert_eq!(hidden(line), line, "{line}");
+    }
+}

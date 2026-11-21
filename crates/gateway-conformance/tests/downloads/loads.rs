@@ -1,16 +1,117 @@
 //! Downloads and loads of the same repo (S-18.21), a load's own row in the
 //! download list (S-18.16), and a downloaded model loaded while the Gateway
-//! runs, in the model list and the progress stream (S-10.4, C-7.4).
+//! runs, in the model list and the progress stream (S-10.4, C-7.4), with
+//! 32,768 tokens of context or its own smaller limit and a note (C-5.3,
+//! S-11.4).
 
 use std::time::{Duration, Instant};
 
 use gateway_conformance::events::EventStream;
 use gateway_conformance::http::{post, request, send_post};
-use gateway_fakes::hf::{FileOptions, HfConfig};
+use gateway_fakes::hf::{self, FileOptions, HfConfig};
 use gateway_fakes::llama::{self, Control, Start};
 use serde_json::{Value, json};
 
-use super::tests::{FILE, MODEL, REPO, finish, refusal, rows, setup, start, wait_for};
+use super::tests::{
+    FILE, MODEL, REPO, finish, hf_root, library_row, refusal, rows, setup, start, wait_for,
+};
+
+/// A GGUF header (version 3) with an architecture and its context.
+fn gguf(architecture: &str, context: u32) -> Vec<u8> {
+    let mut kv = Vec::new();
+    let mut key = |name: &str, kind: u32, value: &[u8]| {
+        kv.extend(u64::try_from(name.len()).unwrap().to_le_bytes());
+        kv.extend(name.as_bytes());
+        kv.extend(kind.to_le_bytes());
+        kv.extend(value);
+    };
+    let mut text = u64::try_from(architecture.len())
+        .unwrap()
+        .to_le_bytes()
+        .to_vec();
+    text.extend(architecture.as_bytes());
+    key("general.architecture", 8, &text);
+    key(
+        &format!("{architecture}.context_length"),
+        4,
+        &context.to_le_bytes(),
+    );
+    let mut out = b"GGUF".to_vec();
+    out.extend(3u32.to_le_bytes());
+    out.extend(0u64.to_le_bytes());
+    out.extend(2u64.to_le_bytes());
+    out.extend(kv);
+    out
+}
+
+#[test]
+fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit_and_a_note() {
+    let setup = setup(
+        "c5_3_a_download_loads_with_32768_tokens",
+        1_000,
+        &HfConfig::default(),
+        "",
+    );
+    let root = hf_root(&setup.home);
+    let big = "acme/Big-GGUF:Q8_0";
+    let small = "acme/Small-GGUF:Q8_0";
+    hf::add_file(
+        &root,
+        "acme/Big-GGUF",
+        "Big-Q8_0.gguf",
+        &gguf("qwen3", 131_072),
+    )
+    .unwrap();
+    hf::add_file(
+        &root,
+        "acme/Small-GGUF",
+        "Small-Q8_0.gguf",
+        &gguf("qwen3", 8192),
+    )
+    .unwrap();
+    let found = &setup.found;
+    let key = found.bearer();
+    for (id, source) in [(1, big), (2, small)] {
+        let answer = start(found, &[&key], &json!({"source": source}));
+        assert_eq!(answer.status, 202, "{}", answer.text());
+        let done = wait_for(found, id, |row| row["status"] != json!("running"));
+        assert_eq!(done["status"], "done", "{done}");
+    }
+    let note = "This model's own limit is 8,192 tokens, below the 32,768 that Workshop's chat \
+                needs, so Workshop's chat may not accept it.";
+    for (name, context, warning) in [(big, 32_768, Value::Null), (small, 8192, json!(note))] {
+        let body = json!({"model": name}).to_string();
+        let answer = post(found.port, "/admin/load-model", &[&key], &body).unwrap();
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        let loaded = answer.json().unwrap();
+        assert_eq!(loaded["context"], context, "{loaded}");
+        assert_eq!(loaded["memory_warning"], warning, "{loaded}");
+        // Workshop's chat reads `context` in the model list (C-5.3).
+        let list = request(found.port, "GET", "/v1/models", &[&key]).unwrap();
+        let list = list.json().unwrap();
+        let entry = list["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["id"] == json!(name))
+            .unwrap()
+            .clone();
+        assert_eq!(entry["context"], context, "{entry}");
+        // The Local page's row carries the same note while loaded (S-9.7).
+        let row = library_row(found, name).unwrap();
+        assert_eq!(row["memory_warning"], warning, "{row}");
+    }
+    // The model servers were started with that context.
+    let state = setup.home.root().join("llama-state");
+    let sizes: Vec<Option<u32>> = llama::runs(&state)
+        .unwrap()
+        .into_iter()
+        .filter(|run| run.start.is_some())
+        .map(|run| run.args.ctx_size)
+        .collect();
+    assert_eq!(sizes, [Some(32_768), Some(8192)]);
+    finish(setup);
+}
 
 /// A `[[local_model]]` named `mine` whose source is [`MODEL`].
 const MINE: &str =
@@ -55,7 +156,8 @@ fn wait_progress(events: &mut EventStream, done: impl Fn(&Value) -> bool) -> Val
 
 #[test]
 fn s10_4_c7_4_s10_23_s9_1_a_downloaded_model_once_loaded_is_listed_and_shown_at_once() {
-    // Old bug runvil-workshop#17 (ISSUES-SURVEY.md): a model downloaded
+    // Old bug https://github.com/cppalliance/runvil-workshop/issues/17
+    // (ISSUES-SURVEY.md): a model downloaded
     // through the Gateway and running did not appear in Workshop's model
     // menu without a restart.
     let setup = setup(

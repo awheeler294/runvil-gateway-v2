@@ -732,7 +732,8 @@
                       "state": "ready",
                       "error": null,
                       "loaded": true,
-                      "reload_required": false
+                      "reload_required": false,
+                      "memory_warning": null
                     }
                   ]
                 }
@@ -928,7 +929,8 @@
                   "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
                   "evicted": [],
                   "context": 32768,
-                  "max_context": null
+                  "max_context": null,
+                  "memory_warning": null
                 }
               }
             }
@@ -2362,6 +2364,13 @@
           },
           "reload_required": {
             "type": "boolean"
+          },
+          "memory_warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The load report's warning while loaded (S-12.37): only S-11.4's note\non a model's own limit below 32,768 tokens is built; `null`\notherwise."
           }
         },
         "required": [
@@ -2379,7 +2388,8 @@
           "state",
           "error",
           "loaded",
-          "reload_required"
+          "reload_required",
+          "memory_warning"
         ],
         "description": "One row of `GET /admin/library` (S-9.7), in its order."
       },
@@ -2560,6 +2570,13 @@
             "format": "uint32",
             "minimum": 0,
             "description": "Always null in this version."
+          },
+          "memory_warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The load report's warning (S-12.37): in this version only the note\non a model found on disk whose own limit is below the 32,768 tokens\nWorkshop's chat needs (S-11.4); else null."
           }
         },
         "required": [
@@ -2567,7 +2584,8 @@
           "model",
           "evicted",
           "context",
-          "max_context"
+          "max_context",
+          "memory_warning"
         ],
         "description": "`POST /admin/load-model`'s answer (S-10.5)."
       },

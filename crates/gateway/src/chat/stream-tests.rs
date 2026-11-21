@@ -45,6 +45,17 @@ fn s8_8_the_model_servers_error_object_gets_the_contracts_type_and_code() {
         kinds(json!({"code": 429, "message": "busy"})),
         (json!("rate_limit_error"), json!("upstream_rate_limited"))
     );
+    // D-112: 401 and 403 are authentication errors, as in a plain answer.
+    for status in [401, 403] {
+        assert_eq!(
+            kinds(json!({"code": status, "message": "no", "type": "invalid_request_error"})),
+            (
+                json!("authentication_error"),
+                json!("upstream_client_error")
+            ),
+            "{status}"
+        );
+    }
     assert_eq!(
         kinds(json!({"code": 500, "message": "x", "type": "invalid_request_error"})),
         (json!("server_error"), json!("upstream_error"))

@@ -1,9 +1,12 @@
 //! The Gateway's own log (C-12.5, S-21.1): `<home>/.runvil/logs/gateway.log`
 //! and standard output, with keys hidden from every line (S-3.15).
 //!
-//! Only the holder of the instance lock rotates the log at start
-//! (`gateway.log` to `gateway.log.1`, and so on, five kept); a launch that
-//! lost the lock appends to the current file (the owner's sprint-1 answer).
+//! Logging starts only once this launch holds the instance lock (S-1.1
+//! step 3, DECISIONS.md D-105): the previous runs' files are rotated
+//! (`gateway.log` to `gateway.log.1`, and so on, five kept) and
+//! `gateway.log` is written from then on. Before that (a launch that lost
+//! the lock and waits, or a failure before step 3) lines go to standard
+//! error only, so a second launch leaves the running Gateway's log alone.
 //! `RUST_LOG` sets how much is written; the default is `info`.
 
 pub(crate) mod mask;
@@ -56,21 +59,45 @@ impl Secrets {
     }
 }
 
-/// Where log lines go: the log file, when it could be opened, and standard
-/// output.
+/// Where lines go.
+#[derive(Debug)]
+enum Out {
+    /// Logging has not started (S-1.1 steps 1 and 2): standard error only.
+    StandardError,
+    /// Logging has started: the log file, when it could be opened, and
+    /// standard output.
+    Log(Option<File>),
+}
+
+/// Where log lines go: standard error until [`Sink::start`], then the log
+/// file and standard output. Clones share where lines go.
 #[derive(Debug, Clone)]
 pub(crate) struct Sink {
-    file: Option<Arc<Mutex<File>>>,
+    out: Arc<Mutex<Out>>,
     secrets: Secrets,
 }
 
 impl Sink {
-    /// Opens the log. With `rotate`, the previous runs' files move up one
-    /// place first, so a new `gateway.log` is started; when the current file
-    /// cannot be moved aside, it is kept and added to. Without `rotate`,
-    /// lines are added to the end of the current file. Also returns the
-    /// problems met, to be logged once logging is on.
-    pub(crate) fn open(places: &Places, rotate: bool) -> (Self, Vec<String>) {
+    /// A sink that writes to standard error only, until [`Sink::start`];
+    /// no file is touched.
+    pub(crate) fn before_logging() -> Self {
+        Self {
+            out: Arc::new(Mutex::new(Out::StandardError)),
+            secrets: Secrets::default(),
+        }
+    }
+
+    /// Starts logging (S-1.1 step 3), for the holder of the instance lock
+    /// only: the previous runs' files move up one place, so a new
+    /// `gateway.log` is started (when the current file cannot be moved
+    /// aside, it is kept and added to), and lines go to it and to standard
+    /// output from now on. Started once; later calls do nothing. Returns
+    /// the problems met, to be logged now that logging is on.
+    pub(crate) fn start(&self, places: &Places) -> Vec<String> {
+        let mut out = self.out.lock().unwrap_or_else(PoisonError::into_inner);
+        if matches!(*out, Out::Log(_)) {
+            return Vec::new();
+        }
         let mut problems = Vec::new();
         if let Err(error) = fs::create_dir_all(&places.logs_dir) {
             problems.push(format!(
@@ -78,19 +105,15 @@ impl Sink {
                 places.logs_dir.display()
             ));
         }
-        if rotate {
-            problems.extend(rotate_logs(places));
-        }
-        // Always added to the end, never truncated: rotation has moved the
-        // previous run's file aside (when it could not, that file is kept
-        // and continued), and a launch that lost the lock may add lines to
-        // the same file while this one is writing.
+        problems.extend(rotate_logs(places));
+        // Added to the end, never truncated: rotation has moved the previous
+        // run's file aside, and when it could not, that file is continued.
         let file = match OpenOptions::new()
             .append(true)
             .create(true)
             .open(&places.log_file)
         {
-            Ok(file) => Some(Arc::new(Mutex::new(file))),
+            Ok(file) => Some(file),
             Err(error) => {
                 problems.push(format!(
                     "cannot open the log file {}: {error}; logging to standard output only",
@@ -99,11 +122,8 @@ impl Sink {
                 None
             }
         };
-        let sink = Self {
-            file,
-            secrets: Secrets::default(),
-        };
-        (sink, problems)
+        *out = Out::Log(file);
+        problems
     }
 
     /// The values this sink hides.
@@ -139,9 +159,10 @@ impl Sink {
         (tracing_subscriber::registry().with(layer), warning)
     }
 
-    /// Writes one event's text: each line with keys hidden, to the file and
-    /// to standard output. Failures are ignored: standard output may be the
-    /// null device or missing, and a log line has nowhere else to go.
+    /// Writes one event's text: each line with keys hidden, to standard
+    /// error before logging starts, then to the file and to standard
+    /// output. Failures are ignored: the streams may be the null device or
+    /// missing, and a log line has nowhere else to go.
     fn emit(&self, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
@@ -157,14 +178,23 @@ impl Sink {
             out.push_str(&mask::mask(body, &secrets));
             out.push_str(end);
         }
-        if let Some(file) = &self.file {
-            let mut file = file.lock().unwrap_or_else(PoisonError::into_inner);
-            let _ = file.write_all(out.as_bytes());
-            let _ = file.flush();
+        let mut to = self.out.lock().unwrap_or_else(PoisonError::into_inner);
+        match &mut *to {
+            Out::StandardError => {
+                let mut stderr = io::stderr().lock();
+                let _ = stderr.write_all(out.as_bytes());
+                let _ = stderr.flush();
+            }
+            Out::Log(file) => {
+                if let Some(file) = file {
+                    let _ = file.write_all(out.as_bytes());
+                    let _ = file.flush();
+                }
+                let mut stdout = io::stdout().lock();
+                let _ = stdout.write_all(out.as_bytes());
+                let _ = stdout.flush();
+            }
         }
-        let mut stdout = io::stdout().lock();
-        let _ = stdout.write_all(out.as_bytes());
-        let _ = stdout.flush();
     }
 }
 

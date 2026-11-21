@@ -160,7 +160,7 @@ mod tests {
                 "downloaded": false, "size_bytes": 0, "location": null,
                 "removable": false, "files": null, "added_by": "config",
                 "state": "unloaded", "error": null, "loaded": false,
-                "reload_required": false
+                "reload_required": false, "memory_warning": null
             })
         );
         let eyes = &rows[1];

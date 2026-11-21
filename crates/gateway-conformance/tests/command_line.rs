@@ -1,7 +1,7 @@
 //! The command line from outside (C-3.6): `--help`, the `diagnostics`
 //! report (S-1.27), starting without a home folder (the old bug
-//! runvil-gateway#2), and which launches show the tray (C-3.2, C-3.6,
-//! C-3.9): test builds log the icon as left out instead of showing it; and
+//! https://github.com/cppalliance/runvil-gateway/issues/2), and which
+//! launches show the tray (C-3.2, C-3.6, C-3.9): test builds log the icon as left out instead of showing it; and
 //! Ctrl+C stopping a Gateway cleanly (S-1.24, C-3.6, C-3.7), sent by the
 //! `ctrl-c` helper to the test's own Gateway alone.
 

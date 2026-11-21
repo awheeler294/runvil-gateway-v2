@@ -1258,3 +1258,48 @@ to change.
     test changed from 401 to 403 for that case (`security.rs`, `page.rs`,
     `http-access-tests.rs`); their cases without `Origin` still expect 401.
     *Undo:* none needed.
+
+## Sprint 9: the spec update's other changes (2026-11-21)
+
+133. **Before logging starts, every line goes to standard error** (S-1.1,
+    D-105), not only failures: a launch that lost the lock writes its
+    "waiting" and "does not serve" lines there too, so it never touches the
+    running Gateway's log. The Settings URL a second launch prints under
+    `--print-url` still goes to standard output (C-3.6's installer check).
+    A launch that waited and then takes the lock starts its log then, rotated
+    like any start (the LATER.md item is done). Workshop starts the Gateway
+    with no output streams, so it sees none of these lines, as before it saw
+    none on the screen. *Undo:* send the info lines to standard output.
+134. **`parallel_tool_calls` is sent only when `tools` goes into the body**
+    (S-5.13, D-116): a caller's `true` or `false` is kept; anything else
+    (missing, `null`, a string) becomes `true`. One call at a time on the
+    reply (S-7.21) is still not built, so a caller's `false` is only passed
+    to the model server. *Undo:* none needed.
+135. **An anchor within a model card stays a link in the same tab** (S-3.14,
+    D-113): `#` and a name, read as the browser reads it; `#/...` (a screen
+    address) and a bare `#` stay plain text. It gets no `target="_blank"`,
+    which would open the Gateway's own page in a new tab. The loopback rule
+    (OVERNIGHT-DECISIONS 69 b) is kept, as the conductor chose. Note:
+    DOMPurify removes `id`s, so such a link has nowhere to scroll to; a click
+    changes the page's address to `#name`, which S-20.7 sends to the Local
+    page. A question for the owner, not built around. *Undo:* add a target
+    or drop anchors again.
+136. **S-11.4's note uses thousands separators** (`8,192 tokens`), as the
+    note's own `32,768` and S-12.36's messages do. It is sent only for a
+    model found on disk with no `[[local_model]]` entry whose header gives
+    a limit below 32,768, in the load route's answer and its library row
+    while it is ready; `null` otherwise. The `/admin/status` entry (S-10.25)
+    and the other report fields come with fitting. The Local page does not
+    show it: text under the row is not in the owner's mock and needs a
+    sketch. *Undo:* none needed.
+137. **S-21.29's quoted values are hidden by a rule of their own**, run
+    after S-21.12's and before S-21.11's: a name of either list (`x-`
+    allowed, any letter case), not inside a longer word (letters, digits,
+    `_` and `-` count as word), `=` or `:` with spaces, then a quote. Before,
+    a quoted value after a plain (unquoted) `api-key`, `apikey` or
+    `x-api-key` was missed; the rest was already hidden. The key shapes moved to
+    `log/mask/shapes.rs` to keep `mask.rs` under 500 lines. *Undo:* none
+    needed.
+138. **Old-bug tests give the issue's full address** (R-93), e.g.
+    `https://github.com/cppalliance/runvil-workshop/issues/17`, beside the
+    spec IDs already in their names. *Undo:* none needed.

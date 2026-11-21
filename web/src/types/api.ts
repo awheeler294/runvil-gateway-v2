@@ -102,6 +102,7 @@ export interface LibraryModel {
   error: string | null;
   loaded: boolean;
   reload_required: boolean;
+  memory_warning: string | null;
 }
 
 /** `GET /admin/load-progress`'s answer (S-10.22). */
@@ -139,6 +140,7 @@ export interface LoadedModel {
   evicted: string[];
   context: number | null;
   max_context: number | null;
+  memory_warning: string | null;
 }
 
 /** `GET /admin/model-info`'s answer for a local model (S-9.17). */

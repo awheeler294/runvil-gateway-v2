@@ -104,13 +104,15 @@ pub(crate) fn bytes_total(file: &Path, projector: Option<&Path>) -> u64 {
 impl Loader {
     /// Loads `model` from `file` with the model server `program`, on this
     /// thread, until it is ready, has failed or is cancelled. `projector`
-    /// counts toward the bytes to load (S-10.22).
+    /// counts toward the bytes to load (S-10.22). `own_limit` is a model
+    /// found on disk's own context limit below 32,768 tokens, for its load
+    /// report's note (S-11.4, S-12.37).
     pub(crate) fn load(
         &self,
         program: &Path,
         model: &LocalModel,
         file: &Path,
-        projector: Option<&Path>,
+        (projector, own_limit): (Option<&Path>, Option<u32>),
     ) -> Outcome {
         let name = model.name.as_str();
         if self.models.is_stopping() {
@@ -164,6 +166,7 @@ impl Loader {
                 let listing = Listing {
                     context: started.context.or(model.context),
                     thinking: Thinking::of(model.thinking.as_deref(), started.template.as_deref()),
+                    own_limit,
                 };
                 if listing.context.is_none() {
                     tracing::warn!(

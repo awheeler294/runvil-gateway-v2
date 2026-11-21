@@ -83,11 +83,15 @@ async fn s11_4_s10_5_a_download_loads_with_32768_tokens_or_its_own_smaller_maxim
         .unwrap();
     assert_eq!(small.model.context, Some(8192));
     assert_eq!(small.projector, None);
+    // Below 32,768: the note of S-11.4 (D-122) goes with the load.
+    assert_eq!(small.own_limit, Some(8192));
+    assert_eq!(big.own_limit, None);
     let junk = target(&library, Some("acme/Junk-GGUF:Q8_0")).await.unwrap();
     assert_eq!(
         junk.model.context, None,
         "an unknown maximum: the model server's own (OVERNIGHT-DECISIONS.md)"
     );
+    assert_eq!(junk.own_limit, None);
     assert!(
         target(&library, Some("acme/None-GGUF:Q8_0"))
             .await
@@ -124,6 +128,7 @@ async fn s3_11_s9_10_s9_11_a_load_route_finds_a_model_by_name_code_or_public_nam
         assert_eq!(found.source, Source::File);
         assert_eq!(found.file, Some(file.clone()));
         assert_eq!(found.model.context, Some(4096), "its entry, as written");
+        assert_eq!(found.own_limit, None, "a settings entry gets no note");
     }
     let hub = target(&library, Some("hub")).await.unwrap();
     assert_eq!(

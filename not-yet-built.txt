@@ -216,7 +216,7 @@ S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_t
 S-9.3
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
-S-9.7  partly built: only the `[[local_model]]` entries and the Gateway's own downloads are listed (the Hugging Face cache, other apps' folders, scan folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25); `reload_required` is always false (no apply yet)
+S-9.7  partly built: only the `[[local_model]]` entries and the Gateway's own downloads are listed (the Hugging Face cache, other apps' folders, scan folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25) beyond `memory_warning`; `reload_required` is always false (no apply yet)
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads exist; the names of models found in the Hugging Face cache, Ollama and by their file (S-19) come with those places
 S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
 S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
@@ -237,7 +237,7 @@ S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load 
 S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one, answers `model_not_loaded` as with the setting off; a ready model whose server died is not started again (S-1.17)
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
-S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 (`max_context` is `null`, no plan is made, S-12); online models (`model_not_local`) and forgiving names (S-9.13, S-9.14); a model whose model server died started again (S-1.17); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
+S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); online models (`model_not_local`) and forgiving names (S-9.13, S-9.14); a model whose model server died started again (S-1.17); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
 S-10.6
 S-10.7
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); online models and forgiving names; `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
@@ -267,7 +267,7 @@ S-10.32  partly built: a staged edit naming more local models than the limit (S-
 S-11.1
 S-11.2  partly built: every load setting in S-11.1 is checked at start-up except `chat_template` (S-11.18), `chat_template_file` (S-11.19) and `extra_args` (S-11.15, S-11.16); staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
 S-11.3  partly built: the model's `extra_args` last and winning (the MVP has no `extra_args`); the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line counting as the same (S-10.7)
-S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192
+S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). A download whose header cannot be read loads with the model server's own size, not 32,768 (a question for the owner, SPEC-UPDATE-2026-11-21.md section 1); the not-fitting messages of S-12.36 and S-12.38 come with fitting
 S-11.5
 S-11.6
 S-11.7
@@ -323,7 +323,7 @@ S-12.33
 S-12.34
 S-12.35
 S-12.36
-S-12.37
+S-12.37  partly built: only `memory_warning`, with S-11.4's note on a model's own limit below 32,768 tokens, in the load route's answer and the library row; the plan's options to the model server and the other report fields (`fit`, `fit_retries`, a planned `context` and `max_context`, `gpus`, `n_cpu_moe`, `expert_layer_count`, `offload_plan`), the other sections' warnings and the model's entry in `/admin/status` (S-10.25) come with fitting (section 12)
 S-12.38
 S-12.39
 S-12.40
@@ -642,7 +642,7 @@ S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Loca
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
 S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/remote`, `#/providers`, `#/profiles`, `#/secrets`, `#/settings/<section>`), "＋ Add a model" opening the providers list, and their rail entries (in MVP 2 the rail shows only Local: the owner's separate Local and Remote pages)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
-S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18)
+S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18); the row's `memory_warning` shown as text under the row (D-122), which needs the owner's sketch first (the Gateway already sends it)
 S-20.14
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19
@@ -693,8 +693,7 @@ S-21.23
 S-21.24
 S-21.25
 S-21.27
-S-21.28
-S-21.29
+S-21.28  partly built: only `gateway.log` (S-3.15); the log routes' lines and the model servers' logs as they return them come with the log routes (S-21.4 and the others)
 S-22.1
 S-22.2
 S-22.3
@@ -741,7 +740,6 @@ C-3.10  partly built: the Linux and macOS login entries (stage 6, other platform
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
 C-5.1  partly built: the entry keys `kind` and `description` and the capability fields from the settings (local models are always `chat`, `""`, `images: false`, `parallel_tool_calls: false`); online models and speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
-C-5.3
 C-6.1
 C-6.2
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one

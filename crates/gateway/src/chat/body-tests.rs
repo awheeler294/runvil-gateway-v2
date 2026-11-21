@@ -28,7 +28,7 @@ fn s5_13_only_the_listed_fields_go_through() {
         "response_format": {"type": "json_object"},
         "max_tokens": 100,
         "seed": 7,
-        "n": 1, "user": "u", "logprobs": false, "parallel_tool_calls": true,
+        "n": 1, "user": "u", "logprobs": false, "parallel_tool_calls": false,
         "cache_prompt": true, "reasoning_format": "none", "grammar": "x",
         "json_schema": {}, "ignore_eos": true, "n_probs": 2, "typical_p": 1,
         "mirostat": 2, "enable_thinking": true, "preserve_thinking": true,
@@ -54,10 +54,38 @@ fn s5_13_only_the_listed_fields_go_through() {
         "max_tokens",
         "seed",
         "stream_options",
+        "parallel_tool_calls",
     ] {
         expected.insert(key.to_owned(), request[key].clone());
     }
     assert_eq!(sent, Value::Object(expected));
+}
+
+#[test]
+fn s5_13_several_tool_calls_are_asked_for_unless_the_caller_says_otherwise() {
+    // D-116: only with `tools`; the caller's true or false, else true.
+    let tools = json!([{"type": "function", "function": {"name": "f", "parameters": {}}}]);
+    let parallel = |request: Value| body(request).get("parallel_tool_calls").cloned();
+    assert_eq!(parallel(json!({"tools": tools})), Some(json!(true)));
+    for (asked, sent) in [
+        (json!(true), json!(true)),
+        (json!(false), json!(false)),
+        (json!(null), json!(true)),
+        (json!("no"), json!(true)),
+        (json!(0), json!(true)),
+    ] {
+        assert_eq!(
+            parallel(json!({"tools": tools, "parallel_tool_calls": asked})),
+            Some(sent),
+            "{asked}"
+        );
+    }
+    assert_eq!(parallel(json!({"parallel_tool_calls": true})), None);
+    assert_eq!(
+        parallel(json!({"tools": null, "parallel_tool_calls": false})),
+        None
+    );
+    assert_eq!(parallel(json!({})), None);
 }
 
 #[test]

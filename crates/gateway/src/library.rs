@@ -53,6 +53,31 @@ pub(crate) const WAIT: Duration = Duration::from_secs(10);
 /// smaller (PLAN-MVP2.md, the owner's answer to question 1, over S-11.4).
 pub(crate) const FOUND_CONTEXT: u64 = 32_768;
 
+/// S-11.4's note for a model found on disk whose own context limit,
+/// `limit` tokens, is below the 32,768 Workshop's chat needs (C-5.3,
+/// DECISIONS.md D-122), numbers written with thousands separators.
+pub(crate) fn short_context_note(limit: u32) -> String {
+    format!(
+        "This model's own limit is {} tokens, below the {} that Workshop's chat needs, so \
+         Workshop's chat may not accept it.",
+        grouped(u64::from(limit)),
+        grouped(FOUND_CONTEXT)
+    )
+}
+
+/// `number` with a comma between each group of three digits.
+fn grouped(number: u64) -> String {
+    let digits = number.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 /// The most headers remembered.
 const REMEMBERED: usize = 256;
 
@@ -79,6 +104,10 @@ pub(crate) struct Row {
     error: Option<String>,
     loaded: bool,
     reload_required: bool,
+    /// The load report's warning while loaded (S-12.37): only S-11.4's note
+    /// on a model's own limit below 32,768 tokens is built; `null`
+    /// otherwise.
+    memory_warning: Option<String>,
 }
 
 /// What a model would load with now (S-9.17): the MVP's entries set only
@@ -245,6 +274,7 @@ impl Library {
             },
             loaded: state == State::Ready,
             reload_required: false,
+            memory_warning: self.models.memory_warning(&known.name),
         }
     }
 

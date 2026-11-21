@@ -1,8 +1,11 @@
 //! A `gateway.toml` written for the existing Gateway keeps working (C-12.3,
-//! S-2.32, the owner's answer of 2026-11-21 to runvil#72 and runvil#114),
+//! S-2.32, the owner's answer of 2026-11-21 to the old bugs
+//! https://github.com/cppalliance/runvil/issues/72 and
+//! https://github.com/cppalliance/runvil/issues/114),
 //! with `${NAME}` values from the environment and the `.env` file beside
 //! it (S-2.3); a file that is refused says why in `gateway.log` (C-12.5,
-//! runvil#72: an older settings file stopped the Gateway at start).
+//! https://github.com/cppalliance/runvil/issues/72: an older settings file
+//! stopped the Gateway at start).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.

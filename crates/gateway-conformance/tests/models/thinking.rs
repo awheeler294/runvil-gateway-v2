@@ -50,7 +50,8 @@ fn reporting(template: &str) -> Start {
 
 #[test]
 fn c5_1_c5_2_s6_21_every_entry_says_never_always_or_switchable_whatever_the_template() {
-    // Old bug runvil-workshop#11 (ISSUES-SURVEY.md): one model with a
+    // Old bug https://github.com/cppalliance/runvil-workshop/issues/11
+    // (ISSUES-SURVEY.md): one model with a
     // thinking value other than the three made Workshop drop the whole
     // model list.
     let cases: [(&str, &str, &str, &str); 11] = [
@@ -118,7 +119,8 @@ fn c5_1_c5_2_s6_21_every_entry_says_never_always_or_switchable_whatever_the_temp
 
 #[test]
 fn s6_21_c5_1_a_thinking_setting_other_than_the_three_stops_start_up_naming_it() {
-    // Old bug runvil-workshop#11 (ISSUES-SURVEY.md): an unfamiliar thinking
+    // Old bug https://github.com/cppalliance/runvil-workshop/issues/11
+    // (ISSUES-SURVEY.md): an unfamiliar thinking
     // value must never reach the model list.
     for (index, value) in ["maybe", "Always", "on", ""].iter().enumerate() {
         let setup = setup(
@@ -146,7 +148,8 @@ fn s6_21_c5_1_a_thinking_setting_other_than_the_three_stops_start_up_naming_it()
 
 #[test]
 fn s6_15_s6_14_c4_1_thinking_is_switched_off_the_way_each_switchable_template_expects() {
-    // Old bug runvil#70 (ISSUES-SURVEY.md): thinking could not be switched
+    // Old bug https://github.com/cppalliance/runvil/issues/70
+    // (ISSUES-SURVEY.md): thinking could not be switched
     // off on models that allow it. The Harness client switches it off with
     // `chat_template_kwargs.enable_thinking: false` (C-4.1).
     let reply = Reply {

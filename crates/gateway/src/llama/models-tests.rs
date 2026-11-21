@@ -7,6 +7,7 @@ fn listing(context: Option<u32>) -> Listing {
     Listing {
         context,
         thinking: Thinking::Switchable,
+        own_limit: None,
     }
 }
 

@@ -232,6 +232,20 @@ impl Models {
         })
     }
 
+    /// The load report's `memory_warning` of `name` while it is ready
+    /// (S-12.37): S-11.4's note on a model's own limit below 32,768 tokens
+    /// (D-122); `None` otherwise.
+    pub(crate) fn memory_warning(&self, name: &str) -> Option<String> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.name == name && entry.state == State::Ready)
+                .and_then(|entry| entry.listing)
+                .and_then(|listing| listing.own_limit)
+        })
+        .map(crate::library::short_context_note)
+    }
+
     /// A request on `name` is in progress until what this gives is dropped
     /// (S-10.10).
     pub(crate) fn request(&self, name: &str) -> InProgress {

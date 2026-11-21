@@ -148,6 +148,9 @@ fn c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_
     ] {
         expected[key] = sent[key].clone();
     }
+    // With `tools` and nothing said, several calls are asked for (S-5.13,
+    // DECISIONS.md D-116).
+    expected["parallel_tool_calls"] = json!(true);
     assert_eq!(received[0].json().unwrap(), expected);
     let text = &received[0].body;
     assert!(

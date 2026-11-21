@@ -45,6 +45,9 @@ pub(crate) struct Target {
     pub(crate) file: Option<PathBuf>,
     /// Its projector (S-9.16), when on the computer.
     pub(crate) projector: Option<PathBuf>,
+    /// For a version loaded with an entry made for it: its own context
+    /// limit when below 32,768 tokens, for S-11.4's note (D-122).
+    pub(crate) own_limit: Option<u32>,
 }
 
 /// What a route's name finds.
@@ -125,6 +128,7 @@ impl Library {
                     .find(|model| model.name == known.name)
             })
             .flatten();
+        let mut own_limit = None;
         let (model, source) = if let Some(entry) = entry {
             let source = match &known.repo {
                 Some(repo) => Source::Hub(repo.clone()),
@@ -142,6 +146,9 @@ impl Library {
                 .first_header(&known, Instant::now() + HEADER_WAIT)
                 .await?;
             let native = facts::native_context(header.as_ref());
+            own_limit = native
+                .filter(|native| (1..FOUND_CONTEXT).contains(native))
+                .and_then(|native| u32::try_from(native).ok());
             (downloaded_entry(&known.name, native), Source::File)
         };
         let files = known.files.unwrap_or_default();
@@ -152,6 +159,7 @@ impl Library {
             source,
             file: files.first().cloned(),
             projector,
+            own_limit,
         })))
     }
 }

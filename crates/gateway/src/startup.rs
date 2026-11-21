@@ -1,13 +1,16 @@
 //! Start-up, serving and the clean stop.
 //!
-//! The order (S-1.1, with the owner's sprint-1 answer): the test safeguard
+//! The order (S-1.1, DECISIONS.md D-105): the test safeguard
 //! in test builds; the command line, where `--version` and `--help` answer
-//! before any file is touched; the run folder and the instance lock (C-3.3);
-//! the log, rotated only by the lock holder (C-12.5); the settings, written
+//! before any file is touched; the run folder and the instance lock (C-3.3),
+//! before the log is touched; the log, started and rotated only by the lock
+//! holder (C-12.5, [`start_logging`]); the settings, written
 //! on first run; the profile (C-12.2, S-1.2); the listener; the discovery
 //! file (C-1.2). A failure before
-//! the discovery file is written goes to the log with its causes, and the
-//! process exits with a non-zero status. Once the discovery file is
+//! the discovery file is written goes to the log with its causes (to
+//! standard error only, before logging starts), and the
+//! process exits with a non-zero status. A launch that loses the lock
+//! never touches the running Gateway's log. Once the discovery file is
 //! written, the Settings URL is printed or opened as the command line asks
 //! ([`hand_off`], C-3.6; S-1.1 step 5) and the tray appears unless the
 //! launch serves headless ([`tray`], C-3.9). A launch that finds the lock held waits for the
@@ -149,22 +152,11 @@ pub(crate) fn causes(error: &dyn Error) -> String {
     text
 }
 
-/// What taking the run folder and the instance lock found, with the log
-/// opened to suit.
-#[derive(Debug)]
-pub(crate) struct Claim {
-    /// The lock, held or held elsewhere, or why it could not be asked for.
-    pub(crate) lock: Result<InstanceLock, StartError>,
-    /// The log.
-    pub(crate) sink: Sink,
-    /// Problems met opening the log, to be logged once logging is on.
-    pub(crate) notes: Vec<String>,
-}
-
-/// Makes the run folder and takes the instance lock, then opens the log:
-/// rotated when this launch holds the lock, added to otherwise.
-pub(crate) fn claim(places: &Places) -> Claim {
-    let lock = fs::create_dir_all(&places.run_dir)
+/// Makes the run folder and takes the instance lock (S-1.1 step 2), before
+/// the log is touched (D-105): logging starts ([`Sink::start`]) only once
+/// the lock is held.
+pub(crate) fn claim(places: &Places) -> Result<InstanceLock, StartError> {
+    fs::create_dir_all(&places.run_dir)
         .map_err(|source| StartError::RunFolder {
             path: places.run_dir.clone(),
             source,
@@ -176,10 +168,16 @@ pub(crate) fn claim(places: &Places) -> Claim {
                     source,
                 }
             })
-        });
-    let rotate = matches!(lock, Ok(InstanceLock::Held(_)));
-    let (sink, notes) = Sink::open(places, rotate);
-    Claim { lock, sink, notes }
+        })
+}
+
+/// Starts logging into `sink` for this launch, which holds the instance
+/// lock (S-1.1 step 3), and logs `notes` (problems met before) after the
+/// problems met starting it.
+pub(crate) fn start_logging(sink: &Sink, places: &Places, notes: &[String]) {
+    for problem in sink.start(places).iter().chain(notes) {
+        tracing::warn!("{problem}");
+    }
 }
 
 /// Serves until stopped, holding `lock` until the end. Logging must be on.

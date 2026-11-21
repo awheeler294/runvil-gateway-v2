@@ -170,7 +170,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 Err(_) => continue,
             }
         };
-        loader.load(program, model, &file, None);
+        loader.load(program, model, &file, (None, None));
     }
 }
 

@@ -231,9 +231,15 @@ mod tests {
         let held = try_lock_file(&run_dir(&home).join("gateway.instance.lock"))
             .unwrap()
             .unwrap();
-        // As Workshop or a double-click launches it, while that one starts.
-        let launch = GatewayCommand::new(&home).like_workshop().spawn().unwrap();
-        wait_for_log(&home, "waiting up to 30 seconds");
+        // With no arguments, as Workshop or a double-click launches it, while
+        // that one starts; its output collected, as a waiting launch writes
+        // to standard error only (S-1.1, D-105).
+        let launch = GatewayCommand::new(&home).spawn().unwrap();
+        let deadline = Instant::now() + LIVE_TIMEOUT;
+        while !launch.stderr_so_far().contains("waiting up to 30 seconds") {
+            assert!(Instant::now() < deadline, "{}", launch.stderr_so_far());
+            thread::sleep(Duration::from_millis(25));
+        }
         // The starting Gateway goes live.
         fs::write(discovery_path(&home), &found.bytes).unwrap();
         let finished = launch.wait(EXIT_TIMEOUT).unwrap();

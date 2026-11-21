@@ -37,19 +37,6 @@ mod tests {
         fs::read_to_string(log_path(home)).unwrap_or_default()
     }
 
-    /// Waits until the log holds `text`.
-    fn wait_for_log(home: &TestHome, text: &str) {
-        let deadline = Instant::now() + LIVE_TIMEOUT;
-        while !log(home).contains(text) {
-            assert!(
-                Instant::now() < deadline,
-                "the log never said {text:?}:\n{}",
-                log(home)
-            );
-            thread::sleep(POLL);
-        }
-    }
-
     /// How many launches served, as the log tells.
     fn servings(home: &TestHome) -> usize {
         log(home).matches("serving on http://").count()
@@ -204,7 +191,8 @@ mod tests {
 
     #[test]
     fn c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_is_attached_to_and_kept() {
-        // Old bug runvil-workshop#6 (ISSUES-SURVEY.md): a Gateway left
+        // Old bug https://github.com/cppalliance/runvil-workshop/issues/6
+        // (ISSUES-SURVEY.md): a Gateway left
         // running from an earlier session was not accepted by a new
         // Workshop, which kept launching and retrying. The Gateway left
         // running may have been started by Workshop or directly.
@@ -233,14 +221,15 @@ mod tests {
     }
 
     #[test]
-    fn c3_5_a_launch_that_never_sees_a_live_gateway_gives_up_after_30_seconds() {
+    fn c3_5_s1_1_a_launch_that_never_sees_a_live_gateway_gives_up_after_30_seconds() {
         let home =
             TestHome::new("c3_5_a_launch_that_never_sees_a_live_gateway_gives_up_after_30_seconds")
                 .unwrap();
         // Something that is not a Gateway holds the lock.
         let held = try_lock_file(&instance_lock(&home)).unwrap().unwrap();
         let started = Instant::now();
-        let finished = workshop(&home).run(EXIT_TIMEOUT).unwrap();
+        // Its output collected, to read its standard error.
+        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
         let elapsed = started.elapsed();
         drop(held);
         assert!(!finished.status.success());
@@ -248,25 +237,45 @@ mod tests {
             elapsed >= Duration::from_secs(29),
             "gave up after {elapsed:?}"
         );
-        let text = log(&home);
+        // A failure before logging starts goes to standard error only
+        // (S-1.1, D-105): the log is never touched.
+        let text = &finished.stderr;
         assert!(text.contains("no live gateway.json appeared"), "{text}");
         assert!(text.contains("ERROR"), "{text}");
+        assert!(!log_path(&home).exists(), "{}", log(&home));
         assert!(!discovery_path(&home).exists());
-        assert_eq!(servings(&home), 0, "{text}");
         home.remove().unwrap();
     }
 
     #[test]
-    fn c3_8_a_waiting_launch_serves_once_the_lock_comes_free() {
+    fn c3_8_s1_1_s21_1_a_waiting_launch_serves_once_the_lock_comes_free_and_rotates_then() {
         let home = TestHome::new("c3_8_a_waiting_launch_serves_once_the_lock_comes_free").unwrap();
-        // As a killed Gateway's lock that Windows frees a moment late.
+        // As a killed Gateway's lock that Windows frees a moment late; its
+        // log stays as it left it.
         let held = try_lock_file(&instance_lock(&home)).unwrap().unwrap();
-        let mut gateway = workshop(&home).spawn().unwrap();
-        wait_for_log(&home, "waiting up to 30 seconds");
+        fs::create_dir_all(log_path(&home).parent().unwrap()).unwrap();
+        fs::write(log_path(&home), "the killed Gateway's run\n").unwrap();
+        // Its output collected: while it waits, it writes to standard
+        // error only (S-1.1, D-105).
+        let mut gateway = GatewayCommand::new(&home).spawn().unwrap();
+        let deadline = Instant::now() + LIVE_TIMEOUT;
+        while !gateway.stderr_so_far().contains("waiting up to 30 seconds") {
+            assert!(Instant::now() < deadline, "{}", gateway.stderr_so_far());
+            thread::sleep(POLL);
+        }
+        assert_eq!(log(&home), "the killed Gateway's run\n");
         drop(held);
         let found = wait_until_live(&home, &mut gateway, LIVE_TIMEOUT).unwrap();
         assert_eq!(found.pid, gateway.id());
         assert_eq!(servings(&home), 1, "{}", log(&home));
+        // Once it holds the lock, its log starts as any start's does:
+        // rotated (S-21.1; LATER.md's "does not rotate" is gone).
+        let rotated = log_path(&home).with_file_name("gateway.log.1");
+        assert_eq!(
+            fs::read_to_string(rotated).unwrap(),
+            "the killed Gateway's run\n"
+        );
+        assert!(!log(&home).contains("the killed Gateway's run"));
         gateway.kill().unwrap();
         home.remove().unwrap();
     }

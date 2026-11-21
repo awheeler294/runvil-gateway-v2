@@ -2,8 +2,10 @@
 
 The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
 MVP Gateway does; so far (sprint 3, milestone 3.2) it starts up in the
-contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
-by the lock holder only, keys hidden from every line), writes the first-run
+contract's order, takes `gateway.instance.lock` before touching the log,
+keeps `gateway.log` (started and rotated by the lock holder only, keys
+hidden from every line, the Gateway's own key by its value and quoted
+secrets after every listed name too, S-21.28, S-21.29), writes the first-run
 settings file at the contract's place (C-12.1: `--config <PATH>`, then
 `RUNVIL_GATEWAY_CONFIG` naming an existing file, then `gateway.toml` beside
 the program, in the working folder, and in `<home>/.runvil`; when none exists
@@ -40,7 +42,10 @@ That order is the spec's (S-1.24), so a console close during a chat or a
 download may leave `gateway.json` behind; readers find it stale (C-1.4).
 A launch that finds the instance lock held never serves beside the holder:
 it waits up to 30 s for the holder's live `gateway.json` and exits 0, or
-serves if the lock comes free first; on time-out it logs why and exits 1.
+serves if the lock comes free first (starting and rotating the log then);
+on time-out it says why and exits 1. Until it holds the lock it writes to
+standard error only and never touches the running Gateway's log; so does a
+failure before logging starts (S-1.1, D-105).
 Once answering, it looks for llama-server in the background (the
 `[local] llama_server_path` setting, `RUNVIL_LLAMA_SERVER`, its own install (a folder with a
 `runvil-llama.json` record naming an official backend; a record naming
@@ -89,7 +94,9 @@ stop sequence stops every model server.
 server: the body must be a JSON object, the model is named exactly (with
 no `model`, the only one), and the model server gets only the fields S-5.13
 lists, keys in the caller's order, with `chat_template_kwargs` switched for
-its chat template's kind of thinking (S-6.13 to S-6.15). Its reply, plain or
+its chat template's kind of thinking (S-6.13 to S-6.15) and, with `tools`,
+`parallel_tool_calls` as the caller sent `true` or `false`, else `true`
+(D-116). Its reply, plain or
 streamed, is passed on as it arrives. A streamed chat whose reply has not
 come within `[timeouts] keepalive_seconds` (default 5) gets 200 and its
 event stream at once, with `: keep-alive` while the model server is still
@@ -97,7 +104,7 @@ answering, then the reply's stream, or its error as one event and
 `data: [DONE]` (S-8.2). In a stream, `: keep-alive` goes
 between events after each `keepalive_seconds` of
 silence, the model server's own error event is put in the contract's shape
-and ends the stream, and a stream that breaks or ends without `[DONE]` ends
+(a 401 or 403 as `authentication_error`, S-8.8) and ends the stream, and a stream that breaks or ends without `[DONE]` ends
 with an `upstream_transport` error event. A reply must start within
 `[timeouts] first_token_seconds` (default 1200, 0 for none) of the
 Gateway taking the request (a model server's prompt-progress events and
@@ -173,7 +180,12 @@ server's `--list-devices`, detected again when over 5 seconds old.
 file's models, then the versions the Gateway downloaded into its models
 folder; `GET /admin/model-info?model=` reads a model's GGUF header, with
 limits, for its vision, embedding, quant and native context. Programs
-holding the key see no paths.
+holding the key see no paths. A downloaded version loads with 32,768 tokens
+of context, or its own smaller limit, at 8 bits; when its own limit is
+smaller, the load's answer and its library row while loaded carry
+`memory_warning`: `This model's own limit is <N> tokens, below the 32,768
+that Workshop's chat needs, so Workshop's chat may not accept it.` (S-11.4,
+C-5.3; the page does not show it yet).
 `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its
 `/versions` (this computer, key or cookie) search Hugging Face, give a
 model's page, and list a repo's versions with their sizes and what is

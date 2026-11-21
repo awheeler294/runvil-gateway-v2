@@ -448,6 +448,7 @@ pub(super) fn contract_error(error: &Value) -> Value {
     let named = object.get("type").and_then(Value::as_str);
     let (kind, code) = match (numeric, named) {
         (Some(429), _) => ("rate_limit_error", "upstream_rate_limited"),
+        (Some(401 | 403), _) => ("authentication_error", "upstream_client_error"),
         (Some(400..=499), _)
         | (None, Some("invalid_request_error" | "exceed_context_size_error")) => {
             ("invalid_request_error", "upstream_client_error")

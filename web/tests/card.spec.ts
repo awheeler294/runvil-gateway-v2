@@ -2,8 +2,9 @@
 // S-3.14, R-75): the "README" below the versions, its front matter removed,
 // rendered from Markdown and cleaned before it is shown; a hostile card runs
 // nothing (no script, no event handler, no `javascript:` or `data:`
-// address, no frame, form, style or SVG survives); links open in a new tab
-// without telling the site where they came from, and links to the page's
+// address, no frame, form, style or SVG survives); outside links open in a
+// new tab without telling the site where they came from, anchors within the
+// text stay links (D-113), and links to the page's
 // own pages show as plain text; `https:` pictures load,
 // others lose their address; wide tables and code scroll sideways with
 // "Scroll sideways for more"; a repo without a card (404) or whose card
@@ -151,15 +152,20 @@ async function cardIsCleaned(page: Page, open: Open): Promise<void> {
   await expect(card.locator("ul li")).toHaveText(["one", "two"]);
   await expect(card.locator("p", { hasText: "raw paragraph" })).toHaveCount(1);
 
-  // Links: only http(s) and mailto outside the Gateway's own pages; each in
-  // a new tab, no referrer. Links to the page's own pages show as plain text
+  // Links: only http(s) and mailto outside the Gateway's own pages, each in
+  // a new tab, no referrer, and anchors within the text, in the same tab
+  // (D-113). Links to the page's own pages show as plain text
   // (OVERNIGHT-DECISIONS.md 69 b).
-  await expect(card.locator("a[href]")).toHaveCount(1);
+  await expect(card.locator("a[href]")).toHaveCount(2);
   await expect(card.locator("a[href]").first()).toHaveAttribute("href", "https://example.test/page");
-  await expect(card.locator("a:not([href])", { hasText: /^own$/ })).toHaveCount(1);
+  await expect(card.locator("a[href]", { hasText: /^own$/ })).toHaveAttribute("href", "#usage");
   await expect(card.locator("a:not([href])", { hasText: /^admin$/ })).toHaveCount(1);
   for (const link of await card.locator("a").all()) {
-    await expect(link).toHaveAttribute("target", "_blank");
+    if ((await link.getAttribute("href")) === "#usage") {
+      await expect(link).not.toHaveAttribute("target", /./);
+    } else {
+      await expect(link).toHaveAttribute("target", "_blank");
+    }
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
 

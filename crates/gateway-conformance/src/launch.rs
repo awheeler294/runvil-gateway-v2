@@ -373,6 +373,13 @@ impl RunningGateway {
         self.pid
     }
 
+    /// What it has written to standard error so far (empty when started
+    /// [`GatewayCommand::like_workshop`]), without waiting.
+    #[must_use]
+    pub fn stderr_so_far(&self) -> String {
+        self.stderr.so_far()
+    }
+
     /// Waits for the process to exit, stopping it if it is still running
     /// after `timeout`. Its output is what it wrote by then, waited for at
     /// most a moment after it exits.

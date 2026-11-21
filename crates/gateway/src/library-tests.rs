@@ -67,7 +67,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
             "downloaded": false, "size_bytes": 0, "location": null,
             "removable": false, "files": null, "added_by": "config",
             "state": "unloaded", "error": null, "loaded": false,
-            "reload_required": false
+            "reload_required": false, "memory_warning": null
         })
     );
     assert_eq!(
@@ -82,8 +82,72 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
                 tiny.join("mmproj-f16.gguf").to_string_lossy()
             ],
             "added_by": "download", "state": "unloaded", "error": null,
-            "loaded": false, "reload_required": false
+            "loaded": false, "reload_required": false, "memory_warning": null
         })
+    );
+}
+
+#[tokio::test]
+async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() {
+    use crate::llama::models::{Listing, Upstream};
+    use crate::llama::template::Thinking;
+    let scratch = Scratch::new("library-note");
+    let models_dir = scratch.join("models");
+    for repo in ["Small-GGUF", "Big-GGUF"] {
+        download(
+            &models_dir,
+            ("acme", repo, "Q8_0"),
+            &[("Model-Q8_0.gguf", b"weights")],
+            None,
+            true,
+        );
+    }
+    let (library, models) = library(&models_dir, Vec::new());
+    let warnings = |listed: &[Value]| -> Vec<Value> {
+        listed
+            .iter()
+            .map(|row| row["memory_warning"].clone())
+            .collect()
+    };
+    assert_eq!(
+        warnings(&rows(&library, true).await),
+        [Value::Null, Value::Null],
+        "none while not running (S-12.37)"
+    );
+    for (name, own_limit) in [
+        ("acme/Small-GGUF:Q8_0", Some(8192)),
+        ("acme/Big-GGUF:Q8_0", None),
+    ] {
+        let listing = Listing {
+            context: Some(own_limit.unwrap_or(32_768)),
+            thinking: Thinking::Never,
+            own_limit,
+        };
+        let upstream = Upstream {
+            port: 1,
+            key: String::new(),
+            template: None,
+        };
+        models.ready(name, listing, upstream);
+    }
+    let listed = rows(&library, true).await;
+    let note = "This model's own limit is 8,192 tokens, below the 32,768 that Workshop's chat \
+                needs, so Workshop's chat may not accept it.";
+    let by_name = |name: &str| {
+        listed
+            .iter()
+            .find(|row| row["name"] == json!(name))
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        by_name("acme/Small-GGUF:Q8_0")["memory_warning"],
+        json!(note)
+    );
+    assert_eq!(by_name("acme/Big-GGUF:Q8_0")["memory_warning"], Value::Null);
+    assert_eq!(
+        models.memory_warning("acme/Small-GGUF:Q8_0").as_deref(),
+        Some(note)
     );
 }
 
@@ -359,6 +423,7 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
     let listing = Listing {
         context: Some(2),
         thinking: Thinking::Never,
+        own_limit: None,
     };
     let upstream = Upstream {
         port: 1,

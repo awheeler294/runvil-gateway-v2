@@ -186,7 +186,8 @@ fn s8_5_s8_6_a_slow_but_steady_stream_is_never_cut() {
 
 #[test]
 fn s8_5_s8_6_c4_5_a_long_steady_thinking_phase_is_never_cut() {
-    // Old bug runvil#70 (ISSUES-SURVEY.md): a thinking model was cut off
+    // Old bug https://github.com/cppalliance/runvil/issues/70
+    // (ISSUES-SURVEY.md): a thinking model was cut off
     // after a fixed time although it was still working. Here it thinks far
     // longer than either limit, one word at a time, before its answer.
     let thought = "first second third fourth fifth sixth seventh eighth ninth tenth";

@@ -9,7 +9,9 @@
 //! `max_tokens` (S-5.14: `max_tokens` as sent, `max_completion_tokens`
 //! left out) and `seed` (S-5.15: no `cache_prompt`). `continue_final_message`
 //! and `add_generation_prompt` are sent only as S-5.22 says, which is not
-//! built, so never; section 6's sampling fields are not added.
+//! built, so never; section 6's sampling fields are not added. With
+//! `tools`, `parallel_tool_calls` is the caller's `true` or `false`, else
+//! `true` (D-116).
 
 use serde_json::{Map, Value};
 
@@ -52,6 +54,15 @@ pub(crate) fn build(
         && let Some(options) = given("stream_options")
     {
         body.insert("stream_options".to_owned(), options.clone());
+    }
+    // Several tool calls in one reply unless the caller says otherwise (the
+    // owner's decision, DECISIONS.md D-116), only when `tools` are sent.
+    if body.contains_key("tools") {
+        let parallel = match request.get("parallel_tool_calls") {
+            Some(Value::Bool(parallel)) => *parallel,
+            _ => true,
+        };
+        body.insert("parallel_tool_calls".to_owned(), Value::Bool(parallel));
     }
     if let Some(stop) = given("stop").and_then(stop) {
         body.insert("stop".to_owned(), stop);

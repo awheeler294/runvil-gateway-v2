@@ -44,8 +44,15 @@ fn write_event(sink: &Sink, text: &str) {
     writer.write_all(text.as_bytes()).unwrap();
 }
 
+/// A sink whose logging has started for `places`; the problems met.
+fn started(places: &Places) -> (Sink, Vec<String>) {
+    let sink = Sink::before_logging();
+    let problems = sink.start(places);
+    (sink, problems)
+}
+
 #[test]
-fn rotation_moves_each_log_up_and_drops_the_oldest() {
+fn s21_1_rotation_moves_each_log_up_and_drops_the_oldest() {
     let scratch = Scratch::new("rotation");
     let places = scratch.places();
     fs::create_dir_all(&places.logs_dir).unwrap();
@@ -53,7 +60,7 @@ fn rotation_moves_each_log_up_and_drops_the_oldest() {
     for n in 1..=KEPT_LOGS {
         fs::write(places.rotated_log(n), format!("run {n}")).unwrap();
     }
-    let (sink, problems) = Sink::open(&places, true);
+    let (sink, problems) = started(&places);
     assert!(problems.is_empty(), "{problems:?}");
     write_event(&sink, "new line\n");
     drop(sink);
@@ -71,7 +78,7 @@ fn rotation_moves_each_log_up_and_drops_the_oldest() {
 fn rotation_of_a_first_run_makes_a_new_log() {
     let scratch = Scratch::new("first");
     let places = scratch.places();
-    let (sink, problems) = Sink::open(&places, true);
+    let (sink, problems) = started(&places);
     assert!(problems.is_empty(), "{problems:?}");
     write_event(&sink, "hello\n");
     drop(sink);
@@ -80,28 +87,55 @@ fn rotation_of_a_first_run_makes_a_new_log() {
 }
 
 #[test]
-fn without_rotation_lines_are_added_to_the_end() {
-    let scratch = Scratch::new("append");
+fn s1_1_before_logging_starts_no_log_file_is_touched() {
+    // D-105: a launch that lost the instance lock, or failed before step 3,
+    // writes to standard error only.
+    let scratch = Scratch::new("before");
     let places = scratch.places();
     fs::create_dir_all(&places.logs_dir).unwrap();
-    fs::write(&places.log_file, "earlier\n").unwrap();
-    fs::write(places.rotated_log(1), "older").unwrap();
-    let (sink, problems) = Sink::open(&places, false);
-    assert!(problems.is_empty(), "{problems:?}");
-    write_event(&sink, "later\n");
+    fs::write(&places.log_file, "the running Gateway's line\n").unwrap();
+    let sink = Sink::before_logging();
+    write_event(&sink, "a second launch's line\n");
     drop(sink);
     assert_eq!(
         fs::read_to_string(&places.log_file).unwrap(),
-        "earlier\nlater\n"
+        "the running Gateway's line\n"
     );
-    assert_eq!(fs::read_to_string(places.rotated_log(1)).unwrap(), "older");
+    assert!(!places.rotated_log(1).exists());
+    let fresh = Scratch::new("before-fresh");
+    let fresh_places = fresh.places();
+    write_event(&Sink::before_logging(), "line\n");
+    assert!(!fresh_places.logs_dir.exists());
+}
+
+#[test]
+fn s1_1_s21_1_a_launch_that_starts_logging_late_rotates_and_shares_the_sink() {
+    // A launch that waited and then took the lock starts logging then; the
+    // subscriber's clone of the sink writes to the new file.
+    let scratch = Scratch::new("late");
+    let places = scratch.places();
+    fs::create_dir_all(&places.logs_dir).unwrap();
+    fs::write(&places.log_file, "previous run\n").unwrap();
+    let sink = Sink::before_logging();
+    let writer = sink.clone();
+    write_event(&writer, "waiting\n");
+    assert!(sink.start(&places).is_empty());
+    assert!(sink.start(&places).is_empty(), "started once only");
+    write_event(&writer, "serving\n");
+    drop((sink, writer));
+    assert_eq!(fs::read_to_string(&places.log_file).unwrap(), "serving\n");
+    assert_eq!(
+        fs::read_to_string(places.rotated_log(1)).unwrap(),
+        "previous run\n"
+    );
+    assert!(!places.rotated_log(2).exists());
 }
 
 #[test]
 fn s3_15_every_line_is_masked_with_the_secrets_known_by_then() {
     let scratch = Scratch::new("mask");
     let places = scratch.places();
-    let (sink, _) = Sink::open(&places, true);
+    let (sink, _) = started(&places);
     let key = "f".repeat(64);
     write_event(&sink, &format!("before {key}\n"));
     sink.secrets().hide(&key);
@@ -115,30 +149,12 @@ fn s3_15_every_line_is_masked_with_the_secrets_known_by_then() {
 
 #[test]
 fn an_unreadable_rust_log_falls_back_to_info_with_a_warning() {
-    let scratch = Scratch::new("rustlog");
-    let (sink, _) = Sink::open(&scratch.places(), true);
+    let sink = Sink::before_logging();
     assert!(sink.subscriber(Some("debug")).1.is_none());
     assert!(sink.subscriber(Some("gateway=trace,info")).1.is_none());
     assert!(sink.subscriber(None).1.is_none());
     let (_, warning) = sink.subscriber(Some("=nonsense=="));
     assert!(warning.unwrap().contains("RUST_LOG"));
-}
-
-#[test]
-fn the_lock_holder_never_overwrites_lines_a_losing_launch_added() {
-    let scratch = Scratch::new("holder-and-loser");
-    let places = scratch.places();
-    let (holder, _) = Sink::open(&places, true);
-    write_event(&holder, "holder first\n");
-    let (loser, _) = Sink::open(&places, false);
-    write_event(&loser, "loser line\n");
-    drop(loser);
-    write_event(&holder, "holder second\n");
-    drop(holder);
-    assert_eq!(
-        fs::read_to_string(&places.log_file).unwrap(),
-        "holder first\nloser line\nholder second\n"
-    );
 }
 
 #[cfg(windows)]
@@ -157,7 +173,7 @@ fn a_log_that_cannot_be_moved_aside_is_added_to_not_wiped() {
         .share_mode(SHARE_READ_WRITE)
         .open(&places.log_file)
         .unwrap();
-    let (sink, problems) = Sink::open(&places, true);
+    let (sink, problems) = started(&places);
     assert!(
         problems
             .iter()

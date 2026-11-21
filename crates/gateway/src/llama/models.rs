@@ -62,6 +62,10 @@ pub(crate) struct Listing {
     pub(crate) context: Option<u32>,
     /// `thinking` (S-6.21).
     pub(crate) thinking: Thinking,
+    /// For a model found on disk without a `[[local_model]]` entry: its
+    /// own context limit, when below the 32,768 tokens Workshop's chat
+    /// needs (S-11.4, C-5.3), for its load report's note (S-12.37).
+    pub(crate) own_limit: Option<u32>,
 }
 
 /// How requests reach a ready model's server (S-1.7, S-4.2), and what its

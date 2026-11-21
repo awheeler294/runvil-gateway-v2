@@ -25,6 +25,7 @@ fn listing() -> Listing {
     Listing {
         context: Some(4096),
         thinking: Thinking::Never,
+        own_limit: None,
     }
 }
 

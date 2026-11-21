@@ -15,7 +15,8 @@
       "state": "ready",
       "error": null,
       "loaded": true,
-      "reload_required": false
+      "reload_required": false,
+      "memory_warning": null
     }
   ]
 }

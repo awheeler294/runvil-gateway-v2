@@ -74,10 +74,9 @@ the code).
     2.2);
   - fake online providers and a fake search provider (R-46, stage 3).
 - **Launches, the log and stopping** (left from milestone 1.2):
-  - a launch that takes the instance lock after waiting does not rotate
-    `gateway.log` (it opened the log to append before it held the lock),
-    and a losing launch that opens `gateway.log` just before the winner
-    rotates it writes into `gateway.log.1`.
+  - (done in sprint 9, 2026-11-21, with S-1.1's new order, D-105: a
+    launch that wins after waiting now rotates, and a losing launch never
+    opens `gateway.log`.)
 
 - **The llama.cpp install** (left from milestone 2.1's review):
   - checking the download also against the digest and size PLAN.md

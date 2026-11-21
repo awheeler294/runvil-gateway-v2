@@ -194,6 +194,10 @@ pub(crate) struct Loaded {
     context: Option<u32>,
     /// Always null in this version.
     max_context: Option<u32>,
+    /// The load report's warning (S-12.37): in this version only the note
+    /// on a model found on disk whose own limit is below the 32,768 tokens
+    /// Workshop's chat needs (S-11.4); else null.
+    memory_warning: Option<String>,
 }
 
 /// `POST /admin/unload-model`'s answer (S-10.8).
@@ -287,6 +291,7 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 evicted: loaded.evicted,
                 context: loaded.context,
                 max_context: None,
+                memory_warning: loaded.memory_warning,
             })
         };
         match loaded.await {

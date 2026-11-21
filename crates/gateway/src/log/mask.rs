@@ -1,10 +1,13 @@
-//! Hiding keys in log lines (S-3.15, S-21.11 to S-21.13, S-21.26).
+//! Hiding keys in log lines (S-3.15, S-21.11 to S-21.13, S-21.26, S-21.28,
+//! S-21.29).
 //!
 //! Every line is passed through these rules in order, each replacing what it
 //! finds with [`REDACTED`]: the Gateway's own key and other known secrets by
-//! their exact value; quoted name-value pairs (S-21.12); the password in an
-//! address, the value after `Bearer `, after a key option, and after a key
-//! name (S-21.11); then the well-known key shapes (S-21.13, S-21.26).
+//! their exact value, case kept (S-21.28); quoted name-value pairs
+//! (S-21.12); a quoted value after a plain secret name (S-21.29); the
+//! password in an address, the value after `Bearer `, after a key option,
+//! and after a key name (S-21.11); then the well-known key shapes (S-21.13,
+//! S-21.26, [`shapes`]).
 //! Matching works on ASCII bytes only, so a line is only ever cut where a
 //! character starts.
 //!
@@ -12,6 +15,10 @@
 //! a quoted value is hidden up to its closing quote, also after an option
 //! or `Bearer`, with quotes written with a backslash, with spaces or tabs
 //! beside `=` or `:`, and with a value quoted differently from its name.
+
+mod shapes;
+
+use shapes::key_shape;
 
 /// What a hidden value is replaced by.
 pub(crate) const REDACTED: &str = "<redacted>";
@@ -54,25 +61,6 @@ const NAMES: &[&str] = &[
     "sig",
 ];
 
-/// Key prefixes followed by at least 16 key characters (S-21.13, S-21.26),
-/// longest first where one starts another.
-const PREFIXES: &[&str] = &[
-    "github_pat_",
-    "ghp_",
-    "gho_",
-    "ghu_",
-    "ghs_",
-    "ghr_",
-    "glpat-",
-    "hf_",
-    "sk-",
-    "gsk_",
-    "xai-",
-];
-
-/// How many key characters must follow a prefix.
-const MIN_KEY_RUN: usize = 16;
-
 /// Hides keys in `line`; `secrets` are hidden wherever their exact value
 /// appears.
 pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
@@ -82,8 +70,9 @@ pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
             text = text.replace(secret.as_str(), REDACTED);
         }
     }
-    let rules: [Rule; 6] = [
+    let rules: [Rule; 7] = [
         quoted_pair,
+        quoted_after_name,
         address_password,
         after_bearer,
         after_option,
@@ -254,6 +243,35 @@ fn quoted_pair(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
     non_empty(hidden)
 }
 
+/// S-21.29 (DECISIONS.md D-106, D-125): a quoted value after a name of
+/// S-21.11's or S-21.12's list (each optionally starting `x-`, letter case
+/// ignored, matched as a whole word) and `=` or `:` with any spaces around
+/// it is hidden whole, quotes kept, backslash escapes allowed; a quote left
+/// open hides the rest of the line. Runs before S-21.11's rules, which
+/// stop a value at a quote. Options are [`after_option`]'s.
+fn quoted_after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
+    if at > 0 && is_key_char(bytes[at - 1]) {
+        return None;
+    }
+    let name_end = run_end(bytes, at, is_key_char);
+    let name = bytes[at..name_end].to_ascii_lowercase();
+    let bare = name.strip_prefix(b"x-").unwrap_or(&name);
+    if !QUOTED_NAMES
+        .iter()
+        .chain(NAMES)
+        .any(|known| known.as_bytes() == bare)
+    {
+        return None;
+    }
+    let separator = skip_blanks(bytes, name_end);
+    if !matches!(bytes.get(separator), Some(b'=' | b':')) {
+        return None;
+    }
+    let open = skip_blanks(bytes, separator + 1);
+    let (hidden, _) = quoted_value(bytes, open, value_end)?;
+    non_empty(hidden)
+}
+
 /// The position of the `quote` that closes a value starting at `start`,
 /// backslash escapes allowed, or `None` when the line ends first. For a
 /// quote written `\"`, the text is itself escaped once more: `\\` stands for
@@ -408,75 +426,6 @@ fn after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         }
     }
     Some((start, end))
-}
-
-/// S-21.13 and S-21.26: a well-known key shape starting at `at`.
-fn key_shape(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
-    let rest = &bytes[at..];
-    for prefix in PREFIXES {
-        if rest.starts_with(prefix.as_bytes()) {
-            return min_run(bytes, at, at + prefix.len());
-        }
-    }
-    if rest.starts_with(b"xox")
-        && rest.get(3).is_some_and(u8::is_ascii_alphabetic)
-        && rest.get(4) == Some(&b'-')
-    {
-        return min_run(bytes, at, at + 5);
-    }
-    if rest.starts_with(b"AIza") {
-        return fixed_run(bytes, at, at + 4, 35, is_key_char);
-    }
-    if rest.starts_with(b"AKIA") || rest.starts_with(b"ASIA") {
-        return fixed_run(bytes, at, at + 4, 16, |byte| {
-            byte.is_ascii_uppercase() || byte.is_ascii_digit()
-        });
-    }
-    if rest.starts_with(b"eyJ") {
-        return web_token(bytes, at);
-    }
-    None
-}
-
-/// A prefix at `at` followed, from `start`, by at least [`MIN_KEY_RUN`] key
-/// characters, taken to the end of the run.
-fn min_run(bytes: &[u8], at: usize, start: usize) -> Option<(usize, usize)> {
-    let end = run_end(bytes, start, is_key_char);
-    (end - start >= MIN_KEY_RUN).then_some((at, end))
-}
-
-/// A prefix at `at` followed, from `start`, by exactly `length` characters
-/// `keep` accepts.
-fn fixed_run(
-    bytes: &[u8],
-    at: usize,
-    start: usize,
-    length: usize,
-    keep: impl Fn(u8) -> bool,
-) -> Option<(usize, usize)> {
-    let part = bytes.get(start..start + length)?;
-    part.iter()
-        .all(|&byte| keep(byte))
-        .then_some((at, start + length))
-}
-
-/// A JSON web token at `at`: three base64url parts joined by `.`.
-fn web_token(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
-    let mut end = at;
-    for part in 0..3 {
-        if part > 0 {
-            if bytes.get(end) != Some(&b'.') {
-                return None;
-            }
-            end += 1;
-        }
-        let part_end = run_end(bytes, end, is_key_char);
-        if part_end == end {
-            return None;
-        }
-        end = part_end;
-    }
-    Some((at, end))
 }
 
 #[cfg(test)]

@@ -81,8 +81,9 @@ fn typed_answers_send_the_bytes_the_json_answers_sent() {
         evicted: vec!["e".to_owned()],
         context: None,
         max_context: None,
+        memory_warning: None,
     };
-    let before = serde_json::json!({"status": "loaded", "model": "m", "evicted": ["e"], "context": null, "max_context": null});
+    let before = serde_json::json!({"status": "loaded", "model": "m", "evicted": ["e"], "context": null, "max_context": null, "memory_warning": null});
     assert_eq!(bytes(&loaded), serde_json::to_vec(&before).unwrap());
     let unloaded = super::Unloaded {
         status: "unloaded",

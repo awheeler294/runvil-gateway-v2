@@ -6,10 +6,12 @@
 // below: scripts, frames, forms, styles, pictures in SVG, every `on…`,
 // `style`, `class`, `id` and `data-` attribute are dropped. DOMPurify parses
 // in an inert document of its own and gives back the cleaned nodes, never
-// HTML text to parse again. Links keep their address only when it leads to
+// HTML text to parse again. Links keep their address only when it is an
+// anchor within the text, or leads to
 // `http:`, `https:` or `mailto:` outside the Gateway's own pages (a link to
-// one of those, relative or on the page's origin, shows as plain text: the
-// owner's answer, OVERNIGHT-DECISIONS.md 69 b), and open in a new tab
+// one of those, relative or on the page's origin, shows as plain text:
+// DECISIONS.md D-113 and the owner's answer, OVERNIGHT-DECISIONS.md 69 b);
+// outside links open in a new tab
 // without telling the site where they came from;
 // pictures keep theirs only for `https:` (the only outside pictures the
 // page's policy loads, S-3.13). Where DOMPurify cannot run, nothing is
@@ -104,18 +106,34 @@ function pageAddress(page: string): URL {
 }
 
 /**
+ * Whether `href` is an anchor within the text itself (S-3.14, DECISIONS.md
+ * D-113): `#` and a name, read as the browser reads it (tabs and line
+ * breaks dropped, spaces at either end ignored), but not one of the page's
+ * screen addresses, `#/...` (S-20.7), and not a bare `#`.
+ */
+export function anchorInText(href: string): boolean {
+  const read = href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+  return read.startsWith("#") && read.length > 1 && read[1] !== "/";
+}
+
+/**
  * Whether a link to `href`, in the page at `page`, keeps its address
- * (S-3.14): `http:`, `https:` or `mailto:`, but never one of the Gateway's
+ * (S-3.14): an anchor within the text ([`anchorInText`]), or `http:`,
+ * `https:` or `mailto:`, but never one of the Gateway's
  * own pages, which would open with the page's sign-in. Own pages are every
- * relative address (a path, `?query` or `#anchor`) and every absolute one
+ * other relative address (a path, `?query` or a screen address `#/...`)
+ * and every absolute one
  * on the page's origin or on a loopback address (the Gateway runs on this
  * computer, so it may be reached under another spelling there, or from
  * Workshop's panel, whose origin is Workshop's); such a link is shown as
- * plain text until the spec settles S-3.14 (the owner's answer,
- * OVERNIGHT-DECISIONS.md 69 b). A protocol-relative `//other.host/…` is an
+ * plain text (D-113; the loopback rule is the owner's answer,
+ * OVERNIGHT-DECISIONS.md 69 b, kept). A protocol-relative `//other.host/…` is an
  * outside link.
  */
 export function linkAllowed(href: string, page: string = BASE): boolean {
+  if (anchorInText(href)) {
+    return true;
+  }
   const base = pageAddress(page);
   const url = resolved(href, base.href);
   return url !== null && LINK_SCHEMES.has(url.protocol) && url.origin !== base.origin && !loopback(url.hostname);
@@ -149,7 +167,13 @@ function finish(node: Element, page: string): void {
     if (href !== null && !linkAllowed(href, page)) {
       node.removeAttribute("href");
     }
-    node.setAttribute("target", "_blank");
+    // An anchor within the text stays in the card; a new tab would open
+    // the Gateway's own page (D-113).
+    if (href !== null && anchorInText(href)) {
+      node.removeAttribute("target");
+    } else {
+      node.setAttribute("target", "_blank");
+    }
     node.setAttribute("rel", "noopener noreferrer");
   } else if (tag === "img") {
     const src = node.getAttribute("src");

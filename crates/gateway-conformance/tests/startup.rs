@@ -10,7 +10,9 @@ mod tests {
     use std::net::TcpListener;
     use std::time::Duration;
 
-    use gateway_conformance::discovery::{discovery_path, log_path, settings_path, start_live};
+    use gateway_conformance::discovery::{
+        discovery_path, log_path, run_dir, settings_path, start_live,
+    };
     use gateway_conformance::http::{RawConnection, request};
     use gateway_conformance::{GatewayCommand, TestHome};
 
@@ -111,30 +113,31 @@ mod tests {
     }
 
     #[test]
-    fn c3_3_c12_5_a_launch_that_lost_the_lock_appends_without_rotating() {
-        let home = TestHome::new("c3_3_c12_5_a_launch_that_lost_the_lock_appends_without_rotating")
-            .unwrap();
+    fn s1_1_c3_3_c3_5_a_launch_that_lost_the_lock_leaves_the_running_gateways_log_alone() {
+        let home =
+            TestHome::new("s1_1_c3_3_a_launch_that_lost_the_lock_leaves_the_log_alone").unwrap();
         // At debug level the first Gateway logs every request, so it writes
-        // again after the second launch has added its lines.
+        // again after the second launch.
         let first = GatewayCommand::new(&home).env("RUST_LOG", "debug");
         let (gateway, found) = start_live(&home, first).unwrap();
-        let before = fs::read_to_string(log_path(&home)).unwrap();
         let second = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
         let after = fs::read_to_string(log_path(&home)).unwrap();
-        assert!(
-            after.starts_with(&before),
-            "before:\n{before}\nafter:\n{after}"
-        );
-        assert!(
-            after.len() > before.len(),
-            "the second launch logged nothing"
-        );
-        assert!(after.contains("gateway.instance.lock"), "{after}");
+        // D-105: none of the second launch's lines is in the log, and the
+        // log was not rotated.
+        for line in ["gateway.instance.lock", "this launch does not serve"] {
+            assert!(!after.contains(line), "{line:?} in:\n{after}");
+        }
         assert!(!rotated(&home, 1).exists());
-        assert!(second.status.success(), "{}", second.stdout);
+        assert!(second.status.success(), "{}", second.stderr);
         assert!(!second.stdout.contains("serving on"), "{}", second.stdout);
+        // Its lines went to standard error only.
         assert!(
-            second.stdout.contains("this launch does not serve"),
+            second.stderr.contains("this launch does not serve"),
+            "{}",
+            second.stderr
+        );
+        assert!(
+            !second.stdout.contains("this launch does not serve"),
             "{}",
             second.stdout
         );
@@ -147,20 +150,41 @@ mod tests {
             "{published}"
         );
         gateway.kill().unwrap();
-        // The first Gateway's later line went after the second launch's
-        // lines, which survive whole.
+        // The first Gateway went on writing its own log.
         let last = fs::read_to_string(log_path(&home)).unwrap();
         assert!(last.starts_with(&after), "after:\n{after}\nlast:\n{last}");
         assert!(
             last[after.len()..].contains("GET /health 200"),
             "last:\n{last}"
         );
-        for line in second.stdout.lines() {
-            assert!(
-                last.lines().any(|logged| logged == line),
-                "{line:?} is not whole in:\n{last}"
-            );
-        }
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn s1_1_a_failure_before_logging_starts_goes_to_standard_error_only() {
+        let home =
+            TestHome::new("s1_1_a_failure_before_logging_starts_goes_to_standard_error_only")
+                .unwrap();
+        // A file where the run folder belongs: the instance lock cannot be
+        // taken, so start-up fails at step 2, before logging (D-105).
+        let run = run_dir(&home);
+        fs::create_dir_all(run.parent().unwrap()).unwrap();
+        fs::write(&run, "not a folder").unwrap();
+        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+        assert!(!finished.status.success());
+        assert!(
+            finished.stderr.contains("cannot make the run folder"),
+            "{}",
+            finished.stderr
+        );
+        assert!(finished.stderr.contains("ERROR"), "{}", finished.stderr);
+        assert!(
+            !finished.stdout.contains("cannot make the run folder"),
+            "{}",
+            finished.stdout
+        );
+        assert!(!log_path(&home).exists());
+        assert!(!discovery_path(&home).exists());
         home.remove().unwrap();
     }
 

@@ -120,7 +120,8 @@ fn c4_3_c4_4_s4_18_c11_2_the_model_servers_own_errors_keep_their_status_and_mess
 
 #[test]
 fn s4_18_c4_4_a_plain_chat_gets_the_model_servers_own_status_and_message_whatever_its_body() {
-    // Old bug runvil#64 (ISSUES-SURVEY.md): a model server's refusal came
+    // Old bug https://github.com/cppalliance/runvil/issues/64
+    // (ISSUES-SURVEY.md): a model server's refusal came
     // back only as "returned 400", without its own explanation. Here plain
     // (not streamed) chats, a 403, a body without `error.message`, and a
     // long message over several lines.

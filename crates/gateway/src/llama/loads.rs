@@ -85,6 +85,8 @@ pub(crate) struct Loaded {
     pub(crate) evicted: Vec<String>,
     /// The context its model server runs with (S-10.25).
     pub(crate) context: Option<u32>,
+    /// Its load report's warning (S-12.37), or `None`.
+    pub(crate) memory_warning: Option<String>,
 }
 
 /// An error with `status`, `kind`, `code` and `message`.
@@ -250,6 +252,7 @@ impl Loads {
                 Some(State::Ready) if !reload => {
                     return Ok(Loaded {
                         context: models.context(&name),
+                        memory_warning: models.memory_warning(&name),
                         name,
                         evicted,
                     });
@@ -291,6 +294,7 @@ impl Loads {
             return match self.run(target, program, own_token).await {
                 Outcome::Ready => Ok(Loaded {
                     context: models.context(&name),
+                    memory_warning: models.memory_warning(&name),
                     name,
                     evicted,
                 }),
@@ -410,8 +414,12 @@ impl Loads {
                 return Outcome::Failed(format!("model \"{}\": no file", target.name));
             }
         };
-        self.loader
-            .load(program, &target.model, &file, target.projector.as_deref())
+        self.loader.load(
+            program,
+            &target.model,
+            &file,
+            (target.projector.as_deref(), target.own_limit),
+        )
     }
 
     /// Unloads the model `given` names (S-10.8), cancelling its load

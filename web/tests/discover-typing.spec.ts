@@ -1,5 +1,6 @@
 // Discover's search box at typing speed (S-20.15), in both modes (R-72).
-// Old bug runvil-gateway#22 (ISSUES-SURVEY.md): the box lost letters when
+// Old bug https://github.com/cppalliance/runvil-gateway/issues/22
+// (ISSUES-SURVEY.md): the box lost letters when
 // typing at a normal speed, because the list refreshed under the typing.
 // Here a long query is typed key by key while an earlier search's results
 // arrive, the page's timers fire (the downloads and library refresh) and

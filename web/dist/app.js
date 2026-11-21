@@ -5228,7 +5228,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const url = resolved(page);
     return url !== null && url.origin !== "null" ? url : new URL(BASE);
   }
+  function anchorInText(href) {
+    const read2 = href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+    return read2.startsWith("#") && read2.length > 1 && read2[1] !== "/";
+  }
   function linkAllowed(href, page = BASE) {
+    if (anchorInText(href)) {
+      return true;
+    }
     const base = pageAddress(page);
     const url = resolved(href, base.href);
     return url !== null && LINK_SCHEMES.has(url.protocol) && url.origin !== base.origin && !loopback(url.hostname);
@@ -5247,7 +5254,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (href !== null && !linkAllowed(href, page)) {
         node.removeAttribute("href");
       }
-      node.setAttribute("target", "_blank");
+      if (href !== null && anchorInText(href)) {
+        node.removeAttribute("target");
+      } else {
+        node.setAttribute("target", "_blank");
+      }
       node.setAttribute("rel", "noopener noreferrer");
     } else if (tag === "img") {
       const src = node.getAttribute("src");

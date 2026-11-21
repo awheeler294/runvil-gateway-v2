@@ -97,10 +97,11 @@ fn main() -> ExitCode {
         say(&refusal);
         return ExitCode::FAILURE;
     }
-    let claim = startup::claim(&places);
-    let (subscriber, warning) = claim
-        .sink
-        .subscriber(std::env::var("RUST_LOG").ok().as_deref());
+    // The lock comes before the log is touched (S-1.1 step 2, D-105): until
+    // this launch holds it, lines go to standard error only.
+    let lock = startup::claim(&places);
+    let sink = log::Sink::before_logging();
+    let (subscriber, warning) = sink.subscriber(std::env::var("RUST_LOG").ok().as_deref());
     #[expect(
         clippy::disallowed_methods,
         reason = "the program's entry point installs the one log subscriber"
@@ -108,15 +109,17 @@ fn main() -> ExitCode {
     if tracing::subscriber::set_global_default(subscriber).is_err() {
         say(&format!("{}: logging could not be started", cli::PROGRAM));
     }
-    for note in claim.notes.iter().chain(&warning) {
-        tracing::warn!("{note}");
-    }
-    match claim.lock {
+    let notes: Vec<String> = warning.into_iter().collect();
+    match lock {
         Ok(InstanceLock::Held(lock)) => {
-            startup::serve(&places, lock, &claim.sink.secrets(), (launch, profile))
+            startup::start_logging(&sink, &places, &notes);
+            startup::serve(&places, lock, &sink.secrets(), (launch, profile))
         }
         Ok(InstanceLock::HeldElsewhere) => {
-            second_launch(&places, &claim.sink.secrets(), (launch, profile))
+            for note in &notes {
+                tracing::warn!("{note}");
+            }
+            second_launch(&places, &sink, &notes, (launch, profile))
         }
         Err(error) => {
             tracing::error!("runvil-gateway failed: {}", startup::causes(&error));
@@ -204,11 +207,13 @@ fn say(line: &str) {
 
 /// A launch that found the instance lock held: waits for the holder's live
 /// `gateway.json`, hands over its Settings page and exits 0, or serves if
-/// the lock comes free first
-/// (C-3.5, [`startup::second`]).
+/// the lock comes free first, starting its log then (with `notes`)
+/// (C-3.5, [`startup::second`]). Until then its lines go to standard error
+/// only, never into the holder's log (S-1.1, D-105).
 fn second_launch(
     places: &Places,
-    secrets: &log::Secrets,
+    sink: &log::Sink,
+    notes: &[String],
     (launch, profile): (Launch, Option<String>),
 ) -> ExitCode {
     let wait = startup::second::WAIT;
@@ -230,7 +235,8 @@ fn second_launch(
                 "{} came free; this launch serves",
                 places.instance_lock.display()
             );
-            startup::serve(places, lock, secrets, (launch, profile))
+            startup::start_logging(sink, places, notes);
+            startup::serve(places, lock, &sink.secrets(), (launch, profile))
         }
         Ok(Waited::Live { live, at_once }) => {
             tracing::info!(

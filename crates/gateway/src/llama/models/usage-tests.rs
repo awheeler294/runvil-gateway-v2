@@ -8,6 +8,7 @@ fn ready(models: &Models, name: &str) -> bool {
         Listing {
             context: Some(4096),
             thinking: Thinking::Never,
+            own_limit: None,
         },
         Upstream {
             port: 1,
