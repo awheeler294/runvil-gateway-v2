@@ -20,10 +20,11 @@ test("s20_2_in_a_browser_calls_go_to_the_pages_own_address_with_the_cookie_and_n
   const opened = await inBrowser(page, gateway);
   await expect(opened.root.locator(".rv-pill-value").nth(1)).not.toHaveText("…");
   expect(calls.length).toBeGreaterThan(0);
-  // The pills' route and the Local screen's list (the test Gateway has no
-  // model, so no model's details are asked).
+  // The pills' route, the Local screen's list (the test Gateway has no
+  // model, so no model's details are asked) and, in a browser only, the
+  // title bar's downloads bar (S-20.8, milestone 6.3).
   for (const call of calls) {
-    expect([`${gateway.origin}/admin/system`, `${gateway.origin}/admin/library`]).toContain(call.url());
+    expect([`${gateway.origin}/admin/system`, `${gateway.origin}/admin/library`, `${gateway.origin}/admin/downloads`]).toContain(call.url());
     const headers = await call.allHeaders();
     expect(headers["authorization"]).toBeUndefined();
     expect(headers["x-api-key"]).toBeUndefined();

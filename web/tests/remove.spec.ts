@@ -33,6 +33,12 @@ interface FakeGateway {
   rows: Json[];
   preview: Reply;
   remove: Reply;
+  /**
+   * The list after the next removal, put in place when that removal
+   * arrives (as the Gateway's own list changes), then cleared, so a list
+   * call made just before the press cannot pick it up early.
+   */
+  rowsAfterRemove: Json[] | undefined;
   readonly calls: Call[];
   count(route: string): number;
 }
@@ -80,6 +86,7 @@ async function fakeGateway(page: Page): Promise<FakeGateway> {
     rows: [],
     preview: { status: 200, body: { repo: "Qwen/Qwen3-4B-GGUF", version: "Q4_K_M", freed_bytes: 1.2 * GB } },
     remove: { status: 200, body: { removed: QWEN, freed_bytes: 1.2 * GB } },
+    rowsAfterRemove: undefined,
     calls: [],
     count: (route) => fake.calls.filter((one) => one.route === route).length,
   };
@@ -90,6 +97,10 @@ async function fakeGateway(page: Page): Promise<FakeGateway> {
       const url = new URL(request.url());
       const name = url.pathname.slice(url.pathname.indexOf("/admin/") + "/admin/".length);
       fake.calls.push({ method: request.method(), route: name, body: request.postData(), origin: url.origin });
+      if (name === "library/remove" && fake.rowsAfterRemove !== undefined) {
+        fake.rows = fake.rowsAfterRemove;
+        fake.rowsAfterRemove = undefined;
+      }
       const reply: Reply =
         name === "library"
           ? { status: 200, body: { models: fake.rows } }
@@ -144,7 +155,7 @@ async function removeAsksFirst(page: Page, open: Open): Promise<void> {
   await remove.click();
   const listed = fake.count("library");
   const system = fake.count("system");
-  fake.rows = [];
+  fake.rowsAfterRemove = [];
   await panel.locator(".rv-local-confirm-remove").click();
   await expect(root.locator(".rv-notice")).toContainText("Removed Qwen3-4B-GGUF: 1.2 GB freed");
   const sent = fake.calls.filter((call) => call.route === "library/remove");
@@ -190,7 +201,7 @@ async function refusalsAndGreyedRows(page: Page, open: Open): Promise<void> {
   // A model Remove from disk would not delete: greyed, with its note.
   await rows(root).nth(1).locator(".rv-local-pick").click();
   await expect(panel.locator(".rv-local-remove")).toBeDisabled();
-  await expect(panel.locator(".rv-local-note").last()).toHaveText("Stored outside the Gateway's models folder; not removed here.");
+  await expect(panel.locator(".rv-local-manage .rv-local-note")).toHaveText("Stored outside the Gateway's models folder; not removed here.");
   await expect(panel.locator(".rv-local-frees")).toBeHidden();
   expect(fake.count("library/remove")).toBe(1);
   expect(pageErrors(opened)).toEqual([]);

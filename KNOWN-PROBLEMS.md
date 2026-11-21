@@ -416,3 +416,41 @@ and lockouts, 4740) from the owner's normal account and reported:
 - **Status:** the browser tests stay off in the pre-push checks: the owner
   allowed switching them on only after a run that passes, and this one did
   not. The next full run needs the owner's go.
+
+### Runs 3 to 5: the owner's three approved runs (2026-11-20, evening)
+
+Approved by the owner: up to three full runs today, one Chrome per run,
+alarm on, with no log check between runs (the owner checks the Security log
+once at the end of the day). All on Chrome 157.0.8103.79, each with
+`node test.ts --owner-approved`, nothing else running. Chrome started once
+per run. The alarm stayed quiet after every run: no `CHROME-ALARM.txt`, no
+`CHROME-RUN-UNCHECKED.txt`.
+
+| Run | Start (Pacific) | End | Passed | Stopped at |
+|---|---|---|---|---|
+| 3 | 7:22:01 PM | 7:22:42 PM | 29 | `s20_10_the_details_show_tags_size_fit_badge_and_the_right_button_in_a_browser` |
+| 4 | 7:23:10 PM | 7:25:25 PM | 31 | `s20_11_s20_8_load_shows_progress_then_loaded_and_unload_sends_only_the_name_in_a_browser` (90 s timeout) |
+| 5 | 7:26:37 PM | 7:27:28 PM | 37 | `s20_2_in_a_browser_calls_go_to_the_pages_own_address_with_the_cookie_and_no_key` |
+
+Every stop was a fault in the test, not the page (page code unchanged):
+
+- **Run 3 (a test out of date):** the test looked for the details' note by
+  its style name, which milestone 7.1 also gave to Remove from disk's note,
+  so it found two. It now looks in the version row only; the removal test's
+  note check likewise names its own place.
+- **Run 4 (timing, fails only sometimes):** the test changed its fake list
+  to "not loaded" just before pressing Unload; a list call the clock had
+  just fired picked that up first, so the page rightly hid Unload. The fake
+  now changes its list only when the unload arrives, as the Gateway's own
+  list does. The removal test had the same weakness (its list emptied just
+  before pressing Remove) and got the same fix before run 5.
+- **Run 5 (a test out of date):** written in sprint 4, the test listed the
+  only calls a browser page makes; since milestone 6.3 the title bar's
+  downloads bar also asks `GET /admin/downloads` in a browser (S-20.8). The
+  call is now allowed in that test; the panel test is unchanged (the bar
+  shows only in a browser).
+
+**Status:** no run passed in full, so the browser tests stay off in the
+pre-push checks. 12 tests have still never run in Chrome. The approved runs
+are used up; the next one needs the owner's go. The owner's end-of-day log
+check covers runs 2 to 5 (6:37 PM, then 7:22 to 7:28 PM).

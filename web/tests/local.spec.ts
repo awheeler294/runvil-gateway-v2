@@ -36,6 +36,13 @@ interface FakeGateway {
   /** The load's answer, or "hold" to keep it until `release`. */
   load: Reply | "hold";
   unload: Reply;
+  /**
+   * The list after the next unload, put in place when that unload arrives
+   * (as the Gateway's own list changes), then cleared. Set before pressing
+   * Unload instead of `rows`, which a list call the clock has just fired
+   * could pick up before the press (the owner's fourth run, 2026-11-20).
+   */
+  rowsAfterUnload: Json[] | undefined;
   readonly calls: Call[];
   /** Answers the held loads. */
   release(reply: Reply): Promise<void>;
@@ -95,6 +102,7 @@ async function fakeGateway(page: Page): Promise<FakeGateway> {
     progress: { phase: "loading", bytes_loaded: 0, bytes_total: 0, fraction: null, error: null },
     load: { status: 200, body: { status: "loaded", evicted: [], context: 32_768, max_context: null } },
     unload: { status: 200, body: { status: "unloaded", was_loaded: true } },
+    rowsAfterUnload: undefined,
     calls: [],
     async release(reply) {
       for (const route of held.splice(0)) {
@@ -129,6 +137,10 @@ async function fakeGateway(page: Page): Promise<FakeGateway> {
           await answer(load);
         }
       } else {
+        if (fake.rowsAfterUnload !== undefined) {
+          fake.rows = fake.rowsAfterUnload;
+          fake.rowsAfterUnload = undefined;
+        }
         await answer(fake.unload);
       }
     },
@@ -262,7 +274,8 @@ async function detailsShowTheModel(page: Page, open: Open): Promise<void> {
   await expect(action(root)).toHaveText("✓ Loaded");
   await expect(panel.locator(".rv-local-unload")).toHaveText("Unload");
   await pick(3);
-  await expect(panel.locator(".rv-local-note")).toHaveText("File not found");
+  // The version row's note; Remove from disk has a note of its own (milestone 7.1).
+  await expect(panel.locator(".rv-local-quant .rv-local-note")).toHaveText("File not found");
   await expect(action(root)).toBeHidden();
   // size_bytes is 0 when not downloaded, and the badge follows the rule as written.
   await expect(panel.locator(".rv-local-size")).toHaveText("0.0 GB");
@@ -330,7 +343,7 @@ async function loadAndUnload(page: Page, open: Open): Promise<void> {
   expect(fake.count("load-progress"), "progress is no longer asked").toBe(progress);
 
   // Unload: only the name is sent.
-  fake.rows = [libraryRow(QWEN, { title: "Qwen3-4B-GGUF" }), libraryRow("other")];
+  fake.rowsAfterUnload = [libraryRow(QWEN, { title: "Qwen3-4B-GGUF" }), libraryRow("other")];
   await details(root).locator(".rv-local-unload").click();
   await expect(action(root)).toHaveText("Load");
   const unloads = fake.calls.filter((call) => call.route === "unload-model");
