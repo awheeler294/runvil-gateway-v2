@@ -157,3 +157,36 @@ fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
         json!({"x": 1, "enable_thinking": false})
     );
 }
+
+/// Spec R-7's `float_roundtrip`: every number a caller sends reaches the
+/// model server as the same float, written back the same way (here 200,000
+/// floats spread over every size).
+#[test]
+fn numbers_in_a_request_go_through_unchanged() {
+    let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut changed = Vec::new();
+    for _ in 0..200_000 {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let number = f64::from_bits(state >> 1);
+        if !number.is_finite() {
+            continue;
+        }
+        let text = format!(
+            r#"{{"model":"m","temperature":{}}}"#,
+            serde_json::to_string(&number).unwrap()
+        );
+        let request: Value = serde_json::from_str(&text).unwrap();
+        let sent = body(request);
+        if sent["temperature"].as_f64().map(f64::to_bits) != Some(number.to_bits()) {
+            changed.push(text);
+        }
+    }
+    assert!(
+        changed.is_empty(),
+        "{} changed, e.g. {:?}",
+        changed.len(),
+        changed.first()
+    );
+}

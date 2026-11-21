@@ -16,7 +16,7 @@ use reqwest::header::{AUTHORIZATION, LOCATION, RANGE, USER_AGENT};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Response, StatusCode, Url};
 
-use crate::llama::github::{chain, user_agent};
+use crate::llama::github::{chain, outside_client, user_agent};
 
 /// How long making a connection may take (S-18.1).
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -55,7 +55,7 @@ pub(crate) fn client() -> Result<Client, String> {
 
 /// An HTTP client with these limits.
 pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, String> {
-    Client::builder()
+    outside_client()
         .connect_timeout(connect)
         .read_timeout(read)
         .redirect(Policy::none())

@@ -8,10 +8,81 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Arg, ArgAction};
+use clap::{Parser, Subcommand};
 
 /// The program's name, as `--version` prints it.
 pub(crate) const PROGRAM: &str = "runvil-gateway";
+
+/// The command line's definition (C-3.6), read by clap's derive (spec R-7).
+#[derive(Debug, Parser)]
+#[command(
+    name = PROGRAM,
+    bin_name = PROGRAM,
+    display_name = PROGRAM,
+    version,
+    // C-3.6 has `--help` but no `help` subcommand: it is an unknown
+    // argument.
+    disable_help_subcommand = true,
+    about = "The Runvil Gateway: serves local models to Runvil Workshop and other programs."
+)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent on-or-off option of the command line (C-3.6)"
+)]
+struct Cli {
+    /// `--config <PATH>` (C-12.1), also after `diagnostics`.
+    #[arg(
+        long,
+        value_name = "PATH",
+        global = true,
+        help = "Use this settings file instead of looking for gateway.toml"
+    )]
+    config: Option<PathBuf>,
+    /// `--profile <NAME>` (C-12.2).
+    #[arg(
+        long,
+        value_name = "NAME",
+        help = "Start with this profile for this run, without saving it as the selection"
+    )]
+    profile: Option<String>,
+    /// `--no-tray`.
+    #[arg(
+        long,
+        help = "Serve without a tray icon; Ctrl+C stops the Gateway cleanly"
+    )]
+    no_tray: bool,
+    /// `--print-url`.
+    #[arg(
+        long,
+        help = "Print the Settings page's sign-in URL once serving (or the running Gateway's)"
+    )]
+    print_url: bool,
+    /// `--browser`.
+    #[arg(
+        long,
+        help = "Open the Settings page in the default browser once serving"
+    )]
+    browser: bool,
+    /// `--login`.
+    #[arg(
+        long,
+        help = "Started by the login entry (Launch at Login): never open a browser"
+    )]
+    login: bool,
+    /// The subcommand, if any.
+    #[command(subcommand)]
+    command: Option<Sub>,
+}
+
+/// The subcommands (C-3.6).
+#[derive(Debug, Subcommand)]
+enum Sub {
+    /// `diagnostics` (S-1.27).
+    #[command(
+        about = "Print a read-only JSON report of where the Gateway keeps its files and whether one runs, then exit"
+    )]
+    Diagnostics,
+}
 
 /// What the command line asks of a launch that serves, or that finds a
 /// Gateway already serving (C-3.5, C-3.6).
@@ -44,100 +115,47 @@ pub(crate) enum Asked {
     Exit(ExitCode),
 }
 
-/// A flag that takes no value.
-fn flag(name: &'static str, help: &'static str) -> Arg {
-    Arg::new(name)
-        .long(name)
-        .action(ArgAction::SetTrue)
-        .help(help)
-}
-
 /// The command line as read, before anything is printed: the test
 /// safeguard needs `--config` before the command line is answered.
 #[derive(Debug)]
-pub(crate) struct CommandLine(Result<clap::ArgMatches, clap::Error>);
+pub(crate) struct CommandLine(Result<Cli, clap::Error>);
 
-/// The command line's definition.
+/// The command line's definition, as clap builds it.
+#[cfg(test)]
 fn command() -> clap::Command {
-    clap::Command::new(PROGRAM)
-        .bin_name(PROGRAM)
-        .display_name(PROGRAM)
-        .version(env!("CARGO_PKG_VERSION"))
-        // C-3.6 has `--help` but no `help` subcommand: it is an unknown
-        // argument.
-        .disable_help_subcommand(true)
-        .about("The Runvil Gateway: serves local models to Runvil Workshop and other programs.")
-        .arg(
-            Arg::new("config")
-                .long("config")
-                .value_name("PATH")
-                .value_parser(clap::value_parser!(PathBuf))
-                .global(true)
-                .help("Use this settings file instead of looking for gateway.toml"),
-        )
-        .arg(
-            Arg::new("profile")
-                .long("profile")
-                .value_name("NAME")
-                .help("Start with this profile for this run, without saving it as the selection"),
-        )
-        .arg(flag(
-            "no-tray",
-            "Serve without a tray icon; Ctrl+C stops the Gateway cleanly",
-        ))
-        .arg(flag(
-            "print-url",
-            "Print the Settings page's sign-in URL once serving (or the running Gateway's)",
-        ))
-        .arg(flag(
-            "browser",
-            "Open the Settings page in the default browser once serving",
-        ))
-        .arg(flag(
-            "login",
-            "Started by the login entry (Launch at Login): never open a browser",
-        ))
-        .subcommand(clap::Command::new(DIAGNOSTICS).about(
-            "Print a read-only JSON report of where the Gateway keeps its files and whether one runs, then exit",
-        ))
+    <Cli as clap::CommandFactory>::command()
 }
-
-/// The `diagnostics` subcommand's name (C-3.6, S-1.27).
-const DIAGNOSTICS: &str = "diagnostics";
 
 /// Reads the command line `args` (the program's own path first), printing
 /// nothing yet.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> CommandLine {
-    CommandLine(command().try_get_matches_from(args))
+    CommandLine(Cli::try_parse_from(args))
 }
 
 impl CommandLine {
     /// `--config`'s value, when given (C-12.1).
     pub(crate) fn config(&self) -> Option<PathBuf> {
-        self.0
-            .as_ref()
-            .ok()
-            .and_then(|matches| matches.get_one::<PathBuf>("config").cloned())
+        self.0.as_ref().ok().and_then(|cli| cli.config.clone())
     }
 
     /// `--profile`'s value, when given (C-12.2, S-1.2): the profile for
     /// this run only.
     pub(crate) fn profile(&self) -> Option<String> {
-        self.0
-            .as_ref()
-            .ok()
-            .and_then(|matches| matches.get_one::<String>("profile").cloned())
+        self.0.as_ref().ok().and_then(|cli| cli.profile.clone())
     }
 
     /// What the command line asks for, printing any answer it asks for.
     pub(crate) fn answer(self) -> Asked {
         match self.0 {
-            Ok(matches) if matches.subcommand_name() == Some(DIAGNOSTICS) => Asked::Diagnostics,
-            Ok(matches) => Asked::Serve(Launch {
-                print_url: matches.get_flag("print-url"),
-                browser: matches.get_flag("browser"),
-                login: matches.get_flag("login"),
-                no_tray: matches.get_flag("no-tray"),
+            Ok(Cli {
+                command: Some(Sub::Diagnostics),
+                ..
+            }) => Asked::Diagnostics,
+            Ok(cli) => Asked::Serve(Launch {
+                print_url: cli.print_url,
+                browser: cli.browser,
+                login: cli.login,
+                no_tray: cli.no_tray,
             }),
             Err(error) => {
                 // Standard output may be missing; there is nowhere else to say it.

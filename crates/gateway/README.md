@@ -19,7 +19,9 @@ OVERNIGHT-DECISIONS.md 120) and the profile
 `default`, and
 `gateway.state.toml` beside it selecting `default`; it never replaces
 either), loads the `.env` file beside the settings file into its environment
-(variables already set win) and resolves `${NAME}` in text values, reads and
+(read with dotenvy: a `# note` after a value dropped, `${NAME}` and escapes
+worked out inside it, OVERNIGHT-DECISIONS.md 139; variables already set
+win) and resolves `${NAME}` in text values, reads and
 checks every section and key the spec names (unknown keys and sections,
 `config-version`, wrong kinds, ranges, profile rules, names used twice,
 aliases, connections; every problem in one log line; a line for each key
@@ -54,7 +56,8 @@ else's, left alone),
 `PATH`), after putting back an interrupted install; when it finds none and
 its own `llama.cpp` folder is missing or empty, it installs the pinned
 official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
-(`RUNVIL_GITHUB_API_URL` in tests), checked against GitHub's digest, tried
+(`RUNVIL_GITHUB_API_URL` in tests; through the computer's proxy settings in a
+release build, never a proxy in a test build), checked against GitHub's digest, tried
 with `--version` and put in place safely, showing the download in
 `/admin/progress` and `/admin/status`.
 Then, on the same background thread, it downloads the Hugging Face model of

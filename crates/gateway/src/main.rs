@@ -154,8 +154,8 @@ fn set_variable(name: &str, value: &str) {
     // SAFETY: called only from `main` through `load_dot_env`, before the
     // log, the runtime or any other thread is started, so nothing reads or
     // writes the environment at the same time. `dot_env::read` gives only
-    // names of letters, digits and `_` and values without NUL, so
-    // `set_var` never panics.
+    // non-empty names of letters, digits, `_` and `.` (dotenvy's rule) and
+    // values without NUL, so `set_var` never panics.
     unsafe { std::env::set_var(name, value) };
 }
 

@@ -11,7 +11,7 @@ use gateway_conformance::http::request;
 use gateway_conformance::{GatewayCommand, TestHome, gateway_environment};
 use serde_json::{Value, json};
 
-use super::tests::{BACKGROUND, TAG, installed_in, launch, own, wait_for_log, with_github};
+use super::tests::{BACKGROUND, TAG, finish, installed_in, launch, own, wait_for_log, with_github};
 
 /// The JSON of a `data:` block.
 fn data(block: &str) -> Value {
@@ -211,4 +211,27 @@ fn a_gateway_that_could_reach_a_github_off_this_computer_is_never_started() {
         assert!(gateway_conformance::github_is_local(api), "{api}");
     }
     home.remove().unwrap();
+}
+
+/// A test Gateway never sends its requests to GitHub through a proxy, not
+/// even one the environment names: tests never use the computer's proxy
+/// settings (spec R-42; OVERNIGHT-DECISIONS.md 143). Here the proxy is a
+/// listener on this computer that must see no connection.
+#[test]
+fn a_test_gateway_never_sends_github_requests_through_a_proxy() {
+    let proxy = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    proxy.set_nonblocking(true).unwrap();
+    let address = format!("http://{}", proxy.local_addr().unwrap());
+    let (home, server, _) = with_github("never_through_a_proxy", |_, _| {});
+    let mut command = GatewayCommand::new(&home).env("RUNVIL_GITHUB_API_URL", server.url());
+    for name in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+        command = command.env(name, &address);
+    }
+    let (gateway, _) = start_live(&home, command).unwrap();
+    let log = wait_for_log(&home, &format!("installed llama.cpp {TAG} (vulkan)"));
+    assert!(
+        proxy.accept().is_err(),
+        "a request went to the proxy:\n{log}"
+    );
+    finish(home, server, gateway);
 }

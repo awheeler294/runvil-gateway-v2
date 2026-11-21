@@ -87,7 +87,7 @@ impl GitHub {
             .map(str::trim)
             .filter(|token| !token.is_empty() && token_allowed(&api))
             .map(str::to_owned);
-        let client = Client::builder()
+        let client = outside_client()
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)
             .build()
@@ -153,6 +153,22 @@ impl GitHub {
 /// without one).
 pub(crate) fn user_agent() -> String {
     format!("runvil-gateway/{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// The start of every client for places off this computer (GitHub, Hugging
+/// Face). A release build follows the computer's proxy settings, through
+/// reqwest's `system-proxy` (spec R-7): the `HTTPS_PROXY`, `HTTP_PROXY`,
+/// `ALL_PROXY` and `NO_PROXY` variables, else Windows' Internet settings.
+/// Test builds (any build with debug assertions, R-41) use no proxy, so a
+/// test never reads the computer's proxy settings (spec R-42;
+/// OVERNIGHT-DECISIONS.md 143).
+pub(crate) fn outside_client() -> reqwest::ClientBuilder {
+    let builder = Client::builder();
+    if cfg!(debug_assertions) {
+        builder.no_proxy()
+    } else {
+        builder
+    }
 }
 
 /// Whether a token may go to `api`: only `api.github.com` over https on

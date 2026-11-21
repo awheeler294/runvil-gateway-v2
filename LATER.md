@@ -209,3 +209,15 @@ The spec is silent; decide later:
   appears, so ordinary words in log lines can come out garbled;
 - a key with spaces around it never matches, because the key a caller
   sends with `Bearer` is trimmed.
+
+## Proxies (sprint 9, 10.3)
+
+The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143):
+
+- a release build sends requests for a Hugging Face address on this
+  computer (`[hf] base_url` = `http://127.0.0.1:...`, a local mirror)
+  through a proxy set in the environment or Windows' Internet settings
+  unless their exceptions list it; always going direct for this computer's
+  addresses would avoid that.
+- `tower` (spec R-7, "for middleware") is added when something built needs
+  middleware (OVERNIGHT-DECISIONS.md 142).

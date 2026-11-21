@@ -899,6 +899,7 @@ except 97, which is the owner's.
     (the existing Gateway's library) for `.env`, and this reader is the
     Gateway's own; `dotenvy` would drop such a note and also expand
     `${NAME}` inside `.env` values. *How easy:* `settings/dot_env.rs`.
+    **Replaced by 139 (the owner's answer, 2026-11-21: dotenvy).**
 89. **Messages the spec does not give.** `unknown setting <section>.<key>`,
     `unknown section [<name>]`, `config-version is missing (it must be 0)`,
     `config-version must be 0`, `<entry>: <key> is missing` for an entry's
@@ -1303,3 +1304,69 @@ to change.
 138. **Old-bug tests give the issue's full address** (R-93), e.g.
     `https://github.com/cppalliance/runvil-workshop/issues/17`, beside the
     spec IDs already in their names. *Undo:* none needed.
+
+Sprint 9, 10.3: dotenvy and R-7's libraries (SPEC-UPDATE-2026-11-21.md
+section 4).
+
+139. **`.env` is read with `dotenvy` 0.15.7** (MIT, pinned exactly, no
+    features, no libraries of its own; the owner's answer, 2026-11-21:
+    dotenvy). Kept: only the `.env` beside the settings file, loaded in
+    `main` before any thread starts; a variable already set wins (the first
+    of two lines with one name counts); a missing file holds nothing; a
+    byte-order mark is skipped (dotenvy's iterator keeps it, so the Gateway
+    strips it first); a line dotenvy refuses, or a value holding NUL, is
+    still the problem `.env (<path>) line <n>: expected NAME=value`, with
+    the number of the line where the refused text starts (the text is
+    handed to dotenvy one line per read to know it). Changed, as dotenvy
+    does it: a `# note` after a space is dropped (`v#x` keeps it); `$NAME`
+    and `${NAME}` inside values are replaced (from the environment, else
+    the file's earlier lines, else empty text; `$NAME` without braces stops
+    at `_`), not inside `'...'`; escapes `\"`, `\`, `\$`, `\ ` and `\n`
+    work outside single quotes and any other escape is refused, so an
+    unquoted Windows path such as `C:\Users\me` must now be written
+    `'C:\Users\me'`; an unquoted value with a space in it (`A=two words`)
+    is refused; a quoted value may span lines; names may also hold `.`. A
+    last line ending in a space with no line end, which dotenvy alone
+    refuses, is read. *Undo:* `settings/dot_env.rs`.
+140. **The command line uses clap's `derive`** (spec R-7; clap 4.6.8, MIT
+    OR Apache-2.0; `derive` adds clap_derive 4.6.8 and heck 0.5.0, both
+    MIT OR Apache-2.0). Contained in `startup/cli.rs`: every option,
+    help text, message and exit code is the same. Before the switch, a
+    test compared the old definition's and the new one's help, long help,
+    version, usage and the error text, kind and exit code for 28 command
+    lines; all matched, and the test was then removed with the old
+    definition. The outside command-line tests are unchanged. *Undo:* the
+    builder definition is in git history.
+141. **`serde_json` reads numbers with `float_roundtrip`** (spec R-7; no
+    new library). Without it, about 30% of 200,000 spread-out floats sent
+    in a request came out different in their last digit (very large or
+    small exponents); now every one goes to the model server as sent
+    (test `numbers_in_a_request_go_through_unchanged`). No answer bytes,
+    byte test or `docs/openapi.json` changed.
+142. **`tower` is not added.** R-7 names it "for middleware"; the Gateway
+    has no middleware: it serves connections with hyper itself (milestone
+    8.1) and its checks (host, key, cross-site) are its own code in the
+    route registry. An unused library is an extra (CLAUDE.md), so it waits
+    until something built needs middleware. (tower is already in the tree
+    as part of reqwest and axum, not named by the Gateway.)
+143. **reqwest: the operating system's trust store and `system-proxy`.**
+    The trust store was already on: reqwest's `rustls` feature brings
+    rustls-platform-verifier 0.7.1 (MIT OR Apache-2.0), which asks Windows
+    to check certificates. `system-proxy` is now on (it turns on
+    hyper-util's Windows' Internet settings and macOS reading, through
+    windows-registry 0.6.1 and system-configuration 0.7.0, both MIT OR
+    Apache-2.0 and already in the tree). The clients for GitHub and Hugging
+    Face start from one place (`llama::github::outside_client`). A release
+    build follows the `*_PROXY` variables, else Windows' Internet settings;
+    the model-server and chat clients stay without a proxy (S-1.10).
+    **Test builds use no proxy at all**, like the registry's empty stand-in
+    (121): R-42 says tests never use the computer's proxy settings or the
+    registry. Checked: reqwest does *not* skip a proxy for `127.0.0.1` by
+    itself (only when `NO_PROXY` or Windows' exceptions name it), so
+    before this a test Gateway with `HTTP_PROXY` set sent its GitHub
+    requests to the proxy; the new test
+    `a_test_gateway_never_sends_github_requests_through_a_proxy` failed
+    then and passes now. *For the owner:* a release build whose `[hf]
+    base_url` is on this computer would also go
+    through a configured proxy unless its exceptions list it; always going
+    direct for this computer's addresses is on the "later" list.

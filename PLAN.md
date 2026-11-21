@@ -243,11 +243,12 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 |---|---|---|
 | axum | MIT | HTTP server |
 | tokio | MIT | Async runtime |
-| reqwest with rustls | MIT/Apache-2.0 | HTTP client; its crypto (aws-lc) is ISC, Apache-2.0, MIT, BSD-3-Clause and MIT-0. Its `rustls` feature also brings in hyper-rustls, tokio-rustls, rustls-platform-verifier and webpki-root-certs (CDLA-Permissive-2.0), all within the allowed licenses (milestone 2.1) |
+| reqwest with rustls and `system-proxy` | MIT/Apache-2.0 | HTTP client; its crypto (aws-lc) is ISC, Apache-2.0, MIT, BSD-3-Clause and MIT-0. Its `rustls` feature also brings in hyper-rustls, tokio-rustls, rustls-platform-verifier (the operating system's trust store) and webpki-root-certs (CDLA-Permissive-2.0), all within the allowed licenses (milestone 2.1). `system-proxy` (sprint 9, 10.3) reads Windows' Internet settings through windows-registry and macOS' through system-configuration (MIT/Apache-2.0, already in the tree); test builds use no proxy (OVERNIGHT-DECISIONS.md 143) |
 | serde | MIT/Apache-2.0 | Data formats |
-| serde_json with `preserve_order` | MIT/Apache-2.0 | JSON that keeps key order (S-5.16); turning the feature on in milestone 3.1 also brought in `foldhash` (Zlib), used by `indexmap` |
+| serde_json with `preserve_order` and `float_roundtrip` | MIT/Apache-2.0 | JSON that keeps key order (S-5.16); turning the feature on in milestone 3.1 also brought in `foldhash` (Zlib), used by `indexmap`. `float_roundtrip` (sprint 9, 10.3) reads numbers exactly; no new library |
 | toml | MIT/Apache-2.0 | Settings file |
-| clap | MIT/Apache-2.0 | Command line |
+| clap with `derive` | MIT/Apache-2.0 | Command line; `derive` (sprint 9, 10.3) brings clap_derive and heck (MIT/Apache-2.0) |
+| dotenvy 0.15.7 | MIT | The `.env` file (S-2.3; spec R-7; the owner's answer, 2026-11-21), pinned exactly, no libraries of its own (sprint 9, 10.3) |
 | tracing, tracing-subscriber | MIT | Logging |
 | thiserror | MIT/Apache-2.0 | Error types |
 | sha2 | MIT/Apache-2.0 | Checksums |
@@ -263,6 +264,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | dirs | MIT/Apache-2.0 | The test safeguard tells the real home folder from a test's `USERPROFILE` (owner approved 2026-11-17; brings in option-ext, MPL-2.0) |
 
 - **Second git source (owner approved 2026-11-17):** the Harness client at `1664eaf` pulls in `runvil-plugin-sys` from `cppalliance/runvil-plugin-api`, so `deny.toml` allows that repository as well as `runvil-harness`.
+- **Not added: `tower`** (spec R-7, "for middleware"): nothing built uses middleware; it waits on the "later" list (OVERNIGHT-DECISIONS.md 142).
 - **File locks** use Rust's own standard library (stable since 1.89), so no extra library is needed.
 - **Tools:** cargo-nextest and cargo-deny (MIT/Apache-2.0), installed in sprint 0.
 - **Downloaded program:** llama.cpp official build (MIT).

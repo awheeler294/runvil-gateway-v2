@@ -28,9 +28,15 @@ tokio = { version = "1.54.1", default-features = false, features = ["rt", "net",
 # MIT OR Apache-2.0. Reads the Gateway's settings file (PLAN.md list); parsing
 # only, the first-run file is written as text.
 toml = { version = "1.2.1", default-features = false, features = ["std", "serde", "parse"] }
-# MIT OR Apache-2.0. The Gateway's command line (PLAN.md list); no colors,
-# suggestions or derive macros.
-clap = { version = "4.6.8", default-features = false, features = ["std", "help", "usage", "error-context"] }
+# MIT. Reads the `.env` file beside the settings file (S-2.3; spec R-7:
+# `dotenvy` for `.env`; the owner's answer, 2026-11-21). Pinned exactly,
+# since its rules decide what a user's `.env` means. No features (`cli`
+# would bring a command-line program); no libraries of its own.
+dotenvy = { version = "=0.15.7", default-features = false }
+# MIT OR Apache-2.0. The Gateway's command line (PLAN.md list; spec R-7:
+# `clap` 4 with `derive`); no colors or suggestions. `derive` brings its
+# macro crate clap_derive and heck (both MIT OR Apache-2.0).
+clap = { version = "4.6.8", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 # MIT. The Gateway's log (PLAN.md list).
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # MIT. Formats log lines and reads RUST_LOG (PLAN.md list); no colors.

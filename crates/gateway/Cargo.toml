@@ -16,19 +16,27 @@ path = "src/main.rs"
 axum.workspace = true
 clap.workspace = true
 dirs.workspace = true
+dotenvy.workspace = true
 futures-util.workspace = true
 hmac.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 linkme.workspace = true
-# Downloads the llama.cpp build from GitHub (S-13); https through rustls.
-reqwest = { workspace = true, features = ["rustls"] }
+# Downloads the llama.cpp build from GitHub (S-13) and talks to Hugging
+# Face; https through rustls with the operating system's trust store
+# (rustls-platform-verifier), and `system-proxy` (spec R-7): Windows'
+# Internet settings through windows-registry (already in the tree) and,
+# on macOS, system-configuration. Test builds use no proxy
+# (OVERNIGHT-DECISIONS.md 143).
+reqwest = { workspace = true, features = ["rustls", "system-proxy"] }
 rand.workspace = true
 schemars.workspace = true
 serde.workspace = true
 # `preserve_order`: JSON objects keep their keys in the order they came
 # (S-5.16); it uses indexmap, already in the tree (Apache-2.0 OR MIT).
-serde_json = { workspace = true, features = ["preserve_order"] }
+# `float_roundtrip` (spec R-7): a number read from JSON is the exact
+# nearest float, so it is written back as it came; no new library.
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
 sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
