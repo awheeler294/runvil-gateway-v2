@@ -255,7 +255,7 @@ All are within the 15 allowed licenses; `cargo deny` checks every one, direct an
 | rand | MIT/Apache-2.0 | Key generation |
 | zip | MIT | llama.cpp archives |
 | time | MIT/Apache-2.0 | `started_at` timestamps |
-| windows-sys | MIT/Apache-2.0 | Job object, process creation flags |
+| windows-sys | MIT/Apache-2.0 | Job object, process creation flags; the conformance tests' `ctrl-c` helper (console Ctrl+C, the owner's OK 2026-11-21) |
 | futures-util | MIT/Apache-2.0 | Stream plumbing |
 | bytes, tokio-util | MIT | Stream plumbing |
 | tempfile | MIT/Apache-2.0 | Tests |

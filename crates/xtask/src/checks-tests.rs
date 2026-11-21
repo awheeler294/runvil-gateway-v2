@@ -87,6 +87,38 @@ fn unsafe_check_fails_outside_the_allowlist() {
 }
 
 #[test]
+fn unsafe_check_allows_one_listed_file_of_a_crate_only() {
+    let listed = SourceFile {
+        krate: "tests".to_owned(),
+        path: PathBuf::from("root/crates/tests/src/bin/helper.rs"),
+        text: "fn f() {\n    unsafe { g() }\n}\n".to_owned(),
+    };
+    let other = SourceFile {
+        path: PathBuf::from("root/crates/tests/src/lib.rs"),
+        ..listed.clone()
+    };
+    let problems = unsafe_only_where_allowed(
+        Path::new("root"),
+        &[listed, other],
+        &["crates/tests/src/bin/helper.rs"],
+    );
+    assert_eq!(
+        problems,
+        [
+            "crates/tests/src/lib.rs:2: `unsafe` in crate tests, which is not on the unsafe allowlist"
+        ]
+    );
+}
+
+#[test]
+fn unsafe_allowlist_names_the_gateway_and_only_the_ctrl_c_helper_file() {
+    assert_eq!(
+        crate::checks::UNSAFE_ALLOWED,
+        ["gateway", "crates/gateway-conformance/src/bin/ctrl-c.rs"]
+    );
+}
+
+#[test]
 fn length_check_fails_over_the_limit() {
     let at_limit = "\n".repeat(MAX_LINES);
     let over = "\n".repeat(MAX_LINES + 1);

@@ -11,8 +11,9 @@
 //! `POST /shutdown`, S-1.26, C-3.7). The status line is `Starting` while
 //! the start-up work runs (S-1.1 steps 6 to 8), `Running - ready` when
 //! nothing is busy, `Running - <text>` while the progress summary is busy
-//! (C-7.4), and `Error - serving stopped` once serving stopped by itself
-//! (OVERNIGHT-DECISIONS.md 113 to 119).
+//! (C-7.4), and `Error - serving stopped` once serving stopped by itself;
+//! the icon then stays, with Settings greyed, until Quit (the owner's
+//! answer, 2026-11-21: B; OVERNIGHT-DECISIONS.md 113 to 119, 126).
 //!
 //! What is here decides the menu and the actions; [`icon`] shows it with
 //! `tray-icon` on Windows. Test builds (the test safeguard's, R-41) never
@@ -131,10 +132,12 @@ pub(crate) enum Entry {
     Separator,
 }
 
-/// The menu, top to bottom (C-3.9), with `status` on its first line and
-/// Workshop enabled when `workshop` is beside the Gateway and Launch at
-/// Login ticked when `login` (the login entry is there, C-3.10).
-pub(crate) fn layout(status: String, workshop: bool, login: bool) -> Vec<Entry> {
+/// The menu, top to bottom (C-3.9), with `status` on its first line,
+/// Workshop enabled when `workshop` is beside the Gateway, Settings enabled
+/// while `serving` (its page is not served once serving stopped,
+/// OVERNIGHT-DECISIONS.md 126) and Launch at Login ticked when `login` (the
+/// login entry is there, C-3.10).
+pub(crate) fn layout(status: String, workshop: bool, login: bool, serving: bool) -> Vec<Entry> {
     let item = |choice, text, enabled| Entry::Item {
         choice,
         text,
@@ -143,7 +146,7 @@ pub(crate) fn layout(status: String, workshop: bool, login: bool) -> Vec<Entry> 
     vec![
         Entry::Status(status),
         item(Choice::Workshop, "Workshop", workshop),
-        item(Choice::Settings, "Settings", true),
+        item(Choice::Settings, "Settings", serving),
         Entry::Separator,
         Entry::Check {
             choice: Choice::LaunchAtLogin,
@@ -292,6 +295,12 @@ impl Feed {
         self.failed.store(true, Ordering::Relaxed);
     }
 
+    /// Whether the Gateway still serves (it has not stopped by itself), so
+    /// the Settings page can be opened.
+    pub(crate) fn serving(&self) -> bool {
+        !self.failed.load(Ordering::Relaxed)
+    }
+
     /// The status line now.
     pub(crate) fn line(&self) -> String {
         let phase = if self.failed.load(Ordering::Relaxed) {
@@ -328,14 +337,13 @@ impl Drop for StartedMark {
     }
 }
 
-/// How long `Error - serving stopped` stays before the icon goes with the
-/// Gateway (OVERNIGHT-DECISIONS.md 116).
-const ERROR_SHOWN: Duration = Duration::from_secs(3);
-
 /// How long a stop waits for the icon to go before going on without it.
 /// The icon's loop looks every tenth of a second and closes an open menu
 /// itself ([`icon`]), so this is only a backstop.
 const GONE_WITHIN: Duration = Duration::from_secs(2);
+
+/// How often a held error looks whether the icon's thread has ended.
+const LOOK_EVERY: Duration = Duration::from_millis(100);
 
 /// The tray icon's thread, while it is shown.
 #[derive(Debug)]
@@ -367,16 +375,40 @@ impl Tray {
         })
     }
 
-    /// Removes the icon, first showing `Error - serving stopped` when
-    /// serving stopped by itself, waiting off the async runtime's thread.
-    pub(crate) async fn end(self, failed: bool) {
-        self.end_within(failed, GONE_WITHIN).await;
+    /// Serving stopped by itself: shows `Error - serving stopped` (and
+    /// greys Settings), runs the stop's `work` meanwhile, then keeps the
+    /// icon until `asked` ends, which is the owner choosing Quit, or Ctrl+C
+    /// or the console closing (the owner's answer, 2026-11-21: B;
+    /// OVERNIGHT-DECISIONS.md 116). No time limit ends it, but an icon
+    /// whose thread has ended (it could not be shown, so no Quit can come)
+    /// ends it at once.
+    pub(crate) async fn hold_error(
+        &self,
+        work: impl Future<Output = ()>,
+        asked: impl Future<Output = ()>,
+    ) {
+        self.feed.serving_stopped();
+        work.await;
+        let gone = async {
+            while !self.thread.is_finished() {
+                tokio::time::sleep(LOOK_EVERY).await;
+            }
+        };
+        tokio::select! {
+            () = asked => {}
+            () = gone => tracing::warn!("the tray icon is gone, so no Quit can come: stopping"),
+        }
+    }
+
+    /// Removes the icon, waiting off the async runtime's thread.
+    pub(crate) async fn end(self) {
+        self.end_within(GONE_WITHIN).await;
     }
 
     /// [`Tray::end`], waiting up to `limit` for the icon to go; whether it
     /// went.
-    pub(crate) async fn end_within(self, failed: bool, limit: Duration) -> bool {
-        tokio::task::spawn_blocking(move || self.end_now(failed, limit))
+    pub(crate) async fn end_within(self, limit: Duration) -> bool {
+        tokio::task::spawn_blocking(move || self.end_now(limit))
             .await
             .unwrap_or_else(|error| {
                 tracing::warn!("cannot wait for the tray icon to go: {error}");
@@ -385,11 +417,7 @@ impl Tray {
     }
 
     /// [`Tray::end_within`] on this thread: blocks.
-    pub(crate) fn end_now(self, failed: bool, limit: Duration) -> bool {
-        if failed {
-            self.feed.serving_stopped();
-            std::thread::sleep(ERROR_SHOWN);
-        }
+    pub(crate) fn end_now(self, limit: Duration) -> bool {
         self.feed.closed.store(true, Ordering::Relaxed);
         if let Err(mpsc::RecvTimeoutError::Timeout) = self.gone.recv_timeout(limit) {
             tracing::warn!(

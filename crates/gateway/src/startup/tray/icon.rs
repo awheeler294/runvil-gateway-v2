@@ -79,10 +79,12 @@ mod windows {
             shown.clone(),
             gateway.workshop.is_some(),
             gateway.launches_at_login(),
+            feed.serving(),
         );
         let menu = Menu::new();
         let mut status = None;
         let mut login = None;
+        let mut settings = None;
         for entry in entries {
             let item: Box<dyn IsMenuItem> = match entry {
                 Entry::Status(text) => {
@@ -94,7 +96,13 @@ mod windows {
                     choice,
                     text,
                     enabled,
-                } => Box::new(MenuItem::with_id(choice.id(), text, enabled, None)),
+                } => {
+                    let item = MenuItem::with_id(choice.id(), text, enabled, None);
+                    if choice == Choice::Settings {
+                        settings = Some(item.clone());
+                    }
+                    Box::new(item)
+                }
                 Entry::Check {
                     choice,
                     text,
@@ -137,6 +145,10 @@ mod windows {
             if line != shown {
                 if let Some(status) = &status {
                     status.set_text(menu_text(&line));
+                }
+                // Greyed once serving stopped (OVERNIGHT-DECISIONS.md 126).
+                if let Some(settings) = &settings {
+                    settings.set_enabled(feed.serving());
                 }
                 shown = line;
             }

@@ -1,4 +1,5 @@
-//! Starting the Gateway as Workshop does (C-3.2).
+//! Starting the Gateway as Workshop does (C-3.2), or the `ctrl-c` helper
+//! that starts it for the Ctrl+C test (S-1.24).
 
 use std::process::{Child, Command};
 
@@ -47,4 +48,21 @@ pub(super) fn spawn_detached(command: &mut Command, breakaway: bool) -> std::io:
     {
         command.spawn()
     }
+}
+
+/// Windows: a console of its own that has no window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Spawns `command` (the `ctrl-c` helper) on Windows with a console of its
+/// own (no window) and in a new process group, which it leads, so the
+/// helper can send Ctrl+C to that group alone (S-1.24, C-3.6). Elsewhere
+/// it starts as usual.
+pub(super) fn spawn_in_own_console(command: &mut Command) -> std::io::Result<Child> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
+    }
+    command.spawn()
 }

@@ -2,10 +2,8 @@
 //! started, by its handle (R-43).
 
 use std::ffi::{OsStr, OsString};
-use std::io::Read;
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -13,8 +11,11 @@ use crate::places::check_inside;
 use crate::{
     HarnessError, TestHome, gateway_environment, gateway_exe, gateway_places, github_is_local,
 };
-use spawn::spawn_detached;
+use collector::Collector;
+use spawn::{spawn_detached, spawn_in_own_console};
 
+mod collector;
+mod ctrl_c;
 mod spawn;
 
 /// How often a running process is looked at while waiting for it.
@@ -41,6 +42,7 @@ pub struct GatewayCommand<'home> {
     first_run: bool,
     real_network: bool,
     style: Style,
+    ctrl_c_helper: Option<PathBuf>,
 }
 
 /// The test runner's variable that allows tests to reach the real GitHub
@@ -56,6 +58,8 @@ enum Style {
     Detached,
     /// With Workshop's exact flags, breaking away from the job.
     WorkshopExact,
+    /// Output collected, with a console and a process group of its own.
+    OwnConsole,
 }
 
 /// The Gateway's home folder, and how its places are checked.
@@ -84,6 +88,7 @@ impl<'home> GatewayCommand<'home> {
             first_run: false,
             real_network: false,
             style: Style::Collected,
+            ctrl_c_helper: None,
         }
     }
 
@@ -155,6 +160,21 @@ impl<'home> GatewayCommand<'home> {
     #[must_use]
     pub fn with_workshops_exact_flags(mut self) -> Self {
         self.style = Style::WorkshopExact;
+        self
+    }
+
+    /// Starts the Gateway through the `ctrl-c` helper at `helper` (the
+    /// test's `env!("CARGO_BIN_EXE_ctrl-c")`), with its output collected
+    /// and, on Windows, a console of its own with no window and a new
+    /// process group led by the helper, so [`RunningGateway::ctrl_c`] can
+    /// send Ctrl+C to this Gateway alone (S-1.24, C-3.6). The process the
+    /// harness holds is then the helper: it ends with the Gateway's exit
+    /// status, and stops the Gateway by its handle when the harness stops
+    /// it.
+    #[must_use]
+    pub fn in_own_console(mut self, helper: impl AsRef<Path>) -> Self {
+        self.style = Style::OwnConsole;
+        self.ctrl_c_helper = Some(helper.as_ref().to_owned());
         self
     }
 
@@ -235,7 +255,14 @@ impl<'home> GatewayCommand<'home> {
                     .any(|(name, _)| name.eq_ignore_ascii_case("PATH")),
             })?;
         }
-        let mut command = Command::new(gateway_exe()?);
+        let mut command = match &self.ctrl_c_helper {
+            Some(helper) => {
+                let mut command = Command::new(helper);
+                command.arg(gateway_exe()?);
+                command
+            }
+            None => Command::new(gateway_exe()?),
+        };
         command
             .env_clear()
             .envs(vars)
@@ -294,52 +321,12 @@ const STOP_DEADLINE: Duration = Duration::from_secs(10);
 #[derive(Debug)]
 pub struct RunningGateway {
     child: Child,
+    pid: u32,
+    /// The `ctrl-c` helper's standard input
+    /// ([`GatewayCommand::in_own_console`]).
+    stdin: Option<ChildStdin>,
     stdout: Collector,
     stderr: Collector,
-}
-
-/// Output read on its own thread, so a full pipe never blocks the process
-/// and waiting never depends on the pipe being closed.
-#[derive(Debug, Clone, Default)]
-struct Collector {
-    bytes: Arc<Mutex<Vec<u8>>>,
-    done: Arc<AtomicBool>,
-}
-
-impl Collector {
-    fn start(stream: Option<impl Read + Send + 'static>) -> Self {
-        let collector = Self::default();
-        let Some(mut stream) = stream else {
-            collector.done.store(true, Ordering::Release);
-            return collector;
-        };
-        let shared = collector.clone();
-        thread::spawn(move || {
-            let mut chunk = [0u8; 8192];
-            while let Ok(read) = stream.read(&mut chunk) {
-                if read == 0 {
-                    break;
-                }
-                lock(&shared.bytes).extend_from_slice(&chunk[..read]);
-            }
-            shared.done.store(true, Ordering::Release);
-        });
-        collector
-    }
-
-    /// What was read, waiting until `deadline` at most for the stream to
-    /// end.
-    fn text(&self, deadline: Instant) -> String {
-        while !self.done.load(Ordering::Acquire) && Instant::now() < deadline {
-            thread::sleep(POLL);
-        }
-        String::from_utf8_lossy(&lock(&self.bytes)).into_owned()
-    }
-}
-
-/// Locks `bytes`, also after a reader thread panicked.
-fn lock(bytes: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
-    bytes.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl RunningGateway {
@@ -349,6 +336,10 @@ impl RunningGateway {
         let spawned = if style == Style::Collected {
             command.stdout(Stdio::piped()).stderr(Stdio::piped());
             command.spawn()
+        } else if style == Style::OwnConsole {
+            command.stdin(Stdio::piped());
+            command.stdout(Stdio::piped()).stderr(Stdio::piped());
+            spawn_in_own_console(&mut command)
         } else {
             command.stdout(Stdio::null()).stderr(Stdio::null());
             spawn_detached(&mut command, style == Style::WorkshopExact)
@@ -360,17 +351,26 @@ impl RunningGateway {
         })?;
         let stdout = Collector::start(child.stdout.take());
         let stderr = Collector::start(child.stderr.take());
+        let stdin = child.stdin.take();
+        let pid = if style == Style::OwnConsole {
+            ctrl_c::announced_pid(&stderr, &mut child)?
+        } else {
+            child.id()
+        };
         Ok(Self {
             child,
+            pid,
+            stdin,
             stdout,
             stderr,
         })
     }
 
-    /// The process id.
+    /// The Gateway's process id (not the `ctrl-c` helper's, when started
+    /// through it).
     #[must_use]
     pub fn id(&self) -> u32 {
-        self.child.id()
+        self.pid
     }
 
     /// Waits for the process to exit, stopping it if it is still running
@@ -429,8 +429,15 @@ impl RunningGateway {
         if !matches!(self.child.try_wait(), Ok(None)) {
             return;
         }
-        let _ = self.child.kill();
         let deadline = Instant::now() + STOP_DEADLINE;
+        // The `ctrl-c` helper stops its Gateway by its handle once its
+        // standard input ends; it is stopped itself only if it does not.
+        if self.stdin.take().is_some() {
+            while matches!(self.child.try_wait(), Ok(None)) && Instant::now() < deadline {
+                thread::sleep(POLL);
+            }
+        }
+        let _ = self.child.kill();
         while matches!(self.child.try_wait(), Ok(None)) {
             if Instant::now() >= deadline {
                 eprintln!(

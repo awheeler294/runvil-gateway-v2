@@ -2,10 +2,7 @@ use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
-use super::{
-    DECLINED_SPEECH_KEEPS_LOCAL_MODEL, RECOMMENDED_SPEECH_MODELS, Speech, default_profile_models,
-    first_run_text,
-};
+use super::{RECOMMENDED_SPEECH_MODELS, Speech, default_profile_models, first_run_text};
 use crate::llama::scratch::Scratch;
 use crate::settings::{FIRST_RUN_MODEL, load_or_create, parse};
 
@@ -63,31 +60,28 @@ fn c3_11_s23_3_declined_speech_leaves_out_the_speech_models() {
     let text = first_run_text(KEY, Speech::Declined);
     assert!(!text.contains("stt_model"), "{text}");
     assert!(!text.contains("whisper"), "{text}");
-    // The local model's entry stays; which models `default` names is the
-    // open question's branch (OVERNIGHT-DECISIONS.md 120).
+    // The local model's entry stays, and `default` still names it
+    // (the owner's answer, 2026-11-21: A; OVERNIGHT-DECISIONS.md 120).
     assert!(text.contains("[[local_model]]\n"), "{text}");
     let settings = parse(Path::new("s.toml"), &text).unwrap();
-    let expected: &[&str] = if DECLINED_SPEECH_KEEPS_LOCAL_MODEL {
-        &[FIRST_RUN_MODEL]
-    } else {
-        &[]
-    };
-    assert_eq!(settings.start_up_models(Some("default")), expected);
+    assert_eq!(settings.start_up_models(Some("default")), [FIRST_RUN_MODEL]);
 }
 
 #[test]
-fn c3_11_s23_3_until_the_owner_answers_declined_speech_names_nothing() {
-    // The spec's literal reading (S-23.3): "profile `default` names
-    // nothing". Pending the owner's answer (OVERNIGHT-DECISIONS.md 120).
+fn c3_11_s23_3_declined_speech_keeps_the_local_model_in_default() {
+    // The owner's answer, 2026-11-21: A (OVERNIGHT-DECISIONS.md 120):
+    // only the speech models are dropped.
     let text = first_run_text(KEY, Speech::Declined);
     assert!(
-        text.ends_with("[[profile]]\nname = \"default\"\nmodels = []\n"),
+        text.ends_with(&format!(
+            "[[profile]]\nname = \"default\"\nmodels = [\"{FIRST_RUN_MODEL}\"]\n"
+        )),
         "{text}"
     );
 }
 
 #[test]
-fn c3_11_both_answers_to_the_open_question_are_built() {
+fn c3_11_the_other_answer_stays_one_switch_away() {
     assert_eq!(
         default_profile_models(Speech::Declined, false),
         Vec::<&str>::new()

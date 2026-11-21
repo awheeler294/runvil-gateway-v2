@@ -242,9 +242,58 @@ fn hand_over(
     (feed, tray)
 }
 
+/// The stop sequence's work before `gateway.json` goes (S-1.24): no new
+/// download starts, no new connections (open ones get up to 10 seconds,
+/// when the server still runs), running downloads are cancelled and write
+/// their marks (S-1.25), and every model server is stopped, ones still
+/// loading included (S-1.20), which also ends the start-up loads.
+async fn stop_work(
+    downloads: &crate::downloads::Downloads,
+    models: &crate::llama::models::Models,
+    close: oneshot::Sender<()>,
+    server: Option<&mut tokio::task::JoinHandle<()>>,
+) {
+    downloads.refuse_new();
+    let _ = close.send(());
+    if let Some(server) = server
+        && tokio::time::timeout(STOP_GRACE, &mut *server)
+            .await
+            .is_err()
+    {
+        tracing::warn!(
+            "open connections did not finish within {} seconds; dropping them",
+            STOP_GRACE.as_secs()
+        );
+        server.abort();
+    }
+    downloads.stop_all().await;
+    models.stop_all();
+}
+
+/// Waits until the stop is asked for: Quit or `POST /shutdown`, Ctrl+C or
+/// the console closing.
+async fn stop_asked(stop: &Stop) {
+    tokio::select! {
+        () = stop.requested() => {}
+        () = stop::from_console() => {}
+    }
+}
+
+/// The stop's last steps (S-1.24): `gateway.json` is removed, then the
+/// icon goes (OVERNIGHT-DECISIONS.md 119).
+async fn finish(places: &Places, tray: Option<tray::Tray>) {
+    if let Err(error) = discovery::withdraw(places, std::process::id()) {
+        tracing::warn!("{}", causes(&error));
+    }
+    if let Some(tray) = tray {
+        tray.end().await;
+    }
+}
+
 /// Reads the settings, binds, publishes the discovery file and serves until
 /// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
-/// sequence (S-1.24).
+/// sequence (S-1.24). If serving stops by itself with the tray shown, the
+/// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
 async fn serving(
     places: &Places,
     secrets: &Secrets,
@@ -325,33 +374,29 @@ async fn serving(
         () = stop.requested() => Ok(()),
         () = stop::from_console() => Ok(()),
     };
-    if outcome.is_ok() {
-        tracing::info!("shutting down");
-        // Ends the event streams, which never end by themselves (C-7.4).
-        stop.request();
-        // No new download starts meanwhile.
-        downloads.refuse_new();
-        // No new connections; open ones may finish.
-        let _ = close.send(());
-        if tokio::time::timeout(STOP_GRACE, &mut server).await.is_err() {
-            tracing::warn!(
-                "open connections did not finish within {} seconds; dropping them",
-                STOP_GRACE.as_secs()
-            );
-            server.abort();
+    match (&outcome, &tray) {
+        (Ok(()), _) => {
+            tracing::info!("shutting down");
+            // Ends the event streams, which never end by themselves (C-7.4).
+            stop.request();
+            stop_work(&downloads, &models, close, Some(&mut server)).await;
         }
-        // Then running downloads are cancelled and write their marks
-        // (S-1.24, S-1.25).
-        downloads.stop_all().await;
-        // Every model server, ones still loading included (S-1.20).
-        models.stop_all();
+        // The stop's work is done with the error shown, and the tray keeps
+        // it until Quit (the owner's answer, 2026-11-21: B;
+        // OVERNIGHT-DECISIONS.md 116, 126); then event streams end and the
+        // icon goes. Without a tray the Gateway ends at once, as before.
+        (Err(error), Some(tray)) => {
+            tracing::error!(
+                "{}; shutting down, the tray shows it until Quit",
+                causes(error)
+            );
+            let work = stop_work(&downloads, &models, close, None);
+            tray.hold_error(work, stop_asked(&stop)).await;
+            stop.request();
+        }
+        (Err(_), None) => {}
     }
-    if let Err(error) = discovery::withdraw(places, pid) {
-        tracing::warn!("{}", causes(&error));
-    }
-    if let Some(tray) = tray {
-        tray.end(outcome.is_err()).await;
-    }
+    finish(places, tray).await;
     if outcome.is_ok() {
         tracing::info!("stopped");
     }

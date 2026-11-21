@@ -1080,12 +1080,28 @@ to change.
 115. **Launch at Login is shown disabled and unticked** until part 3 builds
     it (C-3.10), rather than clickable doing nothing. *Undo:* part 3.
 116. **`Error - serving stopped`** is shown when serving stops by itself
-    (the server's task failing, which only a bug could cause). The Gateway
-    then stops as before (exit status 1, S-1.1), so the line stays 3
-    seconds before the icon goes. Keeping the icon until Quit is on
-    LATER.md: it would mean a Gateway that runs without serving, which
-    Workshop's relaunch (C-3.8) would have to work around. *Undo:* see
-    LATER.md.
+    (the server's task failing, which only a bug could cause). The
+    owner's answer, 2026-11-21: B: the Gateway then stays in the tray
+    with that line until the owner chooses Quit (no time limit), instead
+    of exiting 3 seconds later. With the line shown it first does the
+    stop sequence's work at once (S-1.24): no new downloads or
+    connections, running downloads cancelled with their marks written
+    (S-1.25), every model server stopped, which also ends the start-up
+    loads; so nothing keeps memory or keeps downloading meanwhile. What
+    the sequence does at its end waits for Quit, as in every stop: event
+    streams end and the icon goes, `gateway.json` is removed last, and
+    the instance lock is let go as the process exits. So while the error
+    shows, Workshop finds a `gateway.json` whose Gateway does not answer,
+    and a new launch (Workshop's relaunch, C-3.8) waits for the lock and
+    gives up as it does for any Gateway holding it (C-3.5). Quit, Ctrl+C
+    or the console closing end the wait; so does the icon's thread
+    ending (an icon that could not be shown can send no Quit, and a
+    Gateway started by Workshop or at login has no console), logged as a
+    warning. The Gateway then exits with status 1 (S-1.1), the log saying
+    why. Without a tray (`--no-tray`, `--print-url`, and every test
+    build, which never shows one, decision 113) nothing waits and nothing
+    more is done: `gateway.json` is removed and the Gateway exits at once
+    with status 1, as before. *Undo:* none needed.
 117. **The Workshop item** looks for `runvil-workshop.exe` beside
     `runvil-gateway.exe` once, when the icon appears; a Workshop put there
     later needs the Gateway restarted to be offered. It is started with no
@@ -1110,19 +1126,15 @@ to change.
     the sketch says ("the icon goes away"). The icon is the Runvil icon
     scaled to 32 pixels, with the tooltip `Runvil Gateway`; a `&` in the
     progress text is shown as written. *Undo:* none needed.
-120. **Pending the owner's answer: what profile `default` names when the
-    installer declined speech** (feature 6, part 3; C-3.11, S-23.3). The
-    first-run file's `default` also names the local model
-    `Qwen/Qwen3-4B-GGUF:Q4_K_M` (PLAN.md, the owner's decision 2). S-23.3
-    says that with speech declined "profile `default` names nothing", so
-    until the owner answers, that literal reading is built: `models = []`,
-    and no model loads at start (the `[[local_model]]` entry is still
-    written). The other answer, dropping only the speech models and
-    keeping the local model, is also built and tested; it is one constant,
-    `DECLINED_SPEECH_KEEPS_LOCAL_MODEL` in `settings/first_run.rs`
-    (`false` now). With speech included, `default` names the local model,
-    then `whisper-base-en` and `whisper-small-en`. *Undo:* flip the
-    constant.
+120. **What profile `default` names when the installer declined speech**
+    (feature 6, part 3; C-3.11, S-23.3). The owner's answer, 2026-11-21:
+    A: `default` keeps the first-run local model `Qwen/Qwen3-4B-GGUF:Q4_K_M`
+    (PLAN.md, the owner's decision 2) and drops only the speech models, so
+    it loads at start as usual. S-23.3's literal reading ("profile
+    `default` names nothing", `models = []`) stays one constant away:
+    `DECLINED_SPEECH_KEEPS_LOCAL_MODEL` in `settings/first_run.rs`, now
+    `true`. With speech included, `default` names the local model, then
+    `whisper-base-en` and `whisper-small-en`. *Undo:* flip the constant.
 121. **Test builds never touch the real registry** (R-41, like the
     browser): any build with debug assertions uses an empty in-memory
     stand-in and logs `the Windows registry is left alone in test builds
@@ -1157,6 +1169,34 @@ to change.
     Microsoft's windows-rs), only on Windows, to read and write the two
     values with no unsafe code. It was already built into the Gateway
     through hyper-util, so nothing new is compiled. *Undo:* none needed.
+## The owner's answers of 2026-11-21 (feature 6)
+
+126. **While the error stays, Settings is greyed.** The Settings page is
+    not served once serving stopped, so the tray's Settings item is
+    disabled then (the simplest safe choice: no browser opened onto a
+    page that is not there). Workshop keeps its usual rule (enabled when
+    `runvil-workshop.exe` is beside the Gateway) and Launch at Login still
+    works. Nothing else in the menu changes. *Undo:* none needed.
+127. **The Ctrl+C outside test** (the owner's answer, 2026-11-21: A;
+    `command_line.rs`, `s1_24_c3_6_c3_7_ctrl_c_stops_the_gateway_cleanly`).
+    Windows switches Ctrl+C off for the first process of a new process
+    group, and the Gateway (through tokio) does not switch it back on, so
+    Ctrl+C sent to a Gateway started in its own group is ignored (tried).
+    So the test starts a small helper, `ctrl-c`, in a new process group
+    and a console of its own with no window; the helper switches Ctrl+C on
+    just to start the Gateway (which inherits it), then off for itself.
+    Asked by the test, it checks that only itself and that Gateway share
+    the console, then sends Ctrl+C to its own group's id (never group 0).
+    So the event can reach only the test's own Gateway: never the test
+    runner, the owner's console or any process the test did not start. If
+    the test stops early, the helper stops its Gateway by its handle (a
+    harness test checks this). The helper, `src/bin/ctrl-c.rs`, holds the
+    crate's only `unsafe` code (three Windows console calls, each with a
+    SAFETY note); the `unsafe` allowlist now also takes single files, and
+    names only that one in `gateway-conformance`. `windows-sys` (MIT OR
+    Apache-2.0, already in the tree) is a Windows-only dependency of the
+    test crate, with its `Win32_System_Console` part. *Undo:* none needed.
+
 128. **The browser is opened through `rundll32.exe url.dll,FileProtocolHandler
     <Settings URL>`, not Explorer** (the owner's bug of 2026-11-21; it
     replaces the Explorer part of decision 118). With the builds from the

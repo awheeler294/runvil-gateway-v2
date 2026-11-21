@@ -1,7 +1,9 @@
 //! The command line from outside (C-3.6): `--help`, the `diagnostics`
 //! report (S-1.27), starting without a home folder (the old bug
 //! runvil-gateway#2), and which launches show the tray (C-3.2, C-3.6,
-//! C-3.9): test builds log the icon as left out instead of showing it.
+//! C-3.9): test builds log the icon as left out instead of showing it; and
+//! Ctrl+C stopping a Gateway cleanly (S-1.24, C-3.6, C-3.7), sent by the
+//! `ctrl-c` helper to the test's own Gateway alone.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -358,6 +360,27 @@ mod tests {
             assert!(log.contains(TRAY_LEFT_OUT), "{args:?}: {log}");
             assert!(!log.contains("no tray icon"), "{args:?}: {log}");
         }
+        home.remove().unwrap();
+    }
+
+    /// Ctrl+C stops the Gateway with the same stop sequence as every other
+    /// way (S-1.24, C-3.7): exit status 0, `gateway.json` removed. The
+    /// Gateway gets a console and a process group of its own, and the
+    /// `ctrl-c` helper sends the event only to that group, after checking
+    /// that only the Gateway and itself share that console.
+    #[test]
+    fn s1_24_c3_6_c3_7_ctrl_c_stops_the_gateway_cleanly() {
+        let home = TestHome::new("s1_24_c3_6_c3_7_ctrl_c_stops_cleanly").unwrap();
+        let command = GatewayCommand::new(&home)
+            .in_own_console(env!("CARGO_BIN_EXE_ctrl-c"))
+            .arg("--no-tray");
+        let (mut gateway, _) = start_live(&home, command).unwrap();
+        gateway.ctrl_c().unwrap();
+        let finished = gateway.wait(EXIT_TIMEOUT).unwrap();
+        assert!(finished.status.success(), "{finished:?}");
+        assert!(!discovery_path(&home).exists());
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        assert!(log.contains("Ctrl+C asked the Gateway to stop"), "{log}");
         home.remove().unwrap();
     }
 }

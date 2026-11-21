@@ -11,8 +11,9 @@ it writes `<home>/.runvil/gateway.toml`, starting `config-version = 0`, with a
 random key, `trust_loopback = true`, the recommended speech models
 `whisper-base-en` and `whisper-small-en` unless the Windows installer
 declined them (C-3.11: `HKCU\Software\Runvil\Runvil` value `InstallSTT`
-DWORD 0, read only then; with speech declined the profile names nothing
-until the owner decides, OVERNIGHT-DECISIONS.md 120) and the profile
+DWORD 0, read only then; with speech declined the profile keeps the
+local model and drops only the speech models, the owner's answer A,
+OVERNIGHT-DECISIONS.md 120) and the profile
 `default`, and
 `gateway.state.toml` beside it selecting `default`; it never replaces
 either), loads the `.env` file beside the settings file into its environment
@@ -144,7 +145,8 @@ that the home folder is unknown.
 On Windows it shows a tray icon (C-3.9, `startup::tray`) unless launched
 with `--no-tray` or `--print-url`: a disabled status line (`Starting`
 while its start-up work runs, `Running - ready`, `Running - <progress
-text>` while busy, `Error - serving stopped`), Workshop (starts
+text>` while busy, `Error - serving stopped`, which then stays until Quit
+with Settings greyed), Workshop (starts
 `runvil-workshop.exe` from the Gateway's folder; disabled when it is not
 there), Settings (opens the Settings URL), Launch at Login (ticked when
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` has the value

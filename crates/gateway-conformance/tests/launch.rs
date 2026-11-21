@@ -1,5 +1,6 @@
 //! The harness's process handling (REQUIREMENTS R-43): waiting never hangs
-//! on output pipes that another process keeps open.
+//! on output pipes that another process keeps open, and stopping a Gateway
+//! started through the `ctrl-c` helper stops that Gateway too.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -8,7 +9,8 @@ mod tests {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
-    use gateway_conformance::run_program;
+    use gateway_conformance::discovery::start_live;
+    use gateway_conformance::{GatewayCommand, TestHome, run_program};
 
     /// How long the helper's grandchild lives.
     const GRANDCHILD_LIFE: Duration = Duration::from_secs(60);
@@ -51,5 +53,25 @@ mod tests {
             elapsed < Duration::from_secs(10),
             "waiting took {elapsed:?}"
         );
+    }
+
+    #[test]
+    fn stopping_the_ctrl_c_helper_stops_its_gateway_by_its_handle() {
+        let home = TestHome::new("stopping_the_ctrl_c_helper").unwrap();
+        let command = GatewayCommand::new(&home)
+            .in_own_console(env!("CARGO_BIN_EXE_ctrl-c"))
+            .arg("--no-tray");
+        let (gateway, _) = start_live(&home, command).unwrap();
+        let finished = gateway.kill().unwrap();
+        assert_eq!(finished.status.code(), Some(3), "{finished:?}");
+        assert!(
+            finished
+                .stderr
+                .contains("ctrl-c: standard input ended: stopping the program by its handle"),
+            "{}",
+            finished.stderr
+        );
+        // A Gateway still running would hold its log open.
+        home.remove().unwrap();
     }
 }

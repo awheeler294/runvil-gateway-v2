@@ -38,3 +38,9 @@ tokio.workspace = true
 
 [lints]
 workspace = true
+
+# MIT OR Apache-2.0. Already in the tree (the gateway crate's, PLAN.md
+# list): the `ctrl-c` helper sends Ctrl+C to one test Gateway's own console
+# and process group (S-1.24, C-3.6; the owner's OK, 2026-11-21).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Console"] }

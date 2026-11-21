@@ -6,10 +6,15 @@ use std::path::{Path, PathBuf};
 use crate::lexer::{Token, tokens};
 use crate::workspace::{Crate, has_section, read, rust_files, shown, value};
 
-/// Crates that may contain `unsafe` code; each block is documented
+/// Crates, or single files (by their path from the workspace root), that
+/// may contain `unsafe` code; each block is documented
 /// (`clippy::undocumented_unsafe_blocks`). `gateway` holds the Windows job
-/// object of S-1.22 (`llama::job`, through windows-sys, PLAN.md list).
-pub(crate) const UNSAFE_ALLOWED: &[&str] = &["gateway"];
+/// object of S-1.22 (`llama::job`, through windows-sys, PLAN.md list). In
+/// `gateway-conformance` only the `ctrl-c` helper may, to send Ctrl+C to
+/// one test Gateway's own process group (S-1.24; the owner's OK,
+/// 2026-11-21).
+pub(crate) const UNSAFE_ALLOWED: &[&str] =
+    &["gateway", "crates/gateway-conformance/src/bin/ctrl-c.rs"];
 
 /// The most lines a Rust file may have.
 pub(crate) const MAX_LINES: usize = 500;
@@ -73,17 +78,17 @@ pub(crate) fn source_files(crates: &[Crate]) -> Result<Vec<SourceFile>, String> 
     Ok(files)
 }
 
-/// Only crates on `allowed` contain `unsafe`.
+/// Only the crates and files on `allowed` contain `unsafe`.
 pub(crate) fn unsafe_only_where_allowed(
     root: &Path,
     files: &[SourceFile],
     allowed: &[&str],
 ) -> Vec<String> {
     let mut problems = Vec::new();
-    for file in files
-        .iter()
-        .filter(|file| !allowed.contains(&file.krate.as_str()))
-    {
+    for file in files.iter().filter(|file| {
+        !allowed.contains(&file.krate.as_str())
+            && !allowed.contains(&shown(root, &file.path).as_str())
+    }) {
         for token in tokens(&file.text) {
             if let Token::Ident(word, line) = token
                 && word == "unsafe"

@@ -79,7 +79,7 @@ fn code_checks(root: &Path) -> Vec<Outcome> {
             with_sources(root, |crates, _| checks::doctests_off(crates)),
         ),
         outcome(
-            "unsafe only in allowlisted crates",
+            "unsafe only in allowlisted crates and files",
             with_sources(root, |_, files| {
                 checks::unsafe_only_where_allowed(root, files, checks::UNSAFE_ALLOWED)
             }),

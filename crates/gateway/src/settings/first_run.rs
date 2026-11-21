@@ -95,13 +95,13 @@ pub(crate) enum Speech {
     Declined,
 }
 
-/// **Pending the owner's answer** (OVERNIGHT-DECISIONS.md 120): when the
-/// installer declined speech, whether profile `default` still names the
-/// first-run local model ([`FIRST_RUN_MODEL`]). `false` is the spec's
-/// literal reading (S-23.3: "profile `default` names nothing"); `true`
-/// drops only the speech models. The local model's entry is written either
-/// way.
-pub(crate) const DECLINED_SPEECH_KEEPS_LOCAL_MODEL: bool = false;
+/// When the installer declined speech, whether profile `default` still
+/// names the first-run local model ([`FIRST_RUN_MODEL`]): yes, only the
+/// speech models are dropped (the owner's answer, 2026-11-21: A;
+/// OVERNIGHT-DECISIONS.md 120). `false` would be the spec's literal reading
+/// (S-23.3: "profile `default` names nothing"). The local model's entry is
+/// written either way.
+pub(crate) const DECLINED_SPEECH_KEEPS_LOCAL_MODEL: bool = true;
 
 /// One recommended speech model (S-23.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub(crate) const RECOMMENDED_SPEECH_MODELS: [SpeechModel; 2] = [
 
 /// The models profile `default` names in the first-run file: the local
 /// model and the speech models; with speech declined, none, or only the
-/// local model when `keep_local_when_declined` (the open question,
+/// local model when `keep_local_when_declined` (the owner's answer,
 /// [`DECLINED_SPEECH_KEEPS_LOCAL_MODEL`]).
 pub(crate) fn default_profile_models(
     speech: Speech,

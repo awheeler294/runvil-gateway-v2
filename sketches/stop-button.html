@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: Stop the Gateway (S-20.28)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html). */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73;
+    --r-sm:9px;
+    font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; color:var(--text); display:flex; flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);
+  }
+
+  /* sketch banner (not part of the page) */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:10px 12px;line-height:1.55;background:#10121b;}
+  .sketch b{color:var(--text);}
+  .sketch .mine{color:#e8b06a;}
+  .sketch ul{margin:4px 0 6px 18px;padding:0;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:6px;}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sketch-controls button{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sketch-controls button:hover{background:var(--panel-3);color:var(--text);}
+
+  .frame{flex:1;min-height:0;display:flex;flex-direction:column;}
+  .win{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-top:1px solid var(--line);}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;pointer-events:none;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;
+    background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;
+    box-shadow:0 0 12px rgba(255,122,26,.4), inset 0 0 7px rgba(0,0,0,.6);
+    color:#ff8a1e;font-weight:800;display:grid;place-items:center;
+    font-family:Georgia,"Times New Roman",serif;font-size:24px;
+    text-shadow:0 0 9px rgba(255,138,30,.9),0 0 2px rgba(255,200,120,.9);}
+  .title{font-size:17px;font-weight:600;}
+
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:56px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;justify-content:center;padding:8px 0;border-radius:var(--r-sm);color:var(--dim);text-decoration:none;font-size:13px;cursor:default;}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .ri-icon{width:18px;text-align:center;}
+  .rail.inert a{opacity:.35;}
+
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 16px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 16px;max-width:640px;line-height:1.6;}
+
+  .settings-body{display:flex;padding:0 20px;}
+  .settings-nav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px;}
+  .set-item{font-size:13px;color:var(--dim);padding:8px 12px;border-radius:8px;cursor:pointer;}
+  .set-item:hover{background:var(--panel-2);color:var(--text);}
+  .set-item.active{background:rgba(255,138,30,.1);color:var(--accent);}
+  .settings-content{flex:1;min-width:0;padding-left:24px;}
+
+  /* buttons and the inline "ask first" panel: the mock's own pieces */
+  .danger-btn{font-size:12.5px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 14px;cursor:pointer;}
+  .danger-btn:hover{background:rgba(224,106,106,.14);}
+  .keyfield{display:flex;flex-direction:column;gap:9px;max-width:520px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;}
+  .kf-label{font-size:13.5px;color:var(--text);line-height:1.5;}
+  .kf-actions{display:flex;gap:10px;align-items:center;margin-top:2px;}
+  .kf-cancel{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:9px 16px;cursor:pointer;}
+  .kf-cancel:hover{background:var(--panel-3);color:var(--text);}
+  .err-notice{font-size:12.5px;color:#e06a6a;border:1px solid rgba(224,106,106,.35);background:rgba(224,106,106,.08);border-radius:8px;padding:8px 12px;margin-top:12px;max-width:520px;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:6px;border-radius:10px;display:inline-block;}
+
+  /* stopped state: the mock's empty-screen placeholder */
+  .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;color:var(--faint2);text-align:center;gap:14px;padding:60px 24px;}
+  .ph b{color:var(--dim);font-weight:600;font-size:14.5px;max-width:420px;line-height:1.55;}
+  .ph .pmark{margin:0;opacity:.6;box-shadow:none;text-shadow:none;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <b>Sketch only: the Settings page's "Stop the Gateway" button (spec S-20.28).</b> Everything else is copied from your mock.
+  New here, and nothing else: the <b>Stop the Gateway</b> button (outlined in dashes), the question it asks first, and the stopped message.
+  The words come from the spec. The button is hidden when the page is shown inside Workshop's panel (Workshop has its own Quit).
+  <span class="mine">My choices:</span>
+  <ul>
+    <li class="mine">The button sits in Settings &gt; Gateway, under the mock's "Gateway server settings." line (the mock has nothing else on that tab yet).</li>
+    <li class="mine">It uses the mock's red "Remove from disk" button style; the question opens in place, in a box like the mock's key entry, with Stop (red) and Cancel.</li>
+    <li class="mine">After stopping, the whole page area shows the message and the left rail greys out. A refusal closes the question and shows a red notice under the button (the example text is the spec's notice for a refused call, S-20.6).</li>
+  </ul>
+  <div class="sketch-controls">
+    <label><input type="checkbox" id="sim-refusal"> Simulate a refusal</label>
+    <label><input type="checkbox" id="sim-panel"> Show it as inside Workshop's panel</label>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="win">
+    <div class="titlebar">
+      <div class="pmark">P</div>
+      <div class="title">PromptForge Gateway</div>
+      <div class="titlebar-section">Settings</div>
+    </div>
+    <div class="body">
+      <nav class="rail" id="rail">
+        <a title="Model hub"><span class="ri-icon">&#9638;</span></a>
+        <a title="Profiles"><span class="ri-icon">&#9645;</span></a>
+        <a title="Secrets"><span class="ri-icon">&#9919;</span></a>
+        <a class="active" title="Settings"><span class="ri-icon">&#9881;</span></a>
+      </nav>
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PLACEHOLDER = {
+    system:'(The System tab is as in the mock; not part of this sketch.)',
+    gateway:'Gateway server settings.', workshop:'Workshop app settings.',
+    dominions:'Dominion (concurrency and VRAM limit) settings.', endpoints:'Endpoint and provider routing.',
+    tools:'Tool catalog and search-tool settings.', about:'Version and license information.'
+  };
+  const TABS = [['system','System'],['gateway','Gateway'],['workshop','Workshop'],['dominions','Dominions'],
+                ['endpoints','Endpoints'],['tools','Tools'],['about','About']];
+  const REFUSAL = 'The Settings page works only on the computer the Gateway runs on.';
+  const st = { tab:'gateway', asking:false, error:null, stopped:false };
+  const $ = id => document.getElementById(id);
+
+  function stopArea(){
+    if($('sim-panel').checked) return '';
+    if(st.asking){
+      return `<div class="keyfield new">
+        <span class="kf-label">Stop the Gateway? Programs using it lose their models until it is started again.</span>
+        <div class="kf-actions">
+          <button class="danger-btn" onclick="doStop()">Stop</button>
+          <button class="kf-cancel" onclick="cancel()">Cancel</button>
+        </div>
+      </div>`;
+    }
+    return `<span class="new"><button class="danger-btn" onclick="ask()">Stop the Gateway</button></span>
+      ${st.error ? `<div class="err-notice" id="err"></div>` : ''}`;
+  }
+
+  function render(){
+    const c = $('content');
+    $('rail').classList.toggle('inert', st.stopped);
+    if(st.stopped){
+      c.innerHTML = `<div class="ph"><div class="pmark">P</div>
+        <b>The Gateway has stopped. Start it again, then open Settings from its tray icon.</b></div>`;
+      return;
+    }
+    c.innerHTML = `
+      <div class="topbar"><div class="htitle"><h1>Settings</h1></div></div>
+      <div class="settings-body">
+        <nav class="settings-nav">${TABS.map(([k,l]) =>
+          `<a class="set-item ${k===st.tab?'active':''}" onclick="setTab('${k}')">${l}</a>`).join('')}</nav>
+        <div class="settings-content">
+          <p class="page-note">${PLACEHOLDER[st.tab]}</p>
+          ${st.tab==='gateway' ? stopArea() : ''}
+        </div>
+      </div>`;
+    const e = $('err'); if(e) e.textContent = st.error;   // errors are shown as text
+  }
+
+  function setTab(k){ st.tab=k; st.asking=false; st.error=null; render(); }
+  function ask(){ st.asking=true; st.error=null; render(); }
+  function cancel(){ st.asking=false; render(); }
+  function doStop(){
+    // The real page sends POST /shutdown here; 202 means stopped.
+    st.asking=false;
+    if($('sim-refusal').checked){ st.error = REFUSAL; } else { st.stopped = true; }
+    render();
+  }
+  $('sim-panel').addEventListener('change', () => { st.asking=false; st.error=null; render(); });
+  $('reset').addEventListener('click', () => { st.tab='gateway'; st.asking=false; st.error=null; st.stopped=false; render(); });
+  render();
+</script>
+</body>
+</html>

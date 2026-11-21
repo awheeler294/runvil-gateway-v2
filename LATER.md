@@ -3,14 +3,9 @@
 Things left for later stages (CLAUDE.md: anything extra goes here, not into
 the code).
 
-- **Ideas for the owner from feature 6, part 2 (the tray)** (the spec says
-  nothing of these; OVERNIGHT-DECISIONS.md 116, 117):
-  - after serving stops by itself, keep the icon with `Error - serving
-    stopped` until Quit, instead of stopping 3 seconds later (the Gateway
-    would then run without serving, and would have to let a new one start
-    beside it for Workshop's relaunch, C-3.8);
-  - look for Workshop beside the Gateway each time the menu opens, not
-    only when the icon appears.
+- **An idea for the owner from feature 6, part 2 (the tray)** (the spec says
+  nothing of it; OVERNIGHT-DECISIONS.md 117): look for Workshop beside the
+  Gateway each time the menu opens, not only when the icon appears.
 - **An idea for the owner: check a model's file before unloading the one
   before it** (milestone 5.2's review; OVERNIGHT-DECISIONS.md 15). The
   load route follows S-10.5's order: it makes room, then looks for the
@@ -82,11 +77,7 @@ the code).
   - a launch that takes the instance lock after waiting does not rotate
     `gateway.log` (it opened the log to append before it held the lock),
     and a losing launch that opens `gateway.log` just before the winner
-    rotates it writes into `gateway.log.1`;
-  - Ctrl+C has no outside test (the owner checks it by hand). A tried
-    helper that sends it needs a few lines of `unsafe` code in the test
-    crate, which is not on the `unsafe` allowlist (feature 6, part 1:
-    a question for the owner).
+    rotates it writes into `gateway.log.1`.
 
 - **The llama.cpp install** (left from milestone 2.1's review):
   - checking the download also against the digest and size PLAN.md
