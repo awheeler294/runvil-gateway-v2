@@ -64,6 +64,15 @@ developer: report briefly and in plain language. The current plan is
   settings; a download is over 3 GB; or a helper is blocked or fails twice
   at the same thing.
 
+## The page and the owner's mock
+- The owner's rule (2026-11-21): the design mock (the gist above,
+  promptforge_gateway_ui.html) doesn't cover every screen. Whenever a
+  feature needs a screen, menu item or control that isn't in the mock,
+  first make a simple sketch of it in the mock's style (a page the owner
+  can open and click through), show it to the owner, and wait for the
+  owner's OK before building that part of the page. Until then, build only
+  the parts behind the scenes (routes, settings, checks, tests).
+
 ## Working routine
 - One conductor session leads. Helpers run one at a time and never start
   helpers of their own.

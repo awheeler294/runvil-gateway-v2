@@ -47,21 +47,28 @@ compile_error!("test builds need debug assertions on, so the test safeguard (R-4
 
 /// Program entry point.
 fn main() -> ExitCode {
-    let places = Places::from_env(|name| std::env::var_os(name));
+    let var = |name: &str| std::env::var_os(name);
+    let command_line = cli::parse(std::env::args_os());
+    let places = Places::from_env(var);
+    // The settings files the command line and the environment name are
+    // judged from their text before any file is looked at (R-41).
     #[cfg(debug_assertions)]
-    {
-        let checked = match &places {
-            Ok(places) => safeguard::System::current()
-                .and_then(|system| safeguard::check(&places.all(), &system))
-                .map_err(|refusal| refusal.to_string()),
-            Err(error) => Err(format!("{}: {error}", safeguard::MESSAGE_START)),
-        };
-        if let Err(refusal) = checked {
-            say(&refusal);
-            return ExitCode::FAILURE;
-        }
+    if let Err(refusal) = guard(&places, named_settings_files(&command_line)) {
+        say(&refusal);
+        return ExitCode::FAILURE;
     }
-    let launch = match cli::read(std::env::args_os()) {
+    let places = places.map(|places| {
+        let chosen = places
+            .settings_candidates(command_line.config(), var)
+            .choose(std::path::Path::is_file);
+        places.with_settings_file(chosen.path)
+    });
+    #[cfg(debug_assertions)]
+    if let Err(refusal) = guard(&places, Vec::new()) {
+        say(&refusal);
+        return ExitCode::FAILURE;
+    }
+    let launch = match command_line.answer() {
         Asked::Serve(launch) => launch,
         Asked::Exit(code) => return code,
     };
@@ -96,6 +103,37 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The test safeguard (R-41) over every place in `places` and `extra`: the
+/// refusal's text when one is not inside the temporary folder.
+#[cfg(debug_assertions)]
+fn guard(
+    places: &Result<Places, startup::places::NoHome>,
+    extra: Vec<startup::places::Place>,
+) -> Result<(), String> {
+    match places {
+        Ok(places) => safeguard::System::current()
+            .and_then(|system| safeguard::check(&[places.all(), extra].concat(), &system))
+            .map_err(|refusal| refusal.to_string()),
+        Err(error) => Err(format!("{}: {error}", safeguard::MESSAGE_START)),
+    }
+}
+
+/// The settings files `--config` and `RUNVIL_GATEWAY_CONFIG` name (C-12.1).
+#[cfg(debug_assertions)]
+fn named_settings_files(command_line: &cli::CommandLine) -> Vec<startup::places::Place> {
+    let variable = std::env::var_os(startup::config_file::VARIABLE)
+        .filter(|value| !value.is_empty())
+        .map(|value| startup::places::Place {
+            name: "settings file named by RUNVIL_GATEWAY_CONFIG",
+            path: value.into(),
+        });
+    let flag = command_line.config().map(|path| startup::places::Place {
+        name: "settings file named with --config",
+        path,
+    });
+    flag.into_iter().chain(variable).collect()
 }
 
 /// Writes `line` to standard error. A failure is ignored: standard error

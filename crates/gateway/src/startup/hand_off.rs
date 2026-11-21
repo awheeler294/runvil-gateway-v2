@@ -98,7 +98,7 @@ fn print_line(line: &str) -> io::Result<()> {
 #[cfg(debug_assertions)]
 fn open(url: &str, places: &Places) -> Result<(), String> {
     let path = places.opened_urls();
-    let written = std::fs::create_dir_all(&places.own_dir).and_then(|()| {
+    let written = std::fs::create_dir_all(&places.state_dir).and_then(|()| {
         let mut file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)

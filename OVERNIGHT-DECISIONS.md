@@ -832,3 +832,45 @@ within the spec; each is easy to change.
     `GET /openapi.json` names version `0.4.0-dev` by hand, so it goes stale
     at the next version (it is only an example; the real `info.version`
     is checked).
+
+Chunk 4, part 1: the contract's file places (C-12.1, C-12.4, S-2.16).
+Each is the simplest choice within the spec; each is easy to change.
+
+81. **`--config` naming a missing file stops the start.** The file named
+    with `--config` is used even when it is missing: the start stops with
+    `cannot read config file <path>` in the log, and no first-run file is
+    written there. `RUNVIL_GATEWAY_CONFIG` naming no file is passed over
+    (C-12.1 says "if it names an existing file"); an empty value counts as
+    not set. Only `<home>/.runvil/gateway.toml` is ever written as a
+    first-run file. *How easy:* one branch in `startup/config_file.rs`.
+82. **The first-run profile selection is written, not yet read.** With the
+    first-run `gateway.toml`, `gateway.state.toml` is written beside it as
+    `active_profile = "default"` (C-12.1), never replacing one that is
+    there; a failure to write it is only logged. The Gateway still always
+    serves `default` until chunk 5 reads the file (C-12.2).
+83. **`trust_loopback = true` in the first-run file.** C-12.1 asks for it;
+    the setting is not read yet (its effect is chunk 7's, C-10.2).
+84. **A relative folder is refused.** `[local] cache_dir`,
+    `model_storage_dir` and `[hf] cache_dir` must be absolute paths (a
+    leading `~` is the home folder): `<setting> (<path>) must be an absolute
+    path`, a problem of S-2.4. This follows S-2.17's own rule for the
+    Hugging Face cache; a relative path would depend on the folder Workshop
+    starts the Gateway from. Blank counts as left out.
+85. **Model server logs, runtime and the test URL record.** Model server
+    logs go beside `gateway.log` in `<home>/.runvil/logs` (S-1.12), saved
+    conversations to `<home>/.runvil/runtime/llama-slots` (S-2.16), and test
+    builds record the URLs they would open in
+    `<home>/.runvil/test-opened-urls.txt`. llama.cpp's three working
+    folders sit beside its install (`<cache_dir>/llama.cpp.download` and
+    so on).
+86. **The test safeguard in three steps.** Test builds judge the settings
+    files `--config` and `RUNVIL_GATEWAY_CONFIG` name from their text
+    before any file is looked at; then the settings file chosen; then,
+    once it is read, the folders it places (llama.cpp, models, Hugging Face
+    cache). A refusal at the last step goes to the log (`test safeguard:
+    ...`) and the process exits 1 before anything is made there. Looking
+    for `gateway.toml` beside the program and in the working folder only
+    asks whether those files exist.
+87. **`<home>/.runvil/gateway-v2` is no longer used.** Nothing is read from
+    it or moved out of it; an owner who tried the earlier builds may delete
+    it by hand.

@@ -28,9 +28,9 @@ mod tests {
     /// How long the background work may take.
     pub(super) const BACKGROUND: Duration = Duration::from_secs(90);
 
-    /// The Gateway v2 folder (PLAN.md, the owner's decision 1).
+    /// The state folder `<home>/.runvil`, which holds `llama.cpp` (S-2.16).
     pub(super) fn own(home: &TestHome) -> PathBuf {
-        home.home().join(".runvil").join("gateway-v2")
+        home.home().join(".runvil")
     }
 
     /// The fake llama-server's state folder.

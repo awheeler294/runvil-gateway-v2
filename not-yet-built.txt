@@ -12,7 +12,7 @@
 # ones that are not fully built, and record the new commit below.
 # spec commit: 0df2f7ecd3da5b3fc20ba38f663b6f0fa52ac05a
 
-S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 finding the configuration where C-12.1 says and choosing the profile (C-12.2); in step 5 the tray (C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
+S-1.1  partly built: in step 2 the `diagnostics` subcommand; in step 4 choosing the profile (C-12.2); in step 5 the tray (C-3.9); in step 6 stopping leftover model servers and removing leftover processor-only copies (S-1.15, S-1.16); a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models; choosing the profile (`--profile`, `RUNVIL_PROFILE`, `gateway.state.toml`) and its error; the MVP always loads the profile `default`
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
 S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
@@ -20,7 +20,6 @@ S-1.5
 S-1.6
 S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the record of running model servers (S-1.14); the projector (`--mmproj`); the load options of S-11 beyond `-c`, `--fit on`, flash attention and the memory formats (S-11.8) and the start-up defaults (S-11.11)
 S-1.11  partly built: the half-started model server's record entry removed (no record yet, S-1.14); the resident memory on Linux and macOS (read on Windows only)
-S-1.12  partly built: the files are in `<home>/.runvil/gateway-v2/logs` (PLAN.md, the owner's decision 1 and sprint-1 answer), not `<home>/.runvil/logs`, until the move to the contract's locations
 S-1.13
 S-1.14
 S-1.15
@@ -49,16 +48,16 @@ S-2.12
 S-2.13
 S-2.14
 S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in settings.toml until then
-S-2.16
+S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.19 and S-2.20; the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17
-S-2.18
+S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, scan folders and `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
 S-2.19
 S-2.20
 S-2.21
 S-2.22
-S-2.23
+S-2.23  partly built: only `cache_dir`, `model_storage_dir` and `llama_server_path` are read; the other keys and their checks
 S-2.24
-S-2.25  partly built: `cache_dir` (S-2.17) and a token saved from the Settings page; only `base_url` and `token` written in the settings file are read
+S-2.25  partly built: a token saved from the Settings page; `[hf] cache_dir`'s checks of S-2.17 beyond S-2.18 and being an absolute path
 S-2.26
 S-2.27
 S-2.28
@@ -734,7 +733,7 @@ C-1.5  partly built: not applying the check while bound to a non-loopback addres
 C-1.6
 C-2.3  partly built: the speech engine's load coming after publication (the speech engine, S-23, is not built yet)
 C-3.1  partly built: on Linux and macOS, the executable bit and the macOS app bundle layout (stage 6, other platforms); only the Windows `runvil-gateway.exe` is built and tested
-C-3.2  partly built: the tray icon where a desktop exists (C-3.9); finding or creating the configuration where C-12.1 says (the MVP uses `.runvil\gateway-v2\settings.toml` until stage 2)
+C-3.2  partly built: the tray icon where a desktop exists (C-3.9)
 C-3.6  partly built: `--config`, `--profile`, `--no-tray` and the `diagnostics` subcommand; `--version`, `--help`, `--print-url`, `--browser` and `--login` are built; `--help` has only an inside test
 C-3.7  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs the explicit address, C-1.6, stage 2)
 C-3.8  partly built: coming back to the saved profile selection (C-12.2, stage 2); the MVP always serves the profile `default`
@@ -761,10 +760,9 @@ C-10.2  partly built: only the page's routes (`/config`, `/config/` and its file
 C-10.4
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
-C-12.1
+C-12.1  partly built: the recommended speech models and the installer's choice (C-3.11) in the first-run file; the first-run `gateway.state.toml` is written but not yet read (C-12.2)
 C-12.2
 C-12.3
-C-12.4
 C-13.1
 C-13.2
 C-14.1

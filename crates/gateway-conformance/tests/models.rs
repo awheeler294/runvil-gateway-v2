@@ -41,12 +41,11 @@ mod tests {
         home.root().join("gguf").join(format!("{safe}.gguf"))
     }
 
-    /// The MVP's saved-conversations folder, `<home>/.runvil/gateway-v2/
+    /// The MVP's saved-conversations folder, `<home>/.runvil/
     /// runtime/llama-slots` (S-11.11; PLAN.md, the owner's sprint-2 answer).
     pub(super) fn slots_dir(home: &TestHome) -> PathBuf {
         home.home()
             .join(".runvil")
-            .join("gateway-v2")
             .join("runtime")
             .join("llama-slots")
     }
@@ -339,11 +338,10 @@ mod tests {
         let starting = format!("starting llama-server for model \"{NAME}\" on port {port}");
         assert!(log.contains(&starting), "{log}");
         assert!(!log.contains(" ERROR "), "{log}");
-        // Its own log file (S-1.12; gateway-v2\logs in the MVP).
+        // Its own log file (S-1.12; in <home>/.runvil/logs).
         let server_log = home
             .home()
             .join(".runvil")
-            .join("gateway-v2")
             .join("logs")
             .join(format!("llama-qwen3_test-{port}.log"));
         let server_log = fs::read_to_string(server_log).unwrap();

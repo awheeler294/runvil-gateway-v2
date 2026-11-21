@@ -50,7 +50,7 @@ mod tests {
         assert!(!finished.status.success());
         let log = fs::read_to_string(log_path(&home)).unwrap();
         assert!(log.contains("server.api_key must not be empty"), "{log}");
-        assert!(log.contains("settings.toml"), "{log}");
+        assert!(log.contains("gateway.toml"), "{log}");
         assert!(finished.stdout.contains("server.api_key must not be empty"));
         assert!(!discovery_path(&home).exists());
         home.remove().unwrap();

@@ -1,10 +1,14 @@
-//! Every folder and file the Gateway uses, worked out from its environment.
+//! Every folder and file the Gateway uses, worked out from its environment
+//! and, for the folders the settings place, its settings.
 //!
-//! The MVP layout (PLAN.md, the owner's decision 1): the settings, llama.cpp
-//! and models live in `<home>/.runvil/gateway-v2`; only the discovery file and
-//! the two locks in `<home>/.runvil/run` (C-1.1 to C-3.4) and
-//! `<home>/.runvil/logs/gateway.log` (C-12.5) are at the contract's places.
-//! The Hugging Face cache is read only (S-2.17).
+//! The contract's layout (C-1.1, C-12.1, C-12.4, C-12.5, S-2.16): the state
+//! folder `<home>/.runvil` holds the default `gateway.toml` and its
+//! companions, `run` (the discovery file and locks), `logs` (`gateway.log`
+//! and one log per model server start) and `runtime`. The cache root
+//! `[local] cache_dir` (`<home>/.runvil` by default) holds the program's
+//! `llama.cpp`; the models folder is `[local] model_storage_dir`
+//! (`<cache_dir>/models` by default). The Hugging Face cache is read only
+//! (S-2.17).
 //!
 //! Files made inside a listed folder (rotated logs, a discovery file before
 //! it is renamed into place) are worked out here too, so the safeguard's
@@ -12,7 +16,9 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use super::config_file::{self, Candidates};
 
 /// The variable that names the home folder (C-1.1).
 pub(crate) const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -45,27 +51,24 @@ pub(crate) struct Places {
     pub(crate) instance_lock: PathBuf,
     /// `<run>/gateway.json.lock` (C-3.4).
     pub(crate) launch_lock: PathBuf,
-    /// `<home>/.runvil/logs` (C-12.5).
+    /// `<home>/.runvil/logs` (C-12.5), also the model servers' log files
+    /// (S-1.12).
     pub(crate) logs_dir: PathBuf,
     /// `<home>/.runvil/logs/gateway.log` (C-12.5).
     pub(crate) log_file: PathBuf,
-    /// `<home>/.runvil/gateway-v2`, the MVP's own folder.
-    pub(crate) own_dir: PathBuf,
-    /// `<own>/settings.toml`, the MVP settings file.
+    /// The settings file (C-12.1): until [`Places::with_settings_file`], the
+    /// default `<home>/.runvil/gateway.toml`.
     pub(crate) settings_file: PathBuf,
-    /// `<own>/llama.cpp`, the llama.cpp install (S-13).
-    pub(crate) llama_dir: PathBuf,
-    /// `<own>/models`, the models folder.
-    pub(crate) models_dir: PathBuf,
-    /// `<own>/logs`, the model servers' log files (S-1.12; PLAN.md, the
-    /// owner's sprint-1 answer on the runtime folder).
-    pub(crate) model_logs_dir: PathBuf,
-    /// `<own>/runtime`, the MVP's runtime folder (PLAN.md, the owner's
-    /// sprint-1 answer); saved conversations go to its `llama-slots`
-    /// (S-11.11).
+    /// `<home>/.runvil/runtime` (S-2.16); saved conversations go to its
+    /// `llama-slots` (S-11.11).
     pub(crate) runtime_dir: PathBuf,
-    /// The Hugging Face cache (S-2.17): `HF_HUB_CACHE`, else
-    /// `<HF_HOME>/hub`, else `<home>/.cache/huggingface/hub`.
+    /// `<cache_dir>/llama.cpp`, the llama.cpp install (S-13, S-2.16).
+    pub(crate) llama_dir: PathBuf,
+    /// `<model_storage_dir>`, the models folder (C-12.4, S-2.16).
+    pub(crate) models_dir: PathBuf,
+    /// The Hugging Face cache (S-2.17): `[hf] cache_dir`, else
+    /// `HF_HUB_CACHE`, else `<HF_HOME>/hub`, else
+    /// `<home>/.cache/huggingface/hub`.
     pub(crate) hf_cache: PathBuf,
 }
 
@@ -82,8 +85,21 @@ impl fmt::Display for NoHome {
     }
 }
 
+/// The folders the settings place (S-2.16, S-2.17), as the settings give
+/// them; `None` for a setting left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Placed {
+    /// `[local] cache_dir`.
+    pub(crate) cache_dir: Option<PathBuf>,
+    /// `[local] model_storage_dir`.
+    pub(crate) model_storage_dir: Option<PathBuf>,
+    /// `[hf] cache_dir`.
+    pub(crate) hf_cache: Option<PathBuf>,
+}
+
 impl Places {
-    /// Works out every place from the environment, read through `var`.
+    /// Works out every place from the environment, read through `var`, with
+    /// the settings' folders at their defaults.
     ///
     /// An empty variable counts as not set.
     pub(crate) fn from_env(var: impl Fn(&str) -> Option<OsString>) -> Result<Self, NoHome> {
@@ -96,7 +112,6 @@ impl Places {
         let state_dir = home.join(".runvil");
         let run_dir = state_dir.join("run");
         let logs_dir = state_dir.join("logs");
-        let own_dir = state_dir.join("gateway-v2");
         let hf_cache = set("HF_HUB_CACHE")
             .or_else(|| set("HF_HOME").map(|hf_home| hf_home.join("hub")))
             .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"));
@@ -105,18 +120,62 @@ impl Places {
             instance_lock: run_dir.join("gateway.instance.lock"),
             launch_lock: run_dir.join("gateway.json.lock"),
             log_file: logs_dir.join("gateway.log"),
-            settings_file: own_dir.join("settings.toml"),
-            llama_dir: own_dir.join("llama.cpp"),
-            models_dir: own_dir.join("models"),
-            model_logs_dir: own_dir.join("logs"),
-            runtime_dir: own_dir.join("runtime"),
+            settings_file: state_dir.join(config_file::FILE_NAME),
+            runtime_dir: state_dir.join("runtime"),
+            llama_dir: state_dir.join("llama.cpp"),
+            models_dir: state_dir.join("models"),
             home,
             state_dir,
             run_dir,
             logs_dir,
-            own_dir,
             hf_cache,
         })
+    }
+
+    /// Where C-12.1 looks for the settings file, given `--config`'s value
+    /// and the environment.
+    pub(crate) fn settings_candidates(
+        &self,
+        command_line: Option<PathBuf>,
+        var: impl Fn(&str) -> Option<OsString>,
+    ) -> Candidates {
+        Candidates {
+            command_line,
+            variable: var(config_file::VARIABLE),
+            program_dir: std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(Path::to_path_buf)),
+            working_dir: std::env::current_dir().ok(),
+            default: self.state_dir.join(config_file::FILE_NAME),
+        }
+    }
+
+    /// These places with the settings file at `path`.
+    #[must_use]
+    pub(crate) fn with_settings_file(mut self, path: PathBuf) -> Self {
+        self.settings_file = path;
+        self
+    }
+
+    /// These places with the folders the settings place (S-2.16): the
+    /// llama.cpp install in `<cache_dir>/llama.cpp`, the models in
+    /// `model_storage_dir` (else `<cache_dir>/models`), and the Hugging Face
+    /// cache when `[hf] cache_dir` names one.
+    #[must_use]
+    pub(crate) fn with_folders(mut self, placed: &Placed) -> Self {
+        let cache_dir = placed
+            .cache_dir
+            .clone()
+            .unwrap_or_else(|| self.state_dir.clone());
+        self.llama_dir = cache_dir.join("llama.cpp");
+        self.models_dir = placed
+            .model_storage_dir
+            .clone()
+            .unwrap_or_else(|| cache_dir.join("models"));
+        if let Some(hf_cache) = &placed.hf_cache {
+            self.hf_cache.clone_from(hf_cache);
+        }
+        self
     }
 
     /// `gateway.log.<n>`, the log of the `n`-th previous run (S-21.1), in
@@ -132,25 +191,42 @@ impl Places {
             .join(format!("gateway.json.{pid}-{counter}.rv-tmp"))
     }
 
-    /// `settings.toml.<pid>.rv-tmp`, a first-run settings file before it is
-    /// linked into place, in the Gateway v2 folder.
-    pub(crate) fn settings_temp(&self, pid: u32) -> PathBuf {
-        self.own_dir.join(format!("settings.toml.{pid}.rv-tmp"))
+    /// `<settings file>.<pid>.rv-tmp`, a first-run file (the settings or the
+    /// saved profile selection) before it is linked into place, beside it.
+    pub(crate) fn first_run_temp(path: &Path, pid: u32) -> PathBuf {
+        let mut name = path.file_name().map_or_else(OsString::new, OsString::from);
+        name.push(format!(".{pid}.rv-tmp"));
+        path.with_file_name(name)
+    }
+
+    /// `<stem>.state.toml` beside the settings file, the saved profile
+    /// selection (C-12.2).
+    pub(crate) fn state_file(&self) -> PathBuf {
+        let mut name = self
+            .settings_file
+            .file_stem()
+            .map_or_else(OsString::new, OsString::from);
+        name.push(".state.toml");
+        self.settings_file.with_file_name(name)
     }
 
     /// `llama.cpp.<purpose>`, one of the llama.cpp install's three working
-    /// folders beside it (S-13.2): `download`, `staging` or `rollback`, in
-    /// the Gateway v2 folder.
+    /// folders beside it (S-13.2): `download`, `staging` or `rollback`.
     pub(crate) fn llama_work_dir(&self, purpose: &str) -> PathBuf {
-        self.own_dir.join(format!("llama.cpp.{purpose}"))
+        let mut name = self
+            .llama_dir
+            .file_name()
+            .map_or_else(OsString::new, OsString::from);
+        name.push(format!(".{purpose}"));
+        self.llama_dir.with_file_name(name)
     }
 
     /// `test-opened-urls.txt`, where test builds record each URL they would
     /// have opened in a browser instead of opening it (C-3.5, C-3.6), in
-    /// the Gateway v2 folder.
+    /// the state folder.
     #[cfg(debug_assertions)]
     pub(crate) fn opened_urls(&self) -> PathBuf {
-        self.own_dir.join("test-opened-urls.txt")
+        self.state_dir.join("test-opened-urls.txt")
     }
 
     /// Every place, named, in a fixed order.
@@ -172,12 +248,10 @@ impl Places {
             place("launch lock", &self.launch_lock),
             place("logs folder", &self.logs_dir),
             place("log file", &self.log_file),
-            place("Gateway v2 folder", &self.own_dir),
             place("settings file", &self.settings_file),
+            place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
-            place("model server logs folder", &self.model_logs_dir),
-            place("runtime folder", &self.runtime_dir),
             place("Hugging Face cache", &self.hf_cache),
         ]
     }

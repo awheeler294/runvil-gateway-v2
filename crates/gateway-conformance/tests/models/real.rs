@@ -130,10 +130,10 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
     })
 }
 
-/// The model server's log files in `home` (`gateway-v2/logs/llama-*.log`),
+/// The model server's log files in `home` (`logs/llama-*.log`),
 /// with their names.
 fn server_log_files(home: &TestHome) -> Vec<(String, String)> {
-    let folder = home.home().join(".runvil").join("gateway-v2").join("logs");
+    let folder = home.home().join(".runvil").join("logs");
     let mut files = Vec::new();
     for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();

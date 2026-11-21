@@ -1,14 +1,15 @@
-//! The settings file, `<home>/.runvil/gateway-v2/settings.toml` in the MVP
-//! (PLAN.md, the owner's decision 1), with the key names of the spec's
-//! configuration file (SPEC section 2).
+//! The settings file, `gateway.toml`, found as C-12.1 says
+//! ([`crate::startup::config_file`]), in the format of SPEC section 2.
 //!
-//! On first run the file is written with a fresh random key (S-2.15: kept in
-//! plain text until stage 2 adds encrypted keys), the listen address
-//! `127.0.0.1:0` and the profile `default` (C-12.1), which loads the MVP's
+//! On first run `<home>/.runvil/gateway.toml` is written with a fresh random
+//! key (S-2.15: kept in plain text until stage 2 adds encrypted keys), the
+//! listen address `127.0.0.1:0`, `trust_loopback = true` and the profile
+//! `default` (C-12.1), selected in `gateway.state.toml` beside it, which loads the MVP's
 //! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
 //! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
 //! first-run settings). An existing file is never overwritten.
-//! The MVP reads only `[server] bind` and `api_key`, `[local]
+//! The MVP reads only `[server] bind` and `api_key`, `[local] cache_dir`,
+//! `model_storage_dir` and `[hf] cache_dir` ([`folders`], S-2.16), `[local]
 //! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
 //! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
@@ -26,10 +27,12 @@ use std::path::{Path, PathBuf};
 use rand::TryRng as _;
 use serde::Deserialize;
 
+mod folders;
 mod model;
 mod routes;
 mod timeouts;
 
+pub(crate) use folders::Folders;
 pub(crate) use model::{LocalModel, Written};
 
 /// The listen address when the file names none (S-2.21).
@@ -108,6 +111,9 @@ pub(crate) struct Settings {
     pub(crate) first_token_seconds: u64,
     /// `[timeouts] stream_stall_seconds` (S-8.6, S-2.22).
     pub(crate) stream_stall_seconds: u64,
+    /// `[local] cache_dir`, `model_storage_dir` and `[hf] cache_dir`
+    /// (S-2.16, S-2.17).
+    pub(crate) folders: Folders,
 }
 
 /// Why the settings could not be had.
@@ -180,6 +186,7 @@ struct Document {
 struct Hf {
     base_url: Option<String>,
     token: Option<String>,
+    cache_dir: Option<String>,
 }
 
 /// One `[[profile]]` as written.
@@ -194,6 +201,8 @@ struct Profile {
 #[derive(Debug, Default, Deserialize)]
 struct Local {
     llama_server_path: Option<String>,
+    cache_dir: Option<String>,
+    model_storage_dir: Option<String>,
 }
 
 /// `[server]` as written.
@@ -203,11 +212,16 @@ struct Server {
     api_key: Option<String>,
 }
 
-/// Reads the settings file at `path`, writing the first-run file there
-/// first when there is none (making its folder), by way of the new file
-/// `temp` in the same folder. Also says whether it was written now.
-pub(crate) fn load_or_create(path: &Path, temp: &Path) -> Result<(Settings, bool), SettingsError> {
-    let created = if path.exists() {
+/// Reads the settings file at `path`. When there is none and `may_create`
+/// (the file is the default `<home>/.runvil/gateway.toml`, C-12.1), the
+/// first-run file is written there first (making its folder), by way of the
+/// new file `temp` in the same folder. Also says whether it was written now.
+pub(crate) fn load_or_create(
+    path: &Path,
+    temp: &Path,
+    may_create: bool,
+) -> Result<(Settings, bool), SettingsError> {
+    let created = if !may_create || path.exists() {
         false
     } else {
         create_first_run(path, temp)?
@@ -232,16 +246,30 @@ fn create_first_run(path: &Path, temp: &Path) -> Result<bool, SettingsError> {
         })?;
     }
     let text = first_run_text(&new_key()?);
+    create_new(path, temp, &text).map_err(|source| SettingsError::Write {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Writes `text` as the new file `path` so it is never seen half written
+/// and never replaces one that exists, by way of `temp` (any leftover there
+/// is replaced; it is removed either way). Says whether it was written
+/// (`false`: a file was there first).
+pub(crate) fn create_new(path: &Path, temp: &Path, text: &str) -> io::Result<bool> {
     let written = write_synced(temp, text.as_bytes()).and_then(|()| fs::hard_link(temp, path));
     let _ = fs::remove_file(temp);
     match written {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(source) => Err(SettingsError::Write {
-            path: path.to_path_buf(),
-            source,
-        }),
+        Err(error) => Err(error),
     }
+}
+
+/// The first-run saved profile selection (C-12.1, C-12.2): the profile
+/// [`PROFILE`].
+pub(crate) fn first_run_state_text() -> String {
+    format!("active_profile = \"{PROFILE}\"\n")
 }
 
 /// Writes `bytes` to `path`, replacing any file there, and syncs.
@@ -279,6 +307,7 @@ pub(crate) fn first_run_text(key: &str) -> String {
          [server]\n\
          bind = \"{DEFAULT_BIND}\"\n\
          api_key = \"{key}\"\n\
+         trust_loopback = true\n\
          \n\
          [[local_model]]\n\
          name = \"{FIRST_RUN_MODEL}\"\n\
@@ -381,6 +410,12 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| DEFAULT_HF_BASE_URL.to_owned());
     let hf_token = document.hf.token.filter(|token| !token.trim().is_empty());
+    let folders = Folders::checked(
+        document.local.cache_dir,
+        document.local.model_storage_dir,
+        document.hf.cache_dir,
+        &mut problems,
+    );
     let timeouts = document.timeouts.checked(&mut problems);
     for model in &document.local_model {
         problems.extend(model.problems());
@@ -404,6 +439,7 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             keepalive_seconds: timeouts.keepalive,
             first_token_seconds: timeouts.first_token,
             stream_stall_seconds: timeouts.stream_stall,
+            folders,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

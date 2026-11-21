@@ -10,12 +10,15 @@
 #[cfg(test)]
 mod tests {
     use std::ffi::OsString;
+    use std::fs;
     use std::path::PathBuf;
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
+    use gateway_conformance::discovery::{discovery_path, log_path, settings_path};
     use gateway_conformance::{
-        CLEARED, Finished, GatewayCommand, HarnessError, TestHome, gateway_exe, gateway_places,
+        CLEARED, Finished, GatewayCommand, HarnessError, NO_HF, TestHome, gateway_exe,
+        gateway_places,
     };
 
     /// For a Gateway in a proper temporary home.
@@ -111,6 +114,62 @@ mod tests {
         assert!(stderr.contains("the real ~/.runvil"), "{stderr}");
         assert!(
             stderr.contains(&real_home().display().to_string()),
+            "{stderr}"
+        );
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn safeguard_refuses_folders_the_settings_place_outside_the_temporary_folder() {
+        let home = TestHome::new(
+            "safeguard_refuses_folders_the_settings_place_outside_the_temporary_folder",
+        )
+        .unwrap();
+        // `[local] cache_dir` naming the real ~/.runvil (S-2.16): refused once
+        // the settings are read, before anything is made there.
+        let real = real_home().join(".runvil");
+        let settings = settings_path(&home);
+        fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        let cache_dir = real.display().to_string().replace('\\', "/");
+        fs::write(
+            &settings,
+            format!(
+                "config-version = 0\n\n[server]\napi_key = \"sg-key\"\n\n[local]\ncache_dir = \"{cache_dir}\"\n\n\
+                 [hf]\nbase_url = \"{NO_HF}\"\n"
+            ),
+        )
+        .unwrap();
+        let finished = GatewayCommand::new(&home).run(REFUSAL_DEADLINE).unwrap();
+        assert!(!finished.status.success());
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        assert!(
+            log.contains("test safeguard: the llama.cpp folder"),
+            "{log}"
+        );
+        assert!(log.contains("is in the real ~/.runvil"), "{log}");
+        assert!(!discovery_path(&home).exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn safeguard_refuses_a_settings_file_named_outside_the_temporary_folder() {
+        let home =
+            TestHome::new("safeguard_refuses_a_settings_file_named_outside_the_temporary_folder")
+                .unwrap();
+        // The real ~/.runvil's settings file, named two ways: refused from
+        // the text alone, before anything is looked at (C-12.1, R-41).
+        let real = real_home().join(".runvil").join("gateway.toml");
+        let command = GatewayCommand::new(&home).arg("--config").arg(&real);
+        let stderr = expect_refusal(&home, command);
+        assert!(
+            stderr.contains("the settings file named with --config"),
+            "{stderr}"
+        );
+        assert!(stderr.contains("is in the real ~/.runvil"), "{stderr}");
+        let command = GatewayCommand::new(&home).env("RUNVIL_GATEWAY_CONFIG", &real);
+        let stderr = expect_refusal(&home, command);
+        assert!(
+            stderr.contains("the settings file named by RUNVIL_GATEWAY_CONFIG"),
             "{stderr}"
         );
         home.remove().unwrap();

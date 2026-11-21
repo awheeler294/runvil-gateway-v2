@@ -135,7 +135,6 @@ mod tests {
     pub(super) fn repo_dir(home: &TestHome) -> PathBuf {
         home.home()
             .join(".runvil")
-            .join("gateway-v2")
             .join("models")
             .join("Qwen")
             .join("Qwen3-4B-GGUF")

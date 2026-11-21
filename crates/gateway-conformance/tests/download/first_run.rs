@@ -177,7 +177,7 @@ fn snapshot(folder: &Path, times: bool) -> Vec<(PathBuf, String, Option<SystemTi
     files
 }
 
-/// The owner deletes only `settings.toml`; models and llama.cpp stay. This
+/// The owner deletes only `gateway.toml`; models and llama.cpp stay. This
 /// takes two starts where the owner's takes one: the first writes the fresh
 /// file, the second loads the model. One start cannot do both here, because
 /// the fresh file names no Hugging Face address, so a start that loads from
@@ -212,7 +212,7 @@ fn s1_2_s2_15_s18_6_a_deleted_settings_file_is_written_afresh_and_nothing_is_dow
     let github_requests = record::requests(&github_root(home)).unwrap().len();
     let fetched = requests_ending(home, &format!("/{FILE}")).len();
     assert_eq!(fetched, 1);
-    // Only settings.toml is deleted. The Gateway writes a fresh one at its
+    // Only gateway.toml is deleted. The Gateway writes a fresh one at its
     // next start. (The harness allows that first run only while the
     // Gateway can find no model server program, so the install is moved
     // aside for it and put back, untouched, before the start that loads.)

@@ -46,7 +46,7 @@ pub(crate) struct Loader {
     /// The help of the model server program last read (S-11.13).
     pub(crate) help: help::Cache,
     /// The folder saved conversations go to (S-11.11): in the MVP
-    /// `<home>/.runvil/gateway-v2/runtime/llama-slots` (PLAN.md, the
+    /// `<home>/.runvil/runtime/llama-slots` (PLAN.md, the
     /// owner's sprint-1 and sprint-2 answers).
     pub(crate) slots_dir: PathBuf,
     /// The download manager's jobs: a load of a version one writes is

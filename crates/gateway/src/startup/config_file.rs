@@ -1,0 +1,199 @@
+//! Which settings file the Gateway uses (C-12.1): the first of `--config
+//! <PATH>`; the `RUNVIL_GATEWAY_CONFIG` environment variable when it names
+//! an existing file; `gateway.toml` beside the executable; `gateway.toml` in
+//! the working folder; `<home>/.runvil/gateway.toml`. When none exists, the
+//! first-run file is written at the last of these.
+//!
+//! A file named with `--config` is used even when it is missing, so the
+//! start stops with the reason rather than quietly reading another file
+//! (OVERNIGHT-DECISIONS.md 81). [`read_settings`] reads it and writes the
+//! first-run files.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use super::StartError;
+use super::places::Places;
+use crate::log::Secrets;
+use crate::settings;
+
+/// The settings file's name everywhere but `--config` and the variable.
+pub(crate) const FILE_NAME: &str = "gateway.toml";
+
+/// The variable that may name the settings file (C-12.1).
+pub(crate) const VARIABLE: &str = "RUNVIL_GATEWAY_CONFIG";
+
+/// How the settings file was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum How {
+    /// `--config <PATH>`.
+    CommandLine,
+    /// The `RUNVIL_GATEWAY_CONFIG` variable.
+    Variable,
+    /// `gateway.toml` beside the executable.
+    BesideProgram,
+    /// `gateway.toml` in the working folder.
+    WorkingFolder,
+    /// `<home>/.runvil/gateway.toml`, existing or to be written on first run.
+    StateFolder,
+}
+
+/// The settings file chosen, and how.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Chosen {
+    /// The file.
+    pub(crate) path: PathBuf,
+    /// How it was found.
+    pub(crate) how: How,
+}
+
+/// Where to look, as the environment gives it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Candidates {
+    /// `--config`'s value.
+    pub(crate) command_line: Option<PathBuf>,
+    /// `RUNVIL_GATEWAY_CONFIG`'s value (empty counts as not set).
+    pub(crate) variable: Option<OsString>,
+    /// The folder holding the executable.
+    pub(crate) program_dir: Option<PathBuf>,
+    /// The working folder.
+    pub(crate) working_dir: Option<PathBuf>,
+    /// `<home>/.runvil/gateway.toml`.
+    pub(crate) default: PathBuf,
+}
+
+impl Candidates {
+    /// Chooses the file as the module says; `is_file` says whether a path
+    /// names an existing file.
+    pub(crate) fn choose(&self, is_file: impl Fn(&Path) -> bool) -> Chosen {
+        if let Some(path) = &self.command_line {
+            return chosen(path.clone(), How::CommandLine);
+        }
+        let variable = self
+            .variable
+            .as_ref()
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
+        let found = [
+            (variable, How::Variable),
+            (
+                self.program_dir.as_ref().map(|dir| dir.join(FILE_NAME)),
+                How::BesideProgram,
+            ),
+            (
+                self.working_dir.as_ref().map(|dir| dir.join(FILE_NAME)),
+                How::WorkingFolder,
+            ),
+        ]
+        .into_iter()
+        .find_map(|(path, how)| path.filter(|path| is_file(path)).map(|path| (path, how)));
+        match found {
+            Some((path, how)) => chosen(path, how),
+            None => chosen(self.default.clone(), How::StateFolder),
+        }
+    }
+}
+
+fn chosen(path: PathBuf, how: How) -> Chosen {
+    Chosen { path, how }
+}
+
+/// Reads the settings file (writing the first-run files when it is the
+/// default one and missing, C-12.1), hides its key from the log, and gives
+/// the places with the folders the settings place (S-2.16), which test
+/// builds check first (R-41).
+pub(crate) fn read_settings(
+    places: &Places,
+    secrets: &Secrets,
+    pid: u32,
+) -> Result<(settings::Settings, Places), StartError> {
+    let path = &places.settings_file;
+    let is_default = *path == places.state_dir.join(FILE_NAME);
+    tracing::info!("using the settings file {}", path.display());
+    let (settings, created) =
+        settings::load_or_create(path, &Places::first_run_temp(path, pid), is_default)?;
+    secrets.hide(settings.api_key.as_str());
+    if created {
+        tracing::info!("wrote the first-run settings file {}", path.display());
+        first_run_state(places, pid);
+    }
+    let places = places
+        .clone()
+        .with_folders(&settings.folders.placed(&places.home));
+    #[cfg(debug_assertions)]
+    super::safeguard::System::current()
+        .and_then(|system| super::safeguard::check(&places.all(), &system))
+        .map_err(|refusal| StartError::Safeguard(refusal.to_string()))?;
+    Ok((settings, places))
+}
+
+/// Writes the first-run profile selection, `default`, beside the first-run
+/// settings file (C-12.1, C-12.2), never replacing one that is there. A
+/// failure is only logged: an absent file means "no profile".
+fn first_run_state(places: &Places, pid: u32) {
+    let path = places.state_file();
+    let text = settings::first_run_state_text();
+    match settings::create_new(&path, &Places::first_run_temp(&path, pid), &text) {
+        Ok(true) => tracing::info!("wrote the first-run profile selection {}", path.display()),
+        Ok(false) => {}
+        Err(error) => tracing::warn!("cannot write {}: {error}", path.display()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
+
+    use super::{Candidates, How};
+
+    fn candidates() -> Candidates {
+        Candidates {
+            command_line: None,
+            variable: Some(OsString::from("var.toml")),
+            program_dir: Some(PathBuf::from("exe")),
+            working_dir: Some(PathBuf::from("cwd")),
+            default: PathBuf::from("home/.runvil/gateway.toml"),
+        }
+    }
+
+    #[test]
+    fn c12_1_the_first_existing_file_is_used_in_the_contracts_order() {
+        let all = |_: &Path| true;
+        let chosen = candidates().choose(all);
+        assert_eq!(
+            (chosen.path, chosen.how),
+            (PathBuf::from("var.toml"), How::Variable)
+        );
+        let not_var = |path: &Path| path != Path::new("var.toml");
+        let chosen = candidates().choose(not_var);
+        assert_eq!(chosen.path, Path::new("exe").join("gateway.toml"));
+        assert_eq!(chosen.how, How::BesideProgram);
+        let only_cwd = |path: &Path| path.starts_with("cwd");
+        let chosen = candidates().choose(only_cwd);
+        assert_eq!(chosen.path, Path::new("cwd").join("gateway.toml"));
+        assert_eq!(chosen.how, How::WorkingFolder);
+        let chosen = candidates().choose(|_| false);
+        assert_eq!(chosen.path, PathBuf::from("home/.runvil/gateway.toml"));
+        assert_eq!(chosen.how, How::StateFolder);
+    }
+
+    #[test]
+    fn c12_1_config_on_the_command_line_wins_even_when_missing() {
+        let mut given = candidates();
+        given.command_line = Some(PathBuf::from("mine.toml"));
+        let chosen = given.choose(|_| false);
+        assert_eq!(
+            (chosen.path, chosen.how),
+            (PathBuf::from("mine.toml"), How::CommandLine)
+        );
+    }
+
+    #[test]
+    fn c12_1_an_empty_variable_counts_as_not_set() {
+        let mut given = candidates();
+        given.variable = Some(OsString::new());
+        let chosen = given.choose(|path: &Path| path.as_os_str().is_empty());
+        assert_eq!(chosen.how, How::StateFolder);
+    }
+}

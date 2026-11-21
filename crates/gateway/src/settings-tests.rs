@@ -64,11 +64,13 @@ fn the_first_run_file_reads_back() {
 fn first_run_writes_the_file_and_later_runs_keep_it() {
     let scratch = Scratch::new("first-run");
     let path = scratch.0.join("gateway-v2").join("settings.toml");
-    let (settings, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    let (settings, created) =
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
     assert!(created);
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains(settings.api_key.as_str()));
-    let (again, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    let (again, created) =
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
     assert!(!created);
     assert_eq!(again, settings);
     assert_eq!(fs::read_to_string(&path).unwrap(), written);
@@ -80,7 +82,8 @@ fn an_existing_file_is_used_and_never_replaced() {
     let path = scratch.0.join("settings.toml");
     let text = "[server]\napi_key = \"mine\"\nbind = \"127.0.0.1:0\"\n";
     fs::write(&path, text).unwrap();
-    let (settings, created) = load_or_create(&path, &path.with_extension("toml.rv-tmp")).unwrap();
+    let (settings, created) =
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
     assert!(!created);
     assert_eq!(settings.api_key.as_str(), "mine");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
@@ -158,7 +161,7 @@ fn a_leftover_half_written_first_run_file_does_not_break_the_first_run() {
     let path = folder.join("settings.toml");
     let temp = folder.join("settings.toml.4242.rv-tmp");
     fs::write(&temp, "config-version = 0\n[server]\napi_k").unwrap();
-    let (settings, created) = load_or_create(&path, &temp).unwrap();
+    let (settings, created) = load_or_create(&path, &temp, true).unwrap();
     assert!(created);
     assert_eq!(settings.api_key.as_str().len(), 64);
     assert!(!temp.exists(), "the new file was left behind");

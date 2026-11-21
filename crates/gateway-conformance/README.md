@@ -39,7 +39,7 @@ harness-tests`.
 The first-run tests (`tests/download/first_run.rs`) check the first-run
 file's model from outside: it is listed with at least the 32,768-token
 context Workshop's chat agent needs (`min_context: 32768` in Workshop's
-`crates/workshop/agents/agents/chat.md`), and a `settings.toml` deleted on
+`crates/workshop/agents/agents/chat.md`), and a `gateway.toml` deleted on
 its own is written afresh while the model, its download record and the
 llama.cpp install are used again, nothing downloaded or installed. Each
 first run there finds no model server program; the test then adds the fake

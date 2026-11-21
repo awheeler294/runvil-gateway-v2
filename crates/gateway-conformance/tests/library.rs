@@ -42,7 +42,7 @@ mod tests {
         out
     }
 
-    /// The models folder, `<home>/.runvil/gateway-v2/models`.
+    /// The models folder, `<home>/.runvil/models`.
     fn models_dir(home: &TestHome) -> PathBuf {
         settings_path(home).parent().unwrap().join("models")
     }
@@ -257,5 +257,71 @@ mod tests {
         let (status, _) = get(&found, "/health", &[]);
         assert_eq!(status, 200, "still serving after the bad file");
         finish(home, gateway);
+    }
+
+    /// Model names in `/admin/library`, in order.
+    fn library_names(found: &Discovery) -> Vec<String> {
+        let (status, body) = get(found, "/admin/library", &[&found.bearer()]);
+        assert_eq!(status, 200, "{body}");
+        body["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["name"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn c12_4_s2_16_s2_23_the_models_folder_is_under_runvil_unless_the_settings_move_it() {
+        let test =
+            "c12_4_s2_16_s2_23_the_models_folder_is_under_runvil_unless_the_settings_move_it";
+        let (home, _) = setup(test);
+        // The default: `<home>/.runvil/models` (C-12.4).
+        assert_eq!(
+            models_dir(&home),
+            home.home().join(".runvil").join("models")
+        );
+        let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+        assert_eq!(
+            library_names(&found),
+            ["Qwen3-4B", "acme/Eyes-GGUF:Q8_0", "acme/Junk-GGUF:Q4_0"]
+        );
+        gateway.kill().unwrap();
+        // `[local] model_storage_dir` moves it; `[local] cache_dir` alone
+        // moves it to `<cache_dir>/models` (S-2.16).
+        let store = home.root().join("store");
+        let cache = home.root().join("cache");
+        download(
+            &store,
+            ("acme", "Stored-GGUF", "Q4_0"),
+            &gguf("llama", 4096),
+            None,
+        );
+        download(
+            &cache.join("models"),
+            ("acme", "Cached-GGUF", "Q4_0"),
+            &gguf("llama", 4096),
+            None,
+        );
+        let settings = settings_path(&home);
+        let written = fs::read_to_string(&settings).unwrap();
+        let toml_path = |path: &Path| path.display().to_string().replace('\\', "/");
+        for (local, expected) in [
+            (
+                format!("model_storage_dir = \"{}\"", toml_path(&store)),
+                "acme/Stored-GGUF:Q4_0",
+            ),
+            (
+                format!("cache_dir = \"{}\"", toml_path(&cache)),
+                "acme/Cached-GGUF:Q4_0",
+            ),
+        ] {
+            let moved = written.replace("[hf]\n", &format!("[local]\n{local}\n\n[hf]\n"));
+            fs::write(&settings, moved).unwrap();
+            let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+            assert_eq!(library_names(&found), ["Qwen3-4B", expected]);
+            gateway.kill().unwrap();
+        }
+        home.remove().unwrap();
     }
 }

@@ -109,10 +109,7 @@ mod tests {
     }
 
     pub(super) fn models_dir(home: &TestHome) -> PathBuf {
-        home.home()
-            .join(".runvil")
-            .join("gateway-v2")
-            .join("models")
+        home.home().join(".runvil").join("models")
     }
 
     /// `repo`'s folder in the models folder.

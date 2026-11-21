@@ -75,13 +75,10 @@ pub fn log_path(home: &TestHome) -> PathBuf {
     home.home().join(".runvil").join("logs").join("gateway.log")
 }
 
-/// `<home>/.runvil/gateway-v2/settings.toml`, the MVP settings file.
+/// `<home>/.runvil/gateway.toml`, the default settings file (C-12.1).
 #[must_use]
 pub fn settings_path(home: &TestHome) -> PathBuf {
-    home.home()
-        .join(".runvil")
-        .join("gateway-v2")
-        .join("settings.toml")
+    home.home().join(".runvil").join("gateway.toml")
 }
 
 /// How long a launch may take to publish a live `gateway.json`: Workshop's

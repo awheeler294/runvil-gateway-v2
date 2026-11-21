@@ -26,6 +26,7 @@
 //! if it is still this process's (C-1.3), and the process exits with 0.
 
 pub(crate) mod cli;
+pub(crate) mod config_file;
 mod connections;
 pub(crate) mod hand_off;
 pub(crate) mod places;
@@ -116,6 +117,11 @@ pub(crate) enum StartError {
     /// The HTTP client for Hugging Face could not be made.
     #[error("cannot set up the Hugging Face client: {0}")]
     Hf(String),
+    /// Test builds: a folder the settings place is outside the temporary
+    /// folder (R-41).
+    #[cfg(debug_assertions)]
+    #[error("{0}")]
+    Safeguard(String),
     /// The server stopped without being asked to.
     #[error("the server stopped by itself: {0}")]
     ServerEnded(String),
@@ -205,15 +211,7 @@ pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets, launch: Laun
 /// sequence (S-1.24).
 async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(), StartError> {
     let pid = std::process::id();
-    let (settings, created) =
-        settings::load_or_create(&places.settings_file, &places.settings_temp(pid))?;
-    secrets.hide(settings.api_key.as_str());
-    if created {
-        tracing::info!(
-            "wrote the first-run settings file {}",
-            places.settings_file.display()
-        );
-    }
+    let (settings, places) = &config_file::read_settings(places, secrets, pid)?;
     let listener = TcpListener::bind(settings.bind)
         .await
         .map_err(|source| StartError::Bind {
@@ -230,7 +228,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     let stop = Stop::new();
     let progress = Progress::new();
     let (models, system, library, loader, loads, token, downloads) =
-        services(places, &settings, secrets, &progress)?;
+        services(places, settings, secrets, &progress)?;
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
@@ -247,7 +245,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         .map_err(StartError::Relay)?,
         system: Arc::clone(&system),
         library,
-        hf: hf_area(places, &settings, token.clone())?,
+        hf: hf_area(places, settings, token.clone())?,
         loads: Arc::clone(&loads),
         downloads: Arc::clone(&downloads),
     })?;
@@ -272,7 +270,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     drop(std::thread::spawn(move || {
         hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
     }));
-    start_up(places, &settings, secrets, (loader, loads, token), system);
+    start_up(places, settings, secrets, (loader, loads, token), system);
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
@@ -373,7 +371,7 @@ fn loader(
     (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
 ) -> Arc<llama::load::Loader> {
     Arc::new(llama::load::Loader {
-        logs_dir: places.model_logs_dir.clone(),
+        logs_dir: places.logs_dir.clone(),
         ports: llama::port::Ports::default(),
         limits: llama::server::Limits {
             stall: Duration::from_secs(settings.load_stall_seconds),

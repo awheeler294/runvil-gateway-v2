@@ -68,7 +68,7 @@ fn free_bytes(path: &Path) -> u64 {
 
 /// The Gateway's own folder in `home`.
 fn own_dir(home: &TestHome) -> PathBuf {
-    home.home().join(".runvil").join("gateway-v2")
+    home.home().join(".runvil")
 }
 
 /// The downloaded model file.

@@ -4,7 +4,15 @@ The Runvil Gateway executable, `runvil-gateway`. It will hold everything the
 MVP Gateway does; so far (sprint 3, milestone 3.2) it starts up in the
 contract's order, takes `gateway.instance.lock`, keeps `gateway.log` (rotated
 by the lock holder only, keys hidden from every line), writes the first-run
-`settings.toml` in `<home>/.runvil/gateway-v2` with a random key, listens on
+settings file at the contract's place (C-12.1: `--config <PATH>`, then
+`RUNVIL_GATEWAY_CONFIG` naming an existing file, then `gateway.toml` beside
+the program, in the working folder, and in `<home>/.runvil`; when none exists
+it writes `<home>/.runvil/gateway.toml`, starting `config-version = 0`, with a
+random key, `trust_loopback = true` and the profile `default`, and
+`gateway.state.toml` beside it selecting `default`; it never replaces
+either), reads `[local] cache_dir` (llama.cpp in `<cache_dir>/llama.cpp`,
+default `<home>/.runvil`) and `model_storage_dir` (default
+`<cache_dir>/models`) and `[hf] cache_dir`, listens on
 `127.0.0.1:0`, publishes `gateway.json`, and answers `/health`,
 `/v1/models`, `/admin/profiles` (always `default`), `/admin/status`, the
 `/admin/progress` event stream (heartbeat every 15 s) and `POST /shutdown`,
@@ -27,7 +35,7 @@ Then, on the same background thread, it downloads the Hugging Face model of
 each local model the profile `default` names (the first-run file names
 `Qwen/Qwen3-4B-GGUF:Q4_K_M` at a 32,768-token context, with `cache_type_k`
 and `cache_type_v` at `q8_0`) from `[hf] base_url` into
-`.runvil/gateway-v2/models/<org>/<repo>`, skipping files already there,
+`<models folder>/<org>/<repo>`, skipping files already there,
 resuming `.part` files, retrying, checking the SHA-256 Hugging Face lists and
 writing a download record; while it runs, `/admin/status` lists the model
 in `loading_models` and the progress summary says `Downloading <name> <p>%`.
@@ -42,10 +50,10 @@ lists them (or only `-ctk`, `-ctv`; S-11.3, S-11.8: one of S-11.2's formats, any
 value that is not text stops the start; without flash attention a quantized
 value format is given as `f16`),
 `--metrics` always, `--no-context-shift`, and `--slot-save-path` with
-`.runvil/gateway-v2/runtime/llama-slots` (created first; left out on
+`<home>/.runvil/runtime/llama-slots` (created first; left out on
 Windows when that path is not plain ASCII); when the help cannot be read,
 only `--flash-attn on`, the memory formats and `--metrics`. It has no console window; its output goes to
-`.runvil/gateway-v2/logs/llama-<name>-<port>.log`, and it is tied to the
+`<home>/.runvil/logs/llama-<name>-<port>.log` (S-1.12), and it is tied to the
 Gateway's lifetime by a Windows job object. While it starts the model is in
 `loading_models` and the summary says `Starting <name>`; once its health
 check answers, `/v1/models` lists it with the `context` and `thinking` its
@@ -92,7 +100,7 @@ start), which counts in place of the key from the page itself
 Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
 `--login`). Test builds never open a browser: they record the URL in
-`<home>/.runvil/gateway-v2/test-opened-urls.txt`.
+`<home>/.runvil/test-opened-urls.txt`.
 `GET /admin/system` (this computer, key or cookie) reports the processor,
 memory, the least free drive among the Gateway's folders (the folder
 shown only to the sign-in cookie) and the graphics cards from the model
@@ -126,8 +134,8 @@ come from the Rust types through `schemars`. The committed copy is
 `docs/openapi.json`; after changing a route, run `cargo xtask docs` to
 refresh it and the page's types (`web/src/types`).
 
-Its modules are `startup` (places, safeguard, command line, start order, the
-waiting launch, the stop), `settings`, `discovery` (`gateway.json`, the
+Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
+waiting launch, the stop), `settings` (with `folders`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
@@ -139,6 +147,10 @@ and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it
-stops with a `test safeguard` message. Outside-only compatibility tests live
+stops with a `test safeguard` message. The settings files `--config` and
+`RUNVIL_GATEWAY_CONFIG` name are judged before any file is looked at, the
+settings file chosen next, and the folders the settings place (`[local]
+cache_dir`, `model_storage_dir`, `[hf] cache_dir`) once it is read, before
+anything is made there. Outside-only compatibility tests live
 in `gateway-conformance` and the fake outside services in `gateway-fakes`,
 not here.

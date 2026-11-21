@@ -45,10 +45,7 @@ mod tests {
 
     /// Where a test build records the URLs it would have opened.
     fn opened_path(home: &TestHome) -> PathBuf {
-        home.home()
-            .join(".runvil")
-            .join("gateway-v2")
-            .join("test-opened-urls.txt")
+        home.home().join(".runvil").join("test-opened-urls.txt")
     }
 
     /// The URLs recorded as opened, one per line.

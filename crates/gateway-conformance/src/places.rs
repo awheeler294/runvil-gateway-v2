@@ -1,7 +1,7 @@
 //! The folders and files a Gateway would use, worked out from the
 //! environment it is given, from the contract and the plan alone (never the
-//! Gateway's code): `<home>/.runvil/run` and `logs` (C-1.1, C-12.5), the MVP's
-//! own `<home>/.runvil/gateway-v2` (PLAN.md decision 1), the Hugging Face
+//! Gateway's code): `<home>/.runvil/run` and `logs` (C-1.1, C-12.5), the
+//! default settings file, `llama.cpp` and `models` (C-12.1, C-12.4), the Hugging Face
 //! cache (S-2.17) and the temporary folder.
 
 use std::ffi::{OsStr, OsString};
@@ -48,7 +48,6 @@ pub fn gateway_places(env: &[(OsString, OsString)]) -> Vec<Place> {
     let home = lookup(env, home_variable).unwrap_or_default();
     let runvil = home.join(".runvil");
     let run = runvil.join("run");
-    let own = runvil.join("gateway-v2");
     let hf_cache = lookup(env, "HF_HUB_CACHE")
         .or_else(|| lookup(env, "HF_HOME").map(|hf_home| hf_home.join("hub")))
         .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"));
@@ -78,10 +77,10 @@ pub fn gateway_places(env: &[(OsString, OsString)]) -> Vec<Place> {
         place("launch lock", run.join("gateway.json.lock")),
         place("logs folder", runvil.join("logs")),
         place("log file", runvil.join("logs").join("gateway.log")),
-        place("Gateway v2 folder", own.clone()),
-        place("settings file", own.join("settings.toml")),
-        place("llama.cpp folder", own.join("llama.cpp")),
-        place("models folder", own.join("models")),
+        place("settings file", runvil.join("gateway.toml")),
+        place("llama.cpp folder", runvil.join("llama.cpp")),
+        place("models folder", runvil.join("models")),
+        place("runtime folder", runvil.join("runtime")),
         place("Hugging Face cache", hf_cache),
     ]);
     places
