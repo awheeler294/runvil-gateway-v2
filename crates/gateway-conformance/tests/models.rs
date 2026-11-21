@@ -444,3 +444,7 @@ mod loads;
 #[cfg(test)]
 #[path = "models/workshop.rs"]
 mod workshop;
+
+#[cfg(test)]
+#[path = "models/limits.rs"]
+mod limits;

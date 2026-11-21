@@ -294,6 +294,44 @@ fn s8_1_the_keepalive_interval_defaults_to_5_and_must_be_at_least_one() {
 }
 
 #[test]
+fn s8_5_the_first_word_limit_defaults_to_20_minutes_and_takes_0_for_no_limit() {
+    let settings = parse(Path::new("s.toml"), MINIMAL).unwrap();
+    assert_eq!(settings.first_token_seconds, 1200);
+    for value in [0, 3] {
+        let text = format!("{MINIMAL}[timeouts]\nfirst_token_seconds = {value}\n");
+        assert_eq!(
+            parse(Path::new("s.toml"), &text)
+                .unwrap()
+                .first_token_seconds,
+            value
+        );
+    }
+    let found = problems(&format!("{MINIMAL}[timeouts]\nfirst_token_seconds = -1\n"));
+    assert!(
+        found.contains("timeouts.first_token_seconds: expected a whole number, 0 or more"),
+        "{found}"
+    );
+}
+
+#[test]
+fn s8_6_the_stall_limit_defaults_to_2_minutes_and_must_be_at_least_one() {
+    let settings = parse(Path::new("s.toml"), MINIMAL).unwrap();
+    assert_eq!(settings.stream_stall_seconds, 120);
+    let text = format!("{MINIMAL}[timeouts]\nstream_stall_seconds = 7\n");
+    assert_eq!(
+        parse(Path::new("s.toml"), &text)
+            .unwrap()
+            .stream_stall_seconds,
+        7
+    );
+    let found = problems(&format!("{MINIMAL}[timeouts]\nstream_stall_seconds = 0\n"));
+    assert!(
+        found.contains("timeouts.stream_stall_seconds must be at least 1"),
+        "{found}"
+    );
+}
+
+#[test]
 fn s6_21_a_models_thinking_must_be_never_always_or_switchable() {
     let entry = |thinking: &str| {
         format!("{MINIMAL}[[local_model]]\nname = \"m\"\nsource = \"C:/m.gguf\"\n{thinking}")

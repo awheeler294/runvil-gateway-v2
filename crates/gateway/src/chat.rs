@@ -9,10 +9,11 @@
 //! otherwise, each with `Retry-After: 5` (C-11.3). A ready model's server
 //! gets the body S-5.13 builds, with thinking switched for its chat
 //! template (S-6.13, S-6.15), and its reply is passed on
-//! ([`upstream`], [`stream`]).
+//! ([`upstream`], [`stream`]) within the first-word and stall limits
+//! ([`limits`], S-8.5, S-8.6).
 //!
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
-//! a request slot and the time limits of section 8, the early stream's
+//! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
 //! (S-8.3), starting a dead model server again
 //! (S-1.17), aliases and other names (S-9.10), online models, and the
@@ -20,7 +21,9 @@
 //! used).
 
 mod body;
+mod limits;
 mod routes;
+mod sse;
 mod stream;
 mod thinking;
 mod upstream;
@@ -41,6 +44,8 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 
+pub(crate) use limits::Limits;
+
 /// How long connecting to a model server may take.
 const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 
@@ -52,13 +57,13 @@ const IDLE_LIMIT: Duration = Duration::from_secs(2);
 pub(crate) struct Relay {
     /// The client for model servers: no proxy, no redirects.
     client: reqwest::Client,
-    /// `[timeouts] keepalive_seconds` (S-8.1).
-    keepalive: Duration,
+    /// The keep-alive interval and the reply limits (S-8.1, S-8.5, S-8.6).
+    limits: Limits,
 }
 
 impl Relay {
-    /// A relay sending keep-alive comments after `keepalive` of silence.
-    pub(crate) fn new(keepalive: Duration) -> Result<Self, String> {
+    /// A relay keeping to `limits`.
+    pub(crate) fn new(limits: Limits) -> Result<Self, String> {
         let client = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -66,7 +71,7 @@ impl Relay {
             .pool_idle_timeout(IDLE_LIMIT)
             .build()
             .map_err(|error| format!("cannot make an HTTP client ({error})"))?;
-        Ok(Self { client, keepalive })
+        Ok(Self { client, limits })
     }
 }
 
@@ -89,9 +94,11 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     let name = choose(&gate.models, &request)?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
+    // The first-word clock starts here (S-8.5).
+    let started = tokio::time::Instant::now();
     let upstream = ready(&gate.models, &name)?;
     let body = body::build(&request, &name, upstream.template.as_ref());
-    let response = upstream::send(&gate.chat, &name, &upstream, &body).await?;
+    let response = upstream::send(&gate.chat, &name, &upstream, &body, started).await?;
     Ok(held(response, in_progress))
 }
 

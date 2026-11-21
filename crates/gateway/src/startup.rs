@@ -239,8 +239,12 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         progress: progress.clone(),
         models: models.clone(),
         stop: stop.clone(),
-        chat: crate::chat::Relay::new(Duration::from_secs(settings.keepalive_seconds))
-            .map_err(StartError::Relay)?,
+        chat: crate::chat::Relay::new(crate::chat::Limits::from_seconds(
+            settings.keepalive_seconds,
+            settings.first_token_seconds,
+            settings.stream_stall_seconds,
+        ))
+        .map_err(StartError::Relay)?,
         system: Arc::clone(&system),
         library,
         hf: hf_area(places, &settings, token.clone())?,

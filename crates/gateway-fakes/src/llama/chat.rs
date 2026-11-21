@@ -48,7 +48,8 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
     };
     let reply = &shared.setup.start.reply;
     let stream = request["stream"].as_bool() == Some(true);
-    if reply.hold == Some(Hold::BeforeHeaders) || (!stream && reply.hold.is_some()) {
+    let pieced = !stream && reply.plain_piece_bytes.is_some();
+    if reply.hold == Some(Hold::BeforeHeaders) || (!stream && !pieced && reply.hold.is_some()) {
         shared.wait_for_release().await;
     }
     if !stream && reply.crash_after_chunks.is_some() {
@@ -86,18 +87,16 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
                 .collect();
             message["tool_calls"] = json!(calls);
         }
-        return json(
-            200,
-            &json!({
-                "id": reply_id(),
-                "object": "chat.completion",
-                "created": now(),
-                "model": model,
-                "system_fingerprint": "b1-fake",
-                "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(&reply.tool_calls)}],
-                "usage": usage,
-            }),
-        );
+        let completion = json!({
+            "id": reply_id(),
+            "object": "chat.completion",
+            "created": now(),
+            "model": model,
+            "system_fingerprint": "b1-fake",
+            "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(&reply.tool_calls)}],
+            "usage": usage,
+        });
+        return plain_answer(shared, &completion);
     }
     let include_usage = request
         .pointer("/stream_options/include_usage")
@@ -238,4 +237,51 @@ fn stream_body(shared: Arc<Shared>, plan: Arc<Plan>) -> Body {
         }
     });
     Body::from_stream(stream)
+}
+
+/// The plain reply `completion`: whole, or, with `plain_piece_bytes`, in
+/// pieces of that many bytes (at least one) with its whole length in
+/// `Content-Length`, a pause of `chunk_delay_ms` before each piece after
+/// the first, and with `hold` `after_chunks`, a hold until release after
+/// that many pieces (0: after the headers).
+fn plain_answer(shared: &Arc<Shared>, completion: &Value) -> Response {
+    let reply = &shared.setup.start.reply;
+    let Some(size) = reply.plain_piece_bytes else {
+        return json(200, completion);
+    };
+    let hold_after = match reply.hold {
+        Some(Hold::AfterChunks(count)) => Some(count),
+        _ => None,
+    };
+    let delay = Duration::from_millis(reply.chunk_delay_ms);
+    let shared = Arc::clone(shared);
+    let text = completion.to_string();
+    let length = text.len().to_string();
+    let pieces: Vec<Bytes> = text
+        .into_bytes()
+        .chunks(size.max(1))
+        .map(Bytes::copy_from_slice)
+        .collect();
+    let stream = futures_util::stream::unfold(0usize, move |sent| {
+        let shared = Arc::clone(&shared);
+        let piece = pieces.get(sent).cloned();
+        async move {
+            if hold_after == Some(sent) {
+                shared.wait_for_release().await;
+            }
+            let piece = piece?;
+            if sent > 0 && !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+            Some((Ok::<Bytes, Infallible>(piece), sent + 1))
+        }
+    });
+    answer(
+        200,
+        &[
+            ("content-type", "application/json; charset=utf-8"),
+            ("content-length", &length),
+        ],
+        Body::from_stream(stream),
+    )
 }

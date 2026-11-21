@@ -586,3 +586,34 @@ start. Existing code is not moved. For the new work only:
     no file is there), and the list of opened addresses that test builds
     keep for the tests. *Why:* the owner's rule for records and state
     files. *How easy to change:* one line in `llama/record.rs`.
+
+64. **Small details of the chat time limits (S-8.5, S-8.6) the spec leaves
+    open.** (a) In a streamed reply the first word is the first *whole*
+    event that is not prompt progress; part of an event still arriving
+    does not count yet, since the Gateway cannot tell progress from words
+    until the event is whole. Any other whole event counts, a comment from
+    the model server included ("body bytes other than progress events").
+    (b) Before the first word both limits run at once once any bytes have
+    come (progress events are body bytes too), and whichever runs out
+    first ends the reply with its own message. (c) A limit running out
+    after the model server already sent `data: [DONE]` adds no error event
+    (as a broken connection after `[DONE]` adds none, S-8.7). (d) A
+    negative `first_token_seconds` is the problem
+    `timeouts.first_token_seconds: expected a whole number, 0 or more`
+    (S-2.4 names only the form `<section>.<key>: <what was expected>`).
+    (e) A plain reply cut off by a limit closes the connection mid-body
+    with nothing added, as S-8.5 says; the limits are measured where the
+    Gateway takes the model server's pieces, so a caller that reads slowly
+    never makes a reply look stalled. Nothing is written to the log (the
+    spec asks for nothing). *Why:* the spec's words, read literally; the
+    rest is the simplest choice. *How easy to change:* each is a line or two in
+    `chat/limits.rs` (a, b), `settings/timeouts.rs` (d) or `chat/stream.rs`
+    (c, e).
+    **For the owner (from the review):** (b) follows S-8.6's words ("Once
+    any body bytes of a relayed reply have arrived"), but once prompt
+    progress (S-8.3) is built, a long prompt on slow hardware whose
+    progress events come more than 120 s apart would be cut by the stall
+    limit although the 20-minute first-word limit is meant for that wait.
+    (a) A model server's own comment line counts as the first word;
+    harmless with llama-server, but online providers send "processing"
+    comments. Both are spec questions; the code follows the spec as written.

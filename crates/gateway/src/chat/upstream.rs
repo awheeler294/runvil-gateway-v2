@@ -9,6 +9,11 @@
 //! event stream of `: keep-alive` comments while the model server is
 //! still answering, then its stream, or its error as one event and
 //! `data: [DONE]` ([`stream::early`]).
+//!
+//! The model server's headers must come within the first-word limit
+//! (S-8.5): when they do not, the request to it is dropped and the answer
+//! is 504 `first_token_timeout`, or, once the early stream has started,
+//! that error as its one event.
 
 use std::time::Duration;
 
@@ -17,7 +22,9 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 
+use super::limits::Clock;
 use super::{Relay, stream};
 use crate::http::error::{ApiError, ErrorType};
 use crate::llama::models::Upstream;
@@ -63,12 +70,13 @@ impl Drop for Pending {
 }
 
 /// Sends `body` to the model server of the model `name` at `upstream` and
-/// answers with its reply.
+/// answers with its reply, its first-word clock started at `started`.
 pub(super) async fn send(
     relay: &Relay,
     name: &str,
     upstream: &Upstream,
     body: &Map<String, Value>,
+    started: Instant,
 ) -> Result<Response, ApiError> {
     let url = format!("http://127.0.0.1:{}/v1/chat/completions", upstream.port);
     let bytes = serde_json::to_vec(body).unwrap_or_default();
@@ -78,18 +86,19 @@ pub(super) async fn send(
         .bearer_auth(&upstream.key)
         .header(CONTENT_TYPE, "application/json")
         .body(bytes);
-    let fetching = fetch(request, name.to_owned());
+    let clock = Clock::start(relay.limits, started);
+    let fetching = fetch(request, name.to_owned(), clock.clone());
     if body.get("stream") != Some(&Value::Bool(true)) {
-        return Ok(respond(fetching.await?, relay.keepalive, name));
+        return Ok(respond(fetching.await?, clock, name));
     }
     let mut pending = Pending {
         task: tokio::spawn(fetching),
         name: name.to_owned(),
     };
-    if let Some(fetched) = pending.wait(relay.keepalive).await {
-        return Ok(respond(fetched?, relay.keepalive, name));
+    if let Some(fetched) = pending.wait(clock.keepalive()).await {
+        return Ok(respond(fetched?, clock, name));
     }
-    let mut response = Response::new(stream::early(pending, relay.keepalive, name));
+    let mut response = Response::new(stream::early(pending, clock, name));
     set_stream_headers(
         response.headers_mut(),
         HeaderValue::from_static("text/event-stream"),
@@ -98,8 +107,25 @@ pub(super) async fn send(
 }
 
 /// Sends `request`, for the model `name`: its 2xx reply, or the error
+/// answer for it; the 504 when it has not come by `clock`'s first-word
+/// deadline (S-8.5), the request then dropped.
+async fn fetch(
+    request: reqwest::RequestBuilder,
+    name: String,
+    clock: Clock,
+) -> Result<Fetched, ApiError> {
+    let fetching = fetch_now(request, name);
+    match clock.first_by() {
+        Some(by) => tokio::time::timeout_at(by, fetching)
+            .await
+            .unwrap_or_else(|_| Err(clock.late_headers())),
+        None => fetching.await,
+    }
+}
+
+/// Sends `request`, for the model `name`: its 2xx reply, or the error
 /// answer for it.
-async fn fetch(request: reqwest::RequestBuilder, name: String) -> Result<Fetched, ApiError> {
+async fn fetch_now(request: reqwest::RequestBuilder, name: String) -> Result<Fetched, ApiError> {
     let reply = request
         .send()
         .await
@@ -119,16 +145,17 @@ async fn fetch(request: reqwest::RequestBuilder, name: String) -> Result<Fetched
     Ok(Fetched { reply, streamed })
 }
 
-/// The answer passing `fetched` on with its own status and headers.
-fn respond(fetched: Fetched, keepalive: Duration, name: &str) -> Response {
+/// The answer passing `fetched` on with its own status and headers, its
+/// body within `clock`'s limits.
+fn respond(fetched: Fetched, clock: Clock, name: &str) -> Response {
     let Fetched { reply, streamed } = fetched;
     let status = reply.status();
     let content_type = reply.headers().get(CONTENT_TYPE).cloned();
     let length = reply.headers().get(CONTENT_LENGTH).cloned();
     let mut response = if streamed {
-        Response::new(stream::events(reply, keepalive, name))
+        Response::new(stream::events(reply, clock, name))
     } else {
-        Response::new(stream::plain(reply))
+        Response::new(stream::plain(reply, clock))
     };
     *response.status_mut() = status;
     let headers = response.headers_mut();

@@ -137,7 +137,9 @@ the code).
   - prompt progress (S-8.3, `return_progress`); the early stream's
     `: queued` and `: admitted` comments and request id (S-8.2, S-8.12,
     S-8.17), and the early stream on the other model routes;
-  - the first-word and stall time limits (S-8.5, S-8.6), waiting for a
+  - the first-word and stall time limits (S-8.5, S-8.6) on the routes and
+    online providers not built yet (built for local chats in milestone
+    8.2), waiting for a
     request slot (S-8.12), request ids (S-8.17), cancelling (S-8.21), and
     the `gateway_stopping` error event when the stop sequence's 10 seconds
     run out (S-8.7): today the connection is simply dropped;

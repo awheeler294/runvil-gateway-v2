@@ -66,7 +66,15 @@ answering, then the reply's stream, or its error as one event and
 between events after each `keepalive_seconds` of
 silence, the model server's own error event is put in the contract's shape
 and ends the stream, and a stream that breaks or ends without `[DONE]` ends
-with an `upstream_transport` error event. A model server's error answer
+with an `upstream_transport` error event. A reply must start within
+`[timeouts] first_token_seconds` (default 1200, 0 for none) of the
+Gateway taking the request, and may not pause longer than
+`stream_stall_seconds` (default 120) between pieces, keep-alives not
+counting: headers too late are 504 `first_token_timeout` (in an early
+stream, its one event and `[DONE]`); later, a stream ends with a
+`first_token_timeout` or `stream_stall_timeout` error event and a plain
+reply is cut off, and the request to the model server is dropped (S-8.5,
+S-8.6). A model server's error answer
 keeps its status and message (S-4.18); one that cannot be reached is 502.
 A known model not ready yet gets 503 with `Retry-After: 5`:
 `model_provisioning` while it downloads (with its percentage),

@@ -28,7 +28,7 @@ pub(super) fn gate(check_host: bool) -> Gate {
         progress: Progress::new(),
         models: models.clone(),
         stop: Stop::new(),
-        chat: crate::chat::Relay::new(std::time::Duration::from_secs(5)).unwrap(),
+        chat: crate::chat::Relay::new(crate::chat::Limits::from_seconds(5, 1200, 120)).unwrap(),
         system: Arc::new(crate::system::System::new(Vec::new())),
         library: Arc::clone(&library),
         hf: Arc::new(

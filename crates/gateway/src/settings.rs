@@ -12,8 +12,9 @@
 //! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
 //! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
-//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11) and
-//! `keepalive_seconds` (S-8.1), and the
+//! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
+//! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
+//! `stream_stall_seconds` (S-8.6), and the
 //! `models` of the `[[profile]]` named `default`.
 
 use std::fmt;
@@ -27,6 +28,7 @@ use serde::Deserialize;
 
 mod model;
 mod routes;
+mod timeouts;
 
 pub(crate) use model::{LocalModel, Written};
 
@@ -50,15 +52,6 @@ pub(crate) const FIRST_RUN_CONTEXT: u32 = 32_768;
 /// conversation memory at 8 bits (PLAN.md, the owner's decision of
 /// 2026-11-19).
 pub(crate) const FIRST_RUN_MEMORY_FORMAT: &str = "q8_0";
-
-/// `[timeouts] load_stall_seconds` when left out (S-2.22).
-pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
-
-/// `[timeouts] load_max_seconds` when left out (S-2.22).
-pub(crate) const DEFAULT_LOAD_MAX_SECONDS: u64 = 3600;
-
-/// `[timeouts] keepalive_seconds` when left out (S-2.22).
-pub(crate) const DEFAULT_KEEPALIVE_SECONDS: u64 = 5;
 
 /// Hugging Face's address when `[hf] base_url` is left out (S-2.25).
 pub(crate) const DEFAULT_HF_BASE_URL: &str = "https://huggingface.co";
@@ -111,6 +104,10 @@ pub(crate) struct Settings {
     pub(crate) load_max_seconds: u64,
     /// `[timeouts] keepalive_seconds` (S-8.1, S-2.22).
     pub(crate) keepalive_seconds: u64,
+    /// `[timeouts] first_token_seconds` (S-8.5, S-2.22); 0 = no limit.
+    pub(crate) first_token_seconds: u64,
+    /// `[timeouts] stream_stall_seconds` (S-8.6, S-2.22).
+    pub(crate) stream_stall_seconds: u64,
 }
 
 /// Why the settings could not be had.
@@ -171,7 +168,7 @@ struct Document {
     #[serde(default)]
     hf: Hf,
     #[serde(default)]
-    timeouts: Timeouts,
+    timeouts: timeouts::Timeouts,
     #[serde(default)]
     local_model: Vec<LocalModel>,
     #[serde(default)]
@@ -183,43 +180,6 @@ struct Document {
 struct Hf {
     base_url: Option<String>,
     token: Option<String>,
-}
-
-/// `[timeouts]` as written: the load limits and the keep-alive interval
-/// (S-2.22).
-#[derive(Debug, Default, Deserialize)]
-#[expect(
-    clippy::struct_field_names,
-    reason = "the fields are the settings file's key names (S-2.22)"
-)]
-struct Timeouts {
-    load_stall_seconds: Option<i64>,
-    load_max_seconds: Option<i64>,
-    keepalive_seconds: Option<i64>,
-}
-
-impl Timeouts {
-    /// `load_stall_seconds`, `load_max_seconds` and `keepalive_seconds`,
-    /// each defaulted and checked (S-2.22).
-    fn checked(&self, problems: &mut Vec<String>) -> (u64, u64, u64) {
-        let mut get = |key, value, default| at_least_one(key, value, default, problems);
-        let stall = get(
-            "load_stall_seconds",
-            self.load_stall_seconds,
-            DEFAULT_LOAD_STALL_SECONDS,
-        );
-        let max = get(
-            "load_max_seconds",
-            self.load_max_seconds,
-            DEFAULT_LOAD_MAX_SECONDS,
-        );
-        let keepalive = get(
-            "keepalive_seconds",
-            self.keepalive_seconds,
-            DEFAULT_KEEPALIVE_SECONDS,
-        );
-        (stall, max, keepalive)
-    }
 }
 
 /// One `[[profile]]` as written.
@@ -421,8 +381,7 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| DEFAULT_HF_BASE_URL.to_owned());
     let hf_token = document.hf.token.filter(|token| !token.trim().is_empty());
-    let (load_stall_seconds, load_max_seconds, keepalive_seconds) =
-        document.timeouts.checked(&mut problems);
+    let timeouts = document.timeouts.checked(&mut problems);
     for model in &document.local_model {
         problems.extend(model.problems());
     }
@@ -440,9 +399,11 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             hf_token,
             local_models: document.local_model,
             profile_models,
-            load_stall_seconds,
-            load_max_seconds,
-            keepalive_seconds,
+            load_stall_seconds: timeouts.load_stall,
+            load_max_seconds: timeouts.load_max,
+            keepalive_seconds: timeouts.keepalive,
+            first_token_seconds: timeouts.first_token,
+            stream_stall_seconds: timeouts.stream_stall,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
@@ -469,19 +430,6 @@ pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
         "{setting} ({}) is a network or device path; only files and folders on this computer's drives may be named (Windows would contact the computer it names)",
         path.display()
     )
-}
-
-/// `[timeouts] <key>`: `value`, or `default` when left out; a value below 1
-/// is a problem (S-2.4) and gives `default`.
-fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Vec<String>) -> u64 {
-    match value.map(u64::try_from) {
-        None => default,
-        Some(Ok(value)) if value >= 1 => value,
-        Some(_) => {
-            problems.push(format!("timeouts.{key} must be at least 1"));
-            default
-        }
-    }
 }
 
 #[cfg(test)]

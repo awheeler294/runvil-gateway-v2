@@ -145,7 +145,8 @@ pub struct Reply {
     pub chunk_delay_ms: u64,
     /// Hold the reply until the test creates the file `release` in the state
     /// folder. A plain (not streamed) reply is held before it is sent,
-    /// whichever point is chosen.
+    /// whichever point is chosen, unless it is sent in pieces
+    /// (`plain_piece_bytes`).
     pub hold: Option<Hold>,
     /// Crash (exit with code 3, breaking the connection) after sending this
     /// many events; a plain reply crashes before it is sent.
@@ -155,6 +156,11 @@ pub struct Reply {
     /// For a streamed reply: send this error event after this many events,
     /// then end the stream without `data: [DONE]`. Plain replies ignore it.
     pub stream_error: Option<StreamError>,
+    /// For a plain reply: send its body in pieces of this many bytes, each
+    /// after the first following `chunk_delay_ms`, with its whole length in
+    /// `Content-Length`; `hold` `after_chunks` then holds it after that many
+    /// pieces (0: after the headers) instead of before it is sent.
+    pub plain_piece_bytes: Option<usize>,
     /// For a streamed reply: end the stream cleanly after the last chunk,
     /// with no `data: [DONE]` and no error event. Plain replies ignore it.
     pub end_without_done: bool,
@@ -172,6 +178,7 @@ impl Default for Reply {
             crash_after_chunks: None,
             error: None,
             stream_error: None,
+            plain_piece_bytes: None,
         }
     }
 }
