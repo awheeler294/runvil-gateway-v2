@@ -503,6 +503,18 @@ reports only. Run 8 passed in full, so the browser tests run again in the
 pre-push checks, last, with one Chrome per run and the alarm on. The real
 Hugging Face test still runs only with the owner's separate go.
 
+**Run 9 (5:10:37 to 5:15:45 AM, inside the first push with the browser
+tests on; alarm quiet): 52 passed, 1 failed, a test that had passed in
+run 8.** `s20_10_the_details_show_tags_size_fit_badge_and_the_right_button_in_workshops_panel`
+printed `Expected: 4, Received: 5` at `expect(infoCalls().length).toBe(asked)`
+(tests/local.spec.ts). What else was running: nothing; the hook runs the
+browser tests after the Rust and Node checks have finished. Cause, in the
+test: the page asks `GET /admin/model-info` once for each of the five
+selections, but nothing the test checks after the fifth click waits for
+that call (the details shown come from the row), so the count was taken
+before the fifth call arrived through the stand-in Workshop. The test now
+waits for all five calls first. The page was right; nothing changed in it.
+
 ## 2026-11-20, milestone 8.1: one "leaky" test in nextest's report
 
 - **Test:** `gateway` `llama::place::tests::s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`.

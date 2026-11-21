@@ -285,7 +285,11 @@ async function detailsShowTheModel(page: Page, open: Open): Promise<void> {
   await expect(panel.locator(".rv-local-error b")).toHaveCount(0);
   await expect(action(root)).toHaveText("Load");
 
-  // Asked once per selection: a new list does not ask again.
+  // Asked once per selection: a new list does not ask again. Nothing above
+  // waits for the last selection's call (its details come from the row), and
+  // through the stand-in Workshop it can arrive a moment later (run 9,
+  // 2026-11-21, KNOWN-PROBLEMS.md), so first wait for all five.
+  await expect.poll(() => infoCalls().length, "one call for each of the five selections").toBe(5);
   const asked = infoCalls().length;
   await page.clock.runFor(5_000);
   await expect.poll(() => fake.count("library")).toBeGreaterThan(1);
