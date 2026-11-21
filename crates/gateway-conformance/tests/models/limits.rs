@@ -185,6 +185,66 @@ fn s8_5_s8_6_a_slow_but_steady_stream_is_never_cut() {
 }
 
 #[test]
+fn s8_5_s8_6_before_the_first_word_progress_and_comments_never_start_the_stall_limit() {
+    // The owner's answer to OVERNIGHT-DECISIONS.md 64 b: reading a long
+    // prompt counts under the first-word limit only. A comment and a
+    // progress event 1.6 s apart, then the first word 1.6 s later, with a
+    // 1 s stall limit.
+    let progress = json!({"choices": [], "prompt_progress": {"processed": 10, "total": 99}});
+    let reply = Reply {
+        lead_in: vec![": processing".to_owned(), format!("data: {progress}")],
+        lead_in_delay_ms: 1600,
+        ..Reply::default()
+    };
+    let settings =
+        "[timeouts]\nkeepalive_seconds = 1\nfirst_token_seconds = 30\nstream_stall_seconds = 1\n";
+    let (setup, gateway, found) = ready_model("s8_6_not_before_the_first_word", reply, settings);
+    let started = Instant::now();
+    let mut stream = open(&found, &chat(&json!({})));
+    assert_eq!(stream.head().status, 200);
+    let all = blocks(&mut stream);
+    assert!(started.elapsed() >= Duration::from_millis(4800));
+    assert!(
+        !all.iter().any(|block| block.contains("\"error\"")),
+        "{all:?}"
+    );
+    // The model server's comment and progress event are passed on.
+    assert!(all.iter().any(|block| block == ": processing"), "{all:?}");
+    assert!(
+        all.iter().any(|block| block.contains("prompt_progress")),
+        "{all:?}"
+    );
+    assert_eq!(all.last().map(String::as_str), Some("data: [DONE]"));
+    finish(setup, gateway);
+}
+
+#[test]
+fn s8_5_s8_7_a_model_servers_comment_is_not_the_first_word() {
+    // The owner's answer to OVERNIGHT-DECISIONS.md 64 a.
+    let reply = Reply {
+        lead_in: vec![": processing".to_owned()],
+        hold: Some(Hold::AfterChunks(1)),
+        ..Reply::default()
+    };
+    let settings =
+        "[timeouts]\nkeepalive_seconds = 1\nfirst_token_seconds = 2\nstream_stall_seconds = 1\n";
+    let (setup, gateway, found) = ready_model("s8_5_comment_not_first_word", reply, settings);
+    let started = Instant::now();
+    let mut stream = open(&found, &chat(&json!({})));
+    assert_eq!(stream.head().status, 200);
+    let all = blocks(&mut stream);
+    assert!(started.elapsed() >= Duration::from_secs(2));
+    let events = events(&all);
+    assert_eq!(events.len(), 2, "{all:?}");
+    assert_eq!(events[0], ": processing");
+    assert_eq!(
+        data(events[1]),
+        gateway_error("no reply within 2 s", "first_token_timeout")
+    );
+    finish(setup, gateway);
+}
+
+#[test]
 fn s8_5_s8_6_a_plain_reply_is_cut_off_when_its_body_is_late_or_stalls() {
     for (test, hold, settings) in [
         (

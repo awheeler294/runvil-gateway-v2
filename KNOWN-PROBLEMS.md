@@ -458,6 +458,17 @@ pre-push checks. 12 tests have still never run in Chrome. The approved runs
 are used up; the next one needs the owner's go. The owner's end-of-day log
 check covers runs 2 to 5 (6:37 PM, then 7:22 to 7:28 PM).
 
+### The owner's standing order (2026-11-21)
+
+The owner no longer checks the Security log: the 7:51 AM check on
+2026-11-20 proved the fix. The one-Chrome-per-run cap and the alarm stay in
+place for good. Full browser runs may now run as needed (one Chrome per run,
+alarm on); a run goes on past a failing test, still on its one Chrome, so
+one run shows every problem; problems are fixed test-first and the run is
+repeated. If the alarm ever goes off, all browser runs stop and the owner is
+told. Once a run passes in full, the browser tests go back into the
+pre-push checks.
+
 ## 2026-11-20, milestone 8.1: one "leaky" test in nextest's report
 
 - **Test:** `gateway` `llama::place::tests::s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`.

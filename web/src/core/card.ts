@@ -7,8 +7,10 @@
 // `style`, `class`, `id` and `data-` attribute are dropped. DOMPurify parses
 // in an inert document of its own and gives back the cleaned nodes, never
 // HTML text to parse again. Links keep their address only when it leads to
-// `http:`, `https:`, `mailto:` or one of this page's own paths or anchors,
-// and open in a new tab without telling the site where they came from;
+// `http:`, `https:` or `mailto:` outside the Gateway's own pages (a link to
+// one of those, relative or on the page's origin, shows as plain text: the
+// owner's answer, OVERNIGHT-DECISIONS.md 69 b), and open in a new tab
+// without telling the site where they came from;
 // pictures keep theirs only for `https:` (the only outside pictures the
 // page's policy loads, S-3.13). Where DOMPurify cannot run, nothing is
 // shown (OVERNIGHT-DECISIONS.md, entries 66 and 67).
@@ -64,7 +66,7 @@ export const ATTRIBUTES: readonly string[] = ["align", "alt", "colspan", "height
 /** The hint beside a table or code too wide for the panel (S-20.16). */
 export const SIDEWAYS = "Scroll sideways for more";
 
-/** Where a card's own paths are read from; only the scheme of the result matters. */
+/** Where a card's addresses are read from when the page's own address is not known. */
 const BASE = "http://page.invalid/config/";
 
 /** The schemes a link may lead to (S-3.14). */
@@ -86,19 +88,49 @@ export function markdownToHtml(markdown: string): string {
   return new Marked({ gfm: true, breaks: false }).parse(markdown, { async: false });
 }
 
-/** `address` read as the browser reads it, against the page's own address; `null` when it cannot be. */
-function resolved(address: string): URL | null {
+/** `address` read as the browser reads it, against the page's address `page`; `null` when it cannot be. */
+function resolved(address: string, page: string = BASE): URL | null {
   try {
-    return new URL(address, BASE);
+    return new URL(address, page);
   } catch {
     return null;
   }
 }
 
-/** Whether a link to `href` keeps its address (S-3.14): `http:`, `https:`, `mailto:`, or a path or anchor of this page. */
-export function linkAllowed(href: string): boolean {
-  const url = resolved(href);
-  return url !== null && LINK_SCHEMES.has(url.protocol);
+/** The page's address `page` read, or `BASE` when it cannot be or has no origin of its own. */
+function pageAddress(page: string): URL {
+  const url = resolved(page);
+  return url !== null && url.origin !== "null" ? url : new URL(BASE);
+}
+
+/**
+ * Whether a link to `href`, in the page at `page`, keeps its address
+ * (S-3.14): `http:`, `https:` or `mailto:`, but never one of the Gateway's
+ * own pages, which would open with the page's sign-in. Own pages are every
+ * relative address (a path, `?query` or `#anchor`) and every absolute one
+ * on the page's origin or on a loopback address (the Gateway runs on this
+ * computer, so it may be reached under another spelling there, or from
+ * Workshop's panel, whose origin is Workshop's); such a link is shown as
+ * plain text until the spec settles S-3.14 (the owner's answer,
+ * OVERNIGHT-DECISIONS.md 69 b). A protocol-relative `//other.host/…` is an
+ * outside link.
+ */
+export function linkAllowed(href: string, page: string = BASE): boolean {
+  const base = pageAddress(page);
+  const url = resolved(href, base.href);
+  return url !== null && LINK_SCHEMES.has(url.protocol) && url.origin !== base.origin && !loopback(url.hostname);
+}
+
+/** Whether `host` (as a URL spells it) names this computer: `localhost`, `*.localhost`, 127.0.0.0/8 or `[::1]`, IPv4-mapped too. */
+function loopback(host: string): boolean {
+  const name = host.toLowerCase();
+  return (
+    name === "localhost" ||
+    name.endsWith(".localhost") ||
+    /^127\.\d+\.\d+\.\d+$/.test(name) ||
+    name === "[::1]" ||
+    /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(name)
+  );
 }
 
 /** Whether a picture at `src` keeps its address: `https:` only. */
@@ -109,12 +141,12 @@ export function pictureAllowed(src: string): boolean {
 /** Cleans HTML into nodes owned by DOMPurify's inert document; they belong to the page only once added to it. */
 export type Cleaner = (html: string) => DocumentFragment;
 
-/** The links' and pictures' own rules, after DOMPurify's checks. */
-function finish(node: Element): void {
+/** The links' and pictures' own rules, after DOMPurify's checks, for the page at `page`. */
+function finish(node: Element, page: string): void {
   const tag = node.tagName.toLowerCase();
   if (tag === "a") {
     const href = node.getAttribute("href");
-    if (href !== null && !linkAllowed(href)) {
+    if (href !== null && !linkAllowed(href, page)) {
       node.removeAttribute("href");
     }
     node.setAttribute("target", "_blank");
@@ -128,13 +160,13 @@ function finish(node: Element): void {
   }
 }
 
-/** A cleaner for `window`, or `null` where DOMPurify cannot run (it would then clean nothing). */
-export function makeCleaner(window: WindowLike): Cleaner | null {
+/** A cleaner for `window`, whose page is at `page`, or `null` where DOMPurify cannot run (it would then clean nothing). */
+export function makeCleaner(window: WindowLike, page: string): Cleaner | null {
   const purify: DOMPurify = createDOMPurify(window);
   if (!purify.isSupported) {
     return null;
   }
-  purify.addHook("afterSanitizeAttributes", finish);
+  purify.addHook("afterSanitizeAttributes", (node) => finish(node, page));
   return (html) =>
     purify.sanitize(html, {
       ALLOWED_TAGS: [...TAGS],

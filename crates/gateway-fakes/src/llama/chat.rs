@@ -11,19 +11,18 @@ use axum::response::Response;
 use serde_json::{Value, json};
 
 use super::CRASH_CODE;
-use super::control::{Hold, StreamError, ToolCallReply};
+use super::control::{Hold, Reply, StreamError, ToolCallReply};
 use super::server::Shared;
 use crate::http::{Received, answer, json};
 
 /// What the reply is made of, for one request.
 #[derive(Debug)]
 struct Plan {
-    /// The data of each event, in order (JSON text, or `[DONE]`).
-    events: Vec<String>,
+    /// Each event in order, as sent, with the pause before it.
+    events: Vec<(Duration, String)>,
     hold_after: Option<usize>,
     crash_after: Option<usize>,
     stream_error: Option<StreamError>,
-    delay: Duration,
 }
 
 fn now() -> u64 {
@@ -113,14 +112,13 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
         events.pop();
     }
     let plan = Arc::new(Plan {
-        events,
+        events: planned(reply, events),
         hold_after: match reply.hold {
             Some(Hold::AfterChunks(count)) => Some(count),
             _ => None,
         },
         crash_after: reply.crash_after_chunks,
         stream_error: reply.stream_error.clone(),
-        delay: Duration::from_millis(reply.chunk_delay_ms),
     });
     answer(
         200,
@@ -195,6 +193,27 @@ fn stream_events(
     events
 }
 
+/// Each event to send, with the pause before it: `reply`'s lead-in events,
+/// then the events whose data is `events`.
+fn planned(reply: &Reply, events: Vec<String>) -> Vec<(Duration, String)> {
+    let lead_pause = Duration::from_millis(reply.lead_in_delay_ms);
+    let chunk_pause = Duration::from_millis(reply.chunk_delay_ms);
+    let mut planned: Vec<(Duration, String)> = reply
+        .lead_in
+        .iter()
+        .map(|event| (lead_pause, format!("{event}\n\n")))
+        .collect();
+    for (index, data) in events.into_iter().enumerate() {
+        let pause = match index {
+            0 if planned.is_empty() => Duration::ZERO,
+            0 => lead_pause,
+            _ => chunk_pause,
+        };
+        planned.push((pause, format!("data: {data}\n\n")));
+    }
+    planned
+}
+
 /// `tool_calls` when the reply has tool calls, else `stop`.
 fn finish_reason(tool_calls: &[ToolCallReply]) -> &'static str {
     if tool_calls.is_empty() {
@@ -204,8 +223,8 @@ fn finish_reason(tool_calls: &[ToolCallReply]) -> &'static str {
     }
 }
 
-/// The streamed body: each event in turn, with the plan's holds, crash,
-/// error and pauses.
+/// The streamed body: each event in turn (lead-in events first), with the
+/// plan's holds, crash, error and pauses.
 fn stream_body(shared: Arc<Shared>, plan: Arc<Plan>) -> Body {
     let stream = futures_util::stream::unfold(Some(0usize), move |sent| {
         let shared = Arc::clone(&shared);
@@ -226,14 +245,11 @@ fn stream_body(shared: Arc<Shared>, plan: Arc<Plan>) -> Body {
                 let event = format!("data: {}\n\n", json!({"error": error.error}));
                 return Some((Ok::<Bytes, Infallible>(Bytes::from(event)), None));
             }
-            let event = plan.events.get(sent)?;
-            if sent > 0 && !plan.delay.is_zero() {
-                tokio::time::sleep(plan.delay).await;
+            let (pause, event) = plan.events.get(sent)?;
+            if !pause.is_zero() {
+                tokio::time::sleep(*pause).await;
             }
-            Some((
-                Ok(Bytes::from(format!("data: {event}\n\n"))),
-                Some(sent + 1),
-            ))
+            Some((Ok(Bytes::from(event.clone())), Some(sent + 1)))
         }
     });
     Body::from_stream(stream)

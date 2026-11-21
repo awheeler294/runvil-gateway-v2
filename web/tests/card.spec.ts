@@ -3,7 +3,8 @@
 // rendered from Markdown and cleaned before it is shown; a hostile card runs
 // nothing (no script, no event handler, no `javascript:` or `data:`
 // address, no frame, form, style or SVG survives); links open in a new tab
-// without telling the site where they came from; `https:` pictures load,
+// without telling the site where they came from, and links to the page's
+// own pages show as plain text; `https:` pictures load,
 // others lose their address; wide tables and code scroll sideways with
 // "Scroll sideways for more"; a repo without a card (404) or whose card
 // failed shows no "README". The test answers the Gateway's routes itself,
@@ -47,7 +48,7 @@ const HOSTILE_CARD = [
   "- one",
   "- two",
   "",
-  `[site](https://example.test/page) [bad](javascript:${RAN}) [data](data:text/html,<script>${RAN}</script>) [own](#usage)`,
+  `[site](https://example.test/page) [bad](javascript:${RAN}) [data](data:text/html,<script>${RAN}</script>) [own](#usage) [admin](/admin/library)`,
   "",
   "![logo](https://pictures.test/logo.png) ![plain](http://pictures.test/plain.png) ![inline](data:image/png;base64,AAAA)",
   "",
@@ -150,10 +151,13 @@ async function cardIsCleaned(page: Page, open: Open): Promise<void> {
   await expect(card.locator("ul li")).toHaveText(["one", "two"]);
   await expect(card.locator("p", { hasText: "raw paragraph" })).toHaveCount(1);
 
-  // Links: only http(s), mailto and the page's own; each in a new tab, no referrer.
-  await expect(card.locator("a[href]")).toHaveCount(2);
+  // Links: only http(s) and mailto outside the Gateway's own pages; each in
+  // a new tab, no referrer. Links to the page's own pages show as plain text
+  // (OVERNIGHT-DECISIONS.md 69 b).
+  await expect(card.locator("a[href]")).toHaveCount(1);
   await expect(card.locator("a[href]").first()).toHaveAttribute("href", "https://example.test/page");
-  await expect(card.locator("a[href]").nth(1)).toHaveAttribute("href", "#usage");
+  await expect(card.locator("a:not([href])", { hasText: /^own$/ })).toHaveCount(1);
+  await expect(card.locator("a:not([href])", { hasText: /^admin$/ })).toHaveCount(1);
   for (const link of await card.locator("a").all()) {
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");

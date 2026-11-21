@@ -41,7 +41,7 @@ export function drawCard(): CardPart {
       }
       shown = markdown;
       unwatch();
-      cleaner ??= makeCleaner(window);
+      cleaner ??= makeCleaner(window, window.location.href);
       const card = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
       if (card === null) {
         body.replaceChildren();

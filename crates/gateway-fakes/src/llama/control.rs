@@ -141,7 +141,8 @@ pub struct Reply {
     /// its `id`, `type` and `function.name`, then its arguments in two
     /// pieces; the reply then finishes with `tool_calls`.
     pub tool_calls: Vec<ToolCallReply>,
-    /// A pause, in milliseconds, before each streamed event after the first.
+    /// A pause, in milliseconds, before each streamed event after the first
+    /// (with `lead_in`, the first chunk waits `lead_in_delay_ms` instead).
     pub chunk_delay_ms: u64,
     /// Hold the reply until the test creates the file `release` in the state
     /// folder. A plain (not streamed) reply is held before it is sent,
@@ -164,6 +165,15 @@ pub struct Reply {
     /// For a streamed reply: end the stream cleanly after the last chunk,
     /// with no `data: [DONE]` and no error event. Plain replies ignore it.
     pub end_without_done: bool,
+    /// For a streamed reply: events sent before the first chunk, each as
+    /// written (its lines without the blank line that ends it, such as
+    /// `: processing` or `data: {"prompt_progress": ...}`), each after a
+    /// pause of `lead_in_delay_ms`, as is the first chunk after them. They
+    /// count as events for "after n chunks". Plain replies ignore them.
+    pub lead_in: Vec<String>,
+    /// The pause, in milliseconds, before each `lead_in` event and the
+    /// first chunk after them.
+    pub lead_in_delay_ms: u64,
 }
 
 impl Default for Reply {
@@ -179,6 +189,8 @@ impl Default for Reply {
             error: None,
             stream_error: None,
             plain_piece_bytes: None,
+            lead_in: Vec::new(),
+            lead_in_delay_ms: 0,
         }
     }
 }

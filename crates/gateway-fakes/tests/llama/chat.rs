@@ -242,6 +242,33 @@ async fn sends_slow_chunks() {
 }
 
 #[tokio::test]
+async fn sends_lead_in_events_before_the_first_chunk() {
+    let control = with_reply(Reply {
+        content: "a".to_owned(),
+        lead_in: vec![
+            ": processing".to_owned(),
+            r#"data: {"choices":[],"prompt_progress":{"processed":5}}"#.to_owned(),
+        ],
+        lead_in_delay_ms: 150,
+        ..Reply::default()
+    });
+    let (fake, running) = started("lead-in", &control).await;
+    let started = std::time::Instant::now();
+    let body = running.chat(chat_body(true)).await.text().await.unwrap();
+    // Two lead-in events and the first chunk, each after its pause.
+    assert!(started.elapsed() >= Duration::from_millis(450));
+    assert!(
+        body.starts_with(
+            ": processing\n\ndata: {\"choices\":[],\"prompt_progress\":{\"processed\":5}}\n\ndata: {"
+        ),
+        "{body}"
+    );
+    assert!(body.ends_with("data: [DONE]\n\n"), "{body}");
+    running.stop();
+    fake.remove();
+}
+
+#[tokio::test]
 async fn crashes_instead_of_a_plain_reply() {
     let control = with_reply(Reply {
         crash_after_chunks: Some(0),

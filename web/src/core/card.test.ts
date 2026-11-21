@@ -12,8 +12,11 @@ import { JSDOM } from "jsdom";
 
 import { ATTRIBUTES, type Cleaner, SIDEWAYS, TAGS, cleanCard, linkAllowed, makeCleaner, markdownToHtml, pictureAllowed, withoutFrontMatter, wrapWide } from "./card.ts";
 
+/** The page's address in these tests, as the Gateway serves it. */
+const PAGE = "http://127.0.0.1:52011/config/";
+
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
-const made = makeCleaner(dom.window as unknown as Parameters<typeof makeCleaner>[0]);
+const made = makeCleaner(dom.window as unknown as Parameters<typeof makeCleaner>[0], PAGE);
 if (made === null) {
   throw new Error("DOMPurify does not run in jsdom");
 }
@@ -51,7 +54,7 @@ function onlyAllowed(box: HTMLElement): void {
     assert.ok(own.has(name), `kept the attribute ${name}: ${box.innerHTML}`);
   }
   for (const link of Array.from(box.querySelectorAll("a[href]"))) {
-    assert.ok(linkAllowed(link.getAttribute("href") ?? ""), link.outerHTML);
+    assert.ok(linkAllowed(link.getAttribute("href") ?? "", PAGE), link.outerHTML);
   }
   for (const picture of Array.from(box.querySelectorAll("img[src]"))) {
     assert.ok(pictureAllowed(picture.getAttribute("src") ?? ""), picture.outerHTML);
@@ -125,8 +128,8 @@ test("s20_16_s3_14_allowed_formatting_survives", () => {
   assert.deepEqual(links, [
     ["https://example.com/x?a=1", "_blank", "noopener noreferrer"],
     ["mailto:a@example.com", "_blank", "noopener noreferrer"],
-    ["#usage", "_blank", "noopener noreferrer"],
-    ["docs/usage.md", "_blank", "noopener noreferrer"],
+    [null, "_blank", "noopener noreferrer"],
+    [null, "_blank", "noopener noreferrer"],
   ]);
   const pictures = Array.from(box.querySelectorAll("img")).map((img) => [img.getAttribute("src"), img.getAttribute("alt"), img.getAttribute("referrerpolicy")]);
   assert.deepEqual(pictures, [
@@ -174,6 +177,43 @@ test("s3_14_r75_javascript_and_data_addresses_lose_their_address", () => {
   assert.equal(box.querySelectorAll("a[href]").length, 0, box.innerHTML);
   assert.equal(box.querySelectorAll("a").length, 11);
   assert.equal(box.querySelectorAll("img[src]").length, 0, box.innerHTML);
+});
+
+test("s3_14_links_to_the_pages_own_pages_are_shown_as_plain_text", () => {
+  // The owner's answer to OVERNIGHT-DECISIONS.md 69 b: no link in a card
+  // opens one of the Gateway's own pages with the page's sign-in.
+  const box = shown(
+    [
+      "[usage](#usage) [library](/admin/library) [file](docs/usage.md) [query](?q=1)",
+      "[stop](http://127.0.0.1:52011/shutdown) [same](//127.0.0.1:52011/admin/status)",
+      '<a href="../admin/system">system</a> <a href="">empty</a>',
+      "[outside](//example.com/x) [site](https://example.com/)",
+      // The Gateway runs on this computer: any loopback address may be it,
+      // under another spelling or, in Workshop's panel, another origin.
+      "[local](http://localhost:52011/admin/library) [six](http://[::1]:52011/admin/system)",
+      "[other](https://127.0.0.2/x) [sub](http://gw.localhost:52011/) [mapped](http://[::ffff:127.0.0.1]:52011/)",
+    ].join("\n"),
+  );
+  onlyAllowed(box);
+  const links = Array.from(box.querySelectorAll("a")).map((link) => [link.textContent, link.getAttribute("href")]);
+  assert.deepEqual(links, [
+    ["usage", null],
+    ["library", null],
+    ["file", null],
+    ["query", null],
+    ["stop", null],
+    ["same", null],
+    ["system", null],
+    ["empty", null],
+    ["outside", "//example.com/x"],
+    ["site", "https://example.com/"],
+    ["local", null],
+    ["six", null],
+    ["other", null],
+    ["sub", null],
+    ["mapped", null],
+  ]);
+  assert.doesNotMatch(box.innerHTML, /admin|shutdown|usage\.md|52011|127\.0\.0\.2/);
 });
 
 test("s3_14_r75_frames_objects_forms_and_page_tags_are_removed", () => {
@@ -248,13 +288,25 @@ test("s3_14_r75_raw_html_inside_markdown_is_cleaned_like_any_other", () => {
   assert.equal(box.querySelector("td a")?.getAttribute("href"), "https://example.com");
 });
 
-test("s3_14_links_keep_only_http_https_mailto_and_the_pages_own_paths", () => {
-  for (const good of ["https://example.com", "http://example.com/a", "HTTPS://EXAMPLE.COM", "mailto:a@b.c", "#part", "docs/x.md", "./x", "../x", "/config/", "?q=1", "//example.com/x"]) {
-    assert.equal(linkAllowed(good), true, good);
+test("s3_14_links_keep_only_http_https_and_mailto_and_never_the_pages_own_paths", () => {
+  for (const good of ["https://example.com", "http://example.com/a", "HTTPS://EXAMPLE.COM", "mailto:a@b.c", "//example.com/x", "https://192.168.1.5/x"]) {
+    assert.equal(linkAllowed(good, PAGE), true, good);
   }
   for (const bad of ["javascript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "\u0001javascript:alert(1)", "data:text/html,x", "vbscript:x", "file:///C:/x", "blob:https://a/b", "ftp://a/b", "tel:123", "http://[bad"]) {
-    assert.equal(linkAllowed(bad), false, JSON.stringify(bad));
+    assert.equal(linkAllowed(bad, PAGE), false, JSON.stringify(bad));
   }
+  // The page's own pages (the owner's answer to OVERNIGHT-DECISIONS.md
+  // 69 b): every relative address, any absolute one on the page's origin,
+  // and any on a loopback address, which may be another Gateway or this one.
+  const own = ["#part", "#/discover", "docs/x.md", "./x", "../x", "/config/", "/admin/library", "?q=1", "", " /admin/library", "\\admin", "//127.0.0.1:52011/admin/library", "http://127.0.0.1:52011/shutdown", "HTTP://127.0.0.1:52011/config/#x", "http://127.0.0.1:9999/admin/library", "https://127.0.0.1:52011/config/", "http://localhost/x", "http://[::1]:1/x"];
+  for (const ownPage of own) {
+    assert.equal(linkAllowed(ownPage, PAGE), false, JSON.stringify(ownPage));
+  }
+  // With no page address known, relative addresses are still the page's own.
+  for (const ownPage of ["#part", "docs/x.md", "/admin/library", "?q=1"]) {
+    assert.equal(linkAllowed(ownPage), false, ownPage);
+  }
+  assert.equal(linkAllowed("https://example.com"), true);
   assert.equal(pictureAllowed("https://example.com/a.png"), true);
   for (const bad of ["http://example.com/a.png", "data:image/png;base64,AAAA", "pics/a.png", "/config/icons/runvil-icon.png", "//example.com/a.png", "javascript:x"]) {
     assert.equal(pictureAllowed(bad), false, bad);
@@ -263,7 +315,7 @@ test("s3_14_links_keep_only_http_https_mailto_and_the_pages_own_paths", () => {
 
 test("s3_14_where_the_cleaning_cannot_run_nothing_is_shown", () => {
   // A window without a document: DOMPurify cannot clean there.
-  assert.equal(makeCleaner({} as Parameters<typeof makeCleaner>[0]), null);
+  assert.equal(makeCleaner({} as Parameters<typeof makeCleaner>[0], PAGE), null);
   const failing: Cleaner = () => {
     throw new Error("broken");
   };

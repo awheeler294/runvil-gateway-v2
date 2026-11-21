@@ -2,13 +2,18 @@
 //! stall between pieces (S-8.6), with the keep-alive interval (S-8.1).
 //!
 //! A reply's [`Clock`] starts when the request is handled for its model.
-//! The model server's headers, and then its first body bytes other than
-//! progress events (S-8.3), must come before the first-word deadline; each
-//! progress event whose `processed` is larger than any before starts that
-//! limit again. Once any body bytes have come, a gap longer than the stall
-//! limit ends the reply. The Gateway's own comments never touch either
-//! clock. In an event stream the first word is a whole event, so an event
-//! still arriving is not one yet (OVERNIGHT-DECISIONS.md 64).
+//! The model server's headers, and then its first word, must come before
+//! the first-word deadline; each progress event (S-8.3) whose `processed`
+//! is larger than any before starts that limit again. In an event stream
+//! the first word is the first whole event that is neither a progress event
+//! nor a comment (an event of `:` lines only), so an event still arriving
+//! is not one yet; in a plain reply it is the first body bytes. Only once
+//! the first word has come does the stall limit run: a gap between body
+//! bytes longer than it ends the reply, a model server's comment counting
+//! as bytes. Before the first word only the first-word limit runs, so a
+//! long prompt is never cut by the stall limit: the owner's decision
+//! (OVERNIGHT-DECISIONS.md 64), where S-8.6 starts the stall limit at the
+//! first body bytes. The Gateway's own comments never touch either clock.
 
 use std::time::Duration;
 
@@ -16,6 +21,7 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tokio::time::Instant;
 
+use super::sse::{comment, data};
 use crate::http::error::{ApiError, ErrorType};
 
 /// The limits every relayed reply gets, from `[timeouts]` (S-2.22).
@@ -58,6 +64,8 @@ pub(super) struct Clock {
     first_by: Option<Instant>,
     /// When the last body bytes came; `None` before any.
     last_piece: Option<Instant>,
+    /// Whether the first word came.
+    spoke: bool,
     /// The largest `processed` of the progress events so far.
     processed: Option<u64>,
 }
@@ -69,6 +77,7 @@ impl Clock {
             limits,
             first_by: limits.first_word.and_then(|limit| at.checked_add(limit)),
             last_piece: None,
+            spoke: false,
             processed: None,
         }
     }
@@ -89,20 +98,23 @@ impl Clock {
         self.last_piece = Some(now);
     }
 
-    /// Notes the first word.
-    pub(super) fn first_word(&mut self) {
+    /// Notes the first word, come at `now`: the first-word limit stops, and
+    /// the stall limit starts.
+    pub(super) fn first_word(&mut self, now: Instant) {
         self.first_by = None;
+        self.spoke = true;
+        self.last_piece = Some(now);
     }
 
-    /// Notes one whole event of a stream, whose data is `data`, at `now`:
-    /// before the first word, a progress event whose `processed` is larger
-    /// than any before starts the first-word limit again (S-8.3); any other
-    /// event is the first word.
-    pub(super) fn event(&mut self, data: Option<&str>, now: Instant) {
-        if self.first_by.is_none() {
+    /// Notes one whole event `event` of a stream, come at `now`: before the
+    /// first word, a progress event whose `processed` is larger than any
+    /// before starts the first-word limit again (S-8.3), and neither it nor
+    /// a comment is the first word; any other event is.
+    pub(super) fn event(&mut self, event: &[u8], now: Instant) {
+        if self.spoke || comment(event) {
             return;
         }
-        match data.map_or(Kind::Other, kind) {
+        match data(event).as_deref().map_or(Kind::Other, kind) {
             Kind::Progress(Some(processed))
                 if self.processed.is_none_or(|before| processed > before) =>
             {
@@ -113,21 +125,19 @@ impl Clock {
                     .and_then(|limit| now.checked_add(limit));
             }
             Kind::Progress(_) => {}
-            Kind::Other => self.first_word(),
+            Kind::Other => self.first_word(now),
         }
     }
 
-    /// The next deadline and its limit, if any runs.
+    /// The next deadline and its limit, if any runs: before the first word
+    /// only the first-word limit, after it only the stall limit.
     pub(super) fn next(&self) -> Option<(Instant, Expired)> {
-        let stall = self
-            .last_piece
-            .and_then(|last| last.checked_add(self.limits.stall))
-            .map(|at| (at, Expired::Stall));
-        let first = self.first_by.map(|at| (at, Expired::FirstWord));
-        match (first, stall) {
-            (Some(first), Some(stall)) => Some(if stall.0 < first.0 { stall } else { first }),
-            (first, stall) => first.or(stall),
+        if !self.spoke {
+            return self.first_by.map(|at| (at, Expired::FirstWord));
         }
+        self.last_piece
+            .and_then(|last| last.checked_add(self.limits.stall))
+            .map(|at| (at, Expired::Stall))
     }
 
     /// The message and code of `expired` (S-8.7).

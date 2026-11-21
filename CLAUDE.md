@@ -83,9 +83,11 @@ developer: report briefly and in plain language. The current plan is
   tests, stop and tell the owner why. Playwright, a test tool, may carry
   bundled code under Blue Oak 1.0.0 and CC-BY-4.0 (the owner's OK,
   2026-11-19), as a tool only; nothing from it ships.
-- The browser tests are switched off (the owner's order, 2026-11-19; see
-  KNOWN-PROBLEMS.md). Do not run them, or anything else that starts Chrome,
-  until the owner says so.
+- Browser tests (the owner's order, 2026-11-21; KNOWN-PROBLEMS.md): full
+  browser runs may run as needed, always one Chrome per run, with the alarm
+  on; both stay in place for good. If the alarm ever goes off, stop all
+  browser runs and tell the owner. Nothing else may start Chrome. The owner
+  no longer checks the Security log per run.
 - llama.cpp only from github.com/ggml-org/llama.cpp official releases; every
   download is checked against its published checksum.
 - There is no CI for the MVP. Before every push, all of these pass on this
@@ -113,7 +115,8 @@ developer: report briefly and in plain language. The current plan is
   authentication in any way (the owner's rule, 2026-11-19, after sprint 4's
   browser tests locked the account; KNOWN-PROBLEMS.md). Before any test
   starts a program that might check the Windows password (a browser, for
-  example), prove with the owner that it causes no failed sign-in. Never
+  example), prove with the owner that it causes no failed sign-in (done for
+  the browser tests: the 2026-11-20 7:51 AM check, KNOWN-PROBLEMS.md). Never
   change Windows settings (lockout rules, accounts, passwords, security
   policies) to get around this.
 - Test downloads: at most 3 GB, only with at least 5 GB free, into a

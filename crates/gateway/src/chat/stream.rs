@@ -111,8 +111,9 @@ impl Plain {
                 piece = self.pieces.recv() => return match piece? {
                     Piece::Bytes(bytes) if bytes.is_empty() => continue,
                     Piece::Bytes(bytes) => {
-                        self.clock.piece(Instant::now());
-                        self.clock.first_word();
+                        // A plain reply's bytes are all words: the first
+                        // stops the first-word limit, each holds off a stall.
+                        self.clock.first_word(Instant::now());
                         Some(Ok(bytes))
                     }
                     Piece::Broke(reason) => Some(Err(io::Error::other(reason))),
@@ -315,7 +316,7 @@ impl Events {
     /// Passes on one event from the model server, come at `now`.
     fn event(&mut self, event: Vec<u8>, now: Instant) {
         let data = data(&event);
-        self.clock.event(data.as_deref(), now);
+        self.clock.event(&event, now);
         match data.as_deref() {
             Some("[DONE]") => {
                 self.ended_well = true;
@@ -467,3 +468,7 @@ pub(super) fn contract_error(error: &Value) -> Value {
 #[cfg(test)]
 #[path = "stream-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stream-limits-tests.rs"]
+mod limits_tests;

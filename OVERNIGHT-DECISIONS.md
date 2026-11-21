@@ -617,6 +617,20 @@ start. Existing code is not moved. For the new work only:
     (a) A model server's own comment line counts as the first word;
     harmless with llama-server, but online providers send "processing"
     comments. Both are spec questions; the code follows the spec as written.
+    **The owner's answer (2026-11-21):** (a) "a model server's comment
+    line doesn't count as its first word": an event of comment lines only
+    (each starting with `:`) no longer ends the first-word wait, like a
+    progress event; after the first word, comment bytes still count as
+    activity for the stall limit. (b) "make sure a long prompt on this
+    laptop never gets cut off. Reading the prompt counts under the
+    20-minute limit, not the 2-minute one": the stall limit now runs only
+    after the first word; before it, only the first-word limit runs,
+    whatever bytes come (progress events, comments, part of an event). A
+    plain reply's first bytes are its first word, as before. This departs
+    from S-8.6's literal words ("once any body bytes ... have arrived") by
+    the owner's decision. With the first-word limit off (0), nothing runs
+    before the first word. `chat/limits.rs`; the fake llama-server can now
+    send events before its first chunk (`lead_in`) for the outside tests.
 
 65. **Model cards: what the Gateway's `.../readme` route does where the
     spec is silent (S-17.14).** (a) "A repo without a card" is Hugging
@@ -672,7 +686,8 @@ start. Existing code is not moved. For the new work only:
     out, never shown uncleaned. *Why:* S-3.14's list read literally; no
     referrer so card sites do not learn the page's address (in the panel,
     Workshop's). *How easy to change:* `linkAllowed`, `pictureAllowed` and
-    `finish` in `web/src/core/card.ts`.
+    `finish` in `web/src/core/card.ts`. (Changed by the owner's answer under
+    69 b: relative and same-origin links now show as plain text.)
 
 68. **How the card shows on the page (S-20.16).** The "README" heading and
     card come after the versions table. Nothing shows while the card is
@@ -711,6 +726,18 @@ start. Existing code is not moved. For the new work only:
     S-3.14's first rule says. If you prefer, relative links could lose
     their address like other refused links (a line in `linkAllowed`,
     `web/src/core/card.ts`). Your call.
+    **The owner's answer (2026-11-21):** "Until then, show those links as
+    plain text." A link in a card that points at the Gateway's own pages
+    now loses its address like other refused links (its text stays, no
+    link): every relative address (a path, `?query`, `#anchor`, or empty)
+    and every absolute address on the page's own origin (scheme, host and
+    port), read against the page's address, or on a loopback address
+    (`localhost`, `*.localhost`, 127.x.x.x, `[::1]`; after review: the
+    Gateway may be reached under another spelling, and in Workshop's
+    panel the page's origin is Workshop's). A protocol-relative
+    `//other.host/...` is an outside link and stays one. This holds until
+    the spec side settles S-3.14; entry 67's "relative addresses" no longer
+    keep their address. `linkAllowed` in `web/src/core/card.ts`.
     (c) **For the owner to see: the web check now allows jsdom in Node
     tests only.** `cargo xtask web-check` lets Node test files
     (`*.test.ts`), and only them, import `jsdom` (26.1.0, MIT, a test-only

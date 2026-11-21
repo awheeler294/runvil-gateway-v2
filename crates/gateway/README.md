@@ -68,9 +68,11 @@ silence, the model server's own error event is put in the contract's shape
 and ends the stream, and a stream that breaks or ends without `[DONE]` ends
 with an `upstream_transport` error event. A reply must start within
 `[timeouts] first_token_seconds` (default 1200, 0 for none) of the
-Gateway taking the request, and may not pause longer than
-`stream_stall_seconds` (default 120) between pieces, keep-alives not
-counting: headers too late are 504 `first_token_timeout` (in an early
+Gateway taking the request (a model server's prompt-progress events and
+comment lines are not its start), and once it has started may not pause
+longer than `stream_stall_seconds` (default 120) between pieces,
+keep-alives not counting, so reading a long prompt is never cut off by
+the stall limit (the owner's answer, OVERNIGHT-DECISIONS.md 64): headers too late are 504 `first_token_timeout` (in an early
 stream, its one event and `[DONE]`); later, a stream ends with a
 `first_token_timeout` or `stream_stall_timeout` error event and a plain
 reply is cut off, and the request to the model server is dropped (S-8.5,

@@ -41,22 +41,29 @@ fn s8_5_the_headers_and_first_word_share_one_deadline_from_the_start() {
 }
 
 #[test]
-fn s8_6_once_bytes_come_the_stall_clock_runs_and_the_earlier_deadline_counts() {
+fn s8_6_s8_5_the_stall_clock_runs_only_after_the_first_word() {
+    // Before the first word only the first-word limit runs, whatever bytes
+    // come (the owner's answer to OVERNIGHT-DECISIONS.md 64 b).
     let start = Instant::now();
     let mut clock = Clock::start(limits(Some(20), 3), start);
     clock.piece(start + SECOND);
-    assert_eq!(clock.next(), Some((start + 4 * SECOND, Expired::Stall)));
-    clock.piece(start + 18 * SECOND);
     assert_eq!(
         clock.next(),
         Some((start + 20 * SECOND, Expired::FirstWord))
     );
-    clock.first_word();
+    clock.piece(start + 18 * SECOND);
+    clock.first_word(start + 18 * SECOND);
     assert_eq!(clock.next(), Some((start + 21 * SECOND, Expired::Stall)));
-    // Without a first-word limit, the stall clock alone.
+    clock.piece(start + 25 * SECOND);
+    assert_eq!(clock.next(), Some((start + 28 * SECOND, Expired::Stall)));
+    // Without a first-word limit, nothing runs before the first word, and
+    // the stall clock alone after it.
     let mut clock = Clock::start(limits(None, 3), start);
     clock.piece(start);
-    assert_eq!(clock.next(), Some((start + 3 * SECOND, Expired::Stall)));
+    assert_eq!(clock.next(), None);
+    clock.piece(start + 9 * SECOND);
+    clock.first_word(start + 9 * SECOND);
+    assert_eq!(clock.next(), Some((start + 12 * SECOND, Expired::Stall)));
 }
 
 #[test]
@@ -64,20 +71,39 @@ fn s8_5_growing_progress_restarts_the_first_word_clock_and_is_not_the_first_word
     let start = Instant::now();
     let mut clock = Clock::start(limits(Some(10), 120), start);
     let event = |processed: u64| {
-        json!({"choices": [], "prompt_progress": {"total": 100, "cache": 0, "processed": processed, "time_ms": 5}}).to_string()
+        let data = json!({"choices": [], "prompt_progress": {"total": 100, "cache": 0, "processed": processed, "time_ms": 5}});
+        format!("data: {data}\n\n").into_bytes()
     };
-    clock.event(Some(&event(10)), start + 4 * SECOND);
+    clock.event(&event(10), start + 4 * SECOND);
     assert_eq!(clock.first_by(), Some(start + 14 * SECOND));
     // Not larger than before: no restart.
-    clock.event(Some(&event(10)), start + 6 * SECOND);
+    clock.event(&event(10), start + 6 * SECOND);
     assert_eq!(clock.first_by(), Some(start + 14 * SECOND));
-    clock.event(Some(&event(50)), start + 8 * SECOND);
+    clock.event(&event(50), start + 8 * SECOND);
     assert_eq!(clock.first_by(), Some(start + 18 * SECOND));
-    // A comment or any other event is the first word.
-    clock.event(None, start + 9 * SECOND);
+    // Any other event is the first word, one without data included.
+    clock.event(b"event: ping\n\n", start + 9 * SECOND);
     assert_eq!(clock.first_by(), None);
     // Once it came, nothing starts it again.
-    clock.event(Some(&event(90)), start + 10 * SECOND);
+    clock.event(&event(90), start + 10 * SECOND);
+    assert_eq!(clock.first_by(), None);
+}
+
+#[test]
+fn s8_5_a_model_servers_comment_is_not_the_first_word() {
+    // The owner's answer to OVERNIGHT-DECISIONS.md 64 a.
+    let start = Instant::now();
+    let mut clock = Clock::start(limits(Some(10), 120), start);
+    for comment in [&b": processing\n\n"[..], b":\r\n\r\n", b": one\n: two\n\n"] {
+        clock.event(comment, start + 4 * SECOND);
+        assert_eq!(clock.first_by(), Some(start + 10 * SECOND), "{comment:?}");
+        assert_eq!(
+            clock.next(),
+            Some((start + 10 * SECOND, Expired::FirstWord))
+        );
+    }
+    // A comment line beside data: the data decides.
+    clock.event(b": note\ndata: {\"a\":1}\n\n", start + 5 * SECOND);
     assert_eq!(clock.first_by(), None);
 }
 

@@ -5217,25 +5217,34 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function markdownToHtml(markdown) {
     return new ne({ gfm: true, breaks: false }).parse(markdown, { async: false });
   }
-  function resolved(address) {
+  function resolved(address, page = BASE) {
     try {
-      return new URL(address, BASE);
+      return new URL(address, page);
     } catch {
       return null;
     }
   }
-  function linkAllowed(href) {
-    const url = resolved(href);
-    return url !== null && LINK_SCHEMES.has(url.protocol);
+  function pageAddress(page) {
+    const url = resolved(page);
+    return url !== null && url.origin !== "null" ? url : new URL(BASE);
+  }
+  function linkAllowed(href, page = BASE) {
+    const base = pageAddress(page);
+    const url = resolved(href, base.href);
+    return url !== null && LINK_SCHEMES.has(url.protocol) && url.origin !== base.origin && !loopback(url.hostname);
+  }
+  function loopback(host) {
+    const name = host.toLowerCase();
+    return name === "localhost" || name.endsWith(".localhost") || /^127\.\d+\.\d+\.\d+$/.test(name) || name === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(name);
   }
   function pictureAllowed(src) {
     return resolved(src)?.protocol === "https:";
   }
-  function finish(node) {
+  function finish(node, page) {
     const tag = node.tagName.toLowerCase();
     if (tag === "a") {
       const href = node.getAttribute("href");
-      if (href !== null && !linkAllowed(href)) {
+      if (href !== null && !linkAllowed(href, page)) {
         node.removeAttribute("href");
       }
       node.setAttribute("target", "_blank");
@@ -5248,12 +5257,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       node.setAttribute("referrerpolicy", "no-referrer");
     }
   }
-  function makeCleaner(window2) {
+  function makeCleaner(window2, page) {
     const purify = purify_default(window2);
     if (!purify.isSupported) {
       return null;
     }
-    purify.addHook("afterSanitizeAttributes", finish);
+    purify.addHook("afterSanitizeAttributes", (node) => finish(node, page));
     return (html2) => purify.sanitize(html2, {
       ALLOWED_TAGS: [...TAGS],
       ALLOWED_ATTR: [...ATTRIBUTES],
@@ -5319,7 +5328,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         shown2 = markdown;
         unwatch();
-        cleaner ??= makeCleaner(window);
+        cleaner ??= makeCleaner(window, window.location.href);
         const card = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
         if (card === null) {
           body.replaceChildren();
