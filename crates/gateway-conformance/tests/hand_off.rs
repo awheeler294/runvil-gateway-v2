@@ -163,6 +163,61 @@ mod tests {
         home.remove().unwrap();
     }
 
+    /// The programs and arguments a release build would have started to
+    /// open each URL: a line each, the parts separated by tabs.
+    #[cfg(windows)]
+    fn opened_commands(home: &TestHome) -> Vec<Vec<String>> {
+        let path = home.home().join(".runvil").join("test-opened-commands.txt");
+        fs::read_to_string(path)
+            .unwrap_or_default()
+            .lines()
+            .map(|line| line.split('\t').map(str::to_owned).collect())
+            .collect()
+    }
+
+    /// Checks `command` opens `url` in the default browser: Windows' own
+    /// `rundll32.exe` in the System32 folder, asked to hand the whole URL,
+    /// as one argument, to the URL's own program (the default browser).
+    #[cfg(windows)]
+    fn opens_in_the_browser(command: &[String], url: &str) {
+        let root = std::env::var_os("SystemRoot").unwrap();
+        let rundll32 = PathBuf::from(root)
+            .join("System32")
+            .join("rundll32.exe")
+            .to_string_lossy()
+            .to_lowercase();
+        assert_eq!(command.len(), 3, "{command:?}");
+        assert_eq!(command[0].to_lowercase(), rundll32, "{command:?}");
+        assert_eq!(command[1], "url.dll,FileProtocolHandler", "{command:?}");
+        assert_eq!(command[2], url, "{command:?}");
+    }
+
+    /// The owner's bug of 2026-11-21: a double-click beside a running
+    /// Gateway opened File Explorer at a folder instead of the page.
+    #[cfg(windows)]
+    #[test]
+    fn c3_5_c3_6_c8_3_the_page_opens_in_the_default_browser_not_explorer() {
+        let home =
+            TestHome::new("c3_5_c3_6_c8_3_the_page_opens_in_the_default_browser_not_explorer")
+                .unwrap();
+        let command = GatewayCommand::new(&home).arg("--browser");
+        let (gateway, found) = start_live(&home, command).unwrap();
+        wait_for_log(&home, "opened the Settings page in the default browser");
+        // As a double-click launches it: no arguments.
+        let finished = GatewayCommand::new(&home)
+            .like_workshop()
+            .run(EXIT_TIMEOUT)
+            .unwrap();
+        assert!(finished.status.success());
+        let commands = opened_commands(&home);
+        assert_eq!(commands.len(), 2, "{commands:?}");
+        for command in &commands {
+            opens_in_the_browser(command, &settings_url(&found));
+        }
+        gateway.kill().unwrap();
+        home.remove().unwrap();
+    }
+
     #[test]
     fn c3_5_a_launch_that_waited_for_a_starting_gateway_opens_nothing() {
         let home = TestHome::new("c3_5_a_launch_that_waited_for_a_starting_gateway_opens_nothing")

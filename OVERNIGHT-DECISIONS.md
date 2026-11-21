@@ -1157,3 +1157,30 @@ to change.
     Microsoft's windows-rs), only on Windows, to read and write the two
     values with no unsafe code. It was already built into the Gateway
     through hyper-util, so nothing new is compiled. *Undo:* none needed.
+128. **The browser is opened through `rundll32.exe url.dll,FileProtocolHandler
+    <Settings URL>`, not Explorer** (the owner's bug of 2026-11-21; it
+    replaces the Explorer part of decision 118). With the builds from the
+    tray work on (12:19 and 12:46 releases), a double-click beside a
+    running Gateway opened File Explorer at a folder instead of the page:
+    decision 118 had started `explorer.exe <URL>`, and Explorer is not made
+    to take a web address; when it does not take its argument it shows its
+    start folder. Feature 4 changed nothing in the release opener (only
+    where test builds keep their record), and feature 4's own build still
+    opened through `ShellExecuteW`. Now `rundll32.exe`, from the System32
+    folder Windows names (`GetSystemDirectoryW`, not an environment
+    variable), hands the whole URL as one argument to the program Windows
+    has for `http` addresses, as a clicked web link opens; it is started
+    the same detached way, outside the Gateway's job, so the browser it
+    starts stays open after the Gateway stops (decision 118's reason
+    kept). It is a long-standing, widely used way to open a web address
+    from a program; `cmd.exe` is never used (`&` and `%` in a URL).
+    Only a plain `http://` address of printable characters with no space
+    or quote is opened, so it cannot be split or changed on the way; any
+    other is refused with a reason that does not show the URL (the key).
+    The tray's Settings item, `--browser` and a second launch all use this
+    one opener. Test builds now also record the program and arguments a
+    release build would start, in `test-opened-commands.txt` beside
+    `test-opened-urls.txt`, and the outside test
+    `c3_5_c3_6_c8_3_the_page_opens_in_the_default_browser_not_explorer`
+    checks them (it failed first, showing `C:\Windows\explorer.exe`).
+    *Undo:* none needed.

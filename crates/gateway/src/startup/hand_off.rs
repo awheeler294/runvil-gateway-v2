@@ -3,9 +3,10 @@
 //! (`--browser`, and a second launch), once a Gateway serves.
 //!
 //! Test builds (the test safeguard's, R-41) never open a browser: they add
-//! the URL as a line to `test-opened-urls.txt` in the Gateway v2 folder,
-//! which the safeguard has checked is inside the test's temporary folder,
-//! and the tests read it there.
+//! the URL as a line to `test-opened-urls.txt` in the state folder, and the
+//! program and arguments a release build would start for it as a line to
+//! `test-opened-commands.txt` there; the safeguard has checked that folder
+//! is inside the test's temporary folder, and the tests read them there.
 
 use std::io::{self, Write as _};
 
@@ -96,16 +97,29 @@ fn print_line(line: &str) -> io::Result<()> {
 
 /// Opens `url` in the default browser, detached from the Gateway so the
 /// browser stays open after it ([`super::detached`]). Test builds add it
-/// to the record the tests read instead (see the module).
+/// to the record the tests read instead (see the module), and the program
+/// and arguments a release build would start for it to a second record.
 #[cfg(debug_assertions)]
 pub(crate) fn open(url: &str, places: &Places) -> Result<(), String> {
-    let path = places.opened_urls();
+    let (program, args) = super::detached::browser(url)?;
+    let command = std::iter::once(program.into_os_string())
+        .chain(args)
+        .map(|part| part.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("\t");
+    record(&places.opened_urls(), url, places)?;
+    record(&places.opened_commands(), &command, places)
+}
+
+/// Test builds: adds `line` to the record at `path`.
+#[cfg(debug_assertions)]
+fn record(path: &std::path::Path, line: &str, places: &Places) -> Result<(), String> {
     let written = std::fs::create_dir_all(&places.state_dir).and_then(|()| {
         let mut file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&path)?;
-        file.write_all(format!("{url}\n").as_bytes())
+            .open(path)?;
+        file.write_all(format!("{line}\n").as_bytes())
     });
     written.map_err(|error| format!("cannot record it in {}: {error}", path.display()))
 }

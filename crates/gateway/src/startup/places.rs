@@ -225,6 +225,14 @@ impl Places {
         self.state_dir.join("test-opened-urls.txt")
     }
 
+    /// `test-opened-commands.txt`, where test builds record, for each URL
+    /// they would have opened, the program and arguments a release build
+    /// would start to open it: a line each, the parts separated by tabs.
+    #[cfg(debug_assertions)]
+    pub(crate) fn opened_commands(&self) -> PathBuf {
+        self.state_dir.join("test-opened-commands.txt")
+    }
+
     /// Every place, named, in a fixed order.
     #[cfg_attr(
         not(debug_assertions),

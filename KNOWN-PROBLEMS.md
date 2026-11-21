@@ -558,3 +558,27 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   test ends. PING.EXE stops by itself after about 7 seconds (8 pings, one
   second apart). Nothing else is left behind. Not a fault; the test is
   unchanged.
+
+## 2026-11-21: a double-click opened File Explorer, not the Settings page
+
+- **What the owner saw:** with a Gateway running, double-clicking
+  `runvil-gateway.exe` in the install folder opened File Explorer at
+  `C:\Users\cleanroom\Documents` instead of the Settings page in the
+  browser. The day before it opened the page.
+- **Cause:** the tray work (commit 3541fc3, decision 118) changed how the
+  browser is opened, from Windows' `ShellExecuteW` to starting
+  `explorer.exe <Settings URL>`. Explorer is not made to take a web
+  address; when it does not take its argument it shows its start folder.
+  Every release built from 12:19 on had this (the tray's Settings item and
+  `--browser` too); feature 4's build (10:04) did not, so the swapped-in
+  build was a later one. Feature 4 did not change the opener.
+- **Fix (decision 128):** the page is now opened with Windows' own
+  `rundll32.exe url.dll,FileProtocolHandler <Settings URL>` from the
+  System32 folder, the whole URL as one argument, still started outside the
+  Gateway's job so the browser stays open after the Gateway stops. The
+  outside test
+  `c3_5_c3_6_c8_3_the_page_opens_in_the_default_browser_not_explorer`
+  checks the exact program and arguments (test builds record them and never
+  open anything); it failed on the old code and passes now. Not yet seen
+  working on the real desktop: the owner's next swap of the release build
+  will show it.

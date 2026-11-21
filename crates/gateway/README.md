@@ -122,8 +122,12 @@ start), which counts in place of the key from the page itself
 (`Sec-Fetch-Site` `same-origin` or `none`). `--print-url` prints the
 Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
-`--login`). Test builds never open a browser: they record the URL in
-`<home>/.runvil/test-opened-urls.txt`.
+`--login`). The page opens through `rundll32.exe
+url.dll,FileProtocolHandler <url>` (System32), started outside the
+Gateway's job so the browser outlives it. Test builds never open a
+browser: they record the URL in `<home>/.runvil/test-opened-urls.txt`
+and the program and arguments a release build would start in
+`<home>/.runvil/test-opened-commands.txt`.
 The command line (C-3.6) also has `--no-tray` (no tray icon) and
 `runvil-gateway diagnostics [--config <PATH>]` (S-1.27,
 `startup::diagnostics`): a pretty-printed JSON report of the state folder,
@@ -148,7 +152,7 @@ there), Settings (opens the Settings URL), Launch at Login (ticked when
 or removes it, C-3.10, `startup::registry`)
 and Quit (the same clean stop as `POST /shutdown`).
 Workshop and the browser are started detached and outside the Gateway's
-job object (`startup::detached`; the browser through `explorer.exe`), so
+job object (`startup::detached`; the browser through `rundll32.exe`), so
 they stay open after it. Test builds never show the icon: they log
 `the tray icon is left out in test builds (R-41)`, and never touch the
 real registry: they use an empty stand-in (speech included).

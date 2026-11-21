@@ -286,6 +286,17 @@ fn c8_3_s3_3_the_trays_settings_item_opens_the_settings_url() {
     let opened = fs::read_to_string(places.opened_urls()).unwrap();
     assert_eq!(opened, format!("{url}\n"));
     assert_eq!(url, "http://127.0.0.1:4321/auth?key=the-key");
+    // The same opener as `--browser` and a second launch (the owner's bug
+    // of 2026-11-21: not Explorer).
+    let command = fs::read_to_string(places.opened_commands()).unwrap();
+    let (program, args) = crate::startup::detached::browser(&url).unwrap();
+    assert!(program.ends_with("rundll32.exe"), "{}", program.display());
+    let expected = format!(
+        "{}\turl.dll,FileProtocolHandler\t{url}\n",
+        program.display()
+    );
+    assert_eq!(args.len(), 2);
+    assert_eq!(command, expected);
 }
 
 #[test]
