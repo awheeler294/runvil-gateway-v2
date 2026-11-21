@@ -534,6 +534,13 @@ downloaded (it stopped before the download button), and the test's
 folder was removed as usual. The one real download is still to be done,
 with the owner's go.
 
+**Run 17, the real Hugging Face test once more, by the owner's go (6:29:35
+to 6:29:58 AM, 251 GB free): passed; alarm quiet.** Discover opened the
+real repo through the Gateway, showed "409 MiB", and "↓ Download" fetched
+the 429 MB file into the test's temporary home; the fixture removed the
+folder and checked it gone. Every browser test has now run and passed in
+Chrome.
+
 **Run 10 (inside the second push, 5:16:28 to 5:21:07 AM; the browser part
 about one minute of it): 53 passed; alarm quiet.** The push went through.
 

@@ -31,6 +31,9 @@ not repeated below.
 ## A. Finishing what is built
 
 ### 1. Reviews of the overnight work
+- **Done 2026-11-20:** each of 8.1, 8.2 and 8.3 was reviewed by a fresh
+  helper the same night (see their commits); 8.1's fixes were made
+  test-first, 8.2 and 8.3 had no clear bugs.
 - **What:** a fresh helper reviews milestones 8.1 (security fixes), 8.2
   (chat time limits) and 8.3 (model descriptions), which are built and
   pass their checks but are not yet reviewed. Clear bugs are fixed
