@@ -22,6 +22,14 @@ developer: report briefly and in plain language. The current plan is
   COMPATIBILITY.md and Workshop's own code (cppalliance/runvil-workshop).
   If those leave a gap, stop and ask the owner; do not look at the old
   Gateway. A later sprint may compare against it, only when the owner says so.
+- GitHub issues (the owner's OK, 2026-11-21), to check old bugs against
+  the new Gateway: the issues, open and closed, of cppalliance/runvil-gateway
+  and of the other public cppalliance repos whose names start with "runvil"
+  (not runvil-design). Read only what each bug was: its title, description
+  and the comments describing the problem. Never open linked pull requests,
+  commits, code or fixes, and never use the old Gateway's code; the
+  start-fresh rule still applies. Skip anything about Unsloth Studio or a
+  proof of concept. Never comment, react or open anything on any repo.
 - Never read: gateway-poc, Unsloth Studio's code, repos, install or data
   files, any assessment by Vinnie, the runvil-design repo, any `.unsloth` or
   `.studio_links` folder.

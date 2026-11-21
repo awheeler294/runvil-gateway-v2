@@ -515,6 +515,9 @@ that call (the details shown come from the row), so the count was taken
 before the fifth call arrived through the stand-in Workshop. The test now
 waits for all five calls first. The page was right; nothing changed in it.
 
+**Run 10 (inside the second push, 5:16:28 to 5:21:07 AM; the browser part
+about one minute of it): 53 passed; alarm quiet.** The push went through.
+
 ## 2026-11-20, milestone 8.1: one "leaky" test in nextest's report
 
 - **Test:** `gateway` `llama::place::tests::s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`.
