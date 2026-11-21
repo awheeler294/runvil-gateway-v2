@@ -40,6 +40,9 @@ not repeated below.
 - **Before:** nothing.
 
 ### 2. Browser tests switched back on
+- **Done 2026-11-21:** run 8 passed in full; the browser tests run in the
+  pre-push checks again (KNOWN-PROBLEMS.md). The real Hugging Face test
+  still waits for the owner's go.
 - **What:** a full run of the browser tests in Chrome that passes, then the
   tests go back into the checks before every push. 12 browser tests have
   never run. Also the one test against the real Hugging Face (a 429 MB
@@ -94,6 +97,7 @@ housekeeping that fits here.
 - **From:** Workshop needs it (C-12.1, C-12.3, C-12.4, C-3.2). Spec S-2.1 to
   S-2.5, S-2.11, S-2.16 to S-2.27, S-2.29, S-2.32, S-1.12. LATER.md: a
   profile naming a model twice refused, and `max_request_mb` read.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil#72`: an older settings file stopped the Gateway at start, the reason only in the log (C-12.3).
 - **Size:** large (3 to 4).
 - **Before:** nothing. **Note:** once built, a trial run would use your
   real `.runvil` folder, where the old Gateway's files live. Tests stay in
@@ -104,6 +108,7 @@ housekeeping that fits here.
   works, and your choice is remembered across restarts.
 - **From:** Workshop needs it (C-7.1 to C-7.3, C-12.2, C-3.8). Spec S-10.26,
   S-1.2.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#30` (with 35): a new, unapplied profile set active became "No profile", and that stuck after a restart.
 - **Size:** medium (1 to 2).
 - **Before:** 4.
 
@@ -117,6 +122,7 @@ housekeeping that fits here.
   S-1.27. LATER.md's launch and log items, and letting the program that
   opens the browser outlive the Gateway (today every program the Gateway
   starts ends with it), which the tray's Settings item needs.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#2`: with no home folder, even `--help` and the diagnostics report failed.
 - **Size:** medium to large (2 to 3). Tested inside the code and by you by
   hand, as CLAUDE.md allows for the tray and Launch at Login.
 - **Before:** 4 and 5.
@@ -129,6 +135,7 @@ housekeeping that fits here.
   (403); a fixed address can be set; optional access from the home network.
 - **From:** Workshop needs it (C-10.2, C-10.4, C-1.5, C-1.6, C-8.1). Spec
   S-3.2 to S-3.6, S-2.28, S-20.1.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#26` (with 26): any program on the computer could read the saved provider keys without the Gateway's key.
 - **Size:** medium (2).
 - **Before:** 4.
 
@@ -197,6 +204,7 @@ answers match Studio's.
   needs, picks the largest context that fits, spreads a model over cards,
   retries after running out of memory, shows live card use.
 - **From:** spec section 12 (S-12.2 to S-12.51), S-11.4.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil#171` (with 36): a small model got a 4,096-token context though it supports 32K, so Workshop refused it; Discover had shown it as a fit.
 - **Size:** large (4 to 6). Much of it can only be tried on other hardware.
 - **Before:** 12.
 
@@ -232,6 +240,7 @@ answers match Studio's.
   retry. Also WHAT-TO-STEAL item 9: tests for streams cut at odd places.
 - **From:** spec section 7 (S-7.1 to S-7.25). The Harness client's tests
   (C-17.1) cannot yet send tools through the real client (LATER.md).
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-harness#12`: a local model never gave several tool calls in one reply, because llama.cpp was never asked to. S-7.21 says this setting is not sent, so this needs the owner's answer first.
 - **Size:** large (3).
 - **Before:** 14 and 15.
 
@@ -292,6 +301,7 @@ answers match Studio's.
   S-17.31, S-17.32. LATER.md: starting offline, download log lines,
   working out the checksum while the file arrives instead of reading it
   again, and a stronger guard for the first-run download test.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-workshop#16` (with 32): dictation stopped working while a model was downloading.
 - **Size:** large (3 to 4).
 - **Before:** 11 and 22.
 
@@ -308,6 +318,7 @@ answers match Studio's.
   private models, the Hugging Face relay, and "Gated"/"Private" answers.
 - **From:** spec S-17.4 to S-17.12, S-17.15, S-17.30, S-17.34, S-3.8,
   S-18.4, S-18.13 to S-18.15, S-10.30, S-2.25. Left out of MVP 2.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#25`: "Test Connection" called a made-up Hugging Face token valid.
 - **Size:** medium (2).
 - **Before:** 26 (the token is saved encrypted).
 
@@ -323,6 +334,7 @@ answers match Studio's.
 - **From:** spec S-2.6 to S-2.10, S-2.12 to S-2.15, S-10.23, S-10.27,
   S-10.32. PLAN.md questions 2 and 6 (saved keys on a round trip; the key
   file on Windows).
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#24`: after Apply the page showed the new settings while the Gateway ran the old ones until a restart. `runvil-gateway#26` (with 7): saved provider keys readable by any program on the computer.
 - **Size:** large (3).
 - **Before:** 4.
 
@@ -381,6 +393,7 @@ answers match Studio's.
 - **From:** Workshop needs it (C-9.1 to C-9.3). Spec S-23.1 to S-23.7,
   S-1.2. WHAT-TO-STEAL item 1: a test that another website cannot open
   the live connection.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#21`: speech worked only with an NVIDIA card (one fixed build whatever the hardware). `runvil-workshop#16` (with 23): dictation stopped during a download. `runvil-gateway#29` (with 35): removing one speech model from a profile failed with a raw error.
 - **Size:** large (3).
 - **Before:** 4, 5 and 23 (speech models come by pinned-link downloads,
   S-18.37, and the command queue). **Note:** PLAN.md question 4: the spec
@@ -415,6 +428,7 @@ answers match Studio's.
 - **From:** Workshop needs part of it (C-8.2's apply and revert messages,
   C-8.4, C-8.5). Spec S-20.4 to S-20.6, S-20.21 to S-20.25, S-20.27,
   S-20.28.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#27`: the Profiles heading showed twice, with a wide gap. `runvil-gateway#28`: the status line said "0 models" while the active profile had two. `runvil-gateway#29` (with 32): removing a speech model from a profile failed with a raw error and no hint. `runvil-gateway#30` (with 5): a new profile set active became "No profile".
 - **Size:** large (3 to 4).
 - **Before:** 4, 5 and 26.
 
@@ -426,6 +440,7 @@ answers match Studio's.
   "Gated"/"Private" badges.
 - **From:** spec S-20.9, S-20.10, S-20.18, S-20.29 to S-20.42, S-2.30;
   the routes the page calls (C-8.5). Mostly left out of MVP 2 (LATER.md).
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil#171` (with 13): Discover showed a model as a fit that then got too small a context.
 - **Size:** large (3). Each piece waits for its server chunk.
 - **Before:** 9, 12, 21, 22, 25.
 
@@ -502,6 +517,7 @@ none as a must-have.
   it, but the cache routes in it are on the spec's "later" list (S-19.39),
   so its test proves the rest works and those answer "not found". Its
   `/admin/` part also grows with chunk 35.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#20`: the address the Gateway prints shows only "not found" (S-20.44 is on the spec's later list).
 - **Size:** small (1).
 - **Before:** nothing.
 

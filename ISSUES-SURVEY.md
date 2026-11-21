@@ -56,6 +56,51 @@ are in (c).
   expects. (Online providers are chunk 29.) **S-8.5, S-8.6, S-6.13 to
   S-6.15, C-4.5**
 
+### Tests (2026-11-21)
+
+Outside tests that would catch each bug, run against the current Gateway.
+Nothing in the Gateway was changed.
+
+- `runvil-gateway#10` (empty key) → already caught by
+  `c12_5_s1_1_a_broken_settings_file_is_logged_and_nothing_is_published`
+  and `c3_2_c12_5_a_detached_launch_that_fails_says_why_in_the_log`, which
+  check the exact words `server.api_key must not be empty` → **PASSES**;
+  nothing added. NOT TESTED: a `${VAR}` key that turns out empty (`${...}`,
+  S-2.3, is not built), and a file with no key at all (S-2.15: a key is
+  then made and saved, not built yet).
+- `runvil-gateway#22` (Discover box losing letters) →
+  `s20_15_typing_quickly_while_results_arrive_keeps_every_letter_in_a_browser`
+  and `..._in_workshops_panel` (`web/tests/discover-typing.spec.ts`) → **PASSES** in Chrome (browser
+  run 13, 2026-11-21; run 12 failed only on the test's own long made-up
+  name, which the page shortens on purpose, since fixed).
+- `runvil-workshop#6` (running Gateway not accepted) →
+  `c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_is_attached_to_and_kept`
+  → **PASSES** (started by Workshop or directly).
+- `runvil-workshop#11` (unfamiliar "thinking" value) →
+  `c5_1_c5_2_s6_21_every_entry_says_never_always_or_switchable_whatever_the_template`
+  and `s6_21_c5_1_a_thinking_setting_other_than_the_three_stops_start_up_naming_it`
+  → **PASSES**.
+- `runvil-workshop#17` (downloaded model missing from the list) →
+  `s10_4_c7_4_s10_23_s9_1_a_downloaded_model_once_loaded_is_listed_and_shown_at_once`
+  → **PASSES**. The page's refresh after a load is already in the
+  `s20_11_...` browser tests. NOT TESTED: a chat that waits for a load
+  already running (that part of S-10.4 is not built).
+- `runvil#64` (model server's message lost) → already caught for streamed
+  chats by
+  `c4_3_c4_4_s4_18_c11_2_the_model_servers_own_errors_keep_their_status_and_message`;
+  added
+  `s4_18_c4_4_a_plain_chat_gets_the_model_servers_own_status_and_message_whatever_its_body`
+  (plain chats, a 403, a body without a message, a long message) →
+  **PASSES**. NOT TESTED: the other model routes (not built); a log line
+  (the spec does not ask for one).
+- `runvil#70` (thinking cut off; thinking not switchable off) →
+  `s8_5_s8_6_c4_5_a_long_steady_thinking_phase_is_never_cut` and
+  `s6_15_s6_14_c4_1_thinking_is_switched_off_the_way_each_switchable_template_expects`,
+  beside the existing time-limit tests in `tests/models/limits.rs` →
+  **PASSES**. NOT TESTED from outside: the default 20-minute and 2-minute
+  limits themselves (an inside test checks them; waiting minutes is too
+  slow); online providers (not built).
+
 ## (b) Features not built yet (14)
 
 - `runvil-gateway#2` — Starting without a home folder failed even for

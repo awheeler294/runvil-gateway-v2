@@ -185,6 +185,45 @@ fn s8_5_s8_6_a_slow_but_steady_stream_is_never_cut() {
 }
 
 #[test]
+fn s8_5_s8_6_c4_5_a_long_steady_thinking_phase_is_never_cut() {
+    // Old bug runvil#70 (ISSUES-SURVEY.md): a thinking model was cut off
+    // after a fixed time although it was still working. Here it thinks far
+    // longer than either limit, one word at a time, before its answer.
+    let thought = "first second third fourth fifth sixth seventh eighth ninth tenth";
+    let reply = Reply {
+        reasoning: Some(thought.to_owned()),
+        content: "Done thinking.".to_owned(),
+        chunk_delay_ms: 450,
+        ..Reply::default()
+    };
+    let settings =
+        "[timeouts]\nkeepalive_seconds = 1\nfirst_token_seconds = 1\nstream_stall_seconds = 1\n";
+    let (setup, gateway, found) = ready_model("s8_6_long_steady_thinking", reply, settings);
+    let started = Instant::now();
+    let body = chat(&json!({"chat_template_kwargs": {"enable_thinking": true}}));
+    let all = blocks(&mut open(&found, &body));
+    assert!(started.elapsed() >= Duration::from_secs(5));
+    assert!(
+        !all.iter().any(|block| block.contains("\"error\"")),
+        "{all:?}"
+    );
+    let joined = |field: &str| -> String {
+        all.iter()
+            .filter(|block| block.starts_with("data: {"))
+            .filter_map(|block| {
+                data(block)["choices"][0]["delta"][field]
+                    .as_str()
+                    .map(str::to_owned)
+            })
+            .collect()
+    };
+    assert_eq!(joined("reasoning_content"), thought);
+    assert_eq!(joined("content"), "Done thinking.");
+    assert_eq!(all.last().map(String::as_str), Some("data: [DONE]"));
+    finish(setup, gateway);
+}
+
+#[test]
 fn s8_5_s8_6_before_the_first_word_progress_and_comments_never_start_the_stall_limit() {
     // The owner's answer to OVERNIGHT-DECISIONS.md 64 b: reading a long
     // prompt counts under the first-word limit only. A comment and a

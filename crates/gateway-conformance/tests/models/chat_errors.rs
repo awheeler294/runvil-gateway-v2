@@ -119,6 +119,88 @@ fn c4_3_c4_4_s4_18_c11_2_the_model_servers_own_errors_keep_their_status_and_mess
 }
 
 #[test]
+fn s4_18_c4_4_a_plain_chat_gets_the_model_servers_own_status_and_message_whatever_its_body() {
+    // Old bug runvil#64 (ISSUES-SURVEY.md): a model server's refusal came
+    // back only as "returned 400", without its own explanation. Here plain
+    // (not streamed) chats, a 403, a body without `error.message`, and a
+    // long message over several lines.
+    let long: String = "abc\n".repeat(1500);
+    let with = |status, error: Value| Start {
+        reply: Reply {
+            error: Some(BackendError { status, error }),
+            ..Reply::default()
+        },
+        ..Start::default()
+    };
+    let control = Control {
+        starts: vec![
+            with(
+                400,
+                json!({"code": 400, "message": "the request exceeds the available context size", "type": "exceed_context_size_error"}),
+            ),
+            with(
+                403,
+                json!({"code": 403, "message": "Invalid API Key", "type": "authentication_error"}),
+            ),
+            with(422, json!("just text")),
+            with(
+                500,
+                json!({"code": 500, "message": long, "type": "server_error"}),
+            ),
+        ],
+        ..Control::default()
+    };
+    let names = ["m400", "m403", "m422", "m500"];
+    let models: Vec<(&str, &str)> = names.iter().map(|name| (*name, "")).collect();
+    let setup = setup("plain_model_server_errors", &control, &models, "");
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &names);
+    let cut: String = "abc ".repeat(1500).chars().take(4096).collect();
+    let expected = [
+        (
+            400,
+            "invalid_request_error",
+            "upstream_client_error",
+            "the request exceeds the available context size",
+        ),
+        (
+            403,
+            "authentication_error",
+            "upstream_client_error",
+            "Invalid API Key",
+        ),
+        (
+            422,
+            "invalid_request_error",
+            "upstream_client_error",
+            "{\"error\":\"just text\"}",
+        ),
+        (500, "server_error", "upstream_error", cut.as_str()),
+    ];
+    for (name, (status, kind, code, message)) in names.iter().zip(expected) {
+        let answer = post(
+            found.port,
+            "/v1/chat/completions",
+            &[&found.bearer()],
+            &chat(&json!({"model": name, "stream": false})),
+        )
+        .unwrap();
+        assert_eq!(answer.status, status, "{name}: {}", answer.text());
+        assert_eq!(
+            answer.header("content-type"),
+            Some("application/json"),
+            "{name}"
+        );
+        assert_eq!(
+            answer.json().unwrap(),
+            json!({"error": {"message": message, "type": kind, "code": code}}),
+            "{name}"
+        );
+    }
+    finish(setup, gateway);
+}
+
+#[test]
 fn c4_3_s8_8_the_model_servers_error_event_reaches_the_caller_in_the_contracts_shape() {
     let reply = Reply {
         stream_error: Some(StreamError {

@@ -448,3 +448,7 @@ mod workshop;
 #[cfg(test)]
 #[path = "models/limits.rs"]
 mod limits;
+
+#[cfg(test)]
+#[path = "models/thinking.rs"]
+mod thinking;

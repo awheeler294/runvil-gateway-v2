@@ -1,6 +1,7 @@
 //! Launching as Workshop does: detached with no arguments and no output
 //! streams, two launches at once, a launch that has to wait, and coming
-//! back after being killed (C-3.2, C-3.5, C-3.8).
+//! back after being killed, and a Gateway left running that a new Workshop
+//! attaches to (C-1.4, C-3.2, C-3.5, C-3.8).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -15,8 +16,8 @@ mod tests {
         Discovery, LIVE_TIMEOUT, discovery_path, log_path, run_dir, settings_path, start_live,
         try_lock_file, wait_until_live,
     };
-    use gateway_conformance::http::request;
-    use gateway_conformance::{GatewayCommand, RunningGateway, TestHome};
+    use gateway_conformance::http::{RawConnection, request};
+    use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, gateway_exe};
     use serde_json::json;
 
     /// For a launch expected to stop by itself: the 30 s wait and more.
@@ -149,6 +150,86 @@ mod tests {
         );
         gateway.kill().unwrap();
         home.remove().unwrap();
+    }
+
+    /// Applies Workshop's stale rule (C-1.4) to `home`'s `gateway.json`, in
+    /// its order, and checks that it attaches to `gateway`: the file parses,
+    /// names the running process (the one this test started from the built
+    /// program, so that program's name is the process's: `runvil-gateway`),
+    /// with a boot identity; `/health` and then `/v1/models` with the file's key
+    /// answer on one connection; and the file still names the same process.
+    fn assert_workshop_attaches(home: &TestHome, gateway: &mut RunningGateway) -> Discovery {
+        let found = Discovery::parse(&fs::read(discovery_path(home)).unwrap())
+            .expect("gateway.json does not parse as the contract's six fields");
+        assert!(gateway.is_running());
+        assert_eq!(found.pid, gateway.id());
+        let program = gateway_exe().unwrap();
+        let name = program
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .to_lowercase();
+        assert!(
+            name == "runvil-gateway.exe" || name == "runvil-gateway",
+            "{name}"
+        );
+        assert_ne!(found.epoch, 0);
+        assert!(!found.started_at.trim().is_empty());
+        let port = found.port;
+        let mut connection = RawConnection::open(port).unwrap();
+        connection
+            .send(&format!(
+                "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: keep-alive\r\n\r\n"
+            ))
+            .unwrap();
+        assert_eq!(connection.read_response().unwrap().status, 200);
+        connection
+            .send(&format!(
+                "GET /v1/models HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n{}\r\n\r\n",
+                found.bearer()
+            ))
+            .unwrap();
+        let models = connection.read_response().unwrap();
+        assert!(
+            (200..300).contains(&models.status),
+            "{} {}",
+            models.status,
+            models.text()
+        );
+        let again = Discovery::parse(&fs::read(discovery_path(home)).unwrap()).unwrap();
+        assert_eq!(again.pid, found.pid);
+        assert_eq!(again.epoch, found.epoch);
+        found
+    }
+
+    #[test]
+    fn c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_is_attached_to_and_kept() {
+        // Old bug runvil-workshop#6 (ISSUES-SURVEY.md): a Gateway left
+        // running from an earlier session was not accepted by a new
+        // Workshop, which kept launching and retrying. The Gateway left
+        // running may have been started by Workshop or directly.
+        for (variant, by_workshop) in [("by_workshop", true), ("directly", false)] {
+            let home = TestHome::new(&format!(
+                "c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_{variant}"
+            ))
+            .unwrap();
+            let first = if by_workshop {
+                workshop(&home)
+            } else {
+                GatewayCommand::new(&home)
+            };
+            let (mut gateway, found) = start_live(&home, first).unwrap();
+            // The new Workshop session reads the file and attaches.
+            assert_eq!(assert_workshop_attaches(&home, &mut gateway), found);
+            // A launch anyway (C-3.5): it exits 0 and the file still proves
+            // the same live Gateway.
+            let finished = workshop(&home).run(EXIT_TIMEOUT).unwrap();
+            assert!(finished.status.success(), "{variant}: {}", log(&home));
+            assert_eq!(servings(&home), 1, "{variant}: {}", log(&home));
+            assert_eq!(assert_workshop_attaches(&home, &mut gateway), found);
+            gateway.kill().unwrap();
+            home.remove().unwrap();
+        }
     }
 
     #[test]

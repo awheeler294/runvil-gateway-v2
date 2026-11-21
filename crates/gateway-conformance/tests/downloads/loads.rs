@@ -1,10 +1,13 @@
-//! Downloads and loads of the same repo (S-18.21), and a load's own row in
-//! the download list (S-18.16).
+//! Downloads and loads of the same repo (S-18.21), a load's own row in the
+//! download list (S-18.16), and a downloaded model loaded while the Gateway
+//! runs, in the model list and the progress stream (S-10.4, C-7.4).
 
 use std::time::{Duration, Instant};
 
-use gateway_conformance::http::{post, send_post};
+use gateway_conformance::events::EventStream;
+use gateway_conformance::http::{post, request, send_post};
 use gateway_fakes::hf::{FileOptions, HfConfig};
+use gateway_fakes::llama::{self, Control, Start};
 use serde_json::{Value, json};
 
 use super::tests::{FILE, MODEL, REPO, finish, refusal, rows, setup, start, wait_for};
@@ -27,6 +30,97 @@ fn wait_rows(
         assert!(started.elapsed() < Duration::from_secs(60), "{listed:?}");
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// Reads `/admin/progress` until a `data:` block satisfies `done`; its JSON.
+fn wait_progress(events: &mut EventStream, done: impl Fn(&Value) -> bool) -> Value {
+    let started = Instant::now();
+    loop {
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "no such progress"
+        );
+        let block = events
+            .next_block(Duration::from_secs(30))
+            .unwrap()
+            .expect("the progress stream ended");
+        if let Some(text) = block.strip_prefix("data: ") {
+            let event: Value = serde_json::from_str(text).unwrap();
+            if done(&event) {
+                return event;
+            }
+        }
+    }
+}
+
+#[test]
+fn s10_4_c7_4_s10_23_s9_1_a_downloaded_model_once_loaded_is_listed_and_shown_at_once() {
+    // Old bug runvil-workshop#17 (ISSUES-SURVEY.md): a model downloaded
+    // through the Gateway and running did not appear in Workshop's model
+    // menu without a restart.
+    let setup = setup(
+        "s10_4_a_downloaded_model_once_loaded",
+        50_000,
+        &HfConfig::default(),
+        "",
+    );
+    let found = &setup.found;
+    let key = found.bearer();
+    let answer = start(found, &[&key], &json!({"source": MODEL}));
+    assert_eq!(answer.status, 202, "{}", answer.text());
+    let done = wait_for(found, 1, |row| row["status"] != json!("running"));
+    assert_eq!(done["status"], "done", "{done}");
+    // The model server's load is held until the test lets it go.
+    let state = setup.home.root().join("llama-state");
+    let held = Start {
+        load_until_released: true,
+        ..Start::default()
+    };
+    llama::write_control(&state, &Control::every_start(held)).unwrap();
+    let mut events = EventStream::open(found.port, "/admin/progress", &[&key]).unwrap();
+    assert_eq!(events.head().status, 200);
+    wait_progress(&mut events, |_| true);
+    // Two loads of it at once share one load (S-10.4).
+    let body = json!({"model": MODEL}).to_string();
+    let mut first = send_post(found.port, "/admin/load-model", &[&key], &body).unwrap();
+    let mut second = send_post(found.port, "/admin/load-model", &[&key], &body).unwrap();
+    let busy = wait_progress(&mut events, |event| event["busy"] == json!(true));
+    let text = busy["text"].as_str().unwrap();
+    assert!(text.starts_with("Starting "), "{busy}");
+    let models = |found: &gateway_conformance::discovery::Discovery| -> Vec<String> {
+        let answer = request(found.port, "GET", "/v1/models", &[&found.bearer()]).unwrap();
+        answer.json().unwrap()["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert!(models(found).is_empty());
+    llama::release_load(&state).unwrap();
+    for connection in [&mut first, &mut second] {
+        let answer = connection.read_response().unwrap();
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        let loaded = answer.json().unwrap();
+        assert_eq!(loaded["status"], "loaded", "{loaded}");
+        assert_eq!(loaded["model"], MODEL, "{loaded}");
+        // Listed as soon as the load answers, without a restart.
+        assert_eq!(models(found), [MODEL], "{loaded}");
+    }
+    let started: Vec<_> = llama::runs(&state)
+        .unwrap()
+        .into_iter()
+        .filter(|run| run.start.is_some())
+        .collect();
+    assert_eq!(started.len(), 1, "{started:?}");
+    let status = request(found.port, "GET", "/admin/status", &[&key]).unwrap();
+    assert_eq!(status.json().unwrap()["models"], json!([MODEL]));
+    // The progress stream says the load has ended (S-10.23).
+    wait_progress(&mut events, |event| {
+        *event == json!({"busy": false, "text": ""})
+    });
+    drop(events);
+    finish(setup);
 }
 
 #[test]

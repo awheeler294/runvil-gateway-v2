@@ -515,6 +515,13 @@ that call (the details shown come from the row), so the count was taken
 before the fifth call arrived through the stand-in Workshop. The test now
 waits for all five calls first. The page was right; nothing changed in it.
 
+**Run 11 (inside the survey push, 5:27:31 to 5:32:26 AM): 53 passed; alarm
+quiet.** **Run 12 (5:46:42 to 5:48:05 AM): 53 passed, 2 failed; alarm
+quiet:** the new Discover typing test (old bug runvil-gateway#22) kept
+every letter but expected a 59-letter made-up name in full, which the page
+shortens on purpose; the test now uses short names. **Run 13 (5:48:31 to
+5:49:40 AM): 55 passed; alarm quiet.**
+
 **Run 10 (inside the second push, 5:16:28 to 5:21:07 AM; the browser part
 about one minute of it): 53 passed; alarm quiet.** The push went through.
 
