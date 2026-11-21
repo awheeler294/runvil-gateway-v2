@@ -303,19 +303,32 @@ test("s20_18_s20_8_s20_4_c8_2_a_download_shows_progress_cancels_and_finishes_ont
   await downloadWithProgress(page, panelOpen(page, standIn), "panel");
 });
 
+// The page's calls reach the test a moment after the clock fires them, so a
+// count is read only once it has settled: never just as the clock reaches a
+// due ask (the owner's second full run, 2026-11-20, read 1 while a second
+// ask was on its way). While idle the list is asked every 5 seconds: once on
+// opening, once more within 6, then nothing is due for 5 seconds, which is
+// when the page is hidden.
 async function downloadsAskedOnlyWhileShowing(page: Page, open: Open): Promise<void> {
   await page.clock.install();
   const fake = await fakeGateway(page);
   const opened = await open();
-  await expect.poll(() => fake.count("GET /admin/downloads")).toBeGreaterThan(0);
-  await page.clock.runFor(5_000);
-  const asked = fake.count("GET /admin/downloads");
-  await opened.frame().evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  const count = (): number => fake.count("GET /admin/downloads");
+  const setShowing = (showing: boolean): Promise<void> =>
+    opened.frame().evaluate((visible) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (visible ? "visible" : "hidden") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, showing);
+  await expect.poll(count).toBe(1);
+  await page.clock.runFor(6_000);
+  await expect.poll(count, "asked again while showing").toBe(2);
+  await setShowing(false);
   await page.clock.runFor(60_000);
-  expect(fake.count("GET /admin/downloads"), "nothing is asked while hidden").toBe(asked);
+  // Long enough for any call fired by the clock to reach the test.
+  await page.waitForTimeout(500);
+  expect(count(), "nothing is asked while hidden").toBe(2);
+  await setShowing(true);
+  await expect.poll(count, "asked again once showing").toBe(3);
 }
 
 test("s20_5_s20_8_the_downloads_are_asked_only_while_showing_in_a_browser", async ({ page, gateway }) => {

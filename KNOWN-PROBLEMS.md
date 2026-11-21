@@ -353,9 +353,7 @@ the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
   in a browser passed. Not yet known whether the page or the test is wrong.
 - **The alarm did not go off:** no new `CHROME-ALARM.txt` and no
   `CHROME-RUN-UNCHECKED.txt`; no test Chrome was left running.
-- **Status:** waiting for the owner's Security-log check (4625 and 4740,
-  7:51 to 7:52 AM). Browser tests stay off in the pre-push checks until the
-  owner confirms the log is clean.
+- **Status:** the owner checked the Security log (below): clean.
 - **Cause of the failed test (found without starting Chrome):** a fault in
   the test, not the page, and a timing one, so it fails only sometimes. The
   test's fake outage began only when the page's `/admin/system` call
@@ -367,3 +365,54 @@ the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
 - **Fixed:** the test now switches its fake outage on and off itself
   (`down(true/false)` in `web/tests/answers.spec.ts`). Page code unchanged.
   No other browser test fakes an outage. Not yet run in Chrome.
+
+### The owner's Security-log check (2026-11-20)
+
+The owner looked at Windows' Security log (failed sign-ins, Event 4625,
+and lockouts, 4740) from the owner's normal account and reported:
+
+- **The 7:51 AM run (2026-11-20) made no failed sign-in.** There is no
+  failed sign-in at all on 2026-11-20.
+- **The 6:36 PM run (2026-11-19) made none either.** Its alarm was a false
+  alarm, as Chromium's source predicted (above): Chrome rewrites its kept
+  time whether or not it signs in.
+- **The newest failed sign-in is from 2026-11-19 at 6:25 PM**, before any
+  run with the prepared profile; it belongs to the incident above.
+- **So:** the prepared profile works on Chrome 157.0.8103.79 for two runs
+  out of two. The owner then approved one more full run, and the browser
+  tests' return to the pre-push checks if it passes with the alarm quiet.
+
+### The owner's second approved full run (2026-11-20, evening)
+
+- **Approved:** by the owner, one more full run started by the conductor
+  (one Chrome per run, alarm on).
+- **Run:** `node test.ts --owner-approved`, on Chrome 157.0.8103.79
+  (158 is still waiting to install), started **6:37:03 PM** and ended
+  **6:37:30 PM** (Pacific, 2026-11-20). Chrome started once, inside that
+  window. Nothing else was running.
+- **Result:** 16 passed (the banner test fixed this morning passed in both
+  modes), 1 failed, 33 did not run (the run stops at the first failure).
+  The "1 error not part of any test" Playwright prints is its own note that
+  the run stopped early, as in the morning run.
+- **The alarm did not go off:** no `CHROME-ALARM.txt`, no
+  `CHROME-RUN-UNCHECKED.txt`, no test Chrome or test Gateway left running.
+  The owner's log check for 6:37 PM is still to come.
+- **The failed test:** `s20_5_s20_8_the_downloads_are_asked_only_while_showing_in_a_browser`
+  (`web/tests/discover.spec.ts`): "nothing is asked while hidden",
+  expected 1 ask, got 2.
+- **Cause (found without starting Chrome):** a timing fault in the test,
+  not the page, so it fails only sometimes. While idle the page asks for
+  the downloads every 5 seconds. The test moved the clock on exactly 5
+  seconds and read its count at once; the clock had just fired the second
+  ask, whose call reached the test a moment after the count was read, so it
+  seemed to come while hidden.
+- **Fixed:** the test now waits until the second ask has arrived before
+  hiding the page, waits half a second after moving the clock before
+  checking that nothing more came, and then checks the page asks again once
+  shown. The two other "nothing is asked" checks (`web/tests/answers.spec.ts`)
+  read their count straight after moving the clock too, which could hide a
+  late call (a false pass); they now wait half a second as well. Page code
+  unchanged. Not yet run in Chrome.
+- **Status:** the browser tests stay off in the pre-push checks: the owner
+  allowed switching them on only after a run that passes, and this one did
+  not. The next full run needs the owner's go.

@@ -200,6 +200,8 @@ async function stopsAsking(page: Page, opened: Opened, answers: Calls, text: str
   await expect(alert).toHaveAttribute("role", "alert");
   const url = opened.frame().url();
   await nextAsk(page, 60_000);
+  // Long enough for any call fired by the clock to reach the test.
+  await page.waitForTimeout(500);
   expect(answers.count(), "nothing more is asked").toBe(1);
   expect(opened.frame().url(), "the page does not reload itself").toBe(url);
   await expect(opened.root.locator(".rv-notice")).toHaveCount(1);
@@ -239,6 +241,8 @@ async function asksOnlyWhileShowing(page: Page, open: () => Promise<Opened>): Pr
     }, showing);
   await setShowing(false);
   await nextAsk(page, 60_000);
+  // Long enough for any call fired by the clock to reach the test.
+  await page.waitForTimeout(500);
   expect(answers.count(), "nothing is asked while hidden").toBe(1);
   await setShowing(true);
   await expect.poll(() => answers.count(), "asked again once showing").toBe(2);
