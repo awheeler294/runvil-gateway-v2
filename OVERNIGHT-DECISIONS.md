@@ -1062,3 +1062,51 @@ to change.
     subcommand, so the one the command-line library adds by itself is
     switched off: `runvil-gateway help` is an unknown argument (usage
     error, status 2) and `--help` does not list it.
+113. **Which launches show the tray** (feature 6, part 2; C-3.9): a launch
+    with no arguments (Workshop's, C-3.2), `--browser` and `--login` show
+    it; `--no-tray` and `--print-url` do not, since C-3.6 says both "serve
+    headless". The log says which: `the tray icon is shown`, or
+    `no tray icon (--no-tray)` / `(--print-url serves headless)`. Test
+    builds never show an icon (like the browser, R-41): they log `the tray
+    icon is left out in test builds (R-41)`, which the outside tests read.
+    *Undo:* none needed.
+114. **The status line.** `Starting` while the start-up work runs (S-1.1
+    steps 6 to 8: the clean-up, finding or installing llama.cpp, then the
+    profile's models) and nothing is busy; `Running - <text>` whenever the
+    progress summary is busy (C-7.4), during the start-up too, so an
+    automatic llama.cpp install shows its progress; `Running - ready`
+    otherwise. It is refreshed every tenth of a second, though not while
+    the menu is open (Windows holds the thread then). *Undo:* none needed.
+115. **Launch at Login is shown disabled and unticked** until part 3 builds
+    it (C-3.10), rather than clickable doing nothing. *Undo:* part 3.
+116. **`Error - serving stopped`** is shown when serving stops by itself
+    (the server's task failing, which only a bug could cause). The Gateway
+    then stops as before (exit status 1, S-1.1), so the line stays 3
+    seconds before the icon goes. Keeping the icon until Quit is on
+    LATER.md: it would mean a Gateway that runs without serving, which
+    Workshop's relaunch (C-3.8) would have to work around. *Undo:* see
+    LATER.md.
+117. **The Workshop item** looks for `runvil-workshop.exe` beside
+    `runvil-gateway.exe` once, when the icon appears; a Workshop put there
+    later needs the Gateway restarted to be offered. It is started with no
+    arguments, the way Workshop starts the Gateway (C-3.2): no console, a
+    new process group, standard input and output sent to null, and outside
+    the Gateway's job object, so it stays open after the Gateway stops.
+    *Undo:* none needed.
+118. **The browser is opened through Windows Explorer** (`explorer.exe
+    <Settings URL>`), started the same detached way, for every way the
+    page is opened (the tray's Settings, `--browser`, a second launch), in
+    place of `ShellExecuteW`. Explorer hands the address to the desktop's
+    own Explorer, which starts the browser, so the browser is never the
+    Gateway's child and stays open after it (the LATER.md item). The URL
+    is on Explorer's command line for a moment, as it was already on the
+    browser's. The Gateway's job object now allows breaking away, only for
+    programs started asking to (model servers never ask, so they still end
+    with the Gateway, S-1.22). Where a job the Gateway was itself started
+    in forbids it, the program is started inside it with a warning.
+    *Undo:* none needed.
+119. **Every stop removes the icon at once** (Quit, Ctrl+C, closing the
+    console, `POST /shutdown`); the stop sequence then runs as S-1.24, as
+    the sketch says ("the icon goes away"). The icon is the Runvil icon
+    scaled to 32 pixels, with the tooltip `Runvil Gateway`; a `&` in the
+    progress text is shown as written. *Undo:* none needed.

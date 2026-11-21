@@ -94,9 +94,11 @@ fn print_line(line: &str) -> io::Result<()> {
     out.flush()
 }
 
-/// Test builds: adds `url` to the record the tests read (see the module).
+/// Opens `url` in the default browser, detached from the Gateway so the
+/// browser stays open after it ([`super::detached`]). Test builds add it
+/// to the record the tests read instead (see the module).
 #[cfg(debug_assertions)]
-fn open(url: &str, places: &Places) -> Result<(), String> {
+pub(crate) fn open(url: &str, places: &Places) -> Result<(), String> {
     let path = places.opened_urls();
     let written = std::fs::create_dir_all(&places.state_dir).and_then(|()| {
         let mut file = std::fs::OpenOptions::new()
@@ -108,73 +110,11 @@ fn open(url: &str, places: &Places) -> Result<(), String> {
     written.map_err(|error| format!("cannot record it in {}: {error}", path.display()))
 }
 
-/// Opens `url` in the default browser.
+/// Opens `url` in the default browser, detached from the Gateway so the
+/// browser stays open after it ([`super::detached`]).
 #[cfg(not(debug_assertions))]
-fn open(url: &str, _: &Places) -> Result<(), String> {
-    system::open(url)
-}
-
-/// Opening a URL through the operating system; compiled in every build,
-/// so the checks see it, and called only outside test builds.
-#[cfg_attr(
-    debug_assertions,
-    expect(dead_code, reason = "test builds record the URL instead (R-41)")
-)]
-mod system {
-    /// Opens `url` in the default browser with `ShellExecuteW`, on a thread
-    /// of its own with COM started, as Windows asks.
-    #[cfg(windows)]
-    #[expect(
-        unsafe_code,
-        reason = "the default browser is reached only through the Windows API (windows-sys)"
-    )]
-    pub(super) fn open(url: &str) -> Result<(), String> {
-        use windows_sys::Win32::System::Com::{
-            COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
-        };
-        use windows_sys::Win32::UI::Shell::ShellExecuteW;
-        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-
-        let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain([0]).collect() };
-        let (verb, file) = (wide("open"), wide(url));
-        let opened = std::thread::spawn(move || {
-            let mode = (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).cast_unsigned();
-            // SAFETY: a null reserved pointer and a valid mode; COM is
-            // started for this thread only and stopped below.
-            let started = unsafe { CoInitializeEx(std::ptr::null(), mode) };
-            // SAFETY: `verb` and `file` are NUL-terminated UTF-16 that
-            // outlive the call; no window, parameters or folder are given.
-            let result = unsafe {
-                ShellExecuteW(
-                    std::ptr::null_mut(),
-                    verb.as_ptr(),
-                    file.as_ptr(),
-                    std::ptr::null(),
-                    std::ptr::null(),
-                    SW_SHOWNORMAL,
-                )
-            };
-            if started >= 0 {
-                // SAFETY: pairs the successful start above, on its thread.
-                unsafe { CoUninitialize() };
-            }
-            // ShellExecuteW's documented success: a value above 32.
-            result.addr()
-        })
-        .join()
-        .map_err(|_| "the thread opening it failed".to_owned())?;
-        if opened > 32 {
-            Ok(())
-        } else {
-            Err(format!("Windows answered {opened}"))
-        }
-    }
-
-    /// Opening a browser is built only for Windows (C-3.1).
-    #[cfg(not(windows))]
-    pub(super) fn open(_: &str) -> Result<(), String> {
-        Err("opening a browser is built only for Windows".to_owned())
-    }
+pub(crate) fn open(url: &str, _: &Places) -> Result<(), String> {
+    super::detached::open_url(url)
 }
 
 #[cfg(test)]

@@ -1,0 +1,405 @@
+//! The tray icon and its menu (C-3.9), shown once the Gateway serves (S-1.1
+//! step 5) unless the launch serves headless (`--no-tray`, `--print-url`,
+//! C-3.6).
+//!
+//! The menu, top to bottom: a disabled status line, **Workshop** (starts
+//! `runvil-workshop(.exe)` from the Gateway's own folder; disabled when it
+//! is not there), **Settings** (opens the Settings URL, C-8.3), a
+//! separator, **Launch at Login** (a check item, shown disabled until
+//! C-3.10 is built), a separator and **Quit** (the same clean stop as
+//! `POST /shutdown`, S-1.26, C-3.7). The status line is `Starting` while
+//! the start-up work runs (S-1.1 steps 6 to 8), `Running - ready` when
+//! nothing is busy, `Running - <text>` while the progress summary is busy
+//! (C-7.4), and `Error - serving stopped` once serving stopped by itself
+//! (OVERNIGHT-DECISIONS.md 113 to 119).
+//!
+//! What is here decides the menu and the actions; [`icon`] shows it with
+//! `tray-icon` on Windows. Test builds (the test safeguard's, R-41) never
+//! show an icon: they log that it is left out.
+
+mod icon;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use tokio::sync::watch;
+
+use super::cli::Launch;
+use super::places::Places;
+use super::stop::Stop;
+use crate::progress::{Progress, Summary};
+
+/// Workshop's program, looked for beside the Gateway (C-3.9).
+pub(crate) const WORKSHOP_PROGRAM: &str = if cfg!(windows) {
+    "runvil-workshop.exe"
+} else {
+    "runvil-workshop"
+};
+
+/// Where the Gateway stands, for the status line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Phase {
+    /// Serving, with its start-up work still running (S-1.1 steps 6 to 8).
+    Starting,
+    /// Serving.
+    Running,
+    /// Serving stopped by itself.
+    Stopped,
+}
+
+/// The status line's text (C-3.9): the progress text while busy (C-7.4).
+pub(crate) fn status_line(phase: Phase, progress: &Summary) -> String {
+    let busy = progress.busy && !progress.text.is_empty();
+    match phase {
+        Phase::Stopped => "Error - serving stopped".to_owned(),
+        _ if busy => format!("Running - {}", progress.text),
+        Phase::Starting => "Starting".to_owned(),
+        Phase::Running => "Running - ready".to_owned(),
+    }
+}
+
+/// A menu item the owner can choose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Choice {
+    /// Start Workshop.
+    Workshop,
+    /// Open the Settings page.
+    Settings,
+    /// Launch at Login (C-3.10, not built yet).
+    LaunchAtLogin,
+    /// Stop the Gateway.
+    Quit,
+}
+
+impl Choice {
+    /// Every choice.
+    const ALL: [Self; 4] = [
+        Self::Workshop,
+        Self::Settings,
+        Self::LaunchAtLogin,
+        Self::Quit,
+    ];
+
+    /// The menu item's id.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::Workshop => "workshop",
+            Self::Settings => "settings",
+            Self::LaunchAtLogin => "launch-at-login",
+            Self::Quit => "quit",
+        }
+    }
+
+    /// The choice whose menu item has `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.id() == id)
+    }
+}
+
+/// One line of the menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Entry {
+    /// The disabled status line.
+    Status(String),
+    /// A plain item.
+    Item {
+        /// What it does.
+        choice: Choice,
+        /// Its words.
+        text: &'static str,
+        /// Whether it can be chosen.
+        enabled: bool,
+    },
+    /// A check item.
+    Check {
+        /// What it does.
+        choice: Choice,
+        /// Its words.
+        text: &'static str,
+        /// Whether it can be chosen.
+        enabled: bool,
+        /// Whether it is ticked.
+        checked: bool,
+    },
+    /// A separator.
+    Separator,
+}
+
+/// The menu, top to bottom (C-3.9), with `status` on its first line and
+/// Workshop enabled when `workshop` is beside the Gateway.
+pub(crate) fn layout(status: String, workshop: bool) -> Vec<Entry> {
+    let item = |choice, text, enabled| Entry::Item {
+        choice,
+        text,
+        enabled,
+    };
+    vec![
+        Entry::Status(status),
+        item(Choice::Workshop, "Workshop", workshop),
+        item(Choice::Settings, "Settings", true),
+        Entry::Separator,
+        // Part 3 builds it (C-3.10); until then it is shown disabled.
+        Entry::Check {
+            choice: Choice::LaunchAtLogin,
+            text: "Launch at Login",
+            enabled: false,
+            checked: false,
+        },
+        Entry::Separator,
+        item(Choice::Quit, "Quit", true),
+    ]
+}
+
+/// Workshop's program in `dir`, when that is a file there.
+pub(crate) fn workshop_beside(dir: &Path) -> Option<PathBuf> {
+    let program = dir.join(WORKSHOP_PROGRAM);
+    program.is_file().then_some(program)
+}
+
+/// Workshop's program in the Gateway's own folder, when there (C-3.9).
+pub(crate) fn workshop_beside_gateway() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    workshop_beside(exe.parent()?)
+}
+
+/// Whether `launch` shows the tray: not when it serves headless
+/// (`--no-tray`, `--print-url`, C-3.6).
+pub(crate) const fn shows_tray(launch: Launch) -> bool {
+    !launch.no_tray && !launch.print_url
+}
+
+/// What the menu's items do.
+pub(crate) trait Actions {
+    /// Starts Workshop.
+    fn workshop(&self);
+    /// Opens the Settings page.
+    fn settings(&self);
+    /// Stops the Gateway.
+    fn quit(&self);
+}
+
+/// Does what `choice` asks with `actions`.
+pub(crate) fn react(choice: Choice, actions: &dyn Actions) {
+    match choice {
+        Choice::Workshop => actions.workshop(),
+        Choice::Settings => actions.settings(),
+        Choice::Quit => actions.quit(),
+        Choice::LaunchAtLogin => {}
+    }
+}
+
+/// The Gateway's own actions.
+pub(crate) struct Gateway {
+    /// The stop every way of stopping asks (S-1.24).
+    pub(crate) stop: Stop,
+    /// The Settings URL (C-8.3); it holds the key, so it is never logged.
+    pub(crate) settings_url: String,
+    /// The Gateway's places (test builds record opened URLs there).
+    pub(crate) places: Places,
+    /// Workshop's program beside the Gateway, if there.
+    pub(crate) workshop: Option<PathBuf>,
+}
+
+impl Actions for Gateway {
+    fn workshop(&self) {
+        let Some(program) = &self.workshop else {
+            tracing::warn!("Workshop is not beside the Gateway: {WORKSHOP_PROGRAM} was not found");
+            return;
+        };
+        match super::detached::start(program) {
+            Ok(()) => tracing::info!("the tray started Workshop ({})", program.display()),
+            Err(error) => tracing::warn!("cannot start Workshop ({}): {error}", program.display()),
+        }
+    }
+
+    fn settings(&self) {
+        match super::hand_off::open(&self.settings_url, &self.places) {
+            Ok(()) => tracing::info!("the tray opened the Settings page in the default browser"),
+            Err(error) => tracing::warn!("cannot open the Settings page from the tray: {error}"),
+        }
+    }
+
+    fn quit(&self) {
+        tracing::info!("the tray's Quit asked the Gateway to stop");
+        self.stop.request();
+    }
+}
+
+/// What the status line reads, shared with the tray's thread.
+#[derive(Debug, Clone)]
+pub(crate) struct Feed {
+    progress: watch::Receiver<Summary>,
+    stopping: watch::Receiver<bool>,
+    starting: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
+    closed: Arc<AtomicBool>,
+}
+
+impl Feed {
+    /// Reads `progress` and `stop`, starting up.
+    pub(crate) fn new(progress: &Progress, stop: &Stop) -> Self {
+        Self {
+            progress: progress.watch(),
+            stopping: stop.watch(),
+            starting: Arc::new(AtomicBool::new(true)),
+            failed: Arc::new(AtomicBool::new(false)),
+            closed: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// The mark the start-up work drops, or calls done on, when it ends.
+    pub(crate) fn started(&self) -> StartedMark {
+        StartedMark(Arc::clone(&self.starting))
+    }
+
+    /// Serving stopped by itself.
+    pub(crate) fn serving_stopped(&self) {
+        self.failed.store(true, Ordering::Relaxed);
+    }
+
+    /// The status line now.
+    pub(crate) fn line(&self) -> String {
+        let phase = if self.failed.load(Ordering::Relaxed) {
+            Phase::Stopped
+        } else if self.starting.load(Ordering::Relaxed) {
+            Phase::Starting
+        } else {
+            Phase::Running
+        };
+        status_line(phase, &self.progress.borrow())
+    }
+
+    /// Whether the icon should go: the stop was asked for, or the Gateway
+    /// is ending.
+    pub(crate) fn closing(&self) -> bool {
+        *self.stopping.borrow() || self.closed.load(Ordering::Relaxed)
+    }
+}
+
+/// Marks the start-up work done when dropped.
+#[derive(Debug)]
+pub(crate) struct StartedMark(Arc<AtomicBool>);
+
+impl StartedMark {
+    /// The start-up work has ended.
+    pub(crate) fn done(self) {
+        drop(self);
+    }
+}
+
+impl Drop for StartedMark {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
+/// How long `Error - serving stopped` stays before the icon goes with the
+/// Gateway (OVERNIGHT-DECISIONS.md 116).
+const ERROR_SHOWN: Duration = Duration::from_secs(3);
+
+/// How long a stop waits for the icon to go before going on without it.
+/// The icon's loop looks every tenth of a second and closes an open menu
+/// itself ([`icon`]), so this is only a backstop.
+const GONE_WITHIN: Duration = Duration::from_secs(2);
+
+/// The tray icon's thread, while it is shown.
+#[derive(Debug)]
+pub(crate) struct Tray {
+    feed: Feed,
+    thread: JoinHandle<()>,
+    /// Hears from the thread once its icon is gone.
+    gone: mpsc::Receiver<()>,
+}
+
+impl Tray {
+    /// Runs `body` on a thread of its own, reading `feed`.
+    pub(crate) fn spawn(
+        feed: &Feed,
+        body: impl FnOnce(&Feed) + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let thread_feed = feed.clone();
+        let (tell, gone) = mpsc::channel();
+        let thread = std::thread::Builder::new()
+            .name("tray".to_owned())
+            .spawn(move || {
+                body(&thread_feed);
+                let _ = tell.send(());
+            })?;
+        Ok(Self {
+            feed: feed.clone(),
+            thread,
+            gone,
+        })
+    }
+
+    /// Removes the icon, first showing `Error - serving stopped` when
+    /// serving stopped by itself, waiting off the async runtime's thread.
+    pub(crate) async fn end(self, failed: bool) {
+        self.end_within(failed, GONE_WITHIN).await;
+    }
+
+    /// [`Tray::end`], waiting up to `limit` for the icon to go; whether it
+    /// went.
+    pub(crate) async fn end_within(self, failed: bool, limit: Duration) -> bool {
+        tokio::task::spawn_blocking(move || self.end_now(failed, limit))
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!("cannot wait for the tray icon to go: {error}");
+                false
+            })
+    }
+
+    /// [`Tray::end_within`] on this thread: blocks.
+    pub(crate) fn end_now(self, failed: bool, limit: Duration) -> bool {
+        if failed {
+            self.feed.serving_stopped();
+            std::thread::sleep(ERROR_SHOWN);
+        }
+        self.feed.closed.store(true, Ordering::Relaxed);
+        if let Err(mpsc::RecvTimeoutError::Timeout) = self.gone.recv_timeout(limit) {
+            tracing::warn!(
+                "the tray icon did not go within {} seconds; stopping without it",
+                limit.as_secs_f32()
+            );
+            return false;
+        }
+        if self.thread.join().is_err() {
+            tracing::warn!("the tray icon's thread failed");
+        }
+        true
+    }
+}
+
+/// Shows the tray for `launch`, reading `feed` and acting through
+/// `gateway`, unless the launch serves headless. Test builds log that the
+/// icon is left out instead (R-41).
+pub(crate) fn show(launch: Launch, feed: &Feed, gateway: Gateway) -> Option<Tray> {
+    if !shows_tray(launch) {
+        let why = if launch.no_tray {
+            "--no-tray"
+        } else {
+            "--print-url serves headless"
+        };
+        tracing::info!("no tray icon ({why})");
+        return None;
+    }
+    if cfg!(debug_assertions) {
+        tracing::info!("the tray icon is left out in test builds (R-41)");
+        return None;
+    }
+    match Tray::spawn(feed, move |feed| icon::run(feed, &gateway)) {
+        Ok(tray) => Some(tray),
+        Err(error) => {
+            tracing::warn!("cannot show the tray icon: {error}");
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tray-tests.rs"]
+mod tests;

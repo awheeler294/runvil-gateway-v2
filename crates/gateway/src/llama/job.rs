@@ -13,8 +13,10 @@
 //! Windows is still making it, which can take a while). The Gateway's other
 //! short-lived programs (`llama-server --version`) are in the job too. When
 //! the Gateway cannot join, each model server is still placed in the job
-//! before it runs. Linux and macOS (S-1.23) are stage 6; there a model
-//! server is only started.
+//! before it runs. The job lets a program leave it only when the program is
+//! started asking to: Workshop and the browser, which must outlive the
+//! Gateway (`startup::detached`, C-3.9); model servers never ask. Linux
+//! and macOS (S-1.23) are stage 6; there a model server is only started.
 
 use std::process::{Child, Command};
 
@@ -107,6 +109,12 @@ pub(crate) fn in_job(child: &Child) -> Result<bool, String> {
     windows::in_job(child)
 }
 
+/// The limit flags of the Gateway's job object.
+#[cfg(all(test, windows))]
+pub(crate) fn limit_flags() -> Result<u32, String> {
+    windows::limit_flags()
+}
+
 #[cfg(windows)]
 #[expect(
     unsafe_code,
@@ -122,9 +130,9 @@ mod windows {
         CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
     };
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JobObjectExtendedLimitInformation, SetInformationJobObject,
     };
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME,
@@ -148,7 +156,10 @@ mod windows {
             return Err(last_error());
         }
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        // Breaking away is allowed only to programs started asking for it,
+        // which model servers never do (`startup::detached`, C-3.9).
+        limits.BasicLimitInformation.LimitFlags =
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
         let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>())
             .map_err(|error| error.to_string())?;
         // SAFETY: `job` is the valid handle just made, and the pointer and
@@ -263,6 +274,31 @@ mod windows {
             return Err(last_error());
         }
         Ok(result != 0)
+    }
+
+    /// The job's limit flags.
+    #[cfg(test)]
+    pub(super) fn limit_flags() -> Result<u32, String> {
+        use windows_sys::Win32::System::JobObjects::QueryInformationJobObject;
+        let job = job()?;
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>())
+            .map_err(|error| error.to_string())?;
+        // SAFETY: `job` is valid for the life of the process, and the
+        // pointer and size describe `limits`, which the call writes.
+        let asked = unsafe {
+            QueryInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                (&raw mut limits).cast(),
+                size,
+                std::ptr::null_mut(),
+            )
+        };
+        if asked == 0 {
+            return Err(last_error());
+        }
+        Ok(limits.BasicLimitInformation.LimitFlags)
     }
 }
 

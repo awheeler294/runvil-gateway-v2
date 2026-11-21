@@ -1,6 +1,7 @@
 //! The command line from outside (C-3.6): `--help`, the `diagnostics`
 //! report (S-1.27), starting without a home folder (the old bug
-//! runvil-gateway#2), and `--no-tray`.
+//! runvil-gateway#2), and which launches show the tray (C-3.2, C-3.6,
+//! C-3.9): test builds log the icon as left out instead of showing it.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -310,16 +311,53 @@ mod tests {
         home.remove().unwrap();
     }
 
-    #[test]
-    fn c3_6_no_tray_is_accepted_and_the_gateway_serves() {
-        let home = TestHome::new("c3_6_no_tray_is_accepted").unwrap();
-        let command = GatewayCommand::new(&home).arg("--no-tray");
-        let (gateway, found) = start_live(&home, command).unwrap();
+    /// Serves with `args` until `POST /shutdown`, then gives the log.
+    fn served_log(home: &TestHome, args: &[&str]) -> String {
+        let command = args
+            .iter()
+            .fold(GatewayCommand::new(home), GatewayCommand::arg);
+        let (gateway, found) = start_live(home, command).unwrap();
         let answer = post_shutdown(found.port, Some(&found.api_key)).unwrap();
         assert_eq!(answer.status, 202, "{}", answer.text());
         let finished = gateway.wait(EXIT_TIMEOUT).unwrap();
         assert!(finished.status.success(), "{}", finished.stdout);
-        assert!(!discovery_path(&home).exists());
+        assert!(!discovery_path(home).exists());
+        fs::read_to_string(log_path(home)).unwrap()
+    }
+
+    /// The log line of a test build that would show the tray (C-3.9): test
+    /// builds never show an icon (R-41).
+    const TRAY_LEFT_OUT: &str = "the tray icon is left out in test builds (R-41)";
+
+    #[test]
+    fn c3_6_no_tray_is_accepted_and_the_gateway_serves() {
+        let home = TestHome::new("c3_6_no_tray_is_accepted").unwrap();
+        let log = served_log(&home, &["--no-tray"]);
+        assert!(log.contains("no tray icon (--no-tray)"), "{log}");
+        assert!(!log.contains(TRAY_LEFT_OUT), "{log}");
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn c3_6_print_url_serves_headless_without_a_tray() {
+        let home = TestHome::new("c3_6_print_url_serves_headless").unwrap();
+        let log = served_log(&home, &["--print-url"]);
+        assert!(
+            log.contains("no tray icon (--print-url serves headless)"),
+            "{log}"
+        );
+        assert!(!log.contains(TRAY_LEFT_OUT), "{log}");
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn c3_2_c3_9_workshops_launch_with_no_arguments_serves_with_the_tray() {
+        let home = TestHome::new("c3_2_no_arguments_has_the_tray").unwrap();
+        for args in [&[][..], &["--browser"], &["--login"]] {
+            let log = served_log(&home, args);
+            assert!(log.contains(TRAY_LEFT_OUT), "{args:?}: {log}");
+            assert!(!log.contains("no tray icon"), "{args:?}: {log}");
+        }
         home.remove().unwrap();
     }
 }

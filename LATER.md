@@ -3,6 +3,14 @@
 Things left for later stages (CLAUDE.md: anything extra goes here, not into
 the code).
 
+- **Ideas for the owner from feature 6, part 2 (the tray)** (the spec says
+  nothing of these; OVERNIGHT-DECISIONS.md 116, 117):
+  - after serving stops by itself, keep the icon with `Error - serving
+    stopped` until Quit, instead of stopping 3 seconds later (the Gateway
+    would then run without serving, and would have to let a new one start
+    beside it for Workshop's relaunch, C-3.8);
+  - look for Workshop beside the Gateway each time the menu opens, not
+    only when the icon appears.
 - **An idea for the owner: check a model's file before unloading the one
   before it** (milestone 5.2's review; OVERNIGHT-DECISIONS.md 15). The
   load route follows S-10.5's order: it makes room, then looks for the
@@ -127,11 +135,6 @@ the code).
   - the record of running model servers, `gateway.children.json`, and
     stopping leftovers at start-up (S-1.14, S-1.15); the job object already
     ends model servers with the Gateway on Windows;
-  - the Gateway process joins its own job object (so a model server is in it
-    from the moment it exists), so every program it starts ends with it. A
-    program that must outlive the Gateway (opening the Settings page in the
-    browser, C-3.5, C-8.3) will need the job to allow breaking away
-    (`JOB_OBJECT_LIMIT_BREAKAWAY_OK`) and that program started outside it.
 
 - **The chat route** (left from milestone 3.1):
   - prompt progress (S-8.3, `return_progress`); the early stream's

@@ -1,0 +1,295 @@
+use std::cell::RefCell;
+use std::fs;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use super::{
+    Actions, Choice, Entry, Feed, Gateway, Phase, Tray, WORKSHOP_PROGRAM, layout, react,
+    shows_tray, status_line, workshop_beside,
+};
+use crate::llama::scratch::Scratch;
+use crate::progress::{Progress, Summary};
+use crate::startup::cli::Launch;
+use crate::startup::places::{HOME_VARIABLE, Places};
+use crate::startup::stop::Stop;
+
+fn busy(text: &str) -> Summary {
+    Summary {
+        busy: true,
+        text: text.to_owned(),
+    }
+}
+
+fn item(choice: Choice, text: &'static str, enabled: bool) -> Entry {
+    Entry::Item {
+        choice,
+        text,
+        enabled,
+    }
+}
+
+#[test]
+fn c3_9_the_menu_has_the_contracts_items_in_its_order() {
+    for workshop in [true, false] {
+        assert_eq!(
+            layout("Running - ready".to_owned(), workshop),
+            [
+                Entry::Status("Running - ready".to_owned()),
+                item(Choice::Workshop, "Workshop", workshop),
+                item(Choice::Settings, "Settings", true),
+                Entry::Separator,
+                Entry::Check {
+                    choice: Choice::LaunchAtLogin,
+                    text: "Launch at Login",
+                    enabled: false,
+                    checked: false,
+                },
+                Entry::Separator,
+                item(Choice::Quit, "Quit", true),
+            ]
+        );
+    }
+}
+
+#[test]
+fn c3_9_each_choice_has_its_own_id_and_is_found_by_it() {
+    let all = [
+        Choice::Workshop,
+        Choice::Settings,
+        Choice::LaunchAtLogin,
+        Choice::Quit,
+    ];
+    for choice in all {
+        assert_eq!(Choice::from_id(choice.id()), Some(choice));
+    }
+    let mut ids: Vec<_> = all.iter().map(|choice| choice.id()).collect();
+    ids.dedup();
+    assert_eq!(ids.len(), all.len());
+    assert_eq!(Choice::from_id("something else"), None);
+}
+
+#[test]
+fn c3_9_c7_4_the_status_line_follows_the_gateways_state() {
+    let idle = Summary::default();
+    let downloading = busy("Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M 42%");
+    for (phase, progress, expected) in [
+        (Phase::Starting, &idle, "Starting"),
+        (Phase::Running, &idle, "Running - ready"),
+        (
+            Phase::Running,
+            &downloading,
+            "Running - Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M 42%",
+        ),
+        // Busy while starting: the progress text, as Workshop's status bar.
+        (
+            Phase::Starting,
+            &busy("Installing llama.cpp"),
+            "Running - Installing llama.cpp",
+        ),
+        // Busy with no words says nothing more.
+        (Phase::Running, &busy(""), "Running - ready"),
+        (Phase::Starting, &busy(""), "Starting"),
+        (Phase::Stopped, &idle, "Error - serving stopped"),
+        (Phase::Stopped, &downloading, "Error - serving stopped"),
+    ] {
+        assert_eq!(
+            status_line(phase, progress),
+            expected,
+            "{phase:?} {progress:?}"
+        );
+    }
+}
+
+#[test]
+fn c3_9_c7_4_the_feed_reads_the_progress_the_start_up_and_a_failure() {
+    let progress = Progress::new();
+    let stop = Stop::new();
+    let feed = Feed::new(&progress, &stop);
+    assert_eq!(feed.line(), "Starting");
+    feed.started().done();
+    assert_eq!(feed.line(), "Running - ready");
+    progress.set(busy("Starting Qwen3 12%"));
+    assert_eq!(feed.line(), "Running - Starting Qwen3 12%");
+    assert!(!feed.closing());
+    feed.serving_stopped();
+    assert_eq!(feed.line(), "Error - serving stopped");
+    stop.request();
+    assert!(feed.closing());
+}
+
+#[test]
+fn c3_9_the_start_up_counts_as_done_when_its_mark_is_dropped_unused() {
+    let feed = Feed::new(&Progress::new(), &Stop::new());
+    drop(feed.started());
+    assert_eq!(feed.line(), "Running - ready");
+}
+
+#[test]
+fn c3_9_workshop_is_found_only_beside_the_gateway() {
+    let folder = Scratch::new("c3_9_workshop_probe");
+    assert_eq!(workshop_beside(folder.path()), None);
+    // A folder of that name is not the program.
+    fs::create_dir(folder.join(WORKSHOP_PROGRAM)).unwrap();
+    assert_eq!(workshop_beside(folder.path()), None);
+    fs::remove_dir(folder.join(WORKSHOP_PROGRAM)).unwrap();
+    fs::write(folder.join(WORKSHOP_PROGRAM), b"").unwrap();
+    assert_eq!(
+        workshop_beside(folder.path()),
+        Some(folder.join(WORKSHOP_PROGRAM))
+    );
+    assert_eq!(
+        WORKSHOP_PROGRAM,
+        if cfg!(windows) {
+            "runvil-workshop.exe"
+        } else {
+            "runvil-workshop"
+        }
+    );
+}
+
+/// Records which action each choice called; opens and starts nothing.
+#[derive(Default)]
+struct Recorded(RefCell<Vec<&'static str>>);
+
+impl Actions for Recorded {
+    fn workshop(&self) {
+        self.0.borrow_mut().push("workshop");
+    }
+    fn settings(&self) {
+        self.0.borrow_mut().push("settings");
+    }
+    fn quit(&self) {
+        self.0.borrow_mut().push("quit");
+    }
+}
+
+#[test]
+fn c3_9_each_item_calls_its_own_action() {
+    for (choice, expected) in [
+        (Choice::Workshop, vec!["workshop"]),
+        (Choice::Settings, vec!["settings"]),
+        (Choice::Quit, vec!["quit"]),
+        // Launch at Login is part 3 (C-3.10): shown disabled, does nothing.
+        (Choice::LaunchAtLogin, vec![]),
+    ] {
+        let recorded = Recorded::default();
+        react(choice, &recorded);
+        assert_eq!(*recorded.0.borrow(), expected, "{choice:?}");
+    }
+}
+
+#[test]
+fn c3_2_c3_6_the_tray_shows_unless_the_launch_serves_headless() {
+    let launch = |print_url, browser, login, no_tray| Launch {
+        print_url,
+        browser,
+        login,
+        no_tray,
+    };
+    // Workshop's launch has no arguments (C-3.2).
+    assert!(shows_tray(Launch::default()));
+    assert!(shows_tray(launch(false, true, false, false)));
+    assert!(shows_tray(launch(false, false, true, false)));
+    assert!(!shows_tray(launch(false, false, false, true)));
+    assert!(!shows_tray(launch(true, false, false, false)));
+    assert!(!shows_tray(launch(false, true, true, true)));
+}
+
+/// The places of a home inside `folder`.
+fn places_in(folder: &Scratch) -> Places {
+    let home = folder.join("home");
+    Places::from_env(|name| (name == HOME_VARIABLE).then(|| home.clone().into_os_string())).unwrap()
+}
+
+#[test]
+fn s1_26_c3_7_the_trays_quit_asks_for_the_same_stop_as_shutdown() {
+    let folder = Scratch::new("s1_26_tray_quit");
+    let stop = Stop::new();
+    let gateway = Gateway {
+        stop: stop.clone(),
+        settings_url: "http://127.0.0.1:1/auth?key=k".to_owned(),
+        places: places_in(&folder),
+        workshop: None,
+    };
+    assert!(!*stop.watch().borrow());
+    react(Choice::Quit, &gateway);
+    assert!(*stop.watch().borrow());
+}
+
+#[test]
+fn c8_3_s3_3_the_trays_settings_item_opens_the_settings_url() {
+    let folder = Scratch::new("c8_3_tray_settings");
+    let places = places_in(&folder);
+    let url = crate::auth::settings_url(4321, "the-key");
+    let gateway = Gateway {
+        stop: Stop::new(),
+        settings_url: url.clone(),
+        places: places.clone(),
+        workshop: None,
+    };
+    react(Choice::Settings, &gateway);
+    // Test builds record the URL in place of opening a browser (R-41).
+    let opened = fs::read_to_string(places.opened_urls()).unwrap();
+    assert_eq!(opened, format!("{url}\n"));
+    assert_eq!(url, "http://127.0.0.1:4321/auth?key=the-key");
+}
+
+#[test]
+fn c3_9_choosing_workshop_with_none_beside_starts_nothing() {
+    let folder = Scratch::new("c3_9_no_workshop");
+    let gateway = Gateway {
+        stop: Stop::new(),
+        settings_url: String::new(),
+        places: places_in(&folder),
+        workshop: None,
+    };
+    react(Choice::Workshop, &gateway);
+    assert!(!*gateway.stop.watch().borrow());
+    assert!(!folder.join("home").exists());
+}
+
+#[test]
+fn s1_24_c3_9_the_icon_goes_when_the_gateway_ends() {
+    let feed = Feed::new(&Progress::new(), &Stop::new());
+    // Stands in for the icon's loop, which ends once the feed says so.
+    let tray = Tray::spawn(&feed, |feed| {
+        while !feed.closing() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    })
+    .unwrap();
+    assert!(tray.end_now(false, Duration::from_secs(5)));
+}
+
+#[test]
+fn s1_24_c3_9_a_stop_goes_on_when_the_icon_does_not_go_in_time() {
+    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let (release, held) = mpsc::channel::<()>();
+    // Stands in for a menu that stays open: the thread does not end.
+    let tray = Tray::spawn(&feed, move |_| {
+        let _ = held.recv();
+    })
+    .unwrap();
+    let began = Instant::now();
+    assert!(!tray.end_now(false, Duration::from_millis(200)));
+    assert!(began.elapsed() < Duration::from_secs(3));
+    drop(release);
+}
+
+#[tokio::test]
+async fn s1_24_c3_9_ending_the_tray_leaves_the_runtime_free() {
+    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let (release, held) = mpsc::channel::<()>();
+    let tray = Tray::spawn(&feed, move |_| {
+        let _ = held.recv();
+    })
+    .unwrap();
+    // Only a task on this runtime's one thread lets the icon go: waiting
+    // on that thread would hold it until the time limit.
+    tokio::spawn(async move {
+        let _ = release.send(());
+    });
+    let began = Instant::now();
+    assert!(tray.end_within(false, Duration::from_secs(5)).await);
+    assert!(began.elapsed() < Duration::from_secs(4));
+}

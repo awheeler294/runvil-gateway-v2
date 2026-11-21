@@ -9,7 +9,8 @@
 //! the discovery file is written goes to the log with its causes, and the
 //! process exits with a non-zero status. Once the discovery file is
 //! written, the Settings URL is printed or opened as the command line asks
-//! ([`hand_off`], C-3.6; S-1.1 step 5). A launch that finds the lock held waits for the
+//! ([`hand_off`], C-3.6; S-1.1 step 5) and the tray appears unless the
+//! launch serves headless ([`tray`], C-3.9). A launch that finds the lock held waits for the
 //! holder instead of serving, then hands over its Settings page
 //! ([`second`], C-3.5).
 //!
@@ -20,7 +21,7 @@
 //! models are downloaded and their model servers started (S-1.1 step 8,
 //! [`crate::download`], [`crate::llama::load`]).
 //!
-//! Ctrl+C, closing the console window and `POST /shutdown` run the same stop sequence (S-1.24, [`stop`]):
+//! Ctrl+C, closing the console window, `POST /shutdown` and the tray's Quit run the same stop sequence (S-1.24, [`stop`]):
 //! `shutting down` is logged, event streams end, no new connections are
 //! accepted, open ones get up to 10 seconds,
 //! every model server is stopped (S-1.20), the discovery file is removed
@@ -29,13 +30,16 @@
 pub(crate) mod cli;
 pub(crate) mod config_file;
 mod connections;
+pub(crate) mod detached;
 pub(crate) mod diagnostics;
 pub(crate) mod hand_off;
 pub(crate) mod places;
 #[cfg(debug_assertions)]
 pub(crate) mod safeguard;
 pub(crate) mod second;
+mod services;
 pub(crate) mod stop;
+pub(crate) mod tray;
 
 use std::error::Error;
 use std::fs::{self, File};
@@ -50,14 +54,13 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
-use crate::download;
 use crate::http;
-use crate::llama;
 use crate::log::{Secrets, Sink};
 use crate::progress::Progress;
-use crate::settings::{self, SettingsError};
+use crate::settings::SettingsError;
 use cli::Launch;
 use places::Places;
+use services::{hf_area, services, start_up};
 use stop::Stop;
 
 /// How long open connections get to finish after the stop begins (S-1.24).
@@ -178,22 +181,6 @@ pub(crate) fn claim(places: &Places) -> Claim {
     Claim { lock, sink, notes }
 }
 
-/// The library of the settings' models and the downloads in the models
-/// folder (S-9.7), with the states in `models`.
-fn library(
-    places: &Places,
-    settings: &settings::Settings,
-    models: &llama::models::Models,
-) -> Result<Arc<crate::library::Library>, StartError> {
-    crate::library::Library::new(
-        places.models_dir.clone(),
-        settings.local_models.clone(),
-        models.clone(),
-    )
-    .map(Arc::new)
-    .map_err(StartError::Codes)
-}
-
 /// Serves until stopped, holding `lock` until the end. Logging must be on.
 pub(crate) fn serve(
     places: &Places,
@@ -215,6 +202,39 @@ pub(crate) fn serve(
     };
     drop(lock);
     code
+}
+
+/// S-1.1 step 5 once serving on `port` with `key`: the Settings URL printed
+/// or opened, as `launch` asks, off the runtime's one thread on a thread
+/// left to run by itself, so opening a browser never holds up serving or
+/// the stop; and the tray (C-3.9), unless the launch serves headless. Gives
+/// the tray's status feed and the tray, when shown.
+fn hand_over(
+    launch: Launch,
+    port: u16,
+    key: &str,
+    places: &Places,
+    (progress, stop): (&Progress, &Stop),
+) -> (tray::Feed, Option<tray::Tray>) {
+    let (hand_key, hand_places) = (key.to_owned(), places.clone());
+    drop(std::thread::spawn(move || {
+        hand_off::hand_off(
+            launch,
+            hand_off::When::Serving,
+            port,
+            &hand_key,
+            &hand_places,
+        );
+    }));
+    let feed = tray::Feed::new(progress, stop);
+    let gateway = tray::Gateway {
+        stop: stop.clone(),
+        settings_url: crate::auth::settings_url(port, key),
+        places: places.clone(),
+        workshop: tray::workshop_beside_gateway(),
+    };
+    let tray = tray::show(launch, &feed, gateway);
+    (feed, tray)
 }
 
 /// Reads the settings, binds, publishes the discovery file and serves until
@@ -279,24 +299,19 @@ async fn serving(
         "runvil-gateway {} serving on http://{address}",
         env!("CARGO_PKG_VERSION")
     );
-    // S-1.1 step 5: the Settings URL printed or opened, as asked, off the
-    // runtime's one thread on a thread left to run by itself, so opening a
-    // browser never holds up serving or the stop.
-    let (port, key, hand_places) = (
+    let (feed, tray) = hand_over(
+        launch,
         address.port(),
-        settings.api_key.as_str().to_owned(),
-        places.clone(),
+        settings.api_key.as_str(),
+        places,
+        (&progress, &stop),
     );
-    drop(std::thread::spawn(move || {
-        hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
-    }));
     start_up(
         places,
         settings,
         secrets,
         (loader, loads, token),
-        system,
-        start_up_models,
+        (system, start_up_models, feed.started()),
     );
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
@@ -327,159 +342,11 @@ async fn serving(
     if let Err(error) = discovery::withdraw(places, pid) {
         tracing::warn!("{}", causes(&error));
     }
+    if let Some(tray) = tray {
+        tray.end(outcome.is_err()).await;
+    }
     if outcome.is_ok() {
         tracing::info!("stopped");
     }
     outcome
-}
-
-/// The services the routes and start-up share, as [`serving`] uses them.
-type Services = (
-    llama::models::Models,
-    Arc<crate::system::System>,
-    Arc<crate::library::Library>,
-    Arc<llama::load::Loader>,
-    Arc<llama::loads::Loads>,
-    Option<String>,
-    Arc<crate::downloads::Downloads>,
-);
-
-/// The models' states, the computer, the library, what starts the model
-/// servers, the loads, the Gateway's own Hugging Face token and the
-/// download manager.
-fn services(
-    places: &Places,
-    settings: &settings::Settings,
-    secrets: &Secrets,
-    progress: &Progress,
-    start_up_models: &[String],
-) -> Result<Services, StartError> {
-    let created = SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    let local_models = settings.local_models.iter().map(|model| model.name.clone());
-    let models = llama::models::Models::new(local_models, created);
-    let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
-    // Before serving, so a request never finds a start-up model not waiting.
-    models.waiting_for_start_up(start_up_models);
-    let library = library(places, settings, &models)?;
-    let jobs = crate::downloads::Jobs::default();
-    let loader = loader(places, settings, progress, (&models, &jobs));
-    let token = hf_token(settings.hf_token.as_deref(), secrets);
-    let downloads = Arc::new(crate::downloads::Downloads::new(
-        jobs,
-        crate::downloads::run::Work {
-            models_dir: places.models_dir.clone(),
-            base_url: settings.hf_base_url.clone(),
-            token: None,
-            mmproj: None,
-            local_models: Arc::new(settings.local_models.clone()),
-        },
-        models.clone(),
-        Arc::clone(&library),
-    ));
-    let loads = Arc::new(llama::loads::Loads::new(
-        Arc::clone(&loader),
-        Arc::clone(&library),
-        llama::loads::Hub {
-            models_dir: places.models_dir.clone(),
-            base_url: settings.hf_base_url.clone(),
-            own_token: token.clone(),
-        },
-    ));
-    Ok((models, system, library, loader, loads, token, downloads))
-}
-
-/// What starts the model servers, holding the models' states and the
-/// progress summary.
-fn loader(
-    places: &Places,
-    settings: &settings::Settings,
-    progress: &Progress,
-    (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
-) -> Arc<llama::load::Loader> {
-    Arc::new(llama::load::Loader {
-        logs_dir: places.logs_dir.clone(),
-        ports: llama::port::Ports::default(),
-        limits: llama::server::Limits {
-            stall: Duration::from_secs(settings.load_stall_seconds),
-            max: Duration::from_secs(settings.load_max_seconds),
-        },
-        models: models.clone(),
-        progress: progress.clone(),
-        help: llama::help::Cache::default(),
-        slots_dir: places.runtime_dir.join("llama-slots"),
-        jobs: jobs.clone(),
-    })
-}
-
-/// Starts the background start-up work (S-1.1 steps 6 to 8): the
-/// llama.cpp side, then the profile's models. The loads learn the model
-/// server program first.
-fn start_up(
-    places: &Places,
-    settings: &settings::Settings,
-    secrets: &Secrets,
-    (loader, loads, token): (
-        Arc<llama::load::Loader>,
-        Arc<llama::loads::Loads>,
-        Option<String>,
-    ),
-    system: Arc<crate::system::System>,
-    start_up_models: Vec<String>,
-) {
-    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
-    if let Some(token) = &environment.token {
-        secrets.hide(token);
-    }
-    let progress = loader.progress.clone();
-    let start_up = download::StartUp {
-        models_dir: places.models_dir.clone(),
-        hf_base_url: settings.hf_base_url.clone(),
-        token,
-        local_models: settings.local_models.clone(),
-        profile_models: start_up_models,
-        loader,
-        loads: Arc::clone(&loads),
-    };
-    llama::start_up(
-        places,
-        settings.llama_server_path.clone(),
-        environment,
-        progress,
-        Box::new(move |program| {
-            system.use_program(program.as_ref().ok().cloned());
-            loads.program_found(program.clone());
-            download::start_up_models(&start_up, &program);
-        }),
-    );
-}
-
-/// Hugging Face through the Gateway (`/admin/hf/*`, S-17), with the
-/// Gateway's own token for the sign-in cookie.
-fn hf_area(
-    places: &Places,
-    settings: &settings::Settings,
-    token: Option<String>,
-) -> Result<Arc<crate::hf::Hf>, StartError> {
-    crate::hf::Hf::new(
-        settings.hf_base_url.clone(),
-        token,
-        places.models_dir.clone(),
-    )
-    .map(Arc::new)
-    .map_err(StartError::Hf)
-}
-
-/// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
-/// from the settings file, else `HF_TOKEN` when set and not blank. It is
-/// hidden from the log.
-fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
-    let token = setting
-        .map(str::to_owned)
-        .or_else(|| std::env::var("HF_TOKEN").ok())
-        .map(|token| token.trim().to_owned())
-        .filter(|token| !token.is_empty())?;
-    secrets.hide(&token);
-    Some(token)
 }

@@ -1,7 +1,7 @@
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{in_job, spawn_tied, spawn_with};
+use super::{in_job, limit_flags, spawn_tied, spawn_with};
 use crate::llama::scratch::Scratch;
 
 fn ping(seconds: u32) -> Command {
@@ -159,4 +159,22 @@ fn s1_22_a_model_server_being_started_when_the_gateway_is_killed_ends_with_it() 
         !alive,
         "the model server (process {pid}) outlived its killed Gateway"
     );
+}
+
+#[test]
+fn s1_22_c3_9_the_job_ends_its_programs_and_lets_only_detached_ones_leave() {
+    use windows_sys::Win32::System::JobObjects::{
+        JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK,
+    };
+    let flags = limit_flags().unwrap();
+    assert_ne!(flags & JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0);
+    // Only a program started asking to leave may (Workshop and the
+    // browser, `startup::detached`); a model server never asks.
+    assert_ne!(flags & JOB_OBJECT_LIMIT_BREAKAWAY_OK, 0);
+    assert_eq!(flags & JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, 0);
+    let mut child = spawn_tied(&mut ping(30)).unwrap();
+    assert_eq!(in_job(&child), Ok(true));
+    child.kill().unwrap();
+    child.wait().unwrap();
 }

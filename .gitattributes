@@ -1,3 +1,5 @@
 * text=auto eol=lf
 # Double-click files for the owner: cmd.exe needs Windows line endings.
 *.cmd text eol=crlf
+# The tray icon's raw pixels (crates/gateway/src/startup/tray).
+*.rgba binary

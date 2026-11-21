@@ -132,6 +132,17 @@ runvil-gateway#2): places under it are then `null`, and test builds'
 safeguard checks only the settings files named on the command line or in
 `RUNVIL_GATEWAY_CONFIG`; serving still stops, saying on standard error
 that the home folder is unknown.
+On Windows it shows a tray icon (C-3.9, `startup::tray`) unless launched
+with `--no-tray` or `--print-url`: a disabled status line (`Starting`
+while its start-up work runs, `Running - ready`, `Running - <progress
+text>` while busy, `Error - serving stopped`), Workshop (starts
+`runvil-workshop.exe` from the Gateway's folder; disabled when it is not
+there), Settings (opens the Settings URL), Launch at Login (disabled until
+C-3.10 is built) and Quit (the same clean stop as `POST /shutdown`).
+Workshop and the browser are started detached and outside the Gateway's
+job object (`startup::detached`; the browser through `explorer.exe`), so
+they stay open after it. Test builds never show the icon: they log
+`the tray icon is left out in test builds (R-41)`.
 `GET /admin/system` (this computer, key or cookie) reports the processor,
 memory, the least free drive among the Gateway's folders (the folder
 shown only to the sign-in cookie) and the graphics cards from the model
@@ -166,7 +177,7 @@ come from the Rust types through `schemars`. The committed copy is
 refresh it and the page's types (`web/src/types`).
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
-waiting launch, the stop), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
+waiting launch, the stop, the tray, starting programs that outlive the Gateway), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and

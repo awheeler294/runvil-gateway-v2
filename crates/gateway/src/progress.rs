@@ -66,6 +66,12 @@ impl Progress {
         self.0.borrow().clone()
     }
 
+    /// A receiver of the summary, for a reader off the runtime (the tray's
+    /// status line, C-3.9).
+    pub(crate) fn watch(&self) -> watch::Receiver<Summary> {
+        self.0.subscribe()
+    }
+
     /// Replaces the summary; readers hear of it only when it differs.
     pub(crate) fn set(&self, summary: Summary) {
         self.0.send_if_modified(|current| {

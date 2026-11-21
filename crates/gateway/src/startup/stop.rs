@@ -1,5 +1,6 @@
 //! Asking the Gateway to stop. Ctrl+C, closing the console window
-//! ([`from_console`]) and `POST /shutdown` (C-3.7, S-1.26) all ask here, so
+//! ([`from_console`]), `POST /shutdown` (C-3.7) and the tray's Quit (C-3.9,
+//! S-1.26) all ask here, so
 //! all run the same stop sequence (S-1.24); open event streams watch it to
 //! end when the stop begins (C-7.4).
 

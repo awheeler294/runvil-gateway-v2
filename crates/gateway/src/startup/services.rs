@@ -1,0 +1,183 @@
+//! The services the routes and the start-up share, made before serving,
+//! and the background start-up work (S-1.1 steps 6 to 8). Split from
+//! [`super`] to keep each file under 500 lines.
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use super::StartError;
+use super::places::Places;
+use super::tray::StartedMark;
+use crate::download;
+use crate::llama;
+use crate::log::Secrets;
+use crate::progress::Progress;
+use crate::settings;
+
+/// The library of the settings' models and the downloads in the models
+/// folder (S-9.7), with the states in `models`.
+fn library(
+    places: &Places,
+    settings: &settings::Settings,
+    models: &llama::models::Models,
+) -> Result<Arc<crate::library::Library>, StartError> {
+    crate::library::Library::new(
+        places.models_dir.clone(),
+        settings.local_models.clone(),
+        models.clone(),
+    )
+    .map(Arc::new)
+    .map_err(StartError::Codes)
+}
+
+/// The services the routes and start-up share, as [`super::serving`] uses them.
+pub(super) type Services = (
+    llama::models::Models,
+    Arc<crate::system::System>,
+    Arc<crate::library::Library>,
+    Arc<llama::load::Loader>,
+    Arc<llama::loads::Loads>,
+    Option<String>,
+    Arc<crate::downloads::Downloads>,
+);
+
+/// The models' states, the computer, the library, what starts the model
+/// servers, the loads, the Gateway's own Hugging Face token and the
+/// download manager.
+pub(super) fn services(
+    places: &Places,
+    settings: &settings::Settings,
+    secrets: &Secrets,
+    progress: &Progress,
+    start_up_models: &[String],
+) -> Result<Services, StartError> {
+    let created = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let local_models = settings.local_models.iter().map(|model| model.name.clone());
+    let models = llama::models::Models::new(local_models, created);
+    let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
+    // Before serving, so a request never finds a start-up model not waiting.
+    models.waiting_for_start_up(start_up_models);
+    let library = library(places, settings, &models)?;
+    let jobs = crate::downloads::Jobs::default();
+    let loader = loader(places, settings, progress, (&models, &jobs));
+    let token = hf_token(settings.hf_token.as_deref(), secrets);
+    let downloads = Arc::new(crate::downloads::Downloads::new(
+        jobs,
+        crate::downloads::run::Work {
+            models_dir: places.models_dir.clone(),
+            base_url: settings.hf_base_url.clone(),
+            token: None,
+            mmproj: None,
+            local_models: Arc::new(settings.local_models.clone()),
+        },
+        models.clone(),
+        Arc::clone(&library),
+    ));
+    let loads = Arc::new(llama::loads::Loads::new(
+        Arc::clone(&loader),
+        Arc::clone(&library),
+        llama::loads::Hub {
+            models_dir: places.models_dir.clone(),
+            base_url: settings.hf_base_url.clone(),
+            own_token: token.clone(),
+        },
+    ));
+    Ok((models, system, library, loader, loads, token, downloads))
+}
+
+/// What starts the model servers, holding the models' states and the
+/// progress summary.
+fn loader(
+    places: &Places,
+    settings: &settings::Settings,
+    progress: &Progress,
+    (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
+) -> Arc<llama::load::Loader> {
+    Arc::new(llama::load::Loader {
+        logs_dir: places.logs_dir.clone(),
+        ports: llama::port::Ports::default(),
+        limits: llama::server::Limits {
+            stall: Duration::from_secs(settings.load_stall_seconds),
+            max: Duration::from_secs(settings.load_max_seconds),
+        },
+        models: models.clone(),
+        progress: progress.clone(),
+        help: llama::help::Cache::default(),
+        slots_dir: places.runtime_dir.join("llama-slots"),
+        jobs: jobs.clone(),
+    })
+}
+
+/// Starts the background start-up work (S-1.1 steps 6 to 8): the
+/// llama.cpp side, then the profile's models. The loads learn the model
+/// server program first. `started` is marked done when the work ends (the
+/// tray's status line, C-3.9), or when it cannot run at all.
+pub(super) fn start_up(
+    places: &Places,
+    settings: &settings::Settings,
+    secrets: &Secrets,
+    (loader, loads, token): (
+        Arc<llama::load::Loader>,
+        Arc<llama::loads::Loads>,
+        Option<String>,
+    ),
+    (system, start_up_models, started): (Arc<crate::system::System>, Vec<String>, StartedMark),
+) {
+    let environment = llama::Environment::from_env(|name| std::env::var_os(name));
+    if let Some(token) = &environment.token {
+        secrets.hide(token);
+    }
+    let progress = loader.progress.clone();
+    let start_up = download::StartUp {
+        models_dir: places.models_dir.clone(),
+        hf_base_url: settings.hf_base_url.clone(),
+        token,
+        local_models: settings.local_models.clone(),
+        profile_models: start_up_models,
+        loader,
+        loads: Arc::clone(&loads),
+    };
+    llama::start_up(
+        places,
+        settings.llama_server_path.clone(),
+        environment,
+        progress,
+        Box::new(move |program| {
+            system.use_program(program.as_ref().ok().cloned());
+            loads.program_found(program.clone());
+            download::start_up_models(&start_up, &program);
+            started.done();
+        }),
+    );
+}
+
+/// Hugging Face through the Gateway (`/admin/hf/*`, S-17), with the
+/// Gateway's own token for the sign-in cookie.
+pub(super) fn hf_area(
+    places: &Places,
+    settings: &settings::Settings,
+    token: Option<String>,
+) -> Result<Arc<crate::hf::Hf>, StartError> {
+    crate::hf::Hf::new(
+        settings.hf_base_url.clone(),
+        token,
+        places.models_dir.clone(),
+    )
+    .map(Arc::new)
+    .map_err(StartError::Hf)
+}
+
+/// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
+/// from the settings file, else `HF_TOKEN` when set and not blank. It is
+/// hidden from the log.
+fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
+    let token = setting
+        .map(str::to_owned)
+        .or_else(|| std::env::var("HF_TOKEN").ok())
+        .map(|token| token.trim().to_owned())
+        .filter(|token| !token.is_empty())?;
+    secrets.hide(&token);
+    Some(token)
+}
