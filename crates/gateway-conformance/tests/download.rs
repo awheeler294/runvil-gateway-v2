@@ -76,6 +76,7 @@ mod tests {
             ),
         )
         .unwrap();
+        gateway_conformance::select_profile(&settings, "default").unwrap();
         Setup { hf, bytes, home }
     }
 

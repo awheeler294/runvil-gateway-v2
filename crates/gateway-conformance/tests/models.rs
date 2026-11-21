@@ -99,6 +99,7 @@ mod tests {
         let settings = settings_path(&home);
         fs::create_dir_all(settings.parent().unwrap()).unwrap();
         fs::write(&settings, text).unwrap();
+        gateway_conformance::select_profile(&settings, "default").unwrap();
         Setup {
             home,
             state,
@@ -450,3 +451,7 @@ mod limits;
 #[cfg(test)]
 #[path = "models/thinking.rs"]
 mod thinking;
+
+#[cfg(test)]
+#[path = "models/profiles.rs"]
+mod profiles;

@@ -4,7 +4,8 @@
 //! in test builds; the command line, where `--version` and `--help` answer
 //! before any file is touched; the run folder and the instance lock (C-3.3);
 //! the log, rotated only by the lock holder (C-12.5); the settings, written
-//! on first run; the listener; the discovery file (C-1.2). A failure before
+//! on first run; the profile (C-12.2, S-1.2); the listener; the discovery
+//! file (C-1.2). A failure before
 //! the discovery file is written goes to the log with its causes, and the
 //! process exits with a non-zero status. Once the discovery file is
 //! written, the Settings URL is printed or opened as the command line asks
@@ -117,6 +118,10 @@ pub(crate) enum StartError {
     /// The HTTP client for Hugging Face could not be made.
     #[error("cannot set up the Hugging Face client: {0}")]
     Hf(String),
+    /// `--profile` or `RUNVIL_PROFILE` names a profile the settings do not
+    /// define (S-1.2).
+    #[error("{0}")]
+    Profile(String),
     /// Test builds: a folder the settings place is outside the temporary
     /// folder (R-41).
     #[cfg(debug_assertions)]
@@ -189,12 +194,17 @@ fn library(
 }
 
 /// Serves until stopped, holding `lock` until the end. Logging must be on.
-pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets, launch: Launch) -> ExitCode {
+pub(crate) fn serve(
+    places: &Places,
+    lock: File,
+    secrets: &Secrets,
+    (launch, profile): (Launch, Option<String>),
+) -> ExitCode {
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(StartError::Runtime)
-        .and_then(|runtime| runtime.block_on(serving(places, secrets, launch)));
+        .and_then(|runtime| runtime.block_on(serving(places, secrets, launch, profile.as_deref())));
     let code = match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -209,9 +219,16 @@ pub(crate) fn serve(places: &Places, lock: File, secrets: &Secrets, launch: Laun
 /// Reads the settings, binds, publishes the discovery file and serves until
 /// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
 /// sequence (S-1.24).
-async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(), StartError> {
+async fn serving(
+    places: &Places,
+    secrets: &Secrets,
+    launch: Launch,
+    profile: Option<&str>,
+) -> Result<(), StartError> {
     let pid = std::process::id();
     let (settings, places) = &config_file::read_settings(places, secrets, pid)?;
+    // S-1.1 step 4: the profile is chosen (C-12.2).
+    let (profiles, start_up_models) = config_file::selection(settings, places, profile, pid)?;
     let listener = TcpListener::bind(settings.bind)
         .await
         .map_err(|source| StartError::Bind {
@@ -228,7 +245,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     let stop = Stop::new();
     let progress = Progress::new();
     let (models, system, library, loader, loads, token, downloads) =
-        services(places, settings, secrets, &progress)?;
+        services(places, settings, secrets, &progress, &start_up_models)?;
     let app = http::router(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
@@ -249,6 +266,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         request_limit: settings.request_limit,
         loads: Arc::clone(&loads),
         downloads: Arc::clone(&downloads),
+        profiles: Arc::clone(&profiles),
     })?;
     let (close, closing) = oneshot::channel::<()>();
     let signal = async move {
@@ -271,7 +289,14 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
     drop(std::thread::spawn(move || {
         hand_off::hand_off(launch, hand_off::When::Serving, port, &key, &hand_places);
     }));
-    start_up(places, settings, secrets, (loader, loads, token), system);
+    start_up(
+        places,
+        settings,
+        secrets,
+        (loader, loads, token),
+        system,
+        start_up_models,
+    );
     let outcome = tokio::select! {
         ended = &mut server => Err(StartError::ServerEnded(format!("{ended:?}"))),
         () = stop.requested() => Ok(()),
@@ -326,6 +351,7 @@ fn services(
     settings: &settings::Settings,
     secrets: &Secrets,
     progress: &Progress,
+    start_up_models: &[String],
 ) -> Result<Services, StartError> {
     let created = SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -334,7 +360,7 @@ fn services(
     let models = llama::models::Models::new(local_models, created);
     let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
     // Before serving, so a request never finds a start-up model not waiting.
-    models.waiting_for_start_up(&settings.profile_models);
+    models.waiting_for_start_up(start_up_models);
     let library = library(places, settings, &models)?;
     let jobs = crate::downloads::Jobs::default();
     let loader = loader(places, settings, progress, (&models, &jobs));
@@ -399,6 +425,7 @@ fn start_up(
         Option<String>,
     ),
     system: Arc<crate::system::System>,
+    start_up_models: Vec<String>,
 ) {
     let environment = llama::Environment::from_env(|name| std::env::var_os(name));
     if let Some(token) = &environment.token {
@@ -410,7 +437,7 @@ fn start_up(
         hf_base_url: settings.hf_base_url.clone(),
         token,
         local_models: settings.local_models.clone(),
-        profile_models: settings.profile_models.clone(),
+        profile_models: start_up_models,
         loader,
         loads: Arc::clone(&loads),
     };

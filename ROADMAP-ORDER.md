@@ -88,6 +88,8 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
 
 ## Decisions to answer before each batch
 
+**Settled by the spec update of 2026-11-21** (SPEC-UPDATE-2026-11-21.md): several tool calls per reply (D-116, feature 17); PLAN.md question 4 and the whisper.cpp download (D-119, D-121, feature 32); question 5, the cloud sheet schema (R-69, feature 29); question 8, Hugging Face errors as 502 (D-111); question 11, the old-Gateway rules (D-101, D-118; C-16.3 and R-28 removed). Cross-site blocking (S-3.18) leaves feature 27: it is required now (D-108) and comes first in sprint 9. The `.env` reader switches to `dotenvy` (R-7, the owner, 2026-11-21).
+
 **Batch 1**
 - Before 3: your answers to OVERNIGHT-DECISIONS 34 and 58, the LATER.md ideas listed in feature 3, and PLAN.md questions 7, 8 and 9 (64 and 69b were answered on 2026-11-21).
 - Before 38a: your OK for the TypeScript part (a library or a generated folder); the new libraries, each with its license; any change to how routes are declared (the code organization is yours to approve); and a yes to building docs before the admin API, although ENHANCEMENTS.md says to build 37, 38, 39 in that order.

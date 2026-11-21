@@ -40,7 +40,7 @@ fn s2_32_c12_3_every_key_of_the_existing_format_is_accepted() {
     assert_eq!(settings.api_key.as_str(), "value");
     assert_eq!(settings.local_models.len(), 1);
     // The profile's speech model is not a start-up local model (S-23.3).
-    assert_eq!(settings.profile_models, ["local-chat"]);
+    assert_eq!(settings.start_up_models(Some("default")), ["local-chat"]);
     // Each key with no effect is named once (S-2.5).
     for key in [
         "workshop.bind",
@@ -217,7 +217,7 @@ fn s23_3_s1_2_the_start_up_profile_s_speech_models_are_not_local_models() {
          [[stt_model]]\nname = \"ears\"\nrole = \"interim\"\nsource = \"https://h/e.bin\"\n\
          [[profile]]\nname = \"default\"\nmodels = [\"ears\", \"chat\"]\n",
     );
-    assert_eq!(settings.profile_models, ["chat"]);
+    assert_eq!(settings.start_up_models(Some("default")), ["chat"]);
 }
 
 #[test]

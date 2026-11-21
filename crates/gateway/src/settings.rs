@@ -25,8 +25,8 @@
 //! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
-//! `stream_stall_seconds` (S-8.6), and the
-//! `models` of the `[[profile]]` named `default`. The other keys are read
+//! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
+//! one chosen at start loads its models ([`profiles`]). The other keys are read
 //! and checked, and used as their features are built.
 
 use std::collections::BTreeSet;
@@ -44,6 +44,7 @@ mod first_run;
 mod folders;
 mod keys;
 mod model;
+pub(crate) mod profiles;
 mod routes;
 mod rules;
 mod schema;
@@ -62,8 +63,7 @@ pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
 
-/// The one profile the MVP serves, always (PLAN.md, the conductor's
-/// sprint-1 choice: no saved selection until stage 2, C-12.2).
+/// The profile the first-run file defines and selects (C-12.1).
 pub(crate) const PROFILE: &str = "default";
 
 /// The model the first-run profile loads, named by its source (PLAN.md,
@@ -122,10 +122,8 @@ pub(crate) struct Settings {
     pub(crate) hf_token: Option<String>,
     /// The `[[local_model]]` entries, in the file's order.
     pub(crate) local_models: Vec<LocalModel>,
-    /// The `[[local_model]]` entries the profile [`PROFILE`] names, in order
-    /// (S-1.2); empty when the file has no such profile. The speech models
-    /// it names (S-23.3) are left out: loading them (S-23.5) is not built.
-    pub(crate) profile_models: Vec<String>,
+    /// The `[[profile]]` entries, in the file's order (C-7.1).
+    pub(crate) profiles: Vec<profiles::Profile>,
     /// `[timeouts] load_stall_seconds` (S-1.11, S-2.22).
     pub(crate) load_stall_seconds: u64,
     /// `[timeouts] load_max_seconds` (S-1.11, S-2.22).
@@ -145,6 +143,21 @@ pub(crate) struct Settings {
     /// One line for each key set that is accepted with no effect (S-2.5),
     /// for the log at start-up.
     pub(crate) notes: Vec<String>,
+}
+
+impl Settings {
+    /// The `[[local_model]]` entries the profile `profile` names, in order
+    /// (S-1.2); empty with no profile or no such profile. The speech models
+    /// it names (S-23.3) are left out: loading them (S-23.5) is not built.
+    pub(crate) fn start_up_models(&self, profile: Option<&str>) -> Vec<String> {
+        self.profiles
+            .iter()
+            .find(|entry| Some(entry.name.as_str()) == profile)
+            .map_or_else(Vec::new, |entry| entry.models.clone())
+            .into_iter()
+            .filter(|name| self.local_models.iter().any(|model| model.name == *name))
+            .collect()
+    }
 }
 
 /// Why the settings could not be had.
@@ -209,7 +222,7 @@ struct Document {
     #[serde(default)]
     local_model: Vec<LocalModel>,
     #[serde(default)]
-    profile: Vec<Profile>,
+    profile: Vec<profiles::Profile>,
 }
 
 /// `[hf]` as written.
@@ -218,14 +231,6 @@ struct Hf {
     base_url: Option<String>,
     token: Option<String>,
     cache_dir: Option<String>,
-}
-
-/// One `[[profile]]` as written.
-#[derive(Debug, Deserialize)]
-struct Profile {
-    name: String,
-    #[serde(default)]
-    models: Vec<String>,
 }
 
 /// `[local]` as written: only what the MVP reads.
@@ -375,14 +380,6 @@ pub(crate) fn parse_with(
     // A problem two checks both find is said once.
     let mut seen = BTreeSet::new();
     problems.retain(|problem| seen.insert(problem.clone()));
-    let profile_models = document
-        .profile
-        .into_iter()
-        .find(|profile| profile.name == PROFILE)
-        .map_or_else(Vec::new, |profile| profile.models)
-        .into_iter()
-        .filter(|name| document.local_model.iter().any(|model| model.name == *name))
-        .collect();
     match (bind, api_key) {
         (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
             bind,
@@ -391,7 +388,7 @@ pub(crate) fn parse_with(
             hf_base_url,
             hf_token,
             local_models: document.local_model,
-            profile_models,
+            profiles: document.profile,
             load_stall_seconds: timeouts.load_stall,
             load_max_seconds: timeouts.load_max,
             keepalive_seconds: timeouts.keepalive,

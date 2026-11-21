@@ -273,6 +273,7 @@ fn s1_2_s13_41_s18_1_s18_35_c7_4_c5_1_c4_2_a_first_run_on_the_real_network_insta
         ),
     )
     .unwrap();
+    gateway_conformance::select_profile(&settings, "default").unwrap();
     let started = Instant::now();
     let deadline = started + TOTAL;
     let (gateway, found) = launch(&home);

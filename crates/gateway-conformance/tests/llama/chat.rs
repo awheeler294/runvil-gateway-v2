@@ -33,6 +33,7 @@ fn c11_3_s1_2_s10_3_a_start_up_model_waiting_for_the_llama_cpp_install_answers_m
         ),
     )
     .unwrap();
+    gateway_conformance::select_profile(&settings, "default").unwrap();
     let (gateway, found) = launch(&home, &server);
     let body = json!({"model": "waiting", "messages": [{"role": "user", "content": "hi"}], "stream": true})
         .to_string();

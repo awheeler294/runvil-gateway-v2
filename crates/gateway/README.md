@@ -20,7 +20,10 @@ keeps working, reads `[server] max_request_mb` (413 above it), reads `[local] ca
 default `<home>/.runvil`) and `model_storage_dir` (default
 `<cache_dir>/models`) and `[hf] cache_dir`, listens on
 `127.0.0.1:0`, publishes `gateway.json`, and answers `/health`,
-`/v1/models`, `/admin/profiles` (always `default`), `/admin/status`, the
+`/v1/models`, `/admin/profiles` (the file's `[[profile]]` names, in order),
+`POST /admin/switch-profile` (saves `gateway.state.toml`, or deletes it for
+no profile; loads and unloads nothing until the next start),
+`/admin/status` (with the running profile, or null), the
 `/admin/progress` event stream (heartbeat every 15 s) and `POST /shutdown`,
 with the `Host` check, the key check, the error envelope and 404/405 for
 anything else. `POST /shutdown` and Ctrl+C run the same stop: `shutting
@@ -41,7 +44,10 @@ official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
 with `--version` and put in place safely, showing the download in
 `/admin/progress` and `/admin/status`.
 Then, on the same background thread, it downloads the Hugging Face model of
-each local model the profile `default` names (the first-run file names
+each local model the profile chosen at start names (`--profile`, then
+`RUNVIL_PROFILE`, then `gateway.state.toml`; a flag or variable naming an
+undefined profile stops the
+start, a saved one warns and runs with no profile; the first-run file names
 `Qwen/Qwen3-4B-GGUF:Q4_K_M` at a 32,768-token context, with `cache_type_k`
 and `cache_type_v` at `q8_0`) from `[hf] base_url` into
 `<models folder>/<org>/<repo>`, skipping files already there,

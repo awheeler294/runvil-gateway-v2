@@ -27,6 +27,7 @@ export interface Routes {
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
     | "/admin/load-model"
+    | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/shutdown"
     | "/v1/chat/completions";

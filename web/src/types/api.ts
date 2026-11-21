@@ -244,10 +244,21 @@ export interface RemovedModel {
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
 export interface StatusReport {
-  profile: string;
+  profile: string | null;
   progress: ProgressSummary;
   models: string[];
   loading_models: string[];
+}
+
+/** `POST /admin/switch-profile`'s answer (C-7.3). */
+export interface SwitchAnswer {
+  profile: string | null;
+  restart_required: boolean;
+}
+
+/** The profile to start with next time (C-7.3). */
+export interface SwitchRequest {
+  name?: string | null;
 }
 
 /** `GET /admin/system`'s body (S-12.10). */
@@ -297,6 +308,8 @@ export type GetLoadProgressAnswer = LoadProgress;
 export type GetModelInfoAnswer = ModelInfo;
 export type ListProfilesAnswer = Profiles;
 export type GetStatusAnswer = StatusReport;
+export type SwitchProfileAnswer = SwitchAnswer;
+export type SwitchProfileBody = SwitchRequest;
 export type GetSystemReportAnswer = SystemReport;
 export type UnloadModelAnswer = UnloadedModel;
 export type UnloadModelBody = UnloadRequest;

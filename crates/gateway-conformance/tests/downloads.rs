@@ -81,6 +81,7 @@ mod tests {
             ),
         )
         .unwrap();
+        gateway_conformance::select_profile(&settings, "default").unwrap();
         let bin = home.root().join("llama-bin");
         let state = home.root().join("llama-state");
         fs::create_dir_all(&bin).unwrap();

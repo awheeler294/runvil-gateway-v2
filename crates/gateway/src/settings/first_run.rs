@@ -53,7 +53,7 @@ pub(crate) fn first_run_state_text() -> String {
 }
 
 /// Writes `bytes` to `path`, replacing any file there, and syncs.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)

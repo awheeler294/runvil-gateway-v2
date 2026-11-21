@@ -27,7 +27,7 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 2. **Models.**
    - The owner's Workshop test uses `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf` (2.50 GB, Apache-2.0, sha256 published).
    - Automated real-model tests use `ggml-org/Qwen3-1.7B-GGUF`, file `Qwen3-1.7B-Q4_K_M.gguf` (1.28 GB, Apache-2.0, sha256 published).
-3. **One pinned llama.cpp build, for the MVP only.** Sprint 2 picks one official `b<number>` build, tests it on the Arc 140V, and records its tag, asset (`llama-b<number>-bin-win-vulkan-x64.zip`) and published digest in this file. Following the newest build (S-13.4) is stage 2.
+3. **One pinned llama.cpp build, for the MVP only.** Sprint 2 picks one official `b<number>` build, tests it on the Arc 140V, and records its tag, asset (`llama-b<number>-bin-win-vulkan-x64.zip`) and published digest in this file. Following the newest build (S-13.4) is stage 3 (spec R-92, D-110): feature 9.
 4. **Version `0.4.0-dev`.** Workshop warns below 0.3.1 (C-13.3).
 
 **The owner's answers to the planning questions:**
@@ -39,7 +39,7 @@ Each sprint ends with a short list of things the owner tries in Workshop. There 
 
 **The owner's answers for sprint 1 (2026-11-17):**
 - **Runtime folder.** The MVP creates no `<home>\.runvil\runtime` folder and no `run\gateway.children.json` (S-1.14, S-1.15 stay on `not-yet-built.txt`). If an MVP feature needs one before stage 2, it goes under `.runvil\gateway-v2` (`runtime\`, `run\gateway.children.json`, and model-server `llama-*.log` files in `gateway-v2\logs`).
-- **Start order.** `--version` answers before any file is touched; then the run folder and `gateway.instance.lock`; only the lock holder rotates `gateway.log`. A launch that loses the lock appends to the log without rotating (C-3.3 over S-1.1's step order).
+- **Start order.** `--version` answers before any file is touched; then the run folder and `gateway.instance.lock`; only the lock holder rotates `gateway.log`. A launch that loses the lock appends to the log without rotating (C-3.3 over S-1.1's step order). **Out of date (spec D-105, 2026-11-21):** S-1.1 now takes the lock before the log is touched; a launch that loses it leaves the running Gateway's log alone and writes early failures to standard error only. To change in sprint 9 (SPEC-UPDATE-2026-11-21.md, section 1).
 - **Pulled in:** S-4.17 (404 `route_not_found`, 405 `method_not_allowed`) and S-21.11, S-21.12, S-21.13, S-21.26 (log masking). The Gateway's own key is also masked by its exact value.
 - **`/health` body:** `{"status":"ok"}` only. S-4.15's other fields stay on `not-yet-built.txt`. Checked on 2026-11-18 in every public `runvil*` repo the rules allow (Workshop at `623eb7a`, the Harness client at the pinned `1664eaf`): no component reads the Gateway's `/health` body. Workshop checks only for status 200 and drains the body (`gateway-discovery/CONTRACT.md`, `gateway/src/client.rs`). The `{"status":"serving"}` in Workshop's code is the answer of Workshop's own server, not something it expects from the Gateway.
 - **S-4.16 (2026-11-18):** kept in the MVP; S-4.17 needs its path list.
@@ -133,7 +133,7 @@ The owner's time: about 1 hour of one-time setup, 30–60 minutes of Workshop te
 
 ## Order after the MVP
 
-The owner's new order (decided 2026-11-18). Where DECISIONS.md and this plan disagree on this order, this plan wins.
+The owner's new order (decided 2026-11-18). Where DECISIONS.md and this plan disagree on this order, this plan wins. **Since 2026-11-21** the work follows ROADMAP-ORDER.md (the owner's order). The spec's R-92 now puts every COMPATIBILITY item (including release packaging, C-13, and the page's contract parts, C-8) in stage 3 and lets the roadmap order only within a stage; the owner is asking the spec side to relax R-92 and to keep Windows only for now (SPEC-QUESTIONS.md 9). Until then, ROADMAP-ORDER.md decides.
 
 | Stage | What it adds |
 |---|---|
@@ -152,11 +152,11 @@ None of these blocks the MVP. Each goes to the owner before the stage that needs
 1. **Settings page scope (stage 5).** Its screens call `/admin/system`, `/admin/downloads` and `/admin/config-dirty` (S-20.5), and Workshop opens it at `#/local` (C-8.2). Which screens ship first?
 2. **Saved keys and settings round trips (stage 2).** Keys stored encrypted are not in `GET /admin/config`'s `config`, and `PUT /admin/config` removes any secret left out (S-2.6, S-2.7). So reading then saving the settings deletes saved keys. Suggested fix: `GET` shows saved keys as `"***"`.
 3. **Where model cards are cleaned (S-3.14, S-20.16).** On the server or in the browser? Suggested: the server.
-4. **Speech details (stage 4).** S-23.7 points to "the existing Gateway's Realtime test fixtures" for error codes, and S-23.4 points to runvil-docs for "the finer rules". Under the start-fresh rule neither old source may be used. Workshop's own fixtures may cover part of it; the rest needs the owner.
-5. **Cloud sheet schema (stage 3).** R-69 and C-14.2 require our schema's `$defs` to equal the existing Gateway's `sheet.schema.json`. That needs the start-fresh rule relaxed for that one published file.
+4. **Speech details (stage 4).** S-23.7 points to "the existing Gateway's Realtime test fixtures" for error codes, and S-23.4 points to runvil-docs for "the finer rules". Under the start-fresh rule neither old source may be used. Workshop's own fixtures may cover part of it; the rest needs the owner. **Answered by the spec (D-119, D-121, 2026-11-21):** the dictation details and error codes are now in the spec's own words (S-23.4, S-23.7, S-23.10), and the speech runtime download stays.
+5. **Cloud sheet schema (stage 3).** R-69 and C-14.2 require our schema's `$defs` to equal the existing Gateway's `sheet.schema.json`. That needs the start-fresh rule relaxed for that one published file. **Answered by the spec (2026-11-21):** R-69 now asks our schema to equal the one `runvil-cloud-providers` derives (R-4 allows that repo for it); no old Gateway file is needed.
 6. **The key file on Windows (stage 2).** `secret.key` is protected only on Linux and macOS (S-2.13). Lock it to the user's account on Windows too?
 7. **A Workshop set up by hand with no key** loses its status bar and profile menu (K-80). Accept? **Answered (2026-11-21):** accepted; kept as built.
-8. **Hugging Face 5xx errors.** S-17.13 says 502, but the owner's answer 8 keeps a backend's own status. S-17.13 is followed as written until the spec side decides. **Answered (2026-11-21):** keep as built (502, as S-17.13 says) until the spec side decides.
+8. **Hugging Face 5xx errors.** S-17.13 says 502, but the owner's answer 8 keeps a backend's own status. S-17.13 is followed as written until the spec side decides. **Answered (2026-11-21):** keep as built (502, as S-17.13 says) until the spec side decides. **Settled by the spec (D-111):** 502.
 9. **The gist's logos.** It embeds vendor logos (trademarks). Keep them, or show plain two-letter marks?
 10. **Smaller points:**
     - S-19.26 against S-19.38: can "Clear" delete a `[[local_model]]` file?
@@ -165,7 +165,7 @@ None of these blocks the MVP. Each goes to the owner before the stage that needs
     - Some status tags look inconsistent (S-7.2 against S-7.1; S-16.2 against S-16.3).
     - S-8.11: which slot count applies?
     - Brave caps `count` at 20, but `max_count` allows up to 255.
-11. **REQUIREMENTS items that refer to the old Gateway** (for the owner's DECISIONS update): R-4, R-6, R-7, R-16, R-17, R-20, R-26, R-28, R-53, R-69 and C-16.3. Until DECISIONS says otherwise, sessions follow the rules REQUIREMENTS spells out itself (the license list, lints, checks, test safety, ID naming). They drop the parts that say "match the existing Gateway", and pin today's Rust stable.
+11. **REQUIREMENTS items that refer to the old Gateway** (for the owner's DECISIONS update): R-4, R-6, R-7, R-16, R-17, R-20, R-26, R-28, R-53, R-69 and C-16.3. Until DECISIONS says otherwise, sessions follow the rules REQUIREMENTS spells out itself (the license list, lints, checks, test safety, ID naming). They drop the parts that say "match the existing Gateway", and pin today's Rust stable. **Answered by the spec (D-101, D-118, 2026-11-21):** start fresh (R-1, R-4 and others); Rust, axum and R-7's libraries stay; C-16.3 and R-28 are removed.
 
 ---
 

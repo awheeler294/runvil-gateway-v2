@@ -1,4 +1,4 @@
-//! The command line (C-3.6). The MVP has `--version`, `--help`,
+//! The command line (C-3.6). The MVP has `--version`, `--help`, `--profile <NAME>` (C-12.2),
 //! `--config <PATH>` (C-12.1), `--print-url`, `--browser` and `--login`; `--version` and `--help`
 //! answer before any file is touched (the owner's sprint-1 answer).
 
@@ -61,6 +61,12 @@ fn command() -> clap::Command {
                 .value_parser(clap::value_parser!(PathBuf))
                 .help("Use this settings file instead of looking for gateway.toml"),
         )
+        .arg(
+            Arg::new("profile")
+                .long("profile")
+                .value_name("NAME")
+                .help("Start with this profile for this run, without saving it as the selection"),
+        )
         .arg(flag(
             "print-url",
             "Print the Settings page's sign-in URL once serving (or the running Gateway's)",
@@ -88,6 +94,15 @@ impl CommandLine {
             .as_ref()
             .ok()
             .and_then(|matches| matches.get_one::<PathBuf>("config").cloned())
+    }
+
+    /// `--profile`'s value, when given (C-12.2, S-1.2): the profile for
+    /// this run only.
+    pub(crate) fn profile(&self) -> Option<String> {
+        self.0
+            .as_ref()
+            .ok()
+            .and_then(|matches| matches.get_one::<String>("profile").cloned())
     }
 
     /// What the command line asks for, printing any answer it asks for.
@@ -179,6 +194,18 @@ mod tests {
         assert_eq!(super::parse(args(&["x"])).config(), None);
         assert_eq!(
             read(args(&["x", "--config"])),
+            Asked::Exit(ExitCode::from(2))
+        );
+    }
+
+    #[test]
+    fn c12_2_s1_2_profile_names_the_profile_for_this_run() {
+        let parsed = super::parse(args(&["x", "--profile", "work"]));
+        assert_eq!(parsed.profile().as_deref(), Some("work"));
+        assert_eq!(parsed.answer(), Asked::Serve(Launch::default()));
+        assert_eq!(super::parse(args(&["x"])).profile(), None);
+        assert_eq!(
+            read(args(&["x", "--profile"])),
             Asked::Exit(ExitCode::from(2))
         );
     }

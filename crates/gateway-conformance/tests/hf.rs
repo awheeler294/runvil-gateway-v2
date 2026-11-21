@@ -75,6 +75,7 @@ mod tests {
             ),
         )
         .unwrap();
+        gateway_conformance::select_profile(&settings, "default").unwrap();
         let mut command = GatewayCommand::new(&home);
         for (name, value) in extra {
             command = command.env(name, value);

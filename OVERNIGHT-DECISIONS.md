@@ -967,4 +967,55 @@ except 97, which is the owner's.
     (S-23.5) is not built, so they are left out of the start-up loads
     with no log line, instead of an error-level "the profile names no
     [[local_model]] of that name" at every start. *How easy:* the
-    `profile_models` filter in `settings.rs`.
+    `start_up_models` filter in `settings.rs`.
+
+Feature 5, profiles and switching them (C-7.1 to C-7.3, C-12.2, C-3.8,
+S-1.2, S-10.26). Each is the simplest choice within the spec; each is easy
+to change.
+
+99. **`--profile` is built here**, though ROADMAP-MENU.md lists it under
+    feature 6: C-12.2 and S-1.2 name it first in the order and give its
+    error. It is used as typed (`--profile ""` names no profile, so the
+    start stops); an empty `RUNVIL_PROFILE` counts as not set, as an empty
+    `RUNVIL_GATEWAY_CONFIG` does (81). *How easy:* `settings/profiles.rs`.
+100. **A saved selection that cannot be used** (not TOML, no
+    `active_profile`, a value that is not text, a file that cannot be read,
+    an empty file) is treated as C-12.2 treats one naming a removed
+    profile: one warning naming the file and why, then no profile; the
+    file is left as it is. Other keys in it are ignored.
+101. **What a switch refuses.** 400 `switch_failed`: a body that is not a
+    JSON object, `name` missing or neither text nor null (`expected
+    {"name": "<profile>"} or {"name": null}: <detail>`), or a name that
+    breaks S-2.5's name rules (empty, spaces around it, `.` or `..`, `/`
+    or `\`; `invalid profile name "<name>": <why>`). 404
+    `profile_not_found`: `profile "<name>" is not defined; defined
+    profiles: <a, b, or none>` (S-1.2's form without "from"). The body's
+    415, 413 and 408 are as for every route. In these messages and the
+    start's, the name asked for is written as a TOML string and every
+    control character in a name as `\uXXXX`, so a message stays one line
+    (C-11.1; review, 2026-11-21).
+102. **"Defined" means in the settings the Gateway started with.** A
+    profile added to `gateway.toml` by hand after the start is refused
+    until a restart; the staged edit and apply (S-2.8, S-2.9) are not
+    built. This is also what keeps the old bug runvil-gateway#30 away.
+103. **A failed save** answers 500 `config_write_error` (C-11.2's code for
+    a settings write that failed) with `the profile selection could not be
+    saved; the Gateway's log says why`; the log line has the path and the
+    reason. The save writes `<file>.<pid>.rv-tmp` beside it, then renames
+    it over the old file (S-2.33); switches are saved one at a time.
+    Windows' rename replaces the old file, so S-2.33's backup step (for a
+    rename that cannot replace one) is not built. The task doing the save
+    failing by itself answers 500 `blocking_task_failed` (review,
+    2026-11-21).
+104. **Log lines.** At start: `profile "<name>" (from --profile)`, `(from
+    RUNVIL_PROFILE)` or `(from <state file>)`, or `no profile: no model
+    loads at start`; after a switch: `saved the profile selection
+    "<name>"` or `... : no profile`.
+105. **`switch_profile`'s marks** in the API description: `x-applies`
+    `at_once` (the selection is saved at once) and `x-restart` true (E-2.2
+    names a profile switch); the first route with `x-restart`.
+106. **The test harness selects `default`.** When the harness writes its
+    own settings file it also writes `gateway.state.toml` selecting
+    `default`, as a first run does; tests that write their own settings
+    with a profile call `select_profile`. Without it those homes would now
+    start with no profile.

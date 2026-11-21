@@ -252,7 +252,10 @@ fn a_network_or_device_llama_server_path_is_a_problem() {
 #[test]
 fn the_first_run_profile_loads_the_mvp_model() {
     let settings = parse(Path::new("s.toml"), &first_run_text(&"ab".repeat(32))).unwrap();
-    assert_eq!(settings.profile_models, ["Qwen/Qwen3-4B-GGUF:Q4_K_M"]);
+    assert_eq!(
+        settings.start_up_models(Some("default")),
+        ["Qwen/Qwen3-4B-GGUF:Q4_K_M"]
+    );
     assert_eq!(settings.local_models.len(), 1);
     let model = &settings.local_models[0];
     assert_eq!(model.name, "Qwen/Qwen3-4B-GGUF:Q4_K_M");
@@ -272,8 +275,10 @@ fn s2_25_hf_settings_are_read_with_the_trailing_slash_removed() {
     let settings = parse(Path::new("s.toml"), text).unwrap();
     assert_eq!(settings.hf_base_url, "http://127.0.0.1:9/mirror");
     assert_eq!(settings.hf_token.as_deref(), Some("hf_x"));
-    // Only the profile `default` loads at start (PLAN.md).
-    assert!(settings.profile_models.is_empty());
+    // Only the profile chosen at start loads its models (S-1.2).
+    assert!(settings.start_up_models(Some("default")).is_empty());
+    assert!(settings.start_up_models(None).is_empty());
+    assert_eq!(settings.start_up_models(Some("other")), ["m"]);
 }
 
 #[test]

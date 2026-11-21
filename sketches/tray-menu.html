@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: tray menu (feature 6)</title>
+<style>
+  :root { --bg: #f3f3f3; --ink: #1b1b1b; --muted: #6b6b6b; --menu: #f9f9f9; --line: #e0e0e0; --hover: #eaeaea; --accent: #0067c0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #dfe6ee; min-height: 100vh; }
+  .note { max-width: 760px; margin: 24px auto 0; background: #fff; border-radius: 10px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .note h1 { font-size: 18px; margin: 0 0 6px; }
+  .note p { margin: 6px 0; }
+  .note .mine { background: #fff4ce; padding: 0 4px; border-radius: 3px; }
+  .controls { max-width: 760px; margin: 12px auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .controls button, .controls label { font: inherit; background: #fff; border: 1px solid #c8c8c8; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  .controls button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .taskbar { position: fixed; left: 0; right: 0; bottom: 0; height: 48px; background: rgba(243,243,243,.92); border-top: 1px solid #cfcfcf; display: flex; justify-content: flex-end; align-items: center; padding: 0 12px; gap: 14px; }
+  .clock { font-size: 12px; text-align: right; color: var(--ink); }
+  .tray-icon { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; border: none; background: transparent; }
+  .tray-icon:hover { background: var(--hover); }
+  .tray-icon svg { width: 20px; height: 20px; }
+  .menu { position: fixed; right: 64px; bottom: 56px; width: 250px; background: var(--menu); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; display: none; }
+  .menu.open { display: block; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 4px; cursor: default; }
+  .item:hover:not(.disabled) { background: var(--hover); }
+  .item.disabled { color: #9a9a9a; }
+  .check { width: 16px; text-align: center; }
+  .sep { height: 1px; background: var(--line); margin: 4px 6px; }
+  .toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: #202020; color: #fff; padding: 10px 14px; border-radius: 8px; max-width: 520px; display: none; }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="note">
+  <h1>Sketch: the Gateway's tray menu (feature 6)</h1>
+  <p>Right-click (or click) the Runvil icon at the bottom right. The menu is Windows' own menu, so it looks like any other tray menu; only the words, their order and what they do are ours, and the Workshop contract (C-3.9) fixes them: a status line, <b>Workshop</b>, <b>Settings</b>, <b>Launch at Login</b>, <b>Quit</b>.</p>
+  <p>Try the buttons below to see each state. One choice is mine, not the spec's: <span class="mine">when nothing is happening the status line says "Running - ready"</span>; while a download or load runs it shows the same progress text as Workshop's status bar.</p>
+</div>
+<div class="controls">
+  <span>Status:</span>
+  <button data-state="starting">Starting</button>
+  <button data-state="ready" class="on">Running, idle</button>
+  <button data-state="busy">Running, downloading</button>
+  <button data-state="error">Error</button>
+  <label><input type="checkbox" id="has-workshop" checked> Workshop installed beside the Gateway</label>
+</div>
+
+<div class="menu" id="menu" role="menu">
+  <div class="item disabled" id="status">Running - ready</div>
+  <div class="item" id="workshop" data-say="Opens Workshop (runvil-workshop.exe from the Gateway's own folder).">Workshop</div>
+  <div class="item" data-say="Opens the Gateway's Settings page in your browser, already signed in.">Settings</div>
+  <div class="sep"></div>
+  <div class="item" id="login"><span class="check" id="login-check"></span>Launch at Login</div>
+  <div class="sep"></div>
+  <div class="item" data-say="Stops the Gateway cleanly (running downloads are paused so they can resume later), and the icon goes away.">Quit</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="taskbar">
+  <button class="tray-icon" id="icon" title="Runvil Gateway" aria-label="Runvil Gateway">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="4" fill="#3b5bdb"/><path d="M6 14V6h4.5a2.5 2.5 0 0 1 0 5H6m4.5 0L14 14" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="clock">11:02 AM<br>11/21/2026</div>
+</div>
+
+<script>
+  const menu = document.getElementById("menu");
+  const toast = document.getElementById("toast");
+  const status = document.getElementById("status");
+  const workshop = document.getElementById("workshop");
+  const texts = { starting: "Starting", ready: "Running - ready", busy: "Running - Downloading Qwen3-4B Q4_K_M 42%", error: "Error - serving stopped" };
+  let launchAtLogin = false;
+  let timer;
+  function say(text) { toast.textContent = text; toast.classList.add("show"); clearTimeout(timer); timer = setTimeout(() => toast.classList.remove("show"), 3500); }
+  document.getElementById("icon").addEventListener("click", (e) => { e.stopPropagation(); menu.classList.toggle("open"); });
+  document.getElementById("icon").addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); menu.classList.add("open"); });
+  document.addEventListener("click", () => menu.classList.remove("open"));
+  menu.addEventListener("click", (e) => e.stopPropagation());
+  for (const item of menu.querySelectorAll("[data-say]")) {
+    item.addEventListener("click", () => { if (!item.classList.contains("disabled")) { say(item.dataset.say); menu.classList.remove("open"); } });
+  }
+  document.getElementById("login").addEventListener("click", () => {
+    launchAtLogin = !launchAtLogin;
+    document.getElementById("login-check").textContent = launchAtLogin ? "✓" : "";
+    say(launchAtLogin ? "The Gateway will start when you sign in to Windows." : "The Gateway will no longer start when you sign in.");
+  });
+  for (const button of document.querySelectorAll("[data-state]")) {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-state]").forEach((b) => b.classList.toggle("on", b === button));
+      status.textContent = texts[button.dataset.state];
+      menu.classList.add("open");
+    });
+  }
+  document.getElementById("has-workshop").addEventListener("change", (e) => {
+    workshop.classList.toggle("disabled", !e.target.checked);
+    menu.classList.add("open");
+  });
+  menu.classList.add("open");
+</script>
+</body>
+</html>

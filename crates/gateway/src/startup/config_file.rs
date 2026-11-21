@@ -11,11 +11,13 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::StartError;
 use super::places::Places;
 use crate::log::Secrets;
 use crate::settings;
+use crate::settings::profiles::Selection;
 
 /// The settings file's name everywhere but `--config` and the variable.
 pub(crate) const FILE_NAME: &str = "gateway.toml";
@@ -136,6 +138,61 @@ pub(crate) fn read_settings(
         .and_then(|system| super::safeguard::check(&places.all(), &system))
         .map_err(|refusal| StartError::Safeguard(refusal.to_string()))?;
     Ok((settings, places))
+}
+
+/// Chooses the profile (C-12.2, S-1.2; S-1.1 step 4): `flag`
+/// (`--profile`), then `RUNVIL_PROFILE`, then the saved selection beside
+/// the settings file, read only when neither is given. Logs which, and any
+/// warning; a flag or variable naming no defined profile is the start's
+/// failure.
+pub(crate) fn choose_profile(
+    settings: &settings::Settings,
+    places: &Places,
+    flag: Option<&str>,
+) -> Result<Option<String>, String> {
+    use settings::profiles::{self, VARIABLE};
+    let state_file = places.state_file();
+    let variable = std::env::var(VARIABLE).ok().filter(|name| !name.is_empty());
+    let typed = flag
+        .map(|_| "--profile")
+        .or_else(|| variable.as_ref().map(|_| VARIABLE));
+    let saved = if typed.is_some() {
+        profiles::Saved::Absent
+    } else {
+        profiles::read_saved(&state_file)
+    };
+    let choice = profiles::choose(
+        &settings.profiles,
+        flag,
+        variable.as_deref(),
+        saved,
+        &state_file,
+    )?;
+    if let Some(warning) = &choice.warning {
+        tracing::warn!("{warning}");
+    }
+    match (&choice.profile, typed) {
+        (Some(name), Some(from)) => tracing::info!("profile \"{name}\" (from {from})"),
+        (Some(name), None) => tracing::info!("profile \"{name}\" (from {})", state_file.display()),
+        (None, _) => tracing::info!("no profile: no model loads at start"),
+    }
+    Ok(choice.profile)
+}
+
+/// The profile chosen at start ([`choose_profile`]) as the routes keep it
+/// (C-7.1 to C-7.3), and the local models it loads at start (S-1.2).
+pub(crate) fn selection(
+    settings: &settings::Settings,
+    places: &Places,
+    flag: Option<&str>,
+    pid: u32,
+) -> Result<(Arc<Selection>, Vec<String>), StartError> {
+    let running = choose_profile(settings, places, flag).map_err(StartError::Profile)?;
+    let start_up_models = settings.start_up_models(running.as_deref());
+    let state_file = places.state_file();
+    let temp = Places::first_run_temp(&state_file, pid);
+    let selection = Selection::new(&settings.profiles, running, state_file, temp);
+    Ok((Arc::new(selection), start_up_models))
 }
 
 /// Writes the first-run profile selection, `default`, beside the first-run

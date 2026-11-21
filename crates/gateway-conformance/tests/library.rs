@@ -93,6 +93,7 @@ mod tests {
             ),
         )
         .unwrap();
+        gateway_conformance::select_profile(&settings, "default").unwrap();
         let models = models_dir(&home);
         let vision = download(
             &models,

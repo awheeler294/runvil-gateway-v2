@@ -538,6 +538,8 @@ none as a must-have.
 
 ## Owner decisions that block features
 
+**Settled by the spec update of 2026-11-21** (SPEC-UPDATE-2026-11-21.md): several tool calls per reply (D-116, feature 17); PLAN.md question 4 and the whisper.cpp download (D-119, D-121, feature 32); question 5, the cloud sheet schema (R-69, feature 29); question 8, Hugging Face errors as 502 (D-111); question 11, the old-Gateway rules (D-101, D-118; C-16.3 and R-28 removed). Cross-site blocking (S-3.18) leaves feature 27: it is required now (D-108) and comes first in sprint 9. The `.env` reader switches to `dotenvy` (R-7, the owner, 2026-11-21).
+
 Already-open questions from PLAN.md and elsewhere, gathered so you can
 answer them ahead of time:
 

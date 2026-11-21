@@ -9,7 +9,8 @@
 //!
 //! - when there is none, it writes one ([`test_settings_text`]) whose
 //!   `[hf] base_url` is [`NO_HF`], an address nothing answers at, and whose
-//!   profile loads nothing; unless the test asks for a true first run
+//!   profile `default` loads nothing, with `gateway.state.toml` beside it
+//!   selecting that profile as a first run does ([`select_profile`]); unless the test asks for a true first run
 //!   ([`crate::GatewayCommand::first_run`]), which is allowed only when the
 //!   Gateway can find no model server program (no `RUNVIL_LLAMA_SERVER`,
 //!   the harness's own `PATH`, GitHub at [`crate::NO_GITHUB`], nothing in
@@ -59,6 +60,32 @@ pub fn test_settings_text(hf: &str) -> String {
         "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"{key}\"\n\n\
          [hf]\nbase_url = \"{hf}\"\n\n[[profile]]\nname = \"default\"\nmodels = []\n"
     )
+}
+
+/// `<stem>.state.toml` beside the settings file `settings`: the saved
+/// profile selection (C-12.2).
+#[must_use]
+pub fn state_file_beside(settings: &Path) -> std::path::PathBuf {
+    let mut name = settings
+        .file_stem()
+        .map_or_else(OsString::new, OsString::from);
+    name.push(".state.toml");
+    settings.with_file_name(name)
+}
+
+/// Saves `name` as the profile selection beside the settings file
+/// `settings` (C-12.2), as a user's install has it, replacing any.
+///
+/// # Errors
+///
+/// When the file cannot be written.
+pub fn select_profile(settings: &Path, name: &str) -> Result<(), HarnessError> {
+    let path = state_file_beside(settings);
+    fs::write(&path, format!("active_profile = \"{name}\"\n")).map_err(|source| HarnessError::Io {
+        action: "write",
+        path,
+        source,
+    })
 }
 
 /// The value of `name` in `vars`, letter case ignored.
@@ -149,9 +176,29 @@ fn write_new(path: &Path) -> Result<(), HarnessError> {
         fs::create_dir_all(folder).map_err(|source| io("make the folder of", source))?;
     }
     match OpenOptions::new().write(true).create_new(true).open(path) {
-        Ok(mut file) => file
-            .write_all(test_settings_text(NO_HF).as_bytes())
-            .map_err(|source| io("write", source)),
+        Ok(mut file) => {
+            file.write_all(test_settings_text(NO_HF).as_bytes())
+                .map_err(|source| io("write", source))?;
+            // As a first run does, the profile `default` is selected
+            // (C-12.1, C-12.2), unless a selection is there already.
+            let state = state_file_beside(path);
+            match OpenOptions::new().write(true).create_new(true).open(&state) {
+                Ok(mut file) => {
+                    file.write_all(b"active_profile = \"default\"\n")
+                        .map_err(|source| HarnessError::Io {
+                            action: "write",
+                            path: state,
+                            source,
+                        })
+                }
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+                Err(source) => Err(HarnessError::Io {
+                    action: "write",
+                    path: state,
+                    source,
+                }),
+            }
+        }
         Err(error) if error.kind() == ErrorKind::AlreadyExists => {
             let text = fs::read_to_string(path).map_err(|source| io("read", source))?;
             check(&text)

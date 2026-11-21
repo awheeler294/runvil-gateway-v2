@@ -49,6 +49,12 @@ pub(super) fn gate(check_host: bool) -> Gate {
             library,
             std::path::PathBuf::new(),
         )),
+        profiles: Arc::new(crate::settings::profiles::Selection::new(
+            &[],
+            None,
+            std::path::PathBuf::new(),
+            std::path::PathBuf::new(),
+        )),
     }
 }
 
@@ -116,6 +122,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/v1/models", Access::KeyOrCookie),
         ("POST", "/v1/chat/completions", Access::KeyOrCookie),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
+        ("POST", "/admin/switch-profile", Access::KeyOrCookie),
         ("GET", "/admin/status", Access::KeyOrCookie),
         ("GET", "/admin/progress", Access::KeyOrCookie),
         ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),

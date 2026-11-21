@@ -97,6 +97,7 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
         ),
     )
     .unwrap();
+    gateway_conformance::select_profile(&settings, "default").unwrap();
     let command = GatewayCommand::new(&home).env("RUNVIL_LLAMA_SERVER", &program);
     let (gateway, found) = start_live(&home, command).unwrap();
     let started = Instant::now();

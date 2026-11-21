@@ -68,6 +68,7 @@ fn main() -> ExitCode {
         say(&refusal);
         return ExitCode::FAILURE;
     }
+    let profile = command_line.profile();
     let launch = match command_line.answer() {
         Asked::Serve(launch) => launch,
         Asked::Exit(code) => return code,
@@ -102,9 +103,11 @@ fn main() -> ExitCode {
     }
     match claim.lock {
         Ok(InstanceLock::Held(lock)) => {
-            startup::serve(&places, lock, &claim.sink.secrets(), launch)
+            startup::serve(&places, lock, &claim.sink.secrets(), (launch, profile))
         }
-        Ok(InstanceLock::HeldElsewhere) => second_launch(&places, &claim.sink.secrets(), launch),
+        Ok(InstanceLock::HeldElsewhere) => {
+            second_launch(&places, &claim.sink.secrets(), (launch, profile))
+        }
         Err(error) => {
             tracing::error!("runvil-gateway failed: {}", startup::causes(&error));
             ExitCode::FAILURE
@@ -186,7 +189,11 @@ fn say(line: &str) {
 /// `gateway.json`, hands over its Settings page and exits 0, or serves if
 /// the lock comes free first
 /// (C-3.5, [`startup::second`]).
-fn second_launch(places: &Places, secrets: &log::Secrets, launch: Launch) -> ExitCode {
+fn second_launch(
+    places: &Places,
+    secrets: &log::Secrets,
+    (launch, profile): (Launch, Option<String>),
+) -> ExitCode {
     let wait = startup::second::WAIT;
     tracing::info!(
         "another process holds {}; waiting up to {} seconds for its gateway.json to go live",
@@ -206,7 +213,7 @@ fn second_launch(places: &Places, secrets: &log::Secrets, launch: Launch) -> Exi
                 "{} came free; this launch serves",
                 places.instance_lock.display()
             );
-            startup::serve(places, lock, secrets, launch)
+            startup::serve(places, lock, secrets, (launch, profile))
         }
         Ok(Waited::Live { live, at_once }) => {
             tracing::info!(

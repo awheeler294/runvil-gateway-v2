@@ -7,8 +7,11 @@ developer: report briefly and in plain language. The current plan is
 ## What you may read
 - Allowed: C:\Users\cleanroom\Documents\gateway-spec, this repo, the owner's
   design gist (https://gist.github.com/cprevatte/f57166942926204739650e1d0d6c20c8),
-  and public github.com/cppalliance repos whose names start with "runvil",
-  except runvil-design and runvil-gateway.
+  Workshop's code (cppalliance/runvil-workshop), and, only where the spec
+  says so (R-4, 2026-11-21): the Harness client and its tests (R-31 to
+  R-33), the cloud model sheet's schema in cppalliance/runvil-cloud-providers
+  (R-69) and the speech runtime's download (R-53). Other runvil repos only
+  through their GitHub issues (below).
 - Chromium's public source code (the owner's OK, 2026-11-19), only to
   solve the Chrome blank-password check in KNOWN-PROBLEMS.md.
 - In the public repo github.com/cppalliance/tools-public, folder
@@ -30,6 +33,10 @@ developer: report briefly and in plain language. The current plan is
   commits, code or fixes, and never use the old Gateway's code; the
   start-fresh rule still applies. Skip anything about Unsloth Studio or a
   proof of concept. Never comment, react or open anything on any repo.
+  A test made from an issue names the spec ID it checks and gives the
+  issue's address in a comment (R-93). Where an issue expects something the
+  documents describe differently, the documents win; where they say
+  nothing, ask the owner and build nothing extra.
 - Never read: gateway-poc, Unsloth Studio's code, repos, install or data
   files, any assessment by Vinnie, the runvil-design repo, any `.unsloth` or
   `.studio_links` folder.
@@ -57,6 +64,12 @@ developer: report briefly and in plain language. The current plan is
 - When something is unclear or two documents disagree, stop and ask the
   owner in plain language. Neither side wins by default. Never edit the
   spec; when code and spec disagree, ask the owner.
+- Required now in every feature, whatever stage it belongs to (spec R-7,
+  D-108): blocking cross-site requests (S-3.18), saving settings files
+  safely (S-2.33), and the time limits on requests and on calls to other
+  servers (S-8.5, S-8.3, S-8.6 and each section's own limits).
+- The order of work is ROADMAP-ORDER.md (the owner's, 2026-11-21), until
+  the spec side settles R-92 (SPEC-QUESTIONS.md).
 - The code organization is the owner's to approve; changes to it go to the
   owner before any code. Exception (the owner, 2026-11-21): splitting files
   inside an existing area to stay under the 500-line limit needs no
@@ -125,7 +138,9 @@ developer: report briefly and in plain language. The current plan is
 ## Tests
 - Every S-, C- and E- ID has a test whose name starts with the ID (for
   example c3_4_launch_with_workshop_lock_held). IDs not built yet are in
-  not-yet-built.txt; that list only shrinks and is empty before the final
+  not-yet-built.txt. Lines go only as work is built; the list grows only
+  when the spec adds IDs (record the new spec commit at its top). It is
+  empty before the final
   release.
 - Compatibility (C-) tests check the Gateway only from outside: they start
   the built executable and use only its routes, files and command line. The

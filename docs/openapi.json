@@ -1093,7 +1093,7 @@
     "/admin/profiles": {
       "get": {
         "operationId": "list_profiles",
-        "description": "Lists the Gateway's profiles, in order. This version always has one profile, `default`. It changes nothing. To see which profile is running and what it is doing, use get_status instead.",
+        "description": "Lists the names of the profiles the settings file defines, in the file's order. A profile is the set of models loaded when the Gateway starts. It changes nothing. To see which profile is running, use get_status; to choose the one the next start uses, use switch_profile instead.",
         "tags": [
           "Profiles, status and progress"
         ],
@@ -1228,6 +1228,69 @@
                     "Qwen3-8B-Q4_K_M"
                   ],
                   "loading_models": []
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/switch-profile": {
+      "post": {
+        "operationId": "switch_profile",
+        "description": "Saves which profile the Gateway starts with next time, or no profile when the name is null. It loads and unloads nothing now: the running models stay until the Gateway is restarted, and the answer says whether a restart is needed. A name the settings file does not define is refused and changes nothing. To list the profiles, use list_profiles; to load or unload one model now, use load_model or unload_model instead.",
+        "tags": [
+          "Profiles, status and progress"
+        ],
+        "x-applies": "at_once",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchRequest"
+              },
+              "example": {
+                "name": "work"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The selection was saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchAnswer"
+                },
+                "example": {
+                  "profile": "work",
+                  "restart_required": true
                 }
               }
             }
@@ -2763,9 +2826,7 @@
             "items": {
               "type": "string"
             },
-            "minItems": 1,
-            "maxItems": 1,
-            "description": "Every profile's name, in order."
+            "description": "Every profile's name, in the settings file's order."
           }
         },
         "required": [
@@ -2898,7 +2959,11 @@
         "type": "object",
         "properties": {
           "profile": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The running profile's name, or null with no profile (C-7.2)."
           },
           "progress": {
             "$ref": "#/components/schemas/ProgressSummary"
@@ -2923,6 +2988,40 @@
           "loading_models"
         ],
         "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2) and\n`models` and `loading_models` (S-10.24)."
+      },
+      "SwitchAnswer": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The selection now saved, or null for no profile."
+          },
+          "restart_required": {
+            "type": "boolean",
+            "description": "Whether it differs from the running profile, so a restart is needed\nto start it."
+          }
+        },
+        "required": [
+          "profile",
+          "restart_required"
+        ],
+        "description": "`POST /admin/switch-profile`'s answer (C-7.3)."
+      },
+      "SwitchRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A profile's name, as list_profiles gives it, or null for no\nprofile."
+          }
+        },
+        "description": "The profile to start with next time (C-7.3)."
       },
       "SystemReport": {
         "type": "object",

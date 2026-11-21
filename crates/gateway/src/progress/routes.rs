@@ -19,7 +19,6 @@ use crate::http::Gate;
 use crate::http::error::json;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route};
-use crate::settings::PROFILE;
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -88,7 +87,8 @@ static PROGRESS: Route = Route {
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "StatusReport")]
 pub(crate) struct Status {
-    profile: &'static str,
+    /// The running profile's name, or null with no profile (C-7.2).
+    profile: Option<String>,
     progress: Summary,
     models: Vec<String>,
     loading_models: Vec<String>,
@@ -99,7 +99,7 @@ pub(crate) struct Status {
 fn status(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let body = Status {
-            profile: PROFILE,
+            profile: gate.profiles.running().map(str::to_owned),
             progress: gate.progress.snapshot(),
             models: gate.models.listed_ids(),
             loading_models: gate.models.loading_names(),

@@ -163,6 +163,7 @@ fn s19_24_s19_26_s19_28_refusals_delete_nothing() {
         ),
     )
     .unwrap();
+    gateway_conformance::select_profile(&settings, "default").unwrap();
     // A version whose folder leads outside the models folder.
     let elsewhere = home.root().join("elsewhere");
     fs::create_dir_all(&elsewhere).unwrap();
