@@ -442,6 +442,10 @@ mod resume;
 mod chat;
 
 #[cfg(test)]
+#[path = "download/bind_first.rs"]
+mod bind_first;
+
+#[cfg(test)]
 #[path = "download/first_run.rs"]
 mod first_run;
 

@@ -58,6 +58,16 @@ not repeated below.
 - **Before:** nothing.
 
 ### 3. Open questions and small fixes
+- **Done 2026-11-21:** your answers are recorded: OVERNIGHT-DECISIONS.md
+  34 and 58 and PLAN.md questions 7 and 8 stay as built (34 and 58 may be
+  proposed to the spec side); the LATER.md ideas stay on the later list.
+  C-2.3 now has its outside test
+  (`c2_3_a_held_back_download_does_not_delay_publication_or_answers`); only
+  the speech engine's part waits for the speech engine (S-23). The C-3.7
+  line is corrected: cancelling a download on shutdown is proven (now
+  `s1_25_s18_29_c3_7_...`); only the outside test of the 403 for another
+  computer is left (C-1.6). 64 and 69b were answered earlier the same day
+  (in OVERNIGHT-DECISIONS.md). Still open: question 9 (vendor logos).
 - **What:** your answers to questions already written down, and the small
   changes they lead to. Each is under an hour of work.
   - OVERNIGHT-DECISIONS.md: 34 (a gated repo answered 403 rather than 404),

@@ -203,7 +203,7 @@ mod tests {
     pub(super) const NAME: &str = "qwen3:test";
 
     #[test]
-    fn s1_2_s1_7_s1_8_s1_10_s1_12_s6_21_s9_1_s9_2_s10_23_s11_8_s11_11_c5_1_c5_2_a_profile_model_starts_and_is_listed_once_ready()
+    fn s1_2_s1_7_s1_8_s1_10_s1_12_s6_21_s9_1_s9_2_s10_23_s11_8_s11_11_c5_1_c5_2_c2_3_a_profile_model_starts_and_is_listed_once_ready()
      {
         let control = Control::every_start(llama::Start {
             load_until_released: true,

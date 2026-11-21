@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Double-click files for the owner: cmd.exe needs Windows line endings.
+*.cmd text eol=crlf

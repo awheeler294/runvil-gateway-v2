@@ -155,8 +155,8 @@ None of these blocks the MVP. Each goes to the owner before the stage that needs
 4. **Speech details (stage 4).** S-23.7 points to "the existing Gateway's Realtime test fixtures" for error codes, and S-23.4 points to runvil-docs for "the finer rules". Under the start-fresh rule neither old source may be used. Workshop's own fixtures may cover part of it; the rest needs the owner.
 5. **Cloud sheet schema (stage 3).** R-69 and C-14.2 require our schema's `$defs` to equal the existing Gateway's `sheet.schema.json`. That needs the start-fresh rule relaxed for that one published file.
 6. **The key file on Windows (stage 2).** `secret.key` is protected only on Linux and macOS (S-2.13). Lock it to the user's account on Windows too?
-7. **A Workshop set up by hand with no key** loses its status bar and profile menu (K-80). Accept?
-8. **Hugging Face 5xx errors.** S-17.13 says 502, but the owner's answer 8 keeps a backend's own status. Open; S-17.13 is followed as written until the spec side decides.
+7. **A Workshop set up by hand with no key** loses its status bar and profile menu (K-80). Accept? **Answered (2026-11-21):** accepted; kept as built.
+8. **Hugging Face 5xx errors.** S-17.13 says 502, but the owner's answer 8 keeps a backend's own status. S-17.13 is followed as written until the spec side decides. **Answered (2026-11-21):** keep as built (502, as S-17.13 says) until the spec side decides.
 9. **The gist's logos.** It embeds vendor logos (trademarks). Keep them, or show plain two-letter marks?
 10. **Smaller points:**
     - S-19.26 against S-19.38: can "Clear" delete a `[[local_model]]` file?

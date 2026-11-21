@@ -261,6 +261,9 @@ start. Existing code is not moved. For the new work only:
     reading makes it 403, as Hugging Face's client does. You may want the
     order written into S-17.17. *Undo:* reorder `list_refused` in
     `hf/routes.rs`.
+
+    **The owner's answer (2026-11-21):** keep as built. The order may be
+    proposed to the spec side for S-17.17.
 35. **Small readings for the version list:** the preferred version's
     "first member" is the first in listing order; a quant label starts
     after `-`, `_`, `.`, `/`, `\` or a space and ends before `-`, `.`, `/`
@@ -514,6 +517,9 @@ start. Existing code is not moved. For the new work only:
     ' Q4_K_M'" (the page never sends one). The other reading would trim it
     first and accept it. *Undo:* trim before the check in
     `library/remove/routes.rs`.
+
+    **The owner's answer (2026-11-21):** keep as built. The reading may be
+    proposed to the spec side for S-19.28.
 59. **The page, as S-20.12 says:** "Remove from disk" is shown greyed, with
     the note "Stored outside the Gateway's models folder; not removed
     here.", whenever the row's `removable` is false (a model not downloaded

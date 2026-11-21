@@ -182,7 +182,7 @@ fn s18_5_s18_29_a_failed_checksum_never_yields_a_model() {
 }
 
 #[test]
-fn s1_25_s18_29_a_running_download_is_marked_when_the_gateway_stops() {
+fn s1_25_s18_29_c3_7_a_running_download_is_marked_when_the_gateway_stops() {
     let super::tests::Setup {
         hf,
         gateway,
