@@ -93,7 +93,8 @@ developer: report briefly and in plain language. The current plan is
 - There is no CI for the MVP. Before every push, all of these pass on this
   laptop: cargo nextest run --locked --workspace --all-features; clippy with
   warnings denied; cargo fmt --all --check; cargo doc with -D warnings;
-  cargo deny check; cargo test -p xtask.
+  cargo deny check; cargo test -p xtask; and the browser tests (web/,
+  node test.ts --owner-approved; one Chrome, alarm on).
 - No unwrap, expect, panic, todo or exit outside tests and main. Silence a
   lint only with #[expect(..., reason = "...")]. No Rust file over 500 lines.
 

@@ -313,6 +313,145 @@ test("s3_14_links_keep_only_http_https_and_mailto_and_never_the_pages_own_paths"
   }
 });
 
+/** A card with the event handlers a browser would run by itself (picture error, SVG load) or on a click. */
+const HANDLERS_CARD = [
+  "# Card",
+  "",
+  '<img src="https://pictures.test/missing.png" onerror="rvCardRan()">',
+  '<p onclick="rvCardRan()">raw paragraph</p>',
+  '<svg onload="rvCardRan()"><text>svg</text></svg>',
+  '<math><mtext><table><mglyph><style><img src=x onerror="rvCardRan()"></style></mglyph></table></mtext></math>',
+  "<script>rvCardRan()</script>",
+].join("\n");
+
+/** What reached the page's own (live) document while a card was shown as draw-card.ts shows it. */
+interface Touches {
+  /** Card HTML given to the live document's parsing (`innerHTML`, `insertAdjacentHTML`, ranges, `write`), or `on…` attributes seen on its elements. */
+  readonly live: string[];
+  /** HTML given to `DOMParser`, whose documents have no browsing context and run nothing. */
+  readonly inert: string[];
+  /** How many of the card's handlers ran, events fired at every shown element included. */
+  readonly ran: number;
+}
+
+/** Shows `HANDLERS_CARD` in a jsdom window that runs handlers, cleaned by the cleaner `make` gives, and watches the live document. */
+function showWatched(make: (window: Window & typeof globalThis) => Cleaner | null): Touches {
+  const page = new JSDOM("<!doctype html><html><body></body></html>", { url: PAGE, runScripts: "dangerously" });
+  const { window } = page;
+  const live: string[] = [];
+  const inert: string[] = [];
+  let ran = 0;
+  Reflect.set(window, "rvCardRan", () => {
+    ran += 1;
+  });
+  const own = (node: unknown): boolean => node instanceof window.Node && node.ownerDocument === window.document;
+  const watch = (prototype: object, name: string, wrap: (original: (...args: unknown[]) => unknown) => (this: unknown, ...args: unknown[]) => unknown): void => {
+    const original = Reflect.get(prototype, name) as (...args: unknown[]) => unknown;
+    Reflect.set(prototype, name, wrap(original));
+  };
+  for (const name of ["innerHTML", "outerHTML"]) {
+    const descriptor = Object.getOwnPropertyDescriptor(window.Element.prototype, name);
+    const set = descriptor?.set;
+    if (descriptor !== undefined && set !== undefined) {
+      Object.defineProperty(window.Element.prototype, name, {
+        ...descriptor,
+        set(this: Element, value: string) {
+          if (own(this) && /\bon[a-z]+\s*=/i.test(value)) {
+            live.push(`${name}: ${value}`);
+          }
+          set.call(this, value);
+        },
+      });
+    }
+  }
+  watch(window.Element.prototype, "insertAdjacentHTML", (original) =>
+    function (this: unknown, ...args: unknown[]) {
+      if (own(this)) {
+        live.push(`insertAdjacentHTML: ${String(args[1])}`);
+      }
+      return original.apply(this, args);
+    },
+  );
+  watch(window.Range.prototype, "createContextualFragment", (original) =>
+    function (this: unknown, ...args: unknown[]) {
+      live.push(`createContextualFragment: ${String(args[0])}`);
+      return original.apply(this, args);
+    },
+  );
+  watch(window.Document.prototype, "write", (original) =>
+    function (this: unknown, ...args: unknown[]) {
+      live.push(`write: ${args.join("")}`);
+      return original.apply(this, args);
+    },
+  );
+  watch(window.DOMParser.prototype, "parseFromString", (original) =>
+    function (this: unknown, ...args: unknown[]) {
+      inert.push(String(args[0]));
+      return original.apply(this, args);
+    },
+  );
+  const scan = (records: MutationRecord[]): void => {
+    for (const record of records) {
+      const nodes = record.type === "attributes" ? [record.target] : Array.from(record.addedNodes);
+      for (const node of nodes) {
+        if (node instanceof window.Element) {
+          for (const element of [node, ...Array.from(node.querySelectorAll("*"))]) {
+            for (const attribute of Array.from(element.attributes)) {
+              if (attribute.name.toLowerCase().startsWith("on")) {
+                live.push(`<${element.tagName} ${attribute.name}> in the page`);
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+  // Records are read synchronously below (takeRecords), so the callback is never needed.
+  const seen = new window.MutationObserver(scan);
+  seen.observe(window.document, { subtree: true, childList: true, attributes: true });
+
+  // As draw-card.ts does: clean, wrap the wide blocks, then add to the page.
+  const clean = make(window);
+  assert.notEqual(clean, null);
+  const card = clean === null ? null : cleanCard(HANDLERS_CARD, clean);
+  assert.notEqual(card, null);
+  if (card !== null) {
+    wrapWide(card);
+    window.document.body.replaceChildren(card);
+  }
+  for (const element of Array.from(window.document.body.querySelectorAll("*"))) {
+    for (const type of ["error", "load", "click"]) {
+      element.dispatchEvent(new window.Event(type));
+    }
+  }
+  scan(seen.takeRecords());
+  seen.disconnect();
+  window.close();
+  return { live, inert, ran };
+}
+
+test("s3_14_r75_card_html_is_parsed_only_in_an_inert_document_and_runs_nothing", () => {
+  const shownCard = showWatched((window) => makeCleaner(window as unknown as Parameters<typeof makeCleaner>[0], PAGE));
+  assert.deepEqual(shownCard.live, [], "no card HTML reached the page's own document");
+  assert.equal(shownCard.ran, 0, "no handler ran");
+  assert.equal(shownCard.inert.length, 1, "the card was parsed once, by DOMPurify's DOMParser");
+  assert.match(shownCard.inert[0] ?? "", /onerror/);
+
+  // The watch would catch a cleaner that first parsed the card in the page's
+  // own document (where Chrome runs, or checks, inline handlers).
+  const leaky = showWatched((window) => {
+    const cleaner = makeCleaner(window as unknown as Parameters<typeof makeCleaner>[0], PAGE);
+    return cleaner === null
+      ? null
+      : (html: string) => {
+          const parsed = window.document.createElement("div");
+          parsed.innerHTML = html;
+          return cleaner(parsed.innerHTML);
+        };
+  });
+  assert.notDeepEqual(leaky.live, []);
+});
+
 test("s3_14_where_the_cleaning_cannot_run_nothing_is_shown", () => {
   // A window without a document: DOMPurify cannot clean there.
   assert.equal(makeCleaner({} as Parameters<typeof makeCleaner>[0], PAGE), null);

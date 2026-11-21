@@ -338,6 +338,10 @@ that would show the page doing it in Chrome are written but have never
 run. Node tests check parts of their logic; the whole is not proven until
 the owner's browser runs pass. Recorded at the MVP 2 review, 2026-11-20.
 
+**Settled 2026-11-21:** browser run 8 passed every one of these tests in
+Chrome (runs 6 to 8, below). Only the real Hugging Face test has still
+never run; it needs the owner's separate go.
+
 - Counted as built (not in `not-yet-built.txt`), all in the spec's
   `SPEC.md`: S-20.3, S-20.8, S-20.11, S-20.12, S-20.13, S-20.15, S-20.16,
   S-20.17. For S-20.16 (milestone 8.3), the cleaning of a model card is
@@ -478,6 +482,26 @@ one run shows every problem; problems are fixed test-first and the run is
 repeated. If the alarm ever goes off, all browser runs stop and the owner is
 told. Once a run passes in full, the browser tests go back into the
 pre-push checks.
+
+### Runs 6 to 8 (2026-11-21, morning, Pacific time)
+
+| Run | Time | Result |
+|---|---|---|
+| 6 | 4:56:45 to 4:57:48 AM | 48 passed, 4 failed; alarm quiet |
+| 7 | 5:07:10 to 5:08:23 AM | 51 passed, 2 failed; alarm quiet |
+| 8 | 5:08:54 to 5:09:56 AM | **53 passed**; alarm quiet |
+
+Each run started Chrome once and went on past failing tests (the harness
+change of 2026-11-21). Run 6 found two Discover tests out of date (since
+model descriptions, two headings share the class they looked for; fixed in
+the test) and the model-card test failing on three Chrome "inline event
+handler" policy reports. The page never parses a card in a live document;
+run 7 proved, with a new harness test, that Chrome makes exactly those
+reports just from parsing handler attributes in an inert document, running
+nothing (OVERNIGHT-DECISIONS.md 70). The card test now allows those three
+reports only. Run 8 passed in full, so the browser tests run again in the
+pre-push checks, last, with one Chrome per run and the alarm on. The real
+Hugging Face test still runs only with the owner's separate go.
 
 ## 2026-11-20, milestone 8.1: one "leaky" test in nextest's report
 

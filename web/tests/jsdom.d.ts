@@ -5,8 +5,13 @@
 // the page.
 
 declare module "jsdom" {
+  /** The options the tests pass: a page address, and running the page's scripts and event handlers. */
+  export interface Options {
+    url?: string;
+    runScripts?: "dangerously" | "outside-only";
+  }
   export class JSDOM {
-    constructor(html?: string);
+    constructor(html?: string, options?: Options);
     readonly window: Window & typeof globalThis;
   }
 }

@@ -205,7 +205,7 @@ async function versionsTable(page: Page, open: Open): Promise<void> {
   await expect(details.locator(".rv-disc-d-title")).toHaveText("Qwen3-4B-GGUF");
   await expect(details.locator(".rv-disc-spec")).toHaveText(["1.2M downloads", "42 likes", "updated 2026-05-01"]);
   await expect(details.locator(".rv-disc-tag")).toHaveText(["gguf", "<i>tag</i>", "chat"]);
-  await expect(details.locator(".rv-q-title")).toContainText("Available GGUF quantizations");
+  await expect(details.locator(".rv-q-title:not(.rv-card-title)"), "the versions' heading, not the card's README").toContainText("Available GGUF quantizations");
   await expect(table(root).locator(".rv-q-quant")).toHaveText(["Q4_K_M", "Q8_0", "Q6_K", "F16"]);
   await expect(table(root).nth(2).locator(".rv-q-rec"), "the largest under the card's free memory").toHaveText("Recommended");
   await expect(root.locator(".rv-q-rec")).toHaveCount(1);

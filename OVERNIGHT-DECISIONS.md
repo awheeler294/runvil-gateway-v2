@@ -743,3 +743,25 @@ start. Existing code is not moved. For the new work only:
     (`*.test.ts`), and only them, import `jsdom` (26.1.0, MIT, a test-only
     document; its whole tree is on the allowed license list). The page and
     the browser tests still may not, and nothing from it ships (66).
+
+## Morning of 2026-11-21
+
+70. **The model-card browser test allows Chrome's own policy reports for
+    handlers parsed in an inert document.** Browser run 6 failed
+    `tests/card.spec.ts` because Chrome printed three "Executing inline
+    event handler violates ... Content Security Policy" messages while a
+    hostile card was cleaned. A helper found that the page never puts a
+    card's raw HTML into a live document (only DOMPurify's own DOMParser
+    document, which can run nothing; a new Node test,
+    `s3_14_r75_card_html_is_parsed_only_in_an_inert_document_and_runs_nothing`,
+    checks this). Run 7 then proved it in Chrome: parsing three handler
+    attributes with DOMParser alone gives exactly three such reports and
+    runs nothing (`harness_chrome_reports_the_policy_for_handlers_parsed_in_an_inert_document`).
+    So the card test now allows at most three inline-handler reports (the
+    card's three handler attributes) and still fails on any other refusal
+    (an inline script, a load) or if anything in the card runs. *Why:* the
+    old check asked Chrome for something it does not do; nothing unsafe
+    happened, and the page's policy blocked even the attempt. *How easy to
+    change:* one check in `web/tests/card.spec.ts`; the other way, removing
+    `on...` attributes before parsing, would mean hand-written HTML
+    scanning, so it was not chosen.

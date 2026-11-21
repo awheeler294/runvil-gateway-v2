@@ -18,6 +18,7 @@ import type { Page } from "@playwright/test";
 
 import { HEADLESS_CHROME, foreignProblem } from "./harness/checks.ts";
 import { expect, test } from "./harness/fixtures.ts";
+import { inBrowser } from "./harness/open.ts";
 
 /** Posts `message` to the page's own window and waits for a reply of `type`. */
 async function bridgeCall(
@@ -62,6 +63,29 @@ test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ chromeP
     light: window.matchMedia("(prefers-color-scheme: light)").matches,
   }));
   expect(settings).toEqual({ width: 1280, height: 720, language: "en-US", light: true });
+});
+
+// What Chrome reports for HTML parsed only in an inert document (DOMParser,
+// as DOMPurify does) on a page whose policy refuses inline script: run 6
+// (2026-11-21, KNOWN-PROBLEMS.md) saw three "inline event handler" reports
+// while a hostile model card was cleaned, though nothing ran. This records
+// whether parsing alone, in a document that can run nothing, makes them.
+test("harness_chrome_reports_the_policy_for_handlers_parsed_in_an_inert_document", async ({ page, gateway }) => {
+  const opened = await inBrowser(page, gateway);
+  const policy = (): string[] => opened.errors.filter((error) => /Content Security Policy|Refused to/i.test(error));
+  const before = policy().length;
+  const ran = await page.evaluate(async () => {
+    const parsed = new DOMParser().parseFromString(
+      '<img src="x" onerror="window.rvInertRan = 1"><p onclick="window.rvInertRan = 1">p</p><svg onload="window.rvInertRan = 1"></svg>',
+      "text/html",
+    );
+    await new Promise((done) => setTimeout(done, 500));
+    return { ran: (window as unknown as Record<string, unknown>)["rvInertRan"] ?? null, nodes: parsed.body.childElementCount };
+  });
+  await page.waitForTimeout(500);
+  expect(ran, "nothing ran in the inert document").toEqual({ ran: null, nodes: 3 });
+  console.log(`inert-document policy reports: ${policy().length - before}`);
+  expect(policy().length - before, "Chrome reports one per handler parsed, though none can run").toBe(3);
 });
 
 test("harness_stand_in_workshop_speaks_the_bridge_and_adds_the_key", async ({ page, gateway, standIn }) => {

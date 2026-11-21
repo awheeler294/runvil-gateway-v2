@@ -37,7 +37,7 @@ config checks against the mark `test.ts` writes and removes, so
 the real Hugging Face test needs `--real-hf` on the same line;
 `web/tests/harness/switch.ts`), refuses UI mode, debug, headed and
 `PWDEBUG` and more than one worker even then, and the pre-push hook
-skips them for now. Full runs may run as needed, one Chrome per run with
+runs them last (the owner's order, 2026-11-21). Full runs may run as needed, one Chrome per run with
 the alarm on (the owner's order, 2026-11-21); nothing else may start
 Chrome. **Never run
 any other Playwright command** (`npx playwright codegen`, `open`, `cr`,
