@@ -240,7 +240,7 @@ answers match Studio's.
   retry. Also WHAT-TO-STEAL item 9: tests for streams cut at odd places.
 - **From:** spec section 7 (S-7.1 to S-7.25). The Harness client's tests
   (C-17.1) cannot yet send tools through the real client (LATER.md).
-- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-harness#12`: a local model never gave several tool calls in one reply, because llama.cpp was never asked to. S-7.21 says this setting is not sent, so this needs the owner's answer first.
+- **Old bugs to test** (ISSUES-SURVEY.md): `runvil-harness#12`: a local model never gave several tool calls in one reply, because llama.cpp was never asked to. S-7.21 says this setting is not sent; the owner is taking it to the spec side (2026-11-21), so the Gateway stays as it is until the spec says otherwise.
 - **Size:** large (3).
 - **Before:** 14 and 15.
 
@@ -544,6 +544,11 @@ answer them ahead of time:
   Blocks C-16.3 in 41, and touches 29 (R-69, the sheet schema).
 - **Questions 2, 4, 5 and 6**, and the notes in chunks 4, 29, 32 and 41,
   as written there.
+- **Open spec question, several tool calls per reply** (old bug
+  runvil-harness#12, ISSUES-SURVEY.md): a local model never gives several
+  tool calls in one reply, because S-7.21 does not pass that setting to
+  llama.cpp. The owner is taking it to the spec side (2026-11-21); the
+  Gateway stays as it is until then. Blocks that part of 17.
 - **Chunk 3's questions** block nothing large; each changes a small part
   of what is built.
 

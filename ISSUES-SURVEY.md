@@ -273,9 +273,12 @@ Nothing in the Gateway was changed.
 ## Points for you
 
 - `runvil-harness#12`: the spec leaves the "several tool calls at once"
-  setting out of what reaches the model server. That may be deliberate or
-  may need your answer when chunk 17 comes.
+  setting out of what reaches the model server. **The owner's answer
+  (2026-11-21):** taken to the spec side; the Gateway stays as it is, and
+  ROADMAP-MENU.md lists it as an open spec question (chunk 17).
 - `runvil-gateway#20`: the spec keeps "not found" at the bare address for
   the first release; a page there is on its "later" list.
 - `runvil#114` and `runvil#72`: the old team chose to break on old settings
-  files; our contract (C-12.3) asks old files to keep working.
+  files; our contract (C-12.3) asks old files to keep working. **The
+  owner's answer (2026-11-21):** agreed, old settings files keep working,
+  as C-12.3 says (chunk 4).

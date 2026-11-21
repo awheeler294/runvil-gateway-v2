@@ -20,7 +20,16 @@ import type { Route } from "@playwright/test";
 
 import { expect, test } from "./harness/fixtures.ts";
 import type { TestGateway } from "./harness/gateway.ts";
-import { gib, inBrowser, system } from "./harness/open.ts";
+import { inBrowser, system } from "./harness/open.ts";
+
+/**
+ * `bytes` as Discover's version table shows it (S-20.16): MiB below 1 GiB
+ * (whole), else GiB (one decimal). Not the pills' format (`gib`, S-20.8);
+ * the one real-download run of 2026-11-21 stopped on that mix-up.
+ */
+function versionSize(bytes: number): string {
+  return bytes < 1024 ** 3 ? `${Math.round(bytes / 1024 ** 2)} MiB` : `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
+}
 
 /** A small public GGUF repo, from the publisher of the real-model suite's model. */
 const REPO = "ggml-org/Qwen3-0.6B-GGUF";
@@ -91,7 +100,7 @@ test("s20_15_s20_16_s20_18_s18_1_a_small_real_download_from_hugging_face_lands_i
     .locator(".rv-q-row:not(.rv-q-head)")
     .filter({ has: root.locator(".rv-q-quant", { hasText: new RegExp(`^${QUANT}$`) }) });
   await expect(row).toHaveCount(1, { timeout: 60_000 });
-  await expect(row.locator(".rv-q-size")).toHaveText(gib(Number(before["size_bytes"])));
+  await expect(row.locator(".rv-q-size")).toHaveText(versionSize(Number(before["size_bytes"])));
   await expect(row.locator(".rv-q-download")).toHaveText("↓ Download");
 
   // "↓ Download" fetches it into the test's home, and says when it is done.

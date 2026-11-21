@@ -522,6 +522,18 @@ every letter but expected a 59-letter made-up name in full, which the page
 shortens on purpose; the test now uses short names. **Run 13 (5:48:31 to
 5:49:40 AM): 55 passed; alarm quiet.**
 
+**Run 14 (inside the old-bugs push, 5:52:59 to 5:58:23 AM): 55 passed;
+alarm quiet.**
+
+**Run 15, the real Hugging Face test, once, by the owner's go (6:07:18 to
+6:07:29 AM): failed before any download; alarm quiet.** Discover's version
+table showed the 429 MB file as "409 MiB", as S-20.16 says (MiB below
+1 GiB), but the test expected the top bar's pill format, "0.4 GiB". The
+page was right; the test now uses the version table's format. Nothing was
+downloaded (it stopped before the download button), and the test's
+folder was removed as usual. The one real download is still to be done,
+with the owner's go.
+
 **Run 10 (inside the second push, 5:16:28 to 5:21:07 AM; the browser part
 about one minute of it): 53 passed; alarm quiet.** The push went through.
 
