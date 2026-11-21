@@ -1,0 +1,123 @@
+//! A `gateway.toml` written for the existing Gateway keeps working (C-12.3,
+//! S-2.32, the owner's answer of 2026-11-21 to runvil#72 and runvil#114),
+//! with `${NAME}` values from the environment and the `.env` file beside
+//! it (S-2.3); a file that is refused says why in `gateway.log` (C-12.5,
+//! runvil#72: an older settings file stopped the Gateway at start).
+
+// Helpers unwrap like the tests do, so they sit in a test module, where
+// clippy allows it.
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+    use std::time::Duration;
+
+    use gateway_conformance::discovery::{discovery_path, log_path, settings_path, start_live};
+    use gateway_conformance::http::request;
+    use gateway_conformance::{GatewayCommand, NO_HF, TestHome};
+
+    /// For a Gateway expected to stop by itself.
+    const EXIT_TIMEOUT: Duration = Duration::from_secs(30);
+
+    /// The existing Gateway's format, every key of it (S-2.32).
+    const OLD_FORMAT: &str = include_str!("old_settings/old-format.toml");
+
+    /// Writes `text` as the settings file, with Hugging Face off this
+    /// computer, and `dot_env` as the `.env` beside it.
+    fn write(home: &TestHome, text: &str, dot_env: &str) -> String {
+        let path = settings_path(home);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let text = format!("{text}\n[hf]\nbase_url = \"{NO_HF}\"\n");
+        fs::write(&path, &text).unwrap();
+        fs::write(dot_env_path(&path), dot_env).unwrap();
+        text
+    }
+
+    fn dot_env_path(settings: &Path) -> std::path::PathBuf {
+        settings.with_file_name(".env")
+    }
+
+    fn log(home: &TestHome) -> String {
+        fs::read_to_string(log_path(home)).unwrap_or_default()
+    }
+
+    #[test]
+    fn c12_3_s2_32_s2_3_s2_5_an_old_gateway_toml_keeps_working() {
+        let home =
+            TestHome::new("c12_3_s2_32_s2_3_s2_5_an_old_gateway_toml_keeps_working").unwrap();
+        let written = write(&home, OLD_FORMAT, "# keys\nFROM_ENV=old-key\n");
+        let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+        // `api_key = "${FROM_ENV}"` came from `.env`.
+        assert_eq!(found.api_key, "old-key");
+        let answer = request(found.port, "GET", "/admin/profiles", &[&found.bearer()]).unwrap();
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        gateway.kill().unwrap();
+        let log = log(&home);
+        // Each key with no effect is named once in the log (S-2.5).
+        for key in [
+            "workshop.open_browser",
+            "local.llama_backend",
+            "dominion \"gpu0\".fair_scheduling",
+            "model \"cloud-chat\".tool_dialect",
+            "local_model \"local-chat\".vram_gb",
+            "stt_model \"whisper-base\".dominion",
+        ] {
+            let line = format!("{key} is accepted but has no effect in this Gateway");
+            assert_eq!(log.matches(&line).count(), 1, "{line} in:\n{log}");
+        }
+        // The Gateway never rewrites the file or `.env` (S-2.1, S-2.3).
+        assert_eq!(fs::read_to_string(settings_path(&home)).unwrap(), written);
+        assert_eq!(
+            fs::read_to_string(dot_env_path(&settings_path(&home))).unwrap(),
+            "# keys\nFROM_ENV=old-key\n"
+        );
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn s2_3_a_variable_already_set_wins_over_the_dot_env_file() {
+        let home = TestHome::new("s2_3_a_variable_already_set_wins_over_the_dot_env_file").unwrap();
+        write(
+            &home,
+            "config-version = 0\n[server]\napi_key = \"${GATEWAY_TEST_KEY}-$${PLAIN}\"\n",
+            "GATEWAY_TEST_KEY=from-dot-env\n",
+        );
+        let command = GatewayCommand::new(&home).env("GATEWAY_TEST_KEY", "from-environment");
+        let (gateway, found) = start_live(&home, command).unwrap();
+        assert_eq!(found.api_key, "from-environment-${PLAIN}");
+        gateway.kill().unwrap();
+        home.remove().unwrap();
+    }
+
+    #[test]
+    fn c12_5_s2_4_s2_5_s2_3_a_refused_file_names_every_problem_in_the_log() {
+        let home =
+            TestHome::new("c12_5_s2_4_s2_5_s2_3_a_refused_file_names_every_problem_in_the_log")
+                .unwrap();
+        write(
+            &home,
+            "config-version = 0\n[server]\napi_key = \"${NOT_SET_ANYWHERE}\"\nport = 8080\n\
+             [[profile]]\nname = \"default\"\nmodels = [\"missing\"]\n",
+            "GOOD=1\nnot a variable\n",
+        );
+        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+        assert!(!finished.status.success());
+        assert!(!discovery_path(&home).exists());
+        let log = log(&home);
+        for text in [
+            "gateway.toml: 4 problem(s): ",
+            ".env (",
+            "line 2: expected NAME=value",
+            "the variable NOT_SET_ANYWHERE is not set (in server.api_key)",
+            "unknown setting server.port",
+            "profile \"default\" names \"missing\", which is not a [[local_model]] or [[stt_model]] entry",
+        ] {
+            assert!(log.contains(text), "{text} not in:\n{log}");
+            assert!(
+                finished.stdout.contains(text),
+                "{text} not on standard output"
+            );
+        }
+        home.remove().unwrap();
+    }
+}

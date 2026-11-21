@@ -774,7 +774,7 @@ start. Existing code is not moved. For the new work only:
 
 ## Day of 2026-11-21
 
-Chunk 38a, docs from the code (PLAN-38A.md). Each is the simplest choice
+Feature 38a, docs from the code (PLAN-38A.md). Each is the simplest choice
 within the spec; each is easy to change.
 
 71. **Refusals are one `default` answer per operation.** Each operation in
@@ -833,7 +833,7 @@ within the spec; each is easy to change.
     at the next version (it is only an example; the real `info.version`
     is checked).
 
-Chunk 4, part 1: the contract's file places (C-12.1, C-12.4, S-2.16).
+Feature 4, part 1: the contract's file places (C-12.1, C-12.4, S-2.16).
 Each is the simplest choice within the spec; each is easy to change.
 
 81. **`--config` naming a missing file stops the start.** The file named
@@ -847,15 +847,20 @@ Each is the simplest choice within the spec; each is easy to change.
     first-run `gateway.toml`, `gateway.state.toml` is written beside it as
     `active_profile = "default"` (C-12.1), never replacing one that is
     there; a failure to write it is only logged. The Gateway still always
-    serves `default` until chunk 5 reads the file (C-12.2).
+    serves `default` until feature 5 reads the file (C-12.2).
 83. **`trust_loopback = true` in the first-run file.** C-12.1 asks for it;
-    the setting is not read yet (its effect is chunk 7's, C-10.2).
-84. **A relative folder is refused.** `[local] cache_dir`,
-    `model_storage_dir` and `[hf] cache_dir` must be absolute paths (a
-    leading `~` is the home folder): `<setting> (<path>) must be an absolute
-    path`, a problem of S-2.4. This follows S-2.17's own rule for the
-    Hugging Face cache; a relative path would depend on the folder Workshop
-    starts the Gateway from. Blank counts as left out.
+    the setting is not read yet (its effect is feature 7's, C-10.2).
+84. **A relative `[local]` folder is read from the settings file's
+    folder** (changed after review, 2026-11-21: refusing it broke S-2.32's
+    "a file written for the existing Gateway always loads", and the spec
+    does not ask for it). `[local] cache_dir` and `model_storage_dir` may
+    be relative: they are joined to the settings file's folder and their
+    `.` and `..` worked out from the text, never the folder Workshop starts
+    the Gateway from. `[hf] cache_dir` must still be absolute, as S-2.17
+    says: `hf.cache_dir (<path>) must be an absolute path`, a problem of
+    S-2.4. A leading `~` is the home folder; blank counts as left out. Test
+    builds' safeguard (86) judges where a relative folder leads like any
+    other. *How easy:* `settings/folders.rs`.
 85. **Model server logs, runtime and the test URL record.** Model server
     logs go beside `gateway.log` in `<home>/.runvil/logs` (S-1.12), saved
     conversations to `<home>/.runvil/runtime/llama-slots` (S-2.16), and test
@@ -874,3 +879,92 @@ Each is the simplest choice within the spec; each is easy to change.
 87. **`<home>/.runvil/gateway-v2` is no longer used.** Nothing is read from
     it or moved out of it; an owner who tried the earlier builds may delete
     it by hand.
+
+Feature 4, parts 2 and 3: every settings section read and checked, `${VAR}`
+and `.env`, old-format files (S-2.3 to S-2.5, S-2.21 to S-2.32, C-12.3).
+Each is the simplest choice within the spec; each is easy to change,
+except 97, which is the owner's.
+
+88. **How `.env` is read.** One `NAME=value` per line (`export ` before it
+    allowed); the name is letters, digits and `_`, not starting with a
+    digit; spaces around name and value are removed, and one pair of
+    matching `"` or `'` around the value; no escapes. Blank lines and `#`
+    lines are skipped, and a byte-order mark at the start of the file
+    (added after review). Any other line (or a value holding NUL) is a
+    problem `.env (<path>) line <n>: expected NAME=value`, reported with
+    the settings file's own problems. A `.env` that is missing holds
+    nothing. A `#` after a value is part of the value (`KEY=value # note`
+    gives `value # note`): S-2.3 does not say, so it is left as is (review,
+    2026-11-21). Open for the owner: REQUIREMENTS.md R-7 names `dotenvy`
+    (the existing Gateway's library) for `.env`, and this reader is the
+    Gateway's own; `dotenvy` would drop such a note and also expand
+    `${NAME}` inside `.env` values. *How easy:* `settings/dot_env.rs`.
+89. **Messages the spec does not give.** `unknown setting <section>.<key>`,
+    `unknown section [<name>]`, `config-version is missing (it must be 0)`,
+    `config-version must be 0`, `<entry>: <key> is missing` for an entry's
+    required key (`name`, `source`, `role`...), and the kind messages of
+    S-2.4's form `<section>.<key>: <what was expected>` (`text`, `true or
+    false`, `a whole number, 0 or more`, `a list of text`...). An entry is
+    named `local_model "<name>"` (or `local_model #<n>` with no name).
+    `${...}` problems are `the variable <NAME> is not set (in <key>)` and
+    `a ${ is not closed with } (in <key>)`; a secret's kind problem is
+    `<key> must be text`: both are written without `<key>: ` because the
+    log hides the word after `api_key:` (S-3.15). `server.api_key is
+    missing` is said only when the file has no key at all.
+90. **Order and repeats.** Problems come section by section and key by
+    key in the order of their names (the TOML reader keeps no file
+    order), then the rules across entries; a problem two checks both find
+    is said once. *How easy:* keep file order by turning on the reader's
+    `preserve_order` feature.
+91. **Profile messages** (S-2.5 gives none): `a [[profile]] has an empty
+    name`; `profile "<p>": the name has spaces around it`; `... cannot be
+    . or ..`; `... cannot hold / or \`; `profile name "<p>" is used more
+    than once`; `profile "<p>" names "<m>" more than once`; `profile "<p>"
+    names the online model "<m>"; profiles name only [[local_model]] and
+    [[stt_model]] entries`; `profile "<p>" names "<m>", which is not a
+    [[local_model]] or [[stt_model]] entry`.
+92. **How deep the checks go now.** Every key gets its kind and every
+    range and value list the spec gives, with the spec's messages, plus
+    the rules across entries (names used twice, profiles, speech models in
+    profiles, aliases, connection ids and the connections online models
+    name, `max_output` above `context`, the projector `"auto"`, helper
+    decoding on embedding models, the web search counts). Left for the
+    sections that use them (not-yet-built.txt): `extra_args`,
+    `chat_template`, `chat_template_file`, S-16.24's address checks, the
+    effort and voice rules of S-16.2, S-19's scan-folder checks, S-2.19
+    and S-2.20. `scan_dirs` items are checked for shape only; a website
+    origin is `http://` or `https://`, a host (letters, digits, `-`, `.`, or
+    an address in brackets), an optional port 1 to 65535, nothing more.
+    `org/repo:QUANT` for the projector rule means one `/` before a `:` and
+    a quant after it.
+93. **Keys with no effect** (S-2.5, S-2.32) each give one log line at info
+    level when set, `<section or entry>.<key> is accepted but has no effect
+    in this Gateway`, one per entry for `[[dominion]]` and the rest.
+94. **`.env` is loaded by `main`**, after the settings file is chosen and
+    before the log, the runtime or any thread starts, with `set_var` (the
+    one place it is called, marked `#[expect(unsafe_code)]`). The places
+    are then worked out again from the environment (so `HF_HOME` in
+    `.env` counts) and test builds check them again; a `.env` that cannot
+    be read or a bad line is reported when the settings are read.
+95. **`max_request_mb`** reaches the routes as a value put on each request
+    before its route answers; the six routes that read a JSON body use it.
+    Its proof is two unit tests: an outside test sending more than the
+    limit would see the Gateway close a connection whose body it did not
+    read, which Windows may turn into a reset before the 413 is read.
+96. **A model or profile named twice stops the start** (S-2.4, S-2.5; the
+    LATER.md item). The start-up code that loaded such a model once with a
+    warning stays as a guard; it is no longer reached.
+97. **The owner's answer, 2026-11-21: option 1.** A llama.cpp install
+    record (`runvil-llama.json`) whose `backend` is none of `cpu`, `cuda`,
+    `rocm`, `vulkan`, `metal` (such as the old Gateway's `cuda-blackwell`)
+    does not count as the Gateway's own install: the folder is treated
+    like one holding other files (S-13.20, S-13.41): nothing is installed
+    automatically, nothing in it is changed, local loads fail with S-13.1's
+    reason. The spec-side note is in SPEC-QUESTIONS.md (the conductor's).
+98. **Speech models in the start-up profile are passed over quietly**
+    (review, 2026-11-21). The first-run file the existing Gateway wrote
+    has profile `default` naming its speech models (S-23.3); loading them
+    (S-23.5) is not built, so they are left out of the start-up loads
+    with no log line, instead of an error-level "the profile names no
+    [[local_model]] of that name" at every start. *How easy:* the
+    `profile_models` filter in `settings.rs`.

@@ -74,6 +74,9 @@ async fn respond(served: &Served, mut request: Request) -> Response {
         Ok((route, params, credential)) => {
             request.extensions_mut().insert(params);
             request.extensions_mut().insert(credential);
+            request
+                .extensions_mut()
+                .insert(body::BodyLimit(served.gate.request_limit));
             (route.handler)(Arc::clone(&served.gate), request).await
         }
     }

@@ -27,9 +27,9 @@
 //! started from that file without a download; a link (S-18.37) is not
 //! loaded yet. A model a load route has loaded or begun loading before its
 //! turn is left as it is. The load route's own downloads use [`for_load`]
-//! too (S-10.5), and an unload cancels either (S-10.9). Models are kept in `<home>/.runvil/gateway-v2/models`
-//! (PLAN.md, the owner's decision 1); the Hugging Face cache is never read
-//! or written.
+//! too (S-10.5), and an unload cancels either (S-10.9). Models are kept in
+//! the models folder (`[local] model_storage_dir`, S-2.16); the Hugging Face
+//! cache is never read or written.
 
 pub(crate) mod fetch;
 pub(crate) mod hub;
@@ -114,8 +114,10 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
         if loader.models.is_stopping() {
             return;
         }
-        // The configuration check that refuses a repeat is not built yet
-        // (S-2.4); each model loads once.
+        // A profile naming a model twice, or naming no [[local_model]] of
+        // that name, is refused when the settings are read (S-2.4, S-2.5,
+        // OVERNIGHT-DECISIONS.md 96), and its speech models are left out
+        // of `profile_models` (S-23.3); these two checks stay as guards.
         if seen.contains(&name.as_str()) {
             tracing::warn!(
                 "model \"{name}\": the profile names it more than once; it is loaded once"

@@ -49,11 +49,21 @@ impl Record {
     }
 }
 
+/// The backends of llama.cpp's official builds a record may name (S-13.2).
+pub(crate) const BACKENDS: [&str; 5] = ["cpu", "cuda", "rocm", "vulkan", "metal"];
+
 /// The record in `folder`; `None` when it is missing or cannot be read,
-/// so the folder does not count as an install (S-13.2).
+/// so the folder does not count as an install (S-13.2), and when it names
+/// a backend that is none of [`BACKENDS`] (the existing Gateway's
+/// `cuda-blackwell` build, never used, S-13.21), so the folder counts as
+/// someone else's (the owner's answer of 2026-11-21,
+/// OVERNIGHT-DECISIONS.md 97).
 pub(crate) fn read(folder: &Path) -> Option<Record> {
     let bytes = fs::read(folder.join(RECORD_FILE)).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    let record: Record = serde_json::from_slice(&bytes).ok()?;
+    BACKENDS
+        .contains(&record.backend.as_str())
+        .then_some(record)
 }
 
 /// Writes `record` in `folder` through a new file and a rename

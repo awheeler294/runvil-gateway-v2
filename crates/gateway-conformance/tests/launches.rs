@@ -83,7 +83,7 @@ mod tests {
             TestHome::new("c3_2_c12_5_a_detached_launch_that_fails_says_why_in_the_log").unwrap();
         let path = settings_path(&home);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let text = "[server]\napi_key = \"\"\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n";
+        let text = "config-version = 0\n[server]\napi_key = \"\"\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n";
         fs::write(&path, text).unwrap();
         let finished = workshop(&home).run(EXIT_TIMEOUT).unwrap();
         assert!(!finished.status.success());

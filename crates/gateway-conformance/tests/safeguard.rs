@@ -152,6 +152,34 @@ mod tests {
     }
 
     #[test]
+    fn safeguard_refuses_a_relative_folder_leading_outside_the_temporary_folder() {
+        let home = TestHome::new(
+            "safeguard_refuses_a_relative_folder_leading_outside_the_temporary_folder",
+        )
+        .unwrap();
+        // A relative `[local] model_storage_dir` is read from the settings
+        // file's folder (OVERNIGHT-DECISIONS.md 84); enough `..` lead to the
+        // drive's root, outside the temporary folder: refused from the text.
+        let settings = settings_path(&home);
+        fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        let outside = format!("{}gateway-v2-outside", "../".repeat(64));
+        fs::write(
+            &settings,
+            format!(
+                "config-version = 0\n\n[server]\napi_key = \"sg-key\"\n\n[local]\nmodel_storage_dir = \"{outside}\"\n\n\
+                 [hf]\nbase_url = \"{NO_HF}\"\n"
+            ),
+        )
+        .unwrap();
+        let finished = GatewayCommand::new(&home).run(REFUSAL_DEADLINE).unwrap();
+        assert!(!finished.status.success());
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        assert!(log.contains("test safeguard: the models folder"), "{log}");
+        assert!(!discovery_path(&home).exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
     fn safeguard_refuses_a_settings_file_named_outside_the_temporary_folder() {
         let home =
             TestHome::new("safeguard_refuses_a_settings_file_named_outside_the_temporary_folder")

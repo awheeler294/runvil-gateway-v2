@@ -8,7 +8,8 @@
 //!   `unsupported_media_type`; a body with no `Content-Type` at all is
 //!   still read (E-1.6), and Workshop's `application/json` always is
 //!   (C-4.1, C-8.4);
-//! - at most S-2.29's default of 64 MiB, else 413 `request_too_large`;
+//! - at most `[server] max_request_mb` (S-2.29, 64 MiB unless the settings
+//!   say otherwise), else 413 `request_too_large`;
 //! - a client that stops sending the body for 60 seconds gets 408
 //!   `request_timeout`.
 //!
@@ -19,29 +20,41 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::header::CONTENT_TYPE;
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use futures_util::StreamExt as _;
 
 use super::error::{ApiError, ErrorType};
 
-/// The largest body read: S-2.29's default of 64 MiB.
+/// The largest body read when a request carries no [`BodyLimit`]: S-2.29's
+/// default of 64 MiB.
 pub(crate) const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 /// How long a client may leave the body without sending more of it.
 pub(crate) const BODY_READ_LIMIT: Duration = Duration::from_secs(60);
 
-/// The body, once `headers` allow it as JSON and it arrived whole within
-/// [`BODY_LIMIT`] bytes and [`BODY_READ_LIMIT`] between pieces; else the
-/// refusal.
-pub(crate) async fn read_json(headers: &HeaderMap, body: Body) -> Result<Vec<u8>, ApiError> {
-    read_json_within(headers, body, BODY_READ_LIMIT).await
+/// The largest body, in bytes (`[server] max_request_mb`, S-2.29): put in
+/// every request's extensions before its route answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BodyLimit(pub(crate) usize);
+
+/// The body, once the request's headers (`parts`) allow it as JSON and it
+/// arrived whole within its [`BodyLimit`] and [`BODY_READ_LIMIT`] between
+/// pieces; else the refusal.
+pub(crate) async fn read_json(parts: &Parts, body: Body) -> Result<Vec<u8>, ApiError> {
+    let limit = parts
+        .extensions
+        .get::<BodyLimit>()
+        .map_or(BODY_LIMIT, |limit| limit.0);
+    read_json_within(&parts.headers, body, BODY_READ_LIMIT, limit).await
 }
 
-/// [`read_json`] with `wait` between pieces.
+/// [`read_json`] with `wait` between pieces and at most `limit` bytes.
 pub(crate) async fn read_json_within(
     headers: &HeaderMap,
     body: Body,
     wait: Duration,
+    limit: usize,
 ) -> Result<Vec<u8>, ApiError> {
     json_type(headers)?;
     let mut stream = body.into_data_stream();
@@ -56,14 +69,14 @@ pub(crate) async fn read_json_within(
         let chunk = chunk.map_err(|error| {
             ApiError::malformed(format!("the request body could not be read: {error}"))
         })?;
-        if bytes.len() + chunk.len() > BODY_LIMIT {
+        if bytes.len() + chunk.len() > limit {
             return Err(ApiError::new(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 ErrorType::InvalidRequest,
                 "request_too_large",
                 format!(
                     "request body is larger than {} MB (server.max_request_mb)",
-                    BODY_LIMIT / (1024 * 1024)
+                    limit / (1024 * 1024)
                 ),
             ));
         }

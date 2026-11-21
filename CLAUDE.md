@@ -74,6 +74,10 @@ developer: report briefly and in plain language. The current plan is
   the parts behind the scenes (routes, settings, checks, tests).
 
 ## Working routine
+- Words (the owner's, 2026-11-21): a roadmap item (ROADMAP-MENU.md) is a
+  "feature" (feature 4, feature 6), never a "chunk"; each day or night run
+  is a "sprint", numbered from sprint 8 (the day run of 2026-11-21; that
+  night's run is sprint 9).
 - One conductor session leads. Helpers run one at a time and never start
   helpers of their own.
 - A milestone is done only with passing tests and a short note of what the

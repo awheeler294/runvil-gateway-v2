@@ -165,7 +165,7 @@ async fn object(request: Request, shape: &str) -> Result<(Map<String, Value>, bo
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
     let expected = |detail: &str| ApiError::malformed(format!("expected {shape}: {detail}"));
     let (parts, body) = request.into_parts();
-    let bytes = read_json(&parts.headers, body).await?;
+    let bytes = read_json(&parts, body).await?;
     match serde_json::from_slice(&bytes) {
         Ok(Value::Object(object)) => Ok((object, cookie)),
         Ok(_) => Err(expected("the body is not a JSON object")),

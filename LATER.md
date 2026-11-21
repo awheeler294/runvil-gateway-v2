@@ -123,9 +123,6 @@ the code).
     then a chat naming it gets 503 `model_not_loaded` (milestone 3.1);
   - a `[[local_model]]` whose `source` is a link (S-18.37) is skipped at
     start-up without a log line;
-  - a profile naming a model twice loads it once, with a warning; the
-    configuration check that refuses the repeat (S-2.4) and repeated
-    `[[local_model]]` names (the first is used) come later;
   - the record of running model servers, `gateway.children.json`, and
     stopping leftovers at start-up (S-1.14, S-1.15); the job object already
     ends model servers with the Gateway on Windows;
@@ -152,9 +149,8 @@ the code).
     `continue_final_message` is never sent), the sampling fill-in of section
     6, tool-call repair (section 7) and the thinking split (S-6.16, S-6.17);
   - model names beyond the exact name (aliases, letter case, S-9.10 to
-    S-9.15), `[local] load_on_request` (S-10.2, S-10.3), and the
-    `[server] max_request_mb` setting (S-2.29; its default, 64 MiB, is
-    used, with S-2.29's 413 answer);
+    S-9.15) and `[local] load_on_request` (S-10.2, S-10.3) (`[server]
+    max_request_mb` is now read, feature 4);
   - S-1.13's single retry of a request whose connection could not be made
     (the 2-second idle limit on kept connections is in place);
   - the security headers on every reply (S-3.20), and the keyless local

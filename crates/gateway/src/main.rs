@@ -73,12 +73,19 @@ fn main() -> ExitCode {
         Asked::Exit(code) => return code,
     };
     let places = match places {
-        Ok(places) => places,
+        Ok(places) => load_dot_env(&places),
         Err(error) => {
             say(&format!("{}: {error}", cli::PROGRAM));
             return ExitCode::FAILURE;
         }
     };
+    // The `.env` file may move the places (`HF_HOME`, say), so test builds
+    // check them again (R-41).
+    #[cfg(debug_assertions)]
+    if let Err(refusal) = guard(&Ok(places.clone()), Vec::new()) {
+        say(&refusal);
+        return ExitCode::FAILURE;
+    }
     let claim = startup::claim(&places);
     let (subscriber, warning) = claim
         .sink
@@ -103,6 +110,37 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Loads the `.env` file beside the settings file into the environment
+/// (S-2.3): a variable already set wins. Its unreadable lines are reported
+/// when the settings are read ([`startup::config_file::read_settings`]).
+/// Gives the places worked out again from the environment, the settings
+/// file kept.
+fn load_dot_env(places: &Places) -> Places {
+    let file = settings::dot_env::read(&settings::dot_env::beside(&places.settings_file));
+    for (name, value) in &file.values {
+        if std::env::var_os(name).is_none() {
+            set_variable(name, value);
+        }
+    }
+    Places::from_env(|name| std::env::var_os(name)).map_or(places.clone(), |fresh| {
+        fresh.with_settings_file(places.settings_file.clone())
+    })
+}
+
+/// Sets the environment variable `name` to `value`.
+#[expect(
+    unsafe_code,
+    reason = "S-2.3 loads `.env` into the Gateway's own environment, which only `set_var` can do"
+)]
+fn set_variable(name: &str, value: &str) {
+    // SAFETY: called only from `main` through `load_dot_env`, before the
+    // log, the runtime or any other thread is started, so nothing reads or
+    // writes the environment at the same time. `dot_env::read` gives only
+    // names of letters, digits and `_` and values without NUL, so
+    // `set_var` never panics.
+    unsafe { std::env::set_var(name, value) };
 }
 
 /// The test safeguard (R-41) over every place in `places` and `extra`: the

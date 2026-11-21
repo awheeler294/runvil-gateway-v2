@@ -5,7 +5,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use futures_util::StreamExt as _;
 use futures_util::stream;
 
-use super::{BODY_READ_LIMIT, json_type, read_json, read_json_within};
+use super::{BODY_LIMIT, BODY_READ_LIMIT, json_type, read_json_within};
 
 fn typed(values: &[&str]) -> HeaderMap {
     let mut headers = HeaderMap::new();
@@ -67,17 +67,32 @@ fn a_body_whose_type_is_not_json_is_refused_with_415() {
 
 #[tokio::test]
 async fn the_body_is_read_whole_and_a_refused_type_reads_nothing() {
-    let read = read_json(&typed(&["application/json"]), Body::from("{\"a\":1}"))
-        .await
-        .unwrap();
+    let read = read_json_within(
+        &typed(&["application/json"]),
+        Body::from("{\"a\":1}"),
+        BODY_READ_LIMIT,
+        BODY_LIMIT,
+    )
+    .await
+    .unwrap();
     assert_eq!(read, b"{\"a\":1}");
-    let read = read_json(&HeaderMap::new(), Body::from("{}"))
-        .await
-        .unwrap();
+    let read = read_json_within(
+        &HeaderMap::new(),
+        Body::from("{}"),
+        BODY_READ_LIMIT,
+        BODY_LIMIT,
+    )
+    .await
+    .unwrap();
     assert_eq!(read, b"{}");
-    let error = read_json(&typed(&["text/plain"]), Body::from("{}"))
-        .await
-        .unwrap_err();
+    let error = read_json_within(
+        &typed(&["text/plain"]),
+        Body::from("{}"),
+        BODY_READ_LIMIT,
+        BODY_LIMIT,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(code(&error), "unsupported_media_type");
 }
 
@@ -91,6 +106,7 @@ async fn a_body_that_stops_arriving_is_refused_with_408() {
         &HeaderMap::new(),
         Body::from_stream(stalled),
         Duration::from_millis(200),
+        BODY_LIMIT,
     )
     .await
     .unwrap_err();
@@ -103,9 +119,36 @@ async fn a_body_that_stops_arriving_is_refused_with_408() {
 async fn a_body_over_the_limit_is_refused_with_413() {
     let piece = vec![b' '; 1024 * 1024];
     let pieces = (0..65).map(move |_| Ok::<_, std::io::Error>(piece.clone()));
-    let error = read_json(&HeaderMap::new(), Body::from_stream(stream::iter(pieces)))
+    let error = read_json_within(
+        &HeaderMap::new(),
+        Body::from_stream(stream::iter(pieces)),
+        BODY_READ_LIMIT,
+        BODY_LIMIT,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(code(&error), "request_too_large");
+}
+
+#[tokio::test]
+async fn s2_29_the_limit_is_the_requests_own() {
+    let parts = |limit: Option<usize>| {
+        let mut request = axum::http::Request::new(());
+        if let Some(limit) = limit {
+            request.extensions_mut().insert(super::BodyLimit(limit));
+        }
+        request.into_parts().0
+    };
+    let two_mib = || Body::from(vec![b' '; 2 * 1024 * 1024]);
+    let error = super::read_json(&parts(Some(1024 * 1024)), two_mib())
         .await
         .unwrap_err();
     assert_eq!(error.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(code(&error), "request_too_large");
+    let message = error.object()["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.contains("larger than 1 MB (server.max_request_mb)"),
+        "{message}"
+    );
+    assert!(super::read_json(&parts(None), two_mib()).await.is_ok());
 }

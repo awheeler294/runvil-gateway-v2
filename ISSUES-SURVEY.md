@@ -21,7 +21,7 @@ are in (c).
 - (a) the new Gateway already has the feature: worth a test that the old
   bug cannot happen. The IDs are the spec (S-) and contract (C-) items it
   touches.
-- (b) the feature is not built yet: the chunk number and name are from
+- (b) the feature is not built yet: the feature number and name are from
   ROADMAP-MENU.md.
 - (c) not about the Gateway's behavior, or out of scope for now.
 
@@ -42,18 +42,18 @@ are in (c).
 - `runvil-workshop#17` — A model downloaded through the Gateway and
   running did not appear in Workshop's model menu. The Gateway side: once a
   load finishes, the model list and the progress stream must show it at
-  once, without a restart. (Adding it to a profile is chunk 5 and 26.)
+  once, without a restart. (Adding it to a profile is feature 5 and 26.)
   **S-20.11, S-10.4, C-7.4**
 - `runvil#64` — A model server's refusal came back only as "returned 400",
   without its own explanation, and nothing was logged, so a bad request
   took a long hunt to find. The new Gateway passes the model server's
   status and message on. (Rewriting older tool calls for online providers
-  is chunk 15 and 29.) **S-4.18, C-4.4**
+  is feature 15 and 29.) **S-4.18, C-4.4**
 - `runvil#70` — Thinking models were cut off after a fixed 2 minutes even
   while still working, and thinking could not be switched off on models
   that allow it. The new Gateway's local chats use a long first-reply limit
   and a pause limit instead, and switch thinking the way each template
-  expects. (Online providers are chunk 29.) **S-8.5, S-8.6, S-6.13 to
+  expects. (Online providers are feature 29.) **S-8.5, S-8.6, S-6.13 to
   S-6.15, C-4.5**
 
 ### Tests (2026-11-21)
@@ -104,44 +104,44 @@ Nothing in the Gateway was changed.
 ## (b) Features not built yet (14)
 
 - `runvil-gateway#2` — Starting without a home folder failed even for
-  `--help` and the diagnostics report, which do not need one. Chunk 6
+  `--help` and the diagnostics report, which do not need one. Feature 6
   (Tray, Launch at Login, installer and command line).
 - `runvil-gateway#20` — Opening the address the Gateway prints shows only
   "not found". The spec keeps this for the first release (S-20.44 is on
-  its "later" list). Chunk 42 (The spec's own "later" items).
+  its "later" list). Feature 42 (The spec's own "later" items).
 - `runvil-gateway#21` — Speech on Windows only worked with an NVIDIA card,
-  because one fixed speech build was used whatever the hardware. Chunk 32
+  because one fixed speech build was used whatever the hardware. Feature 32
   (Dictation).
 - `runvil-gateway#24` — After "Apply" the page showed the new settings
   while the Gateway still ran the old ones until a manual restart.
-  Chunk 26 (Settings: staging, applying and saved keys).
+  Feature 26 (Settings: staging, applying and saved keys).
 - `runvil-gateway#25` — "Test Connection" said a made-up Hugging Face token
-  was valid. Chunk 25 (Hugging Face token, gated and private models).
+  was valid. Feature 25 (Hugging Face token, gated and private models).
 - `runvil-gateway#26` — Any program on the computer could read every saved
-  provider key in plain text without the Gateway's key. Chunk 26 (and 7,
+  provider key in plain text without the Gateway's key. Feature 26 (and 7,
   Who may connect).
 - `runvil-gateway#27` — The Profiles screen showed its heading twice and
-  left a wide empty gap. Chunk 35 (Settings, Secrets and Profiles screens).
+  left a wide empty gap. Feature 35 (Settings, Secrets and Profiles screens).
 - `runvil-gateway#28` — The status line said "0 models" while the active
-  profile had two. Chunk 35.
+  profile had two. Feature 35.
 - `runvil-gateway#29` — Removing one speech model from a profile failed
   with a raw error, and the page gave no hint which one could go first.
-  Chunk 35 (and 32).
+  Feature 35 (and 32).
 - `runvil-gateway#30` — "Set Active" on a new, unapplied profile chose "No
-  profile" instead, which then stuck after a restart. Chunk 35 (and 5,
+  profile" instead, which then stuck after a restart. Feature 35 (and 5,
   Profiles and switching them).
 - `runvil-harness#12` — A local model never got several tool calls in one
-  reply, because the Gateway never asked llama.cpp for that. Chunk 17
+  reply, because the Gateway never asked llama.cpp for that. Feature 17
   (Tool-call repair; S-7.21). Note: the spec says the Gateway does not
   send this setting to the model server, so this may need your answer.
 - `runvil-workshop#16` — Dictation stopped working while a model was
-  downloading. Chunk 32 (and 23, Downloads: the rest).
+  downloading. Feature 32 (and 23, Downloads: the rest).
 - `runvil#72` — A settings file from an older version stopped the Gateway
-  at start, and the reason was only in the log. Chunk 4 (The contract's
+  at start, and the reason was only in the log. Feature 4 (The contract's
   file places and old settings files; C-12.3).
 - `runvil#171` — On a fresh install a small model was started with a
   4,096-token context although it supports 32K, so Workshop refused it
-  after download; Discover had shown it as a fit. Chunk 13 (Graphics
+  after download; Discover had shown it as a fit. Feature 13 (Graphics
   cards, memory and fitting) and 36 (Local and Discover extras).
 
 ## (c) Not relevant (89)
@@ -180,7 +180,7 @@ Nothing in the Gateway was changed.
 - `runvil-gateway#19` — Speech downloads about 640 MB on first start on
   macOS and Linux without asking. macOS/Linux installs.
 - `runvil-gateway#23` — The secrets file was readable by other users on
-  Linux. Linux only (chunk 40 later).
+  Linux. Linux only (feature 40 later).
 - `runvil#53` — The macOS app was reported as damaged (not signed). macOS
   only.
 - `runvil#55` — Tracking list for the macOS install. macOS only.
@@ -275,10 +275,10 @@ Nothing in the Gateway was changed.
 - `runvil-harness#12`: the spec leaves the "several tool calls at once"
   setting out of what reaches the model server. **The owner's answer
   (2026-11-21):** taken to the spec side; the Gateway stays as it is, and
-  ROADMAP-MENU.md lists it as an open spec question (chunk 17).
+  ROADMAP-MENU.md lists it as an open spec question (feature 17).
 - `runvil-gateway#20`: the spec keeps "not found" at the bare address for
   the first release; a page there is on its "later" list.
 - `runvil#114` and `runvil#72`: the old team chose to break on old settings
   files; our contract (C-12.3) asks old files to keep working. **The
   owner's answer (2026-11-21):** agreed, old settings files keep working,
-  as C-12.3 says (chunk 4).
+  as C-12.3 says (feature 4).

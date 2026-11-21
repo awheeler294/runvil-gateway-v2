@@ -261,7 +261,7 @@ pub(crate) fn parse(bytes: &[u8], flags: &[&str]) -> Result<(String, Vec<bool>),
 async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
     let (parts, body) = request.into_parts();
-    Ok((read_json(&parts.headers, body).await?, cookie))
+    Ok((read_json(&parts, body).await?, cookie))
 }
 
 /// `value` as a JSON answer with 200.

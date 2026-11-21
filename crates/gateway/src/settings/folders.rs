@@ -4,12 +4,16 @@
 //!
 //! Each is read as written; blank counts as left out. A leading `~` is the
 //! home folder (S-2.17, S-2.18). A network or device path is refused from
-//! the text alone (S-2.18), and so is a path that is not absolute
-//! (OVERNIGHT-DECISIONS.md 84).
+//! the text alone (S-2.18). A relative `[local]` folder is read from the
+//! settings file's folder; a relative `[hf] cache_dir` is refused, as
+//! S-2.17 says (OVERNIGHT-DECISIONS.md 84).
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::startup::places::Placed;
+
+/// The one folder setting that must be an absolute path (S-2.17).
+const HF_CACHE: &str = "hf.cache_dir";
 
 /// The three folder settings as written.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -35,7 +39,7 @@ impl Folders {
             let value = value.filter(|text| !text.trim().is_empty())?;
             if super::is_network_path(&value) {
                 problems.push(super::network_path_problem(setting, Path::new(&value)));
-            } else if !is_absolute(&value) {
+            } else if setting == HF_CACHE && !is_absolute(&value) {
                 problems.push(format!("{setting} ({value}) must be an absolute path"));
             }
             Some(value)
@@ -43,16 +47,19 @@ impl Folders {
         Self {
             cache_dir: check("local.cache_dir", cache_dir),
             model_storage_dir: check("local.model_storage_dir", model_storage_dir),
-            hf_cache: check("hf.cache_dir", hf_cache),
+            hf_cache: check(HF_CACHE, hf_cache),
         }
     }
 
-    /// Where they lead, with `~` read as `home`.
-    pub(crate) fn placed(&self, home: &Path) -> Placed {
+    /// Where they lead, with `~` read as `home` and a relative `[local]`
+    /// folder read from `settings_folder`, the settings file's folder.
+    pub(crate) fn placed(&self, home: &Path, settings_folder: &Path) -> Placed {
         let at = |value: &Option<String>| value.as_deref().map(|text| expand(text, home));
+        let local =
+            |value: &Option<String>| at(value).map(|path| folded(&settings_folder.join(path)));
         Placed {
-            cache_dir: at(&self.cache_dir),
-            model_storage_dir: at(&self.model_storage_dir),
+            cache_dir: local(&self.cache_dir),
+            model_storage_dir: local(&self.model_storage_dir),
             hf_cache: at(&self.hf_cache),
         }
     }
@@ -69,6 +76,26 @@ fn expand(text: &str, home: &Path) -> PathBuf {
         }
         _ => PathBuf::from(text),
     }
+}
+
+/// `path` with its `.` parts left out and each `..` taking away the part
+/// before it, from the text alone (a `..` with no part before it is kept).
+fn folded(path: &Path) -> PathBuf {
+    let mut parts: Vec<Component<'_>> = Vec::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => match parts.last() {
+                Some(Component::Normal(_)) => {
+                    parts.pop();
+                }
+                Some(Component::RootDir) => {}
+                _ => parts.push(part),
+            },
+            _ => parts.push(part),
+        }
+    }
+    parts.iter().collect()
 }
 
 /// Whether `text` is an absolute path once a leading `~` is the home folder.
@@ -96,20 +123,39 @@ mod tests {
             &mut problems,
         );
         assert!(problems.is_empty(), "{problems:?}");
-        let placed = folders.placed(Path::new("home"));
-        assert_eq!(placed.cache_dir, Some(Path::new("home").join("cache")));
+        // An absolute home: `~` leads there, not into the settings folder.
+        let home = std::env::temp_dir().join("home");
+        let placed = folders.placed(&home, Path::new("base"));
+        assert_eq!(placed.cache_dir, Some(home.join("cache")));
         assert_eq!(placed.model_storage_dir, None);
-        assert_eq!(placed.hf_cache, Some(Path::new("home").to_path_buf()));
+        assert_eq!(placed.hf_cache, Some(home));
     }
 
     #[test]
-    fn s2_16_a_relative_folder_is_a_problem() {
+    fn s2_16_a_relative_folder_is_read_from_the_settings_file_s_folder() {
         let mut problems = Vec::new();
-        Folders::checked(Some("models".to_owned()), None, None, &mut problems);
-        assert_eq!(
-            problems,
-            ["local.cache_dir (models) must be an absolute path"]
+        let folders = Folders::checked(
+            Some("cache".to_owned()),
+            Some("../models".to_owned()),
+            None,
+            &mut problems,
         );
+        assert!(problems.is_empty(), "{problems:?}");
+        let base = std::env::temp_dir().join("settings-folder");
+        let placed = folders.placed(Path::new("home"), &base);
+        assert_eq!(placed.cache_dir, Some(base.join("cache")));
+        // `..` is worked out from the text, so routes give a plain path.
+        assert_eq!(
+            placed.model_storage_dir,
+            Some(std::env::temp_dir().join("models"))
+        );
+    }
+
+    #[test]
+    fn s2_16_a_relative_hugging_face_cache_is_a_problem() {
+        let mut problems = Vec::new();
+        Folders::checked(None, None, Some("hub".to_owned()), &mut problems);
+        assert_eq!(problems, ["hf.cache_dir (hub) must be an absolute path"]);
     }
 
     #[cfg(windows)]

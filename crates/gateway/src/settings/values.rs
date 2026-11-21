@@ -1,0 +1,311 @@
+//! The checks of values whose rule is more than a kind and a range, each
+//! giving the spec's message (with `{at}` and `{key}` to fill in) when the
+//! value breaks it.
+
+use axum::http::{HeaderName, HeaderValue};
+use toml::Value;
+
+use super::schema::number;
+
+/// `[server] cors_origins` (S-3.19): a list of website origins.
+pub(super) fn origins(value: &Value) -> Option<String> {
+    let Value::Array(items) = value else {
+        return Some("server.cors_origins: a list of website origins".to_owned());
+    };
+    items.iter().find_map(|item| match item.as_str() {
+        None => Some("server.cors_origins: a list of website origins".to_owned()),
+        Some(text) if is_origin(text) => None,
+        Some(text) => Some(format!(
+            "server.cors_origins: \"{text}\" is not a website origin (scheme://host[:port], no path; \"*\" is not allowed)"
+        )),
+    })
+}
+
+/// Whether `text` is `http://` or `https://`, a host name or address, an
+/// optional port, and nothing after it.
+fn is_origin(text: &str) -> bool {
+    let Some(rest) = text
+        .strip_prefix("http://")
+        .or_else(|| text.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let (host, port) = match rest.rsplit_once(':') {
+        Some((host, port)) if !rest.ends_with(']') => (host, Some(port)),
+        _ => (rest, None),
+    };
+    let bracketed = host.starts_with('[') && host.ends_with(']');
+    let host_ok = !host.is_empty()
+        && (bracketed || !host.contains(['[', ']', ':']))
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-.[]:".contains(c));
+    let port_ok = port.is_none_or(|port| port.parse::<u16>().is_ok_and(|port| port > 0));
+    host_ok && port_ok
+}
+
+/// `[server] cloud_models_url` (ENHANCEMENTS.md E-1.24): an `https://`
+/// address.
+pub(super) fn https_address(value: &Value) -> Option<String> {
+    let ok = value
+        .as_str()
+        .and_then(|text| text.strip_prefix("https://"))
+        .is_some_and(|rest| !rest.is_empty());
+    (!ok).then(|| "server.cloud_models_url must be an https:// address".to_owned())
+}
+
+/// `[tools.web_search] base_url` (S-23.8).
+pub(super) fn web_address(value: &Value) -> Option<String> {
+    let ok = value.as_str().is_some_and(|text| {
+        text.strip_prefix("http://")
+            .or_else(|| text.strip_prefix("https://"))
+            .is_some_and(|rest| !rest.is_empty())
+    });
+    (!ok).then(|| "tools.web_search.base_url must be an http:// or https:// address".to_owned())
+}
+
+/// `[tools.web_search]` counts (S-23.8): a whole number from 1 to 255.
+pub(super) fn count(value: &Value) -> Option<String> {
+    match value.as_integer() {
+        Some(1..=255) => None,
+        Some(..=0) => Some("{at}.{key} must be at least 1".to_owned()),
+        _ => Some("{at}.{key}: a whole number from 1 to 255".to_owned()),
+    }
+}
+
+/// `[tools.web_search] default_freshness` (S-23.8).
+pub(super) fn freshness(value: &Value) -> Option<String> {
+    let text = value.as_str().unwrap_or("?");
+    let range = |text: &str| {
+        text.split_once("to")
+            .is_some_and(|(from, to)| is_date(from) && is_date(to))
+    };
+    (!(matches!(text, "" | "pd" | "pw" | "pm" | "py") || range(text))).then(|| {
+        format!("tools.web_search.default_freshness \"{text}\" is not one of pd, pw, pm, py or a date range")
+    })
+}
+
+/// Whether `text` is written `YYYY-MM-DD`.
+fn is_date(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 10
+        && bytes.iter().enumerate().all(|(index, byte)| match index {
+            4 | 7 => *byte == b'-',
+            _ => byte.is_ascii_digit(),
+        })
+}
+
+/// `[tools.web_search] default_safesearch` (S-23.8).
+pub(super) fn safesearch(value: &Value) -> Option<String> {
+    let text = value.as_str().unwrap_or("?");
+    (!matches!(text, "" | "off" | "moderate" | "strict")).then(|| {
+        format!(
+            "tools.web_search.default_safesearch \"{text}\" is not off, moderate, strict or empty"
+        )
+    })
+}
+
+/// `[downloads] speed_limit_mbps` (S-2.24): 0, or a number above zero.
+pub(super) fn speed_limit(value: &Value) -> Option<String> {
+    (!number(value).is_some_and(|number| number >= 0.0)).then(|| {
+        "downloads.speed_limit_mbps must be a number of Mbit/s above zero, or 0 for no limit"
+            .to_owned()
+    })
+}
+
+/// `[local] idle_unload_seconds` (S-10.15): 0, or at least 60.
+pub(super) fn idle_unload(value: &Value) -> Option<String> {
+    (!matches!(value.as_integer(), Some(0 | 60..)))
+        .then(|| "local.idle_unload_seconds must be 0 (off) or at least 60".to_owned())
+}
+
+/// `[local] scan_dirs` (S-2.23): folders, or `{ path, subfolders }` tables.
+pub(super) fn scan_dirs(value: &Value) -> Option<String> {
+    let item_ok = |item: &Value| match item {
+        Value::String(_) => true,
+        Value::Table(table) => {
+            table.get("path").is_some_and(Value::is_str)
+                && table.get("subfolders").is_none_or(Value::is_bool)
+                && table.keys().all(|key| key == "path" || key == "subfolders")
+        }
+        _ => false,
+    };
+    let ok = value
+        .as_array()
+        .is_some_and(|items| items.iter().all(item_ok));
+    (!ok).then(|| {
+        "local.scan_dirs: a list of folders, or tables { path = \"<folder>\", subfolders = true }"
+            .to_owned()
+    })
+}
+
+/// `gpu_layers` (S-11.2): `"auto"`, or a whole number from -1 up.
+pub(super) fn gpu_layers(value: &Value) -> Option<String> {
+    let ok = match value {
+        Value::String(text) => text == "auto",
+        Value::Integer(number) => (-1..=2_147_483_647).contains(number),
+        _ => false,
+    };
+    (!ok).then(|| {
+        "{at}: `gpu_layers` must be \"auto\" or a whole number from -1 to 2147483647".to_owned()
+    })
+}
+
+/// `memory_mapping` (S-11.2): one of its values, spaces and letter case
+/// aside.
+pub(super) fn memory_mapping(value: &Value) -> Option<String> {
+    const VALUES: [&str; 6] = ["auto", "none", "mmap", "mlock", "mmap-mlock", "direct-io"];
+    let ok = value
+        .as_str()
+        .is_some_and(|text| VALUES.contains(&text.trim().to_ascii_lowercase().as_str()));
+    (!ok).then(|| {
+        "{at}: `memory_mapping` must be one of auto, none, mmap, mlock, mmap-mlock, direct-io"
+            .to_owned()
+    })
+}
+
+/// `reasoning_budget` (S-6.18): a whole number from -1 to 2147483647.
+pub(super) fn reasoning_budget(value: &Value) -> Option<String> {
+    let start = "{at}: llama-server --reasoning-budget requires";
+    match value.as_integer() {
+        None => Some(format!("{start} an integer value")),
+        Some(..-1) => Some(format!("{start} a value of at least -1")),
+        Some(2_147_483_648..) => Some(format!("{start} a value of at most 2147483647")),
+        Some(_) => None,
+    }
+}
+
+/// `reasoning_budget_message` (S-6.19).
+pub(super) fn reasoning_budget_message(value: &Value) -> Option<String> {
+    let Some(text) = value.as_str() else {
+        return Some("{at}.reasoning_budget_message must be a string".to_owned());
+    };
+    if text.contains('\0') {
+        Some(
+            "{at}: llama-server --reasoning-budget-message cannot contain NUL characters."
+                .to_owned(),
+        )
+    } else if text.len() > 8192 {
+        Some(
+            "{at}: llama-server --reasoning-budget-message exceeds the 8192-byte UTF-8 limit."
+                .to_owned(),
+        )
+    } else {
+        None
+    }
+}
+
+/// `gpus` (S-12): a list of whole numbers.
+pub(super) fn gpus(value: &Value) -> Option<String> {
+    let ok = value
+        .as_array()
+        .is_some_and(|items| items.iter().all(Value::is_integer));
+    (!ok).then(|| "{at}: `gpus` must be a list of whole numbers".to_owned())
+}
+
+/// `tensor_split` (S-12): a list of numbers.
+pub(super) fn tensor_split(value: &Value) -> Option<String> {
+    let ok = value
+        .as_array()
+        .is_some_and(|items| items.iter().all(|item| number(item).is_some()));
+    (!ok).then(|| "{at}: `tensor_split` must be a list of numbers".to_owned())
+}
+
+/// `adapters` (S-15.1): at most 8 `{ path, scale }` tables, each path once.
+pub(super) fn adapters(value: &Value) -> Option<String> {
+    let shape = "{at}: `adapters` must be a list of {\"path\": \"<adapter file>\", \"scale\": <0 to 2>} objects";
+    let Some(items) = value.as_array() else {
+        return Some(shape.to_owned());
+    };
+    let mut problems = Vec::new();
+    let mut paths: Vec<&str> = Vec::new();
+    for item in items {
+        let Some(table) = item.as_table() else {
+            return Some(shape.to_owned());
+        };
+        if let Some(key) = table.keys().find(|key| *key != "path" && *key != "scale") {
+            problems.push(format!(
+                "`adapters`: `{key}` is not an adapter field (use `path` and `scale`)"
+            ));
+        }
+        let path = table.get("path").and_then(Value::as_str).map(str::trim);
+        match path {
+            Some(path) if !path.is_empty() && path.chars().count() <= 512 => {
+                if paths.contains(&path) {
+                    problems.push(format!(
+                        "duplicate LoRA path '{path}'; list each adapter at most once"
+                    ));
+                }
+                paths.push(path);
+            }
+            _ => problems.push("each LoRA needs a `path` of 1 to 512 characters".to_owned()),
+        }
+        if let Some(scale) = table.get("scale")
+            && !number(scale).is_some_and(|scale| (0.0..=2.0).contains(&scale))
+        {
+            problems.push(format!(
+                "LoRA '{}': `scale` must be a number from 0 to 2",
+                path.unwrap_or_default()
+            ));
+        }
+    }
+    if items.len() > 8 {
+        problems.push("`adapters` may name at most 8 adapters".to_owned());
+    }
+    (!problems.is_empty()).then(|| format!("{{at}}: {}", problems.join("; ")))
+}
+
+/// An endpoint's `headers` (S-16.1): a table of header names to text.
+pub(super) fn headers(value: &Value) -> Option<String> {
+    let Some(table) = value.as_table() else {
+        return Some("{at}.headers: a table of text values".to_owned());
+    };
+    table.iter().find_map(|(name, value)| {
+        if HeaderName::from_bytes(name.as_bytes()).is_err() {
+            Some(format!("{{at}}: bad header name \"{name}\""))
+        } else if value
+            .as_str()
+            .is_none_or(|text| HeaderValue::from_str(text).is_err())
+        {
+            Some(format!("{{at}}: bad value for header \"{name}\""))
+        } else {
+            None
+        }
+    })
+}
+
+/// An online model's `provider` (S-16.2).
+pub(super) fn provider(value: &Value) -> Option<String> {
+    let ok = value.as_str().is_some_and(|text| {
+        text.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c))
+    });
+    (!ok).then(|| {
+        "{at}.provider: lower-case letters, digits, \".\", \"_\" and \"-\" only".to_owned()
+    })
+}
+
+/// A speech model's `source` (S-23.3): text, never a plain `http://` link.
+pub(super) fn speech_source(value: &Value) -> Option<String> {
+    match value.as_str() {
+        None => Some("{at}.source: text".to_owned()),
+        Some(link)
+            if link
+                .get(..7)
+                .is_some_and(|start| start.eq_ignore_ascii_case("http://")) =>
+        {
+            Some(format!(
+                "{{at}}: {link} is plain http; only https links may be downloaded"
+            ))
+        }
+        Some(_) => None,
+    }
+}
+
+/// A speech model's `sha256` (S-23.3): 64 hexadecimal digits.
+pub(super) fn sha256(value: &Value) -> Option<String> {
+    let ok = value
+        .as_str()
+        .is_some_and(|text| text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()));
+    (!ok).then(|| "{at}.sha256 must be 64 hexadecimal digits".to_owned())
+}

@@ -1,4 +1,4 @@
-# Plan: chunk 38a, docs and page types made from the code
+# Plan: feature 38a, docs and page types made from the code
 
 For the owner's approval before any code (new library, code organization).
 Sources: ENHANCEMENTS.md E-2.1, E-2.2, E-2.5; ROADMAP-ORDER.md "Splits";
@@ -119,7 +119,7 @@ Considered and not proposed:
 - **Fields with fixed text values** (such as `state`) are described as plain text in 38a. Listing their allowed values would be a later, separate change.
 - **Upgrading `schemars` can change the document's wording.** It is pinned exactly, and any change shows as a difference in the committed copy.
 - **If the generated types disagree with what the page reads today,** that is a real mismatch. The page is fixed in the same change, never the Gateway's answer.
-- **Every later chunk** must give each new route its description and examples and run `cargo xtask docs`. The checks enforce this.
+- **Every later feature** must give each new route its description and examples and run `cargo xtask docs`. The checks enforce this.
 
 ## Your answers needed before code
 

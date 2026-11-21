@@ -16,9 +16,7 @@
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
 //! (S-8.3), starting a dead model server again
-//! (S-1.17), aliases and other names (S-9.10), online models, and the
-//! `[server] max_request_mb` setting (S-2.29: its default, 64 MiB, is
-//! used).
+//! (S-1.17), aliases and other names (S-9.10), and online models.
 
 mod body;
 mod limits;
@@ -116,7 +114,7 @@ fn held(response: Response, in_progress: InProgress) -> Response {
 /// The request's JSON body ([`read_json`]).
 async fn read_body(request: Request) -> Result<Vec<u8>, ApiError> {
     let (parts, body) = request.into_parts();
-    read_json(&parts.headers, body).await
+    read_json(&parts, body).await
 }
 
 /// The model the request names (S-4.1): its exact name, letter case

@@ -1,10 +1,11 @@
 //! One `[[local_model]]` entry, as far as the MVP reads it (S-2.26, S-11.1),
-//! and the checks of its values (S-6.21, S-11.2).
+//! read once [`super::schema`] has checked its values (S-6.21, S-11.2).
 
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-/// The values `[[local_model]] thinking` may take (S-6.21).
+/// The values `[[local_model]] thinking` may take (S-6.21), as
+/// [`super::keys`] checks them.
 pub(crate) const THINKING_VALUES: [&str; 3] = ["never", "always", "switchable"];
 
 /// The conversation memory's formats a model server is given (S-11.2).
@@ -24,7 +25,7 @@ pub(crate) struct LocalModel {
     #[serde(default)]
     pub(crate) context: Option<u32>,
     /// `thinking`: `never`, `always` or `switchable` (S-6.21); `None` when
-    /// left out. Checked by [`LocalModel::problems`].
+    /// left out. Checked as [`super::keys`] says.
     #[serde(default)]
     pub(crate) thinking: Option<String>,
     /// `cache_type_k`, the memory format of the conversation memory's keys
@@ -68,31 +69,6 @@ impl From<AnyValue> for Written {
 }
 
 impl LocalModel {
-    /// The problems of this entry's values, in S-2.4's form.
-    pub(crate) fn problems(&self) -> Vec<String> {
-        let mut problems = Vec::new();
-        if let Some(thinking) = &self.thinking
-            && !THINKING_VALUES.contains(&thinking.as_str())
-        {
-            problems.push(format!(
-                "local_model \"{}\".thinking: one of never, always, switchable",
-                self.name
-            ));
-        }
-        for (key, value) in [
-            ("cache_type_k", &self.cache_type_k),
-            ("cache_type_v", &self.cache_type_v),
-        ] {
-            if value == &Some(Written::NotText) {
-                problems.push(format!(
-                    "local_model \"{}\": `{key}` must be a string",
-                    self.name
-                ));
-            }
-        }
-        problems
-    }
-
     /// `cache_type_k` as the model server is given it (S-11.8): surrounding
     /// spaces removed and in lower case, when it is one of
     /// [`MEMORY_FORMATS`]; other text is accepted but not passed (S-11.2).

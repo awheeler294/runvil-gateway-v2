@@ -65,12 +65,12 @@ fn first_run_writes_the_file_and_later_runs_keep_it() {
     let scratch = Scratch::new("first-run");
     let path = scratch.0.join("gateway-v2").join("settings.toml");
     let (settings, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
     assert!(created);
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains(settings.api_key.as_str()));
     let (again, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
     assert!(!created);
     assert_eq!(again, settings);
     assert_eq!(fs::read_to_string(&path).unwrap(), written);
@@ -80,10 +80,10 @@ fn first_run_writes_the_file_and_later_runs_keep_it() {
 fn an_existing_file_is_used_and_never_replaced() {
     let scratch = Scratch::new("existing");
     let path = scratch.0.join("settings.toml");
-    let text = "[server]\napi_key = \"mine\"\nbind = \"127.0.0.1:0\"\n";
+    let text = "config-version = 0\n[server]\napi_key = \"mine\"\nbind = \"127.0.0.1:0\"\n";
     fs::write(&path, text).unwrap();
     let (settings, created) =
-        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true).unwrap();
+        load_or_create(&path, &path.with_extension("toml.rv-tmp"), true, &[]).unwrap();
     assert!(!created);
     assert_eq!(settings.api_key.as_str(), "mine");
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
@@ -91,28 +91,32 @@ fn an_existing_file_is_used_and_never_replaced() {
 
 #[test]
 fn bind_defaults_to_any_loopback_port() {
-    let settings = parse(Path::new("s.toml"), "[server]\napi_key = \"k\"\n").unwrap();
+    let settings = parse(
+        Path::new("s.toml"),
+        "config-version = 0\n[server]\napi_key = \"k\"\n",
+    )
+    .unwrap();
     assert_eq!(settings.bind.to_string(), "127.0.0.1:0");
 }
 
 #[test]
 fn every_problem_is_reported_with_the_file() {
-    let text = problems("[server]\nbind = \"nowhere\"\napi_key = \"\"\n");
+    let text = problems("config-version = 0\n[server]\nbind = \"nowhere\"\napi_key = \"\"\n");
     assert!(
         text.starts_with("in config file s.toml: 2 problem(s): "),
         "{text}"
     );
     assert!(text.contains("server.bind"), "{text}");
     assert!(text.contains("server.api_key must not be empty"), "{text}");
-    assert!(problems("[server]\n").contains("server.api_key is missing"));
-    assert!(problems("[server]\napi_key = \"a\\nb\"\n").contains("line break"));
+    assert!(problems("config-version = 0\n[server]\n").contains("server.api_key is missing"));
+    assert!(problems("config-version = 0\n[server]\napi_key = \"a\\nb\"\n").contains("line break"));
 }
 
 #[test]
 fn toml_errors_name_the_line() {
     let error = parse(
         Path::new("s.toml"),
-        "config-version = 0\n[server]\nbind = 5\n",
+        "config-version = 0\n[server]\nbind = = 5\n",
     )
     .unwrap_err();
     assert!(matches!(error, SettingsError::Parse { .. }));
@@ -125,7 +129,11 @@ fn toml_errors_name_the_line() {
 
 #[test]
 fn the_key_never_shows_in_debug_output() {
-    let settings = parse(Path::new("s.toml"), "[server]\napi_key = \"hidden-key\"\n").unwrap();
+    let settings = parse(
+        Path::new("s.toml"),
+        "config-version = 0\n[server]\napi_key = \"hidden-key\"\n",
+    )
+    .unwrap();
     assert!(!format!("{settings:?}").contains("hidden-key"));
 }
 
@@ -133,23 +141,30 @@ fn the_key_never_shows_in_debug_output() {
 fn s3_15_settings_errors_never_quote_the_key() {
     for (text, key) in [
         (
-            "[server]\napi_key = 918273645546372819\n",
+            "config-version = 0\n[server]\napi_key = 918273645546372819\n",
             "918273645546372819",
         ),
-        ("[server]\napi_key = 9182736455.4637\n", "9182736455.4637"),
         (
-            "[server]\n  api_key=[\"secret-in-a-list\"]\n",
+            "config-version = 0\n[server]\napi_key = 9182736455.4637\n",
+            "9182736455.4637",
+        ),
+        (
+            "config-version = 0\n[server]\n  api_key=[\"secret-in-a-list\"]\n",
             "secret-in-a-list",
         ),
-        ("[server]\napi_key = true\nbind = 7\n", "true"),
         (
-            "[server]\n\"api_key\" = 918273645546372819\n",
+            "config-version = 0\n[server]\napi_key = true\nbind = 7\n",
+            "true",
+        ),
+        (
+            "config-version = 0\n[server]\n\"api_key\" = 918273645546372819\n",
             "918273645546372819",
         ),
     ] {
         let error = parse(Path::new("s.toml"), text).unwrap_err().to_string();
         assert!(!error.contains(key), "{key} is in {error:?}");
-        assert!(error.starts_with("in config file s.toml: line "), "{error}");
+        assert!(error.starts_with("in config file s.toml: "), "{error}");
+        assert!(!error.contains("missing"), "{error}");
     }
 }
 
@@ -161,7 +176,7 @@ fn a_leftover_half_written_first_run_file_does_not_break_the_first_run() {
     let path = folder.join("settings.toml");
     let temp = folder.join("settings.toml.4242.rv-tmp");
     fs::write(&temp, "config-version = 0\n[server]\napi_k").unwrap();
-    let (settings, created) = load_or_create(&path, &temp, true).unwrap();
+    let (settings, created) = load_or_create(&path, &temp, true, &[]).unwrap();
     assert!(created);
     assert_eq!(settings.api_key.as_str().len(), 64);
     assert!(!temp.exists(), "the new file was left behind");
@@ -173,11 +188,15 @@ fn the_first_run_file_never_replaces_one_that_appears_meanwhile() {
     let scratch = Scratch::new("appears");
     let path = scratch.0.join("settings.toml");
     let temp = scratch.0.join("settings.toml.1.rv-tmp");
-    fs::write(&path, "[server]\napi_key = \"theirs\"\n").unwrap();
-    assert!(!super::create_first_run(&path, &temp).unwrap());
+    fs::write(
+        &path,
+        "config-version = 0\n[server]\napi_key = \"theirs\"\n",
+    )
+    .unwrap();
+    assert!(!super::first_run::create_first_run(&path, &temp).unwrap());
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        "[server]\napi_key = \"theirs\"\n"
+        "config-version = 0\n[server]\napi_key = \"theirs\"\n"
     );
     assert!(!temp.exists());
 }
@@ -186,9 +205,12 @@ fn the_first_run_file_never_replaces_one_that_appears_meanwhile() {
 fn the_llama_server_path_is_read_and_an_empty_one_is_left_out() {
     let key = "api_key = \"k\"\n";
     let read = |local: &str| {
-        parse(Path::new("s.toml"), &format!("[server]\n{key}{local}"))
-            .unwrap()
-            .llama_server_path
+        parse(
+            Path::new("s.toml"),
+            &format!("config-version = 0\n[server]\n{key}{local}"),
+        )
+        .unwrap()
+        .llama_server_path
     };
     assert_eq!(read(""), None);
     assert_eq!(read("[local]\nllama_server_path = \" \"\n"), None);
@@ -211,7 +233,9 @@ fn a_network_or_device_llama_server_path_is_a_problem() {
         r" \/x",
         r"\??\C:\x",
     ] {
-        let text = format!("[server]\napi_key = \"k\"\n[local]\nllama_server_path = '{path}'\n");
+        let text = format!(
+            "config-version = 0\n[server]\napi_key = \"k\"\n[local]\nllama_server_path = '{path}'\n"
+        );
         let message = problems(&text);
         assert!(
             message.contains("local.llama_server_path (")
@@ -242,7 +266,8 @@ fn the_first_run_profile_loads_the_mvp_model() {
 
 #[test]
 fn s2_25_hf_settings_are_read_with_the_trailing_slash_removed() {
-    let text = "[server]\napi_key = \"k\"\n[hf]\nbase_url = \"http://127.0.0.1:9/mirror/\"\ntoken = \"hf_x\"\n\
+    let text = "config-version = 0\n[server]\napi_key = \"k\"\n[hf]\nbase_url = \"http://127.0.0.1:9/mirror/\"\ntoken = \"hf_x\"\n\
+                [[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\n\
                 [[profile]]\nname = \"other\"\nmodels = [\"m\"]\n";
     let settings = parse(Path::new("s.toml"), text).unwrap();
     assert_eq!(settings.hf_base_url, "http://127.0.0.1:9/mirror");
@@ -253,11 +278,12 @@ fn s2_25_hf_settings_are_read_with_the_trailing_slash_removed() {
 
 #[test]
 fn s3_15_a_broken_hf_token_is_never_quoted() {
-    let message = problems("[server]\napi_key = \"k\"\n[hf]\ntoken = hf_secret_value\n");
+    let message =
+        problems("config-version = 0\n[server]\napi_key = \"k\"\n[hf]\ntoken = hf_secret_value\n");
     assert!(!message.contains("hf_secret_value"), "{message}");
 }
 
-const MINIMAL: &str = "[server]\napi_key = \"k\"\n";
+const MINIMAL: &str = "config-version = 0\n[server]\napi_key = \"k\"\n";
 
 #[test]
 fn s1_11_the_load_limits_default_and_must_be_at_least_one() {
@@ -311,7 +337,7 @@ fn s8_5_the_first_word_limit_defaults_to_20_minutes_and_takes_0_for_no_limit() {
     }
     let found = problems(&format!("{MINIMAL}[timeouts]\nfirst_token_seconds = -1\n"));
     assert!(
-        found.contains("timeouts.first_token_seconds: expected a whole number, 0 or more"),
+        found.contains("timeouts.first_token_seconds: a whole number, 0 or more"),
         "{found}"
     );
 }

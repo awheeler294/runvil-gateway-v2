@@ -10,7 +10,13 @@ the program, in the working folder, and in `<home>/.runvil`; when none exists
 it writes `<home>/.runvil/gateway.toml`, starting `config-version = 0`, with a
 random key, `trust_loopback = true` and the profile `default`, and
 `gateway.state.toml` beside it selecting `default`; it never replaces
-either), reads `[local] cache_dir` (llama.cpp in `<cache_dir>/llama.cpp`,
+either), loads the `.env` file beside the settings file into its environment
+(variables already set win) and resolves `${NAME}` in text values, reads and
+checks every section and key the spec names (unknown keys and sections,
+`config-version`, wrong kinds, ranges, profile rules, names used twice,
+aliases, connections; every problem in one log line; a line for each key
+accepted with no effect), so a `gateway.toml` written for the old Gateway
+keeps working, reads `[server] max_request_mb` (413 above it), reads `[local] cache_dir` (llama.cpp in `<cache_dir>/llama.cpp`,
 default `<home>/.runvil`) and `model_storage_dir` (default
 `<cache_dir>/models`) and `[hf] cache_dir`, listens on
 `127.0.0.1:0`, publishes `gateway.json`, and answers `/health`,
@@ -24,7 +30,10 @@ A launch that finds the instance lock held never serves beside the holder:
 it waits up to 30 s for the holder's live `gateway.json` and exits 0, or
 serves if the lock comes free first; on time-out it logs why and exits 1.
 Once answering, it looks for llama-server in the background (the
-`[local] llama_server_path` setting, `RUNVIL_LLAMA_SERVER`, its own install,
+`[local] llama_server_path` setting, `RUNVIL_LLAMA_SERVER`, its own install (a folder with a
+`runvil-llama.json` record naming an official backend; a record naming
+another, such as the old `cuda-blackwell`, marks the folder as someone
+else's, left alone),
 `PATH`), after putting back an interrupted install; when it finds none and
 its own `llama.cpp` folder is missing or empty, it installs the pinned
 official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
@@ -135,7 +144,7 @@ come from the Rust types through `schemars`. The committed copy is
 refresh it and the page's types (`web/src/types`).
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
-waiting launch, the stop), `settings` (with `folders`), `discovery` (`gateway.json`, the
+waiting launch, the stop), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and

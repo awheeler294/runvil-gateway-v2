@@ -35,9 +35,9 @@ S-1.26
 S-1.27
 S-2.1
 S-2.2
-S-2.3
-S-2.4
-S-2.5
+S-2.3  partly built: `GET /admin/env` and its answer (with `env_file_error`), and `PUT /admin/env`'s 405
+S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.19 and S-2.20, and S-2.18's for the paths still listed there; the checks of `chat_template` (S-11.18), `chat_template_file` (S-11.19) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
+S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
 S-2.6
 S-2.7
 S-2.8
@@ -47,24 +47,23 @@ S-2.11
 S-2.12
 S-2.13
 S-2.14
-S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in settings.toml until then
+S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in gateway.toml until then
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.19 and S-2.20; the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, scan folders and `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
 S-2.19
 S-2.20
-S-2.21
-S-2.22
-S-2.23  partly built: only `cache_dir`, `model_storage_dir` and `llama_server_path` are read; the other keys and their checks
-S-2.24
+S-2.21  partly built: `trust_loopback` and `request_monitor` are read and checked but have no effect yet (C-10.2, S-21)
+S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
+S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
+S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.25  partly built: a token saved from the Settings page; `[hf] cache_dir`'s checks of S-2.17 beyond S-2.18 and being an absolute path
-S-2.26
-S-2.27
-S-2.28
-S-2.29
-S-2.30
-S-2.31
-S-2.32
+S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
+S-2.27  partly built: the sections are read and checked; connections and online models (S-16), web search (S-23.8) and speech (S-23.2, S-23.3) are not built
+S-2.28  partly built: `lan_access` and `lan_port` are read and checked; the home-network listener, `addresses` and the apply are not built
+S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
+S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
+S-2.32  partly built: keeping the keys with no effect when an apply writes the file (S-2.9); the keys with an effect have it only as their sections are built
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
 S-3.2  partly built: only the page's routes (`/config`, `/config/` and its files) admit keyless callers; the model-round routes, the model lists and details, web search and `POST /admin/identity` still need the key; a keyless request to another route still gets S-3.1's missing-key message, not S-3.2's; `[server] trust_loopback` (always on); the message for a peer that is not loopback (it needs a non-loopback bind, stage 2)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2); the tray's Settings item (C-3.9)
@@ -142,14 +141,14 @@ S-6.5
 S-6.6
 S-6.7
 S-6.8
-S-6.9
+S-6.9  partly built: only the checks at start-up; the defaults filling requests (S-6.1, S-6.7, S-6.8), staged edits (S-2.7)
 S-6.10
 S-6.11
 S-6.12
 S-6.13  partly built: `POST /v1/messages` (S-5.31) and counting tokens (S-4.5) are not built
 S-6.16
 S-6.17
-S-6.18
+S-6.18  partly built: only the check at start-up; `--reasoning-budget` is not passed to the model server yet
 S-6.19
 S-6.20
 S-6.21  partly built: embedding and rerank models reporting `never` (no `kind` yet); online models (section 16)
@@ -221,7 +220,7 @@ S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names
 S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
 S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
 S-9.11  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
-S-9.12
+S-9.12  partly built: only the checks at start-up; requests by alias (S-9.10), aliases in the model list (S-9.4), staged edits (S-2.7)
 S-9.13
 S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
@@ -266,7 +265,7 @@ S-10.30
 S-10.31
 S-10.32  partly built: a staged edit naming more local models than the limit (S-2.4, S-2.9)
 S-11.1
-S-11.2  partly built: only `thinking` (S-6.21) and `cache_type_k` and `cache_type_v` (not text: `` `<key>` must be a string ``; text that is no format accepted and not passed) are checked, at start-up; the checks of the other load settings (whole numbers out of range, `true` or `false` where a number belongs, `memory_mapping`, `gpu_layers`, `flash_attention`, `chat_template`, `chat_template_file`, `extra_args`, `env`; a `context` that is not a whole number still stops the start as a TOML error, not with S-11.2's message); staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
+S-11.2  partly built: every load setting in S-11.1 is checked at start-up except `chat_template` (S-11.18), `chat_template_file` (S-11.19) and `extra_args` (S-11.15, S-11.16); staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
 S-11.3  partly built: the model's `extra_args` last and winning (the MVP has no `extra_args`); the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line counting as the same (S-10.7)
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192
 S-11.5
@@ -341,7 +340,7 @@ S-12.50
 S-12.51
 S-12.52
 S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after an update, a switch or the install route (S-13.25, S-13.33, S-13.42)
-S-13.2
+S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: the release list from <api>/repos/ggml-org/llama.cpp/releases (the MVP asks only for its pinned tag); never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.4  partly built: the latest release (the newest `b<number>` release with build files; the MVP asks GitHub for the pinned tag b12503); `--llama-tag` and its character check; a switch reading the installed release
 S-13.5
@@ -356,7 +355,7 @@ S-13.17
 S-13.18
 S-13.19
 S-13.20
-S-13.21
+S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
 S-13.22
 S-13.23
 S-13.24
@@ -411,7 +410,7 @@ S-14.30
 S-14.31
 S-14.32
 S-14.33
-S-14.34
+S-14.34  partly built: only the start-up check of `source = "auto"`; the projector itself (`--mmproj`, `--no-mmproj-auto`, `"auto"` downloads, `https` pins, projectors in `extra_args`) is not built
 S-14.35
 S-14.36
 S-14.37
@@ -420,7 +419,7 @@ S-14.39
 S-14.40
 S-14.41
 S-14.42
-S-15.1
+S-15.1  partly built: only the checks of `adapters` in `gateway.toml`; adapters on the load route and passed to the model server (S-15.2 to S-15.9)
 S-15.2
 S-15.3
 S-15.4
@@ -464,8 +463,8 @@ S-15.42
 S-15.43
 S-15.44
 S-15.45
-S-16.1
-S-16.2
+S-16.1  partly built: the entries are read and checked (empty and repeated ids, `protocol`, `headers`); the address checks of S-16.24 and the connections themselves (S-16) are not built
+S-16.2  partly built: the entries are read and checked except `thinking` only for chat models, the effort fields' rules, `max_output` not above `context` and `voices` only for speech models; online models are not served (S-16)
 S-16.3
 S-16.4
 S-16.5
@@ -720,13 +719,13 @@ S-22.23
 S-22.24
 S-22.25
 S-23.1
-S-23.2
-S-23.3
+S-23.2  partly built: the section is read and checked; live transcription is not built (S-23.5, S-23.7)
+S-23.3  partly built: the entries and the profile rules are checked at start-up; the recommended speech models in the first-run file (C-12.1, C-3.11) and loading them (S-23.5) are not built
 S-23.4
 S-23.5
 S-23.6
 S-23.7
-S-23.8
+S-23.8  partly built: the section is read and checked; the search route is not built (S-23.9, C-6.1)
 S-23.9
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
@@ -762,7 +761,7 @@ C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
 C-12.1  partly built: the recommended speech models and the installer's choice (C-3.11) in the first-run file; the first-run `gateway.state.toml` is written but not yet read (C-12.2)
 C-12.2
-C-12.3
+C-12.3  partly built: the file's own profiles in `GET /admin/profiles` and the saved selection (C-7.1, C-12.2, feature 5); its online and speech models (S-16, S-23)
 C-13.1
 C-13.2
 C-14.1
@@ -802,7 +801,7 @@ E-1.21
 E-1.22
 E-1.23
 E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet); the structured error list (E-1.5)
-E-2.2  partly built: x-scope (with scoped keys, chunk 27); x-applies staged and x-restart true have no route yet
+E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet
 E-2.3
 E-2.4
 E-2.5  partly built: docs/config.schema.json and its freshness (E-2.3); every changeable setting has a route; the breaking-change check against the last release's copy (no release yet)

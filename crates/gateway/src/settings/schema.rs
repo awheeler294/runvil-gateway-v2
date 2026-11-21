@@ -1,0 +1,313 @@
+//! Every key the settings file may hold, and the check of each value's kind
+//! and range (S-2.4, S-2.5, S-2.32): a key or section that neither the spec
+//! nor the existing format names is a problem, and so is a value of the
+//! wrong kind or out of its range. The keys themselves are listed in
+//! [`super::keys`].
+//!
+//! A value found wrong, an unknown key and an entry missing a key it must
+//! have are removed from the document after their problem is noted, so the
+//! rest can still be read and every problem is reported at once. A key that
+//! is accepted with no effect gives a note for the log (S-2.5).
+
+use toml::{Table, Value};
+
+use super::keys;
+
+/// What a key's value must be.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Rule {
+    /// Text.
+    Text,
+    /// `true` or `false`.
+    Bool,
+    /// A whole number from the first to the second, both included.
+    Whole(i64, i64),
+    /// A number (whole or not) from the first to the second.
+    Number(f64, f64),
+    /// One of these texts, exactly.
+    OneOf(&'static [&'static str]),
+    /// A list of text.
+    TextList,
+    /// A table whose values are text.
+    TextTable,
+    /// A table with these keys.
+    Table(&'static [Key]),
+    /// A load setting's whole number (S-11.2): its own two messages.
+    Load(i64, i64),
+    /// Checked by this function, which gives the problem's message (with
+    /// `{at}` and `{key}` to fill in), if any.
+    Custom(fn(&Value) -> Option<String>),
+}
+
+/// One key a section or entry may hold.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Key {
+    /// Its name.
+    pub(super) name: &'static str,
+    /// What its value must be.
+    pub(super) rule: Rule,
+    /// The spec's message for a value that breaks the rule, with `{at}`
+    /// (the section or entry) and `{key}` to fill in; `None` gives the
+    /// rule's own.
+    pub(super) message: Option<&'static str>,
+    /// Whether it has an effect; `false` for the keys S-2.32 accepts with
+    /// none.
+    pub(super) used: bool,
+}
+
+impl Key {
+    /// The key `name`, whose value must follow `rule`.
+    pub(super) const fn new(name: &'static str, rule: Rule) -> Self {
+        Self {
+            name,
+            rule,
+            message: None,
+            used: true,
+        }
+    }
+
+    /// The same key, with the spec's own message.
+    pub(super) const fn said(self, message: &'static str) -> Self {
+        Self {
+            message: Some(message),
+            ..self
+        }
+    }
+
+    /// The same key, accepted with no effect (S-2.32).
+    pub(super) const fn unused(self) -> Self {
+        Self {
+            used: false,
+            ..self
+        }
+    }
+}
+
+/// How a top-level name is written.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Shape {
+    /// A section, `[name]`.
+    Section(&'static [Key]),
+    /// A list of entries, `[[name]]`, each named by its key `label` and
+    /// needing the keys `required`.
+    Entries {
+        /// The keys of each entry.
+        keys: &'static [Key],
+        /// The key that names an entry in messages.
+        label: &'static str,
+        /// The keys each entry must have.
+        required: &'static [&'static str],
+    },
+}
+
+/// The top-level key that must be 0 (S-2.5).
+pub(super) const VERSION: &str = "config-version";
+
+/// Checks `document`, removing what is wrong, adding a problem for each
+/// and a note for each key accepted with no effect.
+pub(super) fn check(document: &mut Table, problems: &mut Vec<String>, notes: &mut Vec<String>) {
+    match document.get(VERSION) {
+        None => problems.push(format!("{VERSION} is missing (it must be 0)")),
+        Some(Value::Integer(0)) => {}
+        Some(_) => problems.push(format!("{VERSION} must be 0")),
+    }
+    let names: Vec<String> = document.keys().cloned().collect();
+    for name in names.into_iter().filter(|name| name != VERSION) {
+        let shape = keys::shape(&name);
+        let fits = match (shape, document.get_mut(&name)) {
+            (Some(Shape::Section(keys)), Some(Value::Table(table))) => {
+                walk(table, keys, &name, "", problems, notes);
+                true
+            }
+            (Some(Shape::Section(_)), _) => {
+                problems.push(format!("{name}: a table, written [{name}]"));
+                false
+            }
+            (Some(Shape::Entries { .. }), Some(Value::Array(entries))) => {
+                if let Some(shape) = shape {
+                    walk_entries(&name, shape, entries, problems, notes);
+                }
+                true
+            }
+            (Some(Shape::Entries { .. }), _) => {
+                problems.push(format!(
+                    "{name}: a list of entries, each written [[{name}]]"
+                ));
+                false
+            }
+            (None, _) => {
+                problems.push(format!("unknown section [{name}]"));
+                false
+            }
+        };
+        if !fits {
+            document.remove(&name);
+        }
+    }
+}
+
+/// Checks each entry of the list `name`, keeping only the entries that
+/// are tables holding every key they must have.
+fn walk_entries(
+    name: &str,
+    shape: Shape,
+    entries: &mut Vec<Value>,
+    problems: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) {
+    let Shape::Entries {
+        keys,
+        label,
+        required,
+    } = shape
+    else {
+        return;
+    };
+    let mut kept = Vec::new();
+    for (index, entry) in std::mem::take(entries).into_iter().enumerate() {
+        let Value::Table(mut table) = entry else {
+            problems.push(format!("{name} #{}: a table", index + 1));
+            continue;
+        };
+        let at = match table.get(label) {
+            Some(Value::String(text)) => format!("{name} \"{text}\""),
+            _ => format!("{name} #{}", index + 1),
+        };
+        walk(&mut table, keys, &at, "", problems, notes);
+        let missing: Vec<&str> = required
+            .iter()
+            .copied()
+            .filter(|key| !table.contains_key(*key))
+            .collect();
+        for key in &missing {
+            problems.push(format!("{at}: {key} is missing"));
+        }
+        if missing.is_empty() {
+            kept.push(Value::Table(table));
+        }
+    }
+    *entries = kept;
+}
+
+/// Checks the keys of `table` (in the section or entry `at`, under the
+/// key path `prefix`) against `keys`.
+fn walk(
+    table: &mut Table,
+    keys: &[Key],
+    at: &str,
+    prefix: &str,
+    problems: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) {
+    let names: Vec<String> = table.keys().cloned().collect();
+    for name in names {
+        let shown = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        let fill = |message: &str| message.replace("{at}", at).replace("{key}", &shown);
+        let Some(key) = keys.iter().find(|key| key.name == name) else {
+            problems.push(format!("unknown setting {at}.{shown}"));
+            table.remove(&name);
+            continue;
+        };
+        let Some(value) = table.get_mut(&name) else {
+            continue;
+        };
+        let fault = match (key.rule, value) {
+            (Rule::Table(inner), Value::Table(inner_table)) => {
+                walk(inner_table, inner, at, &shown, problems, notes);
+                None
+            }
+            (rule, value) => fault(rule, value),
+        };
+        match fault {
+            Some(Fault::Kind(message)) => {
+                problems.push(fill(key.message.unwrap_or(&message)));
+                table.remove(&name);
+            }
+            Some(Fault::Own(message)) => {
+                problems.push(fill(&message));
+                table.remove(&name);
+            }
+            None if !key.used => {
+                notes.push(fill(
+                    "{at}.{key} is accepted but has no effect in this Gateway",
+                ));
+            }
+            None => {}
+        }
+    }
+}
+
+/// What is wrong with a value.
+enum Fault {
+    /// It breaks its rule: the rule's message, unless the key has its own.
+    Kind(String),
+    /// A message of its own, used as it is.
+    Own(String),
+}
+
+/// What is wrong with `value` by `rule`, if anything.
+fn fault(rule: Rule, value: &Value) -> Option<Fault> {
+    let wrong = |expected: String| Some(Fault::Kind(format!("{{at}}.{{key}}: {expected}")));
+    match (rule, value) {
+        (Rule::Text, Value::String(_))
+        | (Rule::Bool, Value::Boolean(_))
+        | (Rule::Table(_), Value::Table(_)) => None,
+        (Rule::Text, _) => wrong("text".to_owned()),
+        (Rule::Bool, _) => wrong("true or false".to_owned()),
+        (Rule::Table(_), _) => wrong("a table".to_owned()),
+        (Rule::Whole(low, high), value) => match value {
+            Value::Integer(number) if (low..=high).contains(number) => None,
+            _ => wrong(whole_range(low, high)),
+        },
+        (Rule::Number(low, high), value) => match number(value) {
+            Some(number) if number >= low && number <= high => None,
+            _ => wrong(format!("a number from {low} to {high}")),
+        },
+        (Rule::OneOf(allowed), value) => match value {
+            Value::String(text) if allowed.contains(&text.as_str()) => None,
+            _ => wrong(format!("one of {}", allowed.join(", "))),
+        },
+        (Rule::TextList, Value::Array(items)) if items.iter().all(Value::is_str) => None,
+        (Rule::TextList, _) => wrong("a list of text".to_owned()),
+        (Rule::TextTable, Value::Table(table)) if table.values().all(Value::is_str) => None,
+        (Rule::TextTable, _) => wrong("a table of text values".to_owned()),
+        (Rule::Load(low, high), value) => match value {
+            Value::Integer(number) if (low..=high).contains(number) => None,
+            Value::Boolean(_) => Some(Fault::Own(
+                "{at}: `{key}`: Expected a number, got a boolean.".to_owned(),
+            )),
+            _ => Some(Fault::Own(format!(
+                "{{at}}: `{{key}}` must be a whole number from {low} to {high}"
+            ))),
+        },
+        (Rule::Custom(check), value) => check(value).map(Fault::Own),
+    }
+}
+
+/// `value` as a number, whole or not; `None` when it is not one or not
+/// finite.
+pub(super) fn number(value: &Value) -> Option<f64> {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a whole number is compared as a number only against small ranges"
+    )]
+    let number = match value {
+        Value::Integer(whole) => *whole as f64,
+        Value::Float(number) => *number,
+        _ => return None,
+    };
+    number.is_finite().then_some(number)
+}
+
+/// How a whole-number range is said.
+fn whole_range(low: i64, high: i64) -> String {
+    match (low, high) {
+        (i64::MIN, i64::MAX) => "a whole number".to_owned(),
+        (low, i64::MAX) => format!("a whole number, {low} or more"),
+        (low, high) => format!("a whole number from {low} to {high}"),
+    }
+}

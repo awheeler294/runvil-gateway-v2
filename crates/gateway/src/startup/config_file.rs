@@ -99,7 +99,9 @@ fn chosen(path: PathBuf, how: How) -> Chosen {
 }
 
 /// Reads the settings file (writing the first-run files when it is the
-/// default one and missing, C-12.1), hides its key from the log, and gives
+/// default one and missing, C-12.1), with the problems of the `.env` file
+/// beside it (S-2.3; `main` loaded its variables already), hides its key
+/// from the log, logs each key accepted with no effect (S-2.5), and gives
 /// the places with the folders the settings place (S-2.16), which test
 /// builds check first (R-41).
 pub(crate) fn read_settings(
@@ -110,16 +112,25 @@ pub(crate) fn read_settings(
     let path = &places.settings_file;
     let is_default = *path == places.state_dir.join(FILE_NAME);
     tracing::info!("using the settings file {}", path.display());
-    let (settings, created) =
-        settings::load_or_create(path, &Places::first_run_temp(path, pid), is_default)?;
+    let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
+    let (settings, created) = settings::load_or_create(
+        path,
+        &Places::first_run_temp(path, pid),
+        is_default,
+        &dot_env.problems,
+    )?;
     secrets.hide(settings.api_key.as_str());
+    for note in &settings.notes {
+        tracing::info!("{note}");
+    }
     if created {
         tracing::info!("wrote the first-run settings file {}", path.display());
         first_run_state(places, pid);
     }
+    let settings_folder = path.parent().unwrap_or_else(|| Path::new(""));
     let places = places
         .clone()
-        .with_folders(&settings.folders.placed(&places.home));
+        .with_folders(&settings.folders.placed(&places.home, settings_folder));
     #[cfg(debug_assertions)]
     super::safeguard::System::current()
         .and_then(|system| super::safeguard::check(&places.all(), &system))

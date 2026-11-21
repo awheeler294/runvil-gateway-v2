@@ -58,3 +58,33 @@ fn s13_15_s13_41_a_failed_repair_or_a_kept_rollback_stops_the_automatic_install(
     let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
     assert!(refusal.contains("could not be put back"), "{refusal}");
 }
+
+#[test]
+fn s13_2_s13_41_a_record_naming_another_backend_is_not_the_gateways_own() {
+    // The owner's answer of 2026-11-21 (OVERNIGHT-DECISIONS.md 97): a record
+    // whose backend is none of the official builds' (the existing
+    // Gateway's `cuda-blackwell`) marks a folder of someone else's.
+    let dir = Scratch::new("auto-other-backend");
+    let folders = folders(dir.path());
+    fs::create_dir(&folders.install).unwrap();
+    fs::write(
+        folders.install.join(RECORD_FILE),
+        RECORD.replace("vulkan", "cuda-blackwell"),
+    )
+    .unwrap();
+    fs::write(folders.install.join("llama-server.exe"), b"x").unwrap();
+    assert!(super::record::read(&folders.install).is_none());
+    let refusal = automatic_install_refusal(&folders, &Repair::Nothing).unwrap();
+    assert!(
+        refusal.contains("holds files that are not the Gateway's own llama.cpp install"),
+        "{refusal}"
+    );
+    for backend in super::record::BACKENDS {
+        fs::write(
+            folders.install.join(RECORD_FILE),
+            RECORD.replace("vulkan", backend),
+        )
+        .unwrap();
+        assert!(super::record::read(&folders.install).is_some(), "{backend}");
+    }
+}

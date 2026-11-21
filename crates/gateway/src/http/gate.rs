@@ -38,6 +38,9 @@ pub(crate) struct Gate {
     pub(crate) library: Arc<crate::library::Library>,
     /// Hugging Face through the Gateway (`/admin/hf/*`, S-17).
     pub(crate) hf: Arc<crate::hf::Hf>,
+    /// The largest request body, in bytes (`[server] max_request_mb`,
+    /// S-2.29).
+    pub(crate) request_limit: usize,
     /// Loading and unloading models (S-10.5, S-10.8, S-10.22).
     pub(crate) loads: Arc<crate::llama::loads::Loads>,
     /// The download manager (`/admin/downloads`, S-18.15 to S-18.17).

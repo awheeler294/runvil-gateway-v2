@@ -215,27 +215,34 @@ fn s1_20_s1_24_a_clean_stop_stops_every_model_server_ones_still_loading_included
     setup.home.remove().unwrap();
 }
 
+/// A profile naming a model twice, and two entries of one name, are
+/// refused at start now (S-2.4, S-2.5; once the LATER.md item "loaded
+/// once, with a warning").
 #[test]
-fn s1_2_c5_2_a_name_given_twice_is_loaded_once_and_listed_once() {
+fn s2_4_s2_5_c12_5_a_model_named_twice_stops_the_start_with_the_reasons() {
     let setup = setup(
         "a_name_given_twice",
         &Control::default(),
         &[("dup", ""), ("dup", "")],
         "",
     );
-    let (gateway, found) = launch(&setup);
-    wait_for_list(&found, &["dup"]);
-    wait_for_log(
-        &setup.home,
-        "model \"dup\": the profile names it more than once; it is loaded once",
+    let finished = GatewayCommand::new(&setup.home)
+        .env("RUNVIL_LLAMA_SERVER", &setup.program)
+        .run(Duration::from_secs(30))
+        .unwrap();
+    assert!(!finished.status.success());
+    let log = fs::read_to_string(log_path(&setup.home)).unwrap();
+    assert!(log.contains("2 problem(s): "), "{log}");
+    assert!(
+        log.contains("model name \"dup\" is used more than once"),
+        "{log}"
     );
-    std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(runs(&setup).len(), 1);
-    assert_eq!(
-        get(&found, "/v1/models")["data"].as_array().unwrap().len(),
-        1
+    assert!(
+        log.contains("profile \"default\" names \"dup\" more than once"),
+        "{log}"
     );
-    finish(setup, gateway);
+    assert!(runs(&setup).is_empty());
+    setup.home.remove().unwrap();
 }
 
 #[test]

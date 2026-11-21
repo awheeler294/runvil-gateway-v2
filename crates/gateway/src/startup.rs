@@ -246,6 +246,7 @@ async fn serving(places: &Places, secrets: &Secrets, launch: Launch) -> Result<(
         system: Arc::clone(&system),
         library,
         hf: hf_area(places, settings, token.clone())?,
+        request_limit: settings.request_limit,
         loads: Arc::clone(&loads),
         downloads: Arc::clone(&downloads),
     })?;

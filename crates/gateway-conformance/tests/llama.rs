@@ -371,6 +371,37 @@ mod tests {
         assert_eq!(fs::read_dir(&install).unwrap().count(), 1);
         finish(home, server, gateway);
     }
+
+    /// The owner's answer of 2026-11-21: a record naming a build that is
+    /// not an official llama.cpp backend (the existing Gateway's
+    /// `cuda-blackwell`) marks the folder as someone else's.
+    #[test]
+    fn s13_2_s13_21_s13_41_an_old_cuda_blackwell_install_is_left_alone_and_not_used() {
+        let (home, server, _) = with_github("s13_41_cuda_blackwell", |_, _| {});
+        let install = own(&home).join("llama.cpp");
+        fs::create_dir_all(&install).unwrap();
+        let record = r#"{"tag":"b1","backend":"cuda-blackwell","asset":"a.zip","sha256":"00","size_bytes":1,"binary":"llama-server.exe","installed_at":"2026-01-01T00:00:00Z"}"#;
+        fs::write(install.join("runvil-llama.json"), record).unwrap();
+        fs::write(install.join("llama-server.exe"), b"old build").unwrap();
+        let (gateway, _) = launch(&home, &server);
+        let log = wait_for_log(&home, "not installing llama.cpp automatically");
+        assert!(
+            log.contains("holds files that are not the Gateway's own llama.cpp install"),
+            "{log}"
+        );
+        assert!(!log.contains("using llama-server at"), "{log}");
+        assert!(requests_for(&home, TAG_PATH).is_empty());
+        assert_eq!(
+            fs::read(install.join("runvil-llama.json")).unwrap(),
+            record.as_bytes()
+        );
+        assert_eq!(
+            fs::read(install.join("llama-server.exe")).unwrap(),
+            b"old build"
+        );
+        assert_eq!(fs::read_dir(&install).unwrap().count(), 2);
+        finish(home, server, gateway);
+    }
 }
 
 #[cfg(test)]

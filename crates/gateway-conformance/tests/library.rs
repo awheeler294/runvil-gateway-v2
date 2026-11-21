@@ -311,6 +311,13 @@ mod tests {
                 format!("model_storage_dir = \"{}\"", toml_path(&store)),
                 "acme/Stored-GGUF:Q4_0",
             ),
+            // A relative folder is read from the settings file's folder,
+            // `<root>/home/.runvil`, not the working folder `<root>`
+            // (OVERNIGHT-DECISIONS.md 84).
+            (
+                "model_storage_dir = \"../../store\"".to_owned(),
+                "acme/Stored-GGUF:Q4_0",
+            ),
             (
                 format!("cache_dir = \"{}\"", toml_path(&cache)),
                 "acme/Cached-GGUF:Q4_0",

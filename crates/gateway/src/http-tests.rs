@@ -39,6 +39,7 @@ pub(super) fn gate(check_host: bool) -> Gate {
             )
             .unwrap(),
         ),
+        request_limit: crate::http::body::BODY_LIMIT,
         loads: Arc::new(crate::llama::loads::Loads::for_tests(
             models.clone(),
             Arc::clone(&library),

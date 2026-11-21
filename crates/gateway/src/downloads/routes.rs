@@ -294,7 +294,7 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
     Box::pin(async move {
         let started = async {
             let token = token?;
-            let sent = parse(&read_json(&parts.headers, body).await?)?;
+            let sent = parse(&read_json(&parts, body).await?)?;
             let parsed = parse_source(&sent.source).map_err(ApiError::malformed)?;
             gate.downloads.start(Asked {
                 source: sent.source,

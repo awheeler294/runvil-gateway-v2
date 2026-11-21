@@ -1,17 +1,17 @@
 # Roadmap menu: everything left after MVP 2
 
-Written 2026-11-20 for the owner. A menu, not a plan: pick chunks in any
+Written 2026-11-20 for the owner. A menu, not a plan: pick features in any
 order. Nothing here is built yet unless it says so.
 
 ## In short
 
-- **42 chunks** in 9 groups, numbered for reference only. The numbers are not an order of priority.
-- **Total, roughly 110 to 130 helper sessions** if each chunk goes as estimated (MVP 2 took about 13). This is probably low: so far about 28 milestones fully cleared only about 62 IDs, and 805 are left. My honest range is 150 to 250 sessions.
+- **42 features** in 9 groups, numbered for reference only. The numbers are not an order of priority.
+- **Total, roughly 110 to 130 helper sessions** if each feature goes as estimated (MVP 2 took about 13). This is probably low: so far about 28 milestones fully cleared only about 62 IDs, and 805 are left. My honest range is 150 to 250 sessions.
 - **Must-haves: 0 marked.** ENHANCEMENTS.md (Vinnie's list) marks none of its items as a must-have. It only says "Every item here is planned, not yet built."
-- **17 chunks hold items of the old Gateway's contract** (COMPATIBILITY.md, what Workshop and other Runvil programs rely on): 3 to 7, 10, 11, 17, 21, 29, 31, 32, 35, 36 and 40 to 42. Chunk 21's two routes have no known caller. Owner decisions that block chunks are listed after group I.
-- Every not-yet-built ID and every ENHANCEMENTS.md ID is mapped to a chunk in the appendix.
+- **17 features hold items of the old Gateway's contract** (COMPATIBILITY.md, what Workshop and other Runvil programs rely on): 3 to 7, 10, 11, 17, 21, 29, 31, 32, 35, 36 and 40 to 42. Feature 21's two routes have no known caller. Owner decisions that block features are listed after group I.
+- Every not-yet-built ID and every ENHANCEMENTS.md ID is mapped to a feature in the appendix.
 
-## How to read a chunk
+## How to read a feature
 
 - **What:** what it does for someone using Runvil or Workshop.
 - **From:** where it comes from. "Workshop needs it" means COMPATIBILITY.md
@@ -20,9 +20,9 @@ order. Nothing here is built yet unless it says so.
 - **Size:** small (up to one session), medium (1 to 2 sessions), large
   (3 or more). One session is about one milestone, as in MVP 2. Each
   milestone also gets its review and fixes, which are counted in.
-- **Before:** chunks that should be done first.
+- **Before:** features that should be done first.
 
-Every chunk also needs its stand-ins for outside services (the fake model
+Every feature also needs its stand-ins for outside services (the fake model
 server, fake Hugging Face and so on; LATER.md lists the gaps), so that is
 not repeated below.
 
@@ -98,7 +98,7 @@ not repeated below.
 ## B. Drop-in replacement for the old Gateway
 
 What Workshop expects so the new Gateway can simply take the old one's
-place. Chunks 4 to 7 and 9 are what PLAN.md calls stage 3; chunk 8 is
+place. Features 4 to 7 and 9 are what PLAN.md calls stage 3; feature 8 is
 housekeeping that fits here.
 
 ### 4. The contract's file places and old settings files
@@ -454,7 +454,7 @@ answers match Studio's.
 - **From:** spec S-20.9, S-20.10, S-20.18, S-20.29 to S-20.42, S-2.30;
   the routes the page calls (C-8.5). Mostly left out of MVP 2 (LATER.md).
 - **Old bugs to test** (ISSUES-SURVEY.md): `runvil#171` (with 13): Discover showed a model as a fit that then got too small a context.
-- **Size:** large (3). Each piece waits for its server chunk.
+- **Size:** large (3). Each piece waits for its server feature.
 - **Before:** 9, 12, 21, 22, 25.
 
 ---
@@ -501,7 +501,7 @@ none as a must-have.
 - **From:** Workshop needs it on those systems (C-1.3, C-3.1). Spec S-1.11,
   S-1.21, S-1.23, S-1.24, S-12.7, S-13.7, S-13.12, S-19.45, S-19.47.
 - **Size:** large (3 to 4). Needs those machines.
-- **Before:** most of the other chunks.
+- **Before:** most of the other features.
 
 ### 41. Releases, CI and last checks
 - **What:** release files in the shape Workshop's tools fetch, `--version`
@@ -515,7 +515,7 @@ none as a must-have.
   No tests are planned for it; it waits for your answer to PLAN.md
   question 11.
 - **Size:** medium (2).
-- **Before:** most of the other chunks. **Note:** C-13.1 names
+- **Before:** most of the other features. **Note:** C-13.1 names
   `cppalliance/runvil-gateway` for releases; CLAUDE.md lets helpers push
   only to `cprevatte/gateway-v2`. Your decision.
 
@@ -529,14 +529,14 @@ none as a must-have.
   C-15.7. Also C-8.4 (what Workshop's proxy forwards): Workshop does call
   it, but the cache routes in it are on the spec's "later" list (S-19.39),
   so its test proves the rest works and those answer "not found". Its
-  `/admin/` part also grows with chunk 35.
+  `/admin/` part also grows with feature 35.
 - **Old bugs to test** (ISSUES-SURVEY.md): `runvil-gateway#20`: the address the Gateway prints shows only "not found" (S-20.44 is on the spec's later list).
 - **Size:** small (1).
 - **Before:** nothing.
 
 ---
 
-## Owner decisions that block chunks
+## Owner decisions that block features
 
 Already-open questions from PLAN.md and elsewhere, gathered so you can
 answer them ahead of time:
@@ -555,14 +555,14 @@ answer them ahead of time:
   R-7, R-16, R-17, R-20, R-26, R-28, R-53, R-69 and C-16.3): until you
   update DECISIONS.md, helpers drop the "match the old Gateway" parts.
   Blocks C-16.3 in 41, and touches 29 (R-69, the sheet schema).
-- **Questions 2, 4, 5 and 6**, and the notes in chunks 4, 29, 32 and 41,
+- **Questions 2, 4, 5 and 6**, and the notes in features 4, 29, 32 and 41,
   as written there.
 - **Open spec question, several tool calls per reply** (old bug
   runvil-harness#12, ISSUES-SURVEY.md): a local model never gives several
   tool calls in one reply, because S-7.21 does not pass that setting to
   llama.cpp. The owner is taking it to the spec side (2026-11-21); the
   Gateway stays as it is until then. Blocks that part of 17.
-- **Chunk 3's questions** block nothing large; each changes a small part
+- **Feature 3's questions** block nothing large; each changes a small part
   of what is built.
 
 ---
@@ -589,33 +589,33 @@ describe):
 - **WHAT-TO-STEAL-CHECK.md:** done: 1 (cross-site tests; JSON-only bodies,
   by your call, 8.1), 2 (safe saves), 3 (time limits, 8.1 and 8.2), 4
   (organised by feature), 6b to 6e (shared state, clean-up, styles and tests
-  beside the code), 7 (guardrails), 8 (cheap progress). Left: 5 (chunk 38),
-  9 (chunk 17), the live-connection test (chunk 32), the CSS limit (chunk
+  beside the code), 7 (guardrails), 8 (cheap progress). Left: 5 (feature 38),
+  9 (feature 17), the live-connection test (feature 32), the CSS limit (feature
   41), 6a and 4's state idea (above).
 - **LATER.md:** done: model descriptions (8.3); chat time limits for local
-  chats (8.2). Every other entry is in a chunk above, except two that need
+  chats (8.2). Every other entry is in a feature above, except two that need
   no work: the Harness client's tests built with this repo's toolchain
   (your choice) and a llama-server found on `PATH` being used before
   installing one (as the spec designs).
 - **KNOWN-PROBLEMS.md:** the account lockout is avoided with the prepared
-  Chrome profile, and your Security-log checks were clean; left: chunk 2.
+  Chrome profile, and your Security-log checks were clean; left: feature 2.
 
 ---
 
-## Appendix: every ID and its chunk
+## Appendix: every ID and its feature
 
 All 805 IDs in `not-yet-built.txt`, which include the 37 ENHANCEMENTS.md
 IDs (E-1.1 to E-3.9). One row per spec section. A star
-(*) marks a "partly built" line; its chunks build the part left. "1 to 5"
+(*) marks a "partly built" line; its features build the part left. "1 to 5"
 means every ID from 1 to 5 in that section, all of which are on the list;
-IDs not shown are already built. Several chunks after an arrow means the ID
+IDs not shown are already built. Several features after an arrow means the ID
 is shared; it leaves the list when the last of them is done.
 
-| Section | IDs → chunk |
+| Section | IDs → feature |
 |---|---|
 | S-1 | 1* → 4, 5, 6, 8; 2* → 5, 23, 32; 3* → 11; 4* → 9, 11; 5 → 22; 6 → 9; 7* → 12, 8, 19; 11* → 8, 40; 12* → 4; 13 to 15 → 8; 16 → 9; 17 → 8; 18* → 8, 10; 19, 20* → 8; 21, 23 → 40; 24* → 18, 40; 26 → 6, 35; 27 → 6 |
 | S-2 | 1 to 5 → 4; 6 to 10 → 26; 11 → 4; 12 to 14, 15* → 26; 16 → 4; 17 → 4, 22; 18 to 24 → 4; 25* → 4, 25; 26, 27 → 4; 28 → 7; 29 → 4; 30 → 36; 31 → 27; 32 → 4 |
-| S-3 | 1* → 27; 2* → 7; 3* → 7, 6; 4 → 7; 5* → 7, 27; 6* → 7, and each new route's chunk; 7 → 29; 8* → 25; 9* → 11, 23; 11* → 11, 14; 12 → 27; 15* → 26, 28; 16 to 22 → 27 |
+| S-3 | 1* → 27; 2* → 7; 3* → 7, 6; 4 → 7; 5* → 7, 27; 6* → 7, and each new route's feature; 7 → 29; 8* → 25; 9* → 11, 23; 11* → 11, 14; 12 → 27; 15* → 26, 28; 16 to 22 → 27 |
 | S-4 | 1* → 10, 11, 14, 29; 2 → 14; 3* → 15, 16, 17, 18, 19; 4 to 15, 18*, 19 → 14 |
 | S-5 | 1 to 12, 13*, 14, 15 → 15; 16* → 14; 17 to 30 → 15; 31, 32 → 14; 33 → 42 |
 | S-6 | 1 to 12, 13*, 16 to 20, 21* → 16; 22 → 42 |
@@ -645,7 +645,7 @@ is shared; it leaves the list when the last of them is done.
 | C-8 | 1* → 7; 2* → 35; 3* → 6; 4 → 35, 42; 5* → 35, 36 |
 | C-9 | 1 to 3 → 32 |
 | C-10 | 2*, 4 → 7 |
-| C-11 | 2* → 41, and each feature's chunk; 3* → 21 |
+| C-11 | 2* → 41, and each feature's feature; 3* → 21 |
 | C-12 | 1 → 4; 2 → 5; 3, 4 → 4 |
 | C-13 | 1, 2 → 41 |
 | C-14 | 1, 2 → 29 |

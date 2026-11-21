@@ -1,11 +1,11 @@
 # Roadmap order: a check of your proposal
 
-Written 2026-11-21. You proposed an order for the chunks in
+Written 2026-11-21. You proposed an order for the features in
 [ROADMAP-MENU.md](ROADMAP-MENU.md). This file checks that order against what
-each chunk needs first, using the menu's "Before" lines and the spec IDs
+each feature needs first, using the menu's "Before" lines and the spec IDs
 behind them. It is a check only: no code was changed. Your order is kept
-wherever it works. Chunk numbers are the menu's. "a" and "b" mark the parts
-of a split chunk.
+wherever it works. Feature numbers are the menu's. "a" and "b" mark the parts
+of a split feature.
 
 ## The checked order
 
@@ -19,7 +19,7 @@ of a split chunk.
 7. 8 Model servers: records, leftovers, restarts: medium, 2
 8. 9 Newest llama.cpp, updates, fallback: large, 4 to 5
 
-(Chunks 1 and 2 are already done: 8.1 to 8.3 were reviewed on 2026-11-20,
+(Features 1 and 2 are already done: 8.1 to 8.3 were reviewed on 2026-11-20,
 and the browser tests are back in the pre-push checks since 2026-11-21.)
 
 **Batch 2: deeper model handling** (19 to 24 sessions)
@@ -80,16 +80,16 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
 - **38a** (batch 1): the OpenAPI document made from the routes (E-2.1, E-2.2 without the scope mark), the committed copy and the checks that keep it true (most of E-2.5), and the page's TypeScript types made from the Rust types.
   **38b** (batch 3, after 37a): the settings schema (E-2.3), the `/docs` page (E-2.4; its About link waits for 35) and the rest of E-2.5. The scope mark (`x-scope`) goes with 27.
 - **37a** (batch 3, after 26): revisions, dry runs, structured errors, the shared rules, settings sections, local model entries, aliases, profiles, the change set and apply, the change log, export and import, comments kept, the log level setting (E-1.1 to E-1.8, E-1.11, E-1.12, E-1.15, E-1.16, E-1.19, E-1.21, E-1.22, part of E-1.23).
-  The rest goes with the chunk that makes the thing it manages: online models, connections, secrets and the cloud sheet's address (E-1.9, E-1.10, E-1.14, rest of E-1.23) with 29; speech models (E-1.13) with 32; scoped keys (E-1.17, E-1.18) with 27; capabilities (E-1.20) and the agent-related fields of E-1.15 and E-1.16 with 39.
+  The rest goes with the feature that makes the thing it manages: online models, connections, secrets and the cloud sheet's address (E-1.9, E-1.10, E-1.14, rest of E-1.23) with 29; speech models (E-1.13) with 32; scoped keys (E-1.17, E-1.18) with 27; capabilities (E-1.20) and the agent-related fields of E-1.15 and E-1.16 with 39.
 - **29a** (batch 3): connections, online models, chat completions to OpenAI-style, Anthropic and Gemini providers with translation, and the cloud sheet.
-  The online side of other routes goes with the chunk that builds each route: old-style completions, Responses and Anthropic Messages (S-16.4's other rows, S-16.14) with 14; request ids and cancelling for online requests (part of S-16.10) with 18; embeddings and rerank (S-16.5) with 21.
+  The online side of other routes goes with the feature that builds each route: old-style completions, Responses and Anthropic Messages (S-16.4's other rows, S-16.14) with 14; request ids and cancelling for online requests (part of S-16.10) with 18; embeddings and rerank (S-16.5) with 21.
   *Alternative:* move 14 and 18 into batch 3 before 29 and keep 29 whole. That adds 6 to 8 sessions to batch 3.
 - **34a** (batch 3): the Remote page without S-20.43. **34b** (S-20.43) with 30.
 
 ## Decisions to answer before each batch
 
 **Batch 1**
-- Before 3: your answers to OVERNIGHT-DECISIONS 34 and 58, the LATER.md ideas listed in chunk 3, and PLAN.md questions 7, 8 and 9 (64 and 69b were answered on 2026-11-21).
+- Before 3: your answers to OVERNIGHT-DECISIONS 34 and 58, the LATER.md ideas listed in feature 3, and PLAN.md questions 7, 8 and 9 (64 and 69b were answered on 2026-11-21).
 - Before 38a: your OK for the TypeScript part (a library or a generated folder); the new libraries, each with its license; any change to how routes are declared (the code organization is yours to approve); and a yes to building docs before the admin API, although ENHANCEMENTS.md says to build 37, 38, 39 in that order.
 - Before your trial of 4: how you try it, since it would use your real `.runvil` folder (building and tests can go ahead).
 - Before 6: Launch at Login writes to the Windows registry and the installer's speech choice is read from it (C-3.10, C-3.11), and CLAUDE.md forbids helpers to touch the registry. Please confirm that tests use a stand-in and only your hand test touches the real entry.
@@ -125,15 +125,15 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
 | 4 | 54 to 65 |
 | **Total** | **about 107 to 128** |
 
-These come from the chunks' own sizes. The menu warns that, going by the pace so far, 150 to 250 sessions is more honest.
+These come from the features' own sizes. The menu warns that, going by the pace so far, 150 to 250 sessions is more honest.
 
 ## Things to watch
 
-- With 38a early, every later chunk must write a description and an example for each new route and refresh the committed copy. This is a small cost per chunk, and it is the point: the docs never fall behind.
-- With 37a early, every later chunk that adds settings (12, 13, 16, 19, 20 and others) must add each key's description and checks, so the schema and the admin routes stay complete.
-- The keyless list and the this-computer-only list (chunk 7) grow with every new route: 14, 21, 31 and others must mark their routes.
-- Chunks 9 and 13 both look at the graphics cards (S-13.5 uses S-12.3's `nvidia-smi`). Build 9's part so that 13 can reuse it.
-- Chunks 4 and 6 write the first-run settings, with speech included, long before dictation (32) exists. Chunk 32 must accept what they wrote.
-- After the 29 split, chunks 14, 18 and 21 must also cover online models. Until then the shared IDs stay marked "partly built".
+- With 38a early, every later feature must write a description and an example for each new route and refresh the committed copy. This is a small cost per feature, and it is the point: the docs never fall behind.
+- With 37a early, every later feature that adds settings (12, 13, 16, 19, 20 and others) must add each key's description and checks, so the schema and the admin routes stay complete.
+- The keyless list and the this-computer-only list (feature 7) grow with every new route: 14, 21, 31 and others must mark their routes.
+- Features 9 and 13 both look at the graphics cards (S-13.5 uses S-12.3's `nvidia-smi`). Build 9's part so that 13 can reuse it.
+- Features 4 and 6 write the first-run settings, with speech included, long before dictation (32) exists. Feature 32 must accept what they wrote.
+- After the 29 split, features 14, 18 and 21 must also cover online models. Until then the shared IDs stay marked "partly built".
 - 22 comes before 10: the library's rows use model names, so 10's naming rules may touch them a little.
-- Chunk 35 shows an error from the public address (S-3.21), which is chunk 27's and comes later. This is a small follow-up.
+- Feature 35 shows an error from the public address (S-3.21), which is feature 27's and comes later. This is a small follow-up.

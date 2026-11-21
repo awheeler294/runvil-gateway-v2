@@ -7,33 +7,57 @@
 //! `default` (C-12.1), selected in `gateway.state.toml` beside it, which loads the MVP's
 //! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
 //! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
-//! first-run settings). An existing file is never overwritten.
-//! The MVP reads only `[server] bind` and `api_key`, `[local] cache_dir`,
-//! `model_storage_dir` and `[hf] cache_dir` ([`folders`], S-2.16), `[local]
-//! llama_server_path` (S-13.1), `[hf] base_url` and `token` (S-2.25), each
+//! first-run settings; [`first_run`]). An existing file is never overwritten.
+//!
+//! Reading a file: its `${NAME}` references are resolved ([`expand`],
+//! S-2.3, with the `.env` beside it loaded first, [`dot_env`]); every
+//! section and key is checked against the spec's list ([`schema`],
+//! [`keys`], [`values`]: unknown ones, wrong kinds and ranges, S-2.4,
+//! S-2.5, S-2.32) and against the rules across entries ([`rules`]: names
+//! used twice, profiles, aliases, connections). Every problem is reported
+//! at once. Keys the spec accepts with no effect give a log line each.
+//!
+//! Of what is checked, the Gateway uses `[server] bind`, `api_key` and
+//! `max_request_mb` (S-2.29), `[local] cache_dir`, `model_storage_dir` and
+//! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
+//! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
 //! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
 //! `stream_stall_seconds` (S-8.6), and the
-//! `models` of the `[[profile]]` named `default`.
+//! `models` of the `[[profile]]` named `default`. The other keys are read
+//! and checked, and used as their features are built.
 
+use std::collections::BTreeSet;
 use std::fmt;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write as _};
+use std::fs;
+use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
-use rand::TryRng as _;
 use serde::Deserialize;
 
+pub(crate) mod dot_env;
+mod expand;
+mod first_run;
 mod folders;
+mod keys;
 mod model;
 mod routes;
+mod rules;
+mod schema;
 mod timeouts;
+mod values;
 
+#[cfg(test)]
+pub(crate) use first_run::first_run_text;
+pub(crate) use first_run::{create_new, first_run_state_text, new_key};
 pub(crate) use folders::Folders;
 pub(crate) use model::{LocalModel, Written};
+
+/// `[server] max_request_mb` when left out (S-2.29).
+pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
 
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
@@ -98,8 +122,9 @@ pub(crate) struct Settings {
     pub(crate) hf_token: Option<String>,
     /// The `[[local_model]]` entries, in the file's order.
     pub(crate) local_models: Vec<LocalModel>,
-    /// The `models` of the profile [`PROFILE`], in order (S-1.2); empty
-    /// when the file has no such profile.
+    /// The `[[local_model]]` entries the profile [`PROFILE`] names, in order
+    /// (S-1.2); empty when the file has no such profile. The speech models
+    /// it names (S-23.3) are left out: loading them (S-23.5) is not built.
     pub(crate) profile_models: Vec<String>,
     /// `[timeouts] load_stall_seconds` (S-1.11, S-2.22).
     pub(crate) load_stall_seconds: u64,
@@ -114,6 +139,12 @@ pub(crate) struct Settings {
     /// `[local] cache_dir`, `model_storage_dir` and `[hf] cache_dir`
     /// (S-2.16, S-2.17).
     pub(crate) folders: Folders,
+    /// `[server] max_request_mb` in bytes: the largest request body
+    /// (S-2.29).
+    pub(crate) request_limit: usize,
+    /// One line for each key set that is accepted with no effect (S-2.5),
+    /// for the log at start-up.
+    pub(crate) notes: Vec<String>,
 }
 
 /// Why the settings could not be had.
@@ -210,116 +241,32 @@ struct Local {
 struct Server {
     bind: Option<String>,
     api_key: Option<String>,
+    max_request_mb: Option<u64>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
 /// (the file is the default `<home>/.runvil/gateway.toml`, C-12.1), the
 /// first-run file is written there first (making its folder), by way of the
 /// new file `temp` in the same folder. Also says whether it was written now.
+/// `earlier` are problems found before the file was read (its `.env`
+/// file's, S-2.3), reported with the file's own.
 pub(crate) fn load_or_create(
     path: &Path,
     temp: &Path,
     may_create: bool,
+    earlier: &[String],
 ) -> Result<(Settings, bool), SettingsError> {
     let created = if !may_create || path.exists() {
         false
     } else {
-        create_first_run(path, temp)?
+        first_run::create_first_run(path, temp)?
     };
     let text = fs::read_to_string(path).map_err(|source| SettingsError::Read {
         path: path.to_path_buf(),
         source,
     })?;
-    Ok((parse(path, &text)?, created))
-}
-
-/// Writes the first-run file at `path` so it is never seen half written
-/// and never replaces one that exists: the text goes to `temp` (any
-/// leftover there is replaced), is synced, then is linked in as `path`,
-/// which fails if `path` exists. `temp` is removed either way. Says whether
-/// it was written (`false`: another file appeared first).
-fn create_first_run(path: &Path, temp: &Path) -> Result<bool, SettingsError> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder).map_err(|source| SettingsError::Folder {
-            path: folder.to_path_buf(),
-            source,
-        })?;
-    }
-    let text = first_run_text(&new_key()?);
-    create_new(path, temp, &text).map_err(|source| SettingsError::Write {
-        path: path.to_path_buf(),
-        source,
-    })
-}
-
-/// Writes `text` as the new file `path` so it is never seen half written
-/// and never replaces one that exists, by way of `temp` (any leftover there
-/// is replaced; it is removed either way). Says whether it was written
-/// (`false`: a file was there first).
-pub(crate) fn create_new(path: &Path, temp: &Path, text: &str) -> io::Result<bool> {
-    let written = write_synced(temp, text.as_bytes()).and_then(|()| fs::hard_link(temp, path));
-    let _ = fs::remove_file(temp);
-    match written {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(error) => Err(error),
-    }
-}
-
-/// The first-run saved profile selection (C-12.1, C-12.2): the profile
-/// [`PROFILE`].
-pub(crate) fn first_run_state_text() -> String {
-    format!("active_profile = \"{PROFILE}\"\n")
-}
-
-/// Writes `bytes` to `path`, replacing any file there, and syncs.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
-/// A fresh key: 64 lower-case hexadecimal characters from 32 random bytes
-/// of the operating system's random source (S-2.15).
-pub(crate) fn new_key() -> Result<String, SettingsError> {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut bytes = [0u8; 32];
-    rand::rngs::SysRng
-        .try_fill_bytes(&mut bytes)
-        .map_err(|error| SettingsError::Random(error.to_string()))?;
-    Ok(bytes
-        .iter()
-        .flat_map(|byte| [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]])
-        .map(char::from)
-        .collect())
-}
-
-/// The first-run file's text for `key`: only the contract's settings, in
-/// the spec's section order (S-2.1).
-pub(crate) fn first_run_text(key: &str) -> String {
-    format!(
-        "config-version = 0\n\
-         \n\
-         [server]\n\
-         bind = \"{DEFAULT_BIND}\"\n\
-         api_key = \"{key}\"\n\
-         trust_loopback = true\n\
-         \n\
-         [[local_model]]\n\
-         name = \"{FIRST_RUN_MODEL}\"\n\
-         source = \"{FIRST_RUN_MODEL}\"\n\
-         context = {FIRST_RUN_CONTEXT}\n\
-         cache_type_k = \"{FIRST_RUN_MEMORY_FORMAT}\"\n\
-         cache_type_v = \"{FIRST_RUN_MEMORY_FORMAT}\"\n\
-         \n\
-         [[profile]]\n\
-         name = \"{PROFILE}\"\n\
-         models = [\"{FIRST_RUN_MODEL}\"]\n"
-    )
+    let var = |name: &str| std::env::var(name).ok();
+    Ok((parse_with(path, &text, &var, earlier.to_vec())?, created))
 }
 
 /// `message` with every value written for an `api_key` or a `token` (the
@@ -352,23 +299,24 @@ fn hide_written_keys(message: &str, text: &str) -> String {
     message
 }
 
-/// Reads and checks the settings in `text`, read from `path`.
+/// Reads and checks the settings in `text`, read from `path`, with `${NAME}`
+/// references resolved from the process's environment.
+#[cfg(test)]
 pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> {
-    let document: Document = toml::from_str(text).map_err(|error| {
-        let message = hide_written_keys(error.message().trim(), text);
-        let message = match error.span() {
-            Some(span) => {
-                let line = text.get(..span.start).unwrap_or(text).matches('\n').count() + 1;
-                format!("line {line}: {message}")
-            }
-            None => message,
-        };
-        SettingsError::Parse {
-            path: path.to_path_buf(),
-            message,
-        }
-    })?;
-    let mut problems = Vec::new();
+    parse_with(path, text, &|name| std::env::var(name).ok(), Vec::new())
+}
+
+/// Reads and checks the settings in `text`, read from `path`, with
+/// `${NAME}` references resolved through `var`; `problems` holds those
+/// found before (S-2.3's `.env` lines), reported with the file's own.
+pub(crate) fn parse_with(
+    path: &Path,
+    text: &str,
+    var: &dyn Fn(&str) -> Option<String>,
+    mut problems: Vec<String>,
+) -> Result<Settings, SettingsError> {
+    let mut notes = Vec::new();
+    let (document, key_written) = checked_document(path, text, var, &mut problems, &mut notes)?;
     let bind_text = document.server.bind.as_deref().unwrap_or(DEFAULT_BIND);
     let bind = bind_text.trim().parse::<SocketAddr>().ok();
     if bind.is_none() {
@@ -378,7 +326,9 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
     }
     let api_key = match document.server.api_key {
         None => {
-            problems.push("server.api_key is missing".to_owned());
+            if !key_written {
+                problems.push("server.api_key is missing".to_owned());
+            }
             None
         }
         Some(key) if key.is_empty() => {
@@ -417,14 +367,22 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
         &mut problems,
     );
     let timeouts = document.timeouts.checked(&mut problems);
-    for model in &document.local_model {
-        problems.extend(model.problems());
-    }
+    let request_limit = document
+        .server
+        .max_request_mb
+        .unwrap_or(DEFAULT_MAX_REQUEST_MB)
+        .saturating_mul(1024 * 1024);
+    // A problem two checks both find is said once.
+    let mut seen = BTreeSet::new();
+    problems.retain(|problem| seen.insert(problem.clone()));
     let profile_models = document
         .profile
         .into_iter()
         .find(|profile| profile.name == PROFILE)
-        .map_or_else(Vec::new, |profile| profile.models);
+        .map_or_else(Vec::new, |profile| profile.models)
+        .into_iter()
+        .filter(|name| document.local_model.iter().any(|model| model.name == *name))
+        .collect();
     match (bind, api_key) {
         (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
             bind,
@@ -440,12 +398,54 @@ pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> 
             first_token_seconds: timeouts.first_token,
             stream_stall_seconds: timeouts.stream_stall,
             folders,
+            request_limit: usize::try_from(request_limit).unwrap_or(usize::MAX),
+            notes,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
             problems,
         }),
     }
+}
+
+/// The document in `text`, read from `path`, once its references are
+/// resolved through `var` and every key is checked ([`schema`], [`rules`]),
+/// adding to `problems` and `notes`; also whether `[server] api_key` was
+/// written at all.
+fn checked_document(
+    path: &Path,
+    text: &str,
+    var: &dyn Fn(&str) -> Option<String>,
+    problems: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) -> Result<(Document, bool), SettingsError> {
+    let syntax = |message: String, span: Option<std::ops::Range<usize>>| {
+        let message = hide_written_keys(message.trim(), text);
+        let message = match span {
+            Some(span) => {
+                let line = text.get(..span.start).unwrap_or(text).matches('\n').count() + 1;
+                format!("line {line}: {message}")
+            }
+            None => message,
+        };
+        SettingsError::Parse {
+            path: path.to_path_buf(),
+            message,
+        }
+    };
+    let mut table: toml::Table =
+        toml::from_str(text).map_err(|error| syntax(error.message().to_owned(), error.span()))?;
+    expand::expand(&mut table, var, problems);
+    let key_written = table
+        .get("server")
+        .and_then(toml::Value::as_table)
+        .is_some_and(|server| server.contains_key("api_key"));
+    schema::check(&mut table, problems, notes);
+    rules::check(&table, problems);
+    let document = toml::Value::Table(table)
+        .try_into()
+        .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;
+    Ok((document, key_written))
 }
 
 /// Whether the path written `text` names another computer or a device
@@ -471,3 +471,7 @@ pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
 #[cfg(test)]
 #[path = "settings-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "settings/checks-tests.rs"]
+mod checks_tests;
