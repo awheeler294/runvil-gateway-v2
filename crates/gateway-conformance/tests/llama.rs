@@ -485,3 +485,7 @@ mod update;
 #[cfg(test)]
 #[path = "llama/switch.rs"]
 mod switch;
+
+#[cfg(test)]
+#[path = "llama/notes.rs"]
+mod notes;

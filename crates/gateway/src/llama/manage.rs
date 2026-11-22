@@ -6,8 +6,9 @@
 //! ([`builds`], `GET /admin/llama/backend`, S-13.31), the install route
 //! ([`install_route`], `POST /admin/llama/install`, S-13.42), the update
 //! ([`update`], `POST /admin/llama/update`, S-13.25) and the switch
-//! ([`switch`], `POST /admin/llama/backend`, S-13.32, S-13.33); their
-//! routes are in `routes`. Named `manage`, since `llama::job` is the
+//! ([`switch`], `POST /admin/llama/backend`, S-13.32, S-13.33) and the
+//! release notes ([`notes`], `GET /admin/llama/release-notes`, S-13.28 to
+//! S-13.30); their routes are in `routes`. Named `manage`, since `llama::job` is the
 //! Windows job object.
 
 mod body;
@@ -16,13 +17,6 @@ pub(crate) mod cache;
 pub(crate) mod hold;
 pub(crate) mod install_route;
 pub(crate) mod job;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the release-notes route that uses the listing (S-13.28) is not built yet"
-    )
-)]
 pub(crate) mod notes;
 mod routes;
 pub(crate) mod switch;
@@ -102,6 +96,8 @@ pub(crate) struct Manage {
     pub(crate) hold: hold::Hold,
     /// The update check's overall limit: [`UPDATE_LIMIT`], shorter in tests.
     update_limit: Duration,
+    /// The release notes' reads, kept (S-13.28).
+    notes: notes::kept::Kept,
     /// `[local] llama_server_path`, for looking for the program again
     /// after an install (S-13.1).
     setting: Option<PathBuf>,
@@ -124,6 +120,7 @@ impl Manage {
             latest: cache::Latest::default(),
             hold: hold::Hold::default(),
             update_limit: UPDATE_LIMIT,
+            notes: notes::kept::Kept::default(),
             setting: None,
             looked: tokio::sync::watch::channel(false).0,
         }

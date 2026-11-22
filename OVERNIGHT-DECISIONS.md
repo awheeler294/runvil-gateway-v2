@@ -1648,3 +1648,35 @@ The owner is away; these are within the spec and easy to change later.
 209. **During the automatic first install, an update is refused with
      `llama_update_unsupported`** (that refusal comes first in S-13.25's
      order).
+
+## Sprint 11: feature 9f, the release-notes route
+
+198. (settled) Bare GitHub addresses in release notes no longer take in
+     `**`, quotes, `<>`, brackets or trailing punctuation, and invisible
+     characters are removed from summaries and links. A length cap on a
+     summary is not built (decision 214).
+199. (settled) "Between" means GitHub's release list, newest first, down
+     to the installed tag.
+210. **A forced release-notes refresh obeys both waits**: at most once
+     every 30 seconds, and not within a minute of a failed read.
+211. **One release-notes "read" covers one installed/newest pair**: the
+     whole read has a 30-second limit (as decision 186), each page 6 s.
+212. **When up to date, `latest_tag` is still given; `release_url` is
+     given whenever there is a newer release**, even if its notes fail.
+213. **Refusals of a bad tag in the query name the field (`param`)**, like
+     the other refusals (decision 204).
+214. **No length cap on one change's summary** (the spec gives none). For
+     the owner: a cut at 500 characters would keep the page tidy if a
+     release's first line is huge. Not built.
+215. **An empty tag in the query counts as not given.**
+216. **An entry in GitHub's release list that is not a release is
+     skipped**, not an error.
+217. **Release notes read GitHub's list 25 releases per page, at most 10
+     pages (250 releases)**, because a real page of 100 llama.cpp releases
+     is 7.3 MB, over S-13.28's 4 MiB cap (9f review; measured on GitHub).
+     When the installed release is further back than that, the answer
+     says `matched: false` with `release_notes_unavailable`, still lists
+     the newest 50 changes read, counts only those in `total_changes`,
+     sets `truncated`, and is kept like a failure (asked again after 60 s).
+218. **A GitHub address written with a backslash stays plain text** (9f
+     review), and a Markdown link's address is cleaned like a bare one.

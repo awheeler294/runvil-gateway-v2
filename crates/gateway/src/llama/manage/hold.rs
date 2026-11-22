@@ -5,8 +5,9 @@
 //! now, else 15 minutes (also when the header's number cannot be read),
 //! kept between 0 and 1 hour and never shortened. Every rate-limit answer
 //! starts it, the installs' own lookups' included (OVERNIGHT-DECISIONS.md
-//! 187). While it lasts, the update check and the build list do not call
-//! GitHub (the installs' own lookups do not check it).
+//! 187). While it lasts, the update check, the build list, the switch's
+//! release lookup and the release notes do not call GitHub (the installs'
+//! own lookups do not check it).
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};

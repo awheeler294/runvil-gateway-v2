@@ -23,8 +23,18 @@ pub(crate) const NO_PUBLISHED_RELEASE: &str = "llama.cpp has no published releas
 impl GitHub {
     /// The request for page `page` of the release list.
     pub(crate) fn list_request(&self, page: u32) -> Result<reqwest::Request, String> {
+        self.list_request_of(PER_PAGE, page)
+    }
+
+    /// The request for page `page` of the release list, `per_page`
+    /// releases a page.
+    pub(crate) fn list_request_of(
+        &self,
+        per_page: u32,
+        page: u32,
+    ) -> Result<reqwest::Request, String> {
         self.request(&format!(
-            "{}/repos/{REPO}/releases?per_page={PER_PAGE}&page={page}",
+            "{}/repos/{REPO}/releases?per_page={per_page}&page={page}",
             self.api
         ))
     }

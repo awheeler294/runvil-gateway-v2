@@ -582,3 +582,16 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   open anything); it failed on the old code and passes now. Not yet seen
   working on the real desktop: the owner's next swap of the release build
   will show it.
+
+## 2026-11-22 (sprint 11): one more "leaky" test in nextest's report
+
+- **Test:** `gateway` `llama::manage::switch` test
+  `s13_32_s13_23_a_slow_hardware_look_keeps_the_kept_release` (most
+  likely; the 9f build helper saw a switch test marked `LEAK` once, the
+  reviewer could not make it happen again in three runs).
+- **What nextest prints:** the test passes and is marked `LEAK`.
+- **Likely why:** the test runs a stand-in `nvidia-smi.cmd` that never
+  ends, under `cmd.exe`, which is stopped at its 10-second limit. `cmd.exe`
+  or its console host may still hold the test's output for a moment after
+  the test ends, as with PING.EXE above. Nothing failed; nothing else was
+  running except the helper's own filtered test run.

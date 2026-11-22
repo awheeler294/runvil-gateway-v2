@@ -624,3 +624,95 @@ Review fixes (9e; each test written first):
   `s13_32_a_llama_server_path_setting_is_not_switched`,
   `s13_32_a_llama_cpp_the_gateway_did_not_install_is_not_managed`,
   `s13_27_loads_refused_503_during_a_switch`.
+
+## Done: 9f (route)
+
+New admin route **`GET /admin/llama/release-notes`** (S-13.28), for this
+computer only, with the key or the sign-in cookie (feature 7's rules;
+cross-site requests blocked as for every route). It shows what the newest
+llama.cpp release changes over the Gateway's own install, before updating:
+- Only the Gateway's own install with an install record is looked at;
+  otherwise the answer is the defaults (nothing listed). The newest release
+  is the one the update check keeps for a day (`force_refresh` does not
+  refresh it), or the query's `latest_tag` when the query also gives the
+  installed release as `installed_tag`. If the newest can't be read, only
+  the installed release is given; when the install is up to date, only the
+  two releases are given.
+- Otherwise it lists the changes (S-13.29): GitHub's release list is read
+  newest first, from the newest release down to the installed one (decision
+  199), and each build release in between gives one change, at most 50, with
+  the full count. `release_url` is the newest release's page on GitHub.
+  When the releases can't be read, `error` is `release_notes_unavailable`.
+- Each read of GitHub has 6 seconds; an answer over 4 MiB, not a list of
+  releases, or not a success counts as no release. A read is kept a day;
+  after a failure GitHub isn't asked again for a minute (the day-old copy is
+  used meanwhile); `force_refresh` reads again at most every 30 seconds, and
+  never while GitHub is rate limiting (S-13.9). The whole read stops after
+  the same 30 seconds as the update check.
+- The query: `force_refresh` takes exactly the spec's words (`true`/`false`,
+  `1`/`0`, `yes`/`no`, `on`/`off`, `t`/`f`, `y`/`n`, any letter case), else
+  400 `force_refresh: must be true or false`; a tag over 200 characters gets
+  400 `<name>: must be at most 200 characters`. Both name the field.
+- The answer is JSON only, so a script in a release note stays text, and
+  only links to `https://github.com/` are links (S-13.30). Decision 198:
+  a bare GitHub address no longer takes in the `**`, quotes, `<>`, brackets
+  or punctuation around it, and invisible characters (right-to-left
+  overrides, zero-width spaces and the like) are removed from the summary
+  and the links. A length limit for a summary is not built (the spec has
+  none; proposed to the owner).
+
+Files: new `llama/manage/notes/answer.rs`, `kept.rs`, `query.rs`, `read.rs`
+with their tests and the example `get_llama_release_notes.json`; changes in
+`llama/manage/notes.rs`, `notes/summary.rs`, `llama/manage.rs` (the kept
+reads), `manage/routes.rs` (the route), `manage/hold.rs` (doc only),
+`http-tests.rs`. Outside tests in the new
+`gateway-conformance/tests/llama/notes.rs`. All inside existing areas.
+`docs/openapi.json` and the page's generated types were refreshed by
+`cargo xtask docs`; nothing on the page itself changed (the release notes
+wait for the llama.cpp sketch). not-yet-built.txt: S-13.9, S-13.28, S-13.29
+and S-13.30 are gone (fully built). Still to come: the processor fallback
+(9g).
+
+Review fixes (9f route; each test written first and seen failing unless
+said):
+- Real bug: llama.cpp's releases are about 73 KB each in GitHub's list
+  (with their many build files), so a page of 100 is over 7 MB and always
+  passed the 4 MiB cap: every real answer was `release_notes_unavailable`.
+  The release notes now read pages of 25 (about 1.8 MB), at most 10 pages
+  (250 releases); the cap and 6 s per read stay. Tests
+  `s13_28_large_releases_are_read_in_pages_under_4_mib` (inside, and from
+  outside with fake releases holding 150 build files each).
+- When the installed release isn't reached (pages ran out, a page failed,
+  or the 30 seconds ran out), the answer is not `matched` and says
+  `release_notes_unavailable`, but still lists the newest changes read,
+  `total_changes` counting those read and `truncated` true; it is kept like
+  a failure (proposed decision). Tests
+  `s13_28_s13_29_an_installed_release_not_reached_...` (read and answer),
+  `s13_28_s13_29_a_partial_read_is_kept_as_a_failure_with_what_was_read`.
+- The whole request now ends by one 30-second deadline, the wait for
+  another read included; past it the answer is as when GitHub can't be
+  reached (`s13_28_waiting_for_another_read_stops_at_the_overall_limit`).
+- Markdown link addresses are cleaned like bare ones: no quotes,
+  apostrophes, backticks or angle brackets, and a title after the address
+  is left out (`s13_30_markdown_link_addresses_are_cleaned_like_bare_ones`).
+- More invisible characters are removed: the Hangul fillers, the braille
+  blank, the combining grapheme joiner and the variation selectors
+  (`s13_29_s13_30_more_invisible_characters_are_removed`).
+- A GitHub address with a backslash is no longer a link;
+  `javascript:`, `HTTPS://` and `https://github.com@...` stay text
+  (`s13_30_other_schemes_letter_case_user_info_and_backslashes_stay_text`).
+- An answer that can't be written as JSON is a 500 `internal_error`, not an
+  empty 200 (`s13_28_an_answer_that_cannot_be_written_is_a_500_error`).
+- Added (passed at once): `s13_28_s3_4_s3_2_the_release_notes_need_this_computer_and_the_key`
+  (inside: 403 from another computer, 401 without the key) and from outside
+  `s13_28_s3_2_without_the_key_is_refused` (feature 7's pattern: another
+  computer is tested only inside).
+- Checked, no change: the install's, update check's and build list's
+  release lookup (`github/releases.rs`, pages of 100) has no size cap, so
+  real 7 MB pages are read whole (a few MB of memory, inside its existing
+  time limits).
+Files: `notes/read.rs`, `kept.rs`, `answer.rs`, `summary.rs`, `notes.rs`
+(`complete`), `manage/routes.rs` (+ new `routes-tests.rs`),
+`github/releases.rs` (a list request with its own page size),
+`llama/scratch.rs` (a test-only fake release list), `http-keyless-tests.rs`,
+conformance `tests/llama/notes.rs`.

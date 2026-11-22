@@ -163,6 +163,30 @@ export interface LlamaJob {
   finished_at: string | null;
 }
 
+/** One change (S-13.29). */
+export interface LlamaReleaseChange {
+  summary: string;
+  links: LlamaReleaseNoteLink[];
+}
+
+/** One link in a change (S-13.30): only to `https://github.com/`. */
+export interface LlamaReleaseNoteLink {
+  label: string;
+  url: string;
+}
+
+/** `GET /admin/llama/release-notes`'s answer (S-13.28). */
+export interface LlamaReleaseNotes {
+  matched: boolean;
+  installed_tag: string | null;
+  latest_tag: string | null;
+  changes: LlamaReleaseChange[];
+  total_changes: number;
+  truncated: boolean;
+  release_url: string | null;
+  error: string | null;
+}
+
 /** `POST /admin/llama/backend`'s answer (S-13.32). */
 export interface LlamaSwitch {
   started: boolean;
@@ -415,6 +439,7 @@ export type SwitchLlamaBackendAnswer = LlamaSwitch;
 export type SwitchLlamaBackendBody = LlamaSwitchRequest;
 export type InstallLlamaCppAnswer = LlamaInstallStarted;
 export type InstallLlamaCppBody = LlamaInstallRequest;
+export type GetLlamaReleaseNotesAnswer = LlamaReleaseNotes;
 export type GetLlamaUpdateAnswer = LlamaUpdate;
 export type UpdateLlamaCppAnswer = LlamaUpdateStarted;
 export type UpdateLlamaCppBody = LlamaUpdateRequest;

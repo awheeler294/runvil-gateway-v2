@@ -1,0 +1,33 @@
+{
+  "matched": true,
+  "installed_tag": "b12503",
+  "latest_tag": "b12505",
+  "changes": [
+    {
+      "summary": "server : add --metrics-port option (#9123)",
+      "links": [
+        {
+          "label": "b12505",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12505"
+        },
+        {
+          "label": "#9123",
+          "url": "https://github.com/ggml-org/llama.cpp/pull/9123"
+        }
+      ]
+    },
+    {
+      "summary": "vulkan : faster matrix multiply on Intel Arc",
+      "links": [
+        {
+          "label": "b12504",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12504"
+        }
+      ]
+    }
+  ],
+  "total_changes": 2,
+  "truncated": false,
+  "release_url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12505",
+  "error": null
+}

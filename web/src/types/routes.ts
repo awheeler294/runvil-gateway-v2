@@ -10,6 +10,7 @@ export interface Routes {
     | "/admin/hf/search"
     | "/admin/library"
     | "/admin/llama/backend"
+    | "/admin/llama/release-notes"
     | "/admin/llama/update"
     | "/admin/load-progress"
     | "/admin/model-info"

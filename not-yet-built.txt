@@ -340,15 +340,11 @@ S-12.52
 S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after the automatic install, an install from the install route, an update and a switch is built
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
-S-13.9  partly built: the release notes keeping to the hold (S-13.28); the build list and the switch keeping to it, and the installs', updates' and switches' lookups starting it, are built
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
 S-13.18
 S-13.19  partly built: `auto` or `backend_choice_unavailable` counting as automatic for the processor fallback (S-13.35); the install command's, the install route's, the update's and the switch's parts are built
 S-13.20  partly built: an old record counting as automatic for the processor fallback (S-13.35); the install command, updates and switching keeping an old record's backend are built
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
-S-13.28
-S-13.29  partly built: the listing and its summary line are built; nothing answers with them yet (the release-notes route, S-13.28)
-S-13.30  partly built: only `https://github.com/` links are kept as links; nothing returns the notes yet (the release-notes route, S-13.28)
 S-13.35
 S-13.36
 S-13.37

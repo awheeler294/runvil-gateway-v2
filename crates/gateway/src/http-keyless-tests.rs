@@ -385,3 +385,20 @@ async fn s2_28_s3_18_another_site_s_origin_is_refused_through_the_home_network_l
 fn served_main() -> Served {
     served(Listener::Main, true)
 }
+
+#[tokio::test]
+async fn s13_28_s3_4_s3_2_the_release_notes_need_this_computer_and_the_key() {
+    let served = served(Listener::Main, true);
+    let path = "/admin/llama/release-notes";
+    // Another computer: 403, with or without the key (S-3.4).
+    for headers in [&[][..], &[KEY][..]] {
+        let response = answer(&served, "GET", path, ELSEWHERE, headers).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+    // This computer without the key: 401 (S-3.2); with it: the answer.
+    let keyless = answer(&served, "GET", path, HERE, &[]).await;
+    assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(message(keyless).await.as_deref(), Some(NEEDS_THE_KEY));
+    let keyed = answer(&served, "GET", path, HERE, &[KEY]).await;
+    assert_eq!(keyed.status(), StatusCode::OK);
+}

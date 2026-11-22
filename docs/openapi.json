@@ -1152,6 +1152,117 @@
         }
       }
     },
+    "/admin/llama/release-notes": {
+      "get": {
+        "operationId": "get_llama_release_notes",
+        "description": "Shows what the newest official llama.cpp release changes over the Gateway's own install, before updating: one change per build release published after the installed one, newest first, at most 50 (`total_changes` counts them all), each with its first line of notes as plain text and its GitHub links. GitHub's text is only ever returned as JSON text, and only links to https://github.com/ are kept as links. Only the Gateway's own install is looked at; otherwise, or when the install is up to date, the answer says nothing more. The newest release is the latest one the update check keeps for a day, or `latest_tag` when the query also gives the installed release as `installed_tag`. Each read of the releases is kept for a day; `force_refresh` reads them again at most every 30 seconds, never while GitHub is rate limiting.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force_refresh",
+            "in": "query",
+            "description": "`true` to read the releases from GitHub again instead of using the copy kept for a day (at most every 30 seconds, not while GitHub is rate limiting). Also `1`/`0`, `yes`/`no`, `on`/`off`, `t`/`f`, `y`/`n`, in any letter case.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "installed_tag",
+            "in": "query",
+            "description": "The installed release as the caller knows it, at most 200 characters; used only with `latest_tag`, and only when it is the installed release.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "b12503"
+          },
+          {
+            "name": "latest_tag",
+            "in": "query",
+            "description": "The newest release to list up to, at most 200 characters; used only when `installed_tag` is the installed release.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "b12510"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changes between the installed release and the newest one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaReleaseNotes"
+                },
+                "example": {
+                  "matched": true,
+                  "installed_tag": "b12503",
+                  "latest_tag": "b12505",
+                  "changes": [
+                    {
+                      "summary": "server : add --metrics-port option (#9123)",
+                      "links": [
+                        {
+                          "label": "b12505",
+                          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12505"
+                        },
+                        {
+                          "label": "#9123",
+                          "url": "https://github.com/ggml-org/llama.cpp/pull/9123"
+                        }
+                      ]
+                    },
+                    {
+                      "summary": "vulkan : faster matrix multiply on Intel Arc",
+                      "links": [
+                        {
+                          "label": "b12504",
+                          "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12504"
+                        }
+                      ]
+                    }
+                  ],
+                  "total_changes": 2,
+                  "truncated": false,
+                  "release_url": "https://github.com/ggml-org/llama.cpp/releases/tag/b12505",
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/llama/update": {
       "get": {
         "operationId": "get_llama_update",
@@ -3139,6 +3250,110 @@
           "finished_at"
         ],
         "description": "The job as the routes show it (S-13.26)."
+      },
+      "LlamaReleaseChange": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "The first line of the release's notes, as plain text."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlamaReleaseNoteLink"
+            },
+            "description": "The release's own page, then the GitHub links in that line."
+          }
+        },
+        "required": [
+          "summary",
+          "links"
+        ],
+        "description": "One change (S-13.29)."
+      },
+      "LlamaReleaseNoteLink": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What it is called."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where it goes, under `https://github.com/`."
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "description": "One link in a change (S-13.30): only to `https://github.com/`."
+      },
+      "LlamaReleaseNotes": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean",
+            "description": "Whether the releases between the installed and the newest could be\nread."
+          },
+          "installed_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed release."
+          },
+          "latest_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The newest release."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlamaReleaseChange"
+            },
+            "description": "At most 50 changes, newest first."
+          },
+          "total_changes": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "How many changes there are in all."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether there are more than 50."
+          },
+          "release_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The newest release's page, under `https://github.com/`."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`release_notes_unavailable` when the releases between cannot be\nread."
+          }
+        },
+        "required": [
+          "matched",
+          "installed_tag",
+          "latest_tag",
+          "changes",
+          "total_changes",
+          "truncated",
+          "release_url",
+          "error"
+        ],
+        "description": "`GET /admin/llama/release-notes`'s answer (S-13.28)."
       },
       "LlamaSwitch": {
         "type": "object",

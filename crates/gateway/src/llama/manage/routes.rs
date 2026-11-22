@@ -1,7 +1,8 @@
 //! The routes the llama.cpp side signs up: `GET /admin/llama/update`
 //! (S-13.24), `GET /admin/llama/backend` (S-13.31),
 //! `POST /admin/llama/install` (S-13.42), `POST /admin/llama/update`
-//! (S-13.25) and `POST /admin/llama/backend` (S-13.32), for this computer
+//! (S-13.25), `POST /admin/llama/backend` (S-13.32) and
+//! `GET /admin/llama/release-notes` (S-13.28), for this computer
 //! only (S-3.4), with the key or the sign-in cookie (S-3.6). The routes
 //! that change the install take the llama.cpp job here and run the change
 //! on a thread that may block.
@@ -16,13 +17,15 @@ use linkme::distributed_slice;
 
 use super::builds::Builds;
 use super::install_route::{self, InstallRequest, Started};
+use super::notes::answer::Notes;
+use super::notes::query;
 use super::switch::{self, SwitchRequest, Switched};
 use super::update::{self, UpdateRequest};
 use super::update_check::Check;
 use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::body::read_json;
-use crate::http::error::{ApiError, json};
+use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
@@ -274,6 +277,93 @@ static LLAMA_SWITCH: Route = Route {
     },
 };
 
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static LLAMA_RELEASE_NOTES: Route = Route {
+    method: "GET",
+    pattern: "/admin/llama/release-notes",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: release_notes,
+    doc: Operation {
+        id: "get_llama_release_notes",
+        description: "Shows what the newest official llama.cpp release changes over the Gateway's own install, before updating: one change per build release published after the installed one, newest first, at most 50 (`total_changes` counts them all), each with its first line of notes as plain text and its GitHub links. \
+            GitHub's text is only ever returned as JSON text, and only links to https://github.com/ are kept as links. \
+            Only the Gateway's own install is looked at; otherwise, or when the install is up to date, the answer says nothing more. \
+            The newest release is the latest one the update check keeps for a day, or `latest_tag` when the query also gives the installed release as `installed_tag`. \
+            Each read of the releases is kept for a day; `force_refresh` reads them again at most every 30 seconds, never while GitHub is rate limiting.",
+        tag: Tag::Llama,
+        marks: Marks::READ,
+        query: &[
+            Parameter {
+                name: "force_refresh",
+                description: "`true` to read the releases from GitHub again instead of using the copy kept for a day (at most every 30 seconds, not while GitHub is rate limiting). Also `1`/`0`, `yes`/`no`, `on`/`off`, `t`/`f`, `y`/`n`, in any letter case.",
+                required: false,
+                schema: schema::<bool>,
+                example: "true",
+            },
+            Parameter {
+                name: "installed_tag",
+                description: "The installed release as the caller knows it, at most 200 characters; used only with `latest_tag`, and only when it is the installed release.",
+                required: false,
+                schema: schema::<String>,
+                example: "b12503",
+            },
+            Parameter {
+                name: "latest_tag",
+                description: "The newest release to list up to, at most 200 characters; used only when `installed_tag` is the installed release.",
+                required: false,
+                schema: schema::<String>,
+                example: "b12510",
+            },
+        ],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The changes between the installed release and the newest one.",
+            content: Content::Json {
+                schema: schema::<Notes>,
+                example: include_str!("examples/get_llama_release_notes.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/llama/release-notes` (S-13.28): the query is checked first.
+fn release_notes(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let asked = match query::parse(parts.uri.query().unwrap_or_default()) {
+        Ok(asked) => asked,
+        Err(error) => return now(error.into_response()),
+    };
+    Box::pin(async move {
+        let notes = gate.llama.release_notes(&asked).await;
+        written(&notes)
+    })
+}
+
+/// 200 with `value` as JSON; a 500 `internal_error` if it cannot be
+/// written.
+fn written(value: &impl serde::Serialize) -> Response {
+    match serde_json::to_vec(value) {
+        Ok(body) => json(StatusCode::OK, body),
+        Err(error) => {
+            let message = format!("the answer cannot be written as JSON ({error})");
+            tracing::error!("{message}");
+            ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorType::Server,
+                "internal_error",
+                message,
+            )
+            .into_response()
+        }
+    }
+}
+
 /// `POST /admin/llama/update` (S-13.25): the job is taken and the models
 /// unloaded here; the install runs on a thread that may block.
 fn run_update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
@@ -332,3 +422,7 @@ fn run_switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         }
     })
 }
+
+#[cfg(test)]
+#[path = "routes-tests.rs"]
+mod tests;
