@@ -31,7 +31,7 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
    with 23.
    Done: 22a, 22b, 22c, 22d, 22e and 22g.
 
-**3. What old settings need** (2 to 3 sessions)
+**3. What old settings need** (3 to 4 sessions)
 
 Only the parts of features 10, 11 and 12 that a `gateway.toml` written for
 the old Gateway relies on (C-12.3: old settings must keep working; the key
@@ -55,6 +55,9 @@ several keys have no effect yet. The rest of 10, 11 and 12 waits for the
 3. 11: nothing more. Old files have no loading keys, and a start-up profile
    naming more models than the limit already loads them all (S-10.32's
    start-up part, built).
+4. 23, one piece (1 session; your choice, 2026-11-22): a model whose
+   `source` is an `https` link with a checksum pin loads (S-18.37). The
+   rest of 23 stays in "local model extras".
 
 Extra, so it waits: aliases, forgiving names and public names in requests,
 `/v1/models/{id}`, the bare `org/repo` entry, loading on request, idle
@@ -64,27 +67,31 @@ the options list, and the rest of 10, 11 and 12.
 
 Old-file keys outside 10, 11 and 12, built with their own features:
 online connections and models (29a), the web search key (31), speech (32),
-an `https` source with a checksum pin (23, S-18.37), the picture projector
+the picture projector
 (19), helper-model decoding (20), sampling defaults filling requests (16),
 embedding and classifier entries actually answering (21), and keeping the
 no-effect keys when an apply rewrites the file (26).
 
-**4. Online models** (18 to 21 sessions)
-1. 26 Settings: staging, applying, saved keys: large, 3 (see problems 2 and 4)
+**4. Online models** (18 to 22 sessions)
+1. 26 Settings: staging, applying, saved keys: large, 4, with 12's checks
+   on staged extra options, `env` and chat templates and 11's "load again"
+   flag (problems 2 and 4)
 2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
 3. 25 Hugging Face token, gated and private models: medium, 2
 4. 38b Docs made from the code, second part: small to medium, 1 to 2
-5. 29a Online providers, the core: large, 4 to 5 (see problem 5)
-6. 34a The Remote page: medium, 2 (see problem 3)
+5. 29a Online providers, the core: large, 4 to 5, with the pieces of 10,
+   11 and 15 it needs (problem 5)
+6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
+   bar (problem 3; the bar is not in your mock, so a sketch first)
 7. 31 Web search: small to medium, 1
-8. 21 Embeddings and rerank: medium, 2 (see problem 1)
 
-**5. Local model extras** (14 to 20 sessions)
+**5. Local model extras** (16 to 22 sessions)
 1. 10 Model names and the model list, the rest: large, 2 to 3
 2. 11 Loading and unloading, the rest: large, 3 to 4
 3. 12 Load settings and model server options, the rest: large, 2 to 3
-4. 13 Graphics cards, memory and fitting: large, 4 to 6
-5. 23 Downloads, the rest (with S-19.19): large, 3 to 4
+4. 21 Embeddings and rerank: medium, 2 (moved here, problem 1)
+5. 13 Graphics cards, memory and fitting: large, 4 to 6
+6. 23 Downloads, the rest (with S-19.19): large, 3 to 4
 
 **6. Everything else** (54 to 65 sessions)
 1. 32 Dictation: large, 3
@@ -185,6 +192,13 @@ something a feature needs that now comes after it.
    (about 1 session); (b) leave it in 23. Your call (see the decisions
    below).
 
+**Your answers (2026-11-22):** take the recommendation for problems 1 to
+8 ((a) for 1 to 4, the 29a pieces for 5, accept 6 to 8); for 9, (a): the
+`https` source with a checksum joins "what old settings need". Anything
+these add to the page that is not in your mock (the "changes not applied"
+bar, for one) gets a sketch and your OK first; only the parts behind the
+scenes are built until then. The order above already includes these.
+
 Nothing in 31 needs anything later. The spec's own question about the order
 of stages (R-92, SPEC-UPDATE-2026-11-21.md section 3) still stands: this
 order still puts "everything else" items ahead of contract items in places.
@@ -257,16 +271,17 @@ order still puts "everything else" items ahead of contract items in places.
 |---|---|
 | Drop-in basics | 16 to 21 (done) |
 | Models already on the computer | 4 to 5 left (6 done) |
-| What old settings need | 2 to 3 |
-| Online models | 18 to 21 |
-| Local model extras | 14 to 20 |
+| What old settings need | 3 to 4 |
+| Online models | 18 to 22 |
+| Local model extras | 16 to 22 |
 | Everything else | 54 to 65 |
-| **Left** | **about 92 to 114** |
+| **Left** | **about 95 to 118** |
 
-These come from the features' own sizes. The recommended fixes above add
-about 2 to 4 sessions to "online models" (1 for 12's staging checks, 1 to 2
+These come from the features' own sizes and include your answers of
+2026-11-22. Those fixes add about 2 to 4 sessions to "online models" (1 for 12's staging checks, 1 to 2
 for the changes bar, a little for `reload_required`); moving 21 (problem 1)
-shifts 2 sessions from "online models" to "local model extras". The menu
+shifts 2 sessions from "online models" to "local model extras"; the
+`https` source adds 1 to "what old settings need". The menu
 warns that, going by the pace so far, 150 to 250 sessions in all is more
 honest.
 
