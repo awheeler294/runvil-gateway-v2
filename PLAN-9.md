@@ -517,3 +517,30 @@ Review fixes (each test written first; which failed before the fix):
   new `Progress::clear_if`).
 - not-yet-built.txt: S-13.1's line reworded.
 New test files sit beside their code in `llama/manage/`; no new area.
+
+## Done: 9f (first half)
+
+Built behind the scenes, not yet reachable from outside: how the release
+notes are turned into a list of changes (S-13.29) and the rule that only
+links to `https://github.com/` stay links (S-13.30).
+- Each llama.cpp release names its change on the first line of its notes.
+  The list takes every release newer than the installed one, newest first,
+  drafts left out, at most 50, with the full count and whether more were
+  left off. Each change is that first line as plain text (Markdown links
+  become their words, backticks and `**` go, spaces are tidied) with links
+  to the release's own page and to any GitHub address written in the line.
+  Anything else in the notes, a script included, stays plain text.
+- Files: new `llama/manage/notes.rs` and `llama/manage/notes/summary.rs`,
+  with their tests (all three tests failed first, then passed). Inside the
+  existing llama area; no new library.
+- Review fix: a very long first line full of `[` no longer takes minutes;
+  the line is read in one pass (test failed first, then passed).
+- Review fix: removing markup can no longer leave a `**` behind ("a*`*b"
+  now gives "ab"; test failed first, then passed).
+- Decision 197: only build releases (`b` and a number) count as changes;
+  a `v1.0` or `latest` release is skipped (test failed first, then passed).
+- Still to come: the route `GET /admin/llama/release-notes` (S-13.28):
+  reading each release from GitHub (6 seconds per read, 4 MiB cap, kept a
+  day, the 60-second and 30-second rules, the hold), the query checks, and
+  its docs and outside tests. not-yet-built.txt marks S-13.29 and S-13.30
+  as partly built for that reason.

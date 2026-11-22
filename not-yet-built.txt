@@ -354,8 +354,8 @@ S-13.25
 S-13.26  partly built: run by updates and switches (S-13.25, S-13.32); the automatic install's and the install route's jobs, and the job in `GET /admin/llama/update` and `GET /admin/llama/backend`, are built
 S-13.27
 S-13.28
-S-13.29
-S-13.30
+S-13.29  partly built: the listing and its summary line are built; nothing answers with them yet (the release-notes route, S-13.28)
+S-13.30  partly built: only `https://github.com/` links are kept as links; nothing returns the notes yet (the release-notes route, S-13.28)
 S-13.32
 S-13.33
 S-13.34

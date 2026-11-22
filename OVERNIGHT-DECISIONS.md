@@ -1607,3 +1607,15 @@ The owner is away; these are within the spec and easy to change later.
     (decision 191); past that it answers 409 `llama_update_running` with
     "still looking for llama.cpp; try again shortly". For the owner to
     confirm (the spec gives no answer for this case).
+197. **Release notes count only build releases** (9f review; S-13.29
+    "every build release"): a release whose tag is not a build number
+    (`v1.0`, `latest`) is left out, like drafts.
+198. **Left for the route half of 9f (S-13.28)**, from the 9f review:
+    bare GitHub addresses keep wrapping or trailing marks (`**`, quotes,
+    `>`); a summary has no length cap (one first line can be up to the
+    4 MiB note cap); invisible format characters (right-to-left override,
+    zero-width space) can sit in a link's text. Decide these with the
+    route, before the page shows the notes.
+199. **Which releases are "between" the installed and the newest** (S-13.28
+    does not say): to be settled when the route is built; recommendation:
+    GitHub's release list, newest first, down to the installed tag.

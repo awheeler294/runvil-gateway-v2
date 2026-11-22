@@ -3,10 +3,10 @@
 Read CLAUDE.md first. The order of work is [ROADMAP-ORDER.md](ROADMAP-ORDER.md).
 For the owner: [CHECKLIST-SPRINT-10.md](CHECKLIST-SPRINT-10.md) says what to try.
 
-## Sprint 10 (evening of 2026-11-21): feature 9, parts 9a to 9d
+## Sprint 10 (evening of 2026-11-21): feature 9, parts 9a to 9d and half of 9f
 
-Plan and notes: [PLAN-9.md](PLAN-9.md) (its "Done: 9a" to "Done: 9d" say
-what the Gateway now does). Decisions 165 to 196 in OVERNIGHT-DECISIONS.md.
+Plan and notes: [PLAN-9.md](PLAN-9.md) (its "Done: 9a" to "Done: 9f (first half)" say
+what the Gateway now does). Decisions 165 to 199 in OVERNIGHT-DECISIONS.md.
 Each part was built test-first, reviewed by a fresh helper, fixed
 test-first, and pushed with every check passing (browser tests included).
 
@@ -21,6 +21,9 @@ test-first, and pushed with every check passing (browser tests included).
   release, GitHub's rate-limit hold.
 - 9d: `POST /admin/llama/install`, `GET /admin/llama/backend`, looking for
   the program again after an install.
+- 9f, first half: release notes turned into a list of changes, kept as
+  plain data (S-13.29, S-13.30); the route itself (S-13.28) is not built,
+  so nothing answers with it yet (decisions 197 to 199).
 
 Sprints 8 and 9 (features 3, 38a, 4 to 8) are summed up in git history
 (301abc0's HANDOFF.md) and OVERNIGHT-DECISIONS.md 71 to 164.
@@ -31,6 +34,7 @@ Feature 22 was not reached (no new feature after 9:15 PM).
 
 1. Feature 9's last parts, in PLAN-9.md's order: 9e (update and switch
    while running), 9f (release notes), 9g (processor fallback).
+   For 9f, build the route next and settle decisions 198 and 199 with it.
 2. The llama.cpp page (S-20.31) needs a sketch in the mock's style and the
    owner's OK first: the mock has no llama.cpp screen (decision 176).
 3. Then feature 22 and the rest of batch 2 (ROADMAP-ORDER.md).
@@ -45,7 +49,7 @@ Feature 22 was not reached (no new feature after 9:15 PM).
 - LATER.md's "also check the pinned digest": there is no pinned build any
   more; drop it? (decision 173)
 - Small choices made while the owner was away, all easy to change:
-  decisions 166 to 196 (196: the install route's answer while start-up
+  decisions 166 to 199 (196: the install route's answer while start-up
   is still looking for llama.cpp, for the owner to confirm).
 
 The four answers below were recorded but NOT built (they were not on the

@@ -12,6 +12,14 @@ pub(crate) mod cache;
 pub(crate) mod hold;
 pub(crate) mod install_route;
 pub(crate) mod job;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the release-notes route that uses the listing (S-13.28) is not built yet"
+    )
+)]
+pub(crate) mod notes;
 mod routes;
 pub(crate) mod update_check;
 
