@@ -34,6 +34,12 @@ pub(crate) struct Record {
     /// Set when the remembered choice had no build (S-13.19).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) backend_choice_unavailable: bool,
+    /// NVIDIA's libraries file installed with a CUDA build (S-13.17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) runtime_asset: Option<String>,
+    /// That file's SHA-256, lower-case hex (S-13.17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) runtime_sha256: Option<String>,
 }
 
 impl Record {

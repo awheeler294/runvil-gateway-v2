@@ -1,7 +1,9 @@
 //! A first run on the real network (R-47, R-44): the built Gateway, in a
 //! temporary home whose settings name a Hugging Face model as a user would
-//! write them, with no llama-server it could find, installs the pinned
-//! llama.cpp build from the real GitHub (digest-checked), downloads the
+//! write them, with no llama-server it could find, installs the latest
+//! llama.cpp release's Vulkan or processor build from the real GitHub
+//! (digest-checked; no real nvidia-smi is asked, so never a CUDA build),
+//! downloads the
 //! model from the real Hugging Face (about 1.32 GB in all), shows both in
 //! `/admin/status` and `/admin/progress`, lists the model and answers a
 //! streamed chat; started again in the same home, it downloads nothing.
@@ -32,8 +34,19 @@ const MODEL: &str = "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M";
 /// Its file on Hugging Face.
 const FILE: &str = "Qwen3-1.7B-Q4_K_M.gguf";
 
-/// The pinned llama.cpp build (PLAN.md, sprint 2).
-const TAG: &str = "b12503";
+/// The start of the llama.cpp install's progress text; the release is the
+/// latest (S-13.4).
+const INSTALLING: &str = "Installing llama.cpp b";
+
+/// The download percentage in an install progress text, for the Vulkan or
+/// processor build (the only builds a real-network run may take).
+fn install_percent(text: &str) -> Option<u64> {
+    let rest = text.strip_prefix(INSTALLING)?;
+    let (_, rest) = rest
+        .split_once(" (vulkan build): ")
+        .or_else(|| rest.split_once(" (cpu build): "))?;
+    rest.strip_suffix('%')?.parse().ok()
+}
 
 /// A small context, to keep memory low.
 const CONTEXT: u32 = 4096;
@@ -122,7 +135,6 @@ fn launch(home: &TestHome) -> (RunningGateway, Discovery) {
 /// does; every progress text seen.
 fn follow_downloads(found: &Discovery, deadline: Instant) -> Vec<String> {
     let mut events = EventStream::open(found.port, "/admin/progress", &[&found.bearer()]).unwrap();
-    let installing = format!("Installing llama.cpp {TAG} (vulkan build): ");
     let downloading = format!("Downloading {MODEL} ");
     let (mut install_checked, mut download_checked) = (false, false);
     let mut seen: Vec<String> = Vec::new();
@@ -136,7 +148,7 @@ fn follow_downloads(found: &Discovery, deadline: Instant) -> Vec<String> {
         };
         let event: Value = serde_json::from_str(json).unwrap();
         let text = event["text"].as_str().unwrap_or_default().to_owned();
-        if !install_checked && text.starts_with(&installing) {
+        if !install_checked && install_percent(&text).is_some() {
             let status = get(found, "/admin/status");
             let now = status["progress"]["text"].as_str().unwrap_or_default();
             assert_eq!(status["progress"]["busy"], true, "{status}");
@@ -168,7 +180,10 @@ fn follow_downloads(found: &Discovery, deadline: Instant) -> Vec<String> {
             .filter_map(|text| text.strip_prefix(prefix)?.strip_suffix('%')?.parse().ok())
             .collect::<Vec<u64>>()
     };
-    let install = percents(&installing);
+    let install: Vec<u64> = seen
+        .iter()
+        .filter_map(|text| install_percent(text))
+        .collect();
     let model = percents(&downloading);
     assert!(model.len() >= 2, "{seen:?}");
     assert!(install.windows(2).all(|pair| pair[0] < pair[1]), "{seen:?}");
@@ -287,7 +302,7 @@ fn s1_2_s13_41_s18_1_s18_35_c7_4_c5_1_c4_2_a_first_run_on_the_real_network_insta
     assert_eq!(entry["context"], CONTEXT, "{entry}");
     assert_eq!(entry["thinking"], "switchable", "{entry}");
     let log = fs::read_to_string(log_path(&home)).unwrap();
-    assert!(log.contains(&format!("installed llama.cpp {TAG}")), "{log}");
+    assert!(log.contains("installed llama.cpp b"), "{log}");
     assert!(installed_server(&home).is_file());
     check_record(&home);
     // One streamed chat.

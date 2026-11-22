@@ -1503,3 +1503,54 @@ section 4).
 164. **The Local page's "under 32,768 tokens" note (S-20.10) waits for
     feature 36**, with its sketch then; the Gateway already sends the note
     (`memory_warning`).
+
+## Sprint 10, feature 9 (the conductor, 2026-11-21 evening; PLAN-9.md)
+
+The owner is away; these are within the spec and easy to change later.
+
+165. **Building llama.cpp from source (S-13.18) is skipped: hard stop.**
+    GitHub's source archives have no published checksum, so it cannot meet
+    S-13.11 or CLAUDE.md's checksum rule, and this laptop has no C++ build
+    tools. Left for the owner and the spec side (SPEC-QUESTIONS.md).
+166. **Processor fallback before feature 13.** The hard-crash replay is
+    built now; S-12.5's Vulkan reading (feature 13) counts as "other" until
+    it exists, and S-13.36 stays partly built.
+167. **Windows lists display adapters with `EnumDisplayDevicesW`**
+    (windows-sys, already a dependency; the spec names no way).
+168. **How far down GitHub's release list to read:** pages of 100,
+    stopping at the first page with a usable release, at most 10 pages.
+169. **`--install-llama-cpp` prints its progress on standard output only**,
+    never into `gateway.log` (S-13.16's "prints"; S-1.6 says "log").
+170. **`--backend auto` is accepted** by the install command (S-13.16
+    allows it; S-1.6 leaves it out).
+171. **Progress text before the release tag is known** stays as built;
+    question for the spec side (S-13.41).
+172. **No lock between the install command and a running Gateway** (the
+    spec has none); on LATER.md.
+173. **LATER.md's "also check the pinned digest"** has no pinned build to
+    check once the newest release is followed; left for the owner's call,
+    nothing built for it.
+174. **`loading_models` keeps leaving out a model waiting for the
+    install**, as the spec says.
+175. **Outside tests and the adapter names.** The compatibility tests serve
+    both the Vulkan and processor builds and accept either; the exact
+    choosing rules are tested inside the code; `RUNVIL_NVIDIA_SMI` points
+    at a missing file so no real NVIDIA or AMD tool runs.
+176. **The llama.cpp page (S-20.31) waits for a sketch and the owner's
+    OK:** the mock has no llama.cpp screen. Only routes and behavior are
+    built tonight.
+177. **Time limits for the graphics tools** (9a review): nvidia-smi gets
+    S-12.2's 10 seconds; the adapter names get S-13.5's 15 seconds;
+    hipinfo and rocminfo, which the spec gives no limit, get 15 seconds too.
+178. **The NVIDIA libraries file (cudart) is downloaded and checked right
+    after the program's file, before any unpacking**, so the install
+    follows S-13.16's order (download, progress, unpacking, trying), and
+    it is unpacked into the program's own folder (S-13.17 "beside the
+    program").
+179. **An automatic choice only ever steps down** (S-13.7): a processor
+    choice never falls to Vulkan. When the automatic choice steps down, the
+    log says why. A clearer message for a cuda build asked for when the
+    driver's CUDA version can't be read goes with --backend (9b).
+180. **Release-list pages have no size cap or overall limit** beyond the
+    usual 30 s to connect and 60 s of silence (as the tag lookup always
+    had); section 13 gives none. On LATER.md.

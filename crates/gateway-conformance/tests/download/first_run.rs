@@ -132,8 +132,9 @@ fn github_root(home: &TestHome) -> PathBuf {
     home.root().join("github")
 }
 
-/// The fake GitHub serving release `b12503`, whose Vulkan build file holds
-/// the fake llama-server (state in `<root>/llama-state`).
+/// The fake GitHub serving release `b12503`, whose Vulkan and processor
+/// build files hold the fake llama-server (state in `<root>/llama-state`);
+/// the automatic choice takes either (OVERNIGHT-DECISIONS.md 175).
 fn start_github(home: &TestHome) -> FakeServer {
     let state = home.root().join("llama-state");
     fs::create_dir_all(&state).unwrap();
@@ -143,10 +144,10 @@ fn start_github(home: &TestHome) -> FakeServer {
     let config = GithubConfig {
         releases: vec![Release {
             tag_name: "b12503".to_owned(),
-            assets: vec![Asset::new(
-                "llama-b12503-bin-win-vulkan-x64.zip",
-                "build.zip",
-            )],
+            assets: vec![
+                Asset::new("llama-b12503-bin-win-vulkan-x64.zip", "build.zip"),
+                Asset::new("llama-b12503-bin-win-cpu-x64.zip", "build.zip"),
+            ],
             ..Release::default()
         }],
         ..GithubConfig::default()

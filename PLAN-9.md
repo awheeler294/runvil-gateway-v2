@@ -1,0 +1,297 @@
+# Plan for feature 9: llama.cpp, newest build, updates and fallback
+
+Written 2026-11-21 (sprint 10) by a planning helper. Nothing here is built
+yet. ROADMAP-MENU.md feature 9; spec section 13, S-1.4, S-1.6, S-1.16.
+
+## In short (for the owner)
+
+- **Today** the Gateway installs one fixed, tested llama.cpp build
+  (`b12503`, the Vulkan build for Windows), only when it finds no llama.cpp
+  at all. It checks the download's fingerprint and swaps it in safely.
+- **Feature 9 adds:** the newest official build instead of the fixed one;
+  the right build for the computer's graphics card (NVIDIA, AMD, Intel,
+  or processor only); an install command; checking for updates, reading
+  what changed, updating and switching builds through the Gateway's admin
+  routes; and a safety net that retries a model on the processor when the
+  graphics driver crashes.
+- **Seven parts**, each one session and pushed on its own (9a to 9g).
+  Tonight: **9a, 9b, 9c** (newest build and right card; the install
+  command; install progress and the update check).
+- **The page:** your mock has no llama.cpp screen at all, so every button
+  (install, update, release notes, switch build, "this is a big download")
+  needs a sketch and your OK first. Only the behind-the-scenes routes are
+  built now.
+- **Two things need you:** building llama.cpp from its source code
+  (S-13.18) cannot be checked against a published fingerprint, so it is
+  not built (question 1); and part of the processor safety net needs
+  feature 13 first (question 2).
+
+## 1. What exists and what feature 9 adds
+
+**Exists (MVP 2, `crates/gateway/src/llama/`):** finding the program
+(`find.rs`, S-13.1 without S-2.19); the record (`record.rs`, S-13.2);
+asking GitHub for one tag (`github.rs`); download plus digest check and
+one retry (`fetch.rs`, S-13.11); `.zip` unpacking (`unpack.rs`); `--version`
+try and the safe swap plus repair (`place.rs`, S-13.13 to S-13.15); the
+pinned automatic install (`install.rs`, `llama.rs`, S-13.41 in part). The
+fake GitHub (`gateway-fakes/src/github*`) already serves release lists
+with pages, drafts, digests (right, wrong or none), slow files, redirects
+and rate-limit rules. Outside tests: `gateway-conformance/tests/llama.rs`
+(413 lines) and `tests/llama/`.
+
+**Adds:** the release list and "latest" (S-13.3, 13.4, 13.8); the hardware
+look and backend choice (S-13.5, 13.6); every build name, CUDA/ROCm
+versions and NVIDIA's libraries (S-13.7, 13.17); the large-download rule
+(S-13.10); the remembered choice (S-13.19, 13.20); the command (S-1.6,
+13.16); the job and the admin routes (S-13.9, 13.22 to 13.34, 13.42); the
+release notes (S-13.28 to 13.30); the processor fallback (S-13.35 to 13.40,
+S-1.16). Not in feature 9: `.tar.gz` (S-13.12, Linux/macOS: feature 40);
+S-13.21's "kept when an apply writes" (feature 26); S-2.19/S-2.20 checks
+in S-13.1/S-13.2 (they come with S-2.19/S-2.20 themselves).
+
+## 2. The parts, in build order
+
+Every part: tests first, named with the ID; each new route gets
+`Access::ThisComputerKeyOrCookie` (feature 7), a description and an
+example file, and `cargo xtask docs` refreshes `docs/openapi.json` (38a);
+lines leave `not-yet-built.txt` only when fully built.
+
+### 9a. The newest release and the right build (tonight, first)
+- **IDs:** S-13.3, S-13.4, S-13.5, S-13.6, S-13.7, S-13.8 (lists), S-13.17;
+  S-13.41's "latest release, automatic choice" piece.
+- **Files:** `llama/github.rs` split: `llama/github/releases.rs` (list
+  pages, `latest`, tag check); `llama/pick.rs` (S-13.7's table, versions,
+  step-down, cudart file); `llama/choose.rs` (S-13.6). New in the
+  **system** area, so feature 13 reuses it: `system/nvidia.rs` (S-12.3's
+  program lookup, `RUNVIL_NVIDIA_SMI`, the compute_cap query and the CUDA
+  version line) and `system/hardware.rs` (S-13.5: once per run, kept;
+  Windows adapter names, Linux `/sys/class/drm/*/device/vendor`,
+  `hipinfo`/`rocminfo` gfx targets; every tool via `run_with_limit`, 15 s).
+  `install.rs`: a second file (cudart) downloaded, checked and unpacked
+  into the same staging folder; record gets `runtime_asset`,
+  `runtime_sha256`. `llama.rs`: the automatic install uses latest + auto
+  (move it into `llama/automatic.rs` to keep `llama.rs` small).
+- **Fakes:** new `gateway-fakes` program `fake-gpu-tool` (prints the text
+  of a file beside it, chosen exit code and delay), copied as
+  `nvidia-smi.exe` / `hipinfo.exe` into a test folder, reached through
+  `RUNVIL_NVIDIA_SMI` and `PATH`. Fake GitHub configs with several
+  releases (a newer draft, a `v1.0.0` without Windows builds, several
+  `b<n>`), CUDA builds `win-cuda-12.4-x64` / `win-cuda-13.1-x64` with and
+  without their cudart files.
+- **Tests first (inside):** `s13_4_latest_is_newest_b_release_by_published_date`, `s13_4_drafts_other_tags_and_releases_without_builds_are_skipped`, `s13_4_the_prerelease_mark_is_ignored`, `s13_4_a_tag_with_other_characters_is_refused_before_asking`, `s13_5_nvidia_smi_gives_generations_and_cuda_version`, `s13_5_adapter_names_mean_intel_or_amd`, `s13_5_linux_vendor_ids`, `s13_5_amd_targets_are_the_gfx_words`, `s13_5_a_missing_tool_adds_nothing`, `s13_6_the_automatic_choice_for_each_hardware` (Arc 140V gives `vulkan`), `s13_6_unknown_backend_and_missing_card_texts`, `s13_7_system_part_for_each_computer_and_backend` (whole table, os and arch passed in), `s13_7_cuda_highest_version_not_above_driver_major`, `s13_7_rocm_highest_version`, `s13_7_automatic_steps_down_to_vulkan_then_cpu`, `s13_7_chosen_backend_without_build_text`, `s13_17_cuda_build_without_libraries_counts_as_not_published`.
+  **Outside:** `s13_41_s13_4_automatic_install_takes_newest_build_release`, `s13_3_s13_8_release_list_is_read_page_by_page`, `s13_6_s13_41_automatic_install_records_auto` (fake serves the same zip as vulkan and cpu builds; either is accepted: question 11), `s13_17_s13_5_cuda_install_puts_nvidia_libraries_beside_program` (fake nvidia-smi says CUDA 12.6: expects the 12.4 build plus its cudart).
+  Existing pinned-tag tests are changed to the list (`b12503` stays only
+  as a test tag); `PINNED_TAG`/`BACKEND` go.
+- **Libraries:** none. `windows-sys` gains the `Win32_Graphics_Gdi`
+  feature for `EnumDisplayDevicesW` (same library, MIT/Apache-2.0).
+- If time runs short: S-13.17's download half moves to 9b.
+
+### 9b. The install command (tonight, second)
+- **IDs:** S-1.6, S-13.16, S-13.10, S-13.19, S-13.20; S-13.15 "before
+  every install" already holds.
+- **Files:** `startup/cli.rs` (options only: `--install-llama-cpp`,
+  `--backend`, `--llama-tag`, `--confirm-large`; split its tests out if it
+  passes 500); new `llama/command.rs` (runs S-13.4 to S-13.15, prints
+  S-13.16's lines, exit 0/1, never serves); `llama/size.rs` (S-13.10,
+  shared with the routes later); `install.rs` (choice kept or replaced,
+  `backend_choice_unavailable`).
+- **Fakes:** fake GitHub assets listed over 1,000,000,000 bytes (only the
+  listed `size`; never downloaded).
+- **Tests first (outside, temp home):** `s1_6_s13_16_install_command_prints_its_steps_and_exits_0`, `s1_6_backend_and_tag_options_are_used`, `s1_6_missing_value_or_unknown_backend_prints_usage_non_zero`, `s13_10_large_build_refused_without_confirm_and_nothing_downloaded` (requests.jsonl shows no download), `s13_16_failure_prints_reason_exits_1_old_install_kept`, `s13_19_remembered_choice_kept_unavailable_one_marked`, `s13_19_unsupported_remembered_choice_refused`, `s13_20_old_record_without_choice_keeps_its_backend`. **Inside:** `s13_10_limit_counts_build_and_libraries`, `s13_10_message_text`, `s13_19_auto_and_unavailable_count_as_automatic`.
+- **Libraries:** none.
+
+### 9c. The llama.cpp job, install progress and the update check (tonight, third)
+- **IDs:** S-13.26, S-13.22, S-13.23, S-13.24, S-13.9; the rest of S-13.41
+  (job fields, 503 `model_provisioning`, loads failing with the install's
+  reason); the rest of S-1.4 (request and load-route loads fail with the
+  reason).
+- **Files:** new subfolder `llama/manage.rs` + `llama/manage/` (`job.rs`:
+  the S-13.26 job, one at a time; `cache.rs`: S-13.23's 24 h / 60 s
+  latest; `hold.rs`: S-13.9; `update_check.rs` + `routes.rs`: `GET
+  /admin/llama/update`). Named `manage`, because `llama/job.rs` is
+  already the Windows job object. A new doc tag `Tag::Llama` (section 13).
+  Loads: a small `llama/loads/provisioning.rs` hook, not in `loads.rs`
+  (482 lines).
+- **Fakes:** fake GitHub rules for 403 with `X-RateLimit-Remaining: 0`,
+  429 with `Retry-After`, slow files (`bytes_per_second`) to catch the job
+  mid-download.
+- **Tests first:** inside `s13_24_update_available_rule` (b-numbers, same number with suffix, no number), `s13_24_age_days_and_stale`, `s13_9_hold_length_and_never_shortened`, `s13_9_rate_limit_is_recognised`, `s13_26_progress_steps`, `s13_23_kept_a_day_or_a_minute`. Outside `s13_26_job_idle_with_nulls_before_first_job`, `s13_24_s13_22_unsupported_for_path_env_and_config_file_sources`, `s13_24_reports_installed_latest_size_and_job`, `s13_9_rate_limit_hold_answers_without_asking_github`, `s13_41_loads_during_automatic_install_get_503_model_provisioning`, `s13_41_failed_automatic_install_fails_loads_with_reason`, `s1_4_load_route_without_program_fails_with_reason`; keyless 401 / other computer 403 (feature 7's pattern).
+- **Libraries:** none.
+
+### 9d. The install button's route and the build list
+- **IDs:** S-13.42, S-13.31, S-13.1's "look again after install".
+- **Files:** `llama/manage/install_route.rs`, `llama/manage/builds.rs`.
+- **Tests first:** `s13_42_installs_when_source_is_path_or_none`, `s13_42_refusals_in_order` (400s, 409 unsupported / already installed / running / folder not empty, then `replace`), `s13_42_large_build_without_confirm_ends_job_with_limit_message`, `s13_42_nothing_is_unloaded`, `s13_31_one_option_per_backend_in_order`, `s13_31_backend_choice_applied_rules`, `s13_1_program_picked_again_after_install`.
+
+### 9e. Updating and switching while running
+- **IDs:** S-13.25, S-13.27, S-13.32, S-13.33, S-13.34.
+- **Files:** `llama/manage/update.rs`, `switch.rs`; a load gate
+  `llama/loads/gate.rs` (S-13.27's 503); unload-all through the existing
+  loads code. Needs a count of requests in progress per local model
+  (check what feature 8 left; add it in `loads/` if missing).
+- **Fakes:** fake llama-server holding a reply (exists) to test `force`
+  and `model_busy`.
+- **Tests first:** `s13_25_refusals_in_order`, `s13_25_update_unloads_installs_and_says_reload`, `s13_25_failed_update_keeps_build_and_allows_loads`, `s13_27_loads_refused_503_during_update`, `s13_32_steps_and_reasons_in_order` (200 `started: false` cases), `s13_33_same_build_rewrites_record_only`, `s13_33_failure_before_stopping_models_says_no_model_stopped`, `s13_34_dropped_request_ends_the_job`.
+
+### 9f. Release notes
+- **IDs:** S-13.28, S-13.29, S-13.30.
+- **Files:** `llama/manage/notes.rs` (+ `notes/summary.rs` for the
+  Markdown-to-plain-text line). 6-second limit per read, 4 MiB cap.
+- **Tests first:** `s13_29_summary_is_first_line_as_plain_text`, `s13_29_at_most_50_newest_first_with_total_and_truncated`, `s13_30_only_github_links_are_links_and_text_stays_json`, `s13_28_query_checks_and_defaults`, `s13_28_force_refresh_at_most_every_30_s`.
+
+### 9g. The processor fallback
+- **IDs:** S-13.35, S-13.36 (part, question 2), S-13.37, S-13.38, S-13.39,
+  S-13.40, S-1.16, S-1.1's step-6 piece.
+- **Files:** `llama/fallback.rs` + `llama/fallback/` (`when.rs` S-13.35,
+  `copy.rs` S-13.38 hard links then copies, `limits.rs` S-13.36,
+  `leftovers.rs` S-1.16). `server.rs` (487) and `models.rs` (466) only
+  get one-line calls.
+- **Fakes:** fake llama-server control `crash_code` as a full 32-bit
+  Windows code (0xC0000005; today `crash_at_start` is a `u8`) and
+  `crash_unless_device_none` (crashes on the card, starts with
+  `--device none`); fake build zips holding `ggml-vulkan.dll`,
+  `ggml-cpu.dll` stand-ins (empty files).
+- **Tests first:** `s13_35_only_own_automatic_vulkan_with_automatic_placement` (each option and variable), `s13_37_hard_crash_replays_once_on_processor`, `s13_37_ordinary_error_exit_is_not_replayed`, `s13_38_copy_leaves_out_graphics_libraries_and_adds_owner_file`, `s13_38_no_cpu_library_no_replay`, `s13_39_kept_until_unloaded`, `s13_40_cpu_fallback_in_load_report`, `s1_16_leftover_copy_removed_only_when_owner_gone`.
+
+## 3. The page (S-20.31): waiting for a sketch and your OK
+
+The mock (promptforge_gateway_ui.html) has Settings sections System,
+Gateway, Workshop, Dominions, Endpoints, Tools and About; only System is
+drawn, and nothing in it is about llama.cpp. So **none** of these is in
+the mock, and each needs a sketch (e.g. `sketches/llama-cpp.html`, a
+"llama.cpp" area under Settings) before any page code:
+installed release and build, update available, size and age; release
+notes list; Update button (with the "cut off replies?" question for
+`force`); build list and Switch; **Install llama.cpp** button with build
+choice; the "replace this folder?" question (`replace`); the large-
+download question (`confirm_large`); the job's message and progress
+(asked every second) and "load your model again". The automatic install's
+progress already shows through the existing progress summary. A notice
+for `cpu_fallback` is not asked for by the spec on the page: nothing to
+sketch. All of S-20.31 stays on `not-yet-built.txt`.
+
+## 4. Questions (with what a conductor could do meanwhile)
+
+1. **Building from source (S-13.18)** — HARD STOP (download rule). GitHub's
+   source archives have no published SHA-256, but S-13.11 and CLAUDE.md
+   say every download is checked against one. It also needs C++ tools
+   this laptop lacks. *Recommendation:* do not build it; ask you and the
+   spec side; keep its line.
+2. **Fallback needs the Vulkan reading (S-13.36, S-13.37's stall case,
+   `vulkan_no_device`)**, which is S-12.5 (feature 13). *Recommendation
+   (easy to change):* build 9g with the hard-crash replay; until S-12.5
+   exists the reading counts as "other" (not suspect), so normal time
+   limits apply; S-13.36 stays "partly built". Or put 9g after feature 13.
+3. **How Windows reports display adapters (S-13.5)** isn't named.
+   *Recommendation:* `EnumDisplayDevicesW` through `windows-sys` (no new
+   library, no PowerShell, nothing that signs in).
+4. **How far down the release list to read (S-13.4)**: not said.
+   *Recommendation:* pages of 100, stop after the first page with a
+   qualifying release, at most 10 pages; the existing 30 s connect / 60 s
+   read limits per call.
+5. **Where the command's progress goes:** S-1.6 says "in the log",
+   S-13.16 says "prints". *Recommendation:* standard output only; never
+   `gateway.log`, which a running Gateway owns.
+6. **`--backend auto`:** S-1.6's list leaves it out, S-13.16 allows it.
+   *Recommendation:* accept it (S-13.16 is the more specific).
+7. **Progress text before the release is known** (S-13.41 gives texts
+   with a tag only). *Recommendation:* leave as built; ask the spec side;
+   keep the "partly built" note.
+8. **The command while a Gateway runs:** no lock in the spec.
+   *Recommendation:* none (no extras); the safe swap already refuses when
+   files are in use. On LATER.md.
+9. **LATER.md "also check the pinned digest":** no pinned build once the
+   newest is followed (D-110). *Recommendation:* mark it obsolete; your
+   call, since it was yours.
+10. **`loading_models` leaving out a model waiting for the install**
+    (LATER.md): S-10.24 lists only `loading`/`downloading` models.
+    *Recommendation:* keep as is (matches the spec).
+11. **Outside tests can't choose the Windows adapter names**, so the
+    automatic choice depends on the test machine. *Recommendation:* serve
+    vulkan and cpu builds, accept either, test the exact rules inside;
+    point `RUNVIL_NVIDIA_SMI` at a missing file and `PATH` at a temp folder
+    so no real NVIDIA/AMD tool runs. No test-only variable (an extra).
+12. **Code places, for your information:** S-13.5 and the nvidia-smi
+    lookup go in the existing `system` area (new files, nothing moved) so
+    feature 13 reuses them; the job lives in a new `llama/manage/`
+    subfolder. No new top-level area.
+
+No conflict with COMPATIBILITY.md found (C-11.3's `model_provisioning`,
+C-12.3's `llama_backend` and C-3.6 agree with section 13). Spec notes kept
+as written: the switch accepts no `metal` while update/install do; the
+switch answers 200 `started: false` where the update answers 409 (K-45).
+
+## 5. Test safety
+
+- Every test uses a temp home/cache made per test and removed; the
+  safeguard (R-41) makes a test fail if it touches the real `.runvil`,
+  Hugging Face cache or the Workshop install.
+- Quick tests never call the real GitHub: `RUNVIL_GITHUB_API_URL` points
+  at the fake; inside tests have no network.
+- Real-network runs (opt-in, never beside quick tests): only the
+  Vulkan/cpu build (~40 MB), with 5 GB free checked first, into a temp
+  folder deleted and checked gone; never a CUDA build (over 1 GB) or
+  anything over 3 GB.
+- NVIDIA and AMD: unit tests and fake tools only (QA.md Q-57, H and I).
+- Hardware looks in tests run only stand-ins or nothing; the Windows
+  adapter read is read-only and cannot cause a sign-in.
+
+## 6. The 500-line limit
+
+Near the limit now: `llama/loads.rs` 482, `llama/server.rs` 487,
+`llama/models.rs` 466, conformance `tests/llama.rs` 413. Plan: new code in
+new files inside the `llama` area (`automatic.rs`, `pick.rs`, `choose.rs`,
+`command.rs`, `size.rs`, `github/releases.rs`, `manage/*`, `fallback/*`,
+`loads/provisioning.rs`, `loads/gate.rs`); `install.rs` moves its tests to
+`install-tests.rs`; new outside tests go in `tests/llama/latest.rs`,
+`command.rs`, `job.rs`, `routes.rs`, `update.rs`, `notes.rs`,
+`fallback.rs`. All splits are inside existing areas (no approval needed;
+mention in each summary). Nothing moves between areas.
+
+## Done: 9a
+
+The Gateway's automatic llama.cpp install now takes the **newest official
+release** instead of the fixed `b12503`: it reads GitHub's release list
+(pages of 100, at most 10) and takes the newest `b<number>` release by
+date that is not a draft and has build files. Before choosing, it looks
+at this computer's graphics once per run: `nvidia-smi` (or
+`RUNVIL_NVIDIA_SMI`) for NVIDIA cards and their CUDA version, the display
+adapters Windows reports (Intel, AMD), and `hipinfo`/`rocminfo` for AMD
+targets. It then picks the matching build: CUDA (the highest version the
+driver allows, always with NVIDIA's libraries unpacked beside the
+program), ROCm, Vulkan or processor-only, stepping down to Vulkan and then
+processor-only when the release has no build for the first choice. On the
+owner's laptop (Intel Arc) that is still the Vulkan build. The record now
+also names NVIDIA's libraries file and its fingerprint for a CUDA install.
+A tag with odd characters is refused before GitHub is asked. Tests never
+run a real graphics tool: `RUNVIL_NVIDIA_SMI` points at a missing file, and
+a new stand-in program (`fake-gpu-tool`) plays `nvidia-smi` where a test
+needs one. Files: new `llama/github/releases.rs`, `llama/choose.rs`,
+`llama/pick.rs`, `llama/automatic.rs` (moved out of `llama.rs`),
+`system/nvidia.rs`, `system/hardware.rs`; `llama/install.rs`'s tests moved
+to `install-tests.rs` (splits inside existing areas only). Still to come in
+later parts: `--backend`/`--llama-tag` and the remembered choice (9b), the
+update check's size (9c).
+
+Fixes after the review (test first):
+- `nvidia-smi` now gets 10 seconds (S-12.2); the adapter names,
+  `hipinfo` and `rocminfo` keep 15 (decision 177). Tests:
+  `s13_5_each_tool_has_its_time_limit`, and from outside
+  `s13_5_an_nvidia_smi_that_runs_past_10_s_is_stopped` (the fake answers
+  after 12 s; it is stopped and no CUDA build is installed).
+- The hardware look is tested when a tool fails, runs too long or
+  answers exit code 6 (S-13.5): `s13_5_a_failing_nvidia_smi_adds_nothing`,
+  `s13_5_an_nvidia_smi_that_runs_too_long_adds_nothing`,
+  `s13_5_s12_3_nvidia_smi_exit_code_6_is_an_empty_answer`, and from outside
+  `s13_5_a_failing_nvidia_smi_or_exit_code_6_means_no_nvidia_card`. They
+  found nothing else to fix.
+- An automatic processor choice no longer falls to Vulkan: an automatic
+  choice only steps down, and the log says which build was missing
+  (decision 179). Tests: `s13_7_automatic_steps_down_to_vulkan_then_cpu`
+  (cpu case added), `s13_7_a_step_down_says_why`.
+- For a CUDA build, NVIDIA's libraries file is downloaded and checked right
+  after the program's file, before any unpacking, so the progress never
+  goes back from "unpacking" to a percentage (decision 178); and it is
+  unpacked into the program's own folder (S-13.17). Test:
+  `s13_17_cuda_libraries_come_before_unpacking_and_sit_beside_a_packed_program`
+  (a build with the program in `build/bin`).

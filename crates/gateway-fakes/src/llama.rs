@@ -175,6 +175,27 @@ pub fn llama_zip_packed(
     Ok(writer.finish().map_err(zip_error)?.into_inner())
 }
 
+/// A deflated zip holding `entries` (name and bytes), such as the stand-in
+/// for a release's NVIDIA libraries file (S-13.17).
+///
+/// # Errors
+///
+/// When the zip cannot be written.
+pub fn zip_of(entries: &[(&str, &[u8])]) -> Result<Vec<u8>, FakeError> {
+    let zip_error = |error: zip::result::ZipError| FakeError::Process(format!("zip: {error}"));
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for (name, bytes) in entries {
+        writer.start_file(*name, options).map_err(zip_error)?;
+        writer.write_all(bytes).map_err(|source| FakeError::Io {
+            action: "write the zip entry",
+            path: PathBuf::from(name),
+            source,
+        })?;
+    }
+    Ok(writer.finish().map_err(zip_error)?.into_inner())
+}
+
 /// How the zip's entries are packed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Packing {

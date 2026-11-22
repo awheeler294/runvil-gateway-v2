@@ -81,7 +81,11 @@ the code).
 - **The llama.cpp install** (left from milestone 2.1's review):
   - checking the download also against the digest and size PLAN.md
     records for the pinned build, not only GitHub's (the owner's call);
-  - after a checksum retry the `downloading: N%` log lines repeat from 0.
+  - after a checksum retry the `downloading: N%` log lines repeat from 0;
+  - (feature 9a review) GitHub release-list pages have no size cap or
+    overall time limit beyond 30 s to connect and 60 s of silence
+    (decision 180); no lock between `--install-llama-cpp` and a running
+    Gateway (decision 172).
 
 - **The model download** (left from milestone 2.2):
   - the SHA-256 is worked out in a second read of the finished file (S-18.5

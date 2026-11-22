@@ -1,7 +1,10 @@
 //! Finding llama-server and the automatic llama.cpp install (S-1.4, S-13),
 //! checked from outside: the built Gateway, the fake GitHub serving release
-//! `b12503` with the fake llama-server in its Vulkan build file, and the
-//! files and log the Gateway leaves.
+//! `b12503` with the fake llama-server in its Vulkan and processor build
+//! files, and the files and log the Gateway leaves. The automatic choice
+//! between those two depends on this computer's graphics, so either is
+//! accepted here; the choosing rules are tested inside the Gateway
+//! (OVERNIGHT-DECISIONS.md 175).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -21,10 +24,34 @@ mod tests {
     use serde_json::Value;
 
     pub(super) const TAG: &str = "b12503";
-    pub(super) const ASSET: &str = "llama-b12503-bin-win-vulkan-x64.zip";
-    const TAG_PATH: &str = "/repos/ggml-org/llama.cpp/releases/tags/b12503";
-    const DOWNLOAD_PATH: &str =
-        "/ggml-org/llama.cpp/releases/download/b12503/llama-b12503-bin-win-vulkan-x64.zip";
+    /// The release list's path (S-13.8).
+    pub(super) const LIST_PATH: &str = "/repos/ggml-org/llama.cpp/releases";
+    /// The start of every release file's download path.
+    pub(super) const DOWNLOADS: &str = "/ggml-org/llama.cpp/releases/download/";
+    /// The builds the fake serves, both holding the fake llama-server.
+    pub(super) const SERVED: [&str; 2] = ["vulkan", "cpu"];
+
+    /// The Windows x64 build file of release `TAG` for `backend`.
+    pub(super) fn asset_name(backend: &str) -> String {
+        format!("llama-{TAG}-bin-win-{backend}-x64.zip")
+    }
+
+    /// The backend the install chose, from its log line (one of [`SERVED`]).
+    pub(super) fn chosen(log: &str) -> String {
+        chosen_for(log, TAG)
+    }
+
+    /// [`chosen`], for release `tag`.
+    pub(super) fn chosen_for(log: &str, tag: &str) -> String {
+        let start = format!("llama.cpp {tag} (");
+        let at = log
+            .find(&start)
+            .unwrap_or_else(|| panic!("no {start:?} in:\n{log}"))
+            + start.len();
+        let backend = log[at..].split(' ').next().unwrap_or_default().to_owned();
+        assert!(SERVED.contains(&backend.as_str()), "{backend}");
+        backend
+    }
     /// How long the background work may take.
     pub(super) const BACKGROUND: Duration = Duration::from_secs(90);
 
@@ -34,21 +61,21 @@ mod tests {
     }
 
     /// The fake llama-server's state folder.
-    fn state(home: &TestHome) -> PathBuf {
+    pub(super) fn state(home: &TestHome) -> PathBuf {
         home.root().join("llama-state")
     }
 
     /// The fake GitHub's folder.
-    fn github_root(home: &TestHome) -> PathBuf {
+    pub(super) fn github_root(home: &TestHome) -> PathBuf {
         home.root().join("github")
     }
 
     /// A test home with the fake GitHub serving release `b12503`, whose
-    /// Vulkan build file holds the fake llama-server; `asset` adjusts the
-    /// file. Also the build file's bytes.
+    /// Vulkan and processor build files hold the fake llama-server; `asset`
+    /// adjusts each file. Also the build file's bytes.
     pub(super) fn with_github(
         test: &str,
-        asset: impl FnOnce(&mut Asset, u64),
+        asset: impl Fn(&mut Asset, u64),
     ) -> (TestHome, FakeServer, Vec<u8>) {
         let home = TestHome::new(test).unwrap();
         fs::create_dir_all(state(&home)).unwrap();
@@ -56,14 +83,20 @@ mod tests {
         let program = fake_exe("fake-llama-server").unwrap();
         let zip = llama::llama_zip(&program, &state(&home)).unwrap();
         fs::write(github_root(&home).join("build.zip"), &zip).unwrap();
-        let mut file = Asset::new(ASSET, "build.zip");
-        asset(&mut file, u64::try_from(zip.len()).unwrap());
+        let files = SERVED
+            .iter()
+            .map(|backend| {
+                let mut file = Asset::new(&asset_name(backend), "build.zip");
+                asset(&mut file, u64::try_from(zip.len()).unwrap());
+                file
+            })
+            .collect();
         configure(
             &home,
             &GithubConfig {
                 releases: vec![Release {
                     tag_name: TAG.to_owned(),
-                    assets: vec![file],
+                    assets: files,
                     ..Release::default()
                 }],
                 ..GithubConfig::default()
@@ -73,7 +106,7 @@ mod tests {
         (home, server.unwrap(), zip)
     }
 
-    fn configure(home: &TestHome, config: &GithubConfig) {
+    pub(super) fn configure(home: &TestHome, config: &GithubConfig) {
         github::write_config(&github_root(home), config).unwrap();
     }
 
@@ -103,8 +136,17 @@ mod tests {
         }
     }
 
+    /// The release file downloads the fake GitHub received.
+    pub(super) fn downloads(home: &TestHome) -> Vec<RequestRecord> {
+        record::requests(&github_root(home))
+            .unwrap()
+            .into_iter()
+            .filter(|request| request.path().starts_with(DOWNLOADS))
+            .collect()
+    }
+
     /// The requests the fake GitHub received for `path`.
-    fn requests_for(home: &TestHome, path: &str) -> Vec<RequestRecord> {
+    pub(super) fn requests_for(home: &TestHome, path: &str) -> Vec<RequestRecord> {
         record::requests(&github_root(home))
             .unwrap()
             .into_iter()
@@ -130,8 +172,8 @@ mod tests {
     }
 
     #[test]
-    fn s13_41_s13_3_s13_8_s13_11_s13_12_s13_13_s13_14_installs_the_pinned_build_once_answering() {
-        let (home, server, zip) = with_github("s13_41_installs_the_pinned_build", |_, _| {});
+    fn s13_41_s13_3_s13_8_s13_11_s13_12_s13_13_s13_14_installs_the_latest_build_once_answering() {
+        let (home, server, zip) = with_github("s13_41_installs_the_latest_build", |_, _| {});
         let command = GatewayCommand::new(&home)
             .env("RUNVIL_GITHUB_API_URL", server.url())
             .env("GH_TOKEN", "gh-test-token");
@@ -139,15 +181,18 @@ mod tests {
         let log = wait_for_log(&home, "using llama-server at");
         let install = own(&home).join("llama.cpp");
         let program = install.join(llama::program_name());
+        let backend = chosen(&log);
+        let asset = asset_name(&backend);
         let lines = [
             "no llama-server found (could not find llama-server: set [local] llama_server_path in gateway.toml or the RUNVIL_LLAMA_SERVER environment variable); local models are unavailable".to_owned(),
             "installing llama.cpp automatically: no llama-server found".to_owned(),
-            format!("llama.cpp {TAG} (vulkan build, {ASSET}, "),
-            format!("downloading {ASSET} ("),
+            "looking at this computer's graphics hardware...".to_owned(),
+            format!("llama.cpp {TAG} ({backend} build, {asset}, "),
+            format!("downloading {asset} ("),
             "unpacking".to_owned(),
             "trying the new llama-server".to_owned(),
             "switching to the new build".to_owned(),
-            format!("installed llama.cpp {TAG} (vulkan)"),
+            format!("installed llama.cpp {TAG} ({backend})"),
             format!("installed: {}", program.display()),
             format!("using llama-server at {}", program.display()),
         ];
@@ -168,8 +213,9 @@ mod tests {
         let record: Value =
             serde_json::from_slice(&fs::read(install.join("runvil-llama.json")).unwrap()).unwrap();
         assert_eq!(record["tag"], TAG);
-        assert_eq!(record["backend"], "vulkan");
-        assert_eq!(record["asset"], ASSET);
+        assert_eq!(record["backend"], backend.as_str());
+        assert_eq!(record["asset"], asset.as_str());
+        assert_eq!(record.get("runtime_asset"), None);
         assert_eq!(record["sha256"], sha256_hex(&zip).as_str());
         assert_eq!(record["size_bytes"], zip.len());
         assert_eq!(record["binary"], llama::program_name());
@@ -182,17 +228,18 @@ mod tests {
         assert!(program.is_file());
         assert_folders(&home, true);
 
-        // GitHub (S-13.3, S-13.8): the release by its tag, then its file
+        // GitHub (S-13.3, S-13.8): the release list, then the build file
         // from its own address; the token goes to neither, since the fake
         // is not api.github.com.
-        let asked = requests_for(&home, TAG_PATH);
+        let asked = requests_for(&home, LIST_PATH);
         assert_eq!(asked.len(), 1);
         assert_eq!(
             asked[0].header("accept"),
             Some("application/vnd.github+json")
         );
-        let downloads = requests_for(&home, DOWNLOAD_PATH);
+        let downloads = downloads(&home);
         assert_eq!(downloads.len(), 1);
+        assert_eq!(downloads[0].path(), format!("{DOWNLOADS}{TAG}/{asset}"));
         for request in asked.iter().chain(&downloads) {
             assert_eq!(request.header("authorization"), None);
         }
@@ -212,7 +259,7 @@ mod tests {
             "{second}"
         );
         assert!(!second.contains("installing llama.cpp"), "{second}");
-        assert_eq!(requests_for(&home, TAG_PATH).len(), 1);
+        assert_eq!(requests_for(&home, LIST_PATH).len(), 1);
         finish(home, server, gateway);
     }
 
@@ -225,13 +272,14 @@ mod tests {
         let log = wait_for_log(&home, "the automatic llama.cpp install failed");
         let expected = sha256_hex(b"not this file");
         let actual = sha256_hex(&zip);
+        let asset = asset_name(&chosen(&log));
         assert!(
             log.contains(&format!(
-                "the automatic llama.cpp install failed: {ASSET} checksum mismatch after retry: expected={expected} actual={actual}"
+                "the automatic llama.cpp install failed: {asset} checksum mismatch after retry: expected={expected} actual={actual}"
             )),
             "{log}"
         );
-        assert_eq!(requests_for(&home, DOWNLOAD_PATH).len(), 2);
+        assert_eq!(downloads(&home).len(), 2);
         assert_folders(&home, false);
         // The Gateway keeps serving (S-1.4).
         let answer = gateway_conformance::http::request(found.port, "GET", "/health", &[]).unwrap();
@@ -247,12 +295,13 @@ mod tests {
         let (gateway, _) = launch(&home, &server);
         let log = wait_for_log(&home, "the automatic llama.cpp install failed");
         assert!(
-            log.contains(&format!(
-                "no published SHA-256 for {ASSET}; not installing an unchecked build"
-            )),
+            SERVED.iter().any(|backend| log.contains(&format!(
+                "no published SHA-256 for {}; not installing an unchecked build",
+                asset_name(backend)
+            ))),
             "{log}"
         );
-        assert!(requests_for(&home, DOWNLOAD_PATH).is_empty());
+        assert!(downloads(&home).is_empty());
         assert_folders(&home, false);
         finish(home, server, gateway);
     }
@@ -288,13 +337,10 @@ mod tests {
             }
             let (gateway, _) = launch(&home, &server);
             let log = wait_for_log(&home, "the automatic llama.cpp install failed");
-            assert!(
-                log.contains(&format!("no published llama.cpp release is tagged {TAG}")),
-                "{log}"
-            );
+            assert!(log.contains("llama.cpp has no published release"), "{log}");
             gateway.kill().unwrap();
         }
-        assert!(requests_for(&home, DOWNLOAD_PATH).is_empty());
+        assert!(downloads(&home).is_empty());
         configure(
             &home,
             &GithubConfig {
@@ -323,7 +369,7 @@ mod tests {
         let exe = fake_exe("fake-llama-server").unwrap();
         let program = llama::install(&exe, folder, &state(home)).unwrap();
         let record = serde_json::json!({
-            "tag": TAG, "backend": "vulkan", "asset": ASSET, "sha256": "0".repeat(64),
+            "tag": TAG, "backend": "vulkan", "asset": asset_name("vulkan"), "sha256": "0".repeat(64),
             "size_bytes": 1, "binary": llama::program_name(),
             "installed_at": "2026-11-18T08:28:45Z", "backend_choice": "auto",
         });
@@ -366,7 +412,7 @@ mod tests {
         let (gateway, _) = launch(&home, &server);
         let log = wait_for_log(&home, "not installing llama.cpp automatically");
         assert!(log.contains("no llama-server found ("), "{log}");
-        assert!(requests_for(&home, TAG_PATH).is_empty());
+        assert!(requests_for(&home, LIST_PATH).is_empty());
         assert_eq!(fs::read(install.join("other.txt")).unwrap(), b"not ours");
         assert_eq!(fs::read_dir(&install).unwrap().count(), 1);
         finish(home, server, gateway);
@@ -390,7 +436,7 @@ mod tests {
             "{log}"
         );
         assert!(!log.contains("using llama-server at"), "{log}");
-        assert!(requests_for(&home, TAG_PATH).is_empty());
+        assert!(requests_for(&home, LIST_PATH).is_empty());
         assert_eq!(
             fs::read(install.join("runvil-llama.json")).unwrap(),
             record.as_bytes()
@@ -411,3 +457,7 @@ mod more;
 #[cfg(test)]
 #[path = "llama/chat.rs"]
 mod chat;
+
+#[cfg(test)]
+#[path = "llama/latest.rs"]
+mod latest;

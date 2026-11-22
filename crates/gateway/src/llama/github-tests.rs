@@ -1,6 +1,6 @@
 use reqwest::StatusCode;
 
-use super::{Asset, GitHub, Release, has_build_files, pick, refused, token_allowed};
+use super::{Asset, GitHub, Release, has_build_files, refused, token_allowed};
 
 fn asset(name: &str, digest: Option<&str>) -> Asset {
     Asset {
@@ -77,28 +77,11 @@ fn s13_11_only_a_sha256_digest_of_64_hex_digits_counts() {
 }
 
 #[test]
-fn s13_7_the_build_file_is_named_from_the_tag_and_system() {
-    let release = Release {
-        tag_name: "b12503".to_owned(),
-        draft: false,
-        assets: vec![
-            asset("llama-b12503-bin-win-cpu-x64.zip", None),
-            asset("llama-b12503-bin-win-vulkan-x64.zip", None),
-            asset("llama-b12503-bin-win-vulkan-x64.zip.sig", None),
-        ],
-    };
-    assert_eq!(
-        pick(&release, "win-vulkan-x64").map(|asset| asset.name.as_str()),
-        Some("llama-b12503-bin-win-vulkan-x64.zip")
-    );
-    assert!(pick(&release, "win-vulkan-arm64").is_none());
-}
-
-#[test]
 fn s13_4_a_release_without_build_files_counts_as_missing() {
     let release = |names: &[&str]| Release {
         tag_name: "b12503".to_owned(),
         draft: false,
+        published_at: None,
         assets: names.iter().map(|name| asset(name, None)).collect(),
     };
     assert!(!has_build_files(&release(&[])));

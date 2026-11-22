@@ -13,14 +13,15 @@
 //! Gateway's lifetime ([`job`]). The models' states and the model list are
 //! [`models`].
 //!
-//! The MVP installs one pinned official build (PLAN.md, the owner's
-//! decision 3): release [`PINNED_TAG`], its `win-vulkan-x64` build file,
-//! checked against GitHub's published digest. Following the newest release
-//! and choosing the backend for this computer are stage 2. The install
-//! lives in `<home>/.runvil/gateway-v2/llama.cpp` (decision 1), with its
-//! working folders beside it.
+//! The automatic install ([`automatic`]) takes the latest official
+//! release (S-13.4) and the build for this computer's graphics hardware
+//! (S-13.5 to S-13.7, S-13.17), checked against GitHub's published digest.
+//! The install lives in the program's own llama.cpp folder (S-13.2), with
+//! its working folders beside it.
 
+mod automatic;
 pub(crate) mod children;
+pub(crate) mod choose;
 pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
@@ -33,6 +34,7 @@ pub(crate) mod loads;
 pub(crate) mod memory;
 pub(crate) mod models;
 pub(crate) mod output;
+pub(crate) mod pick;
 pub(crate) mod place;
 pub(crate) mod port;
 pub(crate) mod record;
@@ -50,18 +52,9 @@ use std::thread;
 
 use crate::progress::{Progress, Summary};
 use crate::startup::places::Places;
+use crate::system::hardware;
 use find::{Found, Lookup, Source};
-use github::GitHub;
 use place::{Folders, Repair};
-
-/// The one llama.cpp release the MVP installs (PLAN.md, sprint 2).
-pub(crate) const PINNED_TAG: &str = "b12503";
-
-/// The MVP's backend: the Vulkan build (PLAN.md, the owner's decision 3).
-pub(crate) const BACKEND: &str = "vulkan";
-
-/// What an automatic install records as the choice (S-13.41).
-const AUTOMATIC: &str = "auto";
 
 /// The environment the llama.cpp side reads.
 #[derive(Debug, Clone, Default)]
@@ -74,6 +67,8 @@ pub(crate) struct Environment {
     pub(crate) github_api: Option<String>,
     /// `GH_TOKEN`, else `GITHUB_TOKEN` (S-13.8).
     pub(crate) token: Option<String>,
+    /// Where the graphics tools are (S-13.5).
+    pub(crate) tools: hardware::Tools,
 }
 
 impl Environment {
@@ -86,6 +81,7 @@ impl Environment {
             path: set("PATH"),
             github_api: text("RUNVIL_GITHUB_API_URL"),
             token: text("GH_TOKEN").or_else(|| text("GITHUB_TOKEN")),
+            tools: hardware::Tools::from_env(&var),
         }
     }
 }
@@ -170,7 +166,7 @@ fn in_background(
         return program(found);
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");
-    let installed = automatic_install(folders, environment, progress);
+    let installed = automatic::automatic_install(folders, environment, progress);
     progress.set(Summary::default());
     match installed {
         Ok(_) => program(look(folders, setting, environment)),
@@ -235,40 +231,6 @@ fn look(folders: &Folders, setting: Option<&Path>, environment: &Environment) ->
         }
     }
     found
-}
-
-/// The automatic first install (S-13.41): the pinned release, the Vulkan
-/// build, recorded as chosen automatically.
-fn automatic_install(
-    folders: &Folders,
-    environment: &Environment,
-    progress: &Progress,
-) -> Result<PathBuf, String> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
-    let github = GitHub::new(
-        environment.github_api.as_deref(),
-        environment.token.as_deref(),
-    )?;
-    let plan = install::Plan {
-        github: &github,
-        folders,
-        tag: PINNED_TAG,
-        backend: BACKEND,
-        system: system(),
-        backend_choice: AUTOMATIC,
-        progress,
-        version_limit: place::VERSION_LIMIT,
-    };
-    runtime.block_on(install::install(&plan))
-}
-
-/// The `<system>` part of the Vulkan build's name for this computer
-/// (S-13.7); the MVP has only the Windows x64 one.
-fn system() -> Option<&'static str> {
-    (cfg!(windows) && cfg!(target_arch = "x86_64")).then_some("win-vulkan-x64")
 }
 
 /// Whether `folder` is missing or empty.

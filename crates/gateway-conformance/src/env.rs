@@ -5,7 +5,10 @@
 //! into the test folder, and nothing else is passed on. So the variables of
 //! REQUIREMENTS R-42 (and any other that could lead to real files) are
 //! cleared by construction. GitHub is an address nothing answers at
-//! ([`NO_GITHUB`]) unless a test names the fake GitHub.
+//! ([`NO_GITHUB`]) unless a test names the fake GitHub. `RUNVIL_NVIDIA_SMI`
+//! names a file that is not there ([`NO_NVIDIA_SMI`]) unless a test names
+//! the fake graphics tool, so no real `nvidia-smi` ever runs (S-12.3,
+//! S-13.5; OVERNIGHT-DECISIONS.md 175).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -71,6 +74,10 @@ fn folder_variables(root: &Path, home: &Path) -> Vec<(&'static str, PathBuf)> {
 /// never reach the real internet.
 pub const NO_GITHUB: &str = "http://127.0.0.1:0";
 
+/// Where `RUNVIL_NVIDIA_SMI` points unless a test names the fake graphics
+/// tool: this file, which is never there, inside the test folder.
+pub const NO_NVIDIA_SMI: &str = "no-nvidia-smi.exe";
+
 /// Whether the GitHub address `api` is on this computer: an `http` or
 /// `https` address whose host is `127.0.0.1` (or another `127.x` address),
 /// `localhost` or `[::1]`. Anything else, an empty text included, could
@@ -124,6 +131,10 @@ pub fn gateway_environment(home: &TestHome) -> Vec<(OsString, OsString)> {
     vars.push((
         OsString::from("RUNVIL_GITHUB_API_URL"),
         OsString::from(NO_GITHUB),
+    ));
+    vars.push((
+        OsString::from("RUNVIL_NVIDIA_SMI"),
+        home.root().join(NO_NVIDIA_SMI).into_os_string(),
     ));
     for (name, path) in folder_variables(home.root(), &home.home()) {
         vars.push((OsString::from(name), path.into_os_string()));

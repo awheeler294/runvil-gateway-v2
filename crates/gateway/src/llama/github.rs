@@ -1,10 +1,13 @@
-//! Asking GitHub for llama.cpp's official release (S-13.3, S-13.4, S-13.7,
-//! S-13.8).
+//! Asking GitHub for llama.cpp's official releases (S-13.3, S-13.4,
+//! S-13.8): one release by its tag here, the release list and the latest
+//! release in [`releases`].
 //!
 //! The API address is `https://api.github.com`, or `RUNVIL_GITHUB_API_URL`
 //! (for tests). A token in `GH_TOKEN` or `GITHUB_TOKEN` goes as a bearer
 //! token only to `api.github.com` itself, over https on port 443, and never
-//! with a file download. The MVP asks for its one pinned release by tag.
+//! with a file download.
+
+mod releases;
 
 use std::time::Duration;
 
@@ -35,6 +38,10 @@ pub(crate) struct Release {
     /// Whether it is a draft (a draft counts as missing, S-13.4).
     #[serde(default)]
     pub(crate) draft: bool,
+    /// When it was published, such as `2026-11-01T12:00:00Z` (null for
+    /// a draft).
+    #[serde(default)]
+    pub(crate) published_at: Option<String>,
     /// Its files.
     #[serde(default)]
     pub(crate) assets: Vec<Asset>,
@@ -101,13 +108,17 @@ impl GitHub {
         &self.client
     }
 
-    /// The request for the release tagged `tag`: GitHub's JSON, with the
-    /// token when one may go there (S-13.8).
+    /// The request for the release tagged `tag`.
     pub(crate) fn release_request(&self, tag: &str) -> Result<reqwest::Request, String> {
-        let url = format!("{}/repos/{REPO}/releases/tags/{tag}", self.api);
+        self.request(&format!("{}/repos/{REPO}/releases/tags/{tag}", self.api))
+    }
+
+    /// A request for `url` on the API: GitHub's JSON, with the token when
+    /// one may go there (S-13.8).
+    fn request(&self, url: &str) -> Result<reqwest::Request, String> {
         let mut request = self
             .client
-            .get(&url)
+            .get(url)
             .header(ACCEPT, MEDIA_TYPE)
             .header(USER_AGENT, user_agent());
         if let Some(token) = &self.token {
@@ -118,9 +129,14 @@ impl GitHub {
             .map_err(|error| format!("cannot ask GitHub at {url} ({})", chain(&error)))
     }
 
-    /// The release tagged `tag` (S-13.4): a draft, or one without build
-    /// files, counts as missing.
+    /// The release tagged `tag` (S-13.4): a tag with characters other
+    /// than ASCII letters, digits, `.`, `_` and `-` is refused without
+    /// asking; a draft, a release not tagged `b<number>`, or one without
+    /// build files counts as missing.
     pub(crate) async fn release(&self, tag: &str) -> Result<Release, String> {
+        if !releases::tag_allowed(tag) {
+            return Err(no_release(tag));
+        }
         let request = self.release_request(tag)?;
         let response = self
             .client
@@ -142,7 +158,7 @@ impl GitHub {
             .map_err(|error| unreadable(chain(&error)))?;
         let release: Release =
             serde_json::from_slice(&body).map_err(|error| unreadable(error.to_string()))?;
-        if release.draft || !has_build_files(&release) || release.tag_name != tag {
+        if !releases::usable(&release) || release.tag_name != tag {
             return Err(no_release(tag));
         }
         Ok(release)
@@ -184,7 +200,7 @@ pub(crate) fn token_allowed(api: &str) -> bool {
 }
 
 /// S-13.4's error for a missing release.
-fn no_release(tag: &str) -> String {
+pub(crate) fn no_release(tag: &str) -> String {
     format!("no published llama.cpp release is tagged {tag}")
 }
 
@@ -216,13 +232,6 @@ pub(crate) fn has_build_files(release: &Release) -> bool {
                 .iter()
                 .any(|suffix| asset.name.strip_suffix(suffix).is_some())
     })
-}
-
-/// The build file of `release` for the `<system>` part `system`
-/// (S-13.7): `llama-<tag>-bin-<system>.zip`.
-pub(crate) fn pick<'a>(release: &'a Release, system: &str) -> Option<&'a Asset> {
-    let name = format!("llama-{}-bin-{system}.zip", release.tag_name);
-    release.assets.iter().find(|asset| asset.name == name)
 }
 
 #[cfg(test)]

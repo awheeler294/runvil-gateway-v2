@@ -20,6 +20,17 @@ pub(crate) fn unpack(archive: &Path, staging: &Path) -> Result<(), String> {
     unpack_zip(archive, staging).map_err(|reason| format!("unpacking {name} failed ({reason})"))
 }
 
+/// Unpacks the `.zip` at `archive` into `folder` beside what is already
+/// there, such as NVIDIA's libraries beside a CUDA build's program
+/// (S-13.17).
+pub(crate) fn unpack_beside(archive: &Path, folder: &Path) -> Result<(), String> {
+    let name = archive
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    fs::create_dir_all(folder).map_err(|error| format!("unpacking {name} failed ({error})"))?;
+    unpack_zip(archive, folder).map_err(|reason| format!("unpacking {name} failed ({reason})"))
+}
+
 /// The work of [`unpack`], with its reason when it fails.
 fn unpack_zip(archive: &Path, staging: &Path) -> Result<(), String> {
     let file = File::open(archive).map_err(|error| error.to_string())?;

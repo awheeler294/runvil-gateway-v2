@@ -25,6 +25,8 @@ fn record_naming(binary: &str) -> Record {
         installed_at: "2026-11-18T08:00:00Z".to_owned(),
         backend_choice: Some("auto".to_owned()),
         backend_choice_unavailable: false,
+        runtime_asset: None,
+        runtime_sha256: None,
     }
 }
 

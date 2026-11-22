@@ -11,7 +11,9 @@ use gateway_conformance::http::request;
 use gateway_conformance::{GatewayCommand, TestHome, gateway_environment};
 use serde_json::{Value, json};
 
-use super::tests::{BACKGROUND, TAG, finish, installed_in, launch, own, wait_for_log, with_github};
+use super::tests::{
+    BACKGROUND, SERVED, TAG, finish, installed_in, launch, own, wait_for_log, with_github,
+};
 
 /// The JSON of a `data:` block.
 fn data(block: &str) -> Value {
@@ -23,10 +25,10 @@ fn data(block: &str) -> Value {
 
 /// The download percentage in `text`, if it is the downloading text.
 fn downloading(text: &str) -> Option<u64> {
-    text.strip_prefix(&format!("Installing llama.cpp {TAG} (vulkan build): "))?
-        .strip_suffix('%')?
-        .parse()
-        .ok()
+    let rest = text.strip_prefix(&format!("Installing llama.cpp {TAG} ("))?;
+    let (backend, rest) = rest.split_once(" build): ")?;
+    assert!(SERVED.contains(&backend), "{text}");
+    rest.strip_suffix('%')?.parse().ok()
 }
 
 #[test]
@@ -228,7 +230,7 @@ fn a_test_gateway_never_sends_github_requests_through_a_proxy() {
         command = command.env(name, &address);
     }
     let (gateway, _) = start_live(&home, command).unwrap();
-    let log = wait_for_log(&home, &format!("installed llama.cpp {TAG} (vulkan)"));
+    let log = wait_for_log(&home, &format!("installed llama.cpp {TAG} ("));
     assert!(
         proxy.accept().is_err(),
         "a request went to the proxy:\n{log}"

@@ -15,7 +15,9 @@
 
 mod cards;
 mod disk;
+pub(crate) mod hardware;
 mod machine;
+pub(crate) mod nvidia;
 mod routes;
 
 use std::path::PathBuf;

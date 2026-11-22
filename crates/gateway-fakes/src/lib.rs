@@ -1,6 +1,6 @@
 //! Fake outside services for the Gateway's tests (REQUIREMENTS R-46).
 //!
-//! Three small programs, each reached by the Gateway only through settings a
+//! Four small programs, each reached by the Gateway only through settings a
 //! user could set:
 //!
 //! - `fake-llama-server` ([`llama`]): started by the Gateway exactly as it
@@ -12,6 +12,9 @@
 //!   `[hf] base_url`.
 //! - `fake-github` ([`github`]): llama.cpp's official releases at
 //!   `RUNVIL_GITHUB_API_URL`.
+//! - `fake-gpu-tool` ([`gpu_tool`]): `nvidia-smi`, `hipinfo` or `rocminfo`,
+//!   copied into a test folder under that name and reached through
+//!   `RUNVIL_NVIDIA_SMI` or `PATH`.
 //!
 //! The library holds the programs' code and what tests need to use them: the
 //! settings types (written as JSON files), [`FakeServer`] to start and stop
@@ -20,6 +23,7 @@
 //! `gateway` crate.
 
 pub mod github;
+pub mod gpu_tool;
 pub mod hf;
 mod http;
 pub mod llama;

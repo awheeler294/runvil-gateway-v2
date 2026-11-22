@@ -28,7 +28,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub use env::{CLEARED, NO_GITHUB, gateway_environment, github_is_local};
+pub use env::{CLEARED, NO_GITHUB, NO_NVIDIA_SMI, gateway_environment, github_is_local};
 pub use exe::{fake_exe, gateway_exe};
 pub use home::{TestHome, rename_folder};
 pub use launch::{Finished, GatewayCommand, NETWORK_VARIABLE, RunningGateway, run_program};
