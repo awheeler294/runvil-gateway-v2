@@ -575,10 +575,9 @@ S-19.20
 S-19.21
 S-19.22
 S-19.23
-S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25); the spec's own refusal texts for the Hugging Face cache (refused with the general text for now), other apps' folders and scan folders (part 22f)
-S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19); other apps' and scan folders are not listed yet
-S-19.27
-S-19.28  partly built: versions in remembered download folders, which are not listed yet; the Hugging Face cache's versions counting zero is not tested yet (part 22f)
+S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
+S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19, feature 23)
+S-19.28  partly built: versions in remembered download folders, which are not listed yet (feature 23)
 S-19.33
 S-19.34
 S-19.35
@@ -589,7 +588,7 @@ S-19.39
 S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
 S-19.41
 S-19.42
-S-19.43
+S-19.43  partly built: "the preview counts it" (S-19.28): the preview names models only by repo and version, which a file put in by hand has not, so it is never counted there (asked; the page shows the row's size)
 S-19.44
 S-19.45
 S-19.47
@@ -711,7 +710,7 @@ C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET
 C-9.1
 C-9.2
 C-9.3
-C-10.4  partly built: the routes not built yet (`/admin/config*`, `/admin/env`, `/admin/cloud-models*`, `/admin/restart`, `/admin/orphans`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
+C-10.4  partly built: the routes not built yet (`/admin/config*`, `/admin/env`, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
 C-12.3  partly built: its online and speech models (S-16, S-23)

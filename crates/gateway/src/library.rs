@@ -23,7 +23,8 @@
 //!
 //! Remove from disk and what it would free (S-19.24 to S-19.28) are in
 //! [`remove`]; a model's place and "Show in Explorer" (S-19.29 to S-19.32) in
-//! [`reveal`].
+//! [`reveal`]; the always empty unused companion files (S-19.27) beside the
+//! library's own routes.
 
 pub(crate) mod disk;
 mod facts;

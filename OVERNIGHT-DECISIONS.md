@@ -1888,3 +1888,31 @@ The owner is away; these are within the spec and easy to change later.
      through the registry in the mock's tab order. Today that is only
      llama.cpp (after where Gateway will go). The mock's other tabs appear
      when feature 35 builds them.
+
+## Sprint 12: feature 22 part f (Remove from disk, the rest)
+
+282. **Remove from disk takes a model's exact name or its location code**
+     (S-3.11, S-9.11), no longer public names. The page sends the name the
+     list gives, and COMPATIBILITY.md lists no Workshop call to this route,
+     so nothing breaks (22f review).
+283. **Scan or app folders placed inside the models folder keep their
+     files**, downloads included; their rows are not removable.
+284. **A file put in by hand that a settings entry reaches another way is
+     refused with "a file you set in gateway.toml".**
+285. **A projector that a settings entry names by path is kept, not
+     refused.**
+286. **For the owner:** S-19.43 says the removal preview counts a file you
+     put in by hand, but the preview finds models only by their Hugging
+     Face name, which these files lack. Nothing extra was built; the page
+     already shows the row's own size.
+287. **For the owner (S-19.43, the spec as written):** files you put into
+     the models folder yourself can now be removed with "Remove from disk"
+     (after the page's confirmation), with their projector when no other
+     model uses it. Until now they could not (decision 55).
+288. **For the owner:** a scan folder, LM Studio folder or Hugging Face
+     cache that holds the whole models folder (for example your home folder
+     added as a scan folder) does not stop Remove from disk inside the
+     models folder; otherwise Remove could never delete anything. S-19.26
+     says "never deletes from scan folders", so please confirm.
+289. **A row of an unknown kind is refused with "'<name>' was not removed:
+     the Gateway does not delete it"** (the spec has no text for it).

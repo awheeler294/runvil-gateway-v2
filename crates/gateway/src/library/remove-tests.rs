@@ -61,6 +61,7 @@ fn s19_24_s19_25_a_version_s_own_files_and_record_go_and_the_shared_projector_st
         .len();
     let promised = would_free(
         &models,
+        &Sources::default(),
         &scan(&models, &Sources::default(), &[]),
         "acme/eyes-gguf",
         Some("q8_0"),
@@ -102,14 +103,26 @@ fn s19_28_the_preview_counts_each_file_once_and_never_what_others_use() {
             .unwrap()
             .len()
     };
-    let whole = would_free(&models, &known, "ACME/Eyes-GGUF", None);
+    let whole = would_free(&models, &Sources::default(), &known, "ACME/Eyes-GGUF", None);
     assert_eq!(whole, 10 + 4 + 4 + record("Q8_0") + record("Q4_K_M"));
     assert_eq!(
-        would_free(&models, &known, "acme/Eyes-GGUF", Some("Q4_K_M")),
+        would_free(
+            &models,
+            &Sources::default(),
+            &known,
+            "acme/Eyes-GGUF",
+            Some("Q4_K_M")
+        ),
         4 + record("Q4_K_M")
     );
-    assert_eq!(would_free(&models, &known, "acme/Other", None), 0);
-    assert_eq!(would_free(&models, &known, "Eyes-GGUF", None), 0);
+    assert_eq!(
+        would_free(&models, &Sources::default(), &known, "acme/Other", None),
+        0
+    );
+    assert_eq!(
+        would_free(&models, &Sources::default(), &known, "Eyes-GGUF", None),
+        0
+    );
     // Nothing was deleted.
     assert_eq!(scan(&models, &Sources::default(), &[]).len(), 2);
 }
@@ -134,7 +147,10 @@ fn s19_26_a_file_the_settings_name_by_path_is_never_removed_even_in_the_models_f
         matches!(&refused, Failure::Refused(Refusal::SetByPath(name)) if name == "Mine"),
         "{refused:?}"
     );
-    assert_eq!(would_free(&models, &known, "acme/Tiny-GGUF", None), 0);
+    assert_eq!(
+        would_free(&models, &Sources::default(), &known, "acme/Tiny-GGUF", None),
+        0
+    );
     assert_eq!(fs::read(&file).unwrap(), b"weights");
     // Named by its path, it is not the download's to remove either.
     let refused =
@@ -171,7 +187,10 @@ fn s19_24_s19_26_a_version_leading_outside_the_models_folder_deletes_nothing() {
         matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))),
         "{refused:?}"
     );
-    assert_eq!(would_free(&models, &known, "acme/Tiny-GGUF", None), 0);
+    assert_eq!(
+        would_free(&models, &Sources::default(), &known, "acme/Tiny-GGUF", None),
+        0
+    );
     let left = cache.join("x").join("y");
     assert_eq!(fs::read(left.join("Tiny-Q8_0.gguf")).unwrap(), b"cached");
     assert!(
@@ -286,6 +305,7 @@ fn s19_24_s19_28_a_file_another_name_keeps_frees_nothing_in_the_preview_and_the_
         .len();
     let promised = would_free(
         &models,
+        &Sources::default(),
         &scan(&models, &Sources::default(), &[]),
         "acme/Tiny-GGUF",
         None,

@@ -2,11 +2,15 @@
 //! and what it would free (S-19.28), `POST /admin/library/remove-preview`.
 //! Its routes are in [`routes`]; the deleting itself in [`erase`].
 //!
-//! Only a version the Gateway downloaded into its models folder is
-//! removable (`removable` in the library, S-19.14): its files and its
-//! download record are the targets. A file a `[[local_model]]` entry names
-//! by its path is never removed (S-19.26), nor a file put into the models
-//! folder by hand (S-19.43 is on the later list). Before anything is
+//! A version the Gateway downloaded into its models folder, and a GGUF file
+//! put into it by hand with its projector (S-19.43), are removable
+//! (`removable` in the library, S-19.14): their files and download record
+//! are the targets. Every other kind is refused with its own words
+//! (S-19.24): a file a `[[local_model]]` entry names by its path (also
+//! reached another way), the Hugging Face cache, another app's folders, a
+//! scan folder; so is a target sitting in one of those places inside the
+//! models folder ([`kept`], S-19.26). A model is named by its exact name or
+//! its location code (S-3.11), never by a public name. Before anything is
 //! unloaded or deleted, every target that exists must sit (its folders
 //! resolved, a link at its end taken as the link) in the resolved models
 //! folder; then each is deleted through [`erase`], which checks again on
@@ -16,6 +20,7 @@
 //! name keeps, frees nothing. Empty folders are left.
 
 pub(crate) mod erase;
+pub(in crate::library) mod kept;
 pub(in crate::library) mod routes;
 
 use std::collections::HashSet;
@@ -27,10 +32,12 @@ use std::time::Instant;
 use super::Library;
 use super::disk::Sources;
 use super::found::record_file;
+use super::hide::is_location;
 use super::known::{self, Known};
 use crate::download::fetch::part_path;
 use crate::download::pick::parse_source;
-use erase::{Refused, delete_inside, is_inside, located, measure_inside, resolved};
+use erase::{Refused, compared, delete_inside, is_inside, located, measure_inside, resolved};
+use kept::Kept;
 
 /// Why a model is not removed, nothing deleted (S-19.24).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,10 +48,15 @@ pub(crate) enum Refusal {
     NotOnDisk(String),
     /// A file a `[[local_model]]` entry names by its path (S-19.26).
     SetByPath(String),
-    /// Not a download of the Gateway's, so not removable here.
-    NotTheGateways(String),
+    /// Another app's: LM Studio's, Ollama's or Hermes' (S-19.26).
+    OtherApp(String, &'static str),
+    /// In a folder the owner chose (a scan folder), never deleted from
+    /// (S-19.26).
+    ChosenFolder(String),
     /// In the Hugging Face cache, which is never written (S-19.24).
     InHfCache(String),
+    /// A kind of model Remove from disk does not know: never deleted.
+    NotRemovable(String),
     /// The models folder does not exist.
     NoModelsFolder,
     /// A target leads outside the models folder: where.
@@ -71,16 +83,6 @@ pub(crate) struct Plan {
     pub(crate) repo: Option<String>,
 }
 
-/// `path` written for comparing, as [`erase`] compares.
-fn compared(path: &Path) -> String {
-    let text = path.to_string_lossy().into_owned();
-    if cfg!(windows) {
-        text.to_lowercase()
-    } else {
-        text
-    }
-}
-
 /// `known`'s targets: its files, then its download record when it has one.
 fn targets(models_dir: &Path, known: &Known) -> Vec<PathBuf> {
     let mut targets = known.files.clone().unwrap_or_default();
@@ -93,21 +95,72 @@ fn targets(models_dir: &Path, known: &Known) -> Vec<PathBuf> {
     targets
 }
 
-/// Whether `known` may be removed at all (S-19.24, S-19.26), before its
-/// paths are looked at.
-fn removable(known: &Known) -> Result<(), Refusal> {
+/// Where the model files of the `[[local_model]]` entries of `known` that
+/// name a file by its path really lead (S-19.26).
+fn set_by_path(known: &[Known]) -> HashSet<String> {
+    known
+        .iter()
+        .filter(|model| model.added_by == "config" && model.repo.is_none())
+        .flat_map(model_files)
+        .filter_map(|file| resolved(file).ok())
+        .map(|real| compared(&real))
+        .collect()
+}
+
+/// `known`'s model files: its files without its projector.
+fn model_files(known: &Known) -> &[PathBuf] {
+    let all = known.files.as_deref().unwrap_or_default();
+    let models = if known.vision {
+        all.len().saturating_sub(1)
+    } else {
+        all.len()
+    };
+    all.get(..models).unwrap_or_default()
+}
+
+/// Whether `known`, whose targets are `targets`, may be removed at all
+/// (S-19.24, S-19.26, S-19.43), with the places `kept` keeps and the files
+/// `entries` the `[[local_model]]` entries name by their path.
+fn removable(
+    known: &Known,
+    targets: &[PathBuf],
+    kept: &Kept,
+    entries: &HashSet<String>,
+) -> Result<(), Refusal> {
+    let name = || known.name.clone();
     if known.files.is_none() {
-        return Err(Refusal::NotOnDisk(known.name.clone()));
+        return Err(Refusal::NotOnDisk(name()));
     }
-    match (known.removable, known.added_by, known.location) {
-        (true, _, _) => Ok(()),
+    match (known.added_by, known.location) {
         // A cache version, or a download (an entry's included) with a file
         // in the cache: S-19.24's cache text comes first.
-        (false, "hf_cache", _) | (false, _, Some("hf_cache")) => {
-            Err(Refusal::InHfCache(known.name.clone()))
-        }
-        (false, "config", _) => Err(Refusal::SetByPath(known.name.clone())),
-        (false, _, _) => Err(Refusal::NotTheGateways(known.name.clone())),
+        ("hf_cache", _) | (_, Some("hf_cache")) => return Err(Refusal::InHfCache(name())),
+        // An entry is removable only as a download it names (S-19.24).
+        ("config", _) if known.repo.is_none() => return Err(Refusal::SetByPath(name())),
+        ("lmstudio", _) => return Err(Refusal::OtherApp(name(), "LM Studio")),
+        ("ollama", _) => return Err(Refusal::OtherApp(name(), "Ollama")),
+        ("hermes", _) => return Err(Refusal::OtherApp(name(), "Hermes")),
+        ("scan_folder", _) => return Err(Refusal::ChosenFolder(name())),
+        // The kinds Remove from disk deletes, checked below.
+        ("config" | "download" | "models_folder", _) => {}
+        // Any other kind (a later one) is never deleted here.
+        _ => return Err(Refusal::NotRemovable(name())),
+    }
+    // Its model file is one an entry names by its path, reached another way.
+    if model_files(known)
+        .iter()
+        .filter_map(|file| resolved(file).ok())
+        .any(|real| entries.contains(&compared(&real)))
+    {
+        return Err(Refusal::SetByPath(name()));
+    }
+    if let Some(owner) = targets.iter().find_map(|target| kept.holding(target)) {
+        return Err(owner.refusal(name()));
+    }
+    if known.removable {
+        Ok(())
+    } else {
+        Err(Refusal::NotRemovable(name()))
     }
 }
 
@@ -142,10 +195,11 @@ fn used_by_others(known: &[Known], skip: impl Fn(&Known) -> bool) -> HashSet<Str
         .collect()
 }
 
-/// The model named exactly `name` in `known`, checked for removal: its
-/// targets and the resolved models folder.
+/// The model named exactly `name` in `known`, checked for removal with the
+/// places `kept` keeps: its targets and the resolved models folder.
 fn plan_of(
     models_dir: &Path,
+    kept: &Kept,
     known: &[Known],
     name: &str,
 ) -> Result<(Vec<PathBuf>, PathBuf), Refusal> {
@@ -153,10 +207,17 @@ fn plan_of(
         .iter()
         .find(|model| model.name == name)
         .ok_or_else(|| Refusal::NotOnDisk(name.to_owned()))?;
-    removable(model)?;
     let targets = targets(models_dir, model);
+    removable(model, &targets, kept, &set_by_path(known))?;
     let folder = checked(models_dir, &targets)?;
     Ok((targets, folder))
+}
+
+/// The check made again on each file where it is opened for deleting
+/// (S-19.26): whether its resolved path sits in a place `kept` keeps, or is
+/// a file a `[[local_model]]` entry names by its path (`entries`).
+fn keeper<'a>(kept: &'a Kept, entries: &'a HashSet<String>) -> impl Fn(&Path) -> bool + 'a {
+    move |real: &Path| kept.holds(real).is_some() || entries.contains(&compared(real))
 }
 
 /// Removes the model named exactly `name` from `models_dir` (S-19.24),
@@ -169,8 +230,11 @@ pub(super) fn remove_now(
     name: &str,
 ) -> Result<u64, Failure> {
     let known = known::scan(models_dir, sources, local_models);
-    let (targets, folder) = plan_of(models_dir, &known, name).map_err(Failure::Refused)?;
+    let kept = Kept::new(models_dir, sources);
+    let (targets, folder) = plan_of(models_dir, &kept, &known, name).map_err(Failure::Refused)?;
     let shared = used_by_others(&known, |model| model.name == name);
+    let entries = set_by_path(&known);
+    let keep = keeper(&kept, &entries);
     let mut freed = 0u64;
     for target in &targets {
         if let Ok(real) = resolved(target)
@@ -179,13 +243,22 @@ pub(super) fn remove_now(
             tracing::info!("kept {}: another model uses it", target.display());
             continue;
         }
-        match delete_inside(&folder, target) {
+        match delete_inside(&folder, &keep, target) {
             Ok(size) => freed = freed.saturating_add(size.unwrap_or(0)),
             Err(Refused::Outside(real)) => return Err(Failure::Refused(Refusal::Outside(real))),
+            // The disk changed since the check: a kept place, else a file an
+            // entry names.
+            Err(Refused::Kept(real)) => {
+                let refusal = match kept.holds(&real) {
+                    Some(owner) => owner.refusal(name.to_owned()),
+                    None => Refusal::SetByPath(name.to_owned()),
+                };
+                return Err(Failure::Refused(refusal));
+            }
             Err(Refused::Failed(path, error)) => return Err(Failure::Delete(path, error)),
         }
         // Its unfinished copy too; errors on that are ignored (S-19.24).
-        if let Err(refused) = delete_inside(&folder, &part_path(target)) {
+        if let Err(refused) = delete_inside(&folder, &keep, &part_path(target)) {
             tracing::warn!("an unfinished file was left: {refused:?}");
         }
     }
@@ -199,10 +272,14 @@ pub(super) fn remove_now(
 /// they really lead, and only when no model outside them uses them.
 pub(super) fn would_free(
     models_dir: &Path,
+    sources: &Sources,
     known: &[Known],
     repo: &str,
     version: Option<&str>,
 ) -> u64 {
+    let kept = Kept::new(models_dir, sources);
+    let entries = set_by_path(known);
+    let keep = keeper(&kept, &entries);
     let matches = |model: &Known| {
         let source = model
             .repo
@@ -217,7 +294,7 @@ pub(super) fn would_free(
     let mut counted = HashSet::new();
     let mut total = 0u64;
     for model in known.iter().filter(|model| matches(model)) {
-        let Ok((targets, folder)) = plan_of(models_dir, known, &model.name) else {
+        let Ok((targets, folder)) = plan_of(models_dir, &kept, known, &model.name) else {
             continue;
         };
         for target in targets {
@@ -231,7 +308,7 @@ pub(super) fn would_free(
                 continue;
             };
             if counted.insert(compared(&place))
-                && let Ok(Some(size)) = measure_inside(&folder, &target)
+                && let Ok(Some(size)) = measure_inside(&folder, &keep, &target)
             {
                 total = total.saturating_add(size);
             }
@@ -241,22 +318,32 @@ pub(super) fn would_free(
 }
 
 impl Library {
-    /// The model `given` names (its name, a location code or a public
-    /// name), checked for Remove from disk before anything is unloaded
-    /// (S-19.24); or why the disk could not be read.
+    /// The model `given` names (its exact name, or the location code of a
+    /// model named by its location, S-3.11, S-19.43; never a public name),
+    /// checked for Remove from disk before anything is unloaded (S-19.24);
+    /// or why the disk could not be read.
     pub(crate) async fn removal(
         self: Arc<Self>,
         given: &str,
     ) -> Result<Result<Plan, Refusal>, String> {
         let deadline = Instant::now() + self.wait;
         let known = self.current(deadline).await?;
-        let Some(model) = self.named(known.clone(), given) else {
+        let by_code = |model: &&Known| {
+            is_location(&model.name) && self.codes.code(&model.name).as_deref() == Some(given)
+        };
+        let found = known
+            .iter()
+            .find(|model| model.name == given)
+            .or_else(|| known.iter().find(by_code))
+            .cloned();
+        let Some(model) = found else {
             return Ok(Err(Refusal::NotFound));
         };
         let library = Arc::clone(&self);
         let name = model.name.clone();
         let checked = tokio::task::spawn_blocking(move || {
-            plan_of(&library.models_dir, &known, &name).map(|_| ())
+            let kept = Kept::new(&library.models_dir, &library.sources);
+            plan_of(&library.models_dir, &kept, &known, &name).map(|_| ())
         })
         .await
         .map_err(|error| format!("the disk work stopped: {error}"))?;
@@ -298,7 +385,13 @@ impl Library {
         let known = self.current(deadline).await?;
         let library = Arc::clone(&self);
         let work = tokio::task::spawn_blocking(move || {
-            would_free(&library.models_dir, &known, &repo, version.as_deref())
+            would_free(
+                &library.models_dir,
+                &library.sources,
+                &known,
+                &repo,
+                version.as_deref(),
+            )
         });
         match tokio::time::timeout(super::left(deadline), work).await {
             Ok(Ok(freed)) => Ok(freed),

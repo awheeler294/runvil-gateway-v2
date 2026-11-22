@@ -361,7 +361,7 @@ fn s19_5_s19_24_scan_folder_models_hide_helpers_and_are_not_removable() {
     assert_eq!(listed, [text(&kept)]);
     let refused = remove_now(&models, &sources, &[], &text(&kept)).unwrap_err();
     assert!(
-        matches!(refused, Failure::Refused(Refusal::NotTheGateways(_))),
+        matches!(refused, Failure::Refused(Refusal::ChosenFolder(_))),
         "{refused:?}"
     );
     assert_eq!(fs::read(&kept).unwrap(), b"kept");

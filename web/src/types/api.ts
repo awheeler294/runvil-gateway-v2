@@ -340,6 +340,12 @@ export interface ModelVersions {
 /** What the job does. */
 export type Operation = "install" | "update" | "switch";
 
+/** `GET /admin/orphans`'s answer (S-19.27). */
+export interface Orphans {
+  orphans: Record<string, unknown>[];
+  total_bytes: number;
+}
+
 /** `GET /admin/profiles`'s body (C-7.1). */
 export interface Profiles {
   profiles: string[];
@@ -466,6 +472,7 @@ export type LoadModelBody = LoadRequest;
 export type GetLoadProgressAnswer = LoadProgress;
 export type GetModelInfoAnswer = ModelInfo;
 export type GetModelPathAnswer = ModelPath;
+export type ListOrphansAnswer = Orphans;
 export type ListProfilesAnswer = Profiles;
 export type RevealModelAnswer = Revealed;
 export type RevealModelBody = RevealRequest;

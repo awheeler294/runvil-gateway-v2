@@ -865,3 +865,94 @@ before the fix):
   (`s19_31_nothing_is_opened_once_the_time_is_up` failed first).
 - **A folder always quoted:** `explorer "<folder>"`, so a comma in its name
   cannot split it (in the rewritten Windows command test).
+
+## Done: 22f
+
+Behind the scenes only; nothing on the page changed (its Remove from disk
+button and confirmation were already there).
+- **Files put into the models folder by hand can now be removed (S-19.43):**
+  their rows read `removable: true`, and Remove from disk deletes the file
+  (a split model's other parts too) and its projector when no other listed
+  model uses it, as for downloads: every target checked before anything is
+  unloaded or deleted, each file checked again through its own handle, a
+  link deleted only as a link, a file whose bytes another name keeps
+  counted as 0. Decision 55's "later" item is now built.
+- **Location codes (S-3.11):** `POST /admin/library/remove` takes a model's
+  exact name or, for a model named by its path, its location code (what a
+  program holding the key sees). It no longer takes a model's public name
+  (the file name alone), which S-9.11 does not list for this route.
+- **Each kind is refused with its own words (S-19.24, S-19.26), 409
+  `not_removable`, nothing deleted:** the Hugging Face cache; `it belongs
+  to LM Studio|Ollama|Hermes; the Gateway never deletes another app's
+  files`; `it is in a folder you chose; the Gateway does not delete files
+  there` (scan folders); a file a `[[local_model]]` entry names by its path,
+  also when the entry reaches it another way (a linked folder).
+- **Places inside the models folder stay safe (S-19.26):** a scan folder or
+  an LM Studio, Ollama or Hermes folder placed inside the models folder
+  keeps its files: a file put in by hand or a download sitting there reads
+  `removable: false`, is refused with that place's words, and counts 0 in
+  the preview. A place that holds the models folder keeps nothing of it.
+- **The preview (S-19.28):** the cache's versions count 0 (tested).
+- **`GET /admin/orphans` (S-19.27, C-8.5):** always `{"orphans": [],
+  "total_bytes": 0}`; this computer only, with the key or the sign-in cookie
+  (C-10.4).
+
+Files: new `library/remove/kept.rs` (+ `kept-tests.rs`), inside the library
+area; changes in `library/remove.rs`, `remove/routes.rs` (texts, description),
+`library/known.rs`, `library/disk.rs` (rows in kept places not removable),
+`library/routes.rs` (the orphans route, kept beside the library's routes as
+the route-area check asks) and its example, `library.rs`, the `list_library`
+description and example, `http-tests.rs`, `http-keyless-tests.rs`,
+`disk/scan-tests.rs`, `disk/sources-tests.rs`, `remove-tests.rs`.
+Conformance: new `tests/found/remove.rs`; `tests/found/models_folder.rs`
+(`removable` true). No new library. `docs/openapi.json` and the page's
+generated types refreshed by `cargo xtask docs`.
+`not-yet-built.txt`: S-19.27 removed; S-19.24, S-19.26 and S-19.28 now miss
+only the remembered download folders (feature 23); S-19.43 partly built
+(the preview question below); `/admin/orphans` left C-10.4's line.
+
+Left for later: remembered download folders (S-19.19's versions, each only
+inside its own subfolder, `... is outside the folder it was downloaded
+into`): feature 23 writes those folders and their layout, so their tests
+(`s19_24_a_remembered_folder_version_deletes_only_its_subfolder_files`,
+`s19_26_an_older_version_beside_a_newer_one_leaves_the_newer`) wait for it.
+
+Question for the owner: S-19.43 says "the preview counts it", but the
+preview (S-19.28) names models only by `repo` and `version`, and a file put
+in by hand has no repo, so it is never counted there. The page already shows
+such a row's own size as "Frees n GB". Nothing extra was built.
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): Remove from disk
+takes exact names and location codes only, never public names; a scan or
+other app's folder inside the models folder keeps its files (rows read not
+removable, refused with that place's words), while one holding the models
+folder keeps nothing of it; a downloaded version inside such a folder is
+kept too; a hand-put file that a `[[local_model]]` entry reaches through
+another spelling is refused as "a file you set in gateway.toml"; a projector
+an entry names by its path is kept (S-19.25), not a refusal; the orphans
+list's items are described as plain JSON objects (it is always empty).
+
+Review fixes (each test written first; which failed before the fix):
+- **A settings entry naming a download inside a kept place** (a scan folder
+  or another app's folder placed inside the models folder) now reads
+  `removable: false` like the download itself, and is refused with that
+  place's words; the check runs over every listed model, entries included
+  (`s19_26_an_entry_naming_a_download_in_a_kept_folder_is_not_removable`
+  failed first).
+- **Checked again where each file is opened for deleting:** the kept places
+  and the files the settings name by path are now judged on the handle's own
+  path too, not only the models folder, so a folder swapped for a junction
+  into a scan folder between the check and the delete deletes nothing
+  (`s19_26_a_folder_swapped_for_a_junction_into_a_kept_folder_deletes_nothing`
+  failed first).
+- **Each kind has its own arm:** a kind Remove from disk does not know gets
+  a general refusal, `'<name>' was not removed: the Gateway does not delete
+  it`, not the scan-folder words (`s19_24_an_unknown_kind_gets_the_general_refusal`
+  and the route's text test failed first).
+- **Test added (passed at once):** a file put in by hand that is a hard link
+  to LM Studio's file is removed only as that name, frees 0, and LM Studio's
+  file stays (this account cannot make file links).
+- One shared `compared()` (in `remove/erase.rs`) instead of three copies.
+
+More decision proposed: the general refusal's words above (the spec has
+none for a kind it does not list).

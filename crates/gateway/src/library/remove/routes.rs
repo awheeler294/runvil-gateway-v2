@@ -47,7 +47,9 @@ static REMOVE: Route = Route {
         id: "remove_model_files",
         description: "Deletes a local model's files from the disk and forgets the model; this cannot be undone. \
             A loaded model is unloaded first, and a download or load of its repo in progress makes it refuse. \
-            Only models the Gateway may remove are removed; a model outside the models folder is refused. \
+            Only versions the Gateway downloaded and GGUF files put into its models folder by hand (with their projector when no other model uses it) are removed; \
+            models in the Hugging Face cache, other apps' folders, scan folders or named by their path in the settings are refused with 409 `not_removable`. \
+            A model named by its location may be given as its location code. \
             To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
         tag: Tag::OnComputer,
         marks: Marks::DESTRUCTIVE,
@@ -115,7 +117,8 @@ static PREVIEW: Route = Route {
 )]
 #[schemars(description = "The model to remove (S-19.24).")]
 pub(super) struct RemoveRequest {
-    /// The model's name, as list_library gives it.
+    /// The model's name, as list_library gives it (a location code for a
+    /// model named by its location, with the key).
     pub(super) model: String,
 }
 
@@ -224,8 +227,16 @@ fn refused(refusal: Refusal, shown: impl Fn(&str) -> String, paths: bool) -> Api
             "'{}' was not removed: it is stored in the Hugging Face cache, outside the Gateway's models folder; it is not removed here",
             shown(&name)
         )),
-        Refusal::NotTheGateways(name) => not_removable(format!(
-            "'{}' was not removed: it is a file put into the models folder by hand; the Gateway does not delete it",
+        Refusal::OtherApp(name, app) => not_removable(format!(
+            "'{}' was not removed: it belongs to {app}; the Gateway never deletes another app's files",
+            shown(&name)
+        )),
+        Refusal::NotRemovable(name) => not_removable(format!(
+            "'{}' was not removed: the Gateway does not delete it",
+            shown(&name)
+        )),
+        Refusal::ChosenFolder(name) => not_removable(format!(
+            "'{}' was not removed: it is in a folder you chose; the Gateway does not delete files there",
             shown(&name)
         )),
         Refusal::NoModelsFolder => not_removable("the models folder does not exist".to_owned()),

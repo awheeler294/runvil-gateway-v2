@@ -15,6 +15,7 @@ export interface Routes {
     | "/admin/load-progress"
     | "/admin/model-info"
     | "/admin/model-path"
+    | "/admin/orphans"
     | "/admin/profiles"
     | "/admin/progress"
     | "/admin/status"

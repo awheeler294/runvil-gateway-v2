@@ -11,7 +11,11 @@
 //! Hermes' models, an Ollama tag loading through a link, not a copy, and a
 //! tag pulled again loading its new file (S-19.10 to S-19.14, S-19.46). In
 //! `found/scan.rs` (part 22e): scan folders from `[local] scan_dirs` and
-//! `--scan-dir` (S-1.5, S-19.15 to S-19.17).
+//! `--scan-dir` (S-1.5, S-19.15 to S-19.17). In `found/remove.rs` (part
+//! 22f): Remove from disk refuses each kind found outside the Gateway's own
+//! files with its words and deletes a file put into the models folder by
+//! hand (S-19.24 to S-19.28, S-19.43), and the unused companion files are
+//! always none (S-19.27).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -93,3 +97,7 @@ mod scan;
 #[cfg(test)]
 #[path = "found/reveal.rs"]
 mod reveal;
+
+#[cfg(test)]
+#[path = "found/remove.rs"]
+mod remove;

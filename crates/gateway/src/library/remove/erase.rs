@@ -13,6 +13,11 @@
 //! anything else: the handle is the file that was checked. Elsewhere the
 //! located path is checked, then deleted.
 //!
+//! Where the file is opened, its resolved path is also asked of the caller's
+//! `keep` (the places Remove from disk never deletes from, the files the
+//! `[[local_model]]` entries name, S-19.26), so a folder swapped meanwhile
+//! for a junction into one of those cannot make it delete a kept file.
+//!
 //! The space a deletion frees is the file's size, or nothing for a link or
 //! for a file whose bytes another name (a hard link) keeps.
 
@@ -26,13 +31,16 @@ use crate::library::disk::links::followable;
 pub(crate) enum Refused {
     /// It sits outside the models folder: where.
     Outside(PathBuf),
+    /// It sits, as opened, where Remove from disk never deletes (S-19.26):
+    /// where.
+    Kept(PathBuf),
     /// Deleting it failed: its path and why.
     Failed(PathBuf, io::Error),
 }
 
 /// `path` written for comparing: in lower case on Windows, where letter
 /// case does not tell files apart.
-fn compared(path: &Path) -> String {
+pub(crate) fn compared(path: &Path) -> String {
     let text = path.to_string_lossy().into_owned();
     if cfg!(windows) {
         text.to_lowercase()
@@ -108,19 +116,32 @@ fn freed(link: bool, names: u64, size: u64) -> u64 {
     if link || names > 1 { 0 } else { size }
 }
 
+/// Says whether a file, at the resolved path it was opened at, must be kept
+/// (S-19.26: a kept place, a file a `[[local_model]]` entry names).
+pub(crate) type Keep<'a> = &'a dyn Fn(&Path) -> bool;
+
 /// What deleting the file `path` names would free, when it sits inside
-/// `folder` (the models folder, resolved); `None` when there is no such
-/// file. Nothing is changed.
-pub(crate) fn measure_inside(folder: &Path, path: &Path) -> Result<Option<u64>, Refused> {
-    imp::inside(folder, path, false)
+/// `folder` (the models folder, resolved) and `keep` lets it go; `None`
+/// when there is no such file. Nothing is changed.
+pub(crate) fn measure_inside(
+    folder: &Path,
+    keep: Keep<'_>,
+    path: &Path,
+) -> Result<Option<u64>, Refused> {
+    imp::inside(folder, keep, path, false)
 }
 
 /// Deletes the file `path` names when it sits inside `folder` (the models
-/// folder, resolved): the space freed, or `None` when there is no such
-/// file. Nothing is deleted outside `folder`, nor a folder, nor what a
-/// link leads to.
-pub(crate) fn delete_inside(folder: &Path, path: &Path) -> Result<Option<u64>, Refused> {
-    imp::inside(folder, path, true)
+/// folder, resolved) and `keep`, asked where it was opened, lets it go:
+/// the space freed, or `None` when there is no such file. Nothing is
+/// deleted outside `folder`, nor what `keep` keeps, nor a folder, nor what
+/// a link leads to.
+pub(crate) fn delete_inside(
+    folder: &Path,
+    keep: Keep<'_>,
+    path: &Path,
+) -> Result<Option<u64>, Refused> {
+    imp::inside(folder, keep, path, true)
 }
 
 #[cfg(windows)]
@@ -140,7 +161,7 @@ mod imp {
         SetFileInformationByHandle,
     };
 
-    use super::{Refused, freed, is_inside};
+    use super::{Keep, Refused, freed, is_inside};
 
     /// The final path of the open `file`, its folders resolved.
     #[expect(
@@ -219,7 +240,12 @@ mod imp {
         }
     }
 
-    pub(super) fn inside(folder: &Path, path: &Path, delete: bool) -> Result<Option<u64>, Refused> {
+    pub(super) fn inside(
+        folder: &Path,
+        keep: Keep<'_>,
+        path: &Path,
+        delete: bool,
+    ) -> Result<Option<u64>, Refused> {
         let failed = |error: io::Error| Refused::Failed(path.to_path_buf(), error);
         let access = if delete {
             DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
@@ -241,6 +267,9 @@ mod imp {
         if !is_inside(folder, &real) {
             return Err(Refused::Outside(real));
         }
+        if keep(&real) {
+            return Err(Refused::Kept(real));
+        }
         let (attributes, size, names) = facts(&file).map_err(failed)?;
         if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
             return Err(failed(io::Error::other("it is not a file")));
@@ -260,9 +289,14 @@ mod imp {
     use std::os::unix::fs::MetadataExt;
     use std::path::Path;
 
-    use super::{Refused, freed, is_inside, located};
+    use super::{Keep, Refused, freed, is_inside, located};
 
-    pub(super) fn inside(folder: &Path, path: &Path, delete: bool) -> Result<Option<u64>, Refused> {
+    pub(super) fn inside(
+        folder: &Path,
+        keep: Keep<'_>,
+        path: &Path,
+        delete: bool,
+    ) -> Result<Option<u64>, Refused> {
         let failed = |error: io::Error| Refused::Failed(path.to_path_buf(), error);
         let place = match located(path) {
             Ok(place) => place,
@@ -271,6 +305,9 @@ mod imp {
         };
         if !is_inside(folder, &place) {
             return Err(Refused::Outside(place));
+        }
+        if keep(&place) {
+            return Err(Refused::Kept(place));
         }
         let meta = match std::fs::symlink_metadata(&place) {
             Ok(meta) => meta,

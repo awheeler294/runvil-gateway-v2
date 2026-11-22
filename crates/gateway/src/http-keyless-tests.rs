@@ -423,3 +423,23 @@ async fn c10_4_s19_30_s19_31_reveal_and_model_path_from_another_computer_are_403
         assert_eq!(message(keyless).await.as_deref(), Some(NEEDS_THE_KEY));
     }
 }
+
+#[tokio::test]
+async fn s19_27_c10_4_orphans_is_empty_here_and_403_from_another_computer() {
+    let served = served_main();
+    let path = "/admin/orphans";
+    for headers in [&[][..], &[KEY][..]] {
+        let response = answer(&served, "GET", path, ELSEWHERE, headers).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.headers()["content-length"], "0");
+    }
+    let keyless = answer(&served, "GET", path, HERE, &[]).await;
+    assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED);
+    let keyed = answer(&served, "GET", path, HERE, &[KEY]).await;
+    assert_eq!(keyed.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(keyed.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let value: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(value, serde_json::json!({"orphans": [], "total_bytes": 0}));
+}

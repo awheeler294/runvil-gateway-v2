@@ -82,7 +82,7 @@ async fn s19_8_s19_14_a_file_put_in_the_models_folder_is_a_row_by_its_path() {
         json!({
             "name": text(&file), "title": "My Model", "author": "local file",
             "quant": "GGUF", "repo": null, "downloaded": true, "size_bytes": 7,
-            "location": "gateway", "removable": false,
+            "location": "gateway", "removable": true,
             "files": [text(&file), text(&projector)],
             "added_by": "models_folder", "state": "unloaded", "error": null,
             "loaded": false, "reload_required": false, "memory_warning": null

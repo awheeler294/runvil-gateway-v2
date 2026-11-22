@@ -27,7 +27,7 @@
       "downloaded": true,
       "size_bytes": 2497281024,
       "location": "gateway",
-      "removable": false,
+      "removable": true,
       "files": ["C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf"],
       "added_by": "models_folder",
       "state": "unloaded",

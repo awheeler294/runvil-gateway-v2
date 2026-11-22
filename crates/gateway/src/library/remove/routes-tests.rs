@@ -138,6 +138,42 @@ fn s19_24_s3_10_refusals_use_the_spec_s_words_and_hide_paths_from_the_key() {
 }
 
 #[test]
+fn s19_24_each_kind_s_refusal_has_its_own_words() {
+    let shown = |name: &str| name.to_owned();
+    for (app, refusal) in [
+        ("LM Studio", Refusal::OtherApp("m".to_owned(), "LM Studio")),
+        ("Ollama", Refusal::OtherApp("m".to_owned(), "Ollama")),
+        ("Hermes", Refusal::OtherApp("m".to_owned(), "Hermes")),
+    ] {
+        let error = refused(refusal, shown, true);
+        assert_eq!(error.status(), 409);
+        assert_eq!(error.object()["code"], json!("not_removable"));
+        assert_eq!(
+            error.object()["message"],
+            json!(format!(
+                "'m' was not removed: it belongs to {app}; the Gateway never deletes another app's files"
+            ))
+        );
+    }
+    let error = refused(Refusal::NotRemovable("m".to_owned()), shown, true);
+    assert_eq!(error.status(), 409);
+    assert_eq!(error.object()["code"], json!("not_removable"));
+    assert_eq!(
+        error.object()["message"],
+        json!("'m' was not removed: the Gateway does not delete it")
+    );
+    let error = refused(Refusal::ChosenFolder("m".to_owned()), shown, true);
+    assert_eq!(error.status(), 409);
+    assert_eq!(error.object()["code"], json!("not_removable"));
+    assert_eq!(
+        error.object()["message"],
+        json!(
+            "'m' was not removed: it is in a folder you chose; the Gateway does not delete files there"
+        )
+    );
+}
+
+#[test]
 fn s19_24_s3_10_a_resolved_windows_path_is_shown_and_hidden_like_any_other() {
     let shown = |name: &str| name.to_owned();
     let verbatim = PathBuf::from(r"\\?\C:\Users\x\elsewhere\model.gguf");

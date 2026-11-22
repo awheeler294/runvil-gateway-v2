@@ -26,6 +26,11 @@ pub(crate) fn link_folder(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
 }
 
+/// Keeps nothing.
+fn nothing(_: &Path) -> bool {
+    false
+}
+
 /// A models folder and a folder beside it, outside it, each made.
 fn folders(scratch: &Scratch) -> (std::path::PathBuf, std::path::PathBuf) {
     let models = scratch.join("models");
@@ -42,10 +47,10 @@ fn s19_24_a_file_inside_the_models_folder_is_deleted_with_its_size() {
     let file = models.join("acme").join("Tiny").join("Tiny-Q8_0.gguf");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, b"weights").unwrap();
-    assert_eq!(delete_inside(&models, &file).unwrap(), Some(7));
+    assert_eq!(delete_inside(&models, &nothing, &file).unwrap(), Some(7));
     assert!(!file.exists());
     // Gone already: nothing to delete, no error.
-    assert_eq!(delete_inside(&models, &file).unwrap(), None);
+    assert_eq!(delete_inside(&models, &nothing, &file).unwrap(), None);
 }
 
 #[test]
@@ -55,7 +60,7 @@ fn s19_26_a_path_climbing_out_of_the_models_folder_deletes_nothing() {
     let victim = outside.join("keep.gguf");
     fs::write(&victim, b"not yours").unwrap();
     let climbing = models.join("..").join("outside").join("keep.gguf");
-    let refused = delete_inside(&models, &climbing).unwrap_err();
+    let refused = delete_inside(&models, &nothing, &climbing).unwrap_err();
     assert!(matches!(refused, Refused::Outside(_)), "{refused:?}");
     assert_eq!(fs::read(&victim).unwrap(), b"not yours");
 }
@@ -77,7 +82,7 @@ fn s19_26_a_link_or_junction_leading_out_of_the_models_folder_deletes_nothing() 
     link_folder(&cache, &acme.join("Tiny"));
     let through = acme.join("Tiny").join("Tiny-Q8_0.gguf");
     assert!(through.exists());
-    let refused = delete_inside(&models, &through).unwrap_err();
+    let refused = delete_inside(&models, &nothing, &through).unwrap_err();
     assert!(matches!(refused, Refused::Outside(_)), "{refused:?}");
     assert_eq!(fs::read(&victim).unwrap(), b"cached");
 }
@@ -92,8 +97,8 @@ fn s19_25_s19_26_a_hard_link_into_the_cache_deletes_only_the_models_folder_s_nam
     let name = models.join("linked.gguf");
     fs::hard_link(&victim, &name).unwrap();
     // Another name keeps the bytes: removing this one frees no space.
-    assert_eq!(measure_inside(&models, &name).unwrap(), Some(0));
-    assert_eq!(delete_inside(&models, &name).unwrap(), Some(0));
+    assert_eq!(measure_inside(&models, &nothing, &name).unwrap(), Some(0));
+    assert_eq!(delete_inside(&models, &nothing, &name).unwrap(), Some(0));
     assert!(!name.exists());
     assert_eq!(fs::read(&victim).unwrap(), b"cached bytes");
 }
@@ -104,11 +109,11 @@ fn s19_24_a_folder_is_never_deleted() {
     let (models, _) = folders(&scratch);
     let folder = models.join("acme");
     fs::create_dir_all(&folder).unwrap();
-    let refused = delete_inside(&models, &folder).unwrap_err();
+    let refused = delete_inside(&models, &nothing, &folder).unwrap_err();
     assert!(matches!(refused, Refused::Failed(..)), "{refused:?}");
     assert!(folder.is_dir());
     // Nor the models folder itself.
-    assert!(delete_inside(&models, &models).is_err());
+    assert!(delete_inside(&models, &nothing, &models).is_err());
     assert!(models.is_dir());
 }
 
@@ -147,8 +152,8 @@ fn s19_26_a_file_link_is_only_a_link_its_target_is_never_touched() {
         eprintln!("skipped: this account may not make file links ({error})");
         return;
     }
-    assert_eq!(measure_inside(&models, &link).unwrap(), Some(0));
-    assert_eq!(delete_inside(&models, &link).unwrap(), Some(0));
+    assert_eq!(measure_inside(&models, &nothing, &link).unwrap(), Some(0));
+    assert_eq!(delete_inside(&models, &nothing, &link).unwrap(), Some(0));
     assert!(fs::symlink_metadata(&link).is_err(), "the link is gone");
     assert_eq!(fs::read(&victim).unwrap(), b"another app's bytes");
 }
@@ -160,8 +165,8 @@ fn s19_26_a_junction_at_the_end_of_a_path_is_never_followed() {
     fs::write(outside.join("keep.gguf"), b"not yours").unwrap();
     let junction = models.join("looks-like.gguf");
     link_folder(&outside, &junction);
-    assert!(delete_inside(&models, &junction).is_err());
-    assert!(measure_inside(&models, &junction).is_err());
+    assert!(delete_inside(&models, &nothing, &junction).is_err());
+    assert!(measure_inside(&models, &nothing, &junction).is_err());
     assert!(fs::symlink_metadata(&junction).is_ok(), "left as it is");
     assert_eq!(fs::read(outside.join("keep.gguf")).unwrap(), b"not yours");
 }

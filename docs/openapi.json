@@ -689,7 +689,7 @@
     "/admin/library": {
       "get": {
         "operationId": "list_library",
-        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), and the models in scan folders ([local] scan_dirs and --scan-dir, named by their path), all only read and never removed, and whether each is loaded. Helper models other features download are left out. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
+        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path; removable like downloads), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), and the models in scan folders ([local] scan_dirs and --scan-dir, named by their path), these last only read and never removed, and whether each is loaded. Helper models other features download are left out. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
         "tags": [
           "Models already on the computer"
         ],
@@ -747,7 +747,7 @@
                       "downloaded": true,
                       "size_bytes": 2497281024,
                       "location": "gateway",
-                      "removable": false,
+                      "removable": true,
                       "files": [
                         "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf"
                       ],
@@ -819,7 +819,7 @@
     "/admin/library/remove": {
       "post": {
         "operationId": "remove_model_files",
-        "description": "Deletes a local model's files from the disk and forgets the model; this cannot be undone. A loaded model is unloaded first, and a download or load of its repo in progress makes it refuse. Only models the Gateway may remove are removed; a model outside the models folder is refused. To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
+        "description": "Deletes a local model's files from the disk and forgets the model; this cannot be undone. A loaded model is unloaded first, and a download or load of its repo in progress makes it refuse. Only versions the Gateway downloaded and GGUF files put into its models folder by hand (with their projector when no other model uses it) are removed; models in the Hugging Face cache, other apps' folders, scan folders or named by their path in the settings are refused with 409 `not_removable`. A model named by its location may be given as its location code. To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
         "tags": [
           "Models already on the computer"
         ],
@@ -1743,6 +1743,56 @@
                 "example": {
                   "path": "C:\\Users\\you\\.runvil\\models\\Qwen\\Qwen3-8B-GGUF\\Qwen3-8B-Q4_K_M.gguf",
                   "folder": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orphans": {
+      "get": {
+        "operationId": "list_orphans",
+        "description": "Lists the unused companion files (shared parts of image and video models) a free-up-space screen would offer. The Gateway lists no such models, so the list is always empty. It changes nothing. To free space taken by a local model, use remove_model_files instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The unused companion files: none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orphans"
+                },
+                "example": {
+                  "orphans": [],
+                  "total_bytes": 0
                 }
               }
             }
@@ -4234,6 +4284,30 @@
         ],
         "description": "What the job does."
       },
+      "Orphans": {
+        "type": "object",
+        "properties": {
+          "orphans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "The unused companion files: always empty."
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The bytes they take: always 0."
+          }
+        },
+        "required": [
+          "orphans",
+          "total_bytes"
+        ],
+        "description": "`GET /admin/orphans`'s answer (S-19.27)."
+      },
       "Profiles": {
         "type": "object",
         "properties": {
@@ -4343,7 +4417,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "The model's name, as list_library gives it."
+            "description": "The model's name, as list_library gives it (a location code for a\nmodel named by its location, with the key)."
           }
         },
         "required": [

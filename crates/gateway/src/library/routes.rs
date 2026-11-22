@@ -1,7 +1,7 @@
-//! The routes the library area signs up: `GET /admin/library` (S-9.7) and
-//! `GET /admin/model-info?model=` (S-9.17), for this computer only (C-10.4,
-//! S-3.4), with the key or the sign-in cookie (S-3.6). Only the sign-in
-//! cookie sees paths (S-3.9).
+//! The routes the library area signs up: `GET /admin/library` (S-9.7),
+//! `GET /admin/model-info?model=` (S-9.17) and `GET /admin/orphans`
+//! (S-19.27), for this computer only (C-10.4, S-3.4), with the key or the
+//! sign-in cookie (S-3.6). Only the sign-in cookie sees paths (S-3.9).
 
 use std::sync::Arc;
 
@@ -12,6 +12,7 @@ use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use super::{Details, Row};
 use crate::auth::query_value;
@@ -32,7 +33,7 @@ static LIBRARY: Route = Route {
     handler: library,
     doc: Operation {
         id: "list_library",
-        description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), and the models in scan folders ([local] scan_dirs and --scan-dir, named by their path), all only read and never removed, and whether each is loaded. Helper models other features download are left out. \
+        description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path; removable like downloads), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), and the models in scan folders ([local] scan_dirs and --scan-dir, named by their path), these last only read and never removed, and whether each is loaded. Helper models other features download are left out. \
             It changes nothing. \
             File names and folders are shown only to the Settings page signed in with its cookie. \
             For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
@@ -135,6 +136,64 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             )
             .into_response(),
         }
+    })
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static ORPHANS: Route = Route {
+    method: "GET",
+    pattern: "/admin/orphans",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: orphans,
+    doc: Operation {
+        id: "list_orphans",
+        description: "Lists the unused companion files (shared parts of image and video models) a free-up-space screen would offer. \
+            The Gateway lists no such models, so the list is always empty. \
+            It changes nothing. \
+            To free space taken by a local model, use remove_model_files instead.",
+        tag: Tag::OnComputer,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The unused companion files: none.",
+            content: Content::Json {
+                schema: schema::<Orphans>,
+                example: include_str!("examples/list_orphans.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/orphans`'s answer (S-19.27).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "Orphans")]
+pub(crate) struct Orphans {
+    /// The unused companion files: always empty.
+    orphans: Vec<Map<String, Value>>,
+    /// The bytes they take: always 0.
+    total_bytes: u64,
+}
+
+/// `GET /admin/orphans` (S-19.27, C-8.5): companion files are the shared
+/// parts of image and video models, which the Gateway does not list, so
+/// the list is always empty and nothing is ever removed.
+fn orphans(_gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let body = Orphans {
+            orphans: Vec::new(),
+            total_bytes: 0,
+        };
+        json(
+            StatusCode::OK,
+            serde_json::to_vec(&body).unwrap_or_default(),
+        )
     })
 }
 

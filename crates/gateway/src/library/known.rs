@@ -196,8 +196,8 @@ pub(super) fn hand_put(model: &FolderModel) -> Known {
         files: Some(model.all_files()),
         size: model.size,
         location: Some("gateway"),
-        // S-19.43 (removing them) comes with part 22f.
-        removable: false,
+        // S-19.43; false when it sits in a kept place (`remove::kept`).
+        removable: true,
         added_by: "models_folder",
         vision: model.projector.is_some(),
         context: None,
@@ -231,5 +231,6 @@ pub(super) fn scan(
         super::disk::found(models_dir, sources),
     );
     known.extend(found);
+    super::disk::keep_held(models_dir, sources, &mut known);
     known
 }

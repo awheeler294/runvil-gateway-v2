@@ -186,6 +186,26 @@ pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
     found
 }
 
+/// Marks not removable each model of `listed` (the `[[local_model]]`
+/// entries naming a download included) with a file in a place Remove from
+/// disk never deletes from, inside the models folder (S-19.26).
+pub(super) fn keep_held(models_dir: &Path, sources: &Sources, listed: &mut [Known]) {
+    let kept = super::remove::kept::Kept::new(models_dir, sources);
+    if kept.is_empty() {
+        return;
+    }
+    for known in listed.iter_mut().filter(|known| known.removable) {
+        if known
+            .files
+            .iter()
+            .flatten()
+            .any(|file| kept.holding(file).is_some())
+        {
+            known.removable = false;
+        }
+    }
+}
+
 impl super::Library {
     /// The same library, also listing the models in the Hugging Face cache
     /// `hf_cache` (S-19.6), unless S-2.18 or S-2.19 refuse it (the
