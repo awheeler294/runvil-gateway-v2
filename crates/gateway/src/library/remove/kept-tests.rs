@@ -374,6 +374,7 @@ fn s19_24_an_unknown_kind_gets_the_general_refusal() {
         vision: false,
         context: None,
         ollama: None,
+        link_folder: None,
     };
     let kept = Kept::default();
     let refused =

@@ -21,8 +21,13 @@ pub(crate) struct LocalModel {
     /// Its name (S-9.8).
     pub(crate) name: String,
     /// Where its file comes from: `org/repo:QUANT` for a Hugging Face model
-    /// (S-18.2).
+    /// (S-18.2), a file on this computer, or an `https` link (S-18.37).
     pub(crate) source: String,
+    /// `sha256`, the pin an `https` link's file or a file on this computer
+    /// is checked against (S-18.37); `None` when left out. Checked as
+    /// [`super::pins`] says.
+    #[serde(default)]
+    pub(crate) sha256: Option<String>,
     /// Its context, in tokens; `None` when left out.
     #[serde(default)]
     pub(crate) context: Option<u32>,

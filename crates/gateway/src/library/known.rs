@@ -36,6 +36,9 @@ pub(super) struct Known {
     pub(super) context: Option<u32>,
     /// The Ollama tag it is (S-19.11), loaded through links (S-19.12).
     pub(super) ollama: Option<Tag>,
+    /// For a model given by a pinned link (S-18.37): the Gateway's own
+    /// folder of its file, in use as a whole while it loads (S-19.38).
+    pub(super) link_folder: Option<PathBuf>,
 }
 
 /// `path`'s file name without a final `.gguf` (any letter case).
@@ -111,9 +114,21 @@ pub(super) fn entry(
         vision: false,
         context: model.context,
         ollama: None,
+        link_folder: None,
     };
-    let is_link = source.starts_with("https://") || source.starts_with("http://");
-    if is_link {
+    if crate::download::link::is_link(source) {
+        // Its file once downloaded (S-18.37), in the Gateway's own place
+        // for it, where no link or junction is followed. Not removable: an
+        // entry names it.
+        known.link_folder = Some(crate::download::link::link_folder(models_dir, source));
+        if look
+            && let Some(file) = crate::download::link::own_copy(models_dir, source)
+            && let Ok(meta) = std::fs::symlink_metadata(&file)
+        {
+            known.size = meta.len();
+            known.location = Some("gateway");
+            known.files = Some(vec![file]);
+        }
         return known;
     }
     if is_location(source) || source.to_ascii_lowercase().ends_with(".gguf") {
@@ -184,6 +199,7 @@ pub(super) fn download(version: &Version) -> Known {
         vision: version.projector.is_some(),
         context: None,
         ollama: None,
+        link_folder: None,
     }
 }
 
@@ -207,6 +223,7 @@ pub(super) fn hand_put(model: &FolderModel) -> Known {
         vision: model.projector.is_some(),
         context: None,
         ollama: None,
+        link_folder: None,
     }
 }
 

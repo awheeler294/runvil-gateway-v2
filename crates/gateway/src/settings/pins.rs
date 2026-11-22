@@ -1,0 +1,83 @@
+//! `sha256` pins (S-18.37): the problems of S-2.4 a pin and the `source`
+//! it pins can have, in a `[[local_model]]` entry, its
+//! `[local_model.multimodal_projector]` (S-14.34) and its
+//! `[local_model.speculative]` (S-15.30) tables, each prefixed
+//! `local_model "<name>": `, a table's own after its name and a colon.
+//!
+//! A plain `http://` link is refused, even with a pin; an `https` link
+//! needs a pin; a pin is 64 hexadecimal digits, any letter case; and a pin
+//! beside an `org/repo:QUANT` source (one that is neither a link nor a file
+//! on this computer) is refused, as Hugging Face's own checksums are used.
+//! A projector's `source = "auto"` may carry a pin (the spec names no
+//! problem for it). Values of the wrong kind were already reported and
+//! removed ([`super::schema`]).
+
+use toml::{Table, Value};
+
+use crate::download::link::is_link;
+
+/// The tables inside an entry that may hold a `source` and a pin.
+const TABLES: [&str; 2] = ["multimodal_projector", "speculative"];
+
+/// Adds a problem to `problems` for each pin rule `document` breaks.
+pub(super) fn check(document: &Table, problems: &mut Vec<String>) {
+    let entries = document
+        .get("local_model")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_table);
+    for entry in entries {
+        let name = entry
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let prefix = format!("local_model \"{name}\": ");
+        table(entry, &prefix, problems);
+        for inner in TABLES {
+            if let Some(found) = entry.get(inner).and_then(Value::as_table) {
+                table(found, &format!("{prefix}{inner}: "), problems);
+            }
+        }
+    }
+}
+
+/// The problems of the `source` and `sha256` of `table`, each after
+/// `prefix`.
+fn table(table: &Table, prefix: &str, problems: &mut Vec<String>) {
+    let source = table.get("source").and_then(Value::as_str);
+    let pin = table.get("sha256").and_then(Value::as_str);
+    if let Some(source) = source {
+        let https = source
+            .get(..8)
+            .is_some_and(|head| head.eq_ignore_ascii_case("https://"));
+        if is_link(source) && !https {
+            problems.push(format!(
+                "{prefix}{source} is plain http; only https links with a sha256 pin may be downloaded"
+            ));
+        } else if https && pin.is_none() {
+            problems.push(format!("{prefix}an https source needs a sha256 pin"));
+        }
+    }
+    if let Some(pin) = pin {
+        if pin.len() != 64 || !pin.chars().all(|c| c.is_ascii_hexdigit()) {
+            problems.push(format!("{prefix}sha256 must be 64 hexadecimal digits"));
+        }
+        if source.is_some_and(is_repo) {
+            problems.push(format!(
+                "{prefix}sha256 pins a link or a file; an org/repo:QUANT source is checked against Hugging Face's own checksums"
+            ));
+        }
+    }
+}
+
+/// Whether `source` names a Hugging Face model rather than a link, a file
+/// on this computer (S-9.8's locations and `.gguf` files) or the
+/// projector's `"auto"`.
+fn is_repo(source: &str) -> bool {
+    !crate::download::is_path_or_link(source) && source != "auto"
+}
+
+#[cfg(test)]
+#[path = "pins-tests.rs"]
+mod tests;

@@ -32,7 +32,9 @@ pub(crate) enum Source {
     /// A Hugging Face model, `org/repo:QUANT`, downloaded when its files
     /// are missing (S-18).
     Hub(String),
-    /// A link (S-18.37), not loaded yet.
+    /// An `https` link with a `sha256` pin (S-18.37): its copy in the models
+    /// folder, checked against the pin at each load and downloaded when
+    /// missing or no longer matching.
     Link,
     /// An Ollama tag, loaded through links (S-19.12), its manifest read
     /// again when its load starts (S-19.46).
@@ -144,11 +146,7 @@ impl Library {
         let (model, source) = if let Some(entry) = entry {
             let source = match &known.repo {
                 Some(repo) => Source::Hub(repo.clone()),
-                None if entry.source.starts_with("https://")
-                    || entry.source.starts_with("http://") =>
-                {
-                    Source::Link
-                }
+                None if crate::download::link::is_link(&entry.source) => Source::Link,
                 None => Source::File,
             };
             (entry.clone(), source)

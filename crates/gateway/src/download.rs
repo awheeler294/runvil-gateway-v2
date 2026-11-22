@@ -24,8 +24,10 @@
 //! reason and nothing is downloaded (S-1.4). Once its file is ready (the
 //! log line `model "<name>": its file is ready at <path>`), its model server
 //! is started. A model whose `source` is a GGUF file on this computer is
-//! started from that file without a download; a link (S-18.37) is not
-//! loaded yet. A model a load route has loaded or begun loading before its
+//! started from that file without a download, checked first against its
+//! `sha256` pin when it has one; an `https` link with a pin has its file
+//! made sure of ([`link`], S-18.37), the progress text naming that file. A
+//! model a load route has loaded or begun loading before its
 //! turn is left as it is. The load route's own downloads use [`for_load`]
 //! too (S-10.5), and an unload cancels either (S-10.9). Models are kept in
 //! the models folder (`[local] model_storage_dir`, S-2.16); the Hugging Face
@@ -34,6 +36,7 @@
 pub(crate) mod fetch;
 pub(crate) mod hub;
 pub(crate) mod label;
+pub(crate) mod link;
 pub(crate) mod list;
 pub(crate) mod mark;
 pub(crate) mod pick;
@@ -73,6 +76,26 @@ pub(crate) struct StartUp {
     pub(crate) loads: Arc<Loads>,
 }
 
+/// What a load's download brings.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum What<'a> {
+    /// A Hugging Face model's version, `org/repo:QUANT` (S-18.2).
+    Hub(&'a str),
+    /// The file of an `https` link with its pin (S-18.37).
+    Link(link::Pinned<'a>),
+}
+
+impl What<'_> {
+    /// The name the progress text gives the download of the model `name`
+    /// (S-18.35).
+    pub(crate) fn shown(&self, name: &str) -> String {
+        match self {
+            Self::Hub(_) => name.to_owned(),
+            Self::Link(pinned) => link::file_name(pinned.link),
+        }
+    }
+}
+
 /// The progress text while `name` downloads: `done` of `total` bytes, the
 /// total unknown while `None` (S-18.35).
 pub(crate) fn progress_text(name: &str, done: u64, total: Option<u64>) -> String {
@@ -86,21 +109,14 @@ pub(crate) fn progress_text(name: &str, done: u64, total: Option<u64>) -> String
 
 /// Whether `source` names a file on this computer or a link rather than a
 /// Hugging Face model: a link, a location (S-9.8) or a `.gguf` file.
-fn is_path_or_link(source: &str) -> bool {
+pub(crate) fn is_path_or_link(source: &str) -> bool {
     let bytes = source.as_bytes();
-    source.starts_with("https://")
-        || source.starts_with("http://")
+    link::is_link(source)
         || source.starts_with(['/', '\\'])
         || (bytes.first().is_some_and(u8::is_ascii_alphabetic)
             && bytes.get(1) == Some(&b':')
             && matches!(bytes.get(2), Some(b'\\' | b'/')))
         || source.to_ascii_lowercase().ends_with(".gguf")
-}
-
-/// Whether `source` is a link (S-18.37) rather than a file or a Hugging
-/// Face model.
-fn is_link(source: &str) -> bool {
-    source.starts_with("https://") || source.starts_with("http://")
 }
 
 /// Start-up step 8 (S-1.1, S-1.2): loads each profile model, one at a time,
@@ -136,11 +152,11 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 continue;
             }
         };
-        if is_link(&model.source) {
-            loader.models.not_waiting(name);
-            continue;
-        }
-        let on_disk = is_path_or_link(&model.source);
+        let pinned = link::is_link(&model.source).then(|| link::Pinned {
+            link: &model.source,
+            pin: model.sha256.as_deref().unwrap_or_default(),
+        });
+        let on_disk = pinned.is_none() && is_path_or_link(&model.source);
         let first = if on_disk {
             State::Loading
         } else {
@@ -153,19 +169,42 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
         if !start.loads.begin_start_up(name, first) {
             continue;
         }
+        let place = Place {
+            models_dir: &start.models_dir,
+            hf_base_url: &start.hf_base_url,
+            token: start.token.as_deref(),
+        };
         let file = if on_disk {
-            PathBuf::from(&model.source)
+            let file = PathBuf::from(&model.source);
+            // A file with a pin is checked before each load (S-18.37); an
+            // unload stops the check (S-18.2).
+            let stop = || loader.models.is_cancelled(name);
+            match model
+                .sha256
+                .as_deref()
+                .map(|pin| link::check_path(&file, &model.source, pin, &stop))
+            {
+                Some(Err(reason)) if reason == CANCELLED => {
+                    loader.models.cancelled(name, false);
+                    continue;
+                }
+                Some(Err(reason)) => {
+                    loader.fail(name, &format!("model \"{name}\": {reason}"));
+                    continue;
+                }
+                Some(Ok(())) | None => file,
+            }
+        } else if let Some(pinned) = pinned {
+            match for_load(&place, loader, name, What::Link(pinned)) {
+                Ok(file) => file,
+                Err(_) => continue,
+            }
         } else if let Some(reason) = loader.jobs.refuses_load(&start.models_dir, &model.source) {
             // A version the download manager writes (S-18.21).
             loader.fail(name, &format!("model \"{name}\": {reason}"));
             continue;
         } else {
-            let place = Place {
-                models_dir: &start.models_dir,
-                hf_base_url: &start.hf_base_url,
-                token: start.token.as_deref(),
-            };
-            match for_load(&place, loader, name, &model.source) {
+            match for_load(&place, loader, name, What::Hub(&model.source)) {
                 Ok(file) => file,
                 Err(_) => continue,
             }
@@ -185,23 +224,24 @@ pub(crate) struct Place<'a> {
     pub(crate) token: Option<&'a str>,
 }
 
-/// Makes sure of `source`'s files for the model `name`, `downloading`, on
-/// a runtime of its own, with the progress text of S-18.35; the first
-/// model file. An unload cancels it (S-10.9): the model is then `unloaded`
-/// and the partial file kept (S-18.4). A failure leaves the model `failed`
-/// with the reason; either way the reason is given back.
+/// Makes sure of `what`'s files for the model `name`, `downloading`, on a
+/// runtime of its own, with the progress text of S-18.35 (naming a pinned
+/// link's file); the first model file. An unload cancels it (S-10.9): the
+/// model is then `unloaded` and the partial file kept (S-18.4). A failure
+/// leaves the model `failed` with the reason; either way the reason is
+/// given back.
 pub(crate) fn for_load(
     place: &Place<'_>,
     loader: &Loader,
     name: &str,
-    source: &str,
+    what: What<'_>,
 ) -> Result<PathBuf, String> {
     let progress = &loader.progress;
     progress.set(Summary {
         busy: true,
-        text: progress_text(name, 0, None),
+        text: progress_text(&what.shown(name), 0, None),
     });
-    let fetched = in_runtime(place, loader, name, source);
+    let fetched = in_runtime(place, loader, name, what);
     match &fetched {
         Ok(file) => {
             tracing::info!("model \"{name}\": its file is ready at {}", file.display());
@@ -218,25 +258,37 @@ pub(crate) fn for_load(
     fetched
 }
 
+/// What [`in_runtime`] fetches, once read.
+enum Fetching<'a> {
+    /// A Hugging Face model's version.
+    Hub(HfSource),
+    /// A pinned link's file, and the address it is fetched from.
+    Link(link::Pinned<'a>, link::Address),
+}
+
 /// [`for_load`]'s download, on a runtime of its own, unless an unload
 /// cancels it first.
 fn in_runtime(
     place: &Place<'_>,
     loader: &Loader,
     name: &str,
-    source: &str,
+    what: What<'_>,
 ) -> Result<PathBuf, String> {
-    let source = pick::parse_source(source)?;
+    let wanted = match what {
+        What::Hub(source) => Fetching::Hub(pick::parse_source(source)?),
+        What::Link(pinned) => Fetching::Link(pinned, link::fetch_address(pinned.link)?),
+    };
     let hub = Hub::new(place.hf_base_url, place.token)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
+    let shown = what.shown(name);
     let mut on_progress = |done: u64, total: u64| {
         loader.models.download_progress(name, done, total);
         loader.progress.set(Summary {
             busy: true,
-            text: progress_text(name, done, Some(total)),
+            text: progress_text(&shown, done, Some(total)),
         });
     };
     let mut changes = loader.models.changes();
@@ -248,8 +300,27 @@ fn in_runtime(
                 }
             }
         };
+        let fetched = async {
+            match &wanted {
+                Fetching::Hub(source) => {
+                    ensure_files(&hub, place.models_dir, source, &mut on_progress).await
+                }
+                Fetching::Link(pinned, address) => {
+                    let stop = || loader.models.is_cancelled(name);
+                    link::ensure(
+                        &hub,
+                        place.models_dir,
+                        *pinned,
+                        address,
+                        &mut on_progress,
+                        &stop,
+                    )
+                    .await
+                }
+            }
+        };
         tokio::select! {
-            fetched = ensure_files(&hub, place.models_dir, &source, &mut on_progress) => fetched,
+            fetched = fetched => fetched,
             () = cancelled => Err(CANCELLED.to_owned()),
         }
     })

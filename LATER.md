@@ -235,3 +235,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the
 
 - Windows sign-out: the Gateway is ended without its clean stop (12.10
   review); the spec says nothing (decision 349).
+
+- The checksum read after any finished download (Hugging Face too) does not
+  notice an unload until it ends; a web-link copy check does (12.11 review).

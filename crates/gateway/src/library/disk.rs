@@ -81,6 +81,7 @@ pub(super) fn cached(version: &CacheVersion) -> Known {
         vision: version.projector.is_some(),
         context: None,
         ollama: None,
+        link_folder: None,
     }
 }
 

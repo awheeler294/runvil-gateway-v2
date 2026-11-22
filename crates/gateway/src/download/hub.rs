@@ -7,7 +7,10 @@
 //! method kept). The token goes only to an address with `[hf] base_url`'s
 //! scheme, host (letter case aside) and port, with a path inside its path
 //! as whole segments; once a redirect leaves that address, the token is not
-//! sent again for that request, so a file host never sees it.
+//! sent again for that request, so a file host never sees it. A pinned
+//! link's request (S-18.37) follows a redirect only to an `https` address
+//! in the real Gateway, and only to this computer in a test build
+//! ([`Redirects`]); one it refuses is never requested.
 
 use std::fmt;
 use std::time::Duration;
@@ -27,6 +30,52 @@ pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The most redirects one request follows (S-17.4).
 const MAX_REDIRECTS: usize = 20;
+
+/// Which redirects a request follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Redirects {
+    /// Any (Hugging Face's own requests).
+    Any,
+    /// Only to `https` addresses (a pinned link in the real Gateway).
+    HttpsOnly,
+    /// Only to addresses on this computer (a pinned link in a test build,
+    /// whose stand-in is on loopback).
+    Loopback,
+}
+
+/// Why a request got no answer to use.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum GetError {
+    /// No answer: worth another try.
+    NoAnswer(String),
+    /// A redirect the rule does not follow: final.
+    Refused(String),
+}
+
+/// Whether `url` is an `http` or `https` address on this computer:
+/// `localhost` or a loopback address.
+pub(crate) fn on_loopback(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some_and(|host| {
+            host.eq_ignore_ascii_case("localhost")
+                || host
+                    .trim_start_matches('[')
+                    .trim_end_matches(']')
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_loopback())
+        })
+}
+
+/// Why `rule` does not follow a redirect to `next`, if it does not.
+fn refused(rule: Redirects, next: &Url) -> Option<&'static str> {
+    match rule {
+        Redirects::Any => None,
+        Redirects::HttpsOnly => (next.scheme() != "https")
+            .then_some("a redirect to an address that is not https is not followed"),
+        Redirects::Loopback => (!on_loopback(next))
+            .then_some("a redirect off this computer is not followed in a test build"),
+    }
+}
 
 /// Hugging Face at `[hf] base_url`, with the token a request may carry.
 /// Its `Debug` never shows the token.
@@ -114,8 +163,23 @@ impl Hub {
     /// itself. The answer, or why there was none (for S-17.3's
     /// `contacting Hugging Face: <reason>`).
     pub(crate) async fn get(&self, url: &str, from: Option<u64>) -> Result<Response, String> {
-        let mut url =
-            Url::parse(url).map_err(|error| format!("{url} is not an address ({error})"))?;
+        self.get_following(url, from, Redirects::Any)
+            .await
+            .map_err(|error| match error {
+                GetError::NoAnswer(reason) | GetError::Refused(reason) => reason,
+            })
+    }
+
+    /// [`Hub::get`], following only the redirects `rule` allows; a redirect
+    /// it refuses is never requested.
+    pub(crate) async fn get_following(
+        &self,
+        url: &str,
+        from: Option<u64>,
+        rule: Redirects,
+    ) -> Result<Response, GetError> {
+        let mut url = Url::parse(url)
+            .map_err(|error| GetError::NoAnswer(format!("{url} is not an address ({error})")))?;
         let mut token_allowed = true;
         for _ in 0..=MAX_REDIRECTS {
             token_allowed = token_allowed && self.may_carry_token(&url);
@@ -129,13 +193,21 @@ impl Hub {
             if let Some(token) = self.token.as_deref().filter(|_| token_allowed) {
                 request = request.header(AUTHORIZATION, format!("Bearer {token}"));
             }
-            let response = request.send().await.map_err(|error| chain(&error))?;
+            let response = request
+                .send()
+                .await
+                .map_err(|error| GetError::NoAnswer(chain(&error)))?;
             let Some(next) = redirect(&url, &response) else {
                 return Ok(response);
             };
+            if let Some(reason) = refused(rule, &next) {
+                return Err(GetError::Refused(reason.to_owned()));
+            }
             url = next;
         }
-        Err(format!("more than {MAX_REDIRECTS} redirects"))
+        Err(GetError::NoAnswer(format!(
+            "more than {MAX_REDIRECTS} redirects"
+        )))
     }
 }
 

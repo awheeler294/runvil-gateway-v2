@@ -327,7 +327,9 @@ impl Loads {
                 return Err(refused);
             }
             self.check_files(&target)?;
-            if target.file.is_none() {
+            // A link's copy is checked against its pin, and fetched again
+            // when it no longer matches (S-18.37).
+            if target.file.is_none() || target.source == Source::Link {
                 models.downloading(&name);
             }
             drop(room);
@@ -351,8 +353,7 @@ impl Loads {
     }
 
     /// The refusal of a load whose files cannot be had: a file on this
-    /// computer that is missing (S-1.7, `failed`), or a link (S-18.37, not
-    /// built).
+    /// computer that is missing (S-1.7, `failed`).
     fn check_files(&self, target: &Target) -> Result<(), ApiError> {
         let name = &target.name;
         match (&target.source, &target.file) {
@@ -365,12 +366,6 @@ impl Loads {
                     "model_file_missing",
                     reason,
                 ))
-            }
-            (Source::Link, None) => {
-                let reason =
-                    format!("model \"{name}\": a model given by a link cannot be loaded yet");
-                self.loader.fail(name, &reason);
-                Err(load_failed(reason))
             }
             _ => Ok(()),
         }

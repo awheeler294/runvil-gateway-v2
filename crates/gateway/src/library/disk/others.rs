@@ -78,6 +78,7 @@ pub(super) fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
         vision: model.projector.is_some(),
         context: None,
         ollama: None,
+        link_folder: None,
     }
 }
 
@@ -104,6 +105,7 @@ pub(super) fn tag(model: &OllamaModel) -> Known {
         vision: files.projector.is_some(),
         context: None,
         ollama: Some(model.tag.clone()),
+        link_folder: None,
     }
 }
 

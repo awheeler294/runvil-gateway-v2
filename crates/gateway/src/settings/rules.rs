@@ -1,6 +1,7 @@
 //! The checks that look at several keys or entries at once (S-2.4, S-2.5):
 //! names used twice, profiles, connections and the models naming them,
-//! aliases, speech models in profiles, and a few rules inside one entry.
+//! aliases, speech models in profiles, and a few rules inside one entry
+//! (with the `sha256` pins', [`super::pins`]).
 //! They run on the document once [`super::schema`] has removed the values
 //! of the wrong kind.
 
@@ -15,6 +16,7 @@ pub(super) fn check(document: &Table, problems: &mut Vec<String>) {
     endpoints(document, problems);
     aliases(document, problems);
     local_models(document, problems);
+    super::pins::check(document, problems);
     web_search(document, problems);
 }
 

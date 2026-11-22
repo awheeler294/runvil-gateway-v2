@@ -254,3 +254,21 @@ async fn s19_4_s19_12_an_ollama_tag_loads_through_its_links() {
     assert_eq!(found.file, Some(blob.clone()));
     assert_eq!(found.model.source, blob.to_string_lossy());
 }
+
+#[tokio::test]
+async fn s18_37_a_link_s_file_is_found_once_it_is_downloaded() {
+    let scratch = Scratch::new("target-link");
+    let models_dir = scratch.join("models");
+    let link = "https://files.example/org/repo/resolve/main/linked.gguf";
+    let library = library(&models_dir, vec![entry("linked", link)]);
+    let missing = target(&library, Some("linked")).await.unwrap();
+    assert_eq!(missing.source, Source::Link);
+    assert_eq!(missing.file, None);
+    // Once in its place (S-18.37), the library knows its file.
+    let file = crate::download::link::place_of(&models_dir, link);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"weights").unwrap();
+    let found = target(&library, Some("linked")).await.unwrap();
+    assert_eq!(found.source, Source::Link);
+    assert_eq!(found.file, Some(file));
+}

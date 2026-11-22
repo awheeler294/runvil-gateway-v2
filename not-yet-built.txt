@@ -285,7 +285,7 @@ S-11.21
 S-11.22
 S-11.23
 S-11.24
-S-11.25  partly built: `sha256` as the download's checksum pin (S-18.37; part 3d of PLAN-OLD-SETTINGS.md); leaving `--flash-attn off` out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`)
+S-11.25  partly built: leaving `--flash-attn off` out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`)
 S-11.26
 S-12.2
 S-12.3  partly built: only finding the program (used by S-13.5); the card list it gives (`--query-gpu=index,name,memory.total,memory.free`), `CUDA_VISIBLE_DEVICES`, and its failure reasons come with feature 13
@@ -549,9 +549,9 @@ S-18.31
 S-18.32
 S-18.33
 S-18.34  partly built: a download started by a load route (no load routes yet, S-10.5)
-S-18.35  partly built: several things at once (S-10.23's rule); the names for jobs from the download routes or a request (`source`) and for a pinned link (S-18.37)
+S-18.35  partly built: several things at once (S-10.23's rule); the names for jobs from the download routes or a request (`source`)
 S-18.36
-S-18.37
+S-18.37  partly built: the projector's and helper model's own links and pinned files (their tables' `source` and `sha256` are checked at start-up only; `--mmproj` and helper models are not built, S-14.34, S-15.30); the speed limit (S-18.12, not built for any download)
 S-18.38
 S-18.39
 S-18.40

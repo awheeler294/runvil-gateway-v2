@@ -18,7 +18,7 @@ use crate::library::disk::others::OtherApps;
 use crate::library::disk::scan::ScanDir;
 use crate::library::found::tests::download;
 use crate::library::remove::erase::tests::link_folder;
-use crate::llama::models::Models;
+use crate::llama::models::{Models, State};
 use crate::llama::scratch::Scratch;
 
 /// More builders for a test library.
@@ -263,5 +263,42 @@ async fn s19_38_s19_24_the_holds_outlive_a_dropped_request() {
             .join("Tiny-GGUF")
             .join("Tiny-Q8_0.gguf")
             .exists()
+    );
+}
+
+#[tokio::test]
+async fn s19_38_s18_37_a_link_model_s_download_keeps_its_folder() {
+    let scratch = Scratch::new("clear-link-download");
+    let own = own(&scratch);
+    let link = "https://files.example/org/repo/resolve/main/linked.gguf";
+    let file = crate::download::link::place_of(&own.models, link);
+    let folder = file.parent().unwrap().to_path_buf();
+    // Its unfinished file and the pin it was begun for.
+    write(&crate::download::fetch::part_path(&file), 9);
+    write(&crate::download::link::pin_path(&file), 64);
+    write(&own.models.join("hand.gguf"), 2);
+    let models = Models::new(["linked".to_owned()], 0);
+    assert!(models.try_begin("linked", State::Downloading));
+    let library = made(
+        &scratch,
+        &own,
+        vec![entry("linked", link)],
+        &models,
+        |library| library,
+    );
+    let results = clear(&library, &["gateway_models"]);
+    assert_eq!(results[0]["errors"], json!([in_use(&folder)]));
+    assert_eq!(results[0]["freed_bytes"], 2);
+    assert_eq!(
+        fs::read(crate::download::fetch::part_path(&file))
+            .unwrap()
+            .len(),
+        9
+    );
+    assert_eq!(
+        fs::read(crate::download::link::pin_path(&file))
+            .unwrap()
+            .len(),
+        64
     );
 }

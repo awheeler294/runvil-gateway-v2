@@ -38,7 +38,8 @@ const OLD_FORMAT: &str = include_str!("old-format.toml");
 fn s2_32_c12_3_every_key_of_the_existing_format_is_accepted() {
     let settings = read(OLD_FORMAT).unwrap();
     assert_eq!(settings.api_key.as_str(), "value");
-    assert_eq!(settings.local_models.len(), 1);
+    // Its pinned link model (S-18.37) is an entry too, outside the profile.
+    assert_eq!(settings.local_models.len(), 2);
     // The profile's speech model is not a start-up local model (S-23.3).
     assert_eq!(settings.start_up_models(Some("default")), ["local-chat"]);
     // Each key with no effect is named once (S-2.5).

@@ -32,3 +32,6 @@ on what's new. Newest last.
 - **2:12 PM, 12.9, feature 12's part for old settings: chat template file.**
   An old settings file's chat template file now reaches llama.cpp, after the same
   folder safety checks as everything else.
+- **2:40 PM, 12.10, feature 6: the tray icon stays.** To try it: swap in the new
+  build, start Workshop, choose File > Exit; the Runvil icon stays (maybe under the ^ arrow).
+  Right-click it and choose Quit; it goes away when the Gateway has stopped.

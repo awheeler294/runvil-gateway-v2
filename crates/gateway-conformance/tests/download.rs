@@ -458,3 +458,7 @@ mod first_run;
 #[cfg(test)]
 #[path = "download/load.rs"]
 mod load;
+
+#[cfg(test)]
+#[path = "download/link.rs"]
+mod link;

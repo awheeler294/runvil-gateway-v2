@@ -5,7 +5,9 @@
 //! - **In use** (reported `<path> is in use`): the files of a model that is
 //!   downloading, loading or loaded; the whole repo folder of such a model
 //!   from Hugging Face and of a download job under way (its versions share a
-//!   projector, and unfinished files cannot be told apart); an Ollama tag's
+//!   projector, and unfinished files cannot be told apart); the whole
+//!   `.runvil-links` folder of such a model given by a pinned link (S-18.37);
+//!   an Ollama tag's
 //!   link folder while its model starts or runs (S-19.12); a processor-only
 //!   copy (S-13.38) while the process its owner file names runs, as S-1.16
 //!   judges it, or, without an owner file, while any model starts.
@@ -276,6 +278,9 @@ fn in_use(inputs: &Inputs<'_>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     for model in known.iter().filter(|model| active(models, &model.name)) {
         places.extend(model.files.iter().flatten().cloned());
         places.extend(model.repo.as_deref().and_then(repo_folder));
+        // A pinned link's whole folder: its `.part` and the pin it was
+        // begun for too (S-18.37).
+        places.extend(model.link_folder.clone());
         if let Some(tag) = &model.ollama {
             places.push(crate::llama::links::tag_folder(&links, tag));
         }

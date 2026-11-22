@@ -477,3 +477,88 @@ Review fixes (3c, milestone 12.9):
   or a drive letter with no device; such a place is refused from its text
   (`r41_3_s2_18_a_place_on_another_computer_s_drive_is_never_looked_at`,
   seen failing first).
+
+## Done: 3d (milestone 12.11)
+
+Behind the scenes only; nothing on the page changed (a link model's Load
+button now works instead of failing).
+- **A model given by an `https` link with a `sha256` pin (S-18.37, C-12.3)**
+  downloads on its load (start-up or a load route) into
+  `<models folder>\.runvil-links\<16 hex>\<file name>` (decision 330), is
+  checked against its pin, and loads. A copy already there is used while
+  it matches its pin; one that no longer does is fetched again. Resume,
+  4 tries, cancel by unload and the progress text (naming the file,
+  S-18.35) are those of other downloads; the size comes from the answer,
+  and no more bytes than it are written. A file that fails its pin is
+  never used: only the `.part` file the download wrote is deleted, and the
+  load fails with 502 `model_load_failed` and S-18.5's words. The Hugging
+  Face token goes only to the Hugging Face address (S-17.4). Every link on
+  the way to the file is judged before anything follows it.
+- **A file on this computer with a pin** is checked before each load;
+  `<path> does not match its sha256 pin` fails the load (502) before the
+  model server starts. The file is never changed.
+- **Start-up checks (S-2.4)** for the entry and its projector and helper
+  model tables: a plain `http://` link, an `https` link without a pin, a
+  pin that is not 64 hexadecimal digits, and a pin beside an
+  `org/repo:QUANT` source (the owner's answer, decision 345) each stop
+  start-up with S-18.37's words. Our example old-format file moved its pin
+  onto a new link entry outside the profile.
+- **Test builds only** fetch a link from the loopback address in
+  `RUNVIL_GATEWAY_TEST_LINK_ORIGIN` (R-49, decision 345), keeping its path;
+  without one they fetch nothing. The real Gateway never reads it.
+- **Tests that failed first:** every inside test in `download/link-tests.rs`
+  and `settings/pins-tests.rs`, the old-format test
+  (`s2_32_c12_3_every_key_of_the_existing_format_is_accepted`, until its
+  pin moved), `s18_37_a_link_s_file_is_found_once_it_is_downloaded`
+  (`library/target-tests.rs`), and all five outside tests in
+  `tests/download/link.rs`, run against the Gateway without this part.
+- **Not done:** the projector's and helper model's own links (neither
+  table is read yet, S-14.34, S-15.30); the speed limit (S-18.12, not built
+  for any download); a free-space check before a link's download (S-18.39
+  is not built for any load).
+
+Files: new `download/link.rs` (+ tests) and `settings/pins.rs` (+ tests);
+changes in `download.rs`, `download/fetch.rs` (fetches any address, its
+size from the answer), `settings.rs`, `settings/model.rs`,
+`settings/rules.rs`, `settings/old-format.toml`, `llama/loads.rs`,
+`llama/loads/files.rs`, `library/known.rs`, `library/target.rs` (+ a
+test). Conformance: new `tests/download/link.rs`, the old-format fixture.
+No new library, no new area.
+
+Review fixes (3d, milestone 12.11), each test seen failing first:
+- **Clear** keeps a link model's whole `.runvil-links\<16 hex>\` folder
+  (its `.part` and pin too) while the model downloads, loads or runs
+  (`s19_38_s18_37_a_link_model_s_download_keeps_its_folder`).
+- **An unload stops a check at once:** the check of a link's copy and of
+  a pinned file on disk asks the load's cancel between 1 MiB reads
+  (`s18_2_s18_37_an_unload_stops_the_check_of_a_copy_at_once`,
+  `..._of_a_pinned_file_at_once`, 16 MiB stand-ins).
+- **One fetch per file:** two entries naming one link share a place; a
+  second load waits, then uses the checked copy
+  (`s18_37_two_loads_of_one_link_fetch_it_once`).
+- **Redirects:** the real Gateway follows a link's redirect only to an
+  `https` address, and checks again at fetch time that the link is
+  `https`; test builds follow redirects only on this computer. A refused
+  redirect is never requested and not retried
+  (`s18_37_s17_4_a_redirect_that_leaves_https_is_not_followed`,
+  `s18_37_the_real_gateway_fetches_only_https_links_and_keeps_to_https`).
+- **No link or junction is followed inside the link's place**
+  (`.runvil-links`, its folder, the file, `.part`, `.part.pin`): the load
+  is refused with the private-folder words and nothing is read, written,
+  renamed or deleted through it
+  (`s18_37_s2_19_a_junction_in_the_link_s_own_place_is_never_followed`).
+- **Device names:** `COM¹`–`COM³`, `LPT¹`–`LPT³`, `CONIN$` and `CONOUT$`
+  (any case, with or without an extension) also get the fixed file name.
+- **An unfinished file begun for another pin starts over:** the pin is
+  kept beside it (`<file>.part.pin`) and removed once the file is placed
+  or discarded
+  (`s18_37_s18_4_an_unfinished_file_begun_for_another_pin_starts_over`).
+- Not changed: the post-download checksum of any download (Hugging Face's
+  too) still reads the whole `.part` before an unload is noticed; the size
+  cap stays deferred (decision 353).
+
+Files: new `download/link/place.rs` (split from `download/link.rs`, inside
+the download area) and `download/link-more-tests.rs`; changes in
+`download/hub.rs` (redirect rules), `download/fetch.rs`, `download.rs`,
+`llama/loads/files.rs`, `library/known.rs` (+ the other places a model is
+listed), `library/caches/keep.rs` (+ a test).

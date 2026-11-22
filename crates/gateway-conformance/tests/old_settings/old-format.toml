@@ -86,7 +86,6 @@ name = "local-chat"
 kind = "chat"
 description = "A local model"
 source = "org/repo-GGUF:Q4_K_M"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 context = 32768
 thinking = "switchable"
 parallel = 2
@@ -117,6 +116,13 @@ draft_max = 3
 [local_model.multimodal_projector]
 source = "auto"
 sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+
+# A model given by an https link, pinned by its sha256 (S-18.37); a pin
+# sits beside a link or a file, never an org/repo:QUANT source.
+[[local_model]]
+name = "local-linked"
+source = "https://huggingface.co/org/repo-GGUF/resolve/main/model-Q4_K_M.gguf"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 
 [[stt_model]]
 name = "whisper-base"

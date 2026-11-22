@@ -24,7 +24,8 @@
 //! `max_request_mb` (S-2.29) ([`server`]), `[local] cache_dir`, `model_storage_dir` and
 //! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
 //! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
-//! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
+//! `[[local_model]]`'s `name`, `source` and its `sha256` pin (S-18.37,
+//! [`pins`]), `context`, `thinking` (S-6.21),
 //! `cache_type_k` and `cache_type_v` (S-11.8), `parallel`, `gpu_layers`,
 //! `flash_attention` and `n_predict` (S-11.5, S-11.6, S-10.29, S-11.25),
 //! `chat_template_file` (S-11.19, [`model_paths`]), and `kind`, `description`, `parallel_tool_calls`, `max_output` and
@@ -51,6 +52,7 @@ mod folders;
 mod keys;
 mod model;
 mod model_paths;
+mod pins;
 pub(crate) mod profiles;
 pub(crate) mod protected;
 mod routes;

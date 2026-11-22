@@ -2138,3 +2138,23 @@ The owner is away; these are within the spec and easy to change later.
 349. **Not built (for the later list): the Gateway does not run its clean
      stop when you sign out of Windows** (it is simply ended). The spec says
      nothing about sign-out.
+
+## Sprint 12, milestone 12.11 (feature 23's part for old settings)
+
+350. **A web-link model is fetched when it loads** (at start-up or through
+     the load route) into `<models>\.runvil-links\<16 hex>\<file name>`; a
+     copy already there is reused while it still matches its checksum, and
+     fetched again if not. Its progress shows as `downloading` while the
+     copy is checked.
+351. **Projector and helper-model problems read `local_model "<name>":
+     multimodal_projector: ...` (or `speculative: ...`)**; a projector with
+     `source = "auto"` may carry a checksum.
+352. **Messages use the link's file name** (`model.gguf` when it has none
+     usable); errors read `<host> answered <code> for <file>`; an answer
+     that gives no size fails at once.
+353. **No free-space check before a web-link download yet** (S-18.39, feature
+     23); a test build without the stand-in server fetches no link at all.
+354. **A web-link download may not be redirected from https to anything
+     else** (12.11 review); the checksum protects the file, but not privacy.
+355. **A refused redirect reads `contacting <host>: a redirect to an address
+     that is not https is not followed`.**
