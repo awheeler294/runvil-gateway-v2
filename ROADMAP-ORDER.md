@@ -107,7 +107,25 @@ Failures are not fixed in this step: they are listed for you. A failing
 test is kept out of the pre-push checks (marked as waiting, with the
 issue's address) so pushes still pass, until you decide what to do.
 
-**6. Local model extras** (16 to 22 sessions)
+**6. Windows swap installer** (2 to 3 sessions; your step, 2026-11-22;
+Windows only for now)
+
+Your decision: an installer that swaps the new Gateway into an existing
+Runvil install, something you could send to Vinnie or others to try. It:
+- finds the Runvil install (the default `%LOCALAPPDATA%Runvil`, or wherever
+  it is installed), and stops with a clear message if there isn't one;
+- makes sure no Gateway is running first;
+- keeps the old Gateway as a backup, and offers an easy way to switch back.
+
+How it is done:
+1. When this step is reached, propose the details to you in plain language,
+   including anything needed from you, and **wait for your OK before
+   building it**.
+2. Tests use stand-in folders only (a made-up install in a temporary
+   folder). The installer is never run on your real install by a session;
+   only you run it there.
+
+**7. Local model extras** (16 to 22 sessions)
 1. 10 Model names and the model list, the rest: large, 2 to 3
 2. 11 Loading and unloading, the rest: large, 3 to 4
 3. 12 Load settings and model server options, the rest: large, 2 to 3
@@ -115,7 +133,7 @@ issue's address) so pushes still pass, until you decide what to do.
 5. 13 Graphics cards, memory and fitting: large, 4 to 6
 6. 23 Downloads, the rest (with S-19.19): large, 3 to 4
 
-**7. Everything else** (54 to 65 sessions)
+**8. Everything else** (54 to 65 sessions)
 1. 32 Dictation: large, 3
 2. 14 More request routes: large, 3 to 4
 3. 15 Request clean-up: large, 3
@@ -277,6 +295,9 @@ order still puts "everything else" items ahead of contract items in places.
 **Old bugs, second check**
 - Before it starts: none; it uses only what is built by then.
 
+**Windows swap installer**
+- Before it is built: your OK on the proposed details (see the step).
+
 **Local model extras**
 - Before 12: trying a failed `--help` read again (LATER.md).
 - 13 needs other hardware for full tries (QA.md).
@@ -299,9 +320,10 @@ order still puts "everything else" items ahead of contract items in places.
 | What old settings need | 3 to 4 |
 | Online models | 18 to 22 |
 | Old bugs, second check | 2 to 3 |
+| Windows swap installer | 2 to 3 |
 | Local model extras | 16 to 22 |
 | Everything else | 54 to 65 |
-| **Left** | **about 97 to 121** |
+| **Left** | **about 99 to 124** |
 
 These come from the features' own sizes and include your answers of
 2026-11-22. Those fixes add about 2 to 4 sessions to "online models" (1 for 12's staging checks, 1 to 2
