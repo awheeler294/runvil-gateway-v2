@@ -1145,3 +1145,131 @@ Review fixes (each test written first and seen failing):
   (stand-in table): the decision, link walks, settings, status, the
   settings file failed first; the scan-folder and model-entry tests passed
   at once (the same answers as before, now without looking).
+
+## Done: 22i
+
+Behind the scenes only; nothing on the page changed (the cache sizes
+screen comes after 22j, with the sketch already approved).
+- **Cache sizes (S-19.33, S-19.34, S-19.36):** `GET /admin/caches` lists 19
+  rows in the spec's order: other programs' caches (uv, pip, npm, bun,
+  torch, Triton, CUDA, Numba, matplotlib, vLLM), the four Hugging Face
+  rows and the Gateway's own four folders, each from its variable else its
+  usual folder; with `paths`, `measured_paths`, sizes, entry counts,
+  `clearable` (only the runtime and models folders), `blocked_reason`
+  (the spec's words), the totals, and the free space and size of the drive
+  of `<home>\.runvil`. `refresh=1` (and the spec's other words) measures
+  again; any other word is 400.
+- **Only read (S-19.35):** every folder is first judged as 22h judges
+  places (another computer, a mapped or device-less drive, another app's
+  private folder, links on the way by their stored targets): such a folder
+  is never touched and is left out. Then the spec's checks in order, each
+  with its message: not absolute, a link or junction, cannot be resolved,
+  under two folders deep, not a folder, a protected place (the home folder,
+  `.runvil`, the program's folders, Hugging Face homes and tokens) or
+  holding one, inside the program's folders, holding another opt-in or
+  matplotlib row's folder. So a variable set to the home folder or a drive
+  root is never walked. Walks never follow links or junctions and never
+  enter private folders, `.studio_links` or the Gateway's own Ollama link
+  folder; at most 64 folders down, 2 minutes per row. Nothing is created,
+  written or deleted.
+- **Hugging Face rows:** also the same folder in every known Hugging Face
+  home (the cache's home, earlier locations from `hf-cache-history.toml`,
+  `~/.cache/huggingface`), none inside another; `system_disk_bytes` on the
+  drive Windows runs from.
+- **Kept a minute, slow rows in the background (S-19.49):** one measuring
+  per row at a time; a row that took over 2 s answers its last size with
+  `refreshing` true while measured again; a request waits at most 10 s.
+- **pip and npm (S-19.48):** asked only when found on `PATH` (absolute
+  folders on this computer's drives only, links judged), 5 s each, stopped
+  by its handle; answers kept a minute. Test builds run only a program
+  inside the temporary folder; unit tests use a stand-in; outside tests
+  give an empty `PATH`.
+- **`GET /admin/caches/{key}` (S-19.37):** the Hugging Face rows' entries,
+  largest first; any other key is 400 with the spec's words.
+- **Safeguard (R-41.3):** folders named by the cache variables (and
+  `LOCALAPPDATA`, `APPDATA`, `XDG_CACHE_HOME`, `HF_HOME`) are places the
+  test safeguard and the test harness check; the harness passes none on.
+- **Access:** both routes this computer only, with the key or the sign-in
+  cookie; in the cross-site, access and keyless tests.
+
+Files: new `library/caches.rs` and, inside the library area,
+`caches/rows.rs`, `caches/hf.rs`, `caches/ask.rs`, `caches/measure.rs`,
+`caches/plan.rs`, `caches/answer.rs`, `caches/routes.rs` and two examples
+(`hf.rs` split from `rows.rs`, `plan.rs` and `answer.rs` from `caches.rs`,
+to stay under 500 lines), with `caches-tests.rs`, `rows-tests.rs`,
+`ask-tests.rs`, `measure-tests.rs`; changes in `library.rs`, `system.rs`
+(`drive_space`), `startup/places.rs` (+ test), `startup/services.rs`,
+`http-tests.rs`, `http-keyless-tests.rs`. Conformance: new
+`tests/found/caches.rs`; `found/protected.rs`, `access.rs`,
+`security/cross_site.rs`, `safeguard.rs` (the real HF_HOME now gives two
+lines), `src/env.rs`, `src/places.rs`. No new library. `docs/openapi.json`
+and the page's types refreshed; answers written in place, `api.ts` at 493
+lines, so its generator was not split.
+`not-yet-built.txt`: S-19.33, S-19.36, S-19.37, S-19.48, S-19.49 removed;
+S-19.34 partly built (clear sizes do not yet leave out what Clear keeps,
+22j); S-19.35 partly built (Linux and macOS hard links and system drive,
+feature 40); S-19.50 left (remembered folders, feature 23; storage pools).
+
+Tests (each seen failing first, except where said): 15 of 17 inside tests
+failed against stubs (the refresh-word test, written with the route, and
+the "another computer is never touched" test passed against the stubs);
+the safeguard places test failed first; the 4 outside tests were written
+after the routes and passed at once.
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): a folder on
+another computer, a device-less drive or behind a link that may not be
+followed is left out silently, like a missing one; `paths` shows folders
+as written, compared by where they lead; a link root is shown in `paths`
+and blocked; the matplotlib message is `Refusing to empty <p>: it holds
+the matplotlib cache <q>`; a row's `blocked_reason` comes from its own
+folders only; before a row's first measuring ends it answers 0 with
+`refreshing` true; `refresh` also measures slow rows in the background;
+a walk stops 64 folders down and after 2 minutes (size so far, logged);
+`clear_size_bytes` is the whole size until 22j; a link counts as an entry
+of no size; the refresh 400 reads `refresh must be one of 1, true, yes,
+on, t, y, 0, false, no, off, f or n`; test builds ask only a pip or npm
+inside the temporary folder.
+
+Review fixes (each test written first; which failed before the fix):
+- **pip and npm end with everything they started:** each runs in a job
+  object of its own set to end its processes when closed (new
+  `llama::job::spawn_tree`, beside the Gateway's own job), placed there
+  before it runs; past 5 s, or when it ends, the whole tree is ended, so a
+  `.cmd` file's `node` or `python` never lingers and the readers end too
+  (`s19_48_a_program_past_its_5_s_is_stopped_with_everything_it_started`:
+  a stand-in `.cmd` starting a program that would outlive it; failed
+  first). The shared runner (`llama/place.rs`) now has bounds; llama.cpp's
+  `--version` tries and the other callers keep their behaviour (no job of
+  their own), and keep at most 1 MiB of each stream.
+- **Only the first 64 KiB of standard output is read** for pip and npm;
+  standard error is not part of the answer; a failing program gives no
+  answer (`s19_48_a_program_that_fails_or_answers_too_much` failed first).
+- **They run in the temporary folder**, judged as any place first, never
+  the Gateway's working folder
+  (`s19_48_programs_run_in_the_folder_given_never_the_working_folder`
+  failed first). The system asker with a stand-in on `PATH` and the
+  test-build guard got a test (passed at once).
+- **One ask at a time:** requests arriving while pip and npm are being
+  asked wait and share the answers, `refresh=1` too
+  (`s19_48_one_ask_at_a_time_shared_by_requests` failed first).
+- **The breakdown answers in time:** its walk stops 1 s before the
+  request's end and answers what was counted with `truncated: true`; one
+  breakdown per row at a time
+  (`s19_37_a_breakdown_out_of_time_answers_what_was_counted_and_says_so`
+  failed first).
+- **The time limit is checked at every entry**, not only between folders
+  (`s19_35_s19_37_the_time_limit_is_checked_at_every_entry` failed first).
+- **A link at a cache root** counts as a folder now only when, judged by
+  22h's rules, it leads to one; folders are shown once by where they
+  really lead, blocked ones too
+  (`s19_35_a_link_root_counts_once_by_where_it_leads_and_only_to_a_folder`
+  failed first).
+- **Tests added (passed at once):** the 64-folder depth limit;
+  `system_disk_bytes` is the Hugging Face bytes on the system drive (inside,
+  and outside against the real `SystemDrive`). A duplicated test name was
+  renamed (`s19_48_pip_s_and_npm_s_answers_place_their_rows`).
+
+More decisions proposed: the breakdown answer gains `truncated` (the spec
+has no mark; S-19.23's word); the breakdown's walk stops 1 s before the
+request's 10 s; pip and npm run in the temporary folder; the shared
+runner keeps at most 1 MiB of each stream for its other callers.

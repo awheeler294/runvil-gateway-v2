@@ -49,6 +49,20 @@ pub const CLEARED: &[&str] = &[
     "HERMES_HOME",
     "HOMEDRIVE",
     "HOMEPATH",
+    // The cache sizes' variables (S-19.33).
+    "UV_CACHE_DIR",
+    "PIP_CACHE_DIR",
+    "npm_config_cache",
+    "NPM_CONFIG_CACHE",
+    "BUN_INSTALL_CACHE_DIR",
+    "TORCHINDUCTOR_CACHE_DIR",
+    "TORCH_EXTENSIONS_DIR",
+    "TRITON_CACHE_DIR",
+    "CUDA_CACHE_PATH",
+    "NUMBA_CACHE_DIR",
+    "MPLCONFIGDIR",
+    "VLLM_CACHE_ROOT",
+    "HF_DATASETS_CACHE",
 ];
 
 /// The folder variables, each pointed into the test folder.

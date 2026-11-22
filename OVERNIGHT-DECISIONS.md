@@ -1968,3 +1968,32 @@ The owner is away; these are within the spec and easy to change later.
      a scan folder reads `missing`, a model file "not downloaded", and a
      `cache_dir` or `model_storage_dir` there stops start-up with "Path does
      not exist".
+
+## Sprint 12: feature 22 part i (cache sizes)
+
+305. **Cache folders on another computer, on a drive with no device, or
+     behind a link that may not be followed are left out silently.**
+306. **Cache paths are shown as written; a link at a cache's root is shown
+     and blocked.**
+307. **The matplotlib refusal reads `Refusing to empty <p>: it holds the
+     matplotlib cache <q>`.**
+308. **A row's `blocked_reason` comes only from its own folders.**
+309. **Before its first measuring ends, a row answers 0 with `refreshing`
+     true**; Refresh still sends slow rows to the background.
+310. **A size walk stops 64 folders down and after 2 minutes.**
+311. **`clear_size_bytes` is the whole size until part 22j.**
+312. **Test builds only ever ask a stand-in pip or npm inside the test's
+     temporary folder.**
+313. **For the owner:** an `HF_HUB_CACHE` folder not named `hub` counts as
+     its own Hugging Face home (the spec read literally), so it is a
+     protected place and its row is never measured. The same applies to a
+     cache set with `[hf] cache_dir`, and to every earlier cache location,
+     whose folder is not named `hub` (22i review).
+314. **pip and npm run in a Windows job of their own**, so stopping them
+     after 5 seconds also stops anything they started; they run in the
+     Gateway's temporary folder and only their first 64 KiB of output is
+     read. Other programs the Gateway runs to check them keep at most 1 MiB
+     of each output.
+315. **A Hugging Face cache breakdown that runs out of time answers what it
+     counted so far, marked `truncated`**, stopping 1 second before the
+     request's own limit (the spec has no such mark).

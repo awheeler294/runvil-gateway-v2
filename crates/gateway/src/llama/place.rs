@@ -83,41 +83,98 @@ pub(crate) fn try_version(program: &Path, limit: Duration) -> Result<(), String>
     }
 }
 
+/// The most bytes [`run_with_limit`] keeps of each stream.
+const KEPT: u64 = 1024 * 1024;
+
+/// How [`run_bounded`] runs a program.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Bounds {
+    /// How long it may run.
+    pub(crate) limit: Duration,
+    /// How long its output is still waited for once it ended.
+    pub(crate) grace: Duration,
+    /// The most bytes kept of each stream; the rest is read and dropped.
+    pub(crate) most: u64,
+    /// Whether only standard output is kept (standard error goes nowhere).
+    pub(crate) stdout_only: bool,
+    /// Whether it runs in a job of its own with everything it starts
+    /// ([`super::job::spawn_tree`]): all of them are ended when it runs out
+    /// of time or ends.
+    pub(crate) tree: bool,
+}
+
 /// Runs `command` with no input and its output collected, allowed `limit`,
 /// then stopped by its handle. Its output is waited for at most `grace`
 /// after it ends, since a process it started may hold the pipes open.
 /// Returns how it ended and its output (standard output, then standard
-/// error, trimmed), or why it did not end and its output so far.
+/// error, trimmed; at most 1 MiB of each), or why it did not end and its
+/// output so far.
 pub(crate) fn run_with_limit(
-    mut command: Command,
+    command: Command,
     limit: Duration,
     grace: Duration,
+) -> Result<(ExitStatus, String), (String, String)> {
+    run_bounded(
+        command,
+        Bounds {
+            limit,
+            grace,
+            most: KEPT,
+            stdout_only: false,
+            tree: false,
+        },
+    )
+}
+
+/// [`run_with_limit`] within `bounds`.
+pub(crate) fn run_bounded(
+    mut command: Command,
+    bounds: Bounds,
 ) -> Result<(ExitStatus, String), (String, String)> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    no_window(&mut command);
-    let mut child = command
-        .spawn()
-        .map_err(|error| (error.to_string(), String::new()))?;
+        .stderr(if bounds.stdout_only {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        });
+    let (mut child, tree) = if bounds.tree {
+        let (child, tree) = super::job::spawn_tree(&mut command)
+            .map_err(|error| (error.to_string(), String::new()))?;
+        (child, Some(tree))
+    } else {
+        no_window(&mut command);
+        let child = command
+            .spawn()
+            .map_err(|error| (error.to_string(), String::new()))?;
+        (child, None)
+    };
+    let most = bounds.most;
     let readers = [
-        child.stdout.take().map(collect),
-        child.stderr.take().map(collect),
+        child.stdout.take().map(|stream| collect(stream, most)),
+        child.stderr.take().map(|stream| collect(stream, most)),
     ];
     let started = Instant::now();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
-            Ok(None) if started.elapsed() >= limit => {
+            Ok(None) if started.elapsed() >= bounds.limit => {
+                if let Some(tree) = &tree {
+                    tree.end();
+                }
                 let _ = child.kill();
                 let _ = child.wait();
-                break Err(format!("no answer within {} s", limit.as_secs()));
+                break Err(format!("no answer within {} s", bounds.limit.as_secs()));
             }
             Ok(None) => thread::sleep(POLL),
             Err(error) => break Err(error.to_string()),
         }
     };
+    // Whatever it started and left running ends with its tree, which
+    // closes the pipes too.
+    drop(tree);
+    let grace = bounds.grace;
     let deadline = Instant::now() + grace;
     let output: Vec<String> = readers
         .into_iter()
@@ -135,14 +192,18 @@ pub(crate) fn run_with_limit(
     }
 }
 
-/// Reads all of `stream` on a thread of its own, as lossy text, sent when
-/// the stream ends.
-fn collect(mut stream: impl io::Read + Send + 'static) -> mpsc::Receiver<String> {
+/// Reads `stream` on a thread of its own: its first `most` bytes, as lossy
+/// text, sent then; the rest is read and dropped until the stream ends, so
+/// the program never waits on a full pipe.
+fn collect(stream: impl io::Read + Send + 'static, most: u64) -> mpsc::Receiver<String> {
     let (send, receive) = mpsc::channel();
     thread::spawn(move || {
+        use std::io::Read as _;
         let mut bytes = Vec::new();
-        let _ = stream.read_to_end(&mut bytes);
+        let mut kept = stream.take(most);
+        let _ = kept.read_to_end(&mut bytes);
         let _ = send.send(String::from_utf8_lossy(&bytes).into_owned());
+        let _ = io::copy(&mut kept.into_inner(), &mut io::sink());
     });
     receive
 }

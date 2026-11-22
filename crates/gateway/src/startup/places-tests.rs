@@ -71,6 +71,29 @@ fn every_place_is_listed() {
 }
 
 #[test]
+fn r41_3_s19_33_folders_named_by_cache_variables_are_places_the_safeguard_checks() {
+    let found = places(&[
+        (HOME_VARIABLE, "home"),
+        ("UV_CACHE_DIR", r"X:\uv"),
+        ("CUDA_CACHE_PATH", r"X:\cuda"),
+        ("XDG_CACHE_HOME", r"X:\xdg"),
+        ("APPDATA", r"X:\roaming"),
+        ("PIP_CACHE_DIR", "  "),
+    ])
+    .unwrap();
+    let cache_places: Vec<PathBuf> = found
+        .all()
+        .into_iter()
+        .filter(|place| place.name == "cache folder")
+        .map(|place| place.path)
+        .collect();
+    assert_eq!(
+        cache_places,
+        [r"X:\uv", r"X:\cuda", r"X:\roaming", r"X:\xdg"].map(PathBuf::from)
+    );
+}
+
+#[test]
 fn hf_hub_cache_wins_over_hf_home() {
     let found = places(&[
         (HOME_VARIABLE, "home"),

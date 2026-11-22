@@ -101,6 +101,9 @@ pub(crate) struct Places {
     /// The folder a relative `--scan-dir` folder is read from: the working
     /// folder the Gateway was started in.
     pub(crate) working_dir: PathBuf,
+    /// The folders the cache variables name (S-19.33), only ever read:
+    /// each one set, in [`crate::library::caches::rows::VARIABLES`]' order.
+    pub(crate) cache_folders: Vec<PathBuf>,
 }
 
 /// The environment does not say where the home folder is.
@@ -167,6 +170,14 @@ impl Places {
             others,
             scan_dir_args: Vec::new(),
             working_dir: PathBuf::new(),
+            cache_folders: crate::library::caches::rows::VARIABLES
+                .iter()
+                .filter_map(|name| {
+                    var(name)
+                        .filter(|value| !value.to_string_lossy().trim().is_empty())
+                        .map(PathBuf::from)
+                })
+                .collect(),
         })
     }
 
@@ -339,7 +350,8 @@ impl Places {
     }
 
     /// Every place, named, in a fixed order: the program's own, the scan
-    /// folders (`--scan-dir` ones too), then other apps' folders (R-41.3).
+    /// folders (`--scan-dir` ones too), other apps' folders, then the
+    /// folders the cache variables name (R-41.3).
     #[cfg_attr(
         not(debug_assertions),
         expect(dead_code, reason = "only the test safeguard lists the places")
@@ -373,6 +385,11 @@ impl Places {
                 .map(|path| place("scan folder named with --scan-dir", &path)),
         );
         all.extend(self.others.places());
+        all.extend(
+            self.cache_folders
+                .iter()
+                .map(|path| place("cache folder", path)),
+        );
         all
     }
 }

@@ -56,7 +56,8 @@ fn library(
                     drives: Arc::new(crate::library::browse::drives::System),
                     // Test builds list no drive root (PLAN-22.md question 2).
                     list_drives: cfg!(not(debug_assertions)),
-                }),
+                })
+                .with_caches(caches(places, settings)),
             places,
         ))
     })
@@ -69,6 +70,34 @@ fn library(
         tracing::warn!("the first look for models on disk could not start: {error}");
     }
     Ok(library)
+}
+
+/// What the cache sizes list is worked out from (S-19.33, S-19.34): this
+/// process's variables, `PATH` for pip and npm (S-19.48), the home and
+/// temporary folders, the Hugging Face cache and the program's folders.
+fn caches(places: &Places, settings: &settings::Settings) -> crate::library::caches::Setup {
+    use crate::library::caches::{Setup, ask, rows};
+    Setup {
+        home: places.home.clone(),
+        temp: std::env::temp_dir(),
+        hf_cache: places.hf_cache.clone(),
+        hf_setting: settings.folders.hf_cache.is_some(),
+        own: rows::Own {
+            state: places.state_dir.clone(),
+            runtime: places.runtime_dir.clone(),
+            models: places.models_dir.clone(),
+            llama: places.llama_dir.clone(),
+            logs: places.logs_dir.clone(),
+        },
+        var: Arc::new(|name: &str| std::env::var_os(name)),
+        // pip and npm run in the temporary folder, never the working folder.
+        ask: ask::system(
+            std::env::var_os("PATH"),
+            Arc::new(crate::library::browse::drives::System),
+            std::env::temp_dir(),
+        ),
+        os: rows::Os::current(),
+    }
 }
 
 /// The scan folders (S-19.15): `[local] scan_dirs` with their `subfolders`

@@ -67,6 +67,64 @@ pub(crate) fn spawn_with(
     Ok(child)
 }
 
+/// A job object of its own for one short-lived program and every process
+/// it starts, set to end them all when it closes: dropping it, or
+/// [`Tree::end`], stops the whole tree, not only the program (a `.cmd`
+/// file's `cmd.exe` and the `node` or `python` it started). Elsewhere it
+/// holds nothing.
+#[derive(Debug)]
+pub(crate) struct Tree {
+    /// The job's handle, as its address.
+    #[cfg(windows)]
+    job: usize,
+}
+
+impl Tree {
+    /// Ends every process in the tree now.
+    pub(crate) fn end(&self) {
+        #[cfg(windows)]
+        windows::end_tree(self.job);
+    }
+}
+
+impl Drop for Tree {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        windows::close_tree(self.job);
+    }
+}
+
+/// Starts `command` as [`spawn_with`] does, placed in a new [`Tree`] before
+/// it runs, so every process it starts is in the tree too. When the tree
+/// cannot be made or the program placed in it, it is ended and the start
+/// fails.
+pub(crate) fn spawn_tree(command: &mut Command) -> Result<(Child, Tree), SpawnError> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
+        join();
+        let job = windows::new_tree().map_err(SpawnError::Resume)?;
+        let tree = Tree { job };
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
+        let mut child = command.spawn()?;
+        // Placed while still suspended, so nothing it starts is outside.
+        let started = windows::place(job, &child)
+            .map_err(|reason| format!("could not place it in a job: {reason}"))
+            .and_then(|()| resume(&child));
+        if let Err(reason) = started {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(SpawnError::Resume(reason));
+        }
+        Ok((child, tree))
+    }
+    #[cfg(not(windows))]
+    {
+        Ok((spawn_with(command, |_| Ok(()))?, Tree {}))
+    }
+}
+
 /// Makes the Gateway's job object, if not made yet, with the Gateway in it.
 fn join() {
     #[cfg(windows)]
@@ -187,6 +245,64 @@ mod windows {
             );
         }
         Ok(job.expose_provenance())
+    }
+
+    /// A new job of its own for one program's tree, set to end its
+    /// processes when it closes; no breaking away. Its handle as an address.
+    pub(super) fn new_tree() -> Result<usize, String> {
+        // SAFETY: null attributes and a null name ask for an unnamed job
+        // with default security; the call reads nothing else.
+        let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+        if job.is_null() {
+            return Err(last_error());
+        }
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let size = u32::try_from(size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>())
+            .map_err(|error| error.to_string())?;
+        // SAFETY: `job` is the valid handle just made, and the pointer and
+        // size describe `limits`, which outlives the call.
+        let set = unsafe {
+            SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size,
+            )
+        };
+        if set == 0 {
+            let reason = last_error();
+            // SAFETY: `job` is valid and not used again.
+            unsafe { CloseHandle(job) };
+            return Err(reason);
+        }
+        Ok(job.expose_provenance())
+    }
+
+    /// Places `child` in the tree's job `job`.
+    pub(super) fn place(job: usize, child: &Child) -> Result<(), String> {
+        let job: HANDLE = std::ptr::with_exposed_provenance_mut(job);
+        // SAFETY: `job` is valid until the tree is dropped, and `child`
+        // holds its process's handle open for the call.
+        if unsafe { AssignProcessToJobObject(job, child.as_raw_handle()) } == 0 {
+            return Err(last_error());
+        }
+        Ok(())
+    }
+
+    /// Ends every process in the tree's job `job`.
+    pub(super) fn end_tree(job: usize) {
+        let job: HANDLE = std::ptr::with_exposed_provenance_mut(job);
+        // SAFETY: `job` is valid until the tree is dropped.
+        unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(job, 1) };
+    }
+
+    /// Closes the tree's job `job`, ending every process still in it.
+    pub(super) fn close_tree(job: usize) {
+        let job: HANDLE = std::ptr::with_exposed_provenance_mut(job);
+        // SAFETY: `job` is valid and closed only here, once, when the tree
+        // is dropped.
+        unsafe { CloseHandle(job) };
     }
 
     /// Places `child` in the job, unless it is in it already.

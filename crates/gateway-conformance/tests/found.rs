@@ -17,7 +17,8 @@
 //! hand (S-19.24 to S-19.28, S-19.43), and the unused companion files are
 //! always none (S-19.27). In `found/browse.rs` (part 22h): suggested folders
 //! and the folder browser, inside the test's own folder only (S-19.20 to
-//! S-19.23).
+//! S-19.23). In `found/caches.rs` (part 22i): cache sizes and the Hugging
+//! Face cache's breakdown, only read (S-19.33 to S-19.37).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -107,3 +108,7 @@ mod remove;
 #[cfg(test)]
 #[path = "found/browse.rs"]
 mod browse;
+
+#[cfg(test)]
+#[path = "found/caches.rs"]
+mod caches;

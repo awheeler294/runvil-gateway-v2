@@ -1,0 +1,54 @@
+{
+  "caches": [
+    {
+      "key": "uv",
+      "group": "packages",
+      "opt_in": false,
+      "paths": ["C:\\Users\\me\\AppData\\Local\\uv\\Cache"],
+      "measured_paths": ["C:\\Users\\me\\AppData\\Local\\uv\\Cache"],
+      "size_bytes": 1288490188,
+      "entry_count": 6,
+      "system_disk_bytes": null,
+      "present": true,
+      "clearable": false,
+      "clear_size_bytes": 0,
+      "clear_entry_count": 0,
+      "blocked_reason": "This cache belongs to another program; the Gateway only clears its own."
+    },
+    {
+      "key": "hf_hub",
+      "group": "models",
+      "opt_in": true,
+      "paths": ["C:\\Users\\me\\.cache\\huggingface\\hub"],
+      "measured_paths": ["C:\\Users\\me\\.cache\\huggingface\\hub"],
+      "size_bytes": 5833840897,
+      "entry_count": 3,
+      "system_disk_bytes": 5833840897,
+      "present": true,
+      "clearable": false,
+      "clear_size_bytes": 0,
+      "clear_entry_count": 0,
+      "blocked_reason": "The Gateway never deletes from the Hugging Face cache."
+    },
+    {
+      "key": "gateway_runtime",
+      "group": "gateway",
+      "opt_in": false,
+      "paths": ["C:\\Users\\me\\.runvil\\runtime"],
+      "measured_paths": ["C:\\Users\\me\\.runvil\\runtime"],
+      "size_bytes": 52428800,
+      "entry_count": 2,
+      "system_disk_bytes": null,
+      "present": true,
+      "clearable": true,
+      "clear_size_bytes": 52428800,
+      "clear_entry_count": 2,
+      "blocked_reason": null
+    }
+  ],
+  "total_bytes": 7174759885,
+  "clearable_bytes": 52428800,
+  "free_bytes": 120259084288,
+  "total_disk_bytes": 511101108224,
+  "refreshing": false
+}

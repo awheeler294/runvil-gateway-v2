@@ -575,11 +575,8 @@ S-19.21  partly built: the outside test of drive roots waits for decision 226 (t
 S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
 S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19, feature 23)
 S-19.28  partly built: versions in remembered download folders, which are not listed yet (feature 23)
-S-19.33
-S-19.34
-S-19.35
-S-19.36
-S-19.37
+S-19.34  partly built: `clear_size_bytes` and `clear_entry_count` do not yet leave out what S-19.38 keeps (in use, scan and remembered folders, files `[[local_model]]` entries name), part 22j
+S-19.35  partly built: on Linux and macOS, a hard-linked file counted once all its names are seen and `system_disk_bytes` by the device of `/` (feature 40)
 S-19.38
 S-19.39
 S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
@@ -589,8 +586,6 @@ S-19.43  partly built: "the preview counts it" (S-19.28): the preview names mode
 S-19.44
 S-19.45  partly built: only macOS `._` files left out of the lists; oMLX's folders and the folder browser's external-drive places on Linux and macOS come with feature 40
 S-19.47
-S-19.48
-S-19.49
 S-19.50
 S-20.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the panel-mode differences that come with later screens: no stop button (S-20.28) and the announced `apply` and `revert` actions (S-20.4)

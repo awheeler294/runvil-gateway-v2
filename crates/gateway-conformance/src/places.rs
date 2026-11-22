@@ -3,12 +3,37 @@
 //! Gateway's code): `<home>/.runvil/run` and `logs` (C-1.1, C-12.5), the
 //! default settings file, `llama.cpp` and `models` (C-12.1, C-12.4), the Hugging Face
 //! cache (S-2.17), other apps' folders (LM Studio, Ollama and Hermes,
-//! S-19.10, S-19.11, S-19.13) and the temporary folder.
+//! S-19.10, S-19.11, S-19.13), the folders cache variables name (S-19.33)
+//! and the temporary folder.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
 use crate::HarnessError;
+
+/// The variables naming the folders the cache sizes list measures, or the
+/// folders their usual places are made from (S-19.33).
+const CACHE_VARIABLES: &[&str] = &[
+    "UV_CACHE_DIR",
+    "PIP_CACHE_DIR",
+    "npm_config_cache",
+    "NPM_CONFIG_CACHE",
+    "BUN_INSTALL_CACHE_DIR",
+    "TORCHINDUCTOR_CACHE_DIR",
+    "TORCH_EXTENSIONS_DIR",
+    "TRITON_CACHE_DIR",
+    "CUDA_CACHE_PATH",
+    "NUMBA_CACHE_DIR",
+    "MPLCONFIGDIR",
+    "VLLM_CACHE_ROOT",
+    "HF_XET_CACHE",
+    "HF_ASSETS_CACHE",
+    "HF_DATASETS_CACHE",
+    "HF_HOME",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "XDG_CACHE_HOME",
+];
 
 /// One place a Gateway would use.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +127,13 @@ pub fn gateway_places(env: &[(OsString, OsString)]) -> Vec<Place> {
         place("Ollama models folder", home.join(".ollama").join("models")),
         place("Hermes folder", hermes_home),
     ]);
+    // The folders the cache sizes list measures (S-19.33): each variable
+    // naming one, or a folder the usual places are made from, when set.
+    for name in CACHE_VARIABLES {
+        if let Some(folder) = lookup(env, name) {
+            places.push(place("cache folder", folder));
+        }
+    }
     if let Some(ollama) = lookup(env, "OLLAMA_MODELS") {
         places.push(place("Ollama folder named by OLLAMA_MODELS", ollama));
     }

@@ -123,6 +123,19 @@ pub(crate) fn free_space(folder: &std::path::Path) -> Option<u64> {
         .map(|(total, free)| free.min(total))
 }
 
+/// The size of the drive holding the folder `folder` (at itself or its
+/// nearest existing parent) and the space free to this user, in bytes, as
+/// [`free_space`] reads drives (S-19.36); `None` when they cannot be read.
+/// The caller judges the folder before it is touched.
+pub(crate) fn drive_space(folder: &std::path::Path) -> Option<(u64, u64)> {
+    use disk::Drives as _;
+    let located = disk::locate(folder)?;
+    let mount = SystemDrives.mount_point(&located)?;
+    SystemDrives
+        .space(&mount)
+        .map(|(total, free)| (total, free.min(total)))
+}
+
 /// `mutex`'s value, also after a panic elsewhere.
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)

@@ -11,3 +11,6 @@ on what's new. Newest last.
   To see them: open the Gateway's Settings page from the tray, click the gear
   (Settings) in the left rail for llama.cpp; on Local, pick a model for the
   new "Show in Explorer" button.
+- **9:39 AM, feature 22 part h (folder browser, behind the scenes).**
+  The Gateway can now list folders and suggest ones holding models, and it never
+  touches a network drive while doing so; the folder window comes with feature 26.

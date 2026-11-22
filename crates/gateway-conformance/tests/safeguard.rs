@@ -237,8 +237,12 @@ mod tests {
             TestHome::new("safeguard_refuses_the_real_hugging_face_home_on_its_own").unwrap();
         let hf_home = real_hf_home();
         let stderr = expect_refusal(&home, GatewayCommand::new(&home).env("HF_HOME", &hf_home));
-        assert_eq!(stderr.lines().count(), 1, "{stderr}");
-        assert!(stderr.contains(&hf_home.display().to_string()), "{stderr}");
+        // The cache in it, and the folder itself as the base of the cache
+        // sizes' Hugging Face folders (S-19.33).
+        assert_eq!(stderr.lines().count(), 2, "{stderr}");
+        for line in stderr.lines() {
+            assert!(line.contains(&hf_home.display().to_string()), "{line}");
+        }
         home.remove().unwrap();
     }
 

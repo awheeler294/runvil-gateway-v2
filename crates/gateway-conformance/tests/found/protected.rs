@@ -1,6 +1,7 @@
 //! Part 22a: other apps' folders are checked by the test safeguard at start
 //! (R-41.3), and a folder setting inside another app's private folder
-//! (S-2.19, REQUIREMENTS R-55) makes the settings invalid (S-2.16).
+//! (S-2.19, REQUIREMENTS R-55) makes the settings invalid (S-2.16). Part
+//! 22i: the folders cache variables name are checked too (S-19.33).
 
 use std::fs;
 
@@ -119,5 +120,21 @@ fn r41_3_a_scan_folder_outside_temp_is_refused() {
         .unwrap_or_else(|| panic!("{log}"));
     assert!(refusal.contains(&scan.display().to_string()), "{refusal}");
     assert!(!discovery_path(&home).exists());
+    home.remove().unwrap();
+}
+
+#[test]
+fn r41_3_s19_33_a_cache_variable_outside_temp_is_refused() {
+    let home = TestHome::new("r41_3_s19_33_a_cache_variable_outside_temp_is_refused").unwrap();
+    // Named as text only: never made or looked at.
+    for (name, folder) in [
+        ("UV_CACHE_DIR", outside("uv-cache")),
+        ("XDG_CACHE_HOME", outside("xdg-cache")),
+    ] {
+        let stderr = expect_refusal(&home, GatewayCommand::new(&home).env(name, &folder));
+        assert_eq!(stderr.lines().count(), 1, "{stderr}");
+        assert!(stderr.contains(&folder.display().to_string()), "{stderr}");
+        assert!(harness_refuses(&home, name, &folder), "{name}");
+    }
     home.remove().unwrap();
 }

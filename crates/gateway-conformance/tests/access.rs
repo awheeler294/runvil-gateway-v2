@@ -97,6 +97,8 @@ mod tests {
             ("GET", "/admin/library"),
             ("GET", "/admin/folders"),
             ("GET", "/admin/folders/suggested"),
+            ("GET", "/admin/caches"),
+            ("GET", "/admin/caches/hf_hub"),
             ("POST", "/admin/load-model"),
             ("POST", "/shutdown"),
         ] {

@@ -184,6 +184,12 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/folders/suggested",
             Access::ThisComputerKeyOrCookie,
         ),
+        ("GET", "/admin/caches", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/caches/{key}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/load-model", Access::KeyOrCookie),
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),
@@ -223,7 +229,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             .replace("{*rest}", "app.js")
             .replace("{owner}", "Qwen")
             .replace("{name}", "Qwen3-4B-GGUF")
-            .replace("{id}", "7");
+            .replace("{id}", "7")
+            .replace("{key}", "hf_hub");
         let Found::Route(route, params) = table.find(method, &path) else {
             panic!("{method} {path} is not found");
         };
@@ -238,6 +245,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
         } else if pattern.contains("{id}") {
             assert_eq!(params.get("id"), Some("7"));
+        } else if pattern.contains("{key}") {
+            assert_eq!(params.get("key"), Some("hf_hub"));
         } else {
             assert_eq!(params.get("rest"), Some("app.js"));
         }

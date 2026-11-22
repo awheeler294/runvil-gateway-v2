@@ -3,6 +3,8 @@
 /** The paths the Gateway documents for each method (E-2.5); the page calls only these. */
 export interface Routes {
   GET:
+    | "/admin/caches"
+    | `/admin/caches/${string}`
     | "/admin/downloads"
     | "/admin/folders"
     | "/admin/folders/suggested"

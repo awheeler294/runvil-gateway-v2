@@ -27,6 +27,8 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),
         ("GET", "/admin/folders/suggested", None),
+        ("GET", "/admin/caches", None),
+        ("GET", "/admin/caches/hf_hub", None),
         ("GET", "/admin/downloads", None),
         ("GET", "/openapi.json", None),
         ("GET", "/config/", None),

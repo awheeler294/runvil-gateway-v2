@@ -446,6 +446,8 @@ export interface UnloadedModel {
 }
 
 // Each operation's answer when it works, and its request body.
+export type ListCachesAnswer = { caches: ({ key: string; group: string; opt_in: boolean; paths: string[]; measured_paths: string[]; size_bytes: number; entry_count: number; system_disk_bytes: number | null; present: boolean; clearable: boolean; clear_size_bytes: number; clear_entry_count: number; blocked_reason: string | null; })[]; total_bytes: number; clearable_bytes: number; free_bytes: number | null; total_disk_bytes: number | null; refreshing: boolean; };
+export type ListCacheEntriesAnswer = { entries: { name: string; path: string; size_bytes: number; }[]; truncated: boolean; };
 export type ListDownloadsAnswer = DownloadList;
 export type StartDownloadAnswer = Download;
 export type StartDownloadBody = DownloadRequest;

@@ -25,9 +25,11 @@
 //! [`remove`]; a model's place and "Show in Explorer" (S-19.29 to S-19.32) in
 //! [`reveal`]; the always empty unused companion files (S-19.27) beside the
 //! library's own routes; the folder browser and suggested folders (S-19.20
-//! to S-19.23) in [`browse`] and `suggested`.
+//! to S-19.23) in [`browse`] and `suggested`; cache sizes (S-19.33 to
+//! S-19.37) in [`caches`].
 
 pub(crate) mod browse;
+pub(crate) mod caches;
 pub(crate) mod disk;
 mod facts;
 pub(crate) mod found;
@@ -181,6 +183,8 @@ pub(crate) struct Library {
     opener: reveal::opener::Opener,
     /// The folder browser's home folder and drives (S-19.21).
     folders: browse::Folders,
+    /// The cache sizes (S-19.36).
+    caches: caches::Caches,
 }
 
 /// The time left until `deadline`.
@@ -210,6 +214,7 @@ impl Library {
             wait: WAIT,
             opener: reveal::opener::Opener::default(),
             folders: browse::Folders::default(),
+            caches: caches::Caches::default(),
         })
     }
 
