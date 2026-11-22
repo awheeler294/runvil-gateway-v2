@@ -152,6 +152,44 @@ mod tests {
     }
 
     #[test]
+    fn r41_3_s11_19_safeguard_refuses_a_chat_template_file_outside_the_temporary_folder() {
+        let home = TestHome::new(
+            "r41_3_s11_19_safeguard_refuses_a_chat_template_file_outside_the_temporary_folder",
+        )
+        .unwrap();
+        // Only the model server reads it, but a test build still keeps it
+        // inside the temporary folder: refused from the text alone, never
+        // looked at.
+        let template = real_home()
+            .join(".runvil")
+            .join("templates")
+            .join("t.jinja");
+        let written = template.display().to_string().replace('\\', "/");
+        let model = home.root().join("m.gguf");
+        let source = model.display().to_string().replace('\\', "/");
+        let settings = settings_path(&home);
+        fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        fs::write(
+            &settings,
+            format!(
+                "config-version = 0\n\n[server]\napi_key = \"sg-key\"\n\n[hf]\nbase_url = \"{NO_HF}\"\n\n\
+                 [[local_model]]\nname = \"m\"\nsource = \"{source}\"\nchat_template_file = \"{written}\"\n"
+            ),
+        )
+        .unwrap();
+        let finished = GatewayCommand::new(&home).run(REFUSAL_DEADLINE).unwrap();
+        assert!(!finished.status.success());
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        assert!(
+            log.contains("test safeguard: the chat template file"),
+            "{log}"
+        );
+        assert!(log.contains("is in the real ~/.runvil"), "{log}");
+        assert!(!discovery_path(&home).exists());
+        home.remove().unwrap();
+    }
+
+    #[test]
     fn safeguard_refuses_a_relative_folder_leading_outside_the_temporary_folder() {
         let home = TestHome::new(
             "safeguard_refuses_a_relative_folder_leading_outside_the_temporary_folder",

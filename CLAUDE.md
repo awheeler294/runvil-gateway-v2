@@ -12,6 +12,13 @@ developer: report briefly and in plain language. The current plan is
   R-33), the cloud model sheet's schema in cppalliance/runvil-cloud-providers
   (R-69) and the speech runtime's download (R-53). Other runvil repos only
   through their GitHub issues (below).
+- GitHub access on this laptop is limited on purpose (the owner,
+  2026-11-22): the cleanroom account reaches only gateway-spec and
+  gateway-v2. Never ask the owner to sign GitHub in here (their normal
+  account can see repos you must never read). Read the allowed repos above
+  only where they can be read anonymously; where Workshop's code can't be,
+  rely on COMPATIBILITY.md, and add anything you can't confirm to
+  SPEC-QUESTIONS.md.
 - Chromium's public source code (the owner's OK, 2026-11-19), only to
   solve the Chrome blank-password check in KNOWN-PROBLEMS.md.
 - In the public repo github.com/cppalliance/tools-public, folder
@@ -68,6 +75,12 @@ developer: report briefly and in plain language. The current plan is
   D-108): blocking cross-site requests (S-3.18), saving settings files
   safely (S-2.33), and the time limits on requests and on calls to other
   servers (S-8.5, S-8.3, S-8.6 and each section's own limits).
+- The Gateway and Workshop run independently (the owner's principle,
+  2026-11-22). Workshop always needs a Gateway, but the Gateway's life does
+  not depend on Workshop's: exiting Workshop leaves the Gateway running,
+  with its tray icon visible; the owner stops the Gateway from the tray. The
+  Gateway can also run headless (no tray), and Workshop could use a
+  different Gateway.
 - The order of work is ROADMAP-ORDER.md (the owner's, 2026-11-21), until
   the spec side settles R-92 (SPEC-QUESTIONS.md).
 - The code organization is the owner's to approve; changes to it go to the
@@ -102,6 +115,15 @@ developer: report briefly and in plain language. The current plan is
   it and reports; it does not fix. Clear bugs are then fixed test-first.
 - Quick tests and real-model tests never run at the same time.
 - End with one plain-language summary for the owner.
+- Milestones are numbered per sprint (the owner, 2026-11-22): sprint 12's
+  are 12.1, 12.2, …; sprint 13's are 13.1, 13.2, …. Each says which feature
+  it belongs to. Use the numbers in every update, in HANDOFF.md and in
+  ROADMAP-ORDER.md. Never call a group of features a "batch": use the
+  group's plain name.
+- Every status report and summary ends with a short "Waiting for you"
+  list (the owner, 2026-11-22): every question waiting on the owner, each
+  in one plain line with the recommendation. If there are none, say
+  "Nothing waiting for you."
 - When a session passes 50% of its context, finish the current step, commit
   and push, and stop.
 

@@ -633,3 +633,15 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   inside test `s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end`
   (`llama/server-tests.rs`), which failed before the fix; its limit by
   `s1_20_a_second_stop_waits_no_longer_than_its_limit`.
+
+## 2026-11-22 (sprint 12, part 3b's push): a test failed once in the pre-push run
+
+- **Test:** not known. The pre-push run said "test run failed" and the push
+  was refused; the conductor had kept only the last two lines of its output,
+  so which test failed and what it printed were lost (the conductor's
+  mistake). The run again a few minutes later passed every check (1532
+  tests in the Rust part, browser tests included) and the push went through.
+- **What else was running:** a build helper reading files only (no cargo,
+  no tests); nothing else.
+- **Changed:** from now on every push's whole output is kept in a log file
+  in the scratch folder, so a failure's test and text are never lost again.

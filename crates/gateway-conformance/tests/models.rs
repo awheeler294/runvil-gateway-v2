@@ -475,3 +475,7 @@ mod old_list;
 #[cfg(test)]
 #[path = "models/old_load.rs"]
 mod old_load;
+
+#[cfg(test)]
+#[path = "models/old_template.rs"]
+mod old_template;

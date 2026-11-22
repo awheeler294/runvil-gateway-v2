@@ -29,3 +29,59 @@ fn s10_22_the_bytes_to_load_add_up_a_split_models_parts_and_its_projector() {
     let second = folder.join("Big-Q4-00002-of-00003.GGUF");
     assert_eq!(bytes_total(&second, None), 6);
 }
+
+#[test]
+#[cfg(windows)]
+fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server() {
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use super::{Loader, Outcome};
+    use crate::library::browse::drives::{Fake, StandIn};
+    use crate::llama::models::{Models, State};
+    use crate::settings::{LocalModel, Written};
+    // A remembered network drive that is not connected now: handing the
+    // path to the model server would make Windows reconnect it.
+    let scratch = Scratch::new("load-template-no-device");
+    let fake = Fake::here();
+    let path = format!(r"{}:\templates\t.jinja", fake.no_device_letter());
+    let _stand_in = StandIn::put(Arc::new(fake));
+    let file = scratch.join("m.gguf");
+    fs::write(&file, b"GGUF").unwrap();
+    let models = Models::new(["m".to_owned()], 0);
+    let loader = Loader {
+        logs_dir: scratch.join("logs"),
+        ports: crate::llama::port::Ports::default(),
+        limits: crate::llama::server::Limits {
+            stall: Duration::from_secs(5),
+            max: Duration::from_secs(5),
+        },
+        models: models.clone(),
+        progress: crate::progress::Progress::default(),
+        help: crate::llama::help::Cache::default(),
+        slots_dir: scratch.join("slots"),
+        jobs: crate::downloads::Jobs::default(),
+        record: crate::llama::children::Record::in_folder(&scratch.join("run")),
+        fallback: crate::llama::fallback::Fallback::new(
+            scratch.join("runtime"),
+            scratch.join("llama.cpp"),
+            Arc::new(Mutex::new(None)),
+        ),
+    };
+    let model = LocalModel {
+        name: "m".to_owned(),
+        source: file.display().to_string(),
+        chat_template_file: Some(Written::Text(path.clone())),
+        ..LocalModel::default()
+    };
+    let reason = format!("model \"m\": chat_template_file ({path}): Path does not exist");
+    let program = scratch.join("llama-server.exe");
+    assert_eq!(
+        loader.load(&program, &model, &file, (None, None)),
+        Outcome::Failed(reason.clone())
+    );
+    assert_eq!(models.state("m"), Some((State::Failed, Some(reason))));
+    // No model server was started: none has a log or a record entry.
+    assert!(!scratch.join("logs").exists());
+    assert!(!scratch.join("run").exists());
+}

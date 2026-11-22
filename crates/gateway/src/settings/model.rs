@@ -69,6 +69,11 @@ pub(crate) struct LocalModel {
     /// `n_predict`, the longest reply (S-11.25); `None` when left out.
     #[serde(default)]
     pub(crate) n_predict: Option<i64>,
+    /// `chat_template_file`, a chat template file for the model server
+    /// (S-11.19); `None` when left out. Read it with
+    /// [`LocalModel::template_file`].
+    #[serde(default)]
+    pub(crate) chat_template_file: Option<Written>,
 }
 
 /// `gpu_layers` as read (S-11.1, S-11.6).

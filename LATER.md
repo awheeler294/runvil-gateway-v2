@@ -79,8 +79,8 @@ the code).
     opens `gateway.log`.)
 
 - **The llama.cpp install** (left from milestone 2.1's review):
-  - checking the download also against the digest and size PLAN.md
-    records for the pinned build, not only GitHub's (the owner's call);
+  - (dropped by the owner, 2026-11-22, decision 346: there is no pinned
+    build any more, so no pinned digest to check.)
   - after a checksum retry the `downloading: N%` log lines repeat from 0;
   - (feature 9a review) GitHub release-list pages have no size cap or
     overall time limit beyond 30 s to connect and 60 s of silence

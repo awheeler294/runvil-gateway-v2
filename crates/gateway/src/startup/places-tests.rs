@@ -305,3 +305,25 @@ fn s2_20_the_program_s_own_folders_and_the_cache_must_not_overlap() {
     let with = placed(Some(refused.join("models")), None, refused);
     assert!(with.overlaps(&none).is_empty());
 }
+
+#[test]
+fn r41_3_s11_19_template_files_are_places_the_safeguard_checks() {
+    let found = places(&[(HOME_VARIABLE, "home")])
+        .unwrap()
+        .with_template_files(vec![
+            PathBuf::from("rel/t.jinja"),
+            PathBuf::from(r"C:\t\u.jinja"),
+        ]);
+    let named: Vec<PathBuf> = found
+        .all()
+        .into_iter()
+        .filter(|place| place.name == "chat template file")
+        .map(|place| place.path)
+        .collect();
+    // As the model server is given them: a relative one is read from the
+    // working folder, as the safeguard reads every relative place.
+    assert_eq!(
+        named,
+        [PathBuf::from("rel/t.jinja"), PathBuf::from(r"C:\t\u.jinja")]
+    );
+}

@@ -404,3 +404,76 @@ Review fixes (3b):
   `llama/server/stopping.rs`; test
   `s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end`, seen
   failing first).
+
+## Done: 3c
+
+Behind the scenes only; nothing on the page changed.
+- **An entry's `chat_template_file` now reaches its model server**
+  (S-11.19, C-12.3): `--chat-template-file <the path exactly as written>`,
+  after `--n-predict` and before the start-up defaults (S-11.3, S-1.7). The
+  Gateway never reads, writes or deletes the file; only the model server
+  reads it. Blank means not set. A `builtin:` name passes nothing, and the
+  log says once at start-up: `local_model "<name>".chat_template_file is
+  accepted but has no effect in this Gateway` (S-2.5).
+- **Checks at start-up (S-2.4):** not text gives `` local_model "<name>":
+  `chat_template_file` must be a string ``; a path on another computer or
+  a device (a mapped network drive included), or inside another app's
+  private folder, stops start-up with `model "<name>": chat_template_file
+  (<path>) ...` and S-2.18's or S-2.19's words (decision 334), judged from
+  the text alone, so nothing is contacted.
+- **Before each load** the path is judged again, since drives come and go:
+  a network drive mapped since start-up is refused the same way; a drive
+  letter with no device now (a network drive not connected) fails the load
+  with `model "<name>": chat_template_file (<path>): Path does not exist`
+  before the model server is started; and every link on the way is judged
+  before anything follows it (a link that may not be followed gets the
+  private-folder refusal). Only the links on the way are looked at, never
+  the file.
+- **Test builds** list each template file for the test safeguard, so one
+  outside the temporary folder stops a test start (R-41.3).
+- **Tests that failed first:** all the inside tests in
+  `settings/model_paths-tests.rs` but `s11_19_blank_is_not_set` (which a
+  stand-in already passed), `s11_19_s11_3_a_template_file_is_passed_as_written`
+  and `r41_3_s11_19_template_files_are_places_the_safeguard_checks`; from
+  outside, `c12_3_s11_19_an_old_template_file_reaches_the_model_server`,
+  `s11_19_s2_18_a_network_template_file_stops_start_up`,
+  `s11_19_s2_19_a_template_file_in_a_private_folder_stops_start_up`
+  (`tests/models/old_template.rs`) and
+  `r41_3_s11_19_safeguard_refuses_a_chat_template_file_outside_the_temporary_folder`
+  (`tests/safeguard.rs`), each seen failing against the Gateway without
+  this part.
+- **Not done:** giving way to `chat_template` and to template options in
+  `extra_args` (neither is read yet), the Gemma 4 template it would replace
+  (S-6.20, not built), and `reload_required` for a changed value (S-10.7).
+
+Files: new `settings/model_paths.rs` (+ tests); changes in
+`settings/model.rs`, `settings/keys.rs` (S-11.19's message),
+`settings.rs`, `llama/options.rs` (+ tests), `llama/load.rs`,
+`startup/places.rs` (+ tests), `startup/config_file.rs`. Conformance: new
+`tests/models/old_template.rs`, one test in `tests/safeguard.rs`. No new
+library, no new area.
+
+Review fixes (3c, milestone 12.9):
+- The check before each load is now tested through a real load: a template
+  file on a drive letter with no device fails the load with its reason,
+  and no model server is started (`s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server`;
+  seen failing with the check taken out).
+- The path is judged exactly as it is passed to the model server, and also
+  without surrounding spaces; either one refused refuses it. A path with a
+  space before it (which the model server would read as a different,
+  relative path) is refused (`s2_18_s11_19_the_path_is_judged_as_passed_and_as_trimmed`,
+  seen failing first).
+- The note on what is looked at was wrong: every part of the path, the
+  file's own name too, is looked at with `symlink_metadata` (so a file
+  that is itself a link is caught); nothing is opened, read or written.
+  The link test now makes the file and checks it is unchanged.
+- New: a junction in the test's folder into a folder named `.unsloth` is
+  refused before a load (passed at once).
+- The outside test now passes a path with a space, a `%` and a part
+  starting with `-` (`Chat 100% -x/-y/chat.jinja`) and checks the fake
+  got it as one argument (passed at once).
+- The test safeguard no longer looks at the disk to recognise the real
+  home written another way when the place is on another computer's drive
+  or a drive letter with no device; such a place is refused from its text
+  (`r41_3_s2_18_a_place_on_another_computer_s_drive_is_never_looked_at`,
+  seen failing first).

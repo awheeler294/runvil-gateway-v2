@@ -15,6 +15,9 @@
 //! - the memory formats (S-11.8), a quantized value format given as `f16`
 //!   when flash attention is off;
 //! - `--n-predict <n>` when `n_predict` is set and not -1 (S-11.25);
+//! - `--chat-template-file <the path as written>` when `chat_template_file`
+//!   names a file (S-11.19; blank and `builtin:` names pass nothing;
+//!   `chat_template` and `extra_args` are not read yet);
 //! - the start-up defaults (S-11.11).
 //!
 //! The environment: `CUDA_VISIBLE_DEVICES=-1` for 0 layers, so no NVIDIA
@@ -25,7 +28,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use super::help::{self, Help, Listed};
-use crate::settings::{GpuLayers, LocalModel};
+use crate::settings::{GpuLayers, LocalModel, TemplateFile};
 
 /// A load's options and environment.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -89,6 +92,10 @@ pub(crate) fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadO
     ));
     if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
         options.pair("--n-predict", &longest);
+    }
+    if let TemplateFile::Path(path) = model.template_file() {
+        options.args.push("--chat-template-file".into());
+        options.args.push(path.into());
     }
     options.args.extend(help::start_up_defaults(help, slots));
     options

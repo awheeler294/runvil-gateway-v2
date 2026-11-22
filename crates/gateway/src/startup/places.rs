@@ -104,6 +104,10 @@ pub(crate) struct Places {
     /// The folders the cache variables name (S-19.33), only ever read:
     /// each one set, in [`crate::library::caches::rows::VARIABLES`]' order.
     pub(crate) cache_folders: Vec<PathBuf>,
+    /// The chat template files the entries name (S-11.19), as written:
+    /// only the model servers read them; none until
+    /// [`Places::with_template_files`].
+    pub(crate) template_files: Vec<PathBuf>,
 }
 
 /// The environment does not say where the home folder is.
@@ -178,7 +182,15 @@ impl Places {
                         .map(PathBuf::from)
                 })
                 .collect(),
+            template_files: Vec::new(),
         })
+    }
+
+    /// These places with the chat template files `files` (S-11.19).
+    #[must_use]
+    pub(crate) fn with_template_files(mut self, files: Vec<PathBuf>) -> Self {
+        self.template_files = files;
+        self
     }
 
     /// These places with the `--scan-dir` folders `args` as typed (S-1.5), a
@@ -350,8 +362,8 @@ impl Places {
     }
 
     /// Every place, named, in a fixed order: the program's own, the scan
-    /// folders (`--scan-dir` ones too), other apps' folders, then the
-    /// folders the cache variables name (R-41.3).
+    /// folders (`--scan-dir` ones too), other apps' folders, the folders
+    /// the cache variables name, then the chat template files (R-41.3).
     #[cfg_attr(
         not(debug_assertions),
         expect(dead_code, reason = "only the test safeguard lists the places")
@@ -389,6 +401,11 @@ impl Places {
             self.cache_folders
                 .iter()
                 .map(|path| place("cache folder", path)),
+        );
+        all.extend(
+            self.template_files
+                .iter()
+                .map(|path| place("chat template file", path)),
         );
         all
     }

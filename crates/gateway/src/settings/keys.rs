@@ -248,7 +248,7 @@ const LOCAL_MODEL: &[Key] = &[
     Key::new("cache_ram", Load(-1, 1_048_576)),
     Key::new("memory_mapping", Custom(values::memory_mapping)),
     Key::new("chat_template", Text),
-    Key::new("chat_template_file", Text),
+    Key::new("chat_template_file", Text).said("{at}: `{key}` must be a string"),
     Key::new("n_predict", Load(-1, MAX)),
     Key::new("extra_args", TextList),
     Key::new("env", TextTable).said("{at}.env must be a table of text values"),

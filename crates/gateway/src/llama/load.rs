@@ -127,6 +127,12 @@ impl Loader {
             self.models.cancelled(name, false);
             return Outcome::Cancelled;
         }
+        // Judged again now, before the model server is handed it (S-2.18,
+        // S-2.19, S-11.19).
+        if let Some(reason) = crate::settings::template_refused_now(model) {
+            self.fail(name, &reason);
+            return Outcome::Failed(reason);
+        }
         let bytes_total = bytes_total(file, projector);
         self.models.loading(name);
         self.models.load_bytes(name, bytes_total);

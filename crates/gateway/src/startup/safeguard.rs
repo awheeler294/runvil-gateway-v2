@@ -158,6 +158,14 @@ fn guards(system: &System) -> Result<(Located, Vec<Located>, Vec<String>), Refus
     Ok((home, guards, labels))
 }
 
+/// Whether `place` may be looked at on disk: not another computer or a
+/// device by its text or Windows' own table of drives (S-2.18), and not a
+/// drive letter with no device now.
+fn may_look(place: &Path) -> bool {
+    !crate::settings::is_network_path(&place.to_string_lossy())
+        && !crate::library::browse::drives::without_device(place)
+}
+
 /// Whether a path part is named `name` (letter case ignored on Windows).
 fn is_named(part: Component<'_>, name: &str) -> bool {
     let text = part.as_os_str();
@@ -210,6 +218,12 @@ impl Judging<'_> {
             } else {
                 continue;
             };
+            // Never looked at on another computer's drive or a letter with
+            // no device now (Windows would contact or reconnect it): such a
+            // place is not the real home, and is refused from its text.
+            if !may_look(&base) {
+                return None;
+            }
             if let Judged::At(located) = judge(&base, self.cwd, &[])
                 && located.is_at_or_inside(&self.home)
                 && self.home.is_at_or_inside(&located)

@@ -282,3 +282,34 @@ fn s11_3_s11_6_s11_13_fit_is_given_only_when_the_build_has_it() {
         ["--n-gpu-layers", "5", "--fit", "off"]
     );
 }
+
+#[test]
+fn s11_19_s11_3_a_template_file_is_passed_as_written() {
+    // Exactly as written (no `~` read, no folder joined), after the
+    // longest reply and before the start-up defaults (S-11.3, S-1.7).
+    for path in [r"C:\templates\Chat Model.jinja", "rel/t.jinja", "~/t.jinja"] {
+        let help = Help::parse(&format!("{HELP}--metrics  metrics\n"));
+        let model = entry(&format!("n_predict = 512\nchat_template_file = '{path}'\n"));
+        let words = texts(&of(&model, &help, None).args);
+        let at = words
+            .iter()
+            .position(|word| word == "--chat-template-file")
+            .unwrap_or_else(|| panic!("{path}: {words:?}"));
+        assert_eq!(words[at + 1], path);
+        assert_eq!(words[at - 2..at], ["--n-predict", "512"], "{words:?}");
+        assert_eq!(words[at + 2], "--metrics", "{words:?}");
+    }
+    // Blank, a `builtin:` name and left out pass nothing.
+    for lines in [
+        "chat_template_file = \"\"\n",
+        "chat_template_file = \" \"\n",
+        "chat_template_file = \"builtin:chatml\"\n",
+        "",
+    ] {
+        let words = args(lines, HELP);
+        assert!(
+            !words.contains(&"--chat-template-file".to_owned()),
+            "{lines:?}: {words:?}"
+        );
+    }
+}

@@ -391,3 +391,31 @@ fn a_failing_test_keeps_its_own_panic_message() {
     let payload = result.unwrap_err();
     assert_eq!(payload.downcast_ref::<&str>(), Some(&"the real failure"));
 }
+
+#[cfg(windows)]
+#[test]
+fn r41_3_s2_18_a_place_on_another_computer_s_drive_is_never_looked_at() {
+    use std::sync::Arc;
+
+    use crate::library::browse::drives::{Fake, StandIn};
+    // The real home written in its 8.3 form would be looked at on disk to
+    // name it; put on another computer's drive by the stand-in table, it is
+    // not looked at (Windows would contact that computer), and the place is
+    // refused from its text alone.
+    let scratch = Scratch::new("remote-place");
+    let mut system = system(&scratch);
+    let real_home = system.real_home.clone().unwrap();
+    let short = short_form(&real_home);
+    let long = long_form(&real_home);
+    assert_ne!(short, long, "8.3 names are off for this folder");
+    system.real_home = Some(long);
+    let mut fake = Fake::here();
+    fake.remote_folders.push(short.clone());
+    let _stand_in = StandIn::put(Arc::new(fake));
+    let text = refusal_text(&place(short.join(".runvil").join("run")), &system);
+    assert!(
+        text.contains("is not inside the temporary folder"),
+        "{text}"
+    );
+    assert!(!text.contains("real ~/.runvil"), "{text}");
+}

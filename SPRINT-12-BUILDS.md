@@ -4,25 +4,28 @@ Each finished piece gets a fresh release build (try it with
 SWAP-IN-NEW-GATEWAY.cmd; go back with SWITCH-BACK-GATEWAY.cmd) and two lines
 on what's new. Newest last.
 
-- **7:58 AM, feature 22 part f (Remove from disk, the rest).**
+- **7:58 AM, 12.1, feature 22 part f (Remove from disk, the rest).**
   Models you put into the models folder yourself can now be removed with
   "Remove from disk" (after its question); other apps' files never can.
-- **8:34 AM, the page: llama.cpp in Settings and "Show in Explorer".**
+- **8:34 AM, 12.2, features 9 and 22, the page: llama.cpp in Settings and "Show in Explorer".**
   To see them: open the Gateway's Settings page from the tray, click the gear
   (Settings) in the left rail for llama.cpp; on Local, pick a model for the
   new "Show in Explorer" button.
-- **9:39 AM, feature 22 part h (folder browser, behind the scenes).**
+- **9:39 AM, 12.3, feature 22 part h (folder browser, behind the scenes).**
   The Gateway can now list folders and suggest ones holding models, and it never
   touches a network drive while doing so; the folder window comes with feature 26.
-- **10:33 AM, feature 22 part i (cache sizes, behind the scenes).**
+- **10:33 AM, 12.4, feature 22 part i (cache sizes, behind the scenes).**
   The Gateway can now measure its own caches and other tools' caches without
   changing them; the Caches screen comes after part j (Clear).
-- **11:45 AM, feature 22 part j (Clear, behind the scenes).**
+- **11:45 AM, 12.5, feature 22 part j (Clear, behind the scenes).**
   The Gateway can now clear its own caches; it refuses whenever another app's
   folder could be caught up in it. The Caches screen with its Clear button is next.
-- **12:08 PM, the page: cache sizes and Clear.** To see it: open Settings
+- **12:08 PM, 12.6, feature 22, the page: cache sizes and Clear.** To see it: open Settings
   from the tray, click the gear in the left rail, then System; tick a Gateway cache
   and press Clear (it asks first). Feature 22 is done except the model-folders screen.
-- **12:47 PM, what old settings need, part a (the model list).**
+- **12:47 PM, 12.7, feature 10's part for old settings: the model list.**
   Workshop's model list now shows what an old settings file says about each model
   (its kind, description, longest reply and default temperature).
+- **1:36 PM, 12.8, feature 12's part for old settings: load settings.**
+  An old settings file's per-model load settings (parallel requests, graphics
+  layers, flash attention, reply length) now reach llama.cpp when the model loads.

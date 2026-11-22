@@ -2090,3 +2090,34 @@ The owner is away; these are within the spec and easy to change later.
      is already under way** (S-1.20's 5 seconds plus 1 for clean-up), so no
      stop log line, record clean-up or processor-copy clean-up is lost (the
      cause of a test that failed once; KNOWN-PROBLEMS.md).
+343. **A chat template file on a drive letter with no device fails that
+     model's load ("Path does not exist")** instead of stopping start-up;
+     links on the way are judged before each load (one that may not be
+     followed gets the private-folder refusal).
+344. **The `builtin:` log line is S-2.5's standard wording, without the
+     value.**
+345. **The owner's answers for milestone 12.11 (2026-11-22):** a settings
+     entry with a Hugging Face–style `org/repo:QUANT` source AND a checksum
+     is refused as the spec says (our example old-format settings file is
+     fixed; SPEC-QUESTIONS.md row 22 asks whether real old files do this);
+     and the test-only setting `RUNVIL_GATEWAY_TEST_LINK_ORIGIN` is allowed,
+     read only by test builds and with no effect in the real Gateway, so the
+     web-link download test never uses the internet.
+346. **The owner's answers (2026-11-22) on the nine waiting questions:**
+     - 161 to 163 (card `#section` links jump inside the card; an unreadable
+       model size loads with 32,768; this computer's addresses never go
+       through a proxy) are built next sprint (13). 164 (the Local page's
+       "under 32,768 tokens" note) still waits for feature 36.
+     - 173: LATER.md's "also check the pinned digest" is dropped.
+     - 214: a release's summary is cut at 500 characters.
+     - 226: no test-only stand-in drive list; inside tests cover drive roots.
+     - 227: the repeated setting name in the scan-folder message is dropped.
+     - 237: the Hugging Face cache walk keeps its 16-deep / 2,000-entry limits.
+     - 261: Ollama and Hermes folders get a 2,000-entries-per-folder cap.
+     - 288: confirmed; a scan folder holding the models folder doesn't stop
+       Remove from disk.
+     - 296: the Settings name stays in the title bar only.
+     The code changes (214, 227, 261, and S-19.21's line for 226) are one
+     small milestone after 12.11.
+347. **A chat template path with spaces before or after it is refused**
+     (checked both as passed and trimmed; 12.9 review). Easy to undo.
