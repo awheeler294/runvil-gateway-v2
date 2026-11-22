@@ -115,13 +115,17 @@ not counting feature 9.
 - **Order of work (R-92) against ROADMAP-ORDER.md.** R-92 puts every
   COMPATIBILITY item not named by a later stage in stage 3. The roadmap puts
   contract-holding features 15 (C-11.2 rows), 17, 35 (C-8.2 apply/revert),
-  36, 40 (Linux, macOS) and 41 (releases, C-13, C-16) in batch 4, after
-  online and dictation. Batch 2 (12, 13, 22, 23) and batch 3's 26, 37a, 38b
-  are "everything else" or ENHANCEMENTS, which R-92 puts last (stage 6), yet
+  36, 40 (Linux, macOS) and 41 (releases, C-13, C-16) in its last group
+  (now "everything else"), after online and dictation. Its model-handling
+  group (12, 13, 22, 23; now split into "models already on the computer",
+  "what old settings need" and "local model extras") and its online
+  group's 26, 37a, 38b (now "online models")
+  are, in R-92's own terms, "everything else" or ENHANCEMENTS, which R-92 puts last (stage 6), yet
   they come before stages 4 and 5. R-92 lets your roadmap order work only
   within a stage, so moving items across stages needs your decision (and
   probably a spec note). 38a is already built ahead of stage 6.
-- **Feature 27 (security extras, batch 4)** holds S-3.18, which is now
+- **Feature 27 (security extras, in the last group, now "everything
+  else")** holds S-3.18, which is now
   required at once (D-108). Take it out of 27.
 - **Questions now answered** but still listed as open in ROADMAP-ORDER's
   "Decisions to answer" and ROADMAP-MENU's "Owner decisions that block

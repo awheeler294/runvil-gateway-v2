@@ -7,8 +7,9 @@ owner's instructions for the night are copied below; follow them exactly.
 ## The owner's instructions for sprint 11 (copied, 2026-11-21 evening)
 
 - Conductor session; helpers one at a time; helpers never start their own.
-- The list, in order: (1) finish feature 9 (done); (2) batch 2 in
-  ROADMAP-ORDER.md's order: features 22, 10, 11, 12, 13, 23, as far as you
+- The list, in order: (1) finish feature 9 (done); (2) the model-handling
+  group, in ROADMAP-ORDER.md's order of that night: features 22, 10, 11,
+  12, 13, 23, as far as you
   get; (3) any feature that adds something to the page that isn't in the
   mock: write the sketch in the mock's style and build only the parts
   behind the scenes; the owner reviews sketches in the morning.
@@ -75,8 +76,11 @@ without the owner there, decision 235)
    the folder browser; its outside tests wait for decision 226), **22i**
    (cache sizes), **22j** (Clear; decision 224). Also S-19.19 (with
    feature 23) and S-19.41 (slow scan folders; decision 270).
-3. Then features 10, 11, 12, 13, 23 (ROADMAP-ORDER.md batch 2), each with
-   a planning helper first.
+3. Then the owner's new order of 2026-11-22 (ROADMAP-ORDER.md): the
+   "what old settings need" group (the parts of 10 and 12 that old
+   settings files rely on), then the "online models" group, then "local
+   model extras" (the rest of 10, 11, 12, then 13 and 23), each feature
+   with a planning helper first.
 4. Page work for features 9 and 22 only after the owner's OK on
    `sketches/llama-cpp.html` and `sketches/models-on-computer.html`.
 

@@ -1,58 +1,104 @@
-# Roadmap order: a check of your proposal
+# Roadmap order
 
-Written 2026-11-21. You proposed an order for the features in
-[ROADMAP-MENU.md](ROADMAP-MENU.md). This file checks that order against what
-each feature needs first, using the menu's "Before" lines and the spec IDs
-behind them. It is a check only: no code was changed. Your order is kept
-wherever it works. Feature numbers are the menu's. "a" and "b" mark the parts
-of a split feature.
+Written 2026-11-21 as a check of your proposed order; reordered on
+2026-11-22 to your new order (see "Order change of 2026-11-22" below). It
+checks each feature against what it needs first, using the "Before" lines
+of [ROADMAP-MENU.md](ROADMAP-MENU.md) and the spec IDs behind them. It is a
+plan only: no code was changed. Feature numbers are the menu's. "a" and "b"
+mark the parts of a split feature. The work is done in six groups, in this
+order.
 
-## The checked order
+## The order
 
-**Batch 1: drop-in basics** (16 to 21 sessions)
-1. 3 Open questions and small fixes: small, 1
-2. 38a Docs made from the code, first part: medium, 1 to 2
-3. 4 File places and old settings files: large, 3 to 4
-4. 5 Profiles and switching them: medium, 1 to 2
-5. 6 Tray, Launch at Login, installer, command line, clean stop: 2 to 3
-6. 7 Who may connect: medium, 2
-7. 8 Model servers: records, leftovers, restarts: medium, 2
-8. 9 Newest llama.cpp, updates, fallback: large, 4 to 5
+**1. Drop-in basics** (done; 16 to 21 sessions)
+1. 3 Open questions and small fixes: done
+2. 38a Docs made from the code, first part: done
+3. 4 File places and old settings files: done
+4. 5 Profiles and switching them: done
+5. 6 Tray, Launch at Login, installer, command line, clean stop: done
+6. 7 Who may connect: done
+7. 8 Model servers: records, leftovers, restarts: done
+8. 9 Newest llama.cpp, updates, fallback: done
 
-(Features 1 and 2 are already done: 8.1 to 8.3 were reviewed on 2026-11-20,
+(Features 1 and 2 were done before: 8.1 to 8.3 were reviewed on 2026-11-20,
 and the browser tests are back in the pre-push checks since 2026-11-21.)
 
-**Batch 2: deeper model handling** (19 to 24 sessions)
-1. 22 Models already on the computer: large, 3 to 4
-2. 10 Model names and the model list: large, 3
-3. 11 Loading and unloading, the rest: large, 3 to 4
-4. 12 Load settings and model server options: large, 3 (moved up)
-5. 13 Graphics cards, memory and fitting: large, 4 to 6
-6. 23 Downloads, the rest: large, 3 to 4
+**2. Models already on the computer** (4 to 5 sessions left)
+1. 22 Models already on the computer, the rest, in [PLAN-22.md](PLAN-22.md)'s
+   order: 22f Remove from disk, the rest; 22h Suggested folders and the
+   folder browser; 22i Cache sizes; 22j Clear. One session each. Also
+   S-19.41 (slow scan folders). S-19.19 (remembered download folders) goes
+   with 23.
+   Done: 22a, 22b, 22c, 22d, 22e and 22g.
 
-**Batch 3: online** (18 to 21 sessions)
-1. 26 Settings: staging, applying, saved keys: large, 3
-2. 37a The complete admin API, core: large, 3 to 4
-3. 38b Docs made from the code, second part: small to medium, 1 to 2
-4. 25 Hugging Face token, gated and private models: medium, 2 (moved from batch 2)
-5. 29a Online providers, the core: large, 4 to 5
-6. 34a The Remote page: medium, 2
+**3. What old settings need** (2 to 3 sessions)
+
+Only the parts of features 10, 11 and 12 that a `gateway.toml` written for
+the old Gateway relies on (C-12.3: old settings must keep working; the key
+list is S-2.32). Today such a file loads and every key is checked, but
+several keys have no effect yet. The rest of 10, 11 and 12 waits for the
+"local model extras" group.
+1. 10, the model list (1 session): the list fields a `[[local_model]]` entry
+   sets, shown in `/v1/models` (S-9.2 and C-5.1, their parts): `kind`,
+   `description`, `parallel_tool_calls`, `max_output`, `default_temperature`,
+   and `images = false`; with `thinking: never` for an entry whose `kind` is
+   `embedding` or `classifier` (S-6.21's part). Not built.
+   `images` shows true only once pictures work (feature 19).
+2. 12, load settings (1 to 2 sessions): `parallel` (S-11.5); `gpu_layers` in
+   the entry: a number, or 0 for the processor only (S-11.6), and -1 if a
+   file has it (S-10.29); `flash_attention = false` (S-11.8's part,
+   S-11.25); `n_predict`, and the two memory formats each on its own
+   (S-11.25); `chat_template_file`, with its path checks (S-11.19; S-2.18's
+   and S-2.19's lines for it; S-2.4's line for its check). These reach the
+   model server in S-11.3's order (the parts of S-11.1, S-11.2, S-11.3 and
+   S-1.7 for these keys). Not built.
+3. 11: nothing more. Old files have no loading keys, and a start-up profile
+   naming more models than the limit already loads them all (S-10.32's
+   start-up part, built).
+
+Extra, so it waits: aliases, forgiving names and public names in requests,
+`/v1/models/{id}`, the bare `org/repo` entry, loading on request, idle
+unload, several models side by side, the full `/admin/status`, extra
+options and `env`, chat templates as text, S-11.9's sizes, memory locking,
+the options list, and the rest of 10, 11 and 12.
+
+Old-file keys outside 10, 11 and 12, built with their own features:
+online connections and models (29a), the web search key (31), speech (32),
+an `https` source with a checksum pin (23, S-18.37), the picture projector
+(19), helper-model decoding (20), sampling defaults filling requests (16),
+embedding and classifier entries actually answering (21), and keeping the
+no-effect keys when an apply rewrites the file (26).
+
+**4. Online models** (18 to 21 sessions)
+1. 26 Settings: staging, applying, saved keys: large, 3 (see problems 2 and 4)
+2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
+3. 25 Hugging Face token, gated and private models: medium, 2
+4. 38b Docs made from the code, second part: small to medium, 1 to 2
+5. 29a Online providers, the core: large, 4 to 5 (see problem 5)
+6. 34a The Remote page: medium, 2 (see problem 3)
 7. 31 Web search: small to medium, 1
-8. 21 Embeddings and rerank: medium, 2
+8. 21 Embeddings and rerank: medium, 2 (see problem 1)
 
-**Batch 4: the rest, in your order with the moves below** (54 to 65 sessions)
+**5. Local model extras** (14 to 20 sessions)
+1. 10 Model names and the model list, the rest: large, 2 to 3
+2. 11 Loading and unloading, the rest: large, 3 to 4
+3. 12 Load settings and model server options, the rest: large, 2 to 3
+4. 13 Graphics cards, memory and fitting: large, 4 to 6
+5. 23 Downloads, the rest (with S-19.19): large, 3 to 4
+
+**6. Everything else** (54 to 65 sessions)
 1. 32 Dictation: large, 3
 2. 14 More request routes: large, 3 to 4
 3. 15 Request clean-up: large, 3
-4. 16 Thinking and sampling: 2 to 3 (moved from batch 2)
+4. 16 Thinking and sampling: 2 to 3
 5. 17 Tool-call repair: large, 3
 6. 18 Streaming, waiting lines, stopping replies: large, 3 to 4
-7. 30 Online providers, extras, with 34b: large, 3 (added)
+7. 30 Online providers, extras, with 34b: large, 3
 8. 35 Settings, Secrets and Profiles screens: large, 3 to 4
 9. 36 Local and Discover extras: large, 3
 10. 27 Security extras, with the scoped keys from 37: large, 3 to 4
 11. 28 Logs and the request monitor: 2 to 3
-12. 24 ModelScope and faster downloads: large, 3 (added)
+12. 24 ModelScope and faster downloads: large, 3
 13. 19 Pictures, audio and video: large, 4 to 5
 14. 20 Adapters and helper models: large, 3
 15. 33 Other engines: large, 4 to 6
@@ -61,81 +107,177 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
 18. 41 Releases and last checks: medium, 2
 19. 42 The spec's own "later" items: small, 1
 
-## Changes from your proposal
+## Order change of 2026-11-22
+
+**What you changed.** The rest of 22 now comes first, on its own. Then only
+the parts of 10, 11 and 12 that old settings files need. Then the online
+group, in a new order (26, 37a, 25, 38b, 29a, 34a, 31, 21; 25 moved up
+before 38b and 29a). Then the rest of 10, 11 and 12, with 13 and 23, as
+"local model extras". "Everything else" is unchanged. The old numbered
+group names are gone: each group has a plain name.
+
+**What the new order breaks, most serious first.** Each problem is
+something a feature needs that now comes after it.
+
+1. **21 (embeddings and rerank) now comes before the rest of 10, 11 and 12.
+   Serious.** Local embeddings need 10's model kinds and embedding-model
+   check (S-9.16, S-9.2), 11's loading on request and request counting
+   (S-10.2, S-10.3, S-10.10; the default embedding model is loaded on first
+   need), and 12's layer options and option order (S-11.6, S-11.3, S-11.16).
+   It does not need 13: its card check uses the device list, already built.
+   Options: (a) move 21 to "local model extras", right after 12 (it has no
+   known caller, C-15.1 and C-15.2); (b) split it: the online half (the two
+   routes for online models, S-16.5) stays here, the local half moves after
+   12; (c) bring those pieces of 10, 11 and 12 forward (about 3 more
+   sessions in this group). Recommended: (a).
+2. **26 (staging) before 12's checks on staged extra options. Medium, a
+   safety gap.** Any program holding the key may stage edits, so a staged
+   `extra_args` list gets every check, `env` may not be staged, and a staged
+   chat template is checked (S-11.15, S-11.16, S-11.24, S-11.20, S-11.21,
+   all 12's). Once applied, a list sits in `gateway.toml` and counts as
+   written by hand, so a list staged before the checks exist would later
+   escape them. Options: (a) build those checks with 26 (about 1 more
+   session); (b) 26 refuses any staged change to `extra_args`, `env` or
+   `chat_template` until 12 (a stopgap the spec does not describe: your
+   call); (c) accept the gap until 12. Recommended: (a).
+3. **34a (the Remote page) before 35's changes bar. Medium.** Connecting a
+   provider on the Remote page only stages it; it takes effect when applied
+   from the "changes not applied" bar (S-20.20, S-20.21), which is 35's, in
+   "everything else". Its "＋ Add API key" also opens Secrets (S-20.23, 35).
+   34a also waits for PLAN.md question 1 and for sketches where the mock has
+   no screen. Options: (a) build the changes bar (review, apply, revert)
+   with 34a (1 to 2 more sessions); (b) move 34a after 35; (c) build 34a
+   now and leave it unable to apply until 35. Recommended: (a); "＋ Add API
+   key" waits for Secrets as a small follow-up.
+4. **26's apply before 11's `reload_required`. Low to medium.** After an
+   apply changes a loaded model's settings, `/admin/status` and the library
+   should say the model needs a reload (S-10.7, 11's); today it is always
+   false. Options: (a) 26 builds the flag; the load route's own restart part
+   stays with 11; (b) accept until 11. Recommended: (a).
+5. **29a (online providers) and 10, 11, 15, 18. Low.** The load, unload,
+   load-progress and model-details routes must refuse an online model with
+   `model_not_local` (parts of S-10.5, S-10.8, S-10.22, S-10.28 and S-9.17,
+   10's and 11's). An alias naming an online model works only once 10
+   matches aliases. The online chat checks (S-16.9) use three of 15's checks
+   (`n`, `logprobs`, unknown content parts), and request ids are 18's. The
+   last two were already so before this change. Recommended: 29a builds the
+   `model_not_local` answers and the three checks it needs (15 reuses
+   them); aliases and request ids stay "partly built" until 10 and 18.
+6. **37a (admin API) before 10's aliases and 12's load settings. Low.**
+   The alias routes (E-1.11) can add aliases that do nothing in requests
+   until 10; local model entries (E-1.8) can hold load settings that take
+   effect only once 12 uses them. Both are only checked and saved, which is
+   all 37a does. Recommended: accept.
+7. **25 (Hugging Face token) before 23, 10 and 11. Low.** A caller's own
+   token for downloads a request starts (S-18.13) waits for 23's downloads
+   on request; asking about a repo not on the computer (S-9.18) waits for
+   10; the token notices in `/admin/status`'s model entries (S-10.25) wait
+   for 11. Gated and private downloads through the download routes work at
+   once. The token has no screen until 35's Secrets. Recommended: accept;
+   those lines stay "partly built".
+8. **38b (settings schema) before 12 and 13. Low.** Their keys are already
+   read and checked, so the schema can describe them now; when 12 adds its
+   template and extra-option checks, the schema follows (see "Things to
+   watch"). Recommended: accept.
+9. **Old files whose model `source` is an `https` link with a checksum.
+   Low.** Such a file loads, but that model cannot load until 23 (S-18.37),
+   which is now later. Options: (a) add S-18.37 to "what old settings need"
+   (about 1 session); (b) leave it in 23. Your call (see the decisions
+   below).
+
+Nothing in 31 needs anything later. The spec's own question about the order
+of stages (R-92, SPEC-UPDATE-2026-11-21.md section 3) still stands: this
+order still puts "everything else" items ahead of contract items in places.
+
+## Changes from your first proposal (2026-11-21), still in force
 
 - **38 split, only part a early:** generating the route docs and the page's types early is good (each later route gets its description as it is built, and pages 34 to 36 get ready-made types), but the settings schema describes the settings that 4 rewrites and the shape that 26 adds, and the scope marks need scoped keys (27 and 37).
-- **10 before 11 (batch 2):** loading a model by the name a request gives needs 10's naming rules first.
-- **12 moved from batch 4 into batch 2, before 13:** 13 builds on 12's load settings, and 21 in batch 3 needs 12 too.
+- **10 before 11:** loading a model by the name a request gives needs 10's naming rules first.
+- **12 before 13:** 13 builds on 12's load settings. 21 needs 12 too (now problem 1).
 - **13 after 11:** the fitting rules lean on 11's load routes (S-10.5 to S-10.7, S-10.28).
-- **25 moved from batch 2 to batch 3, after 26 and 37a:** the token is staged like any setting and saved encrypted (S-17.8 builds on S-2.7 and S-2.13, which are 26's).
-- **16 moved from batch 2 to batch 4, after 14 and 15:** filling in sampling and thinking hooks into 15's clean-up steps (S-5.1, S-5.27) and also covers 14's routes (S-6.7, S-6.8).
+- **25 after 26 and 37a:** the token is staged like any setting and saved encrypted (S-17.8 builds on S-2.7 and S-2.13, which are 26's).
+- **16 in "everything else", after 14 and 15:** filling in sampling and thinking hooks into 15's clean-up steps (S-5.1, S-5.27) and also covers 14's routes (S-6.7, S-6.8).
 - **37 kept beside 26, but split:** its core goes right after 26 so 25, 29, 31 and 32 build their settings changes with revision checks and dry runs from the start; its scoped keys need 27's named keys (S-3.16).
-- **29 kept in batch 3, but split:** it also covers routes and features of 14, 18 and 21, which are not built yet.
+- **29 kept in the online group, but split:** it also covers routes and features of 14, 18 and 21, which are not built yet.
 - **34's last item waits for 30:** S-20.43 ("more controls for connections") shows 30's features.
-- **30 added (missing from your list):** after 18, because some of its items extend 14's routes (S-16.44, S-16.50).
-- **24 added (missing from your list):** anywhere after 23; placed with 19 and 20.
+- **30 added (missing from your first list):** after 18, because some of its items extend 14's routes (S-16.44, S-16.50).
+- **24 added (missing from your first list):** anywhere after 23; placed with 19 and 20.
 
 ## Splits
 
-- **38a** (batch 1): the OpenAPI document made from the routes (E-2.1, E-2.2 without the scope mark), the committed copy and the checks that keep it true (most of E-2.5), and the page's TypeScript types made from the Rust types.
-  **38b** (batch 3, after 37a): the settings schema (E-2.3), the `/docs` page (E-2.4; its About link waits for 35) and the rest of E-2.5. The scope mark (`x-scope`) goes with 27.
-- **37a** (batch 3, after 26): revisions, dry runs, structured errors, the shared rules, settings sections, local model entries, aliases, profiles, the change set and apply, the change log, export and import, comments kept, the log level setting (E-1.1 to E-1.8, E-1.11, E-1.12, E-1.15, E-1.16, E-1.19, E-1.21, E-1.22, part of E-1.23).
+- **38a** (drop-in basics, done): the OpenAPI document made from the routes (E-2.1, E-2.2 without the scope mark), the committed copy and the checks that keep it true (most of E-2.5), and the page's TypeScript types made from the Rust types.
+  **38b** (online models, after 37a): the settings schema (E-2.3), the `/docs` page (E-2.4; its About link waits for 35) and the rest of E-2.5. The scope mark (`x-scope`) goes with 27.
+- **37a** (online models, after 26): revisions, dry runs, structured errors, the shared rules, settings sections, local model entries, aliases, profiles, the change set and apply, the change log, export and import, comments kept, the log level setting (E-1.1 to E-1.8, E-1.11, E-1.12, E-1.15, E-1.16, E-1.19, E-1.21, E-1.22, part of E-1.23).
   The rest goes with the feature that makes the thing it manages: online models, connections, secrets and the cloud sheet's address (E-1.9, E-1.10, E-1.14, rest of E-1.23) with 29; speech models (E-1.13) with 32; scoped keys (E-1.17, E-1.18) with 27; capabilities (E-1.20) and the agent-related fields of E-1.15 and E-1.16 with 39.
-- **29a** (batch 3): connections, online models, chat completions to OpenAI-style, Anthropic and Gemini providers with translation, and the cloud sheet.
+- **29a** (online models): connections, online models, chat completions to OpenAI-style, Anthropic and Gemini providers with translation, and the cloud sheet.
   The online side of other routes goes with the feature that builds each route: old-style completions, Responses and Anthropic Messages (S-16.4's other rows, S-16.14) with 14; request ids and cancelling for online requests (part of S-16.10) with 18; embeddings and rerank (S-16.5) with 21.
-  *Alternative:* move 14 and 18 into batch 3 before 29 and keep 29 whole. That adds 6 to 8 sessions to batch 3.
-- **34a** (batch 3): the Remote page without S-20.43. **34b** (S-20.43) with 30.
+  *Alternative:* move 14 and 18 into the online group before 29 and keep 29 whole. That adds 6 to 8 sessions to the online group.
+- **34a** (online models): the Remote page without S-20.43. **34b** (S-20.43) with 30.
+- **10 and 12** are each built in two parts: what old settings need first ("what old settings need"), the rest in "local model extras". The later part extends the first; it does not redo it.
 
-## Decisions to answer before each batch
+## Decisions to answer before each group
 
 **Settled by the spec update of 2026-11-21** (SPEC-UPDATE-2026-11-21.md): several tool calls per reply (D-116, feature 17); PLAN.md question 4 and the whisper.cpp download (D-119, D-121, feature 32); question 5, the cloud sheet schema (R-69, feature 29); question 8, Hugging Face errors as 502 (D-111); question 11, the old-Gateway rules (D-101, D-118; C-16.3 and R-28 removed). Cross-site blocking (S-3.18) leaves feature 27: it is required now (D-108) and comes first in sprint 9. The `.env` reader switches to `dotenvy` (R-7, the owner, 2026-11-21).
 
-**Batch 1**
-- Before 3: your answers to OVERNIGHT-DECISIONS 34 and 58, the LATER.md ideas listed in feature 3, and PLAN.md questions 7, 8 and 9 (64 and 69b were answered on 2026-11-21).
-- Before 38a: your OK for the TypeScript part (a library or a generated folder); the new libraries, each with its license; any change to how routes are declared (the code organization is yours to approve); and a yes to building docs before the admin API, although ENHANCEMENTS.md says to build 37, 38, 39 in that order.
-- Before your trial of 4: how you try it, since it would use your real `.runvil` folder (building and tests can go ahead).
-- Before 6: Launch at Login writes to the Windows registry and the installer's speech choice is read from it (C-3.10, C-3.11), and CLAUDE.md forbids helpers to touch the registry. Please confirm that tests use a stand-in and only your hand test touches the real entry.
+**Drop-in basics** (done)
+- All answered: OVERNIGHT-DECISIONS 34 and 58, the LATER.md ideas, PLAN.md questions 7 and 8; the TypeScript part of 38a; how you try 4 with your real `.runvil` folder; tests using a stand-in for the Windows registry in 6. Question 9 (vendor logos) is still open.
 
-**Batch 2**
-- Before 22: PLAN.md question 10's "Clear" point (S-19.26 against S-19.38).
+**Models already on the computer**
+- Before 22j: PLAN.md question 10's "Clear" point (S-19.26 against S-19.38; OVERNIGHT-DECISIONS 224).
+- Before 22h's outside tests: drive roots (OVERNIGHT-DECISIONS 226).
+- Before S-19.41: slow scan folders (OVERNIGHT-DECISIONS 270).
 - Before 22 and 23: question 10's remembered download folder (S-18.24 and S-19.19).
-- Before 12: trying a failed `--help` read again (LATER.md).
 
-**Batch 3**
-- Before 26: PLAN.md questions 2 (saved keys on a settings round trip) and 6 (the key file on Windows).
-- Before 29: question 5 (the cloud sheet schema matching the old Gateway's file), question 11's R-69, and question 10's status tags (S-16.2 against S-16.3).
-- Before 34: question 1 (which Settings screens come first).
+**What old settings need**
+- Whether an `https` model source with a checksum pin (S-18.37) joins this group (problem 9).
+
+**Online models**
+- Before 26: PLAN.md questions 2 (saved keys on a settings round trip) and 6 (the key file on Windows); problems 2 and 4 above.
+- Before 21: problem 1 above.
+- Before 29: question 10's status tags (S-16.2 against S-16.3); problem 5 above.
+- Before 34a: question 1 (which Settings screens come first), sketches where the mock has no screen, and problem 3 above.
 - Before 31: question 10's Brave `count` cap.
 
-**Batch 4**
-- Before 32: question 4, and fetching whisper.cpp from the old Gateway's release page (S-23.4).
-- Before 17: question 10's status tags (S-7.1 against S-7.2); the several-tool-calls part waits for the spec side.
+**Local model extras**
+- Before 12: trying a failed `--help` read again (LATER.md).
+- 13 needs other hardware for full tries (QA.md).
+
+**Everything else**
+- Before 17: question 10's status tags (S-7.1 against S-7.2).
 - Before 18: question 10's slot count (S-8.11).
 - Before 28, 33 and 35: question 10's missing logs and engines screens (S-20.7).
 - Before 35 and 36: question 1, if not already answered for 34.
 - Before 28: whether model-server logs get cleaned up.
-- Before 41: where releases go (C-13.1 names the old Gateway's repo), question 11 (C-16.3), and whether to compare with the old Gateway.
-- 13, 33 and 40 need other hardware or other machines for full tries (QA.md).
+- Before 41: where releases go (C-13.1 names the old Gateway's repo), and whether to compare with the old Gateway.
+- 33 and 40 need other hardware or other machines for full tries (QA.md).
 
-## Sessions per batch
+## Sessions per group
 
-| Batch | Sessions |
+| Group | Sessions |
 |---|---|
-| 1 | 16 to 21 |
-| 2 | 19 to 24 |
-| 3 | 18 to 21 |
-| 4 | 54 to 65 |
-| **Total** | **about 107 to 128** |
+| Drop-in basics | 16 to 21 (done) |
+| Models already on the computer | 4 to 5 left (6 done) |
+| What old settings need | 2 to 3 |
+| Online models | 18 to 21 |
+| Local model extras | 14 to 20 |
+| Everything else | 54 to 65 |
+| **Left** | **about 92 to 114** |
 
-These come from the features' own sizes. The menu warns that, going by the pace so far, 150 to 250 sessions is more honest.
+These come from the features' own sizes. The recommended fixes above add
+about 2 to 4 sessions to "online models" (1 for 12's staging checks, 1 to 2
+for the changes bar, a little for `reload_required`); moving 21 (problem 1)
+shifts 2 sessions from "online models" to "local model extras". The menu
+warns that, going by the pace so far, 150 to 250 sessions in all is more
+honest.
 
 ## Things to watch
 
 - With 38a early, every later feature must write a description and an example for each new route and refresh the committed copy. This is a small cost per feature, and it is the point: the docs never fall behind.
-- With 37a early, every later feature that adds settings (12, 13, 16, 19, 20 and others) must add each key's description and checks, so the schema and the admin routes stay complete.
+- With 37a early, every later feature that adds settings or checks (10, 11, 12, 13, 16, 19, 20 and others) must add each key's description and checks, so the schema and the admin routes stay complete.
 - The keyless list and the this-computer-only list (feature 7) grow with every new route: 14, 21, 31 and others must mark their routes.
-- Features 9 and 13 both look at the graphics cards (S-13.5 uses S-12.3's `nvidia-smi`). Build 9's part so that 13 can reuse it.
+- Features 9 and 13 both look at the graphics cards (S-13.5 uses S-12.3's `nvidia-smi`). 9's part is built so that 13 can reuse it.
 - Features 4 and 6 write the first-run settings, with speech included, long before dictation (32) exists. Feature 32 must accept what they wrote.
 - After the 29 split, features 14, 18 and 21 must also cover online models. Until then the shared IDs stay marked "partly built".
 - 22 comes before 10: the library's rows use model names, so 10's naming rules may touch them a little.
+- 10 and 12 come in two parts: the second part builds on the first, so their partly built lines in `not-yet-built.txt` must say exactly what is left after "what old settings need".
 - Feature 35 shows an error from the public address (S-3.21), which is feature 27's and comes later. This is a small follow-up.
