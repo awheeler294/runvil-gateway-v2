@@ -2057,3 +2057,17 @@ The owner is away; these are within the spec and easy to change later.
      "Measuring…" while it works; Contents becomes "Hide"; the models
      warning is amber; status lines say when sizes are being measured,
      failed or found nothing.
+
+## Sprint 12: "what old settings need" (PLAN-OLD-SETTINGS.md)
+
+330. **Files pinned by an `https` link with a checksum are kept in
+     `<models folder>\.runvil-links\<16 hex>\<file name>`.**
+331. **With `flash_attention = false` on an older llama.cpp whose help shows
+     only a bare `--flash-attn`, the option is left out.**
+332. **`gpu_layers = -1` gives `--fit on` with no layer count.**
+333. **An entry with `kind = "embedding"` and `thinking = "switchable"` is
+     listed as never thinking.**
+334. **Chat-template-file refusals read `model "<name>": chat_template_file
+     (...)`.**
+335. **ROADMAP-ORDER's "Before 12" question (trying a failed `--help` read
+     again) does not block this group.**

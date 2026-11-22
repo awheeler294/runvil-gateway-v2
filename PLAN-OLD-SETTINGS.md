@@ -1,0 +1,293 @@
+# Plan for "What old settings need"
+
+Written 2026-11-22 by a planning helper. Nothing here is built yet.
+ROADMAP-ORDER.md group 3 and its "Order change of 2026-11-22" (your
+answers): only the parts of features 10 and 12, and one piece of 23, that a
+`gateway.toml` written for the old Gateway relies on (C-12.3; S-2.32's key
+list). Feature 11 adds nothing here. Spec read at `gateway-spec@4a7197d`.
+
+## In short (for the owner)
+
+- **Today** an old `gateway.toml` loads and every key in it is checked,
+  but many `[[local_model]]` keys do nothing yet: the model list always
+  says "chat", an empty description and no capabilities, and the model
+  server is started without the entry's own load settings.
+- **This group makes them work:**
+  1. **The model list** (`/v1/models`, what Workshop and the Harness read)
+     shows each entry's `kind`, `description`, `parallel_tool_calls`,
+     `max_output` and `default_temperature`. Embedding and classifier
+     models say they never think. One visible effect: an entry marked
+     `kind = "embedding"` no longer appears in Workshop's chat picker, as
+     Workshop's own rule says.
+  2. **Load settings** reach the model server: request slots (`parallel`),
+     graphics-card layers (`gpu_layers`, including 0 for the processor only
+     and -1 for "let llama.cpp decide"), `flash_attention = false`, the
+     longest reply (`n_predict`), the two memory formats each on its own,
+     and a chat template file (`chat_template_file`), with its safety
+     checks (no network paths, no other apps' private folders).
+  3. **A model given by an `https` link with a checksum** downloads on its
+     first load, is checked against the checksum, and loads.
+- **Four parts** (3a to 3d), one helper session each, matching the
+  roadmap's 3 to 4 sessions.
+- **The page:** nothing new to see, so no sketch is needed. A link model's
+  Load button now works instead of failing.
+- **Your answers needed:** question 1 (before 3d: a checksum on a Hugging
+  Face model name becomes an error, which could stop an old file loading)
+  and question 2 (before 3d's outside test: a test-only setting so the
+  test never uses the internet). The others have a safe recommendation
+  the helpers can follow unless you say otherwise. No new library, no new
+  area, nothing touching Windows settings.
+
+## 1. What exists
+
+- **Settings:** `settings/keys.rs` already checks every `[[local_model]]`
+  key (S-11.2's and S-9.2's messages); `settings/rules.rs` has `max_output`
+  not above `context`. `settings/model.rs`'s `LocalModel` reads only
+  `name`, `source`, `context`, `thinking` and the two memory formats.
+  Path checks: `settings::is_network_path`, `network_path_problem`,
+  `protected::is_private`, `private_problem`.
+- **Model servers:** `llama/server.rs` `arguments()` gives the fixed start
+  (S-1.7), `-c`, `--fit on`, then `llama/load.rs`'s `build_options`
+  (`help::flash_attention`, `help::memory_formats`, which already takes a
+  flash-attention flag, `help::start_up_defaults`). Only `LLAMA_API_KEY` is
+  set in the environment. `fallback::processor_options()` already strips
+  `--fit` and layer options for a processor replay.
+- **The list:** `llama/models/list.rs` always writes `chat`, `""`, `false`,
+  `false`; `llama/models.rs`'s `Listing` holds context and thinking;
+  `llama/template.rs` has `Thinking::of(setting, template)`.
+- **Links:** `library/target.rs` has `Source::Link`; `llama/loads.rs`
+  `check_files` refuses it; `library/known.rs` `entry()` skips it.
+  `download/fetch.rs` resumes, tries 4 times and checks SHA-256, but only
+  for Hugging Face addresses with a known size; `hub::may_carry_token`
+  already keeps the token to the Hugging Face address.
+- **Fakes:** the fake llama-server records each start's full arguments
+  (`RunRecord.args.argv`) and its `/props` reports `--parallel`'s slots. It
+  does not know `-n`/`--n-predict` or `--chat-template-file` (it would read
+  `-1` as an option) and does not record `CUDA_VISIBLE_DEVICES`. The fake
+  HF and `gateway-fakes/src/http.rs` serve files with ranges.
+- **Outside tests:** `tests/old_settings.rs` loads
+  `old_settings/old-format.toml` (every old key; checks only
+  `/admin/profiles`); `tests/models.rs`'s `setup()` starts the fake with
+  entries for GGUF stand-in files.
+
+## 2. The parts, in build order
+
+Every part: tests first, named with the ID; lines in `not-yet-built.txt`
+shrink to say exactly what is left for "local model extras" (ROADMAP-ORDER,
+"Things to watch"); the module docs in `settings.rs` and `llama/server.rs`
+say which keys are now used; a fresh helper reviews each part. All new
+files sit inside existing areas.
+
+### 3a. The model list fields (feature 10's part)
+- **IDs:** S-9.2 (the entry keys `kind`, `description`,
+  `parallel_tool_calls`, `max_output`, `default_temperature`; `images`
+  stays false until pictures work, feature 19), C-5.1 (the same part),
+  S-6.21 (`never` for `kind` `embedding` or `classifier`), C-12.3.
+- **Files:** `settings/model.rs` reads the five keys and `images`
+  (`LocalModel` derives `Eq`; `default_temperature` is a number, so drop
+  `Eq` or keep the value as read). New `llama/models/fields.rs` (the
+  entry's list fields, kept with the listing; `models.rs` is at 469 lines).
+  `llama/models/list.rs` writes them, `max_output` and
+  `default_temperature` only when set. `llama/load.rs` builds them and
+  passes the kind to `Thinking::of` (embedding and classifier: `never`).
+  `library/target.rs` `downloaded_entry` takes the defaults (`chat`, `""`).
+  `cargo xtask docs` refreshes `docs/openapi.json` and the page's types.
+- **Fakes:** none.
+- **Tests first (inside):** `s9_2_entry_kind_description_and_capabilities_are_listed`,
+  `s9_2_max_output_and_default_temperature_left_out_when_not_set`,
+  `s9_2_a_model_found_on_disk_takes_the_defaults`,
+  `s9_2_images_stays_false_until_pictures_work`,
+  `s6_21_embedding_and_classifier_kinds_report_never_whatever_the_template`,
+  and, if not already there by ID, `s9_2_each_key_check_has_its_message`.
+  **Outside** (new `tests/models/old_list.rs`):
+  `c5_1_s9_2_c12_3_an_old_entry_shows_its_list_fields`,
+  `s6_21_c5_2_an_embedding_entry_is_listed_with_thinking_never` (the
+  fake's template is a thinking one; the list still passes the Harness
+  catalog check of `tests/models/harness_client.rs`).
+
+### 3b. Load settings on the command line (feature 12's part)
+- **IDs:** S-11.5; S-11.6 (the entry's value); S-10.29 (the entry's
+  value); S-11.8 and S-11.25 (`flash_attention = false`, `n_predict`, the
+  two formats each on its own, `gpu_layers = 99`, left-out keys); S-11.1
+  and S-11.2 (these keys); S-11.3 (their order); S-1.7 (the environment
+  for `gpu_layers = 0`).
+- **Files:** `settings/model.rs` reads `parallel`, `gpu_layers` (auto,
+  layers, -1), `flash_attention`, `n_predict`. New `llama/options.rs`: the
+  load's options in one order after the fixed start: `-c`, `--parallel`,
+  layers (`--fit on`; or `--n-gpu-layers <n> --fit off`), flash attention
+  (`on`, or `off` when the entry says false), the memory formats (value as
+  `f16` when flash attention is off), `--n-predict` (not for -1), then
+  3c's template file, then `help::start_up_defaults`; plus the extra
+  environment (`CUDA_VISIBLE_DEVICES=-1` for 0 layers). `llama/help.rs`
+  `flash_attention()` takes the entry's choice. `arguments()` moves from
+  `llama/server.rs` (451 lines) to new `llama/server/command.rs`, which
+  also sets the environment; `Launch` carries options and environment.
+- **Fakes:** `gateway-fakes/src/llama/args.rs` reads `-n`, `--n-predict`
+  and `--chat-template-file` as taking a value and lists them in `HELP`;
+  `RunRecord` gains `cuda_visible_devices` (absent when not set).
+- **Tests first (inside, `llama/options-tests.rs`):**
+  `s11_5_parallel_gives_parallel_and_left_out_gives_none`,
+  `s11_6_layers_by_hand_give_n_gpu_layers_and_fit_off`,
+  `s11_6_zero_layers_hide_nvidia_cards_from_the_model_server`,
+  `s11_6_auto_or_left_out_gives_fit_on`,
+  `s10_29_minus_one_leaves_placement_to_llama_cpp`,
+  `s11_25_flash_attention_false_gives_off_and_an_f16_value_format`,
+  `s11_25_flash_attention_false_on_a_bare_flag_build_is_left_out`,
+  `s11_25_n_predict_minus_one_is_not_passed`,
+  `s11_25_the_two_memory_formats_each_on_its_own`,
+  `s11_3_s1_7_load_options_in_order_after_the_fixed_start`,
+  `s13_38_a_processor_replay_drops_hand_chosen_layers`;
+  settings: `s11_1_left_out_keys_take_this_specs_defaults`.
+  **Outside** (new `tests/models/old_load.rs`):
+  `c12_3_s11_25_an_old_entry_starts_the_model_server_with_its_settings`
+  (`parallel = 2`, `gpu_layers = 99`, `flash_attention = false`,
+  `cache_type_k = "q8_0"`, `cache_type_v = "q4_0"`, `n_predict = 512`: the
+  fake's recorded arguments, in order, and no `--fit on`),
+  `s11_6_gpu_layers_zero_runs_on_the_processor_only`,
+  `s10_29_gpu_layers_minus_one_passes_no_layer_count`,
+  `s11_1_an_entry_without_load_keys_passes_none_of_them`.
+  **Real model, optional, run alone:** one check in
+  `tests/models/real_loads.rs` that the pinned llama.cpp build starts with
+  `--flash-attn off --n-predict 512 --parallel 2`.
+
+### 3c. A chat template file (feature 12's part)
+- **IDs:** S-11.19; S-2.18 and S-2.19 (their `chat_template_file`
+  lines); S-2.4 (its check); S-11.3 and S-1.7 (its place); S-2.5's log
+  line for `builtin:` values.
+- **Files:** `settings/model.rs` reads it (blank = not set). New
+  `settings/model_paths.rs`: not text, a network or device path (text
+  only), another app's private folder (text after `.` and `..`); the
+  `builtin:` log line, once per model. `llama/options.rs` adds
+  `--chat-template-file <the path as written>`. `startup/places.rs` lists
+  the file for the test safeguard (R-41.3), so a test build refuses one
+  outside the temporary folder.
+- **Fakes:** as 3b.
+- **Tests first (inside):** `s11_19_a_template_file_is_passed_as_written`,
+  `s11_19_blank_is_not_set`, `s11_19_builtin_is_accepted_logged_once_not_passed`,
+  `s11_19_not_text_is_a_problem`,
+  `s2_18_s11_19_a_network_template_file_is_refused_from_its_text`,
+  `s2_19_s11_19_a_template_file_in_a_private_folder_is_refused` (the path
+  as text; no such folder is made).
+  **Outside** (new `tests/models/old_template.rs`):
+  `c12_3_s11_19_an_old_template_file_reaches_the_model_server` (file in
+  the test folder, unchanged after), `s11_19_s2_18_a_network_template_file_stops_start_up`
+  (`//server/share/t.jinja`, refused from its text as
+  `tests/found/scan.rs` already does).
+
+### 3d. A model given by an `https` link with a checksum (feature 23's piece)
+- **IDs:** S-18.37 (the model's own `source`; its checks for all three
+  tables), S-18.35 (the file's name in the progress text), S-11.25's
+  `sha256` line, C-12.3.
+- **Files:** new `settings/pins.rs` (S-18.37's four problems, for the
+  entry, its projector and its helper-model tables). New
+  `download/link.rs`: where a link's file goes (question 3), reusing a copy
+  that matches its pin, fetching again one that does not, token only for
+  the Hugging Face address (`hub::may_carry_token`). `download/fetch.rs`
+  learns to fetch a full address whose size comes from the answer.
+  `llama/loads/files.rs` downloads a `Source::Link` and checks a path
+  source's pin before each load; `llama/loads.rs` drops the "cannot be
+  loaded yet" refusal; `download.rs` does the same for start-up loads;
+  `library/known.rs` shows the link's file once it is there (location
+  `gateway`, not removable, as today). Fix our own fixture
+  `old_settings/old-format.toml` as question 1 says.
+- **Fakes:** the link server is the fake HF's or `http.rs`'s ranged file
+  serving, on loopback (question 2).
+- **Tests first (inside):** `s18_37_each_config_problem_has_its_message`,
+  `s18_37_two_links_with_one_file_name_never_collide`,
+  `s18_37_a_matching_copy_is_used_without_fetching`,
+  `s18_37_a_copy_that_no_longer_matches_is_fetched_again`,
+  `s18_37_a_wrong_download_fails_with_the_pin_reason`,
+  `s18_37_a_path_with_a_pin_is_checked_before_each_load`,
+  `s18_37_no_token_unless_the_link_is_hugging_faces`,
+  `s18_35_a_pinned_link_shows_its_file_name`.
+  **Outside** (new `tests/download/link.rs`):
+  `s18_37_c12_3_a_pinned_link_downloads_and_loads` (after question 2),
+  `s18_37_a_plain_http_link_stops_start_up`,
+  `s18_37_a_mismatched_pin_fails_the_load_with_502`.
+
+## 3. The page
+
+Nothing new. The list fields are for programs; the Local page already
+shows a link model and its Load button, which now works. The committed
+OpenAPI copy and the page's generated types change with 3a (feature 38a's
+check) but nothing on screen does. No sketch needed.
+
+## 4. Questions (each with a recommendation)
+
+1. **Ask before 3d: a checksum on a Hugging Face model name.** S-18.37
+   makes `sha256` with an `org/repo:QUANT` source a problem that stops
+   start-up. Our own old-format test file has exactly that (written by an
+   earlier helper, not taken from the old Gateway). If real old files do
+   this too, they would stop loading after 3d, against C-12.3's promise.
+   No document says what the old Gateway allowed. *Recommendation:*
+   follow S-18.37, move the fixture's pin onto a link source, and ask the
+   spec side whether old files ever pinned a repo name. Its projector's
+   `source = "auto"` with a pin: the spec names no problem, so accept it.
+2. **Your OK before 3d's outside test: a stand-in for an `https` server.**
+   The rule allows only `https` links, and a local test server has no
+   certificate the Gateway trusts. *Recommendation:* a test-only setting
+   (R-49), `RUNVIL_GATEWAY_TEST_LINK_ORIGIN`: in test builds only, an
+   `https` link is fetched from this loopback address instead, keeping
+   its path; release builds ignore it. The other way needs certificate
+   libraries (a new library: a hard stop) and is not proposed. Until you
+   agree, 3d is built with inside tests and the outside refusal tests.
+3. **Where a link's file goes** (the spec says only "into the models
+   folder, one place per link"). *Recommendation:*
+   `<models folder>/.runvil-links/<first 16 hex digits of the link's
+   SHA-256>/<the link's file name>`: never a Hugging Face org name, deeper
+   than the "files put in by hand" search (S-19.8), and like the Ollama
+   link folders (S-19.12).
+4. **`flash_attention = false` on an old build whose help shows a bare
+   `--flash-attn`.** *Recommendation:* leave the option out (off is those
+   builds' default); with an unreadable help, pass `--flash-attn off`, as
+   S-11.13 treats S-11.8's options. The spec mostly settles this.
+5. **`gpu_layers = -1`'s options.** S-10.29 says llama.cpp places the model
+   alone, with no plan. *Recommendation:* `--fit on` and no layer count,
+   the same as "auto" today; the difference (never a plan) shows once
+   fitting (feature 13) exists.
+6. **`kind = "embedding"` with `thinking = "switchable"`.**
+   *Recommendation:* list `never` (S-6.21: embedding and rerank models
+   report never); add no new check, which would be an extra.
+7. **The wording of the template-file refusals.** S-2.18 gives
+   `model "<name>": <what> (<path>) is a network or device path; ...` for
+   a model's path; S-2.19 gives no model form. *Recommendation:* use the
+   `model "<name>": chat_template_file (<path>) ...` form for both. The
+   `builtin:` log line reuses S-2.5's "is accepted but has no effect in
+   this Gateway".
+8. **The "Before 12" question (trying a failed `--help` read again,
+   LATER.md).** It does not block this group: only flash attention and
+   the memory formats depend on the help, and S-11.13's unread-help rule
+   already covers them. *Recommendation:* leave it before "local model
+   extras", as ROADMAP-ORDER says.
+
+**Hard stops:** none if these are taken. Question 2's other way (local
+certificates) would need a new library.
+
+## 5. Test safety
+
+- Temporary folders only, made per test and removed after (`TestHome`).
+  The fake llama-server only; GGUF stand-in files of a few bytes; the
+  chat template file is made in the test folder and checked unchanged.
+- The `https` test uses a local fake server on loopback through question
+  2's stand-in; never the internet. `[hf] base_url` stays `NO_HF` except
+  where the fake HF is the link server. Downloads are a few bytes, so the
+  3 GB rule does not come into it.
+- Network paths are only ever text (`//server/share/...`), refused before
+  any file call, as the existing scan-folder test does; nothing contacts
+  another computer, so no Windows sign-in can be triggered. Private-folder
+  paths are text too; no `.unsloth` folder is made.
+- `CUDA_VISIBLE_DEVICES` is set only for the fake's process, by the
+  Gateway under test; the test environment (`env.rs`) passes none in.
+- The optional real-model check runs alone, never beside the quick tests.
+
+## 6. The 500-line limit
+
+Near the limit: `llama/models.rs` 469, `llama/loads.rs` 472,
+`llama/server.rs` 451, `download/fetch.rs` 255 (grows), conformance
+`tests/models.rs` 469 and `tests/download.rs` 460 (each gains only `mod`
+lines), `tests/llama.rs` 499 (not touched). Plan: new code in new files
+(`llama/models/fields.rs`, `llama/options.rs`, `llama/server/command.rs`,
+`settings/model_paths.rs`, `settings/pins.rs`, `download/link.rs`; inside
+tests in matching `-tests.rs` files; outside tests in
+`tests/models/old_*.rs` and `tests/download/link.rs`). All inside existing
+areas: no approval needed; each summary mentions the splits.
