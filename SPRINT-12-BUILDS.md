@@ -35,3 +35,6 @@ on what's new. Newest last.
 - **2:40 PM, 12.10, feature 6: the tray icon stays.** To try it: swap in the new
   build, start Workshop, choose File > Exit; the Runvil icon stays (maybe under the ^ arrow).
   Right-click it and choose Quit; it goes away when the Gateway has stopped.
+- **3:35 PM, 12.11, feature 23's part for old settings: a model given as a web link.**
+  An old settings file's model given as an https link with a checksum now downloads,
+  is checked against its checksum, and loads. "What old settings need" is complete.

@@ -4,9 +4,10 @@
 //! `manifests` (any depth, entries in name order; a folder reached through
 //! a link or junction is never entered, nor the Gateway's own link folder)
 //! is read as the manifest of `<host>/<namespace...>/<repo>/<tag>`, at least
-//! three parts ([`repo_of`]). A manifest is skipped when it is not a JSON
-//! object (a byte-order mark allowed), its `config` is there but not an
-//! object, a config file that exists is not a JSON object, `layers` is not
+//! three parts ([`repo_of`]); at most [`ENTRIES`] entries are looked at in
+//! each folder under `manifests`, each folder on its own. A manifest is
+//! skipped when it is not a JSON object (a byte-order mark allowed), its
+//! `config` is there but not an object, a config file that exists is not a JSON object, `layers` is not
 //! a list, a layer's `mediaType` is not one of Ollama's ten
 //! (`application/vnd.ollama.image.` and `model`, `projector`, ...), a model
 //! or projector layer's file is missing, or there is no model layer. A
@@ -33,6 +34,11 @@ use crate::settings::protected::never_walked;
 
 /// The most bytes of a manifest or a config file read.
 pub(crate) const JSON_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The most entries looked at in each folder under an Ollama folder's
+/// `manifests`, each folder on its own (OVERNIGHT-DECISIONS.md 346, the
+/// owner's answer to 261).
+pub(crate) const ENTRIES: usize = 2_000;
 
 /// Ollama's own registry.
 const REGISTRY: &str = "registry.ollama.ai";
@@ -197,9 +203,10 @@ fn size(path: &Path) -> u64 {
 }
 
 /// The entries of `folder` in name order (names that are not Unicode left
-/// out), each with whether it is a folder to enter: a folder itself, not a
-/// link to one, and not the Gateway's own link folder `links`. A file link
-/// counts as a file when it may be followed; other links are left out.
+/// out), at most [`ENTRIES`] of them looked at, each with whether it is a
+/// folder to enter: a folder itself, not a link to one, and not the
+/// Gateway's own link folder `links`. A file link counts as a file when it
+/// may be followed; other links are left out.
 fn entries(folder: &Path, links: &Path) -> Vec<(String, bool)> {
     let Ok(read) = fs::read_dir(folder) else {
         return Vec::new();
@@ -209,6 +216,7 @@ fn entries(folder: &Path, links: &Path) -> Vec<(String, bool)> {
         .filter_map(|entry| entry.file_name().into_string().ok())
         .collect();
     names.sort_unstable();
+    names.truncate(ENTRIES);
     names
         .into_iter()
         .filter_map(|name| {

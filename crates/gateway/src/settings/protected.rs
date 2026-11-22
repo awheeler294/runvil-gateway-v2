@@ -118,12 +118,15 @@ pub(crate) fn is_private(path: &Path) -> bool {
     has_part_named(path, PRIVATE_FOLDERS)
 }
 
+/// S-2.19's refusal for being inside another app's private folder, after
+/// the `<setting> (<path>) ` it starts with ([`private_problem`]).
+pub(crate) const PRIVATE_REASON: &str =
+    "is inside another app's private folder, which the Gateway never reads or writes.";
+
 /// S-2.19's refusal of `path`, named by `setting`, for being inside another
 /// app's private folder.
 pub(crate) fn private_problem(setting: &str, path: &str) -> String {
-    format!(
-        "{setting} ({path}) is inside another app's private folder, which the Gateway never reads or writes."
-    )
+    format!("{setting} ({path}) {PRIVATE_REASON}")
 }
 
 /// Whether a part of `path` is named as a credential or configuration

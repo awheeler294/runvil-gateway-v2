@@ -2,10 +2,10 @@
 //!
 //! Hermes' two models folders (`<root>/models` and `<home>/models`, worked
 //! out in `startup/places/others.rs`) are looked at, the top level of each
-//! only, entries in name order. A `*.gguf` file (any letter case) counts as
-//! a model unless it is a projector (`mmproj` in its name), a helper file
-//! (S-15.29) or a calibration file (S-17.16), as `download::pick` judges
-//! them. A model split into several files (`<prefix>-NNNNN-of-NNNNN.gguf`)
+//! only, entries in name order, at most [`ENTRIES`] looked at in each. A
+//! `*.gguf` file (any letter case) counts as a model unless it is a
+//! projector (`mmproj` in its name), a helper file (S-15.29) or a
+//! calibration file (S-17.16), as `download::pick` judges them. A model split into several files (`<prefix>-NNNNN-of-NNNNN.gguf`)
 //! appears once, as its first file, and only when all of its files are
 //! there. Each is named by its file's full path (S-9.8); its title is the
 //! file's name without `.gguf` and without the split suffix ([`title`]).
@@ -18,10 +18,13 @@ use std::path::Path;
 use super::folder::{FolderModel, entries, files};
 use crate::download::pick::is_model_file;
 
+/// The most entries looked at in each Hermes folder (OVERNIGHT-DECISIONS.md
+/// 346, the owner's answer to 261).
+pub(crate) const ENTRIES: usize = 2_000;
+
 /// The model in the Hermes folder `folder`, in name order.
 pub(crate) fn models(folder: &Path) -> Vec<FolderModel> {
-    // S-19.13 sets no limit on the entries looked at.
-    let mut budget = usize::MAX;
+    let mut budget = ENTRIES;
     let names = files(&entries(folder, &mut budget));
     let size = |path: &Path| std::fs::metadata(path).map_or(0, |meta| meta.len());
     names

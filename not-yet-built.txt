@@ -571,7 +571,6 @@ S-19.15  partly built: adding, changing and removing scan folders by a staged ed
 S-19.16  partly built: staged edits (feature 26); the steps on disk (5, 6, 9, 10) run for `--scan-dir` folders only so far
 S-19.18  partly built: the status is worked out (tested inside only); the report under `settings["local.scan_dirs"].folders` in `GET /admin/config`, with `source` and `models`, comes with feature 26
 S-19.19
-S-19.21  partly built: the outside test of drive roots waits for decision 226 (test builds list no drive roots; drive roots are tested inside with a made-up table of drives)
 S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
 S-19.26  partly built: Remove from disk in remembered download folders (S-19.19, feature 23)
 S-19.28  partly built: versions in remembered download folders, which are not listed yet (feature 23)

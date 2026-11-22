@@ -43,7 +43,8 @@ pub(crate) struct NoteRelease {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(rename = "LlamaReleaseChange")]
 pub(crate) struct Change {
-    /// The first line of the release's notes, as plain text.
+    /// The first line of the release's notes, as plain text, at most 500
+    /// characters: a longer one is cut and ends with `…`.
     pub(crate) summary: String,
     /// The release's own page, then the GitHub links in that line.
     pub(crate) links: Vec<Link>,

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
-use super::{Files, Tag, read, repo_of, tags};
+use super::{ENTRIES, Files, Tag, read, repo_of, tags};
 use crate::llama::scratch::Scratch;
 
 /// `bytes` written as a blob of the Ollama folder `folder`; its digest.
@@ -253,6 +253,45 @@ fn s19_11_links_and_junctions_under_manifests_are_not_entered() {
     // Nor the Gateway's own link folder, when it sits inside.
     let links = folder.join("manifests").join("registry.ollama.ai");
     assert!(tags(&folder, &links).is_empty());
+}
+
+#[test]
+fn s19_11_at_most_2000_entries_looked_at_in_one_ollama_folder() {
+    // Decision 346 (the owner's answer to 261): at most 2,000 entries looked
+    // at in each folder under `manifests`, each folder on its own.
+    let scratch = Scratch::new("ollama-entries");
+    let folder = scratch.join("ollama");
+    pulled(&folder, "registry.ollama.ai/library/tiny/latest", b"tiny");
+    let library = folder
+        .join("manifests")
+        .join("registry.ollama.ai")
+        .join("library");
+    let pad = |at: usize| fs::write(library.join(format!("0pad-{at:04}")), b"").unwrap();
+    // The pads and `tiny`: exactly 2,000 in `library`.
+    for at in 0..ENTRIES - 1 {
+        pad(at);
+    }
+    assert_eq!(names(&folder), ["ollama/tiny:latest"]);
+    // One more and `tiny`, last in name order, is never looked at.
+    pad(ENTRIES - 1);
+    assert!(names(&folder).is_empty(), "past the 2,000 entries");
+}
+
+#[test]
+fn s19_11_more_than_2000_entries_in_all_but_fewer_in_each_folder_lists_every_model() {
+    // Decision 346: the cap is per folder, so a big Ollama library never
+    // quietly loses models.
+    let scratch = Scratch::new("ollama-entries-each");
+    let folder = scratch.join("ollama");
+    pulled(&folder, "registry.ollama.ai/acme/big/7b", b"big");
+    pulled(&folder, "registry.ollama.ai/library/tiny/latest", b"tiny");
+    let registry = folder.join("manifests").join("registry.ollama.ai");
+    for namespace in ["acme", "library"] {
+        for at in 0..1_500 {
+            fs::write(registry.join(namespace).join(format!("0pad-{at:04}")), b"").unwrap();
+        }
+    }
+    assert_eq!(names(&folder), ["ollama/acme/big:7b", "ollama/tiny:latest"]);
 }
 
 #[test]

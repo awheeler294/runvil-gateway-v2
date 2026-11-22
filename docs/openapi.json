@@ -4446,7 +4446,7 @@
         "properties": {
           "summary": {
             "type": "string",
-            "description": "The first line of the release's notes, as plain text."
+            "description": "The first line of the release's notes, as plain text, at most 500\ncharacters: a longer one is cut and ends with `…`."
           },
           "links": {
             "type": "array",

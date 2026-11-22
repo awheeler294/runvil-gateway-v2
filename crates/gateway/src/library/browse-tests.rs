@@ -240,6 +240,51 @@ fn s19_21_s19_23_the_home_folder_its_forms_parent_and_files() {
     }
 }
 
+/// `target` written relative to `base` (`..` up to their common part, then
+/// down), or `None` when they share no root (another drive).
+fn relative(base: &Path, target: &Path) -> Option<PathBuf> {
+    let base: Vec<String> = base
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().to_lowercase())
+        .collect();
+    let parts: Vec<_> = target.components().collect();
+    let first = parts.first()?.as_os_str().to_string_lossy().to_lowercase();
+    if base.first() != Some(&first) {
+        return None;
+    }
+    let common = base
+        .iter()
+        .zip(&parts)
+        .take_while(|(a, b)| **a == b.as_os_str().to_string_lossy().to_lowercase())
+        .count();
+    let mut path: PathBuf = std::iter::repeat_n("..", base.len() - common).collect();
+    path.extend(parts[common..].iter());
+    Some(path)
+}
+
+#[test]
+fn s19_21_a_relative_path_is_taken_from_the_working_folder() {
+    // The test's own working folder is only read, never changed.
+    let scratch = Scratch::new("browse-relative");
+    let home = scratch.join("home");
+    let sub = home.join("sub");
+    fs::create_dir_all(sub.join("inner")).unwrap();
+    let setup = setup(&home, Fake::here());
+    let none = |_: &str| None;
+    let working = std::env::current_dir().unwrap();
+    let Some(asked) = relative(&working, &sub) else {
+        // The temporary folder is on another drive: nothing to test.
+        return;
+    };
+    assert!(asked.is_relative(), "{}", asked.display());
+    let separator = std::path::MAIN_SEPARATOR;
+    for asked in [text(&asked), format!(".{separator}{}", text(&asked))] {
+        let listing = look(&setup, &asked, &none).unwrap();
+        assert_eq!(listing.current, text(&real(&sub)), "{asked}");
+        assert_eq!(names(&listing), ["inner"]);
+    }
+}
+
 fn names(listing: &Listing) -> Vec<String> {
     listing
         .entries

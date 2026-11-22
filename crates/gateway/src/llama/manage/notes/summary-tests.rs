@@ -48,10 +48,75 @@ fn s13_29_summary_of_a_long_unfinished_line_is_quick() {
         let _ = send.send((summary(&line).len(), links(&line).len()));
     });
     let done = receive.recv_timeout(std::time::Duration::from_secs(2));
-    assert_eq!(done, Ok((4_000_000, 0)));
+    // Cut at 500 characters: 499 `[` and the three bytes of `…`.
+    assert_eq!(done, Ok((502, 0)));
     // Links still read as before around unfinished ones.
     assert_eq!(summary("[a] [[b](u) [c](d"), "[a] [b [c](d");
     assert_eq!(summary("x [a]b [c](u)"), "x [a]b c");
+}
+
+#[test]
+fn s13_29_a_summary_is_cut_at_500_characters_ending_with_an_ellipsis() {
+    // Decision 346 (the owner's answer to 214): at most 500 characters,
+    // counted as Unicode characters, never cut inside one; a cut summary
+    // ends with `…`, which counts as one of the 500.
+    let exact = "é".repeat(SUMMARY_CHARACTERS);
+    assert_eq!(summary(&exact), exact);
+    let long = format!("{exact}x");
+    let cut = summary(&long);
+    assert_eq!(cut.chars().count(), SUMMARY_CHARACTERS);
+    assert_eq!(cut, format!("{}…", "é".repeat(SUMMARY_CHARACTERS - 1)));
+    // Characters of four bytes are kept whole.
+    let wide = "🦙".repeat(600);
+    assert_eq!(summary(&wide), format!("{}…", "🦙".repeat(499)));
+    // Counted after the markup is stripped, links made their labels and
+    // white space made single; no space is left before the `…`.
+    let marked = format!(
+        "**{}** [{}](https://github.com/x) tail",
+        "a".repeat(400),
+        "b".repeat(98)
+    );
+    assert_eq!(
+        summary(&marked),
+        format!("{} {}…", "a".repeat(400), "b".repeat(98))
+    );
+    let spaced = format!("{} tail", "a".repeat(498));
+    assert_eq!(summary(&spaced), format!("{}…", "a".repeat(498)));
+    // A short summary is unchanged.
+    assert_eq!(summary("short"), "short");
+}
+
+#[test]
+fn s13_30_links_come_only_from_the_part_of_a_cut_summary_kept() {
+    // 12.12 review: after the 500-character cut, a link whose text was cut
+    // off is not listed.
+    let urls =
+        |line: &str| -> Vec<String> { links(line).into_iter().map(|link| link.url).collect() };
+    let line = format!(
+        "[early](https://github.com/a/1) {} https://github.com/a/2 [late](https://github.com/a/3)",
+        "x".repeat(600)
+    );
+    assert_eq!(urls(&line), ["https://github.com/a/1"]);
+    // An address that the cut goes through is left out; one wholly before
+    // it is kept.
+    let through = format!("{} https://github.com/a/4", "y".repeat(480));
+    assert!(urls(&through).is_empty());
+    let before = format!(
+        "{} https://github.com/a/5 {}",
+        "y".repeat(470),
+        "z".repeat(100)
+    );
+    assert_eq!(urls(&before), ["https://github.com/a/5"]);
+    // Counted as the summary counts: markup stripped, white space single.
+    let marked = format!(
+        "{}{} [l](https://github.com/a/6)",
+        "**`".repeat(1_000),
+        "w".repeat(400)
+    );
+    assert_eq!(urls(&marked), ["https://github.com/a/6"]);
+    // A summary that is not cut keeps every link.
+    let short = format!("{} https://github.com/a/7", "s".repeat(477));
+    assert_eq!(urls(&short), ["https://github.com/a/7"]);
 }
 
 #[test]

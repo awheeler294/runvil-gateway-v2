@@ -6,7 +6,9 @@
 //! drive or `/`, 8 a part named as a credential or configuration folder
 //! (S-2.19). Each refusal reads `local.scan_dirs (<folder>): <message>`,
 //! S-19.16's form, `<folder>` without its surrounding spaces; step 3's
-//! message is S-2.19's own sentence. The steps that look at the disk (5, 6,
+//! message is S-2.19's own sentence without its leading
+//! `local.scan_dirs (<folder>)`, so the setting is not named twice
+//! (OVERNIGHT-DECISIONS.md 227 and 346). The steps that look at the disk (5, 6,
 //! 9 and 10) are for folders a staged edit adds and `--scan-dir` folders
 //! ([`crate::library::disk::scan::checked_on_disk`]).
 
@@ -64,7 +66,7 @@ pub(super) fn with_subfolders(
         let Some(text) = text.map(str::trim) else {
             continue;
         };
-        match text_refusal(SETTING, text) {
+        match text_refusal(text) {
             Some(message) => problems.push(format!("{SETTING} ({text}): {message}")),
             None => folders.push((text.to_owned(), subfolders)),
         }
@@ -72,24 +74,46 @@ pub(super) fn with_subfolders(
     folders
 }
 
-/// Why the scan folder written `text` (without surrounding spaces) is
-/// refused by S-19.16's text steps, if it is; step 3's message names the
-/// folder's `setting` (`local.scan_dirs`, or `--scan-dir`, S-1.5).
-pub(crate) fn text_refusal(setting: &str, text: &str) -> Option<String> {
-    early_refusal(setting, text).or_else(|| late_refusal(text))
+/// Why the `local.scan_dirs` folder written `text` (without surrounding
+/// spaces) is refused by S-19.16's text steps, if it is. Step 3's message is
+/// S-2.19's without its leading `local.scan_dirs (<folder>)`, which the
+/// problem already starts with (OVERNIGHT-DECISIONS.md 227 and 346).
+fn text_refusal(text: &str) -> Option<String> {
+    match early(text) {
+        Some(Early::Private) => Some(protected::PRIVATE_REASON.to_owned()),
+        Some(Early::Message(message)) => Some(message.to_owned()),
+        None => late_refusal(text),
+    }
 }
 
-/// S-19.16's steps 1 to 3 on the text `text` (see [`text_refusal`]).
-pub(crate) fn early_refusal(setting: &str, text: &str) -> Option<String> {
+/// A refusal by S-19.16's steps 1 to 3.
+enum Early {
+    /// Step 1 or 2, with its message.
+    Message(&'static str),
+    /// Step 3: inside another app's private folder.
+    Private,
+}
+
+/// S-19.16's steps 1 to 3 on the text `text`.
+fn early(text: &str) -> Option<Early> {
     if text.is_empty() {
-        Some(EMPTY.to_owned())
+        Some(Early::Message(EMPTY))
     } else if super::is_network_path(text) {
-        Some(NETWORK.to_owned())
+        Some(Early::Message(NETWORK))
     } else if protected::is_private(Path::new(text)) {
-        Some(protected::private_problem(setting, text))
+        Some(Early::Private)
     } else {
         None
     }
+}
+
+/// S-19.16's steps 1 to 3 on the text `text`; step 3's message is S-2.19's,
+/// naming the folder's `setting` (`--scan-dir`, S-1.5).
+pub(crate) fn early_refusal(setting: &str, text: &str) -> Option<String> {
+    early(text).map(|refusal| match refusal {
+        Early::Message(message) => message.to_owned(),
+        Early::Private => protected::private_problem(setting, text),
+    })
 }
 
 /// S-19.16's steps 7 and 8 on the text `text`, which come after the disk

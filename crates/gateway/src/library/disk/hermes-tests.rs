@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use super::{models, title};
+use super::{ENTRIES, models, title};
 use crate::llama::scratch::Scratch;
 
 #[test]
@@ -42,6 +42,27 @@ fn s19_13_hermes_models_top_level_split_complete_helpers_left_out() {
     assert_eq!(found[1].projector, None);
     assert_eq!(found[1].size, 8);
     assert!(models(&scratch.join("missing")).is_empty());
+}
+
+#[test]
+fn s19_13_at_most_2000_entries_looked_at_in_one_hermes_folder() {
+    // Decision 346 (the owner's answer to 261): 2,000 entries per folder.
+    let scratch = Scratch::new("hermes-entries");
+    let folder = scratch.join("models");
+    fs::create_dir_all(&folder).unwrap();
+    let model = folder.join("Model.gguf");
+    fs::write(&model, b"gguf").unwrap();
+    let pad = |at: usize| fs::write(folder.join(format!("0pad-{at:04}.txt")), b"").unwrap();
+    for at in 0..ENTRIES - 1 {
+        pad(at);
+    }
+    let files = |found: Vec<crate::library::disk::folder::FolderModel>| -> Vec<PathBuf> {
+        found.into_iter().map(|model| model.file).collect()
+    };
+    assert_eq!(files(models(&folder)), [model]);
+    // One more and the model, last in name order, is never looked at.
+    pad(ENTRIES - 1);
+    assert!(models(&folder).is_empty(), "past the 2,000 entries");
 }
 
 #[test]

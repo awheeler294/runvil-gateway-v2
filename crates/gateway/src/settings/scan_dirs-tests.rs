@@ -33,16 +33,13 @@ fn s2_19_a_scan_folder_in_a_private_folder_is_a_problem() {
     let (folders, problems) =
         check(r#"["~/.unsloth/models", { path = "D:/m/./.UNSLOTH", subfolders = true }, "D:/ok"]"#);
     // S-19.16's form, `local.scan_dirs (<folder>): <message>`, with S-2.19's
-    // message as its step 3 says.
+    // message as its step 3 says, without repeating its own leading
+    // `local.scan_dirs (<folder>)` (OVERNIGHT-DECISIONS.md 227 and 346).
     assert_eq!(
         problems,
         [
-            format!(
-                "local.scan_dirs (~/.unsloth/models): local.scan_dirs (~/.unsloth/models) {PRIVATE}"
-            ),
-            format!(
-                "local.scan_dirs (D:/m/./.UNSLOTH): local.scan_dirs (D:/m/./.UNSLOTH) {PRIVATE}"
-            ),
+            format!("local.scan_dirs (~/.unsloth/models): {PRIVATE}"),
+            format!("local.scan_dirs (D:/m/./.UNSLOTH): {PRIVATE}"),
         ]
     );
     assert_eq!(folders, ["D:/ok"]);
@@ -170,7 +167,7 @@ fn s19_16_the_start_up_steps_in_order_with_their_messages() {
             "local.scan_dirs (~/.ssh/models): Credential or configuration directories are not allowed".to_owned(),
             "local.scan_dirs (D:/m/.Config): Credential or configuration directories are not allowed".to_owned(),
             // The private folder comes first (step 3 before step 8).
-            format!("local.scan_dirs (D:/m/.unsloth/.ssh): local.scan_dirs (D:/m/.unsloth/.ssh) {PRIVATE}"),
+            format!("local.scan_dirs (D:/m/.unsloth/.ssh): {PRIVATE}"),
         ]
     );
     assert_eq!(folders, ["~", "D:/m/ssh"]);

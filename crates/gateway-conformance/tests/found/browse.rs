@@ -4,8 +4,9 @@
 //! network paths are only ever sent as text, which the Gateway refuses
 //! before any file call, and the private folder named is never made
 //! (PLAN-22.md question 3). No test lists drive roots: test builds list
-//! none (PLAN-22.md question 2, waiting for the owner's answer on decision
-//! 226). The LM Studio and Ollama folders are stand-ins, checked untouched.
+//! none, and drive roots are tested inside the Gateway's code with a
+//! made-up table of drives (the owner's answer, OVERNIGHT-DECISIONS.md 346).
+//! The LM Studio and Ollama folders are stand-ins, checked untouched.
 
 use std::fs;
 use std::path::Path;

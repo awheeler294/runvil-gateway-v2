@@ -3,7 +3,9 @@
 //! Invisible format characters (right-to-left overrides, zero-width
 //! characters and the like, [`invisible`]) are removed from the line before
 //! it is read, and a bare address leaves out the marks around it
-//! (OVERNIGHT-DECISIONS.md 198; settled with the route).
+//! (OVERNIGHT-DECISIONS.md 198; settled with the route). A summary holds
+//! at most 500 characters; a longer one is cut and ends with `…`
+//! (decision 346, the owner's answer to 214).
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -20,6 +22,10 @@ pub(crate) struct Link {
 
 /// Where links may go (S-13.30).
 const GITHUB: &str = "https://github.com/";
+
+/// The most characters (Unicode characters, not bytes) in one summary
+/// (OVERNIGHT-DECISIONS.md 346, the owner's answer to 214).
+pub(crate) const SUMMARY_CHARACTERS: usize = 500;
 
 /// A piece of a line: text, or a Markdown link `[label](url)`.
 enum Piece<'a> {
@@ -110,35 +116,82 @@ fn bare(word: &str) -> &str {
 }
 
 /// `line` as plain text (S-13.29): Markdown links replaced by their
-/// label, backticks and `**` removed, runs of white space made one space.
+/// label, backticks and `**` removed, runs of white space made one space,
+/// then [`cut`] to [`SUMMARY_CHARACTERS`].
 pub(crate) fn summary(line: &str) -> String {
-    let line = visible(line);
-    let mut text = String::new();
-    for piece in pieces(&line) {
+    cut(whole(&visible(line)))
+}
+
+/// The visible `line` as plain text, before any cut: its text and its
+/// links' labels, made [`Plain`].
+fn whole(line: &str) -> String {
+    let mut plain = Plain::default();
+    for piece in pieces(line) {
         match piece {
-            Piece::Text(part) => text.push_str(part),
-            Piece::Link { label, .. } => text.push_str(label),
+            Piece::Text(part) => plain.push(part),
+            Piece::Link { label, .. } => plain.push(label),
         }
     }
-    plain(&text)
+    plain.finish()
+}
+
+/// How many of the plain text `text`'s characters a summary keeps: all when
+/// there are at most [`SUMMARY_CHARACTERS`]; else the first
+/// `SUMMARY_CHARACTERS - 1` without white space at the end, leaving room
+/// for the `…`. Counted in Unicode characters, so a character is never cut
+/// in two.
+fn kept(text: &str) -> usize {
+    if text.chars().nth(SUMMARY_CHARACTERS).is_none() {
+        return text.chars().count();
+    }
+    let first: String = text.chars().take(SUMMARY_CHARACTERS - 1).collect();
+    first.trim_end().chars().count()
+}
+
+/// `text` when it holds at most [`SUMMARY_CHARACTERS`] characters; else the
+/// characters [`kept`] and `…`, at most [`SUMMARY_CHARACTERS`] in all.
+fn cut(text: String) -> String {
+    let kept = kept(&text);
+    if text.chars().nth(kept).is_none() {
+        return text;
+    }
+    let mut short: String = text.chars().take(kept).collect();
+    short.push('…');
+    short
 }
 
 /// The `https://github.com/` links written in `line` (S-13.30): Markdown
-/// links with their label, and bare addresses labelled with themselves.
-/// Any other link is left out (it stays plain text in the summary).
+/// links with their label, and bare addresses labelled with themselves,
+/// only from the part of the line its summary keeps ([`kept`]; 12.12
+/// review). Any other link is left out (it stays plain text in the
+/// summary).
 pub(crate) fn links(line: &str) -> Vec<Link> {
     let line = visible(line);
+    let kept = kept(&whole(&line));
+    // The summary's text so far, to know where each link ends in it.
+    let mut so_far = Plain::default();
     let mut found = Vec::new();
     for piece in pieces(&line) {
         match piece {
-            Piece::Link { label, url } if is_github(link_address(url)) => found.push(Link {
-                label: plain(label),
-                url: link_address(url).to_owned(),
-            }),
-            Piece::Link { .. } => {}
+            Piece::Link { label, url } => {
+                so_far.push(label);
+                if so_far.count > kept {
+                    return found;
+                }
+                if is_github(link_address(url)) {
+                    found.push(Link {
+                        label: plain(label),
+                        url: link_address(url).to_owned(),
+                    });
+                }
+            }
             Piece::Text(part) => {
-                for word in part.split_whitespace() {
-                    let url = bare(word);
+                for chunk in part.split_inclusive(char::is_whitespace) {
+                    so_far.push(chunk);
+                    if so_far.count > kept {
+                        return found;
+                    }
+                    let url = bare(chunk.trim_end());
                     if is_github(url) {
                         found.push(Link {
                             label: url.to_owned(),
@@ -172,14 +225,67 @@ pub(crate) fn is_github(url: &str) -> bool {
 }
 
 /// `text` with backticks and `**` removed and white space made single
-/// spaces, trimmed. Backticks go first, so that removing them cannot join
-/// two `*` into a `**` that stays.
+/// spaces, trimmed ([`Plain`]).
 fn plain(text: &str) -> String {
-    text.replace('`', "")
-        .replace("**", "")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut plain = Plain::default();
+    plain.push(text);
+    plain.finish()
+}
+
+/// Plain text made a piece at a time, in one pass: backticks removed, then
+/// each `**` (left to right), then white space made single spaces and
+/// trimmed. Backticks go first, so that removing them cannot join two `*`
+/// into a `**` that stays.
+#[derive(Default)]
+struct Plain {
+    /// The text so far.
+    text: String,
+    /// How many characters `text` holds.
+    count: usize,
+    /// A `*` not yet written: a second one right after removes both.
+    star: bool,
+    /// White space not yet written: one space before the next character.
+    space: bool,
+}
+
+impl Plain {
+    /// Adds `raw`.
+    fn push(&mut self, raw: &str) {
+        for character in raw.chars() {
+            match character {
+                '`' => {}
+                '*' => self.star = !self.star,
+                _ => {
+                    if std::mem::take(&mut self.star) {
+                        self.write('*');
+                    }
+                    if character.is_whitespace() {
+                        self.space = self.count > 0;
+                    } else {
+                        self.write(character);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Writes `character`, after a space if one is waiting.
+    fn write(&mut self, character: char) {
+        if std::mem::take(&mut self.space) {
+            self.text.push(' ');
+            self.count += 1;
+        }
+        self.text.push(character);
+        self.count += 1;
+    }
+
+    /// The text, with a last `*` still waiting written.
+    fn finish(mut self) -> String {
+        if self.star {
+            self.write('*');
+        }
+        self.text
+    }
 }
 
 /// `line` split into text and Markdown links.

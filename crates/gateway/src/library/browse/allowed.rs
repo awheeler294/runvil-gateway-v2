@@ -15,7 +15,9 @@
 //! ([`super::drives`]), and every link on the way to it may be followed;
 //! where it really leads is judged again. Drive roots are the fixed drives
 //! only: a network drive is never opened, and a removable or CD drive is
-//! never probed. Test builds list no drive roots (PLAN-22.md question 2).
+//! never probed. Test builds list no drive roots (PLAN-22.md question 2);
+//! drive roots are tested here with a made-up table of drives
+//! (OVERNIGHT-DECISIONS.md 346).
 //! A bare `/` allows only itself.
 
 use std::collections::BTreeSet;

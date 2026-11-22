@@ -2158,3 +2158,10 @@ The owner is away; these are within the spec and easy to change later.
      else** (12.11 review); the checksum protects the file, but not privacy.
 355. **A refused redirect reads `contacting <host>: a redirect to an address
      that is not https is not followed`.**
+
+## Sprint 12, milestone 12.12 (the owner's small changes, decision 346)
+
+356. **A cut release summary keeps 499 characters plus "…"** (500 in all),
+     never splitting a character and dropping a space before the "…".
+357. **Ollama's and Hermes' 2,000-entry cap applies to each folder on its
+     own**, as the owner chose (like LM Studio).
