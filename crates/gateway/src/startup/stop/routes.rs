@@ -1,9 +1,10 @@
 //! The route the stop signs up: `POST /shutdown` (C-3.7), for callers on
 //! this computer with the key or the sign-in cookie.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::Request;
+use axum::extract::{ConnectInfo, Request};
 use axum::http::StatusCode;
 use axum::response::Response;
 use futures_util::future::BoxFuture;
@@ -44,10 +45,20 @@ static SHUTDOWN: Route = Route {
 };
 
 /// `POST /shutdown`: 202 with an empty body (PLAN.md, the conductor's
-/// sprint-1 choice), then the stop sequence (C-3.7, S-1.24, S-1.26).
-fn shutdown(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// sprint-1 choice), then the stop sequence (C-3.7, S-1.24, S-1.26). The
+/// log names the caller's address, so a stop another program asked for is
+/// told from the tray's Quit (milestone 12.10).
+fn shutdown(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let peer = parts
+        .extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map_or_else(
+            || "an unknown address".to_owned(),
+            |ConnectInfo(peer)| peer.to_string(),
+        );
     Box::pin(async move {
-        tracing::info!("POST /shutdown asked the Gateway to stop");
+        tracing::info!("POST /shutdown from {peer} asked the Gateway to stop");
         gate.stop.request();
         bare(StatusCode::ACCEPTED)
     })

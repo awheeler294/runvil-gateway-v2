@@ -232,3 +232,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the
   switch): each read has GitHub's 30 s connect and 60 s per-read limits, so
   a server sending a byte a minute could keep the llama.cpp job running.
   The spec gives no overall figure (sprint 11, 9e review).
+
+- Windows sign-out: the Gateway is ended without its clean stop (12.10
+  review); the spec says nothing (decision 349).

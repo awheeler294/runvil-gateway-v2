@@ -93,13 +93,16 @@ hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"
 # Gateway (S-1.22), and starting them with no console window (S-1.7)
 # (PLAN.md list). Already in the tree through tokio and others.
 # `Win32_UI_WindowsAndMessaging` runs the tray icon's message loop (C-3.9).
+# `Win32_UI_Shell` keeps the tray icon's window open when another program
+# asks it to close (`SetWindowSubclass`; milestone 12.10); `tray-icon`
+# already builds it into `windows-sys`.
 # `Win32_System_SystemInformation` (memory and processor cores) and
 # `Win32_Storage_FileSystem` (a folder's drive and its free space) read the
 # computer for `GET /admin/system` (S-12.10; PLAN-MVP2.md milestone 4.4).
 # `Win32_Graphics_Gdi` lists the display adapters' names with
 # `EnumDisplayDevicesW` before a llama.cpp build is chosen (S-13.5;
 # OVERNIGHT-DECISIONS.md 167).
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # MIT OR Apache-2.0. The tray icon and its menu on Windows (C-3.9; spec
 # R-7, REQUIREMENTS.md: `tray-icon` with `muda`). Its menu library, muda
 # (Apache-2.0 OR MIT), comes with it as `tray_icon::menu`. No default

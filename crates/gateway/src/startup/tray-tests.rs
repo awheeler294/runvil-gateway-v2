@@ -159,7 +159,7 @@ fn c3_9_c7_4_the_status_line_follows_the_gateways_state() {
 fn c3_9_c7_4_the_feed_reads_the_progress_the_start_up_and_a_failure() {
     let progress = Progress::new();
     let stop = Stop::new();
-    let feed = Feed::new(&progress, &stop);
+    let feed = Feed::new(&progress);
     assert_eq!(feed.line(), "Starting");
     feed.started().done();
     assert_eq!(feed.line(), "Running - ready");
@@ -172,13 +172,46 @@ fn c3_9_c7_4_the_feed_reads_the_progress_the_start_up_and_a_failure() {
     assert!(!feed.serving());
     // The icon stays with the error (the owner's answer, 2026-11-21: B).
     assert!(!feed.closing());
+    // A stop keeps it too, with its line unchanged, until the process
+    // exits (12.10).
     stop.request();
-    assert!(feed.closing());
+    assert!(!feed.closing());
+    assert_eq!(feed.line(), "Error - serving stopped");
+}
+
+#[test]
+fn c3_9_s1_24_a_stop_keeps_the_icon_unchanged_until_the_exit() {
+    // The owner's bug of 2026-11-22 (12.10): a Gateway still running must
+    // never be left without its icon, so a stop no longer removes it at
+    // once (it replaces OVERNIGHT-DECISIONS.md 119's "at once"). C-3.9
+    // allows no other status line, so the line and menu stay as they were.
+    let progress = Progress::new();
+    let stop = Stop::new();
+    let feed = Feed::new(&progress);
+    feed.started().done();
+    progress.set(busy("Downloading Qwen3 12%"));
+    let tray = Tray::spawn(&feed, |feed| {
+        while !feed.closing() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    })
+    .unwrap();
+    stop.request();
+    assert_eq!(feed.line(), "Running - Downloading Qwen3 12%");
+    assert!(feed.serving());
+    assert!(!feed.closing());
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !tray.thread.is_finished(),
+        "the icon went when the stop began"
+    );
+    // It goes only when the process exits.
+    assert!(tray.end_now(Duration::from_secs(5)));
 }
 
 #[test]
 fn c3_9_the_start_up_counts_as_done_when_its_mark_is_dropped_unused() {
-    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let feed = Feed::new(&Progress::new());
     drop(feed.started());
     assert_eq!(feed.line(), "Running - ready");
 }
@@ -328,7 +361,7 @@ fn c3_9_choosing_workshop_with_none_beside_starts_nothing() {
 
 #[test]
 fn s1_24_c3_9_the_icon_goes_when_the_gateway_ends() {
-    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let feed = Feed::new(&Progress::new());
     // Stands in for the icon's loop, which ends once the feed says so.
     let tray = Tray::spawn(&feed, |feed| {
         while !feed.closing() {
@@ -341,7 +374,7 @@ fn s1_24_c3_9_the_icon_goes_when_the_gateway_ends() {
 
 #[test]
 fn s1_24_c3_9_a_stop_goes_on_when_the_icon_does_not_go_in_time() {
-    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let feed = Feed::new(&Progress::new());
     let (release, held) = mpsc::channel::<()>();
     // Stands in for a menu that stays open: the thread does not end.
     let tray = Tray::spawn(&feed, move |_| {
@@ -355,29 +388,11 @@ fn s1_24_c3_9_a_stop_goes_on_when_the_icon_does_not_go_in_time() {
 }
 
 #[tokio::test]
-async fn s1_24_c3_9_ending_the_tray_leaves_the_runtime_free() {
-    let feed = Feed::new(&Progress::new(), &Stop::new());
-    let (release, held) = mpsc::channel::<()>();
-    let tray = Tray::spawn(&feed, move |_| {
-        let _ = held.recv();
-    })
-    .unwrap();
-    // Only a task on this runtime's one thread lets the icon go: waiting
-    // on that thread would hold it until the time limit.
-    tokio::spawn(async move {
-        let _ = release.send(());
-    });
-    let began = Instant::now();
-    assert!(tray.end_within(Duration::from_secs(5)).await);
-    assert!(began.elapsed() < Duration::from_secs(4));
-}
-
-#[tokio::test]
 async fn c3_9_s1_24_after_serving_stops_the_stop_work_runs_and_the_error_stays_until_quit() {
     // The owner's answer, 2026-11-21: B (OVERNIGHT-DECISIONS.md 116).
     let folder = Scratch::new("c3_9_error_stays_until_quit");
     let stop = Stop::new();
-    let feed = Feed::new(&Progress::new(), &stop);
+    let feed = Feed::new(&Progress::new());
     let tray = Tray::spawn(&feed, |feed| {
         while !feed.closing() {
             std::thread::sleep(Duration::from_millis(10));
@@ -418,19 +433,21 @@ async fn c3_9_s1_24_after_serving_stops_the_stop_work_runs_and_the_error_stays_u
             .await
             .unwrap();
     }
-    assert!(feed.closing());
-    assert!(tray.end_within(Duration::from_secs(5)).await);
+    // The icon stays, unchanged, until the process exits (12.10).
+    assert!(!feed.closing());
+    assert_eq!(feed.line(), "Error - serving stopped");
+    assert!(tray.end_now(Duration::from_secs(5)));
 }
 
 #[tokio::test]
 async fn c3_9_s1_24_a_serving_error_does_not_wait_for_an_icon_that_is_gone() {
     // The icon's thread ended (it could not be shown): no Quit can come,
     // so the Gateway goes on to exit instead of waiting unseen.
-    let feed = Feed::new(&Progress::new(), &Stop::new());
+    let feed = Feed::new(&Progress::new());
     let tray = Tray::spawn(&feed, |_| {}).unwrap();
     let never = std::future::pending::<()>();
     tokio::time::timeout(Duration::from_secs(5), tray.hold_error(async {}, never))
         .await
         .unwrap();
-    assert!(tray.end_within(Duration::from_secs(5)).await);
+    assert!(tray.end_now(Duration::from_secs(5)));
 }

@@ -29,6 +29,11 @@
 //! accepted, open ones get up to 10 seconds,
 //! every model server is stopped (S-1.20), the discovery file is removed
 //! if it is still this process's (C-1.3), and the process exits with 0.
+//! The log first says which way the stop was asked for. Every wait in it
+//! has a time limit, the async runtime's end included
+//! ([`RUNTIME_END_LIMIT`]), so the process always exits. The tray icon
+//! stays meanwhile, as it was, and goes last, as the process exits
+//! (milestone 12.10).
 
 pub(crate) mod cli;
 pub(crate) mod config_file;
@@ -70,6 +75,11 @@ use stop::Stop;
 
 /// How long open connections get to finish after the stop begins (S-1.24).
 const STOP_GRACE: Duration = Duration::from_secs(10);
+
+/// How long the end of a run waits for work still running off the async
+/// runtime's thread (a cache being cleared, say) before the process exits
+/// without it.
+const RUNTIME_END_LIMIT: Duration = Duration::from_secs(5);
 
 /// Why the Gateway could not start.
 #[derive(Debug, thiserror::Error)]
@@ -188,11 +198,19 @@ pub(crate) fn serve(
     secrets: &Secrets,
     (launch, profile): (Launch, Option<String>),
 ) -> ExitCode {
+    // The tray icon, once shown; it goes last, as the process exits.
+    let mut shown = None;
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(StartError::Runtime)
-        .and_then(|runtime| runtime.block_on(serving(places, secrets, launch, profile.as_deref())));
+        .and_then(|runtime| {
+            run_then_end(
+                runtime,
+                serving(places, secrets, (launch, profile.as_deref()), &mut shown),
+                RUNTIME_END_LIMIT,
+            )
+        });
     let code = match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -200,8 +218,25 @@ pub(crate) fn serve(
             ExitCode::FAILURE
         }
     };
+    if let Some(tray) = shown {
+        tray.end();
+    }
     drop(lock);
     code
+}
+
+/// Runs `work` on `runtime` to its end, then ends the runtime, waiting up
+/// to `limit` for work still running off its thread (S-1.24): what has not
+/// ended by then is left to end with the process, so the exit never waits
+/// on it.
+fn run_then_end<T>(
+    runtime: tokio::runtime::Runtime,
+    work: impl Future<Output = T>,
+    limit: Duration,
+) -> T {
+    let answer = runtime.block_on(work);
+    runtime.shutdown_timeout(limit);
+    answer
 }
 
 /// S-1.1 step 5 once serving on `port` with `key`: the Settings URL printed
@@ -228,7 +263,7 @@ fn hand_over(
             &hand_places,
         );
     }));
-    let feed = tray::Feed::new(progress, stop);
+    let feed = tray::Feed::new(progress);
     let gateway = tray::Gateway {
         stop: stop.clone(),
         settings_url: crate::auth::settings_url(port, key),
@@ -242,26 +277,27 @@ fn hand_over(
 }
 
 /// The stop sequence's work before `gateway.json` goes (S-1.24): no new
-/// download starts, no new connections (open ones get up to 10 seconds,
-/// when the server still runs), running downloads are cancelled and write
-/// their marks (S-1.25), and every model server is stopped, ones still
-/// loading included (S-1.20), which also ends the start-up loads.
+/// download starts, no new connections (open ones get up to `grace`, 10
+/// seconds, when the server still runs, and are then dropped), running
+/// downloads are cancelled and get up to 5 seconds to write their marks
+/// (S-1.25), and every model server is stopped, ones still loading
+/// included, each waited for up to 5 seconds (S-1.20), which also ends the
+/// start-up loads. Every wait has its limit, so the stop always goes on.
 async fn stop_work(
     downloads: &crate::downloads::Downloads,
     models: &crate::llama::models::Models,
     close: watch::Sender<bool>,
     server: Option<&mut tokio::task::JoinHandle<()>>,
+    grace: Duration,
 ) {
     downloads.refuse_new();
     let _ = close.send(true);
     if let Some(server) = server
-        && tokio::time::timeout(STOP_GRACE, &mut *server)
-            .await
-            .is_err()
+        && tokio::time::timeout(grace, &mut *server).await.is_err()
     {
         tracing::warn!(
             "open connections did not finish within {} seconds; dropping them",
-            STOP_GRACE.as_secs()
+            grace.as_secs()
         );
         server.abort();
     }
@@ -278,14 +314,11 @@ async fn stop_asked(stop: &Stop) {
     }
 }
 
-/// The stop's last steps (S-1.24): `gateway.json` is removed, then the
-/// icon goes (OVERNIGHT-DECISIONS.md 119).
-async fn finish(places: &Places, tray: Option<tray::Tray>) {
+/// The stop's last step here (S-1.24): `gateway.json` is removed. The icon
+/// goes after, as the process exits ([`serve`]; 12.10).
+fn finish(places: &Places) {
     if let Err(error) = discovery::withdraw(places, std::process::id()) {
         tracing::warn!("{}", causes(&error));
-    }
-    if let Some(tray) = tray {
-        tray.end().await;
     }
 }
 
@@ -293,11 +326,12 @@ async fn finish(places: &Places, tray: Option<tray::Tray>) {
 /// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
 /// sequence (S-1.24). If serving stops by itself with the tray shown, the
 /// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
+/// The tray, once shown, is put in `shown`, for the exit to remove.
 async fn serving(
     places: &Places,
     secrets: &Secrets,
-    launch: Launch,
-    profile: Option<&str>,
+    (launch, profile): (Launch, Option<&str>),
+    shown: &mut Option<tray::Tray>,
 ) -> Result<(), StartError> {
     let pid = std::process::id();
     let registry = registry::for_this_run();
@@ -379,26 +413,32 @@ async fn serving(
             tracing::info!("shutting down");
             // Ends the event streams, which never end by themselves (C-7.4).
             stop.request();
-            stop_work(&downloads, &models, close, Some(&mut server)).await;
+            stop_work(&downloads, &models, close, Some(&mut server), STOP_GRACE).await;
         }
         // The stop's work is done with the error shown, and the tray keeps
         // it until Quit (the owner's answer, 2026-11-21: B;
         // OVERNIGHT-DECISIONS.md 116, 126); then event streams end and the
-        // icon goes. Without a tray the Gateway ends at once, as before.
+        // icon goes as the process exits. Without a tray the Gateway ends
+        // at once, as before.
         (Err(error), Some(tray)) => {
             tracing::error!(
                 "{}; shutting down, the tray shows it until Quit",
                 causes(error)
             );
-            let work = stop_work(&downloads, &models, close, None);
+            let work = stop_work(&downloads, &models, close, None, STOP_GRACE);
             tray.hold_error(work, stop_asked(&stop)).await;
             stop.request();
         }
         (Err(_), None) => {}
     }
-    finish(places, tray).await;
+    *shown = tray;
+    finish(places);
     if outcome.is_ok() {
         tracing::info!("stopped");
     }
     outcome
 }
+
+#[cfg(test)]
+#[path = "startup-tests.rs"]
+mod tests;

@@ -2,15 +2,21 @@
 //! library, muda) on Windows, on a thread of its own: Windows sends the
 //! icon's clicks to the thread that made it, so this thread runs a message
 //! loop. Every [`TICK`] it also acts on chosen items, refreshes the status
-//! line and checks whether the icon should go; the icon is removed when
-//! the loop ends. While the menu is open, Windows runs the menu's own loop
-//! on this thread instead, so a timer closes the menu once the icon should
-//! go: a stop never waits for the owner to close it. Nothing here panics: a
+//! line and checks whether the icon should go (only as the process exits);
+//! the icon is removed when the loop ends. Its window refuses another
+//! program's request to close it ([`keep_open`]), and `tray-icon` adds the
+//! icon back when Explorer starts again (`TaskbarCreated`). While the menu
+//! is open, Windows runs the menu's own loop on this thread instead, so a
+//! timer closes the menu once the icon should go: the exit never waits for
+//! the owner to close it. Nothing here panics: a
 //! failure is logged and the Gateway serves on without an icon.
 //!
 //! The picture is the Runvil icon (`web/src/icons/runvil-icon.png`) scaled
 //! to 32 by 32 pixels with Windows' own picture library and kept as plain
 //! RGBA bytes, so no image library is needed.
+
+#[cfg(windows)]
+mod keep_open;
 
 use super::{Feed, Gateway};
 
@@ -129,6 +135,13 @@ mod windows {
             .build()
             .map_err(|error| format!("{error}"))?;
         tracing::info!("the tray icon is shown");
+        // Another program asking the window to close must not take the
+        // icon away while the Gateway runs (12.10, [`super::keep_open`]).
+        if let Err(error) = super::keep_open::keep_open(tray.window_handle()) {
+            tracing::warn!(
+                "the tray icon's window cannot refuse being closed by another program: {error}"
+            );
+        }
         let closer = MenuCloser::start(feed);
         while !feed.closing() {
             pump();

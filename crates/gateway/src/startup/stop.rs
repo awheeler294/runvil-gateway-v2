@@ -53,7 +53,7 @@ impl Stop {
 pub(crate) async fn from_console() {
     tokio::select! {
         () = ctrl_c() => tracing::info!("Ctrl+C asked the Gateway to stop"),
-        () = window_closed() => tracing::info!("the console window was closed"),
+        () = window_closed() => tracing::info!("closing the console window asked the Gateway to stop"),
     }
 }
 

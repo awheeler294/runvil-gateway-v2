@@ -13,7 +13,12 @@
 //! nothing is busy, `Running - <text>` while the progress summary is busy
 //! (C-7.4), and `Error - serving stopped` once serving stopped by itself;
 //! the icon then stays, with Settings greyed, until Quit (the owner's
-//! answer, 2026-11-21: B; OVERNIGHT-DECISIONS.md 113 to 119, 126).
+//! answer, 2026-11-21: B; OVERNIGHT-DECISIONS.md 113 to 119, 126). Once a
+//! stop has begun, the icon stays with its status line and menu as they
+//! were (C-3.9 has no other line) and goes only as the process exits, so a
+//! Gateway still running is never left without it (the owner's bug of
+//! 2026-11-22, milestone 12.10, which replaces decision 119's "the icon
+//! goes at once").
 //!
 //! What is here decides the menu and the actions; [`icon`] shows it with
 //! `tray-icon` on Windows. Test builds (the test safeguard's, R-41) never
@@ -267,18 +272,16 @@ impl Actions for Gateway {
 #[derive(Debug, Clone)]
 pub(crate) struct Feed {
     progress: watch::Receiver<Summary>,
-    stopping: watch::Receiver<bool>,
     starting: Arc<AtomicBool>,
     failed: Arc<AtomicBool>,
     closed: Arc<AtomicBool>,
 }
 
 impl Feed {
-    /// Reads `progress` and `stop`, starting up.
-    pub(crate) fn new(progress: &Progress, stop: &Stop) -> Self {
+    /// Reads `progress`, starting up.
+    pub(crate) fn new(progress: &Progress) -> Self {
         Self {
             progress: progress.watch(),
-            stopping: stop.watch(),
             starting: Arc::new(AtomicBool::new(true)),
             failed: Arc::new(AtomicBool::new(false)),
             closed: Arc::new(AtomicBool::new(false)),
@@ -301,7 +304,8 @@ impl Feed {
         !self.failed.load(Ordering::Relaxed)
     }
 
-    /// The status line now.
+    /// The status line now. A stop under way leaves it as it was (C-3.9
+    /// has no line for it).
     pub(crate) fn line(&self) -> String {
         let phase = if self.failed.load(Ordering::Relaxed) {
             Phase::Stopped
@@ -313,10 +317,11 @@ impl Feed {
         status_line(phase, &self.progress.borrow())
     }
 
-    /// Whether the icon should go: the stop was asked for, or the Gateway
-    /// is ending.
+    /// Whether the icon should go: the process is exiting. A stop that has
+    /// begun keeps it, unchanged, so a Gateway still running is never left
+    /// without its icon (the owner's bug of 2026-11-22, 12.10).
     pub(crate) fn closing(&self) -> bool {
-        *self.stopping.borrow() || self.closed.load(Ordering::Relaxed)
+        self.closed.load(Ordering::Relaxed)
     }
 }
 
@@ -337,7 +342,7 @@ impl Drop for StartedMark {
     }
 }
 
-/// How long a stop waits for the icon to go before going on without it.
+/// How long the exit waits for the icon to go before going on without it.
 /// The icon's loop looks every tenth of a second and closes an open menu
 /// itself ([`icon`]), so this is only a backstop.
 const GONE_WITHIN: Duration = Duration::from_secs(2);
@@ -400,23 +405,14 @@ impl Tray {
         }
     }
 
-    /// Removes the icon, waiting off the async runtime's thread.
-    pub(crate) async fn end(self) {
-        self.end_within(GONE_WITHIN).await;
+    /// Removes the icon as the process exits, once the async runtime has
+    /// ended: the last step of every run (12.10).
+    pub(crate) fn end(self) {
+        self.end_now(GONE_WITHIN);
     }
 
     /// [`Tray::end`], waiting up to `limit` for the icon to go; whether it
-    /// went.
-    pub(crate) async fn end_within(self, limit: Duration) -> bool {
-        tokio::task::spawn_blocking(move || self.end_now(limit))
-            .await
-            .unwrap_or_else(|error| {
-                tracing::warn!("cannot wait for the tray icon to go: {error}");
-                false
-            })
-    }
-
-    /// [`Tray::end_within`] on this thread: blocks.
+    /// went. Blocks.
     pub(crate) fn end_now(self, limit: Duration) -> bool {
         self.feed.closed.store(true, Ordering::Relaxed);
         if let Err(mpsc::RecvTimeoutError::Timeout) = self.gone.recv_timeout(limit) {

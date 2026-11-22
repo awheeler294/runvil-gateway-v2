@@ -29,3 +29,6 @@ on what's new. Newest last.
 - **1:36 PM, 12.8, feature 12's part for old settings: load settings.**
   An old settings file's per-model load settings (parallel requests, graphics
   layers, flash attention, reply length) now reach llama.cpp when the model loads.
+- **2:12 PM, 12.9, feature 12's part for old settings: chat template file.**
+  An old settings file's chat template file now reaches llama.cpp, after the same
+  folder safety checks as everything else.

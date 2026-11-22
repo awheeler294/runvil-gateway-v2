@@ -62,6 +62,14 @@ mod tests {
         let finished = gateway.wait(EXIT_TIMEOUT).unwrap();
         assert!(finished.status.success(), "{}", finished.stdout);
         assert!(!discovery_path(&home).exists());
+        // The log says which way the stop was asked for, and from where, so
+        // a stop asked by another program is told from the tray's Quit
+        // (milestone 12.10).
+        let log = fs::read_to_string(log_path(&home)).unwrap();
+        let asked = log
+            .find("POST /shutdown from 127.0.0.1:")
+            .unwrap_or_else(|| panic!("{log}"));
+        assert!(log[asked..].contains("asked the Gateway to stop"), "{log}");
         home.remove().unwrap();
     }
 

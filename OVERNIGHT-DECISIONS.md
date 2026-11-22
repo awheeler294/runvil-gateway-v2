@@ -1122,7 +1122,7 @@ to change.
     with the Gateway, S-1.22). Where a job the Gateway was itself started
     in forbids it, the program is started inside it with a warning.
     *Undo:* none needed.
-119. **Every stop removes the icon at once** (Quit, Ctrl+C, closing the
+119. **(Replaced by decision 348, 2026-11-22.)** Every stop removes the icon at once (Quit, Ctrl+C, closing the
     console, `POST /shutdown`); the stop sequence then runs as S-1.24, as
     the sketch says ("the icon goes away"). The icon is the Runvil icon
     scaled to 32 pixels, with the tooltip `Runvil Gateway`; a `&` in the
@@ -2121,3 +2121,20 @@ The owner is away; these are within the spec and easy to change later.
      small milestone after 12.11.
 347. **A chat template path with spaces before or after it is refused**
      (checked both as passed and trimmed; 12.9 review). Easy to undo.
+
+## Sprint 12, milestone 12.10 (feature 6, the tray)
+
+348. **Replaces decision 119: during a stop the tray icon stays, with its
+     last status line and menu unchanged, and goes only as the process
+     exits.** (A "Stopping" status line was tried and taken out in review:
+     C-3.9 allows only "Starting", "Running - ..." and "Error - serving
+     stopped".)
+     The tray window refuses another program's request to close it (that
+     request is logged and never stops the Gateway). Every wait in a stop
+     has a time limit (connections 10 s, downloads 5 s, each model server
+     5 s, leftover work 5 s, the icon 2 s), and the log names who asked for
+     each stop (`POST /shutdown from <address>`, tray Quit, Ctrl+C, closing
+     the console window).
+349. **Not built (for the later list): the Gateway does not run its clean
+     stop when you sign out of Windows** (it is simply ended). The spec says
+     nothing about sign-out.

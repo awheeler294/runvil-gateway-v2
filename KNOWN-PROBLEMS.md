@@ -645,3 +645,42 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   no tests); nothing else.
 - **Changed:** from now on every push's whole output is kept in a log file
   in the scratch folder, so a failure's test and text are never lost again.
+
+## Done: 12.10 (sprint 12, feature 6): the tray icon vanished when Workshop exited
+
+- **What the owner saw:** after File > Exit in Workshop, the Gateway kept
+  running but its tray icon was gone, so it could not be reached or quit.
+- **Cause, most likely first:**
+  1. The icon lives as long as a hidden window of the Gateway's. When
+     another program asks that window to close (Windows' usual "please
+     close" message, which a polite "end task" or a program's clean-up
+     sends), the tray library let Windows close it, and the icon went with
+     it, while the Gateway, which needs no window to serve, ran on.
+  2. If Workshop's File > Exit instead asks the Gateway to stop
+     (`POST /shutdown`), the icon was removed the moment the stop began
+     (decision 119), so a slow stop left a running Gateway with no icon.
+- **Fix:**
+  1. The icon's window now refuses a close request and logs it: "another
+     program asked the tray icon's window to close; it stays open...". The
+     first is logged at once, then at most once a minute with a count, so a
+     program asking again and again cannot fill the log. The icon still
+     comes back by itself if Explorer restarts.
+  2. A stop keeps the icon, with its status line and menu as they were
+     (C-3.9 allows no other line), and the icon goes only as the process
+     exits. Every wait in the stop has a time
+     limit (open connections 10 s, downloads 5 s, each model server 5 s,
+     work left over at the end 5 s, the icon 2 s), so the Gateway always
+     exits. The log now says who asked for a stop:
+     `POST /shutdown from 127.0.0.1:<port> asked the Gateway to stop`, the
+     tray's Quit, Ctrl+C, or closing the console window.
+- **Which cause it was:** the next try's log (`gateway.log`) will show
+  either the "asked the tray icon's window to close" line (cause 1) or the
+  `POST /shutdown from ...` line at the moment of File > Exit (cause 2; then
+  Workshop itself asks the Gateway to stop, which is SPEC-QUESTIONS.md
+  row 20 for the owner).
+- **Tests:** inside tests failed first and pass now: the window stays open
+  when asked to close, refused closes are logged at most once a minute, a
+  stop keeps the icon unchanged, the run ends within its limit when
+  leftover work never ends (and work still running when serving returns is
+  stopped); the outside test of `POST /shutdown` checks the new log line.
+  The real tray is checked by hand.
