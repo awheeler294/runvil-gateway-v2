@@ -9,6 +9,7 @@ export interface Routes {
     | `/admin/hf/model/${string}/${string}/versions`
     | "/admin/hf/search"
     | "/admin/library"
+    | "/admin/llama/update"
     | "/admin/load-progress"
     | "/admin/model-info"
     | "/admin/profiles"

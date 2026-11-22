@@ -80,6 +80,9 @@ export interface Health {
   status: string;
 }
 
+/** The job's state. */
+export type JobState = "idle" | "running" | "success" | "error";
+
 /** `GET /admin/library`'s body. */
 export interface LibraryList {
   models: LibraryModel[];
@@ -103,6 +106,40 @@ export interface LibraryModel {
   loaded: boolean;
   reload_required: boolean;
   memory_warning: string | null;
+}
+
+/** The job as the routes show it (S-13.26). */
+export interface LlamaJob {
+  state: JobState;
+  operation: Operation | null;
+  requested_backend: string | null;
+  message: string | null;
+  from_tag: string | null;
+  to_tag: string | null;
+  reload_required: boolean | null;
+  error: string | null;
+  progress: number | null;
+  phase: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+/** `GET /admin/llama/update`'s answer (S-13.24). */
+export interface LlamaUpdate {
+  supported: boolean;
+  reason: string | null;
+  source: string;
+  release_repo: string;
+  installed_tag: string | null;
+  installed_at: string | null;
+  backend: string | null;
+  latest_tag: string | null;
+  update_available: boolean;
+  stale: boolean;
+  age_days: number | null;
+  update_size_bytes: number | null;
+  error: string | null;
+  job: LlamaJob;
 }
 
 /** `GET /admin/load-progress`'s answer (S-10.22). */
@@ -202,6 +239,9 @@ export interface ModelVersions {
   default_version: string | null;
   from_disk: boolean;
 }
+
+/** What the job does. */
+export type Operation = "install" | "update" | "switch";
 
 /** `GET /admin/profiles`'s body (C-7.1). */
 export interface Profiles {
@@ -304,6 +344,7 @@ export type RemoveModelFilesAnswer = RemovedModel;
 export type RemoveModelFilesBody = RemoveRequest;
 export type PreviewModelRemovalAnswer = RemovalPreview;
 export type PreviewModelRemovalBody = RemovePreviewRequest;
+export type GetLlamaUpdateAnswer = LlamaUpdate;
 export type LoadModelAnswer = LoadedModel;
 export type LoadModelBody = LoadRequest;
 export type GetLoadProgressAnswer = LoadProgress;

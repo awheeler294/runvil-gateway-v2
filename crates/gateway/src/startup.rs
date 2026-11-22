@@ -319,7 +319,7 @@ async fn serving(
     )?;
     let stop = Stop::new();
     let progress = Progress::new();
-    let (models, system, library, loader, loads, token, downloads) =
+    let (models, system, library, loader, loads, token, downloads, manage) =
         services(places, settings, secrets, &progress, &start_up_models)?;
     let gate = Arc::new(http::Gate {
         port: address.port(),
@@ -341,6 +341,7 @@ async fn serving(
         hf: hf_area(places, settings, token.clone())?,
         request_limit: settings.request_limit,
         loads: Arc::clone(&loads),
+        llama: Arc::clone(&manage),
         downloads: Arc::clone(&downloads),
         profiles: Arc::clone(&profiles),
     });
@@ -365,7 +366,7 @@ async fn serving(
         places,
         settings,
         secrets,
-        (loader, loads, token),
+        (loader, loads, token, manage),
         (system, start_up_models, feed.started()),
     );
     let outcome = tokio::select! {

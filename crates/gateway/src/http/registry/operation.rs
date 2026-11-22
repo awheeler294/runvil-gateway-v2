@@ -41,6 +41,8 @@ pub(crate) enum Tag {
     Loading,
     /// SPEC.md section 12.
     Cards,
+    /// SPEC.md section 13.
+    Llama,
     /// SPEC.md section 17.
     Finding,
     /// SPEC.md section 18.
@@ -65,6 +67,7 @@ impl Tag {
             Self::ModelList => "The model list and asking about a model",
             Self::Loading => "Loading and unloading models",
             Self::Cards => "Graphics cards, memory and fitting",
+            Self::Llama => "llama.cpp: install, update, builds, fallback",
             Self::Finding => "Finding models",
             Self::Downloads => "Downloads",
             Self::OnComputer => "Models already on the computer",

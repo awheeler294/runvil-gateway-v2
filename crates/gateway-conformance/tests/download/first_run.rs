@@ -54,7 +54,13 @@ fn hf_setup(test: &str, len: usize) -> Setup {
 /// it published.
 fn first_run(home: &TestHome, hf: &str) -> (String, String) {
     let (gateway, found) = start_live(home, GatewayCommand::new(home).first_run()).unwrap();
-    wait_for_log(home, &format!("model \"{MODEL}\": cannot reach GitHub"));
+    // The automatic install failed: its reason (S-13.41).
+    wait_for_log(
+        home,
+        &format!(
+            "model \"{MODEL}\": llama.cpp could not be installed automatically (cannot reach GitHub"
+        ),
+    );
     stop_for_restart(home, gateway);
     let path = settings_path(home);
     let written = fs::read_to_string(&path).unwrap();

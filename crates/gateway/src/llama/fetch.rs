@@ -30,7 +30,9 @@ pub(crate) struct Wanted<'a> {
 
 /// Downloads `wanted` into `folder` (emptied first) and checks it, trying
 /// once more when the checksum differs. `progress` hears the bytes so far
-/// and the size expected. Returns the file.
+/// and the size expected, never fewer than before: a second download holds
+/// at the first one's highest until it passes it (OVERNIGHT-DECISIONS.md
+/// 185). Returns the file.
 pub(crate) async fn download(
     client: &Client,
     wanted: Wanted<'_>,
@@ -39,9 +41,14 @@ pub(crate) async fn download(
 ) -> Result<PathBuf, String> {
     let file = folder.join(&wanted.asset.name);
     let mut actual = String::new();
+    let mut highest = 0u64;
+    let mut forward = |done: u64, total: u64| {
+        highest = highest.max(done);
+        progress(highest, total);
+    };
     for _ in 0..2 {
         empty(folder)?;
-        actual = fetch_once(client, wanted, &file, progress).await?;
+        actual = fetch_once(client, wanted, &file, &mut forward).await?;
         if actual == wanted.sha256 {
             return Ok(file);
         }

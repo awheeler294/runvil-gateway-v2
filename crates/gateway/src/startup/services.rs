@@ -39,11 +39,12 @@ pub(super) type Services = (
     Arc<llama::loads::Loads>,
     Option<String>,
     Arc<crate::downloads::Downloads>,
+    Arc<llama::manage::Manage>,
 );
 
 /// The models' states, the computer, the library, what starts the model
 /// servers, the loads, the Gateway's own Hugging Face token and the
-/// download manager.
+/// download manager, and the program's own llama.cpp (S-13.22 to S-13.26).
 pub(super) fn services(
     places: &Places,
     settings: &settings::Settings,
@@ -75,6 +76,10 @@ pub(super) fn services(
         models.clone(),
         Arc::clone(&library),
     ));
+    let manage = Arc::new(llama::manage::Manage::new(
+        llama::folders(places),
+        llama::Environment::from_env(|name| std::env::var_os(name)),
+    ));
     let loads = Arc::new(llama::loads::Loads::new(
         Arc::clone(&loader),
         Arc::clone(&library),
@@ -83,8 +88,11 @@ pub(super) fn services(
             base_url: settings.hf_base_url.clone(),
             own_token: token.clone(),
         },
+        manage.job.clone(),
     ));
-    Ok((models, system, library, loader, loads, token, downloads))
+    Ok((
+        models, system, library, loader, loads, token, downloads, manage,
+    ))
 }
 
 /// What starts the model servers, holding the models' states and the
@@ -119,10 +127,11 @@ pub(super) fn start_up(
     places: &Places,
     settings: &settings::Settings,
     secrets: &Secrets,
-    (loader, loads, token): (
+    (loader, loads, token, manage): (
         Arc<llama::load::Loader>,
         Arc<llama::loads::Loads>,
         Option<String>,
+        Arc<llama::manage::Manage>,
     ),
     (system, start_up_models, started): (Arc<crate::system::System>, Vec<String>, StartedMark),
 ) {
@@ -145,8 +154,8 @@ pub(super) fn start_up(
         places,
         settings.llama_server_path.clone(),
         environment,
-        progress,
-        record,
+        (progress, record),
+        manage,
         Box::new(move |program| {
             system.use_program(program.as_ref().ok().cloned());
             loads.program_found(program.clone());

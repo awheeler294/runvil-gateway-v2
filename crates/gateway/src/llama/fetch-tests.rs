@@ -17,3 +17,41 @@ fn s13_8_a_file_download_never_carries_the_token() {
         "https://api.github.com/download/x.zip"
     );
 }
+
+/// OVERNIGHT-DECISIONS.md 185: the second download after a checksum
+/// mismatch does not take the progress back to 0.
+#[tokio::test]
+async fn s13_12_progress_never_goes_backwards_when_downloading_again() {
+    let scratch = crate::llama::scratch::Scratch::new("fetch_progress_backwards");
+    let body = vec![7u8; 4096];
+    let mut answer = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    answer.extend_from_slice(&body);
+    let address = crate::llama::scratch::serving(answer).await;
+    let asset = Asset {
+        name: "llama-b1-bin-win-cpu-x64.zip".to_owned(),
+        size: body.len() as u64,
+        digest: None,
+        browser_download_url: format!("{address}/x.zip"),
+    };
+    let wanted = super::Wanted {
+        tag: "b1",
+        asset: &asset,
+        sha256: "0000",
+    };
+    let mut heard = Vec::new();
+    let mut progress = |done: u64, _total: u64| heard.push(done);
+    let client = reqwest::Client::new();
+    let folder = scratch.join("download");
+    let result = super::download(&client, wanted, &folder, &mut progress).await;
+    assert!(
+        result
+            .unwrap_err()
+            .contains("checksum mismatch after retry")
+    );
+    assert_eq!(heard.last(), Some(&4096));
+    assert!(heard.windows(2).all(|pair| pair[0] <= pair[1]), "{heard:?}");
+}

@@ -9,7 +9,7 @@
 
 use reqwest::header::LINK;
 
-use super::{GitHub, REPO, Release, chain, has_build_files, refused};
+use super::{GitHub, REPO, Release, chain, has_build_files};
 
 /// Releases asked for per page.
 pub(crate) const PER_PAGE: u32 = 100;
@@ -62,7 +62,7 @@ impl GitHub {
             .map_err(|error| format!("cannot reach GitHub ({})", chain(&error)))?;
         let status = response.status();
         if !status.is_success() {
-            return Err(refused(status));
+            return Err(self.refusal(response).await);
         }
         let more = response
             .headers()

@@ -27,6 +27,8 @@ async fn install_into(folders: &Folders) -> Result<std::path::PathBuf, String> {
             backend: Some("auto"),
             large_allowed: false,
             confirm_with: "confirm_large",
+            job: None,
+            hold: None,
         },
         hardware: &hardware,
         platform: Platform::this(),
@@ -103,4 +105,27 @@ fn s13_41_progress_texts_and_numbers() {
     assert_eq!(megabytes(38_603_975), "38.6");
     assert_eq!(megabytes(0), "0.0");
     assert_eq!(megabytes(999_999), "1.0");
+}
+
+/// S-13.9 and OVERNIGHT-DECISIONS.md 187: a rate limit to an install's own
+/// lookup starts the running Gateway's hold.
+#[tokio::test]
+async fn s13_9_a_rate_limit_to_an_install_lookup_starts_the_hold() {
+    let answer =
+        b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            .to_vec();
+    let address = crate::llama::scratch::serving(answer).await;
+    let environment = crate::llama::Environment {
+        github_api: Some(address),
+        ..crate::llama::Environment::default()
+    };
+    let hold = crate::llama::manage::hold::Hold::default();
+    let request = Request {
+        hold: Some(&hold),
+        ..Request::default()
+    };
+    let github = super::github(&environment, &request).unwrap();
+    assert!(github.latest().await.is_err());
+    let left = hold.remaining().unwrap();
+    assert!(left > Duration::from_secs(100), "{left:?}");
 }

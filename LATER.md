@@ -87,7 +87,9 @@ the code).
     (decision 180); no lock between `--install-llama-cpp` and a running
     Gateway (decision 172), so two installs at once can still meet in the
     repair step (decision 182); options given with `--install-llama-cpp`
-    that it ignores, such as `diagnostics` (decision 184).
+    that it ignores, such as `diagnostics` (decision 184); right after start
+    the update check answers `source: "none"` until the start-up look ends
+    (decision 190).
 
 - **The model download** (left from milestone 2.2):
   - the SHA-256 is worked out in a second read of the finished file (S-18.5

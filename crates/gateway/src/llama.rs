@@ -34,6 +34,7 @@ pub(crate) mod install;
 pub(crate) mod job;
 pub(crate) mod load;
 pub(crate) mod loads;
+pub(crate) mod manage;
 pub(crate) mod memory;
 pub(crate) mod models;
 pub(crate) mod output;
@@ -53,6 +54,7 @@ pub(crate) mod unpack;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 
 use crate::progress::{Progress, Summary};
@@ -93,7 +95,7 @@ impl Environment {
 
 impl Source {
     /// The source's name (S-13.22).
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::ConfigFile => "config_file",
             Self::Env => "env",
@@ -121,13 +123,15 @@ pub(crate) type Then = Box<dyn FnOnce(Result<PathBuf, String>) + Send>;
 /// repair, the stop of leftover model servers (S-1.15), the look for the
 /// program and, when called for, the automatic install; then, on the same
 /// thread, `then` (step 8). `setting` is `[local] llama_server_path`;
-/// `record` is the record of running model servers (S-1.14).
+/// `record` is the record of running model servers (S-1.14); `manage`
+/// learns where the program came from (S-13.22) and shows the automatic
+/// install as the llama.cpp job (S-13.26).
 pub(crate) fn start_up(
     places: &Places,
     setting: Option<PathBuf>,
     environment: Environment,
-    progress: Progress,
-    record: children::Record,
+    (progress, record): (Progress, children::Record),
+    manage: Arc<manage::Manage>,
     then: Then,
 ) {
     let folders = folders(places);
@@ -135,7 +139,7 @@ pub(crate) fn start_up(
         .name("start-up".to_owned())
         .spawn(move || {
             then(in_background(
-                (&folders, &record),
+                (&folders, &record, &manage),
                 setting.as_deref(),
                 &environment,
                 &progress,
@@ -148,7 +152,7 @@ pub(crate) fn start_up(
 
 /// The work [`start_up`] starts: the program in use, or why there is none.
 fn in_background(
-    (folders, record): (&Folders, &children::Record),
+    (folders, record, manage): (&Folders, &children::Record, &manage::Manage),
     setting: Option<&Path>,
     environment: &Environment,
     progress: &Progress,
@@ -163,6 +167,7 @@ fn in_background(
     // (S-1.15).
     record.stop_leftovers();
     let found = look(folders, setting, environment);
+    manage.found(source_of(&found, setting));
     if found != Found::Nothing {
         return program(found);
     }
@@ -171,14 +176,32 @@ fn in_background(
         return program(found);
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");
-    let installed = automatic::automatic_install(folders, environment, progress);
+    let installed = automatic::automatic_install(folders, environment, progress, manage);
     progress.set(Summary::default());
     match installed {
-        Ok(_) => program(look(folders, setting, environment)),
+        Ok(_) => {
+            let found = look(folders, setting, environment);
+            manage.found(source_of(&found, setting));
+            program(found)
+        }
         Err(reason) => {
             tracing::error!("the automatic llama.cpp install failed: {reason}");
-            Err(reason)
+            Err(format!(
+                "llama.cpp could not be installed automatically ({reason}); install it from the Settings page or with runvil-gateway --install-llama-cpp"
+            ))
         }
+    }
+}
+
+/// Where the program `found` came from (S-13.22): a setting or variable
+/// that names nothing still decides, so it counts as that source; `None`
+/// when nothing at all was found.
+fn source_of(found: &Found, setting: Option<&Path>) -> Option<Source> {
+    match found {
+        Found::Program(_, source) => Some(*source),
+        Found::Error(_) if setting.is_some() => Some(Source::ConfigFile),
+        Found::Error(_) => Some(Source::Env),
+        Found::Nothing => None,
     }
 }
 

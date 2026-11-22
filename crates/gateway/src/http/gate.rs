@@ -48,6 +48,8 @@ pub(crate) struct Gate {
     pub(crate) loads: Arc<crate::llama::loads::Loads>,
     /// The download manager (`/admin/downloads`, S-18.15 to S-18.17).
     pub(crate) downloads: Arc<crate::downloads::Downloads>,
+    /// The program's own llama.cpp (`/admin/llama/*`, S-13.22 to S-13.26).
+    pub(crate) llama: Arc<crate::llama::manage::Manage>,
     /// The profiles and the saved selection (C-7.1 to C-7.3).
     pub(crate) profiles: Arc<crate::settings::profiles::Selection>,
 }

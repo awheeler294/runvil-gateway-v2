@@ -5,7 +5,8 @@
 //! The model is chosen by its exact name, or, with no `model`, as S-4.1
 //! says. A known model that is not ready is answered at once, before any
 //! stream starts (S-10.3): 503 `model_provisioning` while it downloads
-//! (S-18.34), `model_loading` while it starts, `model_not_loaded`
+//! (S-18.34) and, for a start-up model, while llama.cpp is installed
+//! automatically (S-13.41), `model_loading` while it starts, `model_not_loaded`
 //! otherwise, each with `Retry-After: 5` (C-11.3). A ready model's server
 //! gets the body S-5.13 builds, with thinking switched for its chat
 //! template (S-6.13, S-6.15), and its reply is passed on
@@ -121,6 +122,16 @@ async fn send(
     started: tokio::time::Instant,
 ) -> Result<Response, ApiError> {
     start_again_if_dead(gate, name).await?;
+    // A start-up model waiting while llama.cpp is installed automatically
+    // (S-13.41).
+    if gate.loads.installing()
+        && gate
+            .models
+            .find(name)
+            .is_some_and(|found| found.state == State::Unloaded && found.waiting)
+    {
+        return Err(crate::llama::loads::provisioning::installing());
+    }
     let upstream = ready(&gate.models, name)?;
     let body = body::build(request, name, upstream.template.as_ref());
     upstream::send(&gate.chat, name, &upstream, &body, started).await

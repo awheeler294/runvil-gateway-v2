@@ -419,7 +419,13 @@ mod tests {
         let home = &setup.home;
         // GitHub cannot be reached, so the automatic install fails.
         let (gateway, _) = start_live(home, GatewayCommand::new(home)).unwrap();
-        wait_for_log(home, &format!("model \"{MODEL}\": cannot reach GitHub"));
+        // The automatic install failed: its reason (S-13.41).
+        wait_for_log(
+            home,
+            &format!(
+                "model \"{MODEL}\": llama.cpp could not be installed automatically (cannot reach GitHub"
+            ),
+        );
         assert!(record::requests(&hf_root(home)).unwrap().is_empty());
         finish(setup, gateway);
     }

@@ -1570,3 +1570,21 @@ The owner is away; these are within the spec and easy to change later.
     still accepted and ignored: the spec says nothing, so nothing extra is
     built (LATER.md). Failures before logging starts (no home folder, the
     test safeguard) stay on standard error.
+185. **The llama.cpp job's progress never goes backwards** (9c review):
+    when a download is fetched again after a checksum mismatch, the job's
+    progress and the busy percentage hold at their highest value until the
+    new download passes it (S-13.26's "0 to 0.9").
+186. **The update check has an overall limit of 30 seconds** (required
+    now, CLAUDE.md; S-13.24 gives no number). Past it, the answer is the
+    same as when GitHub cannot be reached.
+187. **Every GitHub rate-limit answer starts the hold** (S-13.9 says any),
+    including those to the installs' own lookups, not only the update
+    check's.
+188. **The hardware look runs once per Gateway run** and is kept: the
+    update check's size reuses it instead of starting nvidia-smi and the
+    other tools on every request.
+189. **One GitHub release-list request at a time:** update checks that
+    arrive together with nothing kept share one request ("at most once a
+    day", S-13.23).
+190. **Right after start, before the start-up look ends,** the update check
+    answers `source: "none"`; left as is (a few seconds; LATER.md).

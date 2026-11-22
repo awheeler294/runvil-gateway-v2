@@ -7,13 +7,15 @@
 //! token only to `api.github.com` itself, over https on port 443, and never
 //! with a file download.
 
-mod releases;
+pub(crate) mod releases;
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, USER_AGENT};
 use reqwest::{Client, StatusCode, Url};
 use serde::Deserialize;
+
+use super::manage::hold::{BODY_START, Hold, rate_limit};
 
 /// GitHub's API address.
 pub(crate) const DEFAULT_API: &str = "https://api.github.com";
@@ -78,6 +80,9 @@ pub(crate) struct GitHub {
     api: String,
     token: Option<String>,
     client: Client,
+    /// The rate-limit hold a refusal starts, for the lookups that keep
+    /// one (S-13.9).
+    hold: Option<Hold>,
 }
 
 impl GitHub {
@@ -99,7 +104,43 @@ impl GitHub {
             .read_timeout(READ_TIMEOUT)
             .build()
             .map_err(|error| format!("cannot set up the HTTP client ({error})"))?;
-        Ok(Self { api, token, client })
+        Ok(Self {
+            api,
+            token,
+            client,
+            hold: None,
+        })
+    }
+
+    /// The same, starting  when GitHub rate limits it (S-13.9).
+    pub(crate) fn with_hold(mut self, hold: Hold) -> Self {
+        self.hold = Some(hold);
+        self
+    }
+
+    /// S-13.8's error for the refused `response`, starting the hold when
+    /// it is a rate limit (S-13.9).
+    pub(crate) async fn refusal(&self, mut response: reqwest::Response) -> String {
+        let status = response.status();
+        if let Some(hold) = &self.hold
+            && matches!(status.as_u16(), 403 | 429)
+        {
+            let headers = response.headers().clone();
+            let mut start = Vec::new();
+            while start.len() < BODY_START {
+                match response.chunk().await {
+                    Ok(Some(chunk)) => start.extend_from_slice(&chunk),
+                    _ => break,
+                }
+            }
+            let now = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(0, |since| since.as_secs());
+            if let Some(length) = rate_limit(status.as_u16(), &headers, &start, now) {
+                hold.start(length);
+            }
+        }
+        refused(status)
     }
 
     /// The HTTP client, for the file downloads (which never carry the
@@ -148,7 +189,7 @@ impl GitHub {
             return Err(no_release(tag));
         }
         if !status.is_success() {
-            return Err(refused(status));
+            return Err(self.refusal(response).await);
         }
         let unreadable =
             |reason: String| format!("GitHub's answer for release {tag} cannot be read ({reason})");

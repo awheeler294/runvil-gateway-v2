@@ -1,0 +1,29 @@
+{
+  "supported": true,
+  "reason": null,
+  "source": "own",
+  "release_repo": "ggml-org/llama.cpp",
+  "installed_tag": "b12503",
+  "installed_at": "2026-11-18T08:28:45Z",
+  "backend": "vulkan",
+  "latest_tag": "b12600",
+  "update_available": true,
+  "stale": true,
+  "age_days": 3,
+  "update_size_bytes": 41234567,
+  "error": null,
+  "job": {
+    "state": "idle",
+    "operation": null,
+    "requested_backend": null,
+    "message": null,
+    "from_tag": null,
+    "to_tag": null,
+    "reload_required": null,
+    "error": null,
+    "progress": null,
+    "phase": null,
+    "started_at": null,
+    "finished_at": null
+  }
+}

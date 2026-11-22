@@ -29,6 +29,8 @@ pub(crate) fn run(places: &Places, options: &Install) -> ExitCode {
             backend: options.backend.as_deref(),
             large_allowed: options.confirm_large,
             confirm_with: size::COMMAND_OPTION,
+            job: None,
+            hold: None,
         };
         install::blocking(
             &super::folders(&places),

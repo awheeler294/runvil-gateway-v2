@@ -1,0 +1,227 @@
+//! The program's own llama.cpp while the Gateway runs (section 13): where
+//! the program in use came from (S-13.22), the llama.cpp job ([`job`],
+//! S-13.26), the latest release kept for a day ([`cache`], S-13.23),
+//! GitHub's rate-limit hold ([`hold`], S-13.9) and the update check
+//! ([`update_check`], `GET /admin/llama/update`, S-13.24; its route in
+//! `routes`). Named `manage`, since `llama::job` is the Windows job object.
+
+pub(crate) mod cache;
+pub(crate) mod hold;
+pub(crate) mod job;
+mod routes;
+pub(crate) mod update_check;
+
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
+
+use super::Environment;
+use super::choose::{Choice, Platform};
+use super::find::Source;
+use super::github::{GitHub, REPO, Release};
+use super::pick::pick;
+use super::place::Folders;
+use super::record::{self, BACKENDS, Record};
+use super::size;
+use crate::system::hardware;
+use update_check::Check;
+
+/// The reason the Gateway cannot update the program from `source`
+/// (S-13.22); `None` for its own install.
+pub(crate) fn unsupported_reason(source: Option<Source>) -> Option<&'static str> {
+    match source {
+        Some(Source::Own) => None,
+        Some(Source::ConfigFile) => Some(
+            "llama_server_path in gateway.toml names the llama-server to use; the Gateway only updates its own install",
+        ),
+        Some(Source::Env) => Some(
+            "RUNVIL_LLAMA_SERVER names the llama-server to use; the Gateway only updates its own install",
+        ),
+        Some(Source::Path) | None => Some(
+            "the Gateway has no llama.cpp install of its own; install one from the Settings page or with runvil-gateway --install-llama-cpp",
+        ),
+    }
+}
+
+/// The source's name (S-13.22): `none` when nothing was found.
+pub(crate) fn source_name(source: Option<Source>) -> &'static str {
+    source.map_or("none", Source::name)
+}
+
+/// The update check's overall limit (OVERNIGHT-DECISIONS.md 186).
+pub(crate) const UPDATE_LIMIT: Duration = Duration::from_secs(30);
+
+/// The program's own llama.cpp, while the Gateway runs; one per Gateway.
+#[derive(Debug)]
+pub(crate) struct Manage {
+    /// The llama.cpp job.
+    pub(crate) job: job::Job,
+    /// Where the program in use came from; `None` until found, or when
+    /// nothing was.
+    source: Mutex<Option<Source>>,
+    /// The install folder and its working folders.
+    folders: Folders,
+    /// GitHub's address and token, and the graphics tools.
+    environment: Environment,
+    /// The latest release, kept (S-13.23).
+    latest: cache::Latest,
+    /// GitHub's rate-limit hold (S-13.9), shared with the automatic
+    /// install's lookups.
+    pub(crate) hold: hold::Hold,
+    /// The update check's overall limit: [`UPDATE_LIMIT`], shorter in tests.
+    update_limit: Duration,
+}
+
+impl Manage {
+    /// The program's own llama.cpp in `folders`, asking GitHub as
+    /// `environment` says.
+    pub(crate) fn new(folders: Folders, environment: Environment) -> Self {
+        Self {
+            job: job::Job::default(),
+            source: Mutex::new(None),
+            folders,
+            environment,
+            latest: cache::Latest::default(),
+            hold: hold::Hold::default(),
+            update_limit: UPDATE_LIMIT,
+        }
+    }
+
+    /// For unit tests: no install, GitHub out of reach.
+    #[cfg(test)]
+    pub(crate) fn for_tests() -> Self {
+        let none = std::path::PathBuf::new;
+        Self::new(
+            Folders {
+                install: none(),
+                download: none(),
+                staging: none(),
+                rollback: none(),
+            },
+            Environment {
+                github_api: Some("http://127.0.0.1:9".to_owned()),
+                ..Environment::default()
+            },
+        )
+    }
+
+    /// The same with the update check's overall limit `limit`, for tests.
+    #[cfg(test)]
+    pub(crate) fn with_update_limit(mut self, limit: Duration) -> Self {
+        self.update_limit = limit;
+        self
+    }
+
+    /// The look for the program (S-13.1) found it at `source`, or nothing.
+    pub(crate) fn found(&self, source: Option<Source>) {
+        *self.source.lock().unwrap_or_else(PoisonError::into_inner) = source;
+    }
+
+    /// Where the program in use came from.
+    pub(crate) fn source(&self) -> Option<Source> {
+        *self.source.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The update check (S-13.24); `force` asks GitHub again (S-13.23).
+    /// The lookup and the size stop after the overall limit
+    /// (OVERNIGHT-DECISIONS.md 186).
+    pub(crate) async fn update_check(&self, force: bool) -> Check {
+        let source = self.source();
+        let reason = unsupported_reason(source);
+        let mut update = Check {
+            supported: reason.is_none(),
+            reason,
+            source: source_name(source),
+            release_repo: REPO,
+            installed_tag: None,
+            installed_at: None,
+            backend: None,
+            latest_tag: None,
+            update_available: false,
+            stale: false,
+            age_days: None,
+            update_size_bytes: None,
+            error: None,
+            job: self.job.view(),
+        };
+        if reason.is_some() {
+            return update;
+        }
+        let installed = record::read(&self.folders.install);
+        if let Some(record) = &installed {
+            update.installed_tag = Some(record.tag.clone());
+            update.installed_at = Some(record.installed_at.clone());
+            update.backend = Some(record.backend.clone());
+            let today = time::OffsetDateTime::from(SystemTime::now()).date();
+            update.age_days = update_check::age_days(&record.installed_at, today);
+        }
+        let looked = tokio::time::timeout(self.update_limit, async {
+            let latest = self
+                .latest
+                .get(force, &self.hold, || self.ask_latest())
+                .await;
+            let size = match (&latest, &installed) {
+                (Ok(release), Some(record)) => self.size_for(release, record).await,
+                _ => None,
+            };
+            (latest, size)
+        })
+        .await;
+        // Past the overall limit, as when GitHub cannot be reached, kept as
+        // a failure (OVERNIGHT-DECISIONS.md 186).
+        let (latest, size) = looked.unwrap_or_else(|_| {
+            let late = format!(
+                "cannot reach GitHub (no answer within {} s)",
+                self.update_limit.as_secs()
+            );
+            (self.latest.keep(Err(late)), None)
+        });
+        match latest {
+            Ok(release) => {
+                let installed_tag = installed.as_ref().map_or("", |record| &record.tag);
+                update.update_available =
+                    update_check::update_available(installed_tag, &release.tag_name);
+                update.stale = update_check::stale(update.update_available, update.age_days);
+                update.update_size_bytes = size;
+                update.latest_tag = Some(release.tag_name);
+            }
+            Err(error) => update.error = Some(error),
+        }
+        update.job = self.job.view();
+        update
+    }
+
+    /// The latest release, from GitHub, noting any rate limit (S-13.9).
+    async fn ask_latest(&self) -> Result<Release, String> {
+        let github = GitHub::new(
+            self.environment.github_api.as_deref(),
+            self.environment.token.as_deref(),
+        )?
+        .with_hold(self.hold.clone());
+        github.latest().await
+    }
+
+    /// The download size of the build S-13.7 picks from `release` for the
+    /// backend `record` names; `None` when there is none. The hardware look
+    /// is the one kept for this run (`hardware::once`, OVERNIGHT-DECISIONS.md
+    /// 188).
+    async fn size_for(&self, release: &Release, record: &Record) -> Option<u64> {
+        let backend = BACKENDS
+            .into_iter()
+            .find(|backend| *backend == record.backend)?;
+        let tools = self.environment.tools.clone();
+        let hardware = tokio::task::spawn_blocking(move || hardware::once(&tools))
+            .await
+            .ok()?;
+        let choice = Choice {
+            backend,
+            automatic: false,
+        };
+        pick(release, choice, &hardware, Platform::this())
+            .ok()
+            .map(|picked| size::download_bytes(&picked))
+    }
+}
+
+#[cfg(test)]
+#[path = "manage-tests.rs"]
+mod tests;

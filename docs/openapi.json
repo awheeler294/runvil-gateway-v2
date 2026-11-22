@@ -25,6 +25,9 @@
       "name": "Graphics cards, memory and fitting"
     },
     {
+      "name": "llama.cpp: install, update, builds, fallback"
+    },
+    {
       "name": "Finding models"
     },
     {
@@ -864,6 +867,93 @@
                   "repo": "Qwen/Qwen3-8B-GGUF",
                   "version": "Q4_K_M",
                   "freed_bytes": 5027783488
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/llama/update": {
+      "get": {
+        "operationId": "get_llama_update",
+        "description": "Reports whether the Gateway's own llama.cpp install is out of date: the installed release and build, the latest official release, whether it is newer, how old the install is and the download size of an update, with the llama.cpp job (an install, update or switch) and its progress. It installs nothing. Only the Gateway's own install can be updated; for a llama-server named in the settings, by RUNVIL_LLAMA_SERVER or found on PATH, `supported` is false and `reason` says why. The latest release is asked of GitHub at most once a day unless `force_refresh` is true.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "force_refresh",
+            "in": "query",
+            "description": "`true` to ask GitHub again instead of using the answer kept for a day (not while GitHub is rate limiting).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The install, the latest release and the job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaUpdate"
+                },
+                "example": {
+                  "supported": true,
+                  "reason": null,
+                  "source": "own",
+                  "release_repo": "ggml-org/llama.cpp",
+                  "installed_tag": "b12503",
+                  "installed_at": "2026-11-18T08:28:45Z",
+                  "backend": "vulkan",
+                  "latest_tag": "b12600",
+                  "update_available": true,
+                  "stale": true,
+                  "age_days": 3,
+                  "update_size_bytes": 41234567,
+                  "error": null,
+                  "job": {
+                    "state": "idle",
+                    "operation": null,
+                    "requested_backend": null,
+                    "message": null,
+                    "from_tag": null,
+                    "to_tag": null,
+                    "reload_required": null,
+                    "error": null,
+                    "progress": null,
+                    "phase": null,
+                    "started_at": null,
+                    "finished_at": null
+                  }
                 }
               }
             }
@@ -2287,6 +2377,31 @@
         ],
         "description": "`GET /health`'s body (C-2.1)."
       },
+      "JobState": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "idle",
+            "description": "No job yet."
+          },
+          {
+            "type": "string",
+            "const": "running",
+            "description": "Running."
+          },
+          {
+            "type": "string",
+            "const": "success",
+            "description": "Ended well."
+          },
+          {
+            "type": "string",
+            "const": "error",
+            "description": "Ended with an error."
+          }
+        ],
+        "description": "The job's state."
+      },
       "LibraryList": {
         "type": "object",
         "properties": {
@@ -2394,6 +2509,217 @@
           "memory_warning"
         ],
         "description": "One row of `GET /admin/library` (S-9.7), in its order."
+      },
+      "LlamaJob": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/JobState",
+            "description": "`idle`, `running`, `success` or `error`."
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Operation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`install`, `update` or `switch`; null before the first job."
+          },
+          "requested_backend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The backend asked for (`auto` for the automatic choice)."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The step now, or how the job ended, in words for people."
+          },
+          "from_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The release installed before the job."
+          },
+          "to_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The release installed by the job, once it succeeded."
+          },
+          "reload_required": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether loaded models must be loaded again to use the new build."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the job failed."
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "From 0 to 1."
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The install's step."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it started, UTC."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it ended, UTC."
+          }
+        },
+        "required": [
+          "state",
+          "operation",
+          "requested_backend",
+          "message",
+          "from_tag",
+          "to_tag",
+          "reload_required",
+          "error",
+          "progress",
+          "phase",
+          "started_at",
+          "finished_at"
+        ],
+        "description": "The job as the routes show it (S-13.26)."
+      },
+      "LlamaUpdate": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "description": "Whether the Gateway can update the program in use: only its own\ninstall."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, when not supported; else null."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the program in use came from: `config_file`, `env`, `own`,\n`path` or `none`."
+          },
+          "release_repo": {
+            "type": "string",
+            "description": "Always `ggml-org/llama.cpp`."
+          },
+          "installed_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed release."
+          },
+          "installed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was installed, UTC."
+          },
+          "backend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed build's backend."
+          },
+          "latest_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The latest release."
+          },
+          "update_available": {
+            "type": "boolean",
+            "description": "Whether the latest release is newer than the installed one."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Whether an update is available and the install is at least 3 days\nold."
+          },
+          "age_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Whole days since the install (UTC dates)."
+          },
+          "update_size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The download size of the latest release's build for the installed\nbackend, NVIDIA's libraries included."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the latest release could not be looked up."
+          },
+          "job": {
+            "$ref": "#/components/schemas/LlamaJob",
+            "description": "The llama.cpp job (S-13.26)."
+          }
+        },
+        "required": [
+          "supported",
+          "reason",
+          "source",
+          "release_repo",
+          "installed_tag",
+          "installed_at",
+          "backend",
+          "latest_tag",
+          "update_available",
+          "stale",
+          "age_days",
+          "update_size_bytes",
+          "error",
+          "job"
+        ],
+        "description": "`GET /admin/llama/update`'s answer (S-13.24)."
       },
       "LoadProgress": {
         "type": "object",
@@ -2837,6 +3163,26 @@
           "from_disk"
         ],
         "description": "The version list (S-17.17)."
+      },
+      "Operation": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "install",
+            "description": "An install (automatic or from the install route)."
+          },
+          {
+            "type": "string",
+            "const": "update",
+            "description": "An update (built later, S-13.25)."
+          },
+          {
+            "type": "string",
+            "const": "switch",
+            "description": "A switch (built later, S-13.32)."
+          }
+        ],
+        "description": "What the job does."
       },
       "Profiles": {
         "type": "object",

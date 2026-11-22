@@ -41,6 +41,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             .unwrap(),
         ),
         request_limit: crate::http::body::BODY_LIMIT,
+        llama: Arc::new(crate::llama::manage::Manage::for_tests()),
         loads: Arc::new(crate::llama::loads::Loads::for_tests(
             models.clone(),
             Arc::clone(&library),
@@ -128,6 +129,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/status", Access::KeyOrCookie),
         ("GET", "/admin/progress", Access::KeyOrCookie),
         ("GET", "/admin/system", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/llama/update",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
         (

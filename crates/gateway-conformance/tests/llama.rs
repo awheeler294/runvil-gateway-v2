@@ -467,5 +467,9 @@ mod latest;
 mod command;
 
 #[cfg(test)]
+#[path = "llama/job.rs"]
+mod job;
+
+#[cfg(test)]
 #[path = "llama/command_settings.rs"]
 mod command_settings;

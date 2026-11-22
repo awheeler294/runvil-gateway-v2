@@ -22,6 +22,7 @@
 //! yet: idle unload is not built.
 
 mod hold;
+pub(crate) mod provisioning;
 mod restart;
 mod room;
 mod routes;
@@ -40,6 +41,7 @@ use crate::download::{self, Place};
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::target::{Named, Source, Target};
+use provisioning::NoProgram;
 
 /// `[local] max_loaded_models`: its default (S-10.11).
 pub(crate) const MAX_LOADED_MODELS: usize = 1;
@@ -73,6 +75,8 @@ pub(crate) struct Loads {
     /// The model server program, or why there is none, once start-up has
     /// looked (S-1.4).
     program: watch::Sender<Option<Result<PathBuf, String>>>,
+    /// The llama.cpp job: loads wait for no automatic install (S-13.41).
+    job: super::manage::job::Job,
     /// One room decision at a time (S-10.11).
     room: Mutex<()>,
 }
@@ -135,13 +139,20 @@ async fn stop(server: Arc<Server>) {
 
 impl Loads {
     /// The loads, starting models with `loader`, finding them in `library`
-    /// and downloading through `hub`.
-    pub(crate) fn new(loader: Arc<Loader>, library: Arc<Library>, hub: Hub) -> Self {
+    /// and downloading through `hub`, refused during `job`'s automatic
+    /// install (S-13.41).
+    pub(crate) fn new(
+        loader: Arc<Loader>,
+        library: Arc<Library>,
+        hub: Hub,
+        job: super::manage::job::Job,
+    ) -> Self {
         Self {
             loader,
             library,
             hub,
             program: watch::Sender::new(None),
+            job,
             room: Mutex::new(()),
         }
     }
@@ -169,23 +180,18 @@ impl Loads {
             base_url: String::new(),
             own_token: None,
         };
-        Self::new(Arc::new(loader), library, hub)
+        Self::new(
+            Arc::new(loader),
+            library,
+            hub,
+            super::manage::job::Job::default(),
+        )
     }
 
     /// Start-up has looked for the model server program: `program`, or why
     /// there is none.
     pub(crate) fn program_found(&self, program: Result<PathBuf, String>) {
         self.program.send_replace(Some(program));
-    }
-
-    /// The model server program, once start-up has looked for it.
-    async fn program(&self) -> Result<PathBuf, String> {
-        let mut found = self.program.subscribe();
-        let program = found.wait_for(Option::is_some).await;
-        match program.as_deref() {
-            Ok(Some(program)) => program.clone(),
-            _ => Err("the Gateway is stopping".to_owned()),
-        }
     }
 
     /// The model `given` names on the load routes, or with no name the
@@ -245,7 +251,8 @@ impl Loads {
         super::load::notice_if_exited(models, &name); // S-1.17
         let program = match self.program().await {
             Ok(program) => program,
-            Err(reason) => {
+            Err(NoProgram::Installing) => return Err(provisioning::installing()),
+            Err(NoProgram::Missing(reason)) => {
                 let reason = format!("model \"{name}\": {reason}");
                 self.loader.fail(&name, &reason);
                 return Err(load_failed(reason));

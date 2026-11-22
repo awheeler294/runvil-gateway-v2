@@ -25,6 +25,8 @@ use super::Environment;
 use super::choose::Platform;
 use super::fetch::{self, Wanted};
 use super::github::{Asset, GitHub};
+use super::manage::hold::Hold;
+use super::manage::job::{self, Job};
 use super::place::{self, Folders};
 use super::record::{self, Record};
 use super::remember::{self, unavailable_text};
@@ -54,6 +56,11 @@ pub(crate) struct Request<'a> {
     /// command's option, or S-13.10's `confirm_large` for the routes
     /// (OVERNIGHT-DECISIONS.md 183).
     pub(crate) confirm_with: &'a str,
+    /// The llama.cpp job that shows the install's steps (S-13.26), if any.
+    pub(crate) job: Option<&'a Job>,
+    /// The running Gateway's GitHub rate-limit hold, which a rate limit
+    /// to this install's lookups starts too (S-13.9), if any.
+    pub(crate) hold: Option<&'a Hold>,
 }
 
 /// What to install, and with what.
@@ -88,11 +95,10 @@ pub(crate) fn blocking(
         .enable_all()
         .build()
         .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
-    let github = GitHub::new(
-        environment.github_api.as_deref(),
-        environment.token.as_deref(),
-    )?;
-    tracing::info!("looking at this computer's graphics hardware...");
+    let github = github(environment, &request)?;
+    let looking = "looking at this computer's graphics hardware...";
+    tracing::info!("{looking}");
+    step(request.job, "hardware", looking.to_owned(), 0.0);
     let hardware = hardware::once(&environment.tools);
     tracing::debug!("graphics hardware: {hardware:?}");
     let plan = Plan {
@@ -105,6 +111,19 @@ pub(crate) fn blocking(
         version_limit: place::VERSION_LIMIT,
     };
     runtime.block_on(install(&plan))
+}
+
+/// GitHub as `environment` says, starting `request`'s hold, if any, when
+/// it rate limits a lookup (S-13.9, OVERNIGHT-DECISIONS.md 187).
+pub(crate) fn github(environment: &Environment, request: &Request<'_>) -> Result<GitHub, String> {
+    let github = GitHub::new(
+        environment.github_api.as_deref(),
+        environment.token.as_deref(),
+    )?;
+    Ok(match request.hold {
+        Some(hold) => github.with_hold(hold.clone()),
+        None => github,
+    })
 }
 
 /// Installs as `plan` says; the installed program on success, the reason
@@ -147,6 +166,27 @@ pub(crate) fn percent(done: u64, total: u64) -> u64 {
             .unwrap_or(100)
             .min(100)
     }
+}
+
+/// Shows the install at `phase`, saying `message`, `progress` done, in
+/// `job` when there is one (S-13.26).
+fn step(job: Option<&Job>, phase: &str, message: String, progress: f64) {
+    if let Some(job) = job {
+        job.step(phase, message, progress);
+    }
+}
+
+/// Says which build of release `tag` goes where (S-13.16).
+fn announce(plan: &Plan<'_>, tag: &str, picked: &super::pick::Picked<'_>) {
+    let chosen = format!(
+        "llama.cpp {tag} ({} build, {}, {} MB) into {}",
+        picked.backend,
+        picked.build.name,
+        megabytes(picked.build.size),
+        plan.folders.install.display()
+    );
+    tracing::info!("{chosen}");
+    step(plan.request.job, "release", chosen, 0.0);
 }
 
 /// The published SHA-256 of `asset`, or S-13.11's refusal.
@@ -215,12 +255,7 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
     // Every checksum is known before anything is downloaded (S-13.11).
     let sha256 = published_sha256(picked.build)?;
     let runtime_sha256 = picked.runtime.map(published_sha256).transpose()?;
-    tracing::info!(
-        "llama.cpp {tag} ({backend} build, {}, {} MB) into {}",
-        picked.build.name,
-        megabytes(picked.build.size),
-        folders.install.display()
-    );
+    announce(plan, tag, &picked);
     // Nothing is downloaded before the size check (S-13.10).
     size::check(
         &picked,
@@ -257,11 +292,12 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
         ),
         _ => None,
     };
-    let phase = |name: &str| {
+    let phase = |name: &str, short: &str, progress: f64| {
         tracing::info!("{name}");
         busy(phase_text(tag, name));
+        step(plan.request.job, short, name.to_owned(), progress);
     };
-    phase("unpacking");
+    phase("unpacking", "unpacking", job::UNPACKING);
     unpack(&archive, &folders.staging)?;
     let program = place::program_in(&folders.staging).ok_or("the build has no llama-server")?;
     if let Some(runtime_archive) = runtime_archive {
@@ -270,7 +306,7 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
         unpack_beside(&runtime_archive, beside)?;
     }
     let _ = fs::remove_dir_all(&folders.download);
-    phase("trying the new llama-server");
+    phase("trying the new llama-server", "trying", job::TRYING);
     place::try_version(&program, plan.version_limit)?;
     let relative = program
         .strip_prefix(&folders.staging)
@@ -290,7 +326,7 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
         runtime_sha256,
     };
     write_record(&folders.staging, &record)?;
-    phase("switching to the new build");
+    phase("switching to the new build", "switching", job::PLACING);
     place::put_in_place(folders)?;
     let installed = folders.install.join(relative);
     tracing::info!("installed llama.cpp {tag} ({backend})");
@@ -307,10 +343,13 @@ async fn download(
     (file, sha256): (&Asset, &str),
     (folder, done, total): (&Path, u64, u64),
 ) -> Result<PathBuf, String> {
-    tracing::info!("downloading {} ({} MB)", file.name, megabytes(file.size));
+    let message = format!("downloading {} ({} MB)", file.name, megabytes(file.size));
+    tracing::info!("{message}");
     let mut logged = percent(done, total) / 10;
     let mut on_progress = |now: u64, _: u64| {
         let percent = percent(done + now, total);
+        let fraction = job::downloading(done + now, total);
+        step(plan.request.job, "downloading", message.clone(), fraction);
         plan.progress.set(Summary {
             busy: true,
             text: downloading_text(tag, backend, percent),

@@ -360,3 +360,83 @@ Review fixes (9b):
   from `command.rs` to stay under 500 lines.
 - `startup/cli.rs`: the usage line break is written as `\n` (no change in
   behavior).
+
+## Done: 9c
+
+The Gateway now runs its llama.cpp work as **the llama.cpp job** (S-13.26):
+one at a time, with its state, what it does, the backend asked for, a
+message, the releases before and after, whether models must be loaded
+again, the error, the progress (0 to 0.9 while downloading, 0.9 unpacking,
+0.95 trying, 0.98 putting in place, 1.0 done), the step, and when it
+started and ended; `idle` with nulls before the first job. The automatic
+first install is that job (operation `install`, backend `auto`) and ends
+with `Installed llama.cpp <tag> (<backend>).` or `The automatic llama.cpp
+install failed.` and the reason.
+- **While the automatic install runs**, a load of a local model (the load
+  route, or a restart for a request) and a chat naming a start-up model
+  waiting for it are answered at once: 503 `model_provisioning`,
+  `Retry-After: 5`, `llama.cpp is being installed; try again shortly`
+  (S-13.41). A load that came during the start-up look still waits, then
+  gets that answer once the install begins.
+- **When it fails**, every later load fails with `llama.cpp could not be
+  installed automatically (<reason>); install it from the Settings page or
+  with runvil-gateway --install-llama-cpp`. With no program for any other
+  reason, a load route call fails with that reason (S-1.4).
+- **Where the program came from** is recorded (S-13.22): `config_file`,
+  `env`, `own`, `path` or `none`, with the spec's reason when it is not the
+  Gateway's own.
+- **New route `GET /admin/llama/update`** (S-13.24; this computer only,
+  with the key or the sign-in cookie): the installed release, build and
+  date, the latest release, whether it is newer (by build number, never a
+  downgrade), how many days old the install is, `stale` from 3 days, the
+  download size of the newest build for the installed backend, any error,
+  and the job. Only the Gateway's own install is looked up. The latest
+  release is kept 24 hours (60 seconds after a failure); `force_refresh=true`
+  asks again (S-13.23).
+- **GitHub's rate limit** (S-13.9): a 403 or 429 that is a rate limit
+  starts a hold (Retry-After, else the reset time, else 15 minutes; at most
+  an hour; never shortened). During it the update check does not ask
+  GitHub and says `GitHub is rate limiting the Gateway's requests; asking
+  again in <s> s`.
+
+Files: new `llama/manage.rs` with `llama/manage/` (`job.rs`, `cache.rs`,
+`hold.rs`, `update_check.rs`, `routes.rs`, their tests and example), new
+`llama/loads/provisioning.rs`; changes in `llama.rs`, `llama/automatic.rs`,
+`llama/install.rs` (reports its steps to the job), `llama/loads.rs`,
+`llama/github.rs` and `github/releases.rs` (the hold), `chat.rs`,
+`http/gate.rs`, `http/registry/operation.rs` (new doc tag for section 13),
+`startup.rs`, `startup/services.rs`. All inside existing areas.
+`docs/openapi.json` and the page's generated types were refreshed by
+`cargo xtask docs`; nothing on the page itself changed. Outside tests in
+the new `gateway-conformance/tests/llama/job.rs`; the chat test for a
+start-up model waiting for the install now expects `model_provisioning`
+(it said `model_loading`), and two download tests expect the new failure
+wording. Still to come: the job for the install route, update and switch
+and their refusals while it runs (9d, 9e); the hold for the build list,
+switch and release notes (9d to 9f).
+
+Review fixes (each test written first and seen failing):
+- The outside test of the 503 during the automatic install now waits (at
+  most a while) for the job's `phase`, which is null until the install's
+  first step (S-13.26 lets it follow the steps); it no longer fails by
+  chance.
+- The job's progress never goes backwards (decision 185): a second
+  download after a checksum mismatch holds at the first one's highest
+  until it passes it (`llama/fetch.rs`;
+  `s13_12_progress_never_goes_backwards_when_downloading_again`).
+- The update check stops after 30 seconds overall (decision 186) and then
+  answers as when GitHub cannot be reached, kept as a failure; the limit is
+  shorter in tests (`s13_24_the_update_check_stops_at_its_overall_limit`).
+- Every rate-limit answer starts the hold (decision 187): the automatic
+  install's lookups share the running Gateway's hold
+  (`s13_9_a_rate_limit_to_an_install_lookup_starts_the_hold`).
+  not-yet-built.txt's S-13.9 line now leaves only the routes still to come.
+- Update checks that arrive together with nothing kept share one GitHub
+  request (decision 189; `s13_23_checks_arriving_together_share_one_request`).
+- The hardware look (decision 188) was already kept for the whole run
+  (`hardware::once`); the update check's size reuses it. No change but a
+  note in the code.
+- Test folders: the two-minute head-limit test removes its folder when it
+  ends (checked: none left after a full run). The 16 leftover `rgw-*`
+  folders came from runs stopped from outside part way (their Gateways had
+  only just started); they were deleted and checked gone.
