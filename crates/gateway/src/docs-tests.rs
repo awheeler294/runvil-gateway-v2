@@ -78,7 +78,10 @@ fn e2_1_e2_2_marks_and_sign_in_follow_the_routes_access() {
     let made = made();
     for route in ROUTES {
         let found = operation(&made, route);
-        let this_computer = !matches!(route.access, Access::Open | Access::KeyOrCookie);
+        let this_computer = !matches!(
+            route.access,
+            Access::Open | Access::KeyOrCookie | Access::KeyOrLoopbackTrust
+        );
         assert_eq!(
             found["x-this-computer-only"], this_computer,
             "{}",
@@ -90,7 +93,9 @@ fn e2_1_e2_2_marks_and_sign_in_follow_the_routes_access() {
             Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
                 assert_eq!(security.len(), 3, "{}", route.pattern);
             }
-            Access::ThisComputerNoKey => assert_eq!(security[0], serde_json::json!({})),
+            Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => {
+                assert_eq!(security[0], serde_json::json!({}));
+            }
         }
         for mark in ["x-applies", "x-restart", "x-destructive"] {
             assert!(found.get(mark).is_some(), "{} lacks {mark}", route.pattern);

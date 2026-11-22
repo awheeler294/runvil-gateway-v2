@@ -221,3 +221,8 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143):
   addresses would avoid that.
 - `tower` (spec R-7, "for middleware") is added when something built needs
   middleware (OVERNIGHT-DECISIONS.md 142).
+
+## Home-network access (sprint 9, feature 7)
+
+- Listening on this computer's IPv6 addresses too: the home-network
+  listener takes every IPv4 address only (OVERNIGHT-DECISIONS.md 145).

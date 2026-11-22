@@ -158,7 +158,7 @@ fn security(access: Access) -> Value {
     match access {
         Access::Open | Access::ThisComputerRouteChecks => json!([]),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => json!(signed_in),
-        Access::ThisComputerNoKey => {
+        Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => {
             let mut all = vec![json!({})];
             all.extend(signed_in);
             Value::Array(all)
@@ -226,7 +226,10 @@ fn operation(route: &Route, generators: &mut Generators) -> Result<Value, String
         "x-applies": doc.marks.applies.name(),
         "x-restart": doc.marks.restart,
         "x-destructive": doc.marks.destructive,
-        "x-this-computer-only": !matches!(route.access, Access::Open | Access::KeyOrCookie),
+        "x-this-computer-only": !matches!(
+            route.access,
+            Access::Open | Access::KeyOrCookie | Access::KeyOrLoopbackTrust
+        ),
         "security": security(route.access),
     });
     if !parameters.is_empty() {

@@ -53,24 +53,24 @@ S-2.17
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, scan folders and `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
 S-2.19
 S-2.20
-S-2.21  partly built: `trust_loopback` and `request_monitor` are read and checked but have no effect yet (C-10.2, S-21)
+S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.25  partly built: a token saved from the Settings page; `[hf] cache_dir`'s checks of S-2.17 beyond S-2.18 and being an absolute path
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.27  partly built: the sections are read and checked; connections and online models (S-16), web search (S-23.8) and speech (S-23.2, S-23.3) are not built
-S-2.28  partly built: `lan_access` and `lan_port` are read and checked; the home-network listener, `addresses` and the apply are not built
+S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
 S-2.32  partly built: keeping the keys with no effect when an apply writes the file (S-2.9); the keys with an effect have it only as their sections are built
 S-2.33  partly built: only `gateway.state.toml` is saved by renaming a whole new file over the old one (the first-run files are linked into place and never replace one); keeping the old file under a backup name and putting it back when a rename cannot replace it (OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` (S-2.9), `gateway.secrets.toml` (S-2.13), the staged files (S-2.7) and the named-key file (S-3.16) come with their features
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
-S-3.2  partly built: only the page's routes (`/config`, `/config/` and its files) admit keyless callers; the model-round routes, the model lists and details, web search and `POST /admin/identity` still need the key; a keyless request to another route still gets S-3.1's missing-key message, not S-3.2's; `[server] trust_loopback` (always on); the message for a peer that is not loopback (it needs a non-loopback bind, stage 2)
+S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, web search, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
-S-3.4
-S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), and the public address's listener, which admits only that address's own name (S-3.22)
-S-3.6  partly built: keyless requests never reach the routes built so far that need the key, tested for the load and unload routes and the download routes; embeddings, online models, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
+S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
+S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, online models, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7
 S-3.8  partly built: the load route's download (the sign-in cookie gets the Gateway's own token, the key none) without its `X-Runvil-HF-Token` header; the download routes, the Hugging Face relay, the token check, the progress routes and S-9.18's question
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
@@ -211,7 +211,7 @@ S-8.28
 S-8.29
 S-8.30
 S-8.31
-S-9.1  partly built: online models, live-transcription models and aliases in the list; a trailing `/`; keyless callers on this computer (S-3.2); the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
+S-9.1  partly built: online models, live-transcription models and aliases in the list; a trailing `/`; the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
 S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_tool_calls`, `max_output` and `default_temperature` (always `chat`, `""`, `false`, `false`, left out); vision and embedding models (S-9.16); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9); the configuration checks of those keys
 S-9.3
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
@@ -731,7 +731,7 @@ S-23.9
 S-23.10
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
-C-1.6
+C-1.6  partly built: a Gateway bound to an address other computers reach has no outside test (it could make Windows ask about its firewall); a fixed address on this computer is tested
 C-2.3  partly built: the speech engine's load coming after publication (the speech engine, S-23, is not built yet)
 C-3.1  partly built: on Linux and macOS, the executable bit and the macOS app bundle layout (stage 6, other platforms); only the Windows `runvil-gateway.exe` is built and tested
 C-3.7  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs the explicit address, C-1.6, stage 2)
@@ -750,7 +750,6 @@ C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET
 C-9.1
 C-9.2
 C-9.3
-C-10.2  partly built: only the page's routes (`/config`, `/config/` and its files) admit keyless callers; the other routes S-3.2 lists still need the key; `trust_loopback = false`
 C-10.4
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)

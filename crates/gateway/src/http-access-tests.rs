@@ -217,9 +217,10 @@ async fn s3_3_a_cookie_from_another_run_is_ignored() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    // Ignored, the request is judged by S-3.2 as one with no key at all.
     assert_eq!(
         message(response).await,
-        "Missing API key: send Authorization: Bearer <key>."
+        "This route needs the Gateway's API key: send Authorization: Bearer <key>, or open the Settings page from the tray."
     );
 }
 

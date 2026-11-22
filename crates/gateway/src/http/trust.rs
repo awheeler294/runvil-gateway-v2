@@ -3,8 +3,8 @@
 //! sign-in cookie needs too, S-3.3); and the cross-site check every request
 //! passes, whatever it carries (S-3.18).
 //!
-//! The MVP has no `[server] trust_loopback` setting yet: trust is on, its
-//! default.
+//! Whether trust is on (`[server] trust_loopback`) and whether the request
+//! came from this computer are judged by the caller ([`super::checked`]).
 
 use axum::http::HeaderMap;
 use axum::http::header::{HOST, ORIGIN};

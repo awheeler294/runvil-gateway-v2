@@ -36,6 +36,7 @@ mod connections;
 pub(crate) mod detached;
 pub(crate) mod diagnostics;
 pub(crate) mod hand_off;
+mod home_network;
 pub(crate) mod places;
 pub(crate) mod registry;
 #[cfg(debug_assertions)]
@@ -55,7 +56,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use tokio::net::TcpListener;
-use tokio::sync::oneshot;
+use tokio::sync::watch;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
 use crate::http;
@@ -248,11 +249,11 @@ fn hand_over(
 async fn stop_work(
     downloads: &crate::downloads::Downloads,
     models: &crate::llama::models::Models,
-    close: oneshot::Sender<()>,
+    close: watch::Sender<bool>,
     server: Option<&mut tokio::task::JoinHandle<()>>,
 ) {
     downloads.refuse_new();
-    let _ = close.send(());
+    let _ = close.send(true);
     if let Some(server) = server
         && tokio::time::timeout(STOP_GRACE, &mut *server)
             .await
@@ -320,11 +321,12 @@ async fn serving(
     let progress = Progress::new();
     let (models, system, library, loader, loads, token, downloads) =
         services(places, settings, secrets, &progress, &start_up_models)?;
-    let app = http::router(http::Gate {
+    let gate = Arc::new(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
         session: crate::auth::Session::new().map_err(StartError::Session)?,
         check_host: address.ip().is_loopback(),
+        trust_loopback: settings.trust_loopback,
         progress: progress.clone(),
         models: models.clone(),
         stop: stop.clone(),
@@ -341,12 +343,11 @@ async fn serving(
         loads: Arc::clone(&loads),
         downloads: Arc::clone(&downloads),
         profiles: Arc::clone(&profiles),
-    })?;
-    let (close, closing) = oneshot::channel::<()>();
-    let signal = async move {
-        let _ = closing.await;
-    };
-    let mut server = tokio::spawn(connections::serve(listener, app, signal));
+    });
+    let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
+    // S-2.28: home-network access, when it is on.
+    let home = home_network::listen(settings.home_network, address, home_network::address).await;
+    let (close, mut server) = home_network::spawn((listener, app), home, &gate)?;
     discovery::publish(places, &published)?;
     tracing::info!(
         "runvil-gateway {} serving on http://{address}",

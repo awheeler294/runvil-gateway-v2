@@ -93,7 +93,7 @@ check answers, `/v1/models` lists it with the `context` and `thinking` its
 `[timeouts]` load limits) or a ready server that dies leaves the model
 `failed` and unlisted, with the reason and the last output in the log; the
 stop sequence stops every model server.
-`POST /v1/chat/completions` (key needed) relays a chat to a ready model's
+`POST /v1/chat/completions` (key needed, except from this computer) relays a chat to a ready model's
 server: the body must be a JSON object, the model is named exactly (with
 no `model`, the only one), and the model server gets only the fields S-5.13
 lists, keys in the caller's order, with `chat_template_kwargs` switched for
@@ -137,7 +137,18 @@ whatever key or cookie it carries: 403 `authentication_error`
 `origin_not_allowed`, `Requests from <origin> are not allowed.` (S-3.18,
 `http/trust.rs`; after the `Host`, route and this-computer checks).
 Requests without `Origin` (Workshop, the Harness client, `curl`) are
-untouched; the allow-list (S-3.19) is not built. `--print-url` prints the
+untouched; the allow-list (S-3.19) is not built.
+Who may connect (C-10.2, S-3.2 to S-3.6, `http.rs`): with `[server]
+trust_loopback = true` (the default) a program on this computer with no
+`Authorization`, no `x-api-key`, an acceptable `Sec-Fetch-Site` and its own
+`Origin` or none may chat with local models, read `/v1/models` and load
+the page without a key; every other route answers 401 with S-3.2's message,
+and with `trust_loopback = false` everything but `/health` and `/auth`
+needs the key or the cookie. Routes for this computer only (S-3.4) give
+another computer a bare 403 before the key is looked at. With `[server]
+lan_access = true` a second listener takes every IPv4 address at
+`lan_port` (default 8090; `startup/home_network.rs`): requests through it
+count as from another computer and skip the `Host` check (S-2.28). `--print-url` prints the
 Settings URL and `--browser` opens it once serving; a launch beside a live
 Gateway opens the page signed in (or prints the URL, or nothing under
 `--login`). The page opens through `rundll32.exe

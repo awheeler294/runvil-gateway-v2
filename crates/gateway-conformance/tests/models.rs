@@ -455,3 +455,7 @@ mod thinking;
 #[cfg(test)]
 #[path = "models/profiles.rs"]
 mod profiles;
+
+#[cfg(test)]
+#[path = "models/keyless.rs"]
+mod keyless;

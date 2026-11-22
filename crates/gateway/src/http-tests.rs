@@ -14,7 +14,7 @@ use crate::progress::Progress;
 use crate::settings::ApiKey;
 use crate::startup::stop::Stop;
 
-pub(super) fn gate(check_host: bool) -> Gate {
+pub(crate) fn gate(check_host: bool) -> Gate {
     let models = crate::llama::models::Models::new([], 0);
     let library = Arc::new(
         crate::library::Library::new(std::path::PathBuf::new(), Vec::new(), models.clone())
@@ -25,6 +25,7 @@ pub(super) fn gate(check_host: bool) -> Gate {
         key: ApiKey::for_tests("the-key"),
         session: crate::auth::Session::for_tests(7),
         check_host,
+        trust_loopback: true,
         progress: Progress::new(),
         models: models.clone(),
         stop: Stop::new(),
@@ -59,7 +60,7 @@ pub(super) fn gate(check_host: bool) -> Gate {
 }
 
 /// The table the Gateway builds from every signed-up route.
-fn real_table() -> Table {
+pub(super) fn real_table() -> Table {
     Table::build(ROUTES.iter(), REFUSED_PATHS.iter().copied()).unwrap()
 }
 
@@ -67,6 +68,7 @@ pub(super) fn served(check_host: bool) -> Served {
     Served {
         gate: Arc::new(gate(check_host)),
         table: real_table(),
+        listener: super::Listener::Main,
     }
 }
 
@@ -119,8 +121,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
     let mut expected = vec![
         ("GET", "/health", Access::Open),
         ("GET", "/openapi.json", Access::KeyOrCookie),
-        ("GET", "/v1/models", Access::KeyOrCookie),
-        ("POST", "/v1/chat/completions", Access::KeyOrCookie),
+        ("GET", "/v1/models", Access::KeyOrLoopbackTrust),
+        ("POST", "/v1/chat/completions", Access::KeyOrLoopbackTrust),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
         ("POST", "/admin/switch-profile", Access::KeyOrCookie),
         ("GET", "/admin/status", Access::KeyOrCookie),
@@ -259,6 +261,7 @@ async fn r25_named_pieces_reach_the_handler_in_the_request_extensions() {
     let served = Served {
         gate: Arc::new(gate(false)),
         table: Table::build(NAMED.iter(), []).unwrap(),
+        listener: super::Listener::Main,
     };
     let request = Request::get("/things/ann/a/b%20c")
         .body(Body::empty())

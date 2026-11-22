@@ -22,6 +22,9 @@ pub(crate) struct Gate {
     /// Whether the `Host` check applies: only while listening on a loopback
     /// address (C-1.5).
     pub(crate) check_host: bool,
+    /// `[server] trust_loopback`: whether programs on this computer may use
+    /// the routes S-3.2 lists without a key (C-10.2).
+    pub(crate) trust_loopback: bool,
     /// The progress summary (C-7.4).
     pub(crate) progress: Progress,
     /// The local models' states (S-10.1): `GET /v1/models` and

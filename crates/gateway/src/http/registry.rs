@@ -34,6 +34,11 @@ pub(crate) enum Access {
     Open,
     /// Callers with the key or the sign-in cookie (C-10.1, S-3.3).
     KeyOrCookie,
+    /// Callers with the key or the sign-in cookie; a program on this
+    /// computer may also come with neither, on the conditions of loopback
+    /// trust (C-10.2, S-3.2): the model-round routes (local models only),
+    /// the model lists and web search.
+    KeyOrLoopbackTrust,
     /// Callers on this computer with the key or the sign-in cookie (C-3.7).
     ThisComputerKeyOrCookie,
     /// Callers on this computer; with no key at all, a program there is

@@ -1370,3 +1370,41 @@ section 4).
     base_url` is on this computer would also go
     through a configured proxy unless its exceptions list it; always going
     direct for this computer's addresses is on the "later" list.
+144. **Who may connect: the refusal messages.** Whenever `[server]
+    trust_loopback` is on, a request with neither the key nor the sign-in
+    cookie on a route that needs one gets S-3.2's message for the first
+    condition it fails (another computer, then a cross-site browser, then
+    another site's `Origin`), and "This route needs the Gateway's API
+    key: ..." when it meets them all; S-3.1's "Missing API key" is left for
+    `trust_loopback = false`. A cookie that is ignored (wrong
+    `Sec-Fetch-Site`, made before a restart) counts as no key, as S-3.3
+    says. So the sign-in cookie sent without `Sec-Fetch-Site` lets nothing
+    in, but a chat with a local model goes through, as it would without
+    the cookie (S-3.2). Routes: chat and `GET /v1/models` take the new
+    access kind `KeyOrLoopbackTrust`; the page keeps `ThisComputerNoKey`.
+145. **Home-network access (S-2.28), what is built.** With `lan_access =
+    true` the Gateway listens at `0.0.0.0:<lan_port>` from the start: every
+    IPv4 address; IPv6 is on the "later" list (simplest; a second listener
+    with platform differences otherwise). With a `bind` other computers
+    already reach, a log line says the setting has no effect; a port in use
+    gives an error line and the Gateway serves this computer only. Both
+    listeners stop together at the clean stop. Switching it at apply and
+    `addresses` wait for the settings routes (S-2.9, `GET /admin/config`).
+146. **"Another computer" stays on this machine.** No test listens on an
+    address other computers reach: on Windows that can bring up a firewall
+    question, which the owner's rules treat as touching Windows settings.
+    Inside tests put another computer's address on the request
+    (`http-keyless-tests.rs`) and serve the home-network routes on a
+    listener bound at `127.0.0.1` (`startup/home_network-tests.rs`). So
+    C-10.4 keeps its plain line (only an outside test may name it), and
+    C-1.6's outside test uses a fixed port on `127.0.0.1`.
+147. **Two splits inside areas.** `[server]`'s reading moved from
+    `settings.rs` to `settings/server.rs` (the file would pass 500 lines);
+    starting both listeners moved to `startup/home_network.rs` (`serving`
+    passed clippy's 100-line limit). No new area, no code between areas.
+148. **Old bug runvil-gateway#26** (any program could read saved provider
+    keys without the key): the outside test asks every route in
+    `/openapi.json` without a key, plainly and as the page would; only
+    S-3.2's routes answer, and no answer holds the key or the saved Hugging
+    Face token. Provider keys are not built yet (features 26, 29); their
+    routes will be asked too once documented.

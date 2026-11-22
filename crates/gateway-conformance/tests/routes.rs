@@ -142,13 +142,16 @@ mod tests {
     fn c10_1_c11_1_s3_1_a_missing_key_is_refused_with_the_envelope() {
         let (home, gateway, found) =
             start("c10_1_c11_1_s3_1_a_missing_key_is_refused_with_the_envelope");
-        let answer = request(found.port, "GET", "/v1/models", &[]).unwrap();
+        // From this computer the model list needs no key (S-3.2), so a
+        // route that does; S-3.1's own message, with loopback trust off, is
+        // in `access.rs`.
+        let answer = request(found.port, "GET", "/admin/status", &[]).unwrap();
         assert_envelope(
             &answer,
             401,
             "authentication_error",
             "unauthorized",
-            "Missing API key: send Authorization: Bearer <key>.",
+            "This route needs the Gateway's API key: send Authorization: Bearer <key>, or open the Settings page from the tray.",
         );
         assert_eq!(answer.header("www-authenticate"), Some("Bearer"));
         finish(home, gateway);

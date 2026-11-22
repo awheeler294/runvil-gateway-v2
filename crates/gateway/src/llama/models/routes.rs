@@ -22,7 +22,7 @@ use crate::http::registry::{Access, ROUTES, Route};
 static MODELS: Route = Route {
     method: "GET",
     pattern: "/v1/models",
-    access: Access::KeyOrCookie,
+    access: Access::KeyOrLoopbackTrust,
     handler: models,
     doc: Operation {
         id: "list_models",

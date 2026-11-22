@@ -56,7 +56,10 @@ mod tests {
             answer.json().unwrap(),
             json!({"object": "list", "data": []})
         );
-        assert_missing_key(&request(found.port, "GET", "/v1/models", &[]).unwrap());
+        // A program on this computer reads it without a key too (C-10.2).
+        let keyless = request(found.port, "GET", "/v1/models", &[]).unwrap();
+        assert_eq!(keyless.status, 200, "{}", keyless.text());
+        assert_eq!(keyless.json().unwrap(), answer.json().unwrap());
         finish(home, gateway);
     }
 

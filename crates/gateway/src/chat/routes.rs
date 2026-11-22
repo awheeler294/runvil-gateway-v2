@@ -23,7 +23,7 @@ use crate::http::registry::{Access, ROUTES, Route};
 static COMPLETIONS: Route = Route {
     method: "POST",
     pattern: "/v1/chat/completions",
-    access: Access::KeyOrCookie,
+    access: Access::KeyOrLoopbackTrust,
     handler: completions,
     doc: Operation {
         id: "create_chat_completion",

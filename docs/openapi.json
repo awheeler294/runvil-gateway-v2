@@ -1793,6 +1793,7 @@
         "x-destructive": false,
         "x-this-computer-only": false,
         "security": [
+          {},
           {
             "bearer": []
           },
@@ -1888,6 +1889,7 @@
         "x-destructive": false,
         "x-this-computer-only": false,
         "security": [
+          {},
           {
             "bearer": []
           },

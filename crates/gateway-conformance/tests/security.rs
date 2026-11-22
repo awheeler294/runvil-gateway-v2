@@ -128,10 +128,21 @@ mod tests {
                         headers.push(kind);
                     }
                     let answer = send(&found, method, path, &headers, body);
+                    // The cookie is ignored, and the request is judged as
+                    // one with no key (S-3.2): a program on this computer
+                    // may chat with a local model, nothing more.
+                    let message = if site.is_some() {
+                        "An API key is required: cross-site browser requests need a key."
+                    } else if path == "/v1/chat/completions" {
+                        assert_ne!(answer.status, 401, "{headers:?}");
+                        continue;
+                    } else {
+                        "This route needs the Gateway's API key: send Authorization: Bearer <key>, or open the Settings page from the tray."
+                    };
                     assert_eq!(answer.status, 401, "{method} {path} {headers:?}");
                     assert_eq!(
                         answer.json().unwrap()["error"]["message"],
-                        "Missing API key: send Authorization: Bearer <key>.",
+                        message,
                         "{method} {path} {headers:?}"
                     );
                 }

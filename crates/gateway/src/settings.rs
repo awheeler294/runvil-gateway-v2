@@ -19,8 +19,9 @@
 //! used twice, profiles, aliases, connections). Every problem is reported
 //! at once. Keys the spec accepts with no effect give a log line each.
 //!
-//! Of what is checked, the Gateway uses `[server] bind`, `api_key` and
-//! `max_request_mb` (S-2.29), `[local] cache_dir`, `model_storage_dir` and
+//! Of what is checked, the Gateway uses `[server] bind`, `api_key`,
+//! `trust_loopback` (S-3.2), `lan_access` and `lan_port` (S-2.28) and
+//! `max_request_mb` (S-2.29) ([`server`]), `[local] cache_dir`, `model_storage_dir` and
 //! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
 //! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
@@ -50,6 +51,7 @@ pub(crate) mod profiles;
 mod routes;
 mod rules;
 mod schema;
+mod server;
 mod timeouts;
 mod values;
 
@@ -116,6 +118,12 @@ pub(crate) struct Settings {
     pub(crate) bind: SocketAddr,
     /// `[server] api_key`: the bearer key.
     pub(crate) api_key: ApiKey,
+    /// `[server] trust_loopback`: whether programs on this computer may
+    /// use the routes S-3.2 lists without a key (C-10.2).
+    pub(crate) trust_loopback: bool,
+    /// `[server] lan_port` while `[server] lan_access` is on: the port the
+    /// home-network listener takes (S-2.28); `None` while it is off.
+    pub(crate) home_network: Option<u16>,
     /// `[local] llama_server_path`: the model server program to use
     /// (S-13.1); `None` when left out or empty.
     pub(crate) llama_server_path: Option<PathBuf>,
@@ -215,7 +223,7 @@ pub(crate) enum SettingsError {
 #[derive(Debug, Default, Deserialize)]
 struct Document {
     #[serde(default)]
-    server: Server,
+    server: server::Server,
     #[serde(default)]
     local: Local,
     #[serde(default)]
@@ -242,14 +250,6 @@ struct Local {
     llama_server_path: Option<String>,
     cache_dir: Option<String>,
     model_storage_dir: Option<String>,
-}
-
-/// `[server]` as written.
-#[derive(Debug, Default, Deserialize)]
-struct Server {
-    bind: Option<String>,
-    api_key: Option<String>,
-    max_request_mb: Option<u64>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -328,30 +328,7 @@ pub(crate) fn parse_with(
 ) -> Result<Settings, SettingsError> {
     let mut notes = Vec::new();
     let (document, key_written) = checked_document(path, text, var, &mut problems, &mut notes)?;
-    let bind_text = document.server.bind.as_deref().unwrap_or(DEFAULT_BIND);
-    let bind = bind_text.trim().parse::<SocketAddr>().ok();
-    if bind.is_none() {
-        problems.push(format!(
-            "server.bind: expected an address and port such as {DEFAULT_BIND}, found {bind_text:?}"
-        ));
-    }
-    let api_key = match document.server.api_key {
-        None => {
-            if !key_written {
-                problems.push("server.api_key is missing".to_owned());
-            }
-            None
-        }
-        Some(key) if key.is_empty() => {
-            problems.push("server.api_key must not be empty".to_owned());
-            None
-        }
-        Some(key) if key.contains(['\r', '\n']) => {
-            problems.push("server.api_key must not hold a line break".to_owned());
-            None
-        }
-        Some(key) => Some(ApiKey(key)),
-    };
+    let server = document.server.checked(key_written, &mut problems);
     let llama_server_path = document
         .local
         .llama_server_path
@@ -378,18 +355,15 @@ pub(crate) fn parse_with(
         &mut problems,
     );
     let timeouts = document.timeouts.checked(&mut problems);
-    let request_limit = document
-        .server
-        .max_request_mb
-        .unwrap_or(DEFAULT_MAX_REQUEST_MB)
-        .saturating_mul(1024 * 1024);
     // A problem two checks both find is said once.
     let mut seen = BTreeSet::new();
     problems.retain(|problem| seen.insert(problem.clone()));
-    match (bind, api_key) {
+    match (server.bind, server.api_key) {
         (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
             bind,
             api_key,
+            trust_loopback: server.trust_loopback,
+            home_network: server.home_network,
             llama_server_path: llama_server_path.map(PathBuf::from),
             hf_base_url,
             hf_token,
@@ -401,7 +375,7 @@ pub(crate) fn parse_with(
             first_token_seconds: timeouts.first_token,
             stream_stall_seconds: timeouts.stream_stall,
             folders,
-            request_limit: usize::try_from(request_limit).unwrap_or(usize::MAX),
+            request_limit: server.request_limit,
             notes,
         }),
         _ => Err(SettingsError::Invalid {
