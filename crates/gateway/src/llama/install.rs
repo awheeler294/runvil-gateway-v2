@@ -156,6 +156,11 @@ pub(crate) fn phase_text(tag: &str, phase: &str) -> String {
     format!("Installing llama.cpp {tag}: {phase}")
 }
 
+/// Whether `text` is one of the install's own progress texts.
+pub(crate) fn is_install_text(text: &str) -> bool {
+    text.starts_with("Installing llama.cpp ")
+}
+
 /// The whole number percentage of `done` out of `total` (0 without a
 /// total), at most 100.
 pub(crate) fn percent(done: u64, total: u64) -> u64 {

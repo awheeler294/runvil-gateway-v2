@@ -1,16 +1,21 @@
 //! The program's own llama.cpp while the Gateway runs (section 13): where
 //! the program in use came from (S-13.22), the llama.cpp job ([`job`],
 //! S-13.26), the latest release kept for a day ([`cache`], S-13.23),
-//! GitHub's rate-limit hold ([`hold`], S-13.9) and the update check
-//! ([`update_check`], `GET /admin/llama/update`, S-13.24; its route in
-//! `routes`). Named `manage`, since `llama::job` is the Windows job object.
+//! GitHub's rate-limit hold ([`hold`], S-13.9), the update check
+//! ([`update_check`], `GET /admin/llama/update`, S-13.24), the build list
+//! ([`builds`], `GET /admin/llama/backend`, S-13.31) and the install route
+//! ([`install_route`], `POST /admin/llama/install`, S-13.42); their routes
+//! are in `routes`. Named `manage`, since `llama::job` is the Windows job object.
 
+pub(crate) mod builds;
 pub(crate) mod cache;
 pub(crate) mod hold;
+pub(crate) mod install_route;
 pub(crate) mod job;
 mod routes;
 pub(crate) mod update_check;
 
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -69,6 +74,14 @@ pub(crate) struct Manage {
     pub(crate) hold: hold::Hold,
     /// The update check's overall limit: [`UPDATE_LIMIT`], shorter in tests.
     update_limit: Duration,
+    /// `[local] llama_server_path`, for looking for the program again
+    /// after an install (S-13.1).
+    setting: Option<PathBuf>,
+    /// Whether start-up has repaired, stopped leftovers and looked for the
+    /// program, and taken the job for any automatic install: until then
+    /// `source` is "not looked yet", not "none" (OVERNIGHT-DECISIONS.md
+    /// 191).
+    looked: tokio::sync::watch::Sender<bool>,
 }
 
 impl Manage {
@@ -83,14 +96,23 @@ impl Manage {
             latest: cache::Latest::default(),
             hold: hold::Hold::default(),
             update_limit: UPDATE_LIMIT,
+            setting: None,
+            looked: tokio::sync::watch::channel(false).0,
         }
     }
 
-    /// For unit tests: no install, GitHub out of reach.
+    /// The same, with `[local] llama_server_path` set to `setting`.
+    pub(crate) fn with_setting(mut self, setting: Option<PathBuf>) -> Self {
+        self.setting = setting;
+        self
+    }
+
+    /// For unit tests: no install, GitHub out of reach, start-up's look
+    /// ended.
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
         let none = std::path::PathBuf::new;
-        Self::new(
+        let manage = Self::new(
             Folders {
                 install: none(),
                 download: none(),
@@ -101,7 +123,15 @@ impl Manage {
                 github_api: Some("http://127.0.0.1:9".to_owned()),
                 ..Environment::default()
             },
-        )
+        );
+        manage.look_ended();
+        manage
+    }
+
+    /// For unit tests: start-up has not looked for the program yet.
+    #[cfg(test)]
+    pub(crate) fn look_pending(&self) {
+        self.looked.send_replace(false);
     }
 
     /// The same with the update check's overall limit `limit`, for tests.
@@ -114,6 +144,22 @@ impl Manage {
     /// The look for the program (S-13.1) found it at `source`, or nothing.
     pub(crate) fn found(&self, source: Option<Source>) {
         *self.source.lock().unwrap_or_else(PoisonError::into_inner) = source;
+    }
+
+    /// Start-up has looked for the program and, when it installs llama.cpp
+    /// automatically, taken the job (OVERNIGHT-DECISIONS.md 191).
+    pub(crate) fn look_ended(&self) {
+        self.looked.send_replace(true);
+    }
+
+    /// Waits, within the overall limit, for start-up's look to end
+    /// (OVERNIGHT-DECISIONS.md 191); whether it has.
+    pub(crate) async fn wait_for_look(&self) -> bool {
+        let mut looked = self.looked.subscribe();
+        matches!(
+            tokio::time::timeout(self.update_limit, looked.wait_for(|looked| *looked)).await,
+            Ok(Ok(_))
+        )
     }
 
     /// Where the program in use came from.
@@ -168,13 +214,8 @@ impl Manage {
         .await;
         // Past the overall limit, as when GitHub cannot be reached, kept as
         // a failure (OVERNIGHT-DECISIONS.md 186).
-        let (latest, size) = looked.unwrap_or_else(|_| {
-            let late = format!(
-                "cannot reach GitHub (no answer within {} s)",
-                self.update_limit.as_secs()
-            );
-            (self.latest.keep(Err(late)), None)
-        });
+        let (latest, size) =
+            looked.unwrap_or_else(|_| (self.latest.keep(Err(self.too_late())), None));
         match latest {
             Ok(release) => {
                 let installed_tag = installed.as_ref().map_or("", |record| &record.tag);
@@ -188,6 +229,15 @@ impl Manage {
         }
         update.job = self.job.view();
         update
+    }
+
+    /// Why the latest release is not known once the overall limit has
+    /// passed: as when GitHub cannot be reached (OVERNIGHT-DECISIONS.md 186).
+    fn too_late(&self) -> String {
+        format!(
+            "cannot reach GitHub (no answer within {} s)",
+            self.update_limit.as_secs()
+        )
     }
 
     /// The latest release, from GitHub, noting any rate limit (S-13.9).

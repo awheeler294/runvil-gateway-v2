@@ -440,3 +440,80 @@ Review fixes (each test written first and seen failing):
   ends (checked: none left after a full run). The 16 leftover `rgw-*`
   folders came from runs stopped from outside part way (their Gateways had
   only just started); they were deleted and checked gone.
+
+## Done: 9d
+
+Two new admin routes, for this computer only, with the key or the sign-in
+cookie (feature 7's rules; cross-site requests blocked as for every route):
+- **`GET /admin/llama/backend`, the build list** (S-13.31): one entry per
+  build type, in the order `cpu`, `cuda`, `rocm`, `vulkan`, `metal`, saying
+  whether the newest official release has that build for this computer,
+  its file and download size (NVIDIA's libraries included), or why not.
+  It also gives the installed build and release, the automatic choice for
+  this computer, the remembered choice and whether it is the one
+  installed, where the program came from, and the llama.cpp job. It uses
+  the newest release kept for a day, never asks GitHub while GitHub is
+  rate limiting, and gives up after the same 30 seconds as the update
+  check, the hardware look included. Only the Gateway's own install is
+  managed (otherwise `reason` says why), but the builds are also listed
+  when the llama-server is on `PATH` or none was found, for the Install
+  button's choice; the list is empty only for a llama-server named in the
+  settings or by `RUNVIL_LLAMA_SERVER`, or when the release can't be read.
+- **`POST /admin/llama/install`, the install button's route** (S-13.42):
+  when the Gateway has no install of its own (its llama-server is on
+  `PATH`, or none was found), it installs the newest release into its own
+  llama.cpp folder in the background, as the llama.cpp job, with the build
+  asked for (`auto` when left out). Refusals, in order: a wrong body (400),
+  an unknown build (400), a llama-server named in the settings or by
+  `RUNVIL_LLAMA_SERVER` (409), its own install already in use (409), a
+  llama.cpp job running, the automatic install's included (409), and a
+  folder holding files that are not its own install, unless `replace` is
+  true (409). A build over 1 GB is refused unless `confirm_large` is true;
+  the job then ends with that message. Nothing is unloaded: a model running
+  from the `PATH` program keeps running, and the job says it needs loading
+  again. When it succeeds the Gateway looks for the program again, so its
+  own install is used from then on (S-13.1), and the kept newest release is
+  dropped. A rate limit on its GitHub lookups starts the hold, which it does
+  not wait for itself (S-13.9).
+
+Files: new `llama/manage/builds.rs` and `llama/manage/install_route.rs`
+(with their tests and examples); changes in `llama/manage.rs` (the
+`[local] llama_server_path` setting kept for looking again, one shared
+30-second lookup), `llama/manage/routes.rs`, `llama/manage/cache.rs`
+(dropping the kept release), `llama/size.rs`, `startup/services.rs`,
+`http-tests.rs`. Outside tests in the new
+`gateway-conformance/tests/llama/routes.rs`. All inside existing areas.
+`docs/openapi.json` and the page's generated types were refreshed by
+`cargo xtask docs`; nothing on the page itself changed (the install button
+waits for a sketch). Still to come: update and switch (9e), release notes
+(9f), the processor fallback (9g).
+
+Review fixes (each test written first; which failed before the fix):
+- Decision 191: the install route now waits (up to 30 s) for start-up to
+  repair, stop leftovers and look for the program, then refuses as usual;
+  the automatic install takes the job before the look counts as ended, so
+  the route sees "job running" instead of racing it. Past 30 s it answers
+  409 `llama_update_running` ("still looking for llama.cpp"). Tests
+  `install_route-wait-tests.rs` (all three failed first) and
+  `llama-tests.rs` `s13_42_s13_41_the_start_up_look_ends_only_once_...`.
+- The cross-site and cookie tests (`security.rs` `CHANGING`) now also send
+  to `POST /admin/llama/install` (passed at once).
+- Missing tests added: `builds-manage-tests.rs` (reasons per source, own
+  install, the rate-limit hold, the 30 s limit: passed at once);
+  `install_route-run-tests.rs` (a failed install with `replace` leaves the
+  folder, sets `error` and drops the kept release: passed at once);
+  conformance `s13_42_s13_11_a_failed_install_with_replace_...` (wrong
+  checksum: passed at once).
+- Decision 192: the build list shows the options for `path` and `none`
+  (`s13_31_options_are_listed_...` failed first; the conformance test from
+  `PATH` now expects five options).
+- Decision 193: the hardware look runs inside the 30 s
+  (`s13_31_the_hardware_look_is_inside_the_overall_limit` failed first).
+- Decision 194: `reload_required` is true when a model was loaded when the
+  install started or is when it ends (conformance
+  `s13_42_reload_required_when_a_model_was_loaded_...` failed first).
+- Decision 195: the install clears only its own progress text
+  (`s13_42_the_install_clears_only_its_own_progress_text` failed first;
+  new `Progress::clear_if`).
+- not-yet-built.txt: S-13.1's line reworded.
+New test files sit beside their code in `llama/manage/`; no new area.

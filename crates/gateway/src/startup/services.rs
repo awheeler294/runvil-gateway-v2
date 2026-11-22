@@ -76,10 +76,13 @@ pub(super) fn services(
         models.clone(),
         Arc::clone(&library),
     ));
-    let manage = Arc::new(llama::manage::Manage::new(
-        llama::folders(places),
-        llama::Environment::from_env(|name| std::env::var_os(name)),
-    ));
+    let manage = Arc::new(
+        llama::manage::Manage::new(
+            llama::folders(places),
+            llama::Environment::from_env(|name| std::env::var_os(name)),
+        )
+        .with_setting(settings.llama_server_path.clone()),
+    );
     let loads = Arc::new(llama::loads::Loads::new(
         Arc::clone(&loader),
         Arc::clone(&library),

@@ -32,7 +32,7 @@ fn update(found: &Discovery, query: &str) -> Value {
 
 /// A settings file with one local model, `tiny`, and `local` added to its
 /// `[local]` section.
-fn settings_with_a_model(home: &TestHome, local: &str) {
+pub(crate) fn settings_with_a_model(home: &TestHome, local: &str) {
     let gguf = home.root().join("gguf").join("tiny.gguf");
     fs::create_dir_all(gguf.parent().unwrap()).unwrap();
     fs::write(&gguf, b"GGUF for the fake").unwrap();

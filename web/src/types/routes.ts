@@ -9,6 +9,7 @@ export interface Routes {
     | `/admin/hf/model/${string}/${string}/versions`
     | "/admin/hf/search"
     | "/admin/library"
+    | "/admin/llama/backend"
     | "/admin/llama/update"
     | "/admin/load-progress"
     | "/admin/model-info"
@@ -27,6 +28,7 @@ export interface Routes {
     | "/admin/downloads"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
+    | "/admin/llama/install"
     | "/admin/load-model"
     | "/admin/switch-profile"
     | "/admin/unload-model"

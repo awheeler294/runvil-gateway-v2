@@ -1,7 +1,7 @@
 //! The large-download confirmation (S-13.10): a build whose download, with
 //! NVIDIA's libraries file (S-13.17), is over 1,000,000,000 bytes is not
 //! downloaded unless the install is confirmed (`--confirm-large`; the
-//! routes' `confirm_large` later). The refusal names the one to use
+//! routes' `confirm_large`). The refusal names the one to use
 //! (OVERNIGHT-DECISIONS.md 183). The automatic first install is never
 //! checked (S-13.41).
 
@@ -44,6 +44,15 @@ pub(crate) fn too_large(backend: &str, bytes: u64, confirm_with: &str) -> String
         "the {backend} build is {} GB, over the 1 GB limit; ask again with {confirm_with} to download it",
         gigabytes(bytes)
     )
+}
+
+/// Whether `reason` is S-13.10's refusal naming the confirmation
+/// `confirm_with`.
+pub(crate) fn is_too_large(reason: &str, confirm_with: &str) -> bool {
+    reason.starts_with("the ")
+        && reason.ends_with(&format!(
+            " GB, over the 1 GB limit; ask again with {confirm_with} to download it"
+        ))
 }
 
 /// Bytes as decimal gigabytes with one decimal, for people.

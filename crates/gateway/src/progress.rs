@@ -84,6 +84,19 @@ impl Progress {
         });
     }
 
+    /// Clears the summary only while `own` says it is the caller's own,
+    /// so another task's text stays (OVERNIGHT-DECISIONS.md 195).
+    pub(crate) fn clear_if(&self, own: impl Fn(&Summary) -> bool) {
+        self.0.send_if_modified(|current| {
+            if own(current) && *current != Summary::default() {
+                *current = Summary::default();
+                true
+            } else {
+                false
+            }
+        });
+    }
+
     /// The event stream of `GET /admin/progress`: the summary now, then
     /// each change, with a heartbeat after every quiet `heartbeat`, until
     /// `stop` is asked for.

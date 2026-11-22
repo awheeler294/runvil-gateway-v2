@@ -1588,3 +1588,22 @@ The owner is away; these are within the spec and easy to change later.
     day", S-13.23).
 190. **Right after start, before the start-up look ends,** the update check
     answers `source: "none"`; left as is (a few seconds; LATER.md).
+191. **The install route waits for the start-up look** (9d review): until
+    start-up has repaired, stopped leftovers and looked for the program,
+    `POST /admin/llama/install` waits for it (as loads do in S-1.1 step 6,
+    with a time limit), then gives S-13.42's usual refusals, so it never
+    installs over a program the settings or the environment name, and never
+    races the automatic install.
+192. **The build list shows the options when no program, or one found on
+    PATH, is in use** (S-13.31: empty only when the release can't be read;
+    S-20.31's Install button offers a choice of build).
+193. **The build list's 30 seconds include the hardware look** (decision
+    186; first use only).
+194. **`reload_required` is true when a local model was loaded when the
+    install started or is loaded when it ends** (S-13.42 "at the time").
+195. **The install clears only its own progress text**, never a model
+    load's.
+196. **The install route waits at most 30 seconds for the start-up look**
+    (decision 191); past that it answers 409 `llama_update_running` with
+    "still looking for llama.cpp; try again shortly". For the owner to
+    confirm (the spec gives no answer for this case).

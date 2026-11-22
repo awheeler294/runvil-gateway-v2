@@ -884,6 +884,197 @@
         }
       }
     },
+    "/admin/llama/backend": {
+      "get": {
+        "operationId": "get_llama_backend",
+        "description": "Lists the llama.cpp builds this computer can use: one option per backend (cpu, cuda, rocm, vulkan, metal), each saying whether the latest official release has a build of it for this computer, its file and download size, or why not. It also gives the installed build, the automatic choice for this computer, the remembered choice and whether it is the one installed, with the llama.cpp job and its progress. It installs nothing. Only the Gateway's own install is managed: for a llama-server named in the settings, by RUNVIL_LLAMA_SERVER or found on PATH, or none, `supported` is false and `reason` says why. The options are listed for the Gateway's own install, a llama-server found on PATH or none (the Install button's choice); they are empty for one named in the settings or by RUNVIL_LLAMA_SERVER, or when the latest release cannot be read.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The builds, the install and the job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaBuilds"
+                },
+                "example": {
+                  "supported": true,
+                  "reason": null,
+                  "source": "own",
+                  "backend": "vulkan",
+                  "automatic": "vulkan",
+                  "installed_tag": "b12503",
+                  "backend_choice": "auto",
+                  "backend_choice_applied": true,
+                  "options": [
+                    {
+                      "backend": "cpu",
+                      "available": true,
+                      "unavailable_reason": null,
+                      "release_tag": "b12600",
+                      "asset": "llama-b12600-bin-win-cpu-x64.zip",
+                      "download_size_bytes": 31234567
+                    },
+                    {
+                      "backend": "cuda",
+                      "available": false,
+                      "unavailable_reason": "a CUDA build needs an NVIDIA card that nvidia-smi can see",
+                      "release_tag": "b12600",
+                      "asset": null,
+                      "download_size_bytes": null
+                    },
+                    {
+                      "backend": "rocm",
+                      "available": false,
+                      "unavailable_reason": "a ROCm build needs an AMD card that ROCm's tools (rocminfo or hipinfo) can see",
+                      "release_tag": "b12600",
+                      "asset": null,
+                      "download_size_bytes": null
+                    },
+                    {
+                      "backend": "vulkan",
+                      "available": true,
+                      "unavailable_reason": null,
+                      "release_tag": "b12600",
+                      "asset": "llama-b12600-bin-win-vulkan-x64.zip",
+                      "download_size_bytes": 41234567
+                    },
+                    {
+                      "backend": "metal",
+                      "available": false,
+                      "unavailable_reason": "no metal build of llama.cpp is published for this computer (windows x86_64) in release b12600",
+                      "release_tag": "b12600",
+                      "asset": null,
+                      "download_size_bytes": null
+                    }
+                  ],
+                  "error": null,
+                  "job": {
+                    "state": "idle",
+                    "operation": null,
+                    "requested_backend": null,
+                    "message": null,
+                    "from_tag": null,
+                    "to_tag": null,
+                    "reload_required": null,
+                    "error": null,
+                    "progress": null,
+                    "phase": null,
+                    "started_at": null,
+                    "finished_at": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/llama/install": {
+      "post": {
+        "operationId": "install_llama_cpp",
+        "description": "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder and uses it from then on, when the Gateway has no install of its own (its llama-server is found on PATH, or none is found). It answers once the install has started; follow it with the job in get_llama_backend or get_llama_update. A build over 1 GB needs `confirm_large`; a folder holding files that are not the Gateway's own install is replaced only with `replace`. Nothing is unloaded: a model already running keeps running and uses the new install the next time it loads.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlamaInstallRequest"
+              },
+              "example": {
+                "backend": "auto",
+                "confirm_large": false,
+                "replace": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The install has started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaInstallStarted"
+                },
+                "example": {
+                  "started": true,
+                  "job": {
+                    "state": "running",
+                    "operation": "install",
+                    "requested_backend": "auto",
+                    "message": null,
+                    "from_tag": null,
+                    "to_tag": null,
+                    "reload_required": null,
+                    "error": null,
+                    "progress": 0.0,
+                    "phase": null,
+                    "started_at": "2026-11-21T20:40:00Z",
+                    "finished_at": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/llama/update": {
       "get": {
         "operationId": "get_llama_update",
@@ -2509,6 +2700,179 @@
           "memory_warning"
         ],
         "description": "One row of `GET /admin/library` (S-9.7), in its order."
+      },
+      "LlamaBuildOption": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "type": "string",
+            "description": "`cpu`, `cuda`, `rocm`, `vulkan` or `metal`."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Whether the latest release has a build of it for this computer."
+          },
+          "unavailable_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, when not available; else null."
+          },
+          "release_tag": {
+            "type": "string",
+            "description": "The latest release."
+          },
+          "asset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The build file, when available."
+          },
+          "download_size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its download size, NVIDIA's libraries included, when available."
+          }
+        },
+        "required": [
+          "backend",
+          "available",
+          "unavailable_reason",
+          "release_tag",
+          "asset",
+          "download_size_bytes"
+        ],
+        "description": "One backend and the latest release's build of it for this computer."
+      },
+      "LlamaBuilds": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean",
+            "description": "Whether the Gateway manages the program in use: only its own\ninstall."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, when not supported; else null."
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the program in use came from: `config_file`, `env`, `own`,\n`path` or `none`."
+          },
+          "backend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed build's backend."
+          },
+          "automatic": {
+            "type": "string",
+            "description": "The automatic choice on this computer: `cpu`, `cuda`, `rocm`,\n`vulkan` or `metal`."
+          },
+          "installed_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The installed release."
+          },
+          "backend_choice": {
+            "type": "string",
+            "description": "The remembered choice: a backend, or `auto` (also without an\ninstall)."
+          },
+          "backend_choice_applied": {
+            "type": "boolean",
+            "description": "Whether the installed build is the one the remembered choice asks\nfor."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlamaBuildOption"
+            },
+            "description": "One option per backend: `cpu`, `cuda`, `rocm`, `vulkan`, `metal`;\nempty when the latest release cannot be read, or when the settings\nor the environment name the program."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the latest release could not be looked up."
+          },
+          "job": {
+            "$ref": "#/components/schemas/LlamaJob",
+            "description": "The llama.cpp job (S-13.26)."
+          }
+        },
+        "required": [
+          "supported",
+          "reason",
+          "source",
+          "backend",
+          "automatic",
+          "installed_tag",
+          "backend_choice",
+          "backend_choice_applied",
+          "options",
+          "error",
+          "job"
+        ],
+        "description": "`GET /admin/llama/backend`'s answer (S-13.31)."
+      },
+      "LlamaInstallRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "backend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`auto` (when left out), `cpu`, `cuda`, `rocm`, `vulkan` or `metal`."
+          },
+          "confirm_large": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Download a build over 1 GB."
+          },
+          "replace": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Replace the files in the llama.cpp folder when it holds files but no\ninstall of the Gateway's own."
+          }
+        },
+        "description": "`POST /admin/llama/install`'s body (S-13.42), for the OpenAPI document\nonly: [`parse`] reads the body itself, so its refusals keep the spec's\nwords. The body may be empty."
+      },
+      "LlamaInstallStarted": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "job": {
+            "$ref": "#/components/schemas/LlamaJob",
+            "description": "The llama.cpp job, now running."
+          }
+        },
+        "required": [
+          "started",
+          "job"
+        ],
+        "description": "`POST /admin/llama/install`'s answer (S-13.42)."
       },
       "LlamaJob": {
         "type": "object",

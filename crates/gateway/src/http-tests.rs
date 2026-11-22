@@ -112,6 +112,10 @@ async fn shutdown_from_this_computer_with_the_key_asks_for_the_stop() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the table lists every route signed up, one entry each"
+)]
 fn r25_every_route_is_signed_up_with_its_method_and_access() {
     let table = real_table();
     let mut found: Vec<_> = table
@@ -132,6 +136,16 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         (
             "GET",
             "/admin/llama/update",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "GET",
+            "/admin/llama/backend",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "POST",
+            "/admin/llama/install",
             Access::ThisComputerKeyOrCookie,
         ),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),

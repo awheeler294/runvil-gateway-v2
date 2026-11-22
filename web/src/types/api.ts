@@ -108,6 +108,44 @@ export interface LibraryModel {
   memory_warning: string | null;
 }
 
+/** One backend and the latest release's build of it for this computer. */
+export interface LlamaBuildOption {
+  backend: string;
+  available: boolean;
+  unavailable_reason: string | null;
+  release_tag: string;
+  asset: string | null;
+  download_size_bytes: number | null;
+}
+
+/** `GET /admin/llama/backend`'s answer (S-13.31). */
+export interface LlamaBuilds {
+  supported: boolean;
+  reason: string | null;
+  source: string;
+  backend: string | null;
+  automatic: string;
+  installed_tag: string | null;
+  backend_choice: string;
+  backend_choice_applied: boolean;
+  options: LlamaBuildOption[];
+  error: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/install`'s body (S-13.42), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+export interface LlamaInstallRequest {
+  backend?: string | null;
+  confirm_large?: boolean | null;
+  replace?: boolean | null;
+}
+
+/** `POST /admin/llama/install`'s answer (S-13.42). */
+export interface LlamaInstallStarted {
+  started: boolean;
+  job: LlamaJob;
+}
+
 /** The job as the routes show it (S-13.26). */
 export interface LlamaJob {
   state: JobState;
@@ -344,6 +382,9 @@ export type RemoveModelFilesAnswer = RemovedModel;
 export type RemoveModelFilesBody = RemoveRequest;
 export type PreviewModelRemovalAnswer = RemovalPreview;
 export type PreviewModelRemovalBody = RemovePreviewRequest;
+export type GetLlamaBackendAnswer = LlamaBuilds;
+export type InstallLlamaCppAnswer = LlamaInstallStarted;
+export type InstallLlamaCppBody = LlamaInstallRequest;
 export type GetLlamaUpdateAnswer = LlamaUpdate;
 export type LoadModelAnswer = LoadedModel;
 export type LoadModelBody = LoadRequest;

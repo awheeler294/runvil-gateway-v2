@@ -1,0 +1,67 @@
+{
+  "supported": true,
+  "reason": null,
+  "source": "own",
+  "backend": "vulkan",
+  "automatic": "vulkan",
+  "installed_tag": "b12503",
+  "backend_choice": "auto",
+  "backend_choice_applied": true,
+  "options": [
+    {
+      "backend": "cpu",
+      "available": true,
+      "unavailable_reason": null,
+      "release_tag": "b12600",
+      "asset": "llama-b12600-bin-win-cpu-x64.zip",
+      "download_size_bytes": 31234567
+    },
+    {
+      "backend": "cuda",
+      "available": false,
+      "unavailable_reason": "a CUDA build needs an NVIDIA card that nvidia-smi can see",
+      "release_tag": "b12600",
+      "asset": null,
+      "download_size_bytes": null
+    },
+    {
+      "backend": "rocm",
+      "available": false,
+      "unavailable_reason": "a ROCm build needs an AMD card that ROCm's tools (rocminfo or hipinfo) can see",
+      "release_tag": "b12600",
+      "asset": null,
+      "download_size_bytes": null
+    },
+    {
+      "backend": "vulkan",
+      "available": true,
+      "unavailable_reason": null,
+      "release_tag": "b12600",
+      "asset": "llama-b12600-bin-win-vulkan-x64.zip",
+      "download_size_bytes": 41234567
+    },
+    {
+      "backend": "metal",
+      "available": false,
+      "unavailable_reason": "no metal build of llama.cpp is published for this computer (windows x86_64) in release b12600",
+      "release_tag": "b12600",
+      "asset": null,
+      "download_size_bytes": null
+    }
+  ],
+  "error": null,
+  "job": {
+    "state": "idle",
+    "operation": null,
+    "requested_backend": null,
+    "message": null,
+    "from_tag": null,
+    "to_tag": null,
+    "reload_required": null,
+    "error": null,
+    "progress": null,
+    "phase": null,
+    "started_at": null,
+    "finished_at": null
+  }
+}

@@ -169,10 +169,12 @@ fn in_background(
     let found = look(folders, setting, environment);
     manage.found(source_of(&found, setting));
     if found != Found::Nothing {
+        manage.look_ended();
         return program(found);
     }
     if let Some(refusal) = automatic_install_refusal(folders, &repair) {
         tracing::warn!("{refusal}; not installing llama.cpp automatically");
+        manage.look_ended();
         return program(found);
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");

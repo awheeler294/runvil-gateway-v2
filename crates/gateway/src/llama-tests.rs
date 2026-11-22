@@ -88,3 +88,37 @@ fn s13_2_s13_41_a_record_naming_another_backend_is_not_the_gateways_own() {
         assert!(super::record::read(&folders.install).is_some(), "{backend}");
     }
 }
+
+#[test]
+fn s13_42_s13_41_the_start_up_look_ends_only_once_the_automatic_install_has_the_job() {
+    // OVERNIGHT-DECISIONS.md 191: the install route waits for the look,
+    // and then sees the automatic install's job, never an idle one.
+    let dir = Scratch::new("look-ends-after-the-job");
+    let folders = folders(dir.path());
+    let environment = super::Environment {
+        github_api: Some("http://127.0.0.1:9".to_owned()),
+        ..super::Environment::default()
+    };
+    let manage = std::sync::Arc::new(super::manage::Manage::new(
+        folders.clone(),
+        environment.clone(),
+    ));
+    let start_up = std::sync::Arc::clone(&manage);
+    let background = std::thread::spawn(move || {
+        super::in_background(
+            (&folders, &super::children::Record::default(), &start_up),
+            None,
+            &environment,
+            &crate::progress::Progress::new(),
+        )
+    });
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    assert!(runtime.block_on(manage.wait_for_look()));
+    let job = manage.job.view();
+    assert!(job.automatic, "{job:?}");
+    assert!(background.join().unwrap().is_err());
+    assert_eq!(manage.source(), None);
+}

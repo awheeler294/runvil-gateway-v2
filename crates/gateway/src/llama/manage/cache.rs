@@ -61,6 +61,11 @@ impl Latest {
         answer
     }
 
+    /// Drops the kept answer: after an install, update or switch (S-13.23).
+    pub(crate) fn forget(&self) {
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     /// The latest release: kept, or from `ask` (S-13.23, S-13.9).
     pub(crate) async fn get<F>(&self, force: bool, hold: &Hold, ask: impl FnOnce() -> F) -> Answer
     where
@@ -137,6 +142,23 @@ mod tests {
             .get(true, &hold, || async { Err("asked".to_owned()) })
             .await;
         assert!(refused.unwrap_err().starts_with("GitHub is rate limiting"));
+    }
+
+    /// After an install the kept latest release is dropped (S-13.23,
+    /// S-13.42): the next check asks again.
+    #[tokio::test]
+    async fn s13_23_s13_42_a_dropped_answer_is_asked_again() {
+        let latest = Latest::default();
+        let hold = Hold::default();
+        let first = latest
+            .get(false, &hold, || async { Ok(release("b1")) })
+            .await;
+        assert_eq!(first.unwrap().tag_name, "b1");
+        latest.forget();
+        let again = latest
+            .get(false, &hold, || async { Ok(release("b2")) })
+            .await;
+        assert_eq!(again.unwrap().tag_name, "b2");
     }
 
     /// OVERNIGHT-DECISIONS.md 189: checks that arrive together with nothing

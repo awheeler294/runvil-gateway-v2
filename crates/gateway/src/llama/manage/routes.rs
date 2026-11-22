@@ -1,6 +1,7 @@
-//! The route the llama.cpp side signs up: `GET /admin/llama/update`
-//! (S-13.24), for this computer only (S-3.4), with the key or the sign-in
-//! cookie (S-3.6).
+//! The routes the llama.cpp side signs up: `GET /admin/llama/update`
+//! (S-13.24), `GET /admin/llama/backend` (S-13.31) and
+//! `POST /admin/llama/install` (S-13.42), for this computer only (S-3.4),
+//! with the key or the sign-in cookie (S-3.6).
 
 use std::sync::Arc;
 
@@ -10,11 +11,16 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
+use super::builds::Builds;
+use super::install_route::{self, InstallRequest, Started};
 use super::update_check::Check;
 use crate::auth::query_value;
 use crate::http::Gate;
+use crate::http::body::read_json;
 use crate::http::error::{ApiError, json};
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
+};
 use crate::http::registry::{Access, ROUTES, Route, now};
 
 #[distributed_slice(ROUTES)]
@@ -54,6 +60,118 @@ static LLAMA_UPDATE: Route = Route {
         }],
     },
 };
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static LLAMA_BACKEND: Route = Route {
+    method: "GET",
+    pattern: "/admin/llama/backend",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: backend,
+    doc: Operation {
+        id: "get_llama_backend",
+        description: "Lists the llama.cpp builds this computer can use: one option per backend (cpu, cuda, rocm, vulkan, metal), each saying whether the latest official release has a build of it for this computer, its file and download size, or why not. \
+            It also gives the installed build, the automatic choice for this computer, the remembered choice and whether it is the one installed, with the llama.cpp job and its progress. \
+            It installs nothing. \
+            Only the Gateway's own install is managed: for a llama-server named in the settings, by RUNVIL_LLAMA_SERVER or found on PATH, or none, `supported` is false and `reason` says why. \
+            The options are listed for the Gateway's own install, a llama-server found on PATH or none (the Install button's choice); they are empty for one named in the settings or by RUNVIL_LLAMA_SERVER, or when the latest release cannot be read.",
+        tag: Tag::Llama,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The builds, the install and the job.",
+            content: Content::Json {
+                schema: schema::<Builds>,
+                example: include_str!("examples/get_llama_backend.json"),
+            },
+        }],
+    },
+};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static LLAMA_INSTALL: Route = Route {
+    method: "POST",
+    pattern: "/admin/llama/install",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: install,
+    doc: Operation {
+        id: "install_llama_cpp",
+        description: "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder and uses it from then on, when the Gateway has no install of its own (its llama-server is found on PATH, or none is found). \
+            It answers once the install has started; follow it with the job in get_llama_backend or get_llama_update. \
+            A build over 1 GB needs `confirm_large`; a folder holding files that are not the Gateway's own install is replaced only with `replace`. \
+            Nothing is unloaded: a model already running keeps running and uses the new install the next time it loads.",
+        tag: Tag::Llama,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<InstallRequest>,
+            example: include_str!("examples/install_llama_cpp-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The install has started.",
+            content: Content::Json {
+                schema: schema::<Started>,
+                example: include_str!("examples/install_llama_cpp.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/llama/backend` (S-13.31).
+fn backend(gate: Arc<Gate>, _request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let builds = gate.llama.builds().await;
+        json(
+            StatusCode::OK,
+            serde_json::to_vec(&builds).unwrap_or_default(),
+        )
+    })
+}
+
+/// `POST /admin/llama/install` (S-13.42): the job is taken here, and the
+/// install runs on a thread that may block.
+fn install(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let started = async {
+            let (parts, body) = request.into_parts();
+            let asked = install_route::parse(&read_json(&parts, body).await?)?;
+            let job = gate.llama.start_install(&asked).await?;
+            let background = Arc::clone(&gate);
+            tokio::task::spawn_blocking(move || {
+                let gate = background;
+                gate.llama.run_install(
+                    &asked,
+                    &gate.progress,
+                    || !gate.models.running().is_empty(),
+                    |program| {
+                        gate.system.use_program(program.as_ref().ok().cloned());
+                        gate.loads.program_found(program);
+                    },
+                );
+            });
+            Ok::<_, ApiError>(Started { started: true, job })
+        };
+        match started.await {
+            Ok(started) => json(
+                StatusCode::OK,
+                serde_json::to_vec(&started).unwrap_or_default(),
+            ),
+            Err(error) => error.into_response(),
+        }
+    })
+}
 
 /// `force_refresh` from `query`: `true` or `false`, `false` when left out.
 fn force_refresh(query: &str) -> Result<bool, ApiError> {

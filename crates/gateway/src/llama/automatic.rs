@@ -34,7 +34,11 @@ pub(super) fn automatic_install(
         automatic: true,
     };
     let job = &manage.job;
-    if !job.begin(start) {
+    let began = job.begin(start);
+    // The job is taken before the look counts as ended, so the install
+    // route never races it (OVERNIGHT-DECISIONS.md 191).
+    manage.look_ended();
+    if !began {
         return Err("llama.cpp is already being installed or updated".to_owned());
     }
     let request = Request {

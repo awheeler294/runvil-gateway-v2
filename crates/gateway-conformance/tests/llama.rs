@@ -473,3 +473,7 @@ mod job;
 #[cfg(test)]
 #[path = "llama/command_settings.rs"]
 mod command_settings;
+
+#[cfg(test)]
+#[path = "llama/routes.rs"]
+mod routes;

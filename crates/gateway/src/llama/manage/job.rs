@@ -1,6 +1,6 @@
 //! The llama.cpp job (S-13.26): one at a time, shared by installs
 //! (automatic or from the install route), updates and switches, and shown
-//! in `GET /admin/llama/update`. `idle` with nulls before the first job;
+//! in `GET /admin/llama/update` and `GET /admin/llama/backend`. `idle` with nulls before the first job;
 //! `progress` goes from 0 to 0.9 while downloading (by bytes), 0.9
 //! unpacking, 0.95 trying, 0.98 putting in place and 1.0 done; `phase` and
 //! `message` follow the install's steps (S-13.16).
