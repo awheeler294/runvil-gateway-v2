@@ -1,8 +1,9 @@
 //! A repo's versions with their sizes and what is already on the computer
 //! (S-17.16 to S-17.21), from its file list (S-17.3) and the copies in the
-//! models folder ([`Copies`], S-17.18). The Hugging Face cache, helper
-//! files (S-15.28), download marks' way of fetching and the list built
-//! from the disk when Hugging Face cannot be read (S-17.22) come later.
+//! models folder and the Hugging Face cache ([`Copies`], S-17.18; the 99%
+//! rule and `has_update` look in the models folder only yet). Helper files
+//! (S-15.28), download marks' way of fetching and the list built from the
+//! disk when Hugging Face cannot be read (S-17.22) come later.
 //!
 //! Every version gets its row. As a safety net against a hostile list, a
 //! list with more than [`MAX_MODEL_FILES`] model files is refused with the

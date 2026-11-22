@@ -4,6 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::disk::Sources;
+use super::disk::folder::FolderModel;
 use super::found::{self, Version};
 use super::hide::is_location;
 use crate::download::pick;
@@ -82,8 +84,14 @@ pub(super) fn normalised(path: &Path) -> String {
 }
 
 /// A `[[local_model]]` entry as the library knows it; with `look`, its
-/// files are looked for on disk, else it reads as not downloaded.
-pub(super) fn entry(models_dir: &Path, model: &LocalModel, look: bool) -> Known {
+/// files are looked for on disk (a download's copies also in the Hugging
+/// Face cache `cache`, S-17.18), else it reads as not downloaded.
+pub(super) fn entry(
+    models_dir: &Path,
+    cache: Option<&Path>,
+    model: &LocalModel,
+    look: bool,
+) -> Known {
     let source = model.source.as_str();
     let mut known = Known {
         name: model.name.clone(),
@@ -127,16 +135,26 @@ pub(super) fn entry(models_dir: &Path, model: &LocalModel, look: bool) -> Known 
     known.repo = Some(source.to_owned());
     known.source_quant = Some(parsed.quant.clone());
     let version = look
-        .then(|| found::version(models_dir, &parsed.org, &parsed.repo, &parsed.quant))
+        .then(|| found::version(models_dir, cache, &parsed.org, &parsed.repo, &parsed.quant))
         .flatten();
     if let Some(version) = version {
         known.size = version.size;
-        known.location = Some("gateway");
-        known.removable = true;
+        known.location = Some(location(&version));
+        known.removable = !version.in_cache;
         known.vision = version.projector.is_some();
         known.files = Some(version.all_files());
     }
     known
+}
+
+/// Where a downloaded version is (S-19.14): `gateway`, or `hf_cache` when a
+/// file is in the Hugging Face cache.
+fn location(version: &Version) -> &'static str {
+    if version.in_cache {
+        "hf_cache"
+    } else {
+        "gateway"
+    }
 }
 
 /// A downloaded version as the library knows it.
@@ -150,10 +168,33 @@ pub(super) fn download(version: &Version) -> Known {
         source_quant: Some(version.quant.clone()),
         files: Some(version.all_files()),
         size: version.size,
-        location: Some("gateway"),
-        removable: true,
+        location: Some(location(version)),
+        // Only a version wholly in the models folder (S-19.14).
+        removable: !version.in_cache,
         added_by: "download",
         vision: version.projector.is_some(),
+        context: None,
+    }
+}
+
+/// A file put into the models folder by hand as the library knows it
+/// (S-19.8, S-19.14): named by its file's full path.
+pub(super) fn hand_put(model: &FolderModel) -> Known {
+    let name = model.file.to_string_lossy().into_owned();
+    Known {
+        title: file_title(&name),
+        name,
+        author: "local file".to_owned(),
+        quant: "GGUF".to_owned(),
+        repo: None,
+        source_quant: None,
+        files: Some(model.all_files()),
+        size: model.size,
+        location: Some("gateway"),
+        // S-19.43 (removing them) comes with part 22f.
+        removable: false,
+        added_by: "models_folder",
+        vision: model.projector.is_some(),
         context: None,
     }
 }
@@ -162,27 +203,26 @@ pub(super) fn download(version: &Version) -> Known {
 pub(super) fn settings_only(models_dir: &Path, local_models: &[LocalModel]) -> Vec<Known> {
     local_models
         .iter()
-        .map(|model| entry(models_dir, model, false))
+        .map(|model| entry(models_dir, None, model, false))
         .collect()
 }
 
 /// Every local model, in the library's order, read from the disk now:
 /// the `[[local_model]]` entries, then the models found on disk that S-19.3
-/// lets in ([`super::disk`]), with the Hugging Face cache `hf_cache` when
-/// given.
+/// lets in ([`super::disk`]), looked for in `models_dir` and `sources`.
 pub(super) fn scan(
     models_dir: &Path,
-    hf_cache: Option<&Path>,
+    sources: &Sources,
     local_models: &[LocalModel],
 ) -> Vec<Known> {
     let mut known: Vec<Known> = local_models
         .iter()
-        .map(|model| entry(models_dir, model, true))
+        .map(|model| entry(models_dir, sources.cache.as_deref(), model, true))
         .collect();
     let found = super::disk::listed(
         &known,
         local_models,
-        super::disk::found(models_dir, hf_cache),
+        super::disk::found(models_dir, sources),
     );
     known.extend(found);
     known

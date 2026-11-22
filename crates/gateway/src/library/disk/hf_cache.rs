@@ -27,9 +27,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::links::followable;
+use super::links::{followable, is_real_folder, plain_below};
 use crate::download::list::RepoFile;
-use crate::download::pick;
+use crate::download::pick::{self, is_safe_path};
 use crate::download::record::inside;
 use crate::hf::names::repo_part;
 use crate::hf::versions::grouped;
@@ -59,6 +59,8 @@ pub(crate) struct CacheVersion {
     pub(crate) projector: Option<PathBuf>,
     /// Every file's size added up, the projector's included.
     pub(crate) size: u64,
+    /// The snapshot folder it was found in.
+    pub(crate) snapshot: PathBuf,
 }
 
 impl CacheVersion {
@@ -116,14 +118,13 @@ fn repo_of(folder: &str) -> Option<(String, String)> {
     }
 }
 
-/// Whether `path` is a folder itself, not a link to one.
-fn is_real_folder(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
-}
-
-/// The snapshot of `repo_dir` modified last, on a tie the greater path.
+/// The snapshot of `repo_dir` modified last, on a tie the greater path; a
+/// `snapshots` folder that is a link or junction is never entered.
 fn newest_snapshot(repo_dir: &Path) -> Option<PathBuf> {
     let snapshots = repo_dir.join("snapshots");
+    if !is_real_folder(&snapshots) {
+        return None;
+    }
     names(&snapshots)
         .into_iter()
         .map(|name| snapshots.join(name))
@@ -195,8 +196,72 @@ fn snapshot_versions(org: &str, repo: &str, snapshot: &Path) -> Vec<CacheVersion
                 .iter()
                 .chain(projector.as_ref())
                 .fold(0u64, |sum, file| sum.saturating_add(file.size)),
+            snapshot: snapshot.to_path_buf(),
         })
         .collect()
+}
+
+/// The name of the blob the snapshot file `place` links to, when it is a
+/// link and that name is 64 hexadecimal digits (a copy's identity, S-17.18).
+fn blob_identity(place: &Path) -> Option<String> {
+    blob_identity_of(&fs::read_link(place).ok()?)
+}
+
+/// The identity a link stored as `target` gives its copy: the target's last
+/// part when it is 64 hexadecimal digits (a blob's SHA-256), read as text.
+pub(crate) fn blob_identity_of(target: &Path) -> Option<String> {
+    let name = target.file_name()?.to_str()?;
+    (name.len() == 64 && name.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| name.to_owned())
+}
+
+/// Whether a copy whose identity is `known` counts for a file listed with
+/// the SHA-256 `listed` (S-17.18): only a different known SHA-256 keeps it
+/// from counting.
+pub(crate) fn counts(listed: Option<&str>, known: Option<&str>) -> bool {
+    match (listed, known) {
+        (Some(listed), Some(known)) => known.eq_ignore_ascii_case(listed),
+        _ => true,
+    }
+}
+
+/// S-17.18's counted copy of the listed file `path` of the repo
+/// `(org, repo)` in the cache at `cache`, only ever read: a file of exactly
+/// `size` bytes at `models--<org>--<repo>/snapshots/<any snapshot>/<path>`
+/// (snapshots in name order), not known to be another version: when
+/// `sha256` is given and the copy's identity (its blob's name) is a
+/// different SHA-256, it does not count. A link is judged before it is
+/// followed.
+pub(crate) fn cache_copy(
+    cache: &Path,
+    (org, repo): (&str, &str),
+    path: &str,
+    size: u64,
+    sha256: Option<&str>,
+) -> Option<PathBuf> {
+    if !is_safe_path(path) || !repo_part(org) || !repo_part(repo) || !followable(cache) {
+        return None;
+    }
+    let repo_dir = cache.join(format!("models--{org}--{repo}"));
+    if !is_real_folder(&repo_dir) {
+        return None;
+    }
+    let snapshots = repo_dir.join("snapshots");
+    if !is_real_folder(&snapshots) {
+        return None;
+    }
+    names(&snapshots)
+        .into_iter()
+        .map(|name| snapshots.join(name))
+        .filter(|snapshot| is_real_folder(snapshot) && plain_below(snapshot, path))
+        .map(|snapshot| inside(&snapshot, path))
+        .find(|place| {
+            // Every link on the way judged first ([`plain_below`]: no
+            // folder link at all, the file's own link followable).
+            let link = fs::symlink_metadata(place).is_ok_and(|meta| meta.file_type().is_symlink());
+            let sized = fs::metadata(place).is_ok_and(|meta| meta.is_file() && meta.len() == size);
+            let known = link.then(|| blob_identity(place)).flatten();
+            sized && counts(sha256, known.as_deref())
+        })
 }
 
 /// Every version in the cache at `cache`, repo by repo in name order

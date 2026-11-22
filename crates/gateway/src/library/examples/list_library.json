@@ -19,6 +19,24 @@
       "memory_warning": null
     },
     {
+      "name": "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf",
+      "title": "my-finetune-Q4_K_M",
+      "author": "local file",
+      "quant": "GGUF",
+      "repo": null,
+      "downloaded": true,
+      "size_bytes": 2497281024,
+      "location": "gateway",
+      "removable": false,
+      "files": ["C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf"],
+      "added_by": "models_folder",
+      "state": "unloaded",
+      "error": null,
+      "loaded": false,
+      "reload_required": false,
+      "memory_warning": null
+    },
+    {
       "name": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
       "title": "gemma-3-1b-it-GGUF",
       "author": "ggml-org",

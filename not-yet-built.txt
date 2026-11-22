@@ -505,8 +505,8 @@ S-17.12
 S-17.15  partly built: the relay (S-17.11) and ModelScope's fields (S-17.29) are not built yet
 S-17.16  partly built: calibration files other than names starting `imatrix`
 S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1); a refused token read again without it (S-17.6)
-S-17.18  partly built: copies in the Hugging Face cache (the MVP looks only in its own models folder)
-S-17.19  partly built: copies in the Hugging Face cache; helper files (S-15.28: `missing_helper_file` is always null and `missing_helper_bytes` 0)
+S-17.18  partly built: downloads do not yet use copies in the Hugging Face cache to decide what to fetch (S-18.2); the version list and the library do
+S-17.19  partly built: the 99% rule looks only in the models folder, not in a cache snapshot; helper files (S-15.28: `missing_helper_file` is always null and `missing_helper_bytes` 0)
 S-17.20  partly built: the transport written in a download mark (S-18.29)
 S-17.21  partly built: copies in the Hugging Face cache; the MTP helper files a download brings (S-15.28)
 S-17.22
@@ -561,18 +561,16 @@ S-18.42
 S-18.43
 S-19.1  partly built: only the models folder's downloads and the Hugging Face cache are looked at; LM Studio, Ollama, Hermes, the remembered download folders, the scan folders and files put into the models folder by hand come in parts 22c to 22e
 S-19.2  partly built: updates at start-up, at each `GET /admin/library` (and the library's other routes) and when a download finishes; `GET /admin/config` and applies (feature 26), `--scan-dir` (part 22e) and the `/v1/models` side (feature 10) are not built
-S-19.3  partly built: only between `[[local_model]]` entries, the Gateway's own downloads and the Hugging Face cache; the other places come with them (S-19)
-S-19.4
-S-19.5
-S-19.6  partly built: loading from the cache's own files is not tested yet (S-19.4, part 22c); hidden repos (S-19.5, part 22c); a change of `[hf] cache_dir` by an apply (feature 26)
-S-19.7  partly built: GGUF files no record lists, labelled into versions by S-9.14's labels, are not listed; copies in the Hugging Face cache (S-17.18)
-S-19.8
-S-19.9
+S-19.3  partly built: only between `[[local_model]]` entries, the Gateway's own downloads, files put into the models folder and the Hugging Face caches; the other places come with them (S-19)
+S-19.4  partly built: the projector is not yet given to the model server (S-14, vision); an adapter file found on disk is not refused at load (S-15.7); saved load settings staged as a new entry (S-2.7, feature 26); an Ollama tag through links (S-19.12, part 22d)
+S-19.5  partly built: hidden models are left out of the models folder and the Hugging Face caches; other apps' folders, remembered download folders and scan folders apply it when they are built (parts 22d, 22e)
+S-19.6  partly built: a change of `[hf] cache_dir` by an apply (feature 26)
+S-19.9  partly built: used for the models folder (S-19.8); the 200 models per scan folder and LM Studio's folders come with those places (parts 22d, 22e)
 S-19.10  partly built: only its folders are worked out (`~/.lmstudio/settings.json`, `~/.lmstudio/models`, `~/.cache/lm-studio/models`), for the test safeguard; reading `downloadsFolder` and listing the models (part 22d)
 S-19.11  partly built: only its folders are worked out (`OLLAMA_MODELS`, `~/.ollama/models`), for the test safeguard; the two Linux folders (feature 40); reading manifests and listing the tags (part 22d)
 S-19.12
 S-19.13  partly built: only its folders are worked out (Hermes' home, root and two models folders), for the test safeguard; listing the models (part 22d)
-S-19.14  partly built: only the rows of downloads (S-19.7), of the Hugging Face cache (S-19.6) and of `[[local_model]]` entries; the other places' rows come with those places
+S-19.14  partly built: only the rows of downloads (S-19.7), of files put into the models folder (S-19.8), of the Hugging Face cache (S-19.6) and of `[[local_model]]` entries; the other places' rows come with those places
 S-19.15
 S-19.16  partly built: steps 1 to 4, 7 and 8 at start-up; the steps on disk (5, 6, 9, 10), staged edits (feature 26) and `--scan-dir` (part 22e)
 S-19.17
@@ -597,7 +595,7 @@ S-19.36
 S-19.37
 S-19.38
 S-19.39
-S-19.40
+S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
 S-19.41
 S-19.42
 S-19.43

@@ -1777,3 +1777,35 @@ The owner is away; these are within the spec and easy to change later.
      it) stops start-up with the spec's words, so the Gateway can never
      write into the cache. The `cache_dir` message names the llama.cpp
      folder.
+
+## Sprint 11: feature 22 part c (hidden models, files put in by hand, loading)
+
+245. **A split model's other parts are listed with its first part.**
+246. **In the models folder, folder links are never entered and file links
+     are checked by where they point before being followed** (as 243).
+247. **Order in the models folder:** its own files first, then each
+     subfolder in name order.
+248. **Versions with no download record use S-17.16's projector choice**
+     among all projectors in that folder.
+249. **A found model's `source` is its first file.**
+250. **`[local] embedding_model` is read as written, only to hide it.**
+251. **A download with any file in the Hugging Face cache counts as a
+     cache copy** (`hf_cache`, not removable).
+252. **Downloads do not reuse cache copies yet** (S-18.2, feature 23), so
+     the version list can say "downloaded" for a copy that a download
+     would still fetch.
+253. **Skipped, for the owner and the spec side (SPEC-QUESTIONS.md rows 17
+     and 18):** listing models from earlier Hugging Face cache locations
+     (S-19.40 says to; S-2.17 says that list is "used only for cache
+     sizes"), and "an older cache location some tools used", which the
+     spec never names. S-19.40 stays partly built.
+254. **For the owner (the spec as written, not changed):** any folder two
+     levels down in the models folder counts as a Gateway download
+     (`org/repo`, S-19.7 with S-19.14). So a model file you drop into
+     `models\A\B\` is listed as removable, and "Remove from disk" would
+     delete it. Files dropped directly into `models\` or one level down
+     are listed as "put in by hand" and are never removed.
+255. **While a download is running, files in its folder that have no
+     record yet are not listed** (22c review); finished, recorded versions
+     in the same folder stay listed, so a running model is never unloaded
+     because another version of it is downloading.

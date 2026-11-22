@@ -176,7 +176,14 @@ fn model_name(job: &Job, work: &Work) -> String {
         return model.name.clone();
     }
     let source = &job.parsed;
-    found::version(&work.models_dir, &source.org, &source.repo, &source.quant).map_or_else(
+    found::version(
+        &work.models_dir,
+        None,
+        &source.org,
+        &source.repo,
+        &source.quant,
+    )
+    .map_or_else(
         || format!("{}:{}", source.repo_name(), source.quant),
         |version| version.name(),
     )

@@ -18,6 +18,9 @@ on what's new. Newest last.
   settings that point into another app's private folder, a network folder or
   a system folder, and says why. Nothing new on the page (sketch
   `sketches/models-on-computer.html` waits for your OK).
+- **3:22 AM, feature 22 part b (Hugging Face cache).** GGUF models already
+  in your Hugging Face cache now appear in the Local list and can be loaded,
+  without copying; the Gateway only reads that folder and never removes from it.
 
 ## Sketches waiting for your OK
 

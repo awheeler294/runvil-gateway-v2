@@ -464,7 +464,7 @@ impl Jobs {
             })
         };
         let complete =
-            || found::version(models_dir, &wanted.org, &wanted.repo, &wanted.quant).is_some();
+            || found::version(models_dir, None, &wanted.org, &wanted.repo, &wanted.quant).is_some();
         (same || (other && !complete()))
             .then(|| format!("'{repo}' is currently being downloaded by the download manager"))
     }

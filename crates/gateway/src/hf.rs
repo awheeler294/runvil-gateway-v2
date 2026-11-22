@@ -71,6 +71,9 @@ pub(crate) struct Hf {
     own_token: Option<String>,
     /// The models folder, where the version list looks for copies.
     models_dir: PathBuf,
+    /// The Hugging Face cache in use, only read, where the version list
+    /// also looks for copies (S-17.18); none when it is refused.
+    cache: Option<PathBuf>,
     /// How long a search, a model page or a model card may take in all.
     limit: Duration,
     /// The one HTTP client every request uses.
@@ -102,10 +105,20 @@ impl Hf {
             base_url,
             own_token,
             models_dir,
+            cache: None,
             limit: LIMIT,
             client: hub::client()?,
             disk: Shared::new(),
         })
+    }
+
+    /// The same, with the Hugging Face cache `hf_cache` in use (already
+    /// checked readable, S-2.18, S-2.19), where the version list also
+    /// counts copies (S-17.18).
+    #[must_use]
+    pub(crate) fn with_hf_cache(mut self, hf_cache: Option<PathBuf>) -> Self {
+        self.cache = hf_cache;
+        self
     }
 
     /// Hugging Face for a request sending `token`, through the shared

@@ -25,6 +25,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::Library;
+use super::disk::Sources;
 use super::found::record_file;
 use super::known::{self, Known};
 use crate::download::fetch::part_path;
@@ -98,11 +99,15 @@ fn removable(known: &Known) -> Result<(), Refusal> {
     if known.files.is_none() {
         return Err(Refusal::NotOnDisk(known.name.clone()));
     }
-    match (known.removable, known.added_by) {
-        (true, _) => Ok(()),
-        (false, "config") => Err(Refusal::SetByPath(known.name.clone())),
-        (false, "hf_cache") => Err(Refusal::InHfCache(known.name.clone())),
-        (false, _) => Err(Refusal::NotTheGateways(known.name.clone())),
+    match (known.removable, known.added_by, known.location) {
+        (true, _, _) => Ok(()),
+        // A cache version, or a download (an entry's included) with a file
+        // in the cache: S-19.24's cache text comes first.
+        (false, "hf_cache", _) | (false, _, Some("hf_cache")) => {
+            Err(Refusal::InHfCache(known.name.clone()))
+        }
+        (false, "config", _) => Err(Refusal::SetByPath(known.name.clone())),
+        (false, _, _) => Err(Refusal::NotTheGateways(known.name.clone())),
     }
 }
 
@@ -155,15 +160,15 @@ fn plan_of(
 }
 
 /// Removes the model named exactly `name` from `models_dir` (S-19.24),
-/// reading the disk afresh (the Hugging Face cache `hf_cache` too, only
-/// read, for what other models use): the bytes freed.
+/// reading the disk afresh (the other `sources` too, only read, for what
+/// other models use): the bytes freed.
 pub(super) fn remove_now(
     models_dir: &Path,
-    hf_cache: Option<&Path>,
+    sources: &Sources,
     local_models: &[crate::settings::LocalModel],
     name: &str,
 ) -> Result<u64, Failure> {
-    let known = known::scan(models_dir, hf_cache, local_models);
+    let known = known::scan(models_dir, sources, local_models);
     let (targets, folder) = plan_of(models_dir, &known, name).map_err(Failure::Refused)?;
     let shared = used_by_others(&known, |model| model.name == name);
     let mut freed = 0u64;
@@ -273,7 +278,7 @@ impl Library {
         tokio::task::spawn_blocking(move || {
             remove_now(
                 &library.models_dir,
-                library.hf_cache.as_deref(),
+                &library.sources,
                 &library.local_models,
                 &name,
             )

@@ -4,10 +4,11 @@
 //!
 //! The library is the `[[local_model]]` entries, in the file's order,
 //! then the models found on disk ([`disk`]): the versions the Gateway
-//! downloaded into its models folder ([`found`], S-19.7), then those in
-//! the Hugging Face cache (S-19.6), each listed once (S-19.3, [`known`]).
-//! Other apps' folders, scan folders and files put into the models folder
-//! by hand come in later parts of feature 22 (PLAN-22.md). The models found
+//! downloaded into its models folder ([`found`], S-19.7) and the files put
+//! into it by hand (S-19.8), then those in the Hugging Face caches (S-19.6,
+//! S-19.40), each listed once (S-19.3, [`known`]), hidden models left out
+//! (S-19.5). Other apps' folders and scan folders come in later parts of
+//! feature 22 (PLAN-22.md). The models found
 //! on disk are kept between updates (S-19.2); each call brings them up to
 //! date with the disk first, as do start-up and a finished download.
 //!
@@ -153,9 +154,9 @@ type Remembered = (u64, Option<SystemTime>, Option<Header>);
 #[derive(Debug)]
 pub(crate) struct Library {
     models_dir: PathBuf,
-    /// The Hugging Face cache (S-2.17), only ever read; none read without
-    /// one.
-    hf_cache: Option<PathBuf>,
+    /// The Hugging Face caches (S-2.17, S-19.40), only ever read, and the
+    /// hidden models (S-19.5); set by the builders in [`disk`].
+    sources: disk::Sources,
     /// The models found on disk, kept between updates (S-19.2).
     disk: disk::Disk,
     local_models: Vec<LocalModel>,
@@ -187,7 +188,7 @@ impl Library {
     ) -> Result<Self, String> {
         Ok(Self {
             models_dir,
-            hf_cache: None,
+            sources: disk::Sources::default(),
             disk: disk::Disk::default(),
             local_models,
             models,
@@ -198,26 +199,6 @@ impl Library {
             last: Mutex::new(None),
             wait: WAIT,
         })
-    }
-
-    /// The same library, also listing the models in the Hugging Face cache
-    /// `hf_cache` (S-19.6), unless S-2.18 or S-2.19 refuse it (the
-    /// system's variables read through `var`): then it is never read.
-    #[must_use]
-    pub(crate) fn with_hf_cache(
-        mut self,
-        hf_cache: PathBuf,
-        var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-    ) -> Self {
-        if disk::hf_cache::readable(&hf_cache, var) {
-            self.hf_cache = Some(hf_cache);
-        } else {
-            tracing::warn!(
-                "the Hugging Face cache {} is a network path or in a protected folder; it is never read",
-                hf_cache.display()
-            );
-        }
-        self
     }
 
     /// Brings the models found on disk up to date with the disk (S-19.2),
@@ -231,11 +212,7 @@ impl Library {
     /// kept as the last list read.
     fn updated(&self) -> Vec<Known> {
         let scan = || {
-            let mut all = known::scan(
-                &self.models_dir,
-                self.hf_cache.as_deref(),
-                &self.local_models,
-            );
+            let mut all = known::scan(&self.models_dir, &self.sources, &self.local_models);
             let found = all.split_off(self.local_models.len().min(all.len()));
             (all, found)
         };

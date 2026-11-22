@@ -15,13 +15,15 @@ use crate::progress::Progress;
 use crate::settings;
 
 /// The library of the settings' models and the models found on disk (the
-/// downloads in the models folder and the Hugging Face cache, S-9.7,
-/// S-19.1), with the states in `models`. Its first update with the disk
+/// models folder, the Hugging Face cache and the default cache when another
+/// is set, S-9.7, S-19.1, S-19.40; hidden models left out with the
+/// embedding model in use, S-19.5), with the states in `models`. Its first
+/// update with the disk
 /// (S-19.2) starts now, on a thread of its own.
 fn library(
     places: &Places,
     settings: &settings::Settings,
-    models: &llama::models::Models,
+    (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
 ) -> Result<Arc<crate::library::Library>, StartError> {
     let library = crate::library::Library::new(
         places.models_dir.clone(),
@@ -29,7 +31,15 @@ fn library(
         models.clone(),
     )
     .map(|library| {
-        Arc::new(library.with_hf_cache(places.hf_cache.clone(), &|name| std::env::var_os(name)))
+        let var = |name: &str| std::env::var_os(name);
+        let default_cache = places.home.join(".cache").join("huggingface").join("hub");
+        Arc::new(
+            library
+                .with_hf_cache(places.hf_cache.clone(), &var)
+                .with_default_hf_cache(default_cache, &var)
+                .with_embedding_model(settings.embedding_model.as_deref())
+                .with_jobs(jobs.clone()),
+        )
     })
     .map_err(StartError::Codes)?;
     let first = Arc::clone(&library);
@@ -72,8 +82,8 @@ pub(super) fn services(
     let system = Arc::new(crate::system::System::new(crate::system::folders(places)));
     // Before serving, so a request never finds a start-up model not waiting.
     models.waiting_for_start_up(start_up_models);
-    let library = library(places, settings, &models)?;
     let jobs = crate::downloads::Jobs::default();
+    let library = library(places, settings, (&models, &jobs))?;
     let manage = Arc::new(
         llama::manage::Manage::new(
             llama::folders(places),
@@ -198,12 +208,14 @@ pub(super) fn hf_area(
     settings: &settings::Settings,
     token: Option<String>,
 ) -> Result<Arc<crate::hf::Hf>, StartError> {
+    let readable =
+        crate::library::disk::hf_cache::readable(&places.hf_cache, &|name| std::env::var_os(name));
     crate::hf::Hf::new(
         settings.hf_base_url.clone(),
         token,
         places.models_dir.clone(),
     )
-    .map(Arc::new)
+    .map(|hf| Arc::new(hf.with_hf_cache(readable.then(|| places.hf_cache.clone()))))
     .map_err(StartError::Hf)
 }
 

@@ -175,7 +175,9 @@ fn s19_24_s19_26_s19_28_refusals_delete_nothing() {
     let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
     let found = &found;
     let key = found.bearer();
-    assert!(library_row(found, "acme/Linked-GGUF:Q8_0").is_some());
+    // A linked repo folder is never entered (22c review), so that version
+    // is not listed at all.
+    assert!(library_row(found, "acme/Linked-GGUF:Q8_0").is_none());
 
     let expect = |body: &str, status: u16, code: &str, message: &str| {
         let answer = post(found.port, "/admin/library/remove", &[&key], body).unwrap();
@@ -205,9 +207,9 @@ fn s19_24_s19_26_s19_28_refusals_delete_nothing() {
     );
     expect(
         "{\"model\": \"acme/Linked-GGUF:Q8_0\"}",
-        409,
-        "not_removable",
-        "<path> is outside the models folder",
+        404,
+        "model_not_found",
+        "The model 'acme/Linked-GGUF:Q8_0' does not exist.",
     );
     for body in ["[1]", "{}", "{\"model\": 1}", "not json"] {
         let answer = post(found.port, "/admin/library/remove", &[&key], body).unwrap();

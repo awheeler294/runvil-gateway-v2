@@ -10,9 +10,9 @@
 //! file of exactly its listed size is at `<models>/<org>/<repo>/<path>` and
 //! is not known to be another version: when the list gives a SHA-256 and the
 //! newest record (by its file's modification time) that names that path at
-//! that size gives a different one, it does not count. The MVP never looks
-//! in the Hugging Face cache (PLAN.md, the owner's decision 1; S-17.18's
-//! cache part is stage 2).
+//! that size gives a different one, it does not count. The version list and
+//! the library also count copies in the Hugging Face cache
+//! ([`Copies::with_cache`], S-17.18); downloads do not yet (S-18.2).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,6 +21,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use super::list::RepoFile;
+use crate::library::disk::hf_cache::cache_copy;
 
 /// One file in a record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,12 +125,15 @@ pub(crate) fn inside(folder: &Path, path: &str) -> PathBuf {
         .fold(folder.to_path_buf(), |place, part| place.join(part))
 }
 
-/// The copies in one repo's folder of the models folder, with its records
-/// read once (S-17.18, models folder only).
+/// The copies of one repo's files (S-17.18): in its folder of the models
+/// folder, with its records read once, then, when given, in the Hugging
+/// Face cache (only read).
 #[derive(Debug)]
 pub(crate) struct Copies {
     repo_dir: PathBuf,
     records: Vec<Record>,
+    /// The Hugging Face cache, with the repo's owner and name.
+    cache: Option<(PathBuf, String, String)>,
 }
 
 impl Copies {
@@ -138,7 +142,17 @@ impl Copies {
         Self {
             repo_dir: repo_dir.to_path_buf(),
             records: records(repo_dir),
+            cache: None,
         }
+    }
+
+    /// The same copies, also counting those of `org/repo` in the Hugging
+    /// Face cache `cache`, when given (S-17.18: the models folder first,
+    /// then each snapshot).
+    #[must_use]
+    pub(crate) fn with_cache(mut self, cache: Option<&Path>, org: &str, repo: &str) -> Self {
+        self.cache = cache.map(|cache| (cache.to_path_buf(), org.to_owned(), repo.to_owned()));
+        self
     }
 
     /// The repo's folder.
@@ -174,15 +188,24 @@ impl Copies {
     }
 
     /// Whether `file` has a counted copy: a file of exactly its listed size
-    /// at its path, not known to be another version.
+    /// at its path, not known to be another version, in the models folder,
+    /// else in the Hugging Face cache when given.
     pub(crate) fn counted(&self, file: &RepoFile) -> bool {
-        if self.size(&file.path) != Some(file.size) {
-            return false;
-        }
-        match (&file.sha256, self.identity(&file.path, file.size)) {
-            (Some(listed), Some(known)) => known.eq_ignore_ascii_case(listed),
-            _ => true,
-        }
+        let here = self.size(&file.path) == Some(file.size)
+            && match (&file.sha256, self.identity(&file.path, file.size)) {
+                (Some(listed), Some(known)) => known.eq_ignore_ascii_case(listed),
+                _ => true,
+            };
+        here || self.cache.as_ref().is_some_and(|(cache, org, repo)| {
+            cache_copy(
+                cache,
+                (org, repo),
+                &file.path,
+                file.size,
+                file.sha256.as_deref(),
+            )
+            .is_some()
+        })
     }
 }
 

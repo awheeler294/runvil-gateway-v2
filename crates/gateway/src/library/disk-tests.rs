@@ -205,6 +205,7 @@ fn version(files: Vec<PathBuf>) -> Version {
         files,
         projector: None,
         size: 1,
+        in_cache: false,
     }
 }
 
@@ -310,7 +311,7 @@ async fn s19_2_a_vanished_model_answering_a_request_stays_until_idle() {
         true,
     );
     assert_eq!(names(&rows(&library, true).await), ["acme/Idle-GGUF:Q8_0"]);
-    assert_eq!(found::downloads(&models_dir).len(), 1);
+    assert_eq!(found::downloads(&models_dir, None).len(), 1);
 }
 
 /// Every entry under `folder`: its path, whether it is a link and where it

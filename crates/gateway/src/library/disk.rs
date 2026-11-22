@@ -2,10 +2,12 @@
 //! (S-19.2).
 //!
 //! The places, in S-19.1's order: the downloads in the models folder
-//! ([`super::found`], S-19.7), then the Hugging Face cache ([`hf_cache`],
-//! S-19.6). Other apps' folders, the remembered download folders, scan
-//! folders and files put into the models folder by hand come in later parts
-//! of feature 22 (PLAN-22.md).
+//! ([`super::found`], S-19.7) and the files put into it by hand
+//! ([`models_folder`], S-19.8, with S-19.9's [`folder`] rules), then the
+//! Hugging Face cache in use ([`hf_cache`], S-19.6) and the default cache
+//! when another is set (S-19.40). Hidden models are left out ([`hidden`],
+//! S-19.5). Other apps' folders, the remembered download folders and scan
+//! folders come in later parts of feature 22 (PLAN-22.md).
 //!
 //! S-19.3: a model found on disk is not added when a model of its name is
 //! already known (a `[[local_model]]` entry, then an earlier place), when
@@ -21,18 +23,23 @@
 //! again; a model loading stays the same way (OVERNIGHT-DECISIONS.md,
 //! proposed).
 
+pub(crate) mod folder;
 pub(crate) mod hf_cache;
+pub(crate) mod hidden;
 pub(crate) mod links;
-
-use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+pub(crate) mod models_folder;
 
 use std::collections::HashSet;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::known::{Known, normalised};
+use crate::downloads::Jobs;
 use crate::llama::models::{Models, Unload};
 use crate::settings::LocalModel;
 use hf_cache::CacheVersion;
+use hidden::{Candidate, Check, Hidden};
 
 /// The models found on disk, kept between updates.
 #[derive(Debug, Default)]
@@ -77,18 +84,139 @@ fn first_file(known: &Known) -> Option<String> {
         .map(|file| normalised(file))
 }
 
-/// Every model found on disk now, in S-19.1's order, before S-19.3: the
-/// downloads in `models_dir`, then the versions in the Hugging Face cache
-/// `hf_cache` when given.
-pub(super) fn found(models_dir: &Path, hf_cache: Option<&Path>) -> Vec<Known> {
-    let mut found: Vec<Known> = super::found::downloads(models_dir)
-        .iter()
-        .map(super::known::download)
-        .collect();
-    if let Some(cache) = hf_cache {
-        found.extend(hf_cache::versions(cache).iter().map(cached));
+/// Where models are looked for besides the models folder, and which are
+/// hidden.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Sources {
+    /// The Hugging Face cache in use (S-2.17), only ever read; none read
+    /// when it is refused (S-2.18, S-2.19).
+    pub(crate) cache: Option<PathBuf>,
+    /// The other Hugging Face caches S-19.40 lists, after it: the default
+    /// cache when another is set.
+    pub(crate) other_caches: Vec<PathBuf>,
+    /// The hidden models (S-19.5).
+    pub(crate) hidden: Hidden,
+    /// The download manager's jobs, asked which repos are being written.
+    pub(crate) jobs: Option<Jobs>,
+}
+
+impl Sources {
+    /// The repos a download job is writing now (`org/repo`, lower case).
+    fn writing(&self) -> HashSet<String> {
+        self.jobs
+            .iter()
+            .flat_map(Jobs::active)
+            .map(|job| job.parsed.repo_name().to_lowercase())
+            .collect()
+    }
+}
+
+/// Whether `model`, found by its repo `org/repo` when `repo` is given, is
+/// hidden (S-19.5).
+fn hides(
+    check: &mut Check<'_>,
+    known: &Known,
+    repo: Option<&str>,
+    snapshot: Option<&Path>,
+) -> bool {
+    let file = known.files.as_ref().and_then(|files| files.first());
+    check.hides(Candidate {
+        name: &known.name,
+        repo,
+        file: file.map(PathBuf::as_path),
+        snapshot,
+    })
+}
+
+/// Every model found on disk now, in S-19.1's order, before S-19.3, hidden
+/// models left out (S-19.5): the downloads in `models_dir` (S-19.7) and the
+/// files put into it by hand (S-19.8), then the versions in the Hugging Face
+/// cache in use and the other caches (S-19.6, S-19.40).
+pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
+    let mut check = Check::new(&sources.hidden);
+    let mut found = Vec::new();
+    let writing = sources.writing();
+    for version in super::found::downloads_except(models_dir, sources.cache.as_deref(), &writing) {
+        let known = super::known::download(&version);
+        let repo = format!("{}/{}", version.org, version.repo);
+        if !hides(&mut check, &known, Some(&repo), None) {
+            found.push(known);
+        }
+    }
+    for model in models_folder::hand_put(models_dir) {
+        let known = super::known::hand_put(&model);
+        if !hides(&mut check, &known, None, None) {
+            found.push(known);
+        }
+    }
+    for cache in sources.cache.iter().chain(&sources.other_caches) {
+        for version in hf_cache::versions(cache) {
+            let known = cached(&version);
+            let repo = format!("{}/{}", version.org, version.repo);
+            if !hides(&mut check, &known, Some(&repo), Some(&version.snapshot)) {
+                found.push(known);
+            }
+        }
     }
     found
+}
+
+impl super::Library {
+    /// The same library, also listing the models in the Hugging Face cache
+    /// `hf_cache` (S-19.6), unless S-2.18 or S-2.19 refuse it (the
+    /// system's variables read through `var`): then it is never read.
+    #[must_use]
+    pub(crate) fn with_hf_cache(
+        mut self,
+        hf_cache: PathBuf,
+        var: &dyn Fn(&str) -> Option<OsString>,
+    ) -> Self {
+        if hf_cache::readable(&hf_cache, var) {
+            self.sources.cache = Some(hf_cache);
+        } else {
+            tracing::warn!(
+                "the Hugging Face cache {} is a network path or in a protected folder; it is never read",
+                hf_cache.display()
+            );
+        }
+        self
+    }
+
+    /// The same library, also listing, read only, the models in the
+    /// default Hugging Face cache `default` (`<home>/.cache/huggingface/hub`)
+    /// when it is not the cache in use (S-19.40), unless S-2.18 or S-2.19
+    /// refuse it.
+    #[must_use]
+    pub(crate) fn with_default_hf_cache(
+        mut self,
+        default: PathBuf,
+        var: &dyn Fn(&str) -> Option<OsString>,
+    ) -> Self {
+        let in_use = self.sources.cache.as_deref().map(normalised);
+        if in_use.as_deref() != Some(normalised(&default).as_str())
+            && hf_cache::readable(&default, var)
+        {
+            self.sources.other_caches.push(default);
+        }
+        self
+    }
+
+    /// The same library, hiding the embedding model `embedding_model` in
+    /// use (`[local] embedding_model`) and its GGUF repo too (S-19.5).
+    #[must_use]
+    pub(crate) fn with_embedding_model(mut self, embedding_model: Option<&str>) -> Self {
+        self.sources.hidden = Hidden::new(embedding_model);
+        self
+    }
+
+    /// The same library, asking the download manager's `jobs` which repos
+    /// are being written: their folders list no version without a record
+    /// (S-19.7; a download writes its record last, S-18.6).
+    #[must_use]
+    pub(crate) fn with_jobs(mut self, jobs: Jobs) -> Self {
+        self.sources.jobs = Some(jobs);
+        self
+    }
 }
 
 /// The models of `found` (in S-19.1's order) that are added after the
@@ -181,3 +309,7 @@ fn stays(name: &str, models: &Models) -> bool {
 #[cfg(test)]
 #[path = "disk-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "disk/sources-tests.rs"]
+mod sources_tests;

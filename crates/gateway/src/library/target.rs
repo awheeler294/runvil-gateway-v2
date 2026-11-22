@@ -1,13 +1,15 @@
 //! The local model a load, unload or load-progress route names (S-9.10,
 //! S-9.11): its exact name, a location code (S-3.11), or the public name of
 //! models named by their location, the loaded one first; and what loading
-//! it takes. A `[[local_model]]` entry loads as written; a version the
-//! Gateway downloaded loads with an entry made for it: 32,768 tokens, or
-//! its own maximum when that is smaller, and its conversation memory at 8
-//! bits (PLAN-MVP2.md, the owner's answer to question 1, over S-11.4's
-//! 8,192).
+//! it takes. A `[[local_model]]` entry loads as written; a model found on
+//! disk (a download, a file put into the models folder, a version in the
+//! Hugging Face cache) loads from its file where it was found, with its
+//! projector, never fetching anything (S-19.4), with an entry made for it
+//! whose `source` is that file: 32,768 tokens, or its own maximum when that
+//! is smaller, and its conversation memory at 8 bits (PLAN-MVP2.md, the
+//! owner's answer to question 1, over S-11.4's 8,192).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -61,16 +63,20 @@ pub(crate) enum Named {
     NotOne,
 }
 
-/// The entry a downloaded version `name` loads with, its header giving
-/// `native` tokens at most.
-fn downloaded_entry(name: &str, native: Option<u64>) -> LocalModel {
+/// The entry a model found on disk named `name` loads with (S-19.4): its
+/// `source` is its file `file` (its name when it has none on disk), its
+/// header giving `native` tokens at most.
+fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> LocalModel {
     // An unknown maximum sets nothing: the model server uses its own, so
     // the model is never given more than it has (OVERNIGHT-DECISIONS.md).
     let context = native.map(|native| native.min(FOUND_CONTEXT));
     let eight_bits = || Some(Written::Text(FIRST_RUN_MEMORY_FORMAT.to_owned()));
     LocalModel {
         name: name.to_owned(),
-        source: name.to_owned(),
+        source: file.map_or_else(
+            || name.to_owned(),
+            |file| file.to_string_lossy().into_owned(),
+        ),
         context: context
             .and_then(|context| u32::try_from(context).ok())
             .filter(|context| *context > 0),
@@ -149,7 +155,9 @@ impl Library {
             own_limit = native
                 .filter(|native| (1..FOUND_CONTEXT).contains(native))
                 .and_then(|native| u32::try_from(native).ok());
-            (downloaded_entry(&known.name, native), Source::File)
+            let file = known.files.as_ref().and_then(|files| files.first());
+            let entry = downloaded_entry(&known.name, file.map(PathBuf::as_path), native);
+            (entry, Source::File)
         };
         let files = known.files.unwrap_or_default();
         let projector = known.vision.then(|| files.last().cloned()).flatten();

@@ -148,3 +148,49 @@ fn library_with_one(models_dir: &Path) -> Arc<Library> {
         vec![entry("only", "https://example.com/m.gguf")],
     )
 }
+
+#[tokio::test]
+async fn s19_4_a_cache_model_loads_from_the_cache_s_files_with_its_projector() {
+    use crate::library::disk::hf_cache::tests::snapshot;
+    let scratch = Scratch::new("target-cache");
+    let models_dir = scratch.join("models");
+    let cache = scratch.join("hub");
+    let place = snapshot(
+        &cache,
+        "models--acme--Eyes-GGUF",
+        "1",
+        &[
+            ("Eyes-Q8_0.gguf", &qwen3().bytes()),
+            ("mmproj-Eyes-f16.gguf", b"eyes"),
+        ],
+    );
+    let hand_put = models_dir.join("Loose.gguf");
+    std::fs::create_dir_all(&models_dir).unwrap();
+    std::fs::write(&hand_put, b"not a header").unwrap();
+    let models = Models::new(Vec::new(), 0);
+    let library = Arc::new(
+        Library::new(models_dir.clone(), Vec::new(), models)
+            .unwrap()
+            .with_hf_cache(cache, &|_| None),
+    );
+    let eight_bits = Some(Written::Text("q8_0".to_owned()));
+    let found = target(&library, Some("acme/Eyes-GGUF:Q8_0")).await.unwrap();
+    assert_eq!(found.source, Source::File, "never fetched");
+    let file = place.join("Eyes-Q8_0.gguf");
+    assert_eq!(found.file, Some(file.clone()), "where it was found");
+    assert_eq!(found.projector, Some(place.join("mmproj-Eyes-f16.gguf")));
+    // Loaded as a `[[local_model]]` whose `source` is its file (S-19.4).
+    assert_eq!(found.model.source, file.to_string_lossy());
+    assert_eq!(found.model.context, Some(32_768));
+    assert_eq!(found.model.cache_type_k, eight_bits);
+    assert_eq!(found.model.cache_type_v, eight_bits);
+    // A file put into the models folder by hand, by its path or public name.
+    let located = hand_put.to_string_lossy().into_owned();
+    for given in [located.as_str(), "Loose"] {
+        let loose = target(&library, Some(given)).await.unwrap();
+        assert_eq!(loose.name, located);
+        assert_eq!(loose.file, Some(hand_put.clone()));
+        assert_eq!(loose.model.source, located);
+        assert_eq!(loose.projector, None);
+    }
+}

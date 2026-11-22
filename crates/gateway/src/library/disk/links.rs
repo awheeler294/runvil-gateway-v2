@@ -108,6 +108,36 @@ pub(crate) fn followable(path: &Path) -> bool {
     true
 }
 
+/// Whether `path` is a folder itself, not a link (or junction) to one.
+pub(crate) fn is_real_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
+}
+
+/// Whether the file at `path` (a path with `/`) below the folder `base` is
+/// reached without following anything unjudged: every folder on the way is
+/// a folder itself, never a link or junction (such a folder is never
+/// entered), and the file, when it is a link, may be followed
+/// ([`followable`]).
+pub(crate) fn plain_below(base: &Path, path: &str) -> bool {
+    let parts: Vec<&str> = path.split('/').collect();
+    let Some((last, folders)) = parts.split_last() else {
+        return false;
+    };
+    let mut place = base.to_path_buf();
+    for folder in folders {
+        place.push(folder);
+        if !is_real_folder(&place) {
+            return false;
+        }
+    }
+    place.push(last);
+    match fs::symlink_metadata(&place) {
+        Ok(meta) if meta.file_type().is_symlink() => followable(&place),
+        Ok(_) => true,
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 #[path = "links-tests.rs"]
 mod tests;

@@ -307,11 +307,13 @@ fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
         let repo_dir = gate.hf.models_dir.join(&owner).join(&name);
         let key = (repo.to_ascii_lowercase(), files.clone());
         let work_repo = repo.clone();
+        let cache = gate.hf.cache.clone();
         let outcome = gate
             .hf
             .disk
             .run(key, WAIT, move || {
-                versions::versions(&work_repo, &files, &Copies::read(&repo_dir))
+                let copies = Copies::read(&repo_dir).with_cache(cache.as_deref(), &owner, &name);
+                versions::versions(&work_repo, &files, &copies)
             })
             .await;
         match outcome {

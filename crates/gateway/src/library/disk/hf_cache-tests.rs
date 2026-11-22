@@ -269,3 +269,142 @@ fn s19_6_a_folder_link_inside_the_cache_is_never_entered() {
     );
     assert_eq!(names(&versions(&cache)), ["acme/Tiny-GGUF:Q8_0"]);
 }
+
+#[test]
+fn s17_18_a_cache_blob_name_is_a_copy_identity() {
+    use super::cache_copy;
+    let scratch = Scratch::new("hf-cache-identity");
+    let cache = scratch.join("hub");
+    let repo = cache.join("models--acme--Tiny-GGUF");
+    let blob_name = "a".repeat(64);
+    let blobs = repo.join("blobs");
+    fs::create_dir_all(&blobs).unwrap();
+    fs::write(blobs.join(&blob_name), b"weights").unwrap();
+    // A copy, not a link: known only by its size, so it counts.
+    let copied = snapshot(
+        &cache,
+        "models--acme--Tiny-GGUF",
+        "1",
+        &[("Copy-Q8_0.gguf", b"weights")],
+    );
+    let other = Some("b".repeat(64));
+    assert_eq!(
+        cache_copy(
+            &cache,
+            ("acme", "Tiny-GGUF"),
+            "Copy-Q8_0.gguf",
+            7,
+            other.as_deref()
+        ),
+        Some(copied.join("Copy-Q8_0.gguf"))
+    );
+    assert_eq!(
+        cache_copy(&cache, ("acme", "Tiny-GGUF"), "Copy-Q8_0.gguf", 8, None),
+        None
+    );
+    assert_eq!(
+        cache_copy(&cache, ("acme", "Tiny-GGUF"), "../Copy-Q8_0.gguf", 7, None),
+        None
+    );
+    assert_eq!(
+        cache_copy(&cache, ("acme", "Other"), "Copy-Q8_0.gguf", 7, None),
+        None
+    );
+    // A link to a blob named by 64 hexadecimal digits: that is its identity.
+    let snap = repo.join("snapshots").join("2");
+    fs::create_dir_all(&snap).unwrap();
+    let link = snap.join("Tiny-Q8_0.gguf");
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(blobs.join(&blob_name), &link);
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(blobs.join(&blob_name), &link);
+    if let Err(error) = made {
+        // Windows without Developer Mode cannot make file links at all.
+        assert_eq!(error.raw_os_error(), Some(1314), "{error}");
+        eprintln!("skipped the link half: this account may not make file links ({error})");
+        return;
+    }
+    let same = Some("A".repeat(64));
+    assert_eq!(
+        cache_copy(
+            &cache,
+            ("acme", "Tiny-GGUF"),
+            "Tiny-Q8_0.gguf",
+            7,
+            same.as_deref()
+        ),
+        Some(link.clone()),
+        "the same SHA-256, any letter case"
+    );
+    assert_eq!(
+        cache_copy(
+            &cache,
+            ("acme", "Tiny-GGUF"),
+            "Tiny-Q8_0.gguf",
+            7,
+            other.as_deref()
+        ),
+        None,
+        "known to be another version"
+    );
+    assert_eq!(
+        cache_copy(&cache, ("acme", "Tiny-GGUF"), "Tiny-Q8_0.gguf", 7, None),
+        Some(link),
+        "no SHA-256 listed: its size decides"
+    );
+}
+
+#[test]
+fn s17_18_s19_6_a_folder_link_on_the_way_to_a_cache_copy_is_never_followed() {
+    use super::cache_copy;
+    use crate::library::remove::erase::tests::link_folder;
+    let scratch = Scratch::new("hf-cache-copy-links");
+    let cache = scratch.join("hub");
+    let elsewhere = scratch.join("elsewhere");
+    fs::create_dir_all(elsewhere.join("Q4_K_M")).unwrap();
+    fs::write(elsewhere.join("Q4_K_M").join("X-Q4_K_M.gguf"), b"four").unwrap();
+    // A linked folder inside a snapshot.
+    let place = snapshot(&cache, "models--acme--X-GGUF", "1", &[]);
+    link_folder(&elsewhere.join("Q4_K_M"), &place.join("Q4_K_M"));
+    assert_eq!(
+        cache_copy(&cache, ("acme", "X-GGUF"), "Q4_K_M/X-Q4_K_M.gguf", 4, None),
+        None
+    );
+    // A linked `snapshots` folder: neither copies nor versions are read.
+    let repo = cache.join("models--acme--Y-GGUF");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(elsewhere.join("snaps").join("1")).unwrap();
+    fs::write(elsewhere.join("snaps").join("1").join("Y-Q8_0.gguf"), b"y").unwrap();
+    link_folder(&elsewhere.join("snaps"), &repo.join("snapshots"));
+    assert_eq!(
+        cache_copy(&cache, ("acme", "Y-GGUF"), "Y-Q8_0.gguf", 1, None),
+        None
+    );
+    assert!(
+        versions(&cache).is_empty(),
+        "{:?}",
+        names(&versions(&cache))
+    );
+}
+
+#[test]
+fn s17_18_a_blob_s_name_decides_a_copy_by_text() {
+    use super::{blob_identity_of, counts};
+    let hex = "c".repeat(64);
+    let target = std::path::Path::new("../../blobs").join(&hex);
+    assert_eq!(blob_identity_of(&target), Some(hex.clone()));
+    assert_eq!(
+        blob_identity_of(std::path::Path::new("../../blobs/short")),
+        None
+    );
+    let not_hex = format!("{}g", "c".repeat(63));
+    assert_eq!(blob_identity_of(std::path::Path::new(&not_hex)), None);
+    let upper = hex.to_uppercase();
+    assert!(counts(Some(&upper), Some(&hex)), "same, any letter case");
+    assert!(
+        !counts(Some(&"d".repeat(64)), Some(&hex)),
+        "another version"
+    );
+    assert!(counts(None, Some(&hex)), "no SHA-256 listed");
+    assert!(counts(Some(&hex), None), "known only by its size");
+}

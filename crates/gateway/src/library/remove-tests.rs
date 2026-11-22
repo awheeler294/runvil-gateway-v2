@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::erase::tests::link_folder;
 use super::{Failure, Refusal, remove_now, would_free};
 use crate::library::Library;
+use crate::library::disk::Sources;
 use crate::library::found::tests::download;
 use crate::library::known::scan;
 use crate::llama::models::Models;
@@ -42,7 +43,7 @@ fn two_versions(models: &Path) -> std::path::PathBuf {
 }
 
 fn names(models: &Path, local: &[LocalModel]) -> Vec<String> {
-    scan(models, None, local)
+    scan(models, &Sources::default(), local)
         .into_iter()
         .map(|known| known.name)
         .collect()
@@ -60,12 +61,12 @@ fn s19_24_s19_25_a_version_s_own_files_and_record_go_and_the_shared_projector_st
         .len();
     let promised = would_free(
         &models,
-        &scan(&models, None, &[]),
+        &scan(&models, &Sources::default(), &[]),
         "acme/eyes-gguf",
         Some("q8_0"),
     );
     assert_eq!(promised, 10 + record);
-    let freed = remove_now(&models, None, &[], "acme/Eyes-GGUF:Q8_0").unwrap();
+    let freed = remove_now(&models, &Sources::default(), &[], "acme/Eyes-GGUF:Q8_0").unwrap();
     assert!(!repo_dir.join("Eyes-Q8_0.gguf").exists());
     assert!(!repo_dir.join(".runvil-Q8_0.json").exists());
     assert!(!unfinished.exists(), "its unfinished copy goes too");
@@ -83,7 +84,7 @@ fn s19_24_s19_25_a_version_s_own_files_and_record_go_and_the_shared_projector_st
     let record = fs::metadata(repo_dir.join(".runvil-Q4_K_M.json"))
         .unwrap()
         .len();
-    let freed = remove_now(&models, None, &[], "acme/Eyes-GGUF:Q4_K_M").unwrap();
+    let freed = remove_now(&models, &Sources::default(), &[], "acme/Eyes-GGUF:Q4_K_M").unwrap();
     assert_eq!(freed, 4 + 4 + record);
     assert!(!repo_dir.join("mmproj-f16.gguf").exists());
     assert!(repo_dir.is_dir(), "empty folders are left");
@@ -95,7 +96,7 @@ fn s19_28_the_preview_counts_each_file_once_and_never_what_others_use() {
     let scratch = Scratch::new("remove-preview");
     let models = scratch.join("models");
     let repo_dir = two_versions(&models);
-    let known = scan(&models, None, &[]);
+    let known = scan(&models, &Sources::default(), &[]);
     let record = |quant: &str| {
         fs::metadata(repo_dir.join(format!(".runvil-{quant}.json")))
             .unwrap()
@@ -110,7 +111,7 @@ fn s19_28_the_preview_counts_each_file_once_and_never_what_others_use() {
     assert_eq!(would_free(&models, &known, "acme/Other", None), 0);
     assert_eq!(would_free(&models, &known, "Eyes-GGUF", None), 0);
     // Nothing was deleted.
-    assert_eq!(scan(&models, None, &[]).len(), 2);
+    assert_eq!(scan(&models, &Sources::default(), &[]).len(), 2);
 }
 
 #[test]
@@ -126,9 +127,9 @@ fn s19_26_a_file_the_settings_name_by_path_is_never_removed_even_in_the_models_f
     );
     let file = repo_dir.join("Tiny-Q8_0.gguf");
     let local = [entry("Mine", &file.to_string_lossy())];
-    let known = scan(&models, None, &local);
+    let known = scan(&models, &Sources::default(), &local);
     assert_eq!(known.len(), 1, "the download is the settings' file");
-    let refused = remove_now(&models, None, &local, "Mine").unwrap_err();
+    let refused = remove_now(&models, &Sources::default(), &local, "Mine").unwrap_err();
     assert!(
         matches!(&refused, Failure::Refused(Refusal::SetByPath(name)) if name == "Mine"),
         "{refused:?}"
@@ -136,7 +137,8 @@ fn s19_26_a_file_the_settings_name_by_path_is_never_removed_even_in_the_models_f
     assert_eq!(would_free(&models, &known, "acme/Tiny-GGUF", None), 0);
     assert_eq!(fs::read(&file).unwrap(), b"weights");
     // Named by its path, it is not the download's to remove either.
-    let refused = remove_now(&models, None, &local, "acme/Tiny-GGUF:Q8_0").unwrap_err();
+    let refused =
+        remove_now(&models, &Sources::default(), &local, "acme/Tiny-GGUF:Q8_0").unwrap_err();
     assert!(matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))));
     assert!(file.exists());
 }
@@ -160,11 +162,13 @@ fn s19_24_s19_26_a_version_leading_outside_the_models_folder_deletes_nothing() {
         &cache.join("x").join("y"),
         &models.join("acme").join("Tiny-GGUF"),
     );
-    let known = scan(&models, None, &[]);
-    assert_eq!(known.len(), 1);
-    let refused = remove_now(&models, None, &[], "acme/Tiny-GGUF:Q8_0").unwrap_err();
+    // A linked repo folder is never entered (22c review), so the version is
+    // not even listed; Remove from disk finds nothing to delete.
+    let known = scan(&models, &Sources::default(), &[]);
+    assert!(known.is_empty());
+    let refused = remove_now(&models, &Sources::default(), &[], "acme/Tiny-GGUF:Q8_0").unwrap_err();
     assert!(
-        matches!(refused, Failure::Refused(Refusal::Outside(_))),
+        matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))),
         "{refused:?}"
     );
     assert_eq!(would_free(&models, &known, "acme/Tiny-GGUF", None), 0);
@@ -193,9 +197,12 @@ fn s19_24_one_file_outside_stops_the_removal_before_anything_is_deleted() {
     // The projector's folder leads outside.
     fs::remove_dir_all(repo_dir.join("mm")).unwrap();
     link_folder(&outside, &repo_dir.join("mm"));
-    assert_eq!(scan(&models, None, &[]).len(), 1);
-    let refused = remove_now(&models, None, &[], "acme/Eyes-GGUF:Q8_0").unwrap_err();
-    assert!(matches!(refused, Failure::Refused(Refusal::Outside(_))));
+    // A record whose file sits behind a linked folder has no copy (22c
+    // review: a folder link is never followed), so it is not listed and
+    // nothing is deleted.
+    assert!(scan(&models, &Sources::default(), &[]).is_empty());
+    let refused = remove_now(&models, &Sources::default(), &[], "acme/Eyes-GGUF:Q8_0").unwrap_err();
+    assert!(matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))));
     assert!(
         repo_dir.join("Eyes-Q8_0.gguf").exists(),
         "checked before deleting"
@@ -209,9 +216,9 @@ fn s19_24_no_models_folder_or_no_files_is_refused() {
     let scratch = Scratch::new("remove-nothing");
     let models = scratch.join("models");
     let local = [entry("Qwen3-4B", "Qwen/Qwen3-4B-GGUF:Q4_K_M")];
-    let refused = remove_now(&models, None, &local, "Qwen3-4B").unwrap_err();
+    let refused = remove_now(&models, &Sources::default(), &local, "Qwen3-4B").unwrap_err();
     assert!(matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))));
-    let refused = remove_now(&models, None, &local, "nobody").unwrap_err();
+    let refused = remove_now(&models, &Sources::default(), &local, "nobody").unwrap_err();
     assert!(matches!(refused, Failure::Refused(Refusal::NotOnDisk(_))));
     assert!(!models.exists(), "nothing was made");
 }
@@ -277,9 +284,14 @@ fn s19_24_s19_28_a_file_another_name_keeps_frees_nothing_in_the_preview_and_the_
     let record = fs::metadata(repo_dir.join(".runvil-Q8_0.json"))
         .unwrap()
         .len();
-    let promised = would_free(&models, &scan(&models, None, &[]), "acme/Tiny-GGUF", None);
+    let promised = would_free(
+        &models,
+        &scan(&models, &Sources::default(), &[]),
+        "acme/Tiny-GGUF",
+        None,
+    );
     assert_eq!(promised, record, "only the record frees space");
-    let freed = remove_now(&models, None, &[], "acme/Tiny-GGUF:Q8_0").unwrap();
+    let freed = remove_now(&models, &Sources::default(), &[], "acme/Tiny-GGUF:Q8_0").unwrap();
     assert_eq!(freed, promised, "the preview and the removal agree");
     assert!(!repo_dir.join("Tiny-Q8_0.gguf").exists());
     assert_eq!(fs::read(&blob).unwrap(), b"weights");

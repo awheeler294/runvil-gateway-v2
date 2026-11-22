@@ -507,3 +507,96 @@ Review fixes (each test written first and seen failing, except where said):
 More decisions proposed: S-2.20's `local.cache_dir (<folder>)` names the
 llama.cpp folder, the one that overlaps; at most 32 links are followed on
 the way to one path.
+
+## Done: 22c
+
+Behind the scenes only; nothing on the page changed. The Local list now
+also shows files put into the models folder by hand, and leaves out helper
+models.
+- **Hidden models (S-19.5):** llama.cpp's test models (`ggml-org/models`,
+  `stories260k.gguf`), the speech and embedding helpers (SPEC's 32 repos,
+  R-67's 14, `bge-small-en-v1.5` files, a folder whose `config.json` names
+  Whisper, at most 4 MiB read) and the embedding model in use
+  (`[local] embedding_model` and its GGUF repo) are left out of the models
+  folder and the Hugging Face caches. `[[local_model]]` entries are never
+  hidden.
+- **Files put into the models folder (S-19.8, S-19.9, S-19.14):** GGUF files
+  directly in the models folder and one folder down are listed by their full
+  path (`added_by` `models_folder`, `location` `gateway`, not removable),
+  with S-19.9's projector rule; a split model is listed once, by its first
+  part, with the other parts found beside it. At most 2,000 entries are
+  looked at.
+- **Downloads without a record (S-19.7):** GGUF files in an `<org>/<repo>`
+  folder that no record lists are labelled into versions and listed as
+  downloads (a download whose record could not be written still shows).
+  Any folder two levels down counts as `<org>/<repo>`, as the spec says.
+- **Copies in the Hugging Face cache (S-17.18):** a record whose files are
+  in the cache (same size; a cache link's blob name is its SHA-256) is
+  listed, with `location` `hf_cache`, not removable; Remove from disk
+  refuses it with the cache's words. The version list counts cache copies
+  for `downloaded`. Downloads do not yet reuse cache copies (S-18.2).
+- **Loading a found model (S-19.4):** it loads from its file where it was
+  found (the cache's own files, never fetched, the cache untouched), as an
+  entry whose `source` is that file. The projector is found with it but is
+  not given to the model server until vision (S-14) is built.
+- **The default cache (S-19.40):** `<home>/.cache/huggingface/hub` is listed
+  too, read only, after the cache in use, when another one is set.
+
+Files: new `library/disk/hidden.rs`, `disk/folder.rs`, `disk/models_folder.rs`
+(each with its `-tests.rs`) and `disk/sources-tests.rs`; changes in
+`library.rs` (the cache builder moved to `disk.rs`, now 460 lines), `disk.rs`
+(`Sources`, the builders), `known.rs`, `found.rs`, `target.rs`, `remove.rs`,
+`disk/hf_cache.rs` (`cache_copy`), `download/record.rs`
+(`Copies::with_cache`), `hf.rs`, `hf/routes.rs`, `hf/versions.rs`,
+`settings.rs` (`embedding_model` read), `startup/services.rs`,
+`downloads/job.rs` and `downloads/run.rs` (models folder only, as before),
+the `list_library` description and example. Conformance: new
+`tests/found/models_folder.rs` and `tests/found/loads.rs`. No new library.
+`docs/openapi.json` refreshed.
+
+Left for later parts: S-19.40's earlier cache locations from
+`hf-cache-history.toml` and "an older cache location some tools used"
+(asked: S-2.17 says that list is used only for cache sizes, and the spec
+names no older location); the projector at load (S-14); an adapter refused at
+load (S-15.7); downloads reusing cache copies (S-18.2); hidden models in
+other apps', remembered and scan folders (22d, 22e).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): a split model's
+other parts go with its first part; in the models folder a folder link is
+never entered and a file link is judged before it is followed; the models
+folder's own files come first, then each folder in name order; unrecorded
+versions get S-17.16's projector among all the folder's projectors; a found
+model's `source` is its first file; `[local] embedding_model` is read as
+written for hiding (S-15.39's checks come later); a download with any file in
+the cache is `hf_cache` and not removable.
+
+Review fixes (each test written first and seen failing, except where said):
+- **Remove from disk's words:** a `[[local_model]]` entry whose download's
+  files are copies in the Hugging Face cache now gets S-19.24's cache text,
+  not "a file you set in gateway.toml"
+  (`s19_24_s17_18_an_entry_whose_download_is_a_cache_copy_gets_the_cache_text`).
+- **Folder links are never entered in the models folder's downloads walk:**
+  an owner or repo folder that is a link or junction, and a folder link on
+  the way to a recorded file, are skipped, so nothing leads into another
+  app's folder or to another computer
+  (`s19_7_s2_19_the_downloads_walk_never_enters_a_folder_link`). The same
+  test for the hand-put walk passed at once. Two Remove from disk tests
+  (inside and outside) that used a linked repo folder now expect the version
+  not to be listed at all (404 `model_not_found`, nothing deleted).
+- **Cache copies and hidden-model checks judge every link first:** a linked
+  `snapshots` folder or a linked folder inside a snapshot is never entered
+  (`s17_18_s19_6_a_folder_link_on_the_way_to_a_cache_copy_is_never_followed`,
+  also for the cache listing); `config.json` is read only once every link on
+  its way is judged, and a linked `snapshots` folder is never read for it
+  (`s19_5_a_linked_snapshots_folder_is_never_read`).
+- **A download being written is not listed early:** while a download job is
+  writing into a repo's folder, its files without a record are not listed
+  (the record is written last). Its finished, recorded versions stay listed,
+  so a model already running is not unloaded mid-download
+  (`s19_7_s18_17_a_folder_a_download_is_writing_lists_no_unrecorded_version`).
+  The library asks the download manager's jobs.
+- **The copy-identity rule is tested from text** (a blob's name, the
+  SHA-256 comparison), since this account cannot make file links and a
+  junction cannot point at a file
+  (`s17_18_a_blob_s_name_decides_a_copy_by_text`, passed at once: a
+  refactor); the file-link half still runs where links can be made.

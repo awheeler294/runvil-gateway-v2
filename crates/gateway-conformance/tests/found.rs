@@ -4,6 +4,10 @@
 //! (R-41.3), and a folder setting inside another app's private folder stops
 //! start-up (S-2.16, S-2.19). In `found/hf_cache.rs` (part 22b): the models
 //! in the Hugging Face cache are listed, and the cache is only read (S-19.6).
+//! In `found/models_folder.rs` and `found/loads.rs` (part 22c): files put
+//! into the models folder, hidden models, the default cache when another is
+//! set, and a cache model loading from the cache (S-19.8, S-19.5, S-19.40,
+//! S-19.4).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -64,3 +68,11 @@ mod protected;
 #[cfg(test)]
 #[path = "found/hf_cache.rs"]
 mod hf_cache;
+
+#[cfg(test)]
+#[path = "found/models_folder.rs"]
+mod models_folder;
+
+#[cfg(test)]
+#[path = "found/loads.rs"]
+mod loads;

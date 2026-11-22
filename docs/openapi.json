@@ -689,7 +689,7 @@
     "/admin/library": {
       "get": {
         "operationId": "list_library",
-        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, the models in the Hugging Face cache (only read, never removed), and whether each is loaded. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
+        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set (only read, never removed), and whether each is loaded. Helper models other features download are left out. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
         "tags": [
           "Models already on the computer"
         ],
@@ -735,6 +735,26 @@
                       "state": "ready",
                       "error": null,
                       "loaded": true,
+                      "reload_required": false,
+                      "memory_warning": null
+                    },
+                    {
+                      "name": "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf",
+                      "title": "my-finetune-Q4_K_M",
+                      "author": "local file",
+                      "quant": "GGUF",
+                      "repo": null,
+                      "downloaded": true,
+                      "size_bytes": 2497281024,
+                      "location": "gateway",
+                      "removable": false,
+                      "files": [
+                        "C:\\Users\\you\\.runvil\\models\\my-finetune-Q4_K_M.gguf"
+                      ],
+                      "added_by": "models_folder",
+                      "state": "unloaded",
+                      "error": null,
+                      "loaded": false,
                       "reload_required": false,
                       "memory_warning": null
                     },

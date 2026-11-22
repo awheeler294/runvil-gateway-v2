@@ -150,6 +150,8 @@ pub(crate) struct Settings {
     /// `[local] cache_dir`, `model_storage_dir` and `[hf] cache_dir`
     /// (S-2.16, S-2.17).
     pub(crate) folders: Folders,
+    /// `[local] embedding_model` as written, for the hidden models (S-19.5).
+    pub(crate) embedding_model: Option<String>,
     /// `[server] max_request_mb` in bytes: the largest request body
     /// (S-2.29).
     pub(crate) request_limit: usize,
@@ -253,6 +255,7 @@ struct Local {
     cache_dir: Option<String>,
     model_storage_dir: Option<String>,
     scan_dirs: Option<toml::Value>,
+    embedding_model: Option<String>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -381,6 +384,7 @@ pub(crate) fn parse_with(
             first_token_seconds: timeouts.first_token,
             stream_stall_seconds: timeouts.stream_stall,
             folders,
+            embedding_model: document.local.embedding_model,
             request_limit: server.request_limit,
             notes,
         }),

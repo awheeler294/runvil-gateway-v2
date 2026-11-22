@@ -297,3 +297,44 @@ fn s17_17_a_list_beyond_the_safety_net_is_refused_not_cut() {
     );
     assert!(within_bounds("a/b", &files[..MAX_MODEL_FILES]).is_ok());
 }
+
+#[test]
+fn s17_18_s17_19_the_version_list_counts_copies_in_the_hugging_face_cache() {
+    let dir = Scratch::new("hf-versions-cache");
+    let models = dir.path().join("models").join("acme").join("X-GGUF");
+    let cache = dir.path().join("hub");
+    let snapshot = cache
+        .join("models--acme--X-GGUF")
+        .join("snapshots")
+        .join("1");
+    fs::create_dir_all(&snapshot).unwrap();
+    fs::write(snapshot.join("X-Q4_K_M.gguf"), [0u8; 400]).unwrap();
+    fs::write(snapshot.join("mmproj-X-f16.gguf"), [0u8; 50]).unwrap();
+    let rows = |copies: &Copies| {
+        serde_json::to_value(versions("acme/X-GGUF", &listing(), copies)).unwrap()["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["quant"].as_str().unwrap().to_owned(),
+                    row["downloaded"].clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let without = rows(&Copies::read(&models));
+    assert!(
+        without
+            .iter()
+            .all(|(_, downloaded)| *downloaded == json!(false)),
+        "{without:?}"
+    );
+    let with = rows(&Copies::read(&models).with_cache(Some(&cache), "acme", "X-GGUF"));
+    let downloaded: Vec<&str> = with
+        .iter()
+        .filter(|(_, downloaded)| *downloaded == json!(true))
+        .map(|(quant, _)| quant.as_str())
+        .collect();
+    assert_eq!(downloaded, ["Q4_K_M"]);
+}
