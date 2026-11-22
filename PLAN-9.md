@@ -716,3 +716,100 @@ Files: `notes/read.rs`, `kept.rs`, `answer.rs`, `summary.rs`, `notes.rs`
 `github/releases.rs` (a list request with its own page size),
 `llama/scratch.rs` (a test-only fake release list), `http-keyless-tests.rs`,
 conformance `tests/llama/notes.rs`.
+
+## Done: 9g
+
+The Gateway now has the **processor fallback** (S-13.35 to S-13.40) and
+removes leftover processor-only copies at start-up (S-1.16).
+- **When:** only for the Gateway's own llama.cpp install (`own`), a Vulkan
+  build (by the file names beside the program, S-12.1) whose record counts
+  as automatic (`auto`, marked unavailable, or an old record without a
+  choice), with automatic placement. The rule also knows every placement
+  option and variable of S-13.35; only the Gateway's own environment exists
+  to check today (the model's own settings come with sections 11 and 12).
+  A program from the settings, `RUNVIL_LLAMA_SERVER` or `PATH` never falls
+  back.
+- **The replay:** when such a start on the card crashes hard (on Windows an
+  exit code of 0xC0000000 or above, or 3; elsewhere SIGILL, SIGABRT, SIGBUS,
+  SIGFPE or SIGSEGV), and was not cancelled, the warning of S-13.37 is
+  logged and the start is replayed once on the processor: from a new folder
+  `<home>/.runvil/runtime/llama-cpu-<16 hex digits>` holding the owner file
+  (the Gateway's process id, written first) and hard links (copies where
+  linking fails) of the program and every library beside it except the
+  graphics ones, with `--fit on` left out and `--gpu-layers 0 --fit off
+  --device none` added. Without a processor library (`ggml-cpu*`) there is
+  no replay and the folder goes. A failed replay ends the load with its
+  error; there is never a second round. An ordinary error exit is not
+  replayed.
+- **Kept until unloaded:** a reload by the load route and a restart after
+  the model server died start on the processor straight away (from a new
+  copy); unloading, making room, a cancelled or failed load forget it. If
+  the copy cannot be made again, the load fails with S-13.39's message.
+- **Reported:** the load route's answer has `cpu_fallback`
+  (`vulkan_startup_crash`, or null). `docs/openapi.json` and the page's
+  generated types were refreshed by `cargo xtask docs`; nothing on the page
+  changed.
+- **Removed:** a copy's folder goes when its model server stops (retried
+  for 3 seconds, the owner file last) or its replay fails. At start-up,
+  after leftover model servers are stopped, each `llama-cpu-<16 hex>`
+  folder whose owner file names a process that is no longer running is
+  removed (retried for 3 seconds when a model server was just stopped); a
+  folder without an owner file, or with anything else in it, is left
+  alone, and nothing else in the runtime folder is touched.
+- **Not yet (decision 166):** S-12.5's Vulkan reading is feature 13, so
+  every reading counts as "other": a start on the card has S-13.36's limits
+  for that case (the stall window, and a total of three times it or 180 s
+  per GiB of the model, never above `load_max_seconds`); a stall is never
+  replayed and `vulkan_startup_stall` / `vulkan_no_device` never happen.
+
+Files: new `llama/fallback.rs` with `llama/fallback/` (`when.rs`,
+`copy.rs`, `limits.rs`, `leftovers.rs`) and their tests; `llama/server.rs`
+(the copy, the exit status, the replay's options) with its `/props`
+reading split into the new `llama/server/props.rs` to stay under 500 lines;
+`llama/load.rs` (the start goes through the fallback), `llama/models.rs`
+and `models/usage.rs` (the kept reason), `llama/loads.rs` and
+`loads/routes.rs` (`cpu_fallback`), `llama/manage.rs` (the program's
+source shared), `llama/identity.rs` (whether a process runs), `llama.rs`
+(start-up step 6), `startup/services.rs`, `system.rs` (`cards` visible to
+the llama area). The fake llama-server can exit with a full 32-bit code
+(`crash_code`), crash unless given `--device none`
+(`crash_unless_device_none`), reads `--device`, finds its state folder
+through `FAKE_LLAMA_SERVER_STATE_DIR` when no pointer file is beside it (a
+processor-only copy), and can be zipped with empty library stand-ins.
+Outside tests in the new `gateway-conformance/tests/llama/fallback.rs`; two
+load-answer tests now expect `"cpu_fallback": null`. All inside existing
+areas. not-yet-built.txt: S-1.16, S-13.19 and S-13.20 are gone; S-1.1 and
+S-13.35 to S-13.40 say what is still missing.
+
+Review fixes (9g; each test written first; which failed before the fix):
+- A start on the card that may fall back and is ended by its time limits
+  now says S-13.37's own words ("llama-server did not finish starting on
+  the auto-selected Vulkan build (no loading progress | startup time limit
+  reached). If this keeps happening, switch llama.cpp to the
+  processor-only build ..."), not S-1.11's. Tests
+  `s13_37_a_card_start_ended_by_its_limits_says_so` (inside) and, from
+  outside, `s13_37_s13_36_a_card_start_ended_by_its_limits_says_so` (a
+  fake that hangs quietly, and one that keeps printing); the outside one
+  failed first.
+- Removing a copy never goes through a link: before each try the folder is
+  checked without following links, and a folder that is a link, junction
+  or other reparse point loses only the link; links inside it lose only
+  themselves. `s13_38_s1_16_a_folder_that_is_a_junction_loses_only_the_link`
+  failed first (the files the junction pointed to were deleted);
+  `s1_16_a_junction_named_as_a_copy_never_loses_what_it_points_to` passed
+  at once (start-up already skipped links). Only the first 64 bytes of an
+  owner file are read (`s1_16_only_the_start_of_the_owner_file_is_read`).
+- A reload that keeps the fallback and then fails before starting (the
+  model not found again) now forgets it, as any failed load does; the
+  reload's unload and keeping the reason are one step under the models'
+  lock. Test `s13_39_s13_40_a_processor_fallback_is_kept_until_unloaded_or_a_load_ends_otherwise`
+  (inside). The "not found again" case itself has no test (it needs the
+  model to disappear between two looks).
+- Added tests (passed at once): `s13_39_a_failed_load_forgets_it` (a reload
+  whose model file has gone; the next load tries the card again),
+  `s13_37_s10_9_a_cancelled_card_start_is_not_replayed`, and the old copy is
+  gone after a reload (in `s13_39_s13_40_kept_until_unloaded`). New outside
+  file `tests/llama/fallback_more.rs`, split from `fallback.rs` to stay
+  under 500 lines.
+- not-yet-built.txt: S-1.16 is back as "partly built: Linux and macOS
+  (nothing removed there yet)", like S-1.14 and S-1.15.

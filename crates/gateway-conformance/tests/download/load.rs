@@ -42,6 +42,7 @@ fn s10_5_s3_8_s18_13_a_load_downloads_missing_files_with_the_owners_token_only_f
         json!({
             "status": "loaded", "model": MODEL, "evicted": [],
             "context": 16384, "max_context": null, "memory_warning": null,
+            "cpu_fallback": null,
         })
     );
     assert_downloaded(home, &setup.bytes);

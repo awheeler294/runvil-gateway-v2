@@ -13,7 +13,7 @@
 # ones that are not fully built, and record the new commit below.
 # spec commit: 4a7197d39c05f297eed6627b23ee2ba667ccbdd7
 
-S-1.1  partly built: in step 6 removing leftover processor-only copies (S-1.16); a request that would start a model server waiting for step 6
+S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
 S-1.5
@@ -22,7 +22,7 @@ S-1.11  partly built: the resident memory on Linux and macOS (read on Windows on
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
 S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
 S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is ever stopped there)
-S-1.16
+S-1.16  partly built: Linux and macOS (nothing removed there yet)
 S-1.17  partly built: the restart count shown in `/admin/status` (`local_models`, S-10.25; it is counted); `POST /models/load` (S-4.13); the other routes that use a model (only chat is built)
 S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page; `GET /v1/models/{id}` (S-9.6)
 S-1.19  partly built: only the load a chat request starts to restart a dead model server (S-1.17) is abandoned; loads by a request (`load_on_request`, S-10.2); other requests do not wait on a load (they are answered `model_loading`), so none starts a fresh one
@@ -342,15 +342,13 @@ S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
 S-13.18
-S-13.19  partly built: `auto` or `backend_choice_unavailable` counting as automatic for the processor fallback (S-13.35); the install command's, the install route's, the update's and the switch's parts are built
-S-13.20  partly built: an old record counting as automatic for the processor fallback (S-13.35); the install command, updates and switching keeping an old record's backend are built
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
-S-13.35
-S-13.36
-S-13.37
-S-13.38
-S-13.39
-S-13.40
+S-13.35  partly built: the model's own placement settings (`gpu_layers`, `gpus`, `tensor_split`, `n_cpu_moe`, `extra_args`, `env`) do not exist yet (S-11, S-12); the rule takes them once they come, and reads only the Gateway's environment now
+S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every reading counts as "other" (OVERNIGHT-DECISIONS.md 166), so the suspect limits and "only memory growth counts as progress" are never used
+S-13.37  partly built: the stall replay and a `none` reading starting on the processor at once (need S-12.5); the retries that come first (S-15.25, S-12.43, S-12.38) and replaying the start with its helper model first (S-15)
+S-13.38  partly built: `--no-mmproj-offload` with a projector (projectors are not passed to the model server yet) and the helper model's options (S-15); leaving out S-12's offload plan comes with section 12
+S-13.39  partly built: "or `gpu_layers` 0" (no such setting yet, S-11); idle unload and a change of cards forgetting it (S-10.14, S-12)
+S-13.40  partly built: the model's entry in `/admin/status` (S-10.25); `fit` null and no card memory held (S-12.32, S-12.37); `vulkan_startup_stall` and `vulkan_no_device` (S-12.5)
 S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1
 S-14.2

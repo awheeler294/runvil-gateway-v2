@@ -82,6 +82,32 @@ fn start_of(handle: windows_sys::Win32::Foundation::HANDLE) -> u64 {
     (ticks / 10_000_000).saturating_sub(EPOCH_GAP)
 }
 
+/// Whether a process with id `pid` is running (S-1.16): one that cannot be
+/// opened for lack of rights still runs.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "opening a process is a Windows call")]
+pub(crate) fn is_running(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    };
+    let rights = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
+    // SAFETY: a plain call; a null handle means it failed.
+    let handle = unsafe { OpenProcess(rights, 0, pid) };
+    if handle.is_null() {
+        // SAFETY: a plain call, right after the failed open.
+        return unsafe { GetLastError() } == ERROR_ACCESS_DENIED;
+    }
+    !Running { handle }.has_exited()
+}
+
+/// Whether a process with id `pid` is running: nothing can be read here,
+/// so every process counts as running and nothing is removed.
+#[cfg(not(windows))]
+pub(crate) fn is_running(_pid: u32) -> bool {
+    true
+}
+
 /// A running process, held open by its handle (closed when dropped).
 #[derive(Debug)]
 pub(crate) struct Running {

@@ -8,3 +8,6 @@ on what's new. Newest last.
   The Gateway can now update llama.cpp, or switch to another build (for
   example processor only), while it runs, stopping models safely first.
   There is no button on the page yet (the sketch `sketches/llama-cpp.html` waits for your OK).
+- **12:34 AM, feature 9f (llama.cpp release notes).** The Gateway can now
+  list what each newer llama.cpp release changes, one line per release,
+  with links only to GitHub. Nothing new to see on the page yet (same sketch).

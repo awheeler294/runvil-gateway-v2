@@ -1680,3 +1680,26 @@ The owner is away; these are within the spec and easy to change later.
      sets `truncated`, and is kept like a failure (asked again after 60 s).
 218. **A GitHub address written with a backslash stays plain text** (9f
      review), and a Markdown link's address is cleaned like a bare one.
+
+## Sprint 11: feature 9g, the processor fallback
+
+219. **The S-13.37 warning is logged word for word**, "(stopped making
+     progress)" included, even when the cause was a crash.
+220. **The processor replay drops `--fit on` and any layer-count options**
+     before adding `--gpu-layers 0 --fit off --device none`.
+221. **Loads that can fall back to the processor get S-13.36's own time
+     limits**, as the spec says word for word: a total of 30 minutes for
+     models up to 10 GB, 3 minutes per GB from 10 to 20 GB, and 60
+     minutes from 20 GB up. Before, every load had 60 minutes. **For the
+     owner:** this affects the Gateway's automatic Vulkan build, which is
+     what Intel computers (your Arc laptop) and AMD computers without ROCm
+     get; other builds are unchanged. PLAN-9.md had guessed "normal limits
+     apply"; the spec says otherwise, so the spec was followed. The spec
+     notes these numbers come from Studio. Raising `load_max_seconds` no
+     longer gives small models more than 30 minutes.
+222. **The fallback copy's owner file holds the process number as plain
+     digits.** A folder whose owner file holds no number is left alone; a
+     process the Gateway may not look at counts as still running; on
+     Linux and macOS nothing is removed yet (feature 40).
+223. **An abandoned restart (S-1.19) forgets the processor fallback**, and
+     so does a build that can no longer fall back.

@@ -13,7 +13,7 @@
 //! and a request waits for it at most [`WAIT`], so a hung graphics driver
 //! never keeps an answer past Workshop's 30-second limit (C-8.4).
 
-mod cards;
+pub(crate) mod cards;
 mod disk;
 pub(crate) mod hardware;
 mod machine;

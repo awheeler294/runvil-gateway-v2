@@ -15,19 +15,23 @@
 //! ([`super::children`], S-1.14) from its start until it is stopped or let
 //! go of.
 
+mod props;
+
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::children::{Entry, Record};
+use super::fallback::{self, copy::Copy};
 use super::models::Models;
 use super::output::{self, Output};
 use super::{job, memory, port::Ports};
 use crate::llama::install::percent;
 use crate::progress::{Progress, Summary};
+use props::props;
 
 /// How often the health check is asked (S-1.10).
 const HEALTH_EVERY: Duration = Duration::from_millis(250);
@@ -61,7 +65,7 @@ pub(crate) struct Limits {
 }
 
 /// What one start needs.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Launch<'a> {
     /// The model server program (S-13).
     pub(crate) program: &'a Path,
@@ -85,6 +89,12 @@ pub(crate) struct Launch<'a> {
     pub(crate) progress: &'a Progress,
     /// The record of running model servers (S-1.14).
     pub(crate) record: &'a Record,
+    /// For a start on the card that may fall back (S-13.37): set to how
+    /// it exited when it exited by itself during the load; its time limits
+    /// end it with S-13.37's message.
+    pub(crate) card: Option<&'a OnceLock<ExitStatus>>,
+    /// For a replay on the processor: the copy it runs from (S-13.38).
+    pub(crate) copy: Option<Arc<Copy>>,
 }
 
 /// A model server that answered its health check, and what it reported.
@@ -112,6 +122,8 @@ pub(crate) struct Server {
     /// Its entry in the record (S-1.14), removed when it is stopped or let
     /// go of.
     recorded: Option<(Record, Entry)>,
+    /// Its processor-only copy, removed with its entry (S-13.38).
+    copy: Option<Arc<Copy>>,
 }
 
 impl Server {
@@ -125,6 +137,7 @@ impl Server {
             output: Output::default(),
             stopped: AtomicBool::new(false),
             recorded: None,
+            copy: None,
         }
     }
 
@@ -170,11 +183,13 @@ impl Server {
         }
     }
 
-    /// Removes its record entry (S-1.14).
+    /// Removes its record entry (S-1.14) and its processor-only copy
+    /// (S-13.38).
     fn forget(&self) {
         if let Some((record, entry)) = &self.recorded {
             record.remove(entry);
         }
+        fallback::copy::remove_if(self.copy.as_deref());
     }
 
     /// [`Self::stop`]'s ending of the process; whether it has exited.
@@ -276,6 +291,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         launch.context,
         launch.build_options,
     );
+    let args = fallback::processor_options(launch.copy.is_some(), args);
     let mut command_line = launch.program.display().to_string();
     for arg in &args {
         command_line.push(' ');
@@ -315,6 +331,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         output,
         stopped: AtomicBool::new(false),
         recorded: Some((launch.record.clone(), entry)),
+        copy: launch.copy.clone(),
     });
     models.started(name, &server);
     let waited = wait_until_ready(launch, models, &server, port, &key).await;
@@ -372,6 +389,7 @@ async fn wait_until_ready(
             return Err(CANCELLED.to_owned());
         }
         if let Some(status) = server.exited() {
+            let _ = launch.card.map(|exit| exit.set(status));
             tokio::time::sleep(COLLECT).await;
             return Err(server.output().quoted(&format!(
                 "model \"{name}\": llama-server exited during load ({status})."
@@ -394,17 +412,22 @@ async fn wait_until_ready(
             progressed = now;
             loaded(launch, models, highest);
         }
+        let card = launch.card.is_some();
         if now.duration_since(progressed) >= launch.limits.stall {
-            return Err(server.output().quoted(&format!(
+            let generic = format!(
                 "model \"{name}\": llama-server showed no sign of loading progress for {} s.",
                 launch.limits.stall.as_secs()
-            )));
+            );
+            let message = fallback::limit_message(card, name, fallback::NO_PROGRESS, generic);
+            return Err(server.output().quoted(&message));
         }
         if now.duration_since(began) >= launch.limits.max {
-            return Err(server.output().quoted(&format!(
+            let generic = format!(
                 "model \"{name}\": llama-server was not ready after {} s.",
                 launch.limits.max.as_secs()
-            )));
+            );
+            let message = fallback::limit_message(card, name, fallback::STARTUP_LIMIT, generic);
+            return Err(server.output().quoted(&message));
         }
         tokio::time::sleep(HEALTH_EVERY).await;
     }
@@ -421,65 +444,6 @@ fn loaded(launch: &Launch<'_>, models: &Models, bytes: u64) {
             text: format!("Starting {} {}%", launch.name, percent(bytes, total)),
         });
     }
-}
-
-/// How many times `/props` is asked before giving up.
-const PROPS_TRIES: usize = 3;
-
-/// The context size and chat template a ready model server reports in its
-/// `/props` (`default_generation_settings.n_ctx`, `chat_template`), asked
-/// up to [`PROPS_TRIES`] times, [`HEALTH_EVERY`] apart, each within
-/// [`HEALTH_LIMIT`]. When it still cannot be read, a warning naming the
-/// model is logged and both are `None`.
-async fn props(name: &str, port: u16, key: &str) -> (Option<u32>, Option<String>) {
-    let mut reason = String::new();
-    for try_number in 1..=PROPS_TRIES {
-        if try_number > 1 {
-            tokio::time::sleep(HEALTH_EVERY).await;
-        }
-        match props_once(port, key).await {
-            Ok(bytes) => return read_props(&bytes),
-            Err(why) => reason = why,
-        }
-    }
-    tracing::warn!(
-        "model \"{name}\": could not read llama-server's /props ({reason}); its context and chat template are unknown"
-    );
-    (None, None)
-}
-
-/// One ask of `/props`: its body, or why not.
-async fn props_once(port: u16, key: &str) -> Result<Vec<u8>, String> {
-    let client = client()?;
-    let url = format!("http://127.0.0.1:{port}/props");
-    let answer = client
-        .get(&url)
-        .bearer_auth(key)
-        .send()
-        .await
-        .map_err(|error| error.to_string())?;
-    let status = answer.status();
-    if !status.is_success() {
-        return Err(format!("it answered {}", status.as_u16()));
-    }
-    let bytes = answer.bytes().await.map_err(|error| error.to_string())?;
-    Ok(bytes.to_vec())
-}
-
-/// [`props`]'s reading of the body `bytes`.
-pub(crate) fn read_props(bytes: &[u8]) -> (Option<u32>, Option<String>) {
-    let Ok(value) = serde_json::from_slice::<serde_json::Value>(bytes) else {
-        return (None, None);
-    };
-    let context = value["default_generation_settings"]["n_ctx"]
-        .as_u64()
-        .and_then(|n| u32::try_from(n).ok())
-        .filter(|n| *n > 0);
-    let template = value["chat_template"]
-        .as_str()
-        .filter(|template| !template.is_empty())
-        .map(str::to_owned);
-    (context, template)
 }
 
 #[cfg(test)]

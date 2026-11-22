@@ -192,3 +192,46 @@ fn s18_16_loads_fetching_files_are_listed_until_their_bytes_have_come() {
     models.download_progress("a", 1, 10);
     assert!(models.fetching()[0].since >= since);
 }
+
+#[test]
+fn s13_39_s13_40_a_processor_fallback_is_kept_until_unloaded_or_a_load_ends_otherwise() {
+    use crate::llama::fallback::Reason;
+
+    let models = Models::new(["m".to_owned()], 0);
+    models.try_begin("m", State::Loading);
+    models.fell_back("m", Reason::StartupCrash);
+    // Reported only while ready (S-13.40).
+    assert_eq!(models.cpu_fallback("m"), None);
+    assert!(ready(&models, "m"));
+    assert_eq!(models.cpu_fallback("m"), Some(Reason::StartupCrash));
+    // A reload keeps it, in one step with the unload.
+    assert!(matches!(
+        models.unload_keeping_fallback("m"),
+        Unload::Nothing
+    ));
+    assert_eq!(models.kept_fallback("m"), Some(Reason::StartupCrash));
+    assert_eq!(models.cpu_fallback("m"), None);
+    // A reload of a model answering a request is refused and keeps it.
+    models.try_begin("m", State::Loading);
+    assert!(ready(&models, "m"));
+    let request = models.request("m");
+    assert!(matches!(
+        models.unload_keeping_fallback("m"),
+        Unload::Busy(1)
+    ));
+    assert_eq!(models.kept_fallback("m"), Some(Reason::StartupCrash));
+    drop(request);
+    // An unload forgets it.
+    assert!(matches!(models.unload("m", false), Unload::Nothing));
+    assert_eq!(models.kept_fallback("m"), None);
+    // So does a cancelled load (an unload during a load, an abandoned one).
+    models.fell_back("m", Reason::StartupCrash);
+    models.try_begin("m", State::Loading);
+    assert!(matches!(models.unload("m", false), Unload::Cancel(None)));
+    models.cancelled("m", false);
+    assert_eq!(models.kept_fallback("m"), None);
+    // And forgetting by name (a failed load, S-13.39).
+    models.fell_back("m", Reason::StartupCrash);
+    models.forget_fallback("m");
+    assert_eq!(models.kept_fallback("m"), None);
+}

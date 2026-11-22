@@ -25,13 +25,14 @@ pub(crate) mod update;
 pub(crate) mod update_check;
 
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, PoisonError};
 
 use axum::http::StatusCode;
 use std::time::{Duration, SystemTime};
 
 use super::Environment;
 use super::choose::{Choice, Platform};
+use super::fallback::SharedSource;
 use super::find::Source;
 use super::github::{GitHub, REPO, Release};
 use super::pick::pick;
@@ -83,8 +84,8 @@ pub(crate) struct Manage {
     /// The llama.cpp job.
     pub(crate) job: job::Job,
     /// Where the program in use came from; `None` until found, or when
-    /// nothing was.
-    source: Mutex<Option<Source>>,
+    /// nothing was. Shared with the processor fallback (S-13.35).
+    source: SharedSource,
     /// The install folder and its working folders.
     folders: Folders,
     /// GitHub's address and token, and the graphics tools.
@@ -114,7 +115,7 @@ impl Manage {
     pub(crate) fn new(folders: Folders, environment: Environment) -> Self {
         Self {
             job: job::Job::default(),
-            source: Mutex::new(None),
+            source: SharedSource::default(),
             folders,
             environment,
             latest: cache::Latest::default(),
@@ -194,6 +195,12 @@ impl Manage {
         let look = super::look(&self.folders, setting, &self.environment);
         self.found(super::source_of(&look, setting));
         found(super::program(look));
+    }
+
+    /// Where the program in use came from, as the processor fallback reads
+    /// it (S-13.35).
+    pub(crate) fn shared_source(&self) -> SharedSource {
+        Arc::clone(&self.source)
     }
 
     /// Where the program in use came from.

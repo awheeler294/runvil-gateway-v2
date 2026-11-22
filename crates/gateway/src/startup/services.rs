@@ -62,7 +62,19 @@ pub(super) fn services(
     models.waiting_for_start_up(start_up_models);
     let library = library(places, settings, &models)?;
     let jobs = crate::downloads::Jobs::default();
-    let loader = loader(places, settings, progress, (&models, &jobs));
+    let manage = Arc::new(
+        llama::manage::Manage::new(
+            llama::folders(places),
+            llama::Environment::from_env(|name| std::env::var_os(name)),
+        )
+        .with_setting(settings.llama_server_path.clone()),
+    );
+    let fallback = llama::fallback::Fallback::new(
+        places.runtime_dir.clone(),
+        places.llama_dir.clone(),
+        manage.shared_source(),
+    );
+    let loader = loader(places, settings, progress, (&models, &jobs, fallback));
     let token = hf_token(settings.hf_token.as_deref(), secrets);
     let downloads = Arc::new(crate::downloads::Downloads::new(
         jobs,
@@ -76,13 +88,6 @@ pub(super) fn services(
         models.clone(),
         Arc::clone(&library),
     ));
-    let manage = Arc::new(
-        llama::manage::Manage::new(
-            llama::folders(places),
-            llama::Environment::from_env(|name| std::env::var_os(name)),
-        )
-        .with_setting(settings.llama_server_path.clone()),
-    );
     let loads = Arc::new(llama::loads::Loads::new(
         Arc::clone(&loader),
         Arc::clone(&library),
@@ -104,7 +109,11 @@ fn loader(
     places: &Places,
     settings: &settings::Settings,
     progress: &Progress,
-    (models, jobs): (&llama::models::Models, &crate::downloads::Jobs),
+    (models, jobs, fallback): (
+        &llama::models::Models,
+        &crate::downloads::Jobs,
+        llama::fallback::Fallback,
+    ),
 ) -> Arc<llama::load::Loader> {
     Arc::new(llama::load::Loader {
         logs_dir: places.logs_dir.clone(),
@@ -119,6 +128,7 @@ fn loader(
         slots_dir: places.runtime_dir.join("llama-slots"),
         jobs: jobs.clone(),
         record: llama::children::Record::in_folder(&places.run_dir),
+        fallback,
     })
 }
 

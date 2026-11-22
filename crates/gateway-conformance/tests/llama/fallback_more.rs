@@ -1,0 +1,108 @@
+//! More of the processor fallback from outside (S-13.37, S-13.39): the
+//! time limits' message, a cancelled start on the card and a failed load.
+//! Split from `fallback.rs` to keep each file under 500 lines.
+#![cfg(windows)]
+
+use std::fs;
+use std::thread;
+use std::time::Duration;
+
+use gateway_conformance::GatewayCommand;
+use gateway_conformance::http::post;
+use gateway_fakes::llama::{Control, Start};
+use serde_json::json;
+
+use super::fallback::{
+    LIBRARIES, card_crash, copies, end, home_with, launch, load, loaded, on_processor, starts,
+    unload, wait_until,
+};
+use super::job::settings_with_a_model;
+use super::update::phase;
+
+/// S-13.37's message for a start on the card ended by its limits, before
+/// `Last output:`.
+fn cut_off(why: &str) -> String {
+    format!(
+        "model \"tiny\": llama-server did not finish starting on the auto-selected Vulkan build ({why}). If this keeps happening, switch llama.cpp to the processor-only build (from the Settings page, or runvil-gateway --install-llama-cpp --backend cpu) to run models without the Vulkan driver. Last output:"
+    )
+}
+
+#[test]
+fn s13_37_s13_36_a_card_start_ended_by_its_limits_says_so() {
+    // A start that hangs without a word: no loading progress for the 2 s
+    // window. One that keeps printing: the total limit (3 × 2 s).
+    for (quiet, why) in [
+        (true, "no loading progress"),
+        (false, "startup time limit reached"),
+    ] {
+        let control = Control::every_start(Start {
+            never_ready: true,
+            quiet_load: quiet,
+            ..Start::default()
+        });
+        let home = home_with("s13_37_ended_by_its_limits", &LIBRARIES, &control);
+        settings_with_a_model(&home, "\n[timeouts]\nload_stall_seconds = 2\n");
+        let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+        let answer = load(&found, false);
+        assert_eq!(answer.status, 502, "{}", answer.text());
+        let body = answer.json().unwrap();
+        let message = body["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.starts_with(&cut_off(why)), "{message}");
+        // No replay: the reading is never suspect yet (decision 166).
+        assert_eq!(starts(&home).len(), 1);
+        assert!(copies(&home).is_empty());
+        end(home, gateway);
+    }
+}
+
+#[test]
+fn s13_37_s10_9_a_cancelled_card_start_is_not_replayed() {
+    let control = Control::every_start(Start {
+        load_until_released: true,
+        ..Start::default()
+    });
+    let home = home_with("s13_37_cancelled_card_start", &LIBRARIES, &control);
+    let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+    let port = found.port;
+    let bearer = found.bearer();
+    let loading = thread::spawn(move || {
+        let body = json!({"model": "tiny"}).to_string();
+        post(port, "/admin/load-model", &[&bearer], &body).unwrap()
+    });
+    wait_until("the card start is loading", || {
+        phase(&found) == "loading" && starts(&home).len() == 1
+    });
+    unload(&found);
+    let answer = loading.join().unwrap();
+    assert_eq!(answer.status, 503, "{}", answer.text());
+    assert_eq!(answer.json().unwrap()["error"]["code"], "load_cancelled");
+    thread::sleep(Duration::from_millis(500));
+    assert_eq!(starts(&home).len(), 1);
+    assert!(copies(&home).is_empty());
+    end(home, gateway);
+}
+
+#[test]
+fn s13_39_a_failed_load_forgets_it() {
+    let control = Control::every_start(card_crash());
+    let home = home_with("s13_39_a_failed_load_forgets", &LIBRARIES, &control);
+    let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+    loaded(&load(&found, false));
+    assert_eq!(starts(&home).len(), 2);
+    // A reload whose model file has gone fails before any model server
+    // starts.
+    let gguf = home.root().join("gguf").join("tiny.gguf");
+    fs::remove_file(&gguf).unwrap();
+    let answer = load(&found, true);
+    assert_eq!(answer.status, 400, "{}", answer.text());
+    assert_eq!(starts(&home).len(), 2);
+    // With the file back, the next load tries the card again.
+    fs::write(&gguf, b"GGUF for the fake").unwrap();
+    let body = loaded(&load(&found, false));
+    assert_eq!(body["cpu_fallback"], "vulkan_startup_crash", "{body}");
+    let runs = starts(&home);
+    assert_eq!(runs.len(), 4, "{runs:?}");
+    assert!(!on_processor(&runs[2]), "{runs:?}");
+    assert!(on_processor(&runs[3]), "{runs:?}");
+    end(home, gateway);
+}

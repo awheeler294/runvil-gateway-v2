@@ -595,3 +595,15 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   or its console host may still hold the test's output for a moment after
   the test ends, as with PING.EXE above. Nothing failed; nothing else was
   running except the helper's own filtered test run.
+
+## 2026-11-22 (sprint 11, feature 9g): a new test failed once, then passed
+
+- **Test:** conformance `tests/llama/fallback.rs`
+  `s13_39_s1_17_a_restart_after_dying_starts_on_the_processor`.
+- **What happened:** while the helper wrote it, the fake model server was
+  set to exit 300 ms after it said it was ready; sometimes that beat the
+  Gateway's own health check, so the Gateway never saw it as running and
+  the test failed. The fake now exits 2,000 ms after ready, and the test
+  passed. Nothing else was running (one helper, a filtered run).
+- **Watch:** if it fails again, the cause is the same race in the test's
+  timing, not the Gateway.

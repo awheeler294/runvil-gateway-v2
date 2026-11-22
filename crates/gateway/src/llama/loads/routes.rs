@@ -198,6 +198,11 @@ pub(crate) struct Loaded {
     /// on a model found on disk whose own limit is below the 32,768 tokens
     /// Workshop's chat needs (S-11.4); else null.
     memory_warning: Option<String>,
+    /// Why it runs on the processor after its graphics driver crashed
+    /// while it started (S-13.40): `vulkan_startup_crash` in this version
+    /// (`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan
+    /// reading, S-12.5); else null.
+    cpu_fallback: Option<&'static str>,
 }
 
 /// `POST /admin/unload-model`'s answer (S-10.8).
@@ -292,6 +297,7 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 context: loaded.context,
                 max_context: None,
                 memory_warning: loaded.memory_warning,
+                cpu_fallback: loaded.cpu_fallback,
             })
         };
         match loaded.await {

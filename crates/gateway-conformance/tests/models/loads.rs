@@ -111,6 +111,7 @@ fn c8_5_s10_5_s10_8_s10_11_s10_22_s10_32_s9_1_loading_a_model_replaces_the_ones_
         json!({
             "status": "loaded", "model": OTHER, "evicted": [NAME, SECOND],
             "context": 4096, "max_context": null, "memory_warning": null,
+            "cpu_fallback": null,
         })
     );
     assert_eq!(get(&found, "/v1/models")["data"][0]["id"], OTHER);

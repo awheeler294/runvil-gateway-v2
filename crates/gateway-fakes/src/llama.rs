@@ -9,7 +9,12 @@
 //!   beside itself (in `target`, say). [`install`] copies the
 //!   program into a folder as `llama-server.exe` (`llama-server` elsewhere)
 //!   with its pointer file; [`llama_zip`] packs both into a deflated zip shaped
-//!   like llama.cpp's builds, for the fake GitHub to serve.
+//!   like llama.cpp's builds, for the fake GitHub to serve
+//!   ([`llama_zip_with_libraries`] adds empty library stand-ins). A
+//!   processor-only copy (S-13.38) holds the program and its libraries but
+//!   no pointer file: without one beside it, the program reads the state
+//!   folder from the variable [`STATE_DIR_VARIABLE`], which a test gives
+//!   the Gateway (its model servers inherit its environment).
 //! - **The control file**, `control.json` in the state folder ([`Control`]),
 //!   is read once at each start: how that start behaves (crash at start,
 //!   load slowly, never become ready, exit while ready) and how it answers
@@ -44,7 +49,6 @@ mod server;
 use std::ffi::OsString;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 
 use serde::{Deserialize, Serialize};
 
@@ -53,6 +57,7 @@ pub use control::{
     BackendError, Control, DEVICES, Hold, PLAIN_TEMPLATE, Reply, RunRecord, Start, StreamError,
     THINKING_TEMPLATE, ToolCallReply,
 };
+pub use run::Ending;
 
 use crate::FakeError;
 use crate::record::{RequestRecord, read_lines};
@@ -65,6 +70,9 @@ pub const CONTROL_FILE: &str = "control.json";
 pub const RUNS_FILE: &str = "runs.jsonl";
 /// The file whose presence in the state folder releases held replies.
 pub const RELEASE_FILE: &str = "release";
+/// The variable naming the state folder when no pointer file is beside the
+/// program.
+pub const STATE_DIR_VARIABLE: &str = "FAKE_LLAMA_SERVER_STATE_DIR";
 /// The exit code of a crash in the middle of a reply.
 pub const CRASH_CODE: u8 = 3;
 
@@ -88,13 +96,24 @@ pub struct Pointer {
 }
 
 /// The program's entry point; `args` is its command line without its name.
-pub fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
+pub fn main(args: impl Iterator<Item = OsString>) -> Ending {
     run::main(args)
 }
 
 /// The state folder named by the pointer file beside the program at
-/// `program`; `None` when there is no readable pointer file.
+/// `program`, else by [`STATE_DIR_VARIABLE`]; `None` when neither names
+/// one.
 fn state_dir(program: &Path) -> Option<PathBuf> {
+    beside(program).or_else(|| {
+        std::env::var_os(STATE_DIR_VARIABLE)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    })
+}
+
+/// The state folder named by the pointer file beside the program at
+/// `program`; `None` when there is no readable pointer file.
+fn beside(program: &Path) -> Option<PathBuf> {
     let bytes = std::fs::read(program.parent()?.join(POINTER_FILE)).ok()?;
     serde_json::from_slice::<Pointer>(&bytes)
         .ok()
@@ -144,6 +163,31 @@ pub fn llama_zip_packed(
     state_dir: &Path,
     packing: Packing,
 ) -> Result<Vec<u8>, FakeError> {
+    zip_with(exe, state_dir, packing, &[])
+}
+
+/// [`llama_zip`] with an empty file beside the program for each of
+/// `libraries`, such as `ggml-vulkan.dll` and `ggml-cpu.dll` (stand-ins
+/// for llama.cpp's libraries, S-12.1, S-13.38).
+///
+/// # Errors
+///
+/// When the program cannot be read or the zip written.
+pub fn llama_zip_with_libraries(
+    exe: &Path,
+    state_dir: &Path,
+    libraries: &[&str],
+) -> Result<Vec<u8>, FakeError> {
+    zip_with(exe, state_dir, Packing::Deflated, libraries)
+}
+
+/// The zip of [`llama_zip_packed`] with empty `libraries` added.
+fn zip_with(
+    exe: &Path,
+    state_dir: &Path,
+    packing: Packing,
+    libraries: &[&str],
+) -> Result<Vec<u8>, FakeError> {
     let program = std::fs::read(exe).map_err(|source| FakeError::Io {
         action: "read",
         path: exe.to_path_buf(),
@@ -164,7 +208,11 @@ pub fn llama_zip_packed(
             Packing::Stored => zip::CompressionMethod::Stored,
         })
         .unix_permissions(0o755);
-    for (name, bytes) in [(program_name(), &program), (POINTER_FILE, &pointer)] {
+    let empty = Vec::new();
+    let files = [(program_name(), &program), (POINTER_FILE, &pointer)]
+        .into_iter()
+        .chain(libraries.iter().map(|name| (*name, &empty)));
+    for (name, bytes) in files {
         writer.start_file(name, options).map_err(zip_error)?;
         writer.write_all(bytes).map_err(|source| FakeError::Io {
             action: "write the zip entry",

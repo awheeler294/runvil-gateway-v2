@@ -9,6 +9,7 @@ use std::time::Instant;
 use tokio::sync::watch;
 
 use super::{Entry, Models, State};
+use crate::llama::fallback::Reason;
 use crate::llama::server::Server;
 
 /// What an unload finds (S-10.8, S-10.9).
@@ -67,6 +68,30 @@ impl Drop for InProgress {
             entry.in_progress = entry.in_progress.saturating_sub(1);
             entry.last_used = Instant::now();
         });
+    }
+}
+
+/// [`Models::unload`] of `entry`, forgetting its processor fallback unless
+/// `keep` (a reload, S-13.39); in one step under the entries' lock.
+fn unload_entry(entry: &mut Entry, force: bool, keep: bool) -> Unload {
+    match entry.state {
+        State::Ready if entry.in_progress > 0 && !force => Unload::Busy(entry.in_progress),
+        State::Loading | State::Downloading => {
+            entry.cancel = true;
+            Unload::Cancel(entry.server.clone())
+        }
+        _ => {
+            let server = entry.server.take();
+            entry.state = State::Unloaded;
+            if !keep {
+                entry.cpu_fallback = None;
+            }
+            entry.error = None;
+            entry.listing = None;
+            entry.upstream = None;
+            entry.download = None;
+            server.map_or(Unload::Nothing, Unload::Stop)
+        }
     }
 }
 
@@ -182,6 +207,7 @@ impl Models {
             entry.download = None;
             entry.cancel = false;
             entry.cancel_stopped = stopped;
+            entry.cpu_fallback = None;
         });
     }
 
@@ -304,22 +330,45 @@ impl Models {
     /// unless it is answering requests and `force` is false; a load is
     /// cancelled (S-10.9); anything else becomes `unloaded`.
     pub(crate) fn unload(&self, name: &str, force: bool) -> Unload {
-        self.change(name, |entry| match entry.state {
-            State::Ready if entry.in_progress > 0 && !force => Unload::Busy(entry.in_progress),
-            State::Loading | State::Downloading => {
-                entry.cancel = true;
-                Unload::Cancel(entry.server.clone())
-            }
-            _ => {
-                let server = entry.server.take();
-                entry.state = State::Unloaded;
-                entry.error = None;
-                entry.listing = None;
-                entry.upstream = None;
-                entry.download = None;
-                server.map_or(Unload::Nothing, Unload::Stop)
-            }
+        self.change(name, |entry| unload_entry(entry, force, false))
+    }
+
+    /// [`Self::unload`] for a reload by the load route (S-10.7), which
+    /// keeps a processor fallback (S-13.39).
+    pub(crate) fn unload_keeping_fallback(&self, name: &str) -> Unload {
+        self.change(name, |entry| unload_entry(entry, false, true))
+    }
+
+    /// The load report's `cpu_fallback` of `name` (S-13.40): why it runs
+    /// on the processor, while it is ready.
+    pub(crate) fn cpu_fallback(&self, name: &str) -> Option<Reason> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.name == name && entry.state == State::Ready)
+                .and_then(|entry| entry.cpu_fallback)
         })
+    }
+
+    /// Why `name` ran on the processor, kept until it is unloaded or a load
+    /// fails (S-13.39).
+    pub(crate) fn kept_fallback(&self, name: &str) -> Option<Reason> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.name == name)
+                .and_then(|entry| entry.cpu_fallback)
+        })
+    }
+
+    /// `name` runs on the processor for `reason` (S-13.39).
+    pub(crate) fn fell_back(&self, name: &str, reason: Reason) {
+        self.change(name, |entry| entry.cpu_fallback = Some(reason));
+    }
+
+    /// `name` no longer keeps a processor fallback (S-13.39).
+    pub(crate) fn forget_fallback(&self, name: &str) {
+        self.change(name, |entry| entry.cpu_fallback = None);
     }
 
     /// How many models other than `name` occupy room: `ready`, `loading`
@@ -354,6 +403,7 @@ impl Models {
                 .min_by_key(|entry| entry.last_used)?;
             let server = entry.server.take()?;
             entry.state = State::Unloaded;
+            entry.cpu_fallback = None;
             entry.listing = None;
             entry.upstream = None;
             (entry.name.clone(), server)

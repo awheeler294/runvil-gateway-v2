@@ -1,7 +1,8 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use super::{arguments, read_props};
+use super::arguments;
+use super::props::read_props;
 
 fn texts(args: &[OsString]) -> Vec<String> {
     args.iter()
@@ -82,6 +83,7 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
         output: Output::default(),
         stopped: AtomicBool::new(false),
         recorded: None,
+        copy: None,
     };
     drop(server);
     // Its output ends at once: the process was ended.
@@ -103,6 +105,7 @@ fn server_of(child: std::process::Child) -> super::Server {
         output: crate::llama::output::Output::default(),
         stopped: std::sync::atomic::AtomicBool::new(false),
         recorded: None,
+        copy: None,
     }
 }
 
@@ -209,6 +212,8 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         bytes_total: 1000,
         progress: &progress,
         record: &crate::llama::children::Record::default(),
+        card: None,
+        copy: None,
     };
     loaded(&launch, &models, 427);
     assert_eq!(

@@ -82,8 +82,9 @@ fn typed_answers_send_the_bytes_the_json_answers_sent() {
         context: None,
         max_context: None,
         memory_warning: None,
+        cpu_fallback: Some("vulkan_startup_crash"),
     };
-    let before = serde_json::json!({"status": "loaded", "model": "m", "evicted": ["e"], "context": null, "max_context": null, "memory_warning": null});
+    let before = serde_json::json!({"status": "loaded", "model": "m", "evicted": ["e"], "context": null, "max_context": null, "memory_warning": null, "cpu_fallback": "vulkan_startup_crash"});
     assert_eq!(bytes(&loaded), serde_json::to_vec(&before).unwrap());
     let unloaded = super::Unloaded {
         status: "unloaded",

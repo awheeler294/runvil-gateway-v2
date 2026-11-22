@@ -127,6 +127,8 @@ struct Entry {
     restarts: u32,
     /// Whether the request that started its load went away (S-1.19).
     abandoned: bool,
+    /// Why it runs on the processor, kept until unloaded (S-13.39).
+    cpu_fallback: Option<super::fallback::Reason>,
 }
 
 impl Entry {
@@ -149,6 +151,7 @@ impl Entry {
             fetching_since: None,
             restarts: 0,
             abandoned: false,
+            cpu_fallback: None,
         }
     }
 }

@@ -13,8 +13,37 @@ use super::{CONTROL_FILE, POINTER_FILE, RUNS_FILE, state_dir};
 use crate::http::{say, say_err};
 use crate::record::{append, read_lines};
 
+/// The Windows crash code of an access violation.
+const ACCESS_VIOLATION: u32 = 0xC000_0005;
+
+/// How the program ends.
+#[derive(Debug)]
+pub enum Ending {
+    /// With this exit code.
+    Code(ExitCode),
+    /// With this full 32-bit exit code, which [`ExitCode`] cannot carry
+    /// (a Windows crash code); the program's `main` exits with it.
+    Raw(u32),
+}
+
+impl From<ExitCode> for Ending {
+    fn from(code: ExitCode) -> Self {
+        Self::Code(code)
+    }
+}
+
+/// The code a start told by `start` crashes with when started with
+/// `args`, if it does.
+fn crash_code(start: &super::control::Start, args: &Args) -> Option<u32> {
+    if start.crash_unless_device_none {
+        let on_card = args.device.as_deref() != Some("none");
+        return on_card.then_some(start.crash_code.unwrap_or(ACCESS_VIOLATION));
+    }
+    start.crash_code
+}
+
 /// The program's entry point; `args` is its command line without its name.
-pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
+pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
     let command_line: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
     let program = std::env::current_exe().unwrap_or_default();
     let Some(state_dir) = state_dir(&program) else {
@@ -22,13 +51,13 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
             "fake-llama-server: no {POINTER_FILE} beside {}; refusing to start, so nothing is written beside the program (use gateway_fakes::llama::install or llama_zip)",
             program.display()
         ));
-        return ExitCode::from(2);
+        return ExitCode::from(2).into();
     };
     let control: Control = match crate::read_json_or_default(&state_dir.join(CONTROL_FILE)) {
         Ok(control) => control,
         Err(error) => {
             say_err(&format!("fake-llama-server: {error}"));
-            return ExitCode::from(2);
+            return ExitCode::from(2).into();
         }
     };
     let args = Args::parse(command_line);
@@ -53,7 +82,7 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
             args: args.clone(),
         },
     );
-    match (args.mode, start) {
+    let ending = match (args.mode, start) {
         (Mode::Help, _) => {
             say(control.help.as_deref().unwrap_or(HELP));
             ExitCode::SUCCESS
@@ -77,13 +106,19 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
             ));
             if let Some(code) = behaviour.crash_at_start {
                 say_err("fake-llama-server: crashing at start, as told");
-                return ExitCode::from(code);
+                return ExitCode::from(code).into();
+            }
+            if let Some(code) = crash_code(&behaviour, &args) {
+                say_err(&format!(
+                    "fake-llama-server: crashing with code {code:#x}, as told"
+                ));
+                return Ending::Raw(code);
             }
             if let Some(model) = &args.model
                 && !Path::new(model).is_file()
             {
                 say_err(&format!("error: failed to open GGUF file '{model}'"));
-                return ExitCode::FAILURE;
+                return ExitCode::FAILURE.into();
             }
             let runtime = match tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -92,7 +127,7 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
                 Ok(runtime) => runtime,
                 Err(error) => {
                     say_err(&format!("fake-llama-server: cannot start: {error}"));
-                    return ExitCode::FAILURE;
+                    return ExitCode::FAILURE.into();
                 }
             };
             let code = runtime.block_on(serve(Setup {
@@ -105,5 +140,6 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
             runtime.shutdown_timeout(Duration::from_millis(100));
             ExitCode::from(code)
         }
-    }
+    };
+    ending.into()
 }

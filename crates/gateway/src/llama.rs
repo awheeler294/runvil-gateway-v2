@@ -20,11 +20,14 @@
 //! its working folders beside it. The install command (`--install-llama-cpp`,
 //! [`command`]) runs the same install with the backend asked for or the
 //! remembered choice ([`remember`]) and the large-download rule ([`size`]).
+//! When the Gateway's own automatic Vulkan build crashes hard while a model
+//! server starts, the start is replayed on the processor ([`fallback`]).
 
 mod automatic;
 pub(crate) mod children;
 pub(crate) mod choose;
 pub(crate) mod command;
+pub(crate) mod fallback;
 pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
@@ -120,7 +123,8 @@ pub(crate) fn folders(places: &Places) -> Folders {
 pub(crate) type Then = Box<dyn FnOnce(Result<PathBuf, String>) + Send>;
 
 /// Starts the background work of start-up steps 6 and 7 (S-1.1): the
-/// repair, the stop of leftover model servers (S-1.15), the look for the
+/// repair, the stop of leftover model servers (S-1.15), the removal of
+/// leftover processor-only copies (S-1.16), the look for the
 /// program and, when called for, the automatic install; then, on the same
 /// thread, `then` (step 8). `setting` is `[local] llama_server_path`;
 /// `record` is the record of running model servers (S-1.14); `manage`
@@ -135,11 +139,12 @@ pub(crate) fn start_up(
     then: Then,
 ) {
     let folders = folders(places);
+    let runtime = places.runtime_dir.clone();
     let started = thread::Builder::new()
         .name("start-up".to_owned())
         .spawn(move || {
             then(in_background(
-                (&folders, &record, &manage),
+                (&folders, &record, &manage, &runtime),
                 setting.as_deref(),
                 &environment,
                 &progress,
@@ -152,7 +157,7 @@ pub(crate) fn start_up(
 
 /// The work [`start_up`] starts: the program in use, or why there is none.
 fn in_background(
-    (folders, record, manage): (&Folders, &children::Record, &manage::Manage),
+    (folders, record, manage, runtime): (&Folders, &children::Record, &manage::Manage, &Path),
     setting: Option<&Path>,
     environment: &Environment,
     progress: &Progress,
@@ -164,8 +169,9 @@ fn in_background(
         Repair::Failed(reason) => not_restored(folders, reason),
     }
     // Then step 6's stop of the model servers an earlier Gateway left
-    // (S-1.15).
-    record.stop_leftovers();
+    // (S-1.15), and the removal of its processor-only copies (S-1.16).
+    let stopped = record.stop_leftovers();
+    fallback::leftovers::remove(runtime, stopped > 0);
     let found = look(folders, setting, environment);
     manage.found(source_of(&found, setting));
     if found != Found::Nothing {

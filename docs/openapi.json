@@ -1475,7 +1475,8 @@
                   "evicted": [],
                   "context": 32768,
                   "max_context": null,
-                  "memory_warning": null
+                  "memory_warning": null,
+                  "cpu_fallback": null
                 }
               }
             }
@@ -3744,6 +3745,13 @@
               "null"
             ],
             "description": "The load report's warning (S-12.37): in this version only the note\non a model found on disk whose own limit is below the 32,768 tokens\nWorkshop's chat needs (S-11.4); else null."
+          },
+          "cpu_fallback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it runs on the processor after its graphics driver crashed\nwhile it started (S-13.40): `vulkan_startup_crash` in this version\n(`vulkan_startup_stall` and `vulkan_no_device` come with the Vulkan\nreading, S-12.5); else null."
           }
         },
         "required": [
@@ -3752,7 +3760,8 @@
           "evicted",
           "context",
           "max_context",
-          "memory_warning"
+          "memory_warning",
+          "cpu_fallback"
         ],
         "description": "`POST /admin/load-model`'s answer (S-10.5)."
       },

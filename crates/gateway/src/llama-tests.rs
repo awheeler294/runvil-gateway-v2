@@ -104,9 +104,15 @@ fn s13_42_s13_41_the_start_up_look_ends_only_once_the_automatic_install_has_the_
         environment.clone(),
     ));
     let start_up = std::sync::Arc::clone(&manage);
+    let runtime = dir.join("runtime");
     let background = std::thread::spawn(move || {
         super::in_background(
-            (&folders, &super::children::Record::default(), &start_up),
+            (
+                &folders,
+                &super::children::Record::default(),
+                &start_up,
+                &runtime,
+            ),
             None,
             &environment,
             &crate::progress::Progress::new(),

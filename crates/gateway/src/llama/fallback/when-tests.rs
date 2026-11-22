@@ -1,0 +1,145 @@
+use std::ffi::OsString;
+
+use super::{OPTIONS, Placement, VARIABLES, automatic, automatic_placement, hard_crash};
+use crate::llama::record::Record;
+
+fn nothing(_: &str) -> Option<OsString> {
+    None
+}
+
+fn placement<'a>(
+    extra_args: &'a [String],
+    env: &'a dyn Fn(&str) -> Option<OsString>,
+) -> Placement<'a> {
+    Placement {
+        gpu_layers: None,
+        gpus: 0,
+        tensor_split: false,
+        n_cpu_moe: None,
+        extra_args,
+        env,
+    }
+}
+
+fn record(choice: Option<&str>, unavailable: bool) -> Record {
+    Record {
+        tag: "b1".to_owned(),
+        backend: "vulkan".to_owned(),
+        asset: "a.zip".to_owned(),
+        sha256: "0".repeat(64),
+        size_bytes: 1,
+        binary: "llama-server.exe".to_owned(),
+        installed_at: "2026-11-18T08:28:45Z".to_owned(),
+        backend_choice: choice.map(str::to_owned),
+        backend_choice_unavailable: unavailable,
+        runtime_asset: None,
+        runtime_sha256: None,
+    }
+}
+
+#[test]
+fn s13_35_only_own_automatic_vulkan_with_automatic_placement() {
+    // The record (S-13.19, S-13.20): `auto`, marked unavailable, or an old
+    // record without a choice count as automatic; a build chosen by hand
+    // does not.
+    assert!(automatic(&record(Some("auto"), false)));
+    assert!(automatic(&record(None, false)));
+    assert!(automatic(&record(Some("cuda"), true)));
+    assert!(!automatic(&record(Some("vulkan"), false)));
+    assert!(!automatic(&record(Some("cpu"), false)));
+
+    // No settings, no options, no variables: automatic.
+    assert!(automatic_placement(&placement(&[], &nothing)));
+    assert!(automatic_placement(&Placement {
+        n_cpu_moe: Some(0),
+        ..placement(&[], &nothing)
+    }));
+    for by_hand in [
+        Placement {
+            gpu_layers: Some(0),
+            ..placement(&[], &nothing)
+        },
+        Placement {
+            gpus: 1,
+            ..placement(&[], &nothing)
+        },
+        Placement {
+            tensor_split: true,
+            ..placement(&[], &nothing)
+        },
+        Placement {
+            n_cpu_moe: Some(2),
+            ..placement(&[], &nothing)
+        },
+    ] {
+        assert!(!automatic_placement(&by_hand));
+    }
+
+    // Each option in `extra_args`, alone, with `=value`, and with `_`.
+    for option in OPTIONS {
+        let name = option.trim_start_matches('-');
+        let dashes = &option[..option.len() - name.len()];
+        for written in [
+            option.to_owned(),
+            format!("{option}=1"),
+            format!("{dashes}{}", name.replace('-', "_")),
+        ] {
+            let args = vec!["--jinja".to_owned(), written.clone(), "1".to_owned()];
+            assert!(
+                !automatic_placement(&placement(&args, &nothing)),
+                "{written}"
+            );
+        }
+    }
+    let underscores = vec!["--n_gpu_layers".to_owned(), "99".to_owned()];
+    assert!(!automatic_placement(&placement(&underscores, &nothing)));
+    // Other options, and values that look like options, do not count.
+    let others = vec![
+        "--threads".to_owned(),
+        "4".to_owned(),
+        "-np".to_owned(),
+        "2".to_owned(),
+        "--fitness".to_owned(),
+        "fit".to_owned(),
+    ];
+    assert!(automatic_placement(&placement(&others, &nothing)));
+
+    // Each variable, set and not empty; empty does not count.
+    for variable in VARIABLES {
+        let set = move |name: &str| (name == variable).then(|| OsString::from("1"));
+        assert!(!automatic_placement(&placement(&[], &set)), "{variable}");
+        let empty = move |name: &str| (name == variable).then(OsString::new);
+        assert!(automatic_placement(&placement(&[], &empty)), "{variable}");
+    }
+    let other = |name: &str| (name == "LLAMA_ARG_THREADS").then(|| OsString::from("4"));
+    assert!(automatic_placement(&placement(&[], &other)));
+}
+
+#[test]
+fn s13_37_hard_crash_codes() {
+    let code = |value: u32| Some(i32::from_ne_bytes(value.to_ne_bytes()));
+    if cfg!(windows) {
+        for crash in [
+            0xC000_0005,
+            0xC000_001D,
+            0xC000_0409,
+            0xC000_0000,
+            0xFFFF_FFFF,
+            3,
+        ] {
+            assert!(hard_crash(code(crash), None), "{crash:#x}");
+        }
+        for ordinary in [0, 1, 2, 4, 127, 0xBFFF_FFFF] {
+            assert!(!hard_crash(code(ordinary), None), "{ordinary:#x}");
+        }
+        assert!(!hard_crash(None, None));
+    } else {
+        for signal in [4, 6, 8, 11] {
+            assert!(hard_crash(None, Some(signal)), "{signal}");
+        }
+        // A kill (SIGKILL, SIGTERM) or an error exit is not.
+        assert!(!hard_crash(None, Some(9)));
+        assert!(!hard_crash(None, Some(15)));
+        assert!(!hard_crash(code(3), None));
+    }
+}

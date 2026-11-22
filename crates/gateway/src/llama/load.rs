@@ -19,7 +19,7 @@ use std::time::Duration;
 use super::help;
 use super::models::{Listing, Models, Upstream};
 use super::port::Ports;
-use super::server::{self, Launch, Limits, STOPPING, Server};
+use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
 use crate::progress::{Progress, Summary};
 use crate::settings::LocalModel;
@@ -55,6 +55,8 @@ pub(crate) struct Loader {
     pub(crate) jobs: crate::downloads::Jobs,
     /// The record of running model servers (S-1.14).
     pub(crate) record: super::children::Record,
+    /// The processor fallback (S-13.35 to S-13.40).
+    pub(crate) fallback: super::fallback::Fallback,
 }
 
 /// How a load ended.
@@ -157,6 +159,8 @@ impl Loader {
             bytes_total,
             progress: &self.progress,
             record: &self.record,
+            card: None,
+            copy: None,
         };
         let started = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -164,7 +168,7 @@ impl Loader {
             .map_err(|error| {
                 format!("model \"{name}\": cannot start the load's async runtime ({error})")
             })
-            .and_then(|runtime| runtime.block_on(server::start(&launch, &self.models)));
+            .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
         let outcome = match started {
             Ok(started) => {
                 let listing = Listing {
@@ -207,10 +211,11 @@ impl Loader {
     }
 
     /// Logs `reason` at error level and leaves `name` `failed` with it
-    /// (S-1.3).
+    /// (S-1.3), forgetting a processor fallback it kept (S-13.39).
     pub(crate) fn fail(&self, name: &str, reason: &str) {
         tracing::error!("{reason}");
         self.models.failed(name, reason);
+        self.models.forget_fallback(name);
     }
 }
 

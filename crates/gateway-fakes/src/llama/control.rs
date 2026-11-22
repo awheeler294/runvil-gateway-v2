@@ -79,6 +79,13 @@ pub struct Start {
     /// Exit with this code at once, before listening (after printing a
     /// line to standard error).
     pub crash_at_start: Option<u8>,
+    /// Exit at once with this full 32-bit code, before listening: on
+    /// Windows a crash code such as `0xC0000005` (an access violation).
+    pub crash_code: Option<u32>,
+    /// Exit with `crash_code` (`0xC0000005` when unset) unless started with
+    /// `--device none`: a graphics driver that crashes while the processor
+    /// works (S-13.37).
+    pub crash_unless_device_none: bool,
     /// Answer `/health` (and everything else) with 503 "Loading model" for
     /// this many milliseconds after starting.
     pub load_ms: u64,
@@ -109,6 +116,8 @@ impl Default for Start {
     fn default() -> Self {
         Self {
             crash_at_start: None,
+            crash_code: None,
+            crash_unless_device_none: false,
             load_ms: 0,
             never_ready: false,
             quiet_load: false,

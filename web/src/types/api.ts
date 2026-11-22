@@ -268,6 +268,7 @@ export interface LoadedModel {
   context: number | null;
   max_context: number | null;
   memory_warning: string | null;
+  cpu_fallback: string | null;
 }
 
 /** `GET /admin/model-info`'s answer for a local model (S-9.17). */

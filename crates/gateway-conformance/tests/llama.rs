@@ -489,3 +489,11 @@ mod switch;
 #[cfg(test)]
 #[path = "llama/notes.rs"]
 mod notes;
+
+#[cfg(test)]
+#[path = "llama/fallback.rs"]
+mod fallback;
+
+#[cfg(test)]
+#[path = "llama/fallback_more.rs"]
+mod fallback_more;

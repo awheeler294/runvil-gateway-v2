@@ -32,6 +32,8 @@ const WITH_VALUE: &[&str] = &[
     "-ctv",
     "--cache-type-v",
     "--fit",
+    "-dev",
+    "--device",
     "--cache-ram",
     "--ctx-checkpoints",
 ];
@@ -75,6 +77,7 @@ pub const HELP: &str = "\
 -ctv,  --cache-type-v TYPE              KV cache data type for V
 -ngl,  --gpu-layers, --n-gpu-layers N   max. number of layers to store in VRAM
 --fit [on|off]                          fit unset arguments to the device memory
+-dev,  --device <dev1,dev2,..>          comma-separated list of devices to use for offloading (none = don't offload)
 -m,    --model FNAME                    model path to load
 --mmproj FILE                           path to a multimodal projector file
 --context-shift, --no-context-shift     whether to use context shift on infinite text generation
@@ -127,6 +130,9 @@ pub struct Args {
     pub ctx_size: Option<u32>,
     /// `-np` / `--parallel`.
     pub parallel: Option<u32>,
+    /// `-dev` / `--device`.
+    #[serde(default)]
+    pub device: Option<String>,
     /// Options the fake does not know, in order (their values, if any, are
     /// in `argv`).
     pub unknown_flags: Vec<String>,
@@ -181,6 +187,7 @@ impl Args {
             "--port" => self.port = value.and_then(|v| v.parse().ok()),
             "-c" | "--ctx-size" => self.ctx_size = value.and_then(|v| v.parse().ok()),
             "-np" | "--parallel" => self.parallel = value.and_then(|v| v.parse().ok()),
+            "-dev" | "--device" => self.device = value,
             _ => {}
         }
     }
@@ -225,6 +232,13 @@ mod tests {
         let args = parse("--port 1 --frobnicate 3 --port 2 --other");
         assert_eq!(args.port, Some(2));
         assert_eq!(args.unknown_flags, vec!["--frobnicate", "--other"]);
+    }
+
+    #[test]
+    fn the_device_option_is_read_and_the_last_wins() {
+        let args = parse("--device Vulkan0 --gpu-layers 0 --fit off -dev none");
+        assert_eq!(args.device.as_deref(), Some("none"));
+        assert!(args.unknown_flags.is_empty(), "{:?}", args.unknown_flags);
     }
 
     #[test]

@@ -94,6 +94,8 @@ pub(crate) struct Loaded {
     pub(crate) context: Option<u32>,
     /// Its load report's warning (S-12.37), or `None`.
     pub(crate) memory_warning: Option<String>,
+    /// Why it runs on the processor (S-13.40), or `None`.
+    pub(crate) cpu_fallback: Option<&'static str>,
 }
 
 /// An error with `status`, `kind`, `code` and `message`.
@@ -176,6 +178,7 @@ impl Loads {
             slots_dir: PathBuf::new(),
             jobs: crate::downloads::Jobs::default(),
             record: super::children::Record::default(),
+            fallback: super::fallback::Fallback::default(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),
@@ -280,11 +283,15 @@ impl Loads {
                     return Ok(Loaded {
                         context: models.context(&name),
                         memory_warning: models.memory_warning(&name),
+                        cpu_fallback: models
+                            .cpu_fallback(&name)
+                            .map(super::fallback::Reason::name),
                         name,
                         evicted,
                     });
                 }
-                Some(State::Ready) => match models.unload(&name, false) {
+                // A reload keeps a processor fallback (S-13.39).
+                Some(State::Ready) => match models.unload_keeping_fallback(&name) {
                     Unload::Busy(count) => return Err(busy(&name, count)),
                     Unload::Stop(server) => stop(server).await,
                     Unload::Nothing | Unload::Cancel(_) => {}
@@ -293,7 +300,9 @@ impl Loads {
             }
             // Its files are looked for under the lock, so a load that
             // waited behind a removal (S-19.24) fetches them again.
-            let target = self.find(Some(given)).await?;
+            // A load failing here forgets a kept fallback (S-13.39).
+            let target =
+                (self.find(Some(given)).await).inspect_err(|_| models.forget_fallback(&name))?;
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
             if !models.try_begin(&name, State::Loading) {
@@ -323,6 +332,9 @@ impl Loads {
                 Outcome::Ready => Ok(Loaded {
                     context: models.context(&name),
                     memory_warning: models.memory_warning(&name),
+                    cpu_fallback: models
+                        .cpu_fallback(&name)
+                        .map(super::fallback::Reason::name),
                     name,
                     evicted,
                 }),
