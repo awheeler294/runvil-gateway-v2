@@ -14,3 +14,12 @@ on what's new. Newest last.
 - **1:25 AM, feature 9g; feature 9 is now finished.** If a model crashes the
   graphics driver on the automatic Vulkan build, the Gateway retries it once
   on the processor instead of failing. Nothing to click; it shows only in the log.
+- **2:18 AM, feature 22 part a (protected folders).** The Gateway now refuses
+  settings that point into another app's private folder, a network folder or
+  a system folder, and says why. Nothing new on the page (sketch
+  `sketches/models-on-computer.html` waits for your OK).
+
+## Sketches waiting for your OK
+
+- `sketches/llama-cpp.html`: llama.cpp in Settings (install, update, builds, release notes).
+- `sketches/models-on-computer.html`: "Show in Explorer", cache sizes and Clear, model folders.
