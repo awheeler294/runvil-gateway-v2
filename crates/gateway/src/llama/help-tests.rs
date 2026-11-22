@@ -93,16 +93,17 @@ fn s11_13_a_value_placeholder_is_one_space_after_the_last_name() {
 #[test]
 fn s11_8_flash_attention_follows_the_help() {
     assert_eq!(
-        texts(&flash_attention(&Help::parse(REAL_LAYOUT))),
+        texts(&flash_attention(&Help::parse(REAL_LAYOUT), true)),
         ["--flash-attn", "on"]
     );
     let bare = Help::parse("-fa,   --flash-attn                     enable Flash Attention\n");
-    assert_eq!(texts(&flash_attention(&bare)), ["--flash-attn"]);
+    assert_eq!(texts(&flash_attention(&bare, true)), ["--flash-attn"]);
     let without = Help::parse("--metrics                               metrics\n");
-    assert!(flash_attention(&without).is_empty());
+    assert!(flash_attention(&without, true).is_empty());
+    assert!(flash_attention(&without, false).is_empty());
     // A help that could not be read: as if the build had it (S-11.13).
     assert_eq!(
-        texts(&flash_attention(&Help::unread())),
+        texts(&flash_attention(&Help::unread(), true)),
         ["--flash-attn", "on"]
     );
 }

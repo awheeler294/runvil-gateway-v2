@@ -274,6 +274,9 @@ pub struct RunRecord {
     pub api_key: Option<String>,
     /// Its command line, as read.
     pub args: Args,
+    /// The `CUDA_VISIBLE_DEVICES` it was given; absent when not set (S-11.6).
+    #[serde(default)]
+    pub cuda_visible_devices: Option<String>,
 }
 
 #[cfg(test)]

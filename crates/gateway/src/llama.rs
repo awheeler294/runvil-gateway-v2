@@ -41,6 +41,7 @@ pub(crate) mod loads;
 pub(crate) mod manage;
 pub(crate) mod memory;
 pub(crate) mod models;
+pub(crate) mod options;
 pub(crate) mod output;
 pub(crate) mod pick;
 pub(crate) mod place;

@@ -80,6 +80,7 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
             start,
             api_key: api_key.clone(),
             args: args.clone(),
+            cuda_visible_devices: std::env::var("CUDA_VISIBLE_DEVICES").ok(),
         },
     );
     let ending = match (args.mode, start) {

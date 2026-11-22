@@ -302,6 +302,24 @@ fn s2_26_s11_2_s6_9_s6_18_load_and_sampling_settings_are_checked() {
 }
 
 #[test]
+fn s11_2_gpu_layers_true_or_false_is_a_boolean_where_a_number_belongs() {
+    // S-11.7 gives the same message on the load route, not built yet.
+    let found = problems(
+        "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\ngpu_layers = true\n\
+         [[local_model]]\nname = \"n\"\nsource = \"o/r:Q\"\ngpu_layers = false\n\
+         [[local_model]]\nname = \"o\"\nsource = \"o/r:Q\"\ngpu_layers = -2\n",
+    );
+    same(
+        found,
+        &[
+            "local_model \"m\": `gpu_layers`: Expected a number, got a boolean.",
+            "local_model \"n\": `gpu_layers`: Expected a number, got a boolean.",
+            "local_model \"o\": `gpu_layers` must be \"auto\" or a whole number from -1 to 2147483647",
+        ],
+    );
+}
+
+#[test]
 fn s9_2_each_key_check_has_its_message() {
     let found = problems(
         "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\nkind = \"speech\"\ndescription = 3\n\

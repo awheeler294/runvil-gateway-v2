@@ -190,16 +190,21 @@ impl Cache {
     }
 }
 
-/// S-11.8's flash attention: `--flash-attn on`, or a bare `--flash-attn`
-/// when the help shows it takes no value, when the build has the option or
-/// its help could not be read (S-11.13); nothing when the help was read and
-/// does not list it.
-pub(crate) fn flash_attention(help: &Help) -> Vec<OsString> {
-    match help.option("--flash-attn") {
-        Listed::No => Vec::new(),
-        Listed::Yes { takes_value: false } => vec!["--flash-attn".into()],
-        Listed::Unknown | Listed::Yes { takes_value: true } => {
-            vec!["--flash-attn".into(), "on".into()]
+/// S-11.8's flash attention, `wanted` or not (S-11.25): `--flash-attn on`
+/// (`off` when not wanted), when the build has the option or its help could
+/// not be read (S-11.13; OVERNIGHT-DECISIONS.md 338); nothing when the help was read and does not list
+/// it. When the help shows the option takes no value: a bare
+/// `--flash-attn` when wanted, else nothing, off being those builds' own
+/// default (OVERNIGHT-DECISIONS.md 331).
+pub(crate) fn flash_attention(help: &Help, wanted: bool) -> Vec<OsString> {
+    match (help.option("--flash-attn"), wanted) {
+        (Listed::No, _) | (Listed::Yes { takes_value: false }, false) => Vec::new(),
+        (Listed::Yes { takes_value: false }, true) => vec!["--flash-attn".into()],
+        (Listed::Unknown | Listed::Yes { takes_value: true }, wanted) => {
+            vec![
+                "--flash-attn".into(),
+                if wanted { "on" } else { "off" }.into(),
+            ]
         }
     }
 }
@@ -210,7 +215,7 @@ pub(crate) fn flash_attention(help: &Help) -> Vec<OsString> {
 /// when `help` lists it, else under the short name (`-ctk`, `-ctv`) when it
 /// lists that; a help that could not be read counts as listing the long
 /// name (S-11.13). Without flash attention (`flash_attention` false: the
-/// build has none), a quantized value format (anything but `f16`, `bf16`
+/// build has none, or the entry turns it off), a quantized value format (anything but `f16`, `bf16`
 /// and `f32`) is given as `f16`, which llama.cpp needs.
 pub(crate) fn memory_formats(
     help: &Help,

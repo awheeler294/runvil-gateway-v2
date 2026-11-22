@@ -338,3 +338,69 @@ not-yet-built.txt: S-9.2 and C-5.1 now name only `images` (and, for
 S-9.2, S-9.16's file rules, `quant`, `native_context`, `max_context` and
 public names); S-6.21 names only models known as embedding or rerank by
 S-9.16's file rules, and online models; S-9.16 and C-11.3 reworded.
+
+## Done: 3b
+
+Behind the scenes only; nothing on the page changed.
+- **An entry's load settings now reach its model server**, after the
+  fixed start and in this order: `-c` (context), `--parallel` (request
+  slots, S-11.5), the layers (S-11.6), flash attention, the memory
+  formats, `--n-predict` (longest reply, S-11.25), then the start-up
+  defaults. Left out, each key passes nothing new (S-11.1), so a file
+  without them starts exactly as before.
+- **Layers:** `gpu_layers = 99` (any count) gives `--n-gpu-layers 99
+  --fit off`; `0` also hides NVIDIA cards from that model server only
+  (`CUDA_VISIBLE_DEVICES=-1` in its environment); `-1`, `"auto"` and left
+  out give `--fit on` (decision 332). A count or -1 also means the
+  processor fallback does not apply (S-13.35's "no `gpu_layers` set").
+- **`flash_attention = false`** gives `--flash-attn off`, so a compressed
+  value format is given as `f16`; on an older build whose help shows a
+  bare `--flash-attn` the option is left out (decision 331).
+- **`n_predict`**: any value but -1 gives `--n-predict <n>`. The two
+  memory formats are each passed on their own.
+- **The model list's description** (`docs/openapi.json`, the page's
+  types): `max_output` and `default_temperature` are no longer described
+  as possibly `null`; they are left out when not set, and `max_output` is
+  at least 1.
+- **Tests that failed first:** from outside (`tests/models/old_load.rs`),
+  `c12_3_s11_25_an_old_entry_starts_the_model_server_with_its_settings`
+  and `s11_6_gpu_layers_zero_runs_on_the_processor_only`. Passed at once,
+  guarding what was already true: `s10_29_gpu_layers_minus_one_passes_no_layer_count`
+  and `s11_1_an_entry_without_load_keys_passes_none_of_them`. The inside
+  tests (`llama/options-tests.rs`, `settings/model-tests.rs`,
+  `llama/server/command-tests.rs`, one in `fallback/when-tests.rs`) were
+  written before the code they call existed.
+- **Not done:** the optional real-model check (a helper may not run a
+  real llama-server); `load_settings` in a model's details (S-9.17) still
+  shows only the context.
+
+Files: new `llama/options.rs` (+ tests) and `llama/server/command.rs`
+(+ tests; the command line moved out of `llama/server.rs`), new
+`settings/model-tests.rs`; changes in `settings/model.rs`, `settings.rs`,
+`llama/help.rs`, `llama/load.rs`, `llama/server.rs`, `llama/fallback.rs`,
+`llama/fallback/when.rs`, `llama/models/list.rs`. Fake: reads
+`-n`/`--predict`/`--n-predict` and `--chat-template-file`, lists them in
+its help, and records `CUDA_VISIBLE_DEVICES`. No new library.
+
+Review fixes (3b):
+- `gpu_layers = true` (or `false`) now gets S-11.2's message
+  "`gpu_layers`: Expected a number, got a boolean." (test
+  `s11_2_gpu_layers_true_or_false_is_a_boolean_where_a_number_belongs`;
+  not named for S-11.7, whose load route is not built yet).
+- `--fit` is now given only when llama.cpp's help lists it, or when the
+  help can't be read (then as if listed, the rule already used for flash
+  attention and the memory formats, S-11.13). Layers chosen by hand still
+  give `--n-gpu-layers` (tests `s11_3_s11_6_s11_13_fit_is_given_only_when_the_build_has_it`
+  inside and `..._fit_is_given_only_when_the_help_lists_it` outside).
+- New outside test: the Gateway's own automatic Vulkan build crashing
+  with `gpu_layers = 99` or `-1` is not replayed on the processor
+  (`s13_35_s11_6_s10_29_an_entrys_gpu_layers_are_never_replayed_on_the_processor`;
+  seen failing with the entry's layers left out of the rule).
+- A test's comment named decision 331 where 338 was meant; fixed.
+- A real stop bug (KNOWN-PROBLEMS.md, sprint 12 entry): a second stop of
+  a model server returned before the first had ended, so a clean stop could
+  exit before a model server still loading was fully stopped. A second
+  stop now waits (up to 6 seconds) for the first to end (new
+  `llama/server/stopping.rs`; test
+  `s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end`, seen
+  failing first).

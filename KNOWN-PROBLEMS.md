@@ -607,3 +607,29 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   passed. Nothing else was running (one helper, a filtered run).
 - **Watch:** if it fails again, the cause is the same race in the test's
   timing, not the Gateway.
+
+## 2026-11-22 (sprint 12, part 3b): a test failed once, then passed (fixed)
+
+- **Test:** conformance `tests/models/failures.rs`
+  `s1_20_s1_24_a_clean_stop_stops_every_model_server_ones_still_loading_included`.
+- **What it printed:** the check at `failures.rs:210` failed: the Gateway's
+  log did not hold `llama-server stopped for model "m"` after a clean stop
+  of a model still loading (the log text itself was not kept).
+- **What else was running:** the whole `models` conformance file (87
+  tests, nextest's default parallel run) on the build helper's 3b changes;
+  nothing else. The test then passed alone six times in a row. 3b did not
+  change the stop path (it changed only how a model server's options and
+  environment are built).
+- **Cause found and fixed (3b review):** a real bug, not the test. When
+  the stop began, the load's own thread could see "stopping" first and
+  start stopping its model server; the stop sequence's own stop of the same
+  server then returned at once ("stopping twice is harmless"), so the
+  Gateway could exit while that thread was still ending the process,
+  before the `llama-server stopped` line, the record entry's removal and
+  the processor-only copy's removal (S-1.14, S-13.38). Now a second stop
+  waits (up to 6 seconds: S-1.20's 5, and one for the clean-up) for the
+  stop under way to end, so the stop sequence returns only after every
+  model server's stop has ended. The order is reproduced every time by the
+  inside test `s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end`
+  (`llama/server-tests.rs`), which failed before the fix; its limit by
+  `s1_20_a_second_stop_waits_no_longer_than_its_limit`.

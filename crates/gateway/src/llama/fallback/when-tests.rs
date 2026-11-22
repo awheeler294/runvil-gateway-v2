@@ -143,3 +143,22 @@ fn s13_37_hard_crash_codes() {
         assert!(!hard_crash(code(3), None));
     }
 }
+
+#[test]
+fn s13_35_s11_6_s10_29_an_entrys_gpu_layers_count_as_placement_by_hand() {
+    use crate::settings::GpuLayers;
+
+    // `"auto"` (or left out) is automatic; -1 and any count are set.
+    for (layers, automatic) in [
+        (GpuLayers::Auto, true),
+        (GpuLayers::LlamaCpp, false),
+        (GpuLayers::Layers(0), false),
+        (GpuLayers::Layers(99), false),
+    ] {
+        let set = Placement {
+            gpu_layers: layers.setting(),
+            ..placement(&[], &nothing)
+        };
+        assert_eq!(automatic_placement(&set), automatic, "{layers:?}");
+    }
+}

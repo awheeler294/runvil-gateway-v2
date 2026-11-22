@@ -36,6 +36,10 @@ const WITH_VALUE: &[&str] = &[
     "--device",
     "--cache-ram",
     "--ctx-checkpoints",
+    "-n",
+    "--predict",
+    "--n-predict",
+    "--chat-template-file",
 ];
 
 /// Options whose value may be left out, as in older builds whose help shows
@@ -83,6 +87,8 @@ pub const HELP: &str = "\
 --context-shift, --no-context-shift     whether to use context shift on infinite text generation
 --cache-ram N                           set the maximum cache size in MiB
 --ctx-checkpoints N                     max number of context checkpoints to create per slot
+-n,    --predict, --n-predict N         number of tokens to predict (default: -1, -1 = infinity)
+--chat-template-file JINJA_TEMPLATE_FILE  set custom jinja chat template file
 
 ----- example-specific params -----
 
@@ -133,6 +139,12 @@ pub struct Args {
     /// `-dev` / `--device`.
     #[serde(default)]
     pub device: Option<String>,
+    /// `-n` / `--predict` / `--n-predict`.
+    #[serde(default)]
+    pub n_predict: Option<i64>,
+    /// `--chat-template-file`.
+    #[serde(default)]
+    pub chat_template_file: Option<String>,
     /// Options the fake does not know, in order (their values, if any, are
     /// in `argv`).
     pub unknown_flags: Vec<String>,
@@ -188,6 +200,10 @@ impl Args {
             "-c" | "--ctx-size" => self.ctx_size = value.and_then(|v| v.parse().ok()),
             "-np" | "--parallel" => self.parallel = value.and_then(|v| v.parse().ok()),
             "-dev" | "--device" => self.device = value,
+            "-n" | "--predict" | "--n-predict" => {
+                self.n_predict = value.and_then(|v| v.parse().ok());
+            }
+            "--chat-template-file" => self.chat_template_file = value,
             _ => {}
         }
     }
@@ -246,6 +262,17 @@ mod tests {
         let args = parse("--flash-attn --metrics -fa on --port 3 --flash-attn");
         assert_eq!(args.port, Some(3));
         assert!(args.unknown_flags.is_empty(), "{:?}", args.unknown_flags);
+    }
+
+    #[test]
+    fn the_longest_reply_and_a_template_file_take_their_values() {
+        // `-1` is a value, not an option.
+        let args = parse("-n -1 --chat-template-file t.jinja --port 3");
+        assert_eq!(args.n_predict, Some(-1));
+        assert_eq!(args.chat_template_file.as_deref(), Some("t.jinja"));
+        assert_eq!(args.port, Some(3));
+        assert!(args.unknown_flags.is_empty(), "{:?}", args.unknown_flags);
+        assert_eq!(parse("--predict 9 --n-predict 512").n_predict, Some(512));
     }
 
     #[test]

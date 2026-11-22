@@ -5082,19 +5082,15 @@
             "type": "boolean"
           },
           "max_output": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": "integer",
             "format": "uint64",
-            "minimum": 0
+            "minimum": 1,
+            "description": "The entry's `max_output`, a whole number from 1 up; left out (never\n`null`) when the entry does not set it."
           },
           "default_temperature": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
+            "type": "number",
+            "format": "double",
+            "description": "The entry's `default_temperature`, a number; left out (never `null`)\nwhen the entry does not set it."
           }
         },
         "required": [

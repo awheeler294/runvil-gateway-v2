@@ -16,11 +16,11 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use super::help;
 use super::models::{Fields, Listing, Models, Upstream};
 use super::port::Ports;
 use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
+use super::{help, options};
 use crate::progress::{Progress, Summary};
 use crate::settings::LocalModel;
 
@@ -138,24 +138,16 @@ impl Loader {
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         let slots = help::slots_folder(&help, &self.slots_dir);
-        let mut build_options = help::flash_attention(&help);
-        let flash_attention = !build_options.is_empty();
-        build_options.extend(help::memory_formats(
-            &help,
-            flash_attention,
-            model.key_format(),
-            model.value_format(),
-        ));
-        build_options.extend(help::start_up_defaults(&help, slots.as_deref()));
+        let options = options::of(model, &help, slots.as_deref());
         let launch = Launch {
             program,
             name,
             file,
-            context: model.context,
+            options: &options,
+            gpu_layers: model.gpu_layers.setting(),
             logs_dir: &self.logs_dir,
             ports: &self.ports,
             limits: self.limits,
-            build_options: &build_options,
             bytes_total,
             progress: &self.progress,
             record: &self.record,

@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use super::arguments;
+use super::command::arguments;
 use super::props::read_props;
 
 fn texts(args: &[OsString]) -> Vec<String> {
@@ -12,15 +12,19 @@ fn texts(args: &[OsString]) -> Vec<String> {
 
 #[test]
 fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
+    use crate::llama::help::Help;
+    use crate::llama::options;
+    use crate::settings::LocalModel;
+
     let file = Path::new("C:/models/m.gguf");
+    let model = |context| LocalModel {
+        context,
+        ..LocalModel::default()
+    };
+    let help = Help::parse("--fit [on|off]   fit\n--metrics   metrics\n");
+    let with = options::of(&model(Some(16_384)), &help, None);
     assert_eq!(
-        texts(&arguments(
-            "m:Q4",
-            file,
-            8123,
-            Some(16_384),
-            &["--metrics".into()]
-        )),
+        texts(&arguments("m:Q4", file, 8123, &with.args)),
         [
             "-m",
             "C:/models/m.gguf",
@@ -40,9 +44,10 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
         ]
     );
     // No context set: no `-c`, the model server uses its own (S-11.4).
-    let args = texts(&arguments("m", file, 9000, None, &[]));
+    let without = options::of(&model(None), &help, None);
+    let args = texts(&arguments("m", file, 9000, &without.args));
     assert!(!args.contains(&"-c".to_owned()), "{args:?}");
-    assert_eq!(args[args.len() - 2..], ["--fit", "on"]);
+    assert_eq!(args[args.len() - 3..], ["--fit", "on", "--metrics"]);
 }
 
 #[test]
@@ -63,10 +68,10 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
     use std::io::Read as _;
     use std::process::{Command, Stdio};
     use std::sync::Mutex;
-    use std::sync::atomic::AtomicBool;
     use std::time::Duration;
 
     use super::Server;
+    use super::stopping::Stopping;
     use crate::llama::output::Output;
 
     let mut child = Command::new("ping")
@@ -81,7 +86,7 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
         name: "m".to_owned(),
         child: Mutex::new(child),
         output: Output::default(),
-        stopped: AtomicBool::new(false),
+        stopping: Stopping::default(),
         recorded: None,
         copy: None,
     };
@@ -103,10 +108,88 @@ fn server_of(child: std::process::Child) -> super::Server {
         name: "m".to_owned(),
         child: std::sync::Mutex::new(child),
         output: crate::llama::output::Output::default(),
-        stopped: std::sync::atomic::AtomicBool::new(false),
+        stopping: super::stopping::Stopping::default(),
         recorded: None,
         copy: None,
     }
+}
+
+#[test]
+#[cfg(windows)]
+fn s1_20_s1_24_a_second_stop_waits_for_the_stop_under_way_to_end() {
+    use std::process::{Command, Stdio};
+    use std::sync::{Arc, mpsc};
+    use std::time::Duration;
+
+    use super::stopping::{Gate, Stopping};
+    use crate::llama::children::{Entry, Record};
+    use crate::llama::scratch::Scratch;
+
+    // The order of KNOWN-PROBLEMS.md's clean-stop failure: a load's thread
+    // has begun stopping its model server when the stop sequence stops it
+    // too.
+    let scratch = Scratch::new("server-second-stop");
+    let record = Record::in_folder(scratch.path());
+    let child = Command::new("ping")
+        .args(["-n", "60", "127.0.0.1"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let entry = Entry::of(&child, Path::new("ping"));
+    record.add(&entry);
+    let gate = Arc::new(Gate::default());
+    let mut server = server_of(child);
+    server.recorded = Some((record.clone(), entry));
+    server.stopping = Stopping::gated(Arc::clone(&gate));
+    let server = Arc::new(server);
+    let first = std::thread::spawn({
+        let server = Arc::clone(&server);
+        move || server.stop()
+    });
+    gate.wait_reached();
+    let (sender, returned) = mpsc::channel();
+    let second = std::thread::spawn({
+        let server = Arc::clone(&server);
+        move || {
+            server.stop();
+            let _ = sender.send(());
+        }
+    });
+    // While the first stop is held, the second does not return.
+    assert!(
+        returned.recv_timeout(Duration::from_millis(500)).is_err(),
+        "the second stop returned before the first ended"
+    );
+    gate.release();
+    returned.recv_timeout(Duration::from_secs(10)).unwrap();
+    // When it returns, the stop has ended: the process is gone and its
+    // record entry removed (S-1.14).
+    assert!(server.exited().is_some());
+    assert_eq!(record.entries(), Vec::new());
+    first.join().unwrap();
+    second.join().unwrap();
+}
+
+#[test]
+fn s1_20_a_second_stop_waits_no_longer_than_its_limit() {
+    use std::time::{Duration, Instant};
+
+    use super::stopping::Stopping;
+
+    // A first stop that never ends: the second caller gives up at its limit.
+    let stopping = Stopping::default();
+    assert!(stopping.begin(Duration::from_secs(60)));
+    let started = Instant::now();
+    assert!(!stopping.begin(Duration::from_millis(200)));
+    let waited = started.elapsed();
+    assert!(waited >= Duration::from_millis(200), "{waited:?}");
+    assert!(waited < Duration::from_secs(5), "{waited:?}");
+    // Once it has ended, a later stop returns at once.
+    stopping.end();
+    let started = Instant::now();
+    assert!(!stopping.begin(Duration::from_secs(60)));
+    assert!(started.elapsed() < Duration::from_secs(1));
 }
 
 /// What the log got, shared with the subscriber that writes it.
@@ -201,14 +284,14 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         program: Path::new("llama-server"),
         name: "m",
         file: Path::new("m.gguf"),
-        context: None,
+        options: &crate::llama::options::LoadOptions::default(),
+        gpu_layers: None,
         logs_dir: Path::new("logs"),
         ports: &ports,
         limits: Limits {
             stall: Duration::from_secs(1),
             max: Duration::from_secs(1),
         },
-        build_options: &[],
         bytes_total: 1000,
         progress: &progress,
         record: &crate::llama::children::Record::default(),

@@ -2,36 +2,38 @@
 //! (S-1.10, S-1.11), reading what it reports (S-6.6, S-9.2) and stopping
 //! it (S-1.20).
 //!
-//! The command line is the fixed start of S-1.7, then the MVP's load
-//! options: `-c <context>` when the model's entry sets `context` (S-11.4),
-//! `--fit on`, llama.cpp's own fitting, because the MVP makes no fitting
-//! plan (S-11.6, S-12), then the options that depend on the build's help
-//! ([`super::help`]): flash attention and the memory formats (S-11.8) and
-//! the start-up defaults (S-11.11). The model server gets a new random key in
-//! `LLAMA_API_KEY` only, its standard input is closed, both output streams
+//! The command line is the fixed start of S-1.7, then the load's own
+//! options from the model's entry and the build's help
+//! ([`super::options`]: context, request slots, layers, flash attention,
+//! memory formats, longest reply and the start-up defaults), built in
+//! [`command`]. The model server gets a new random key in
+//! `LLAMA_API_KEY` only, then the load's environment (`CUDA_VISIBLE_DEVICES`
+//! for 0 layers, S-11.6); its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime
 //! ([`super::job`]). It is in the record of running model servers
 //! ([`super::children`], S-1.14) from its start until it is stopped or let
 //! go of.
 
+pub(crate) mod command;
 mod props;
+pub(crate) mod stopping;
 
-use std::ffi::OsString;
 use std::path::Path;
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::{Child, ExitStatus};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::children::{Entry, Record};
 use super::fallback::{self, copy::Copy};
 use super::models::Models;
+use super::options::LoadOptions;
 use super::output::{self, Output};
 use super::{job, memory, port::Ports};
 use crate::llama::install::percent;
 use crate::progress::{Progress, Summary};
 use props::props;
+use stopping::Stopping;
 
 /// How often the health check is asked (S-1.10).
 const HEALTH_EVERY: Duration = Duration::from_millis(250);
@@ -44,6 +46,9 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(5);
 const COLLECT: Duration = Duration::from_millis(100);
 /// How long a stopped model server gets to exit (S-1.20).
 const STOP_WAIT: Duration = Duration::from_secs(5);
+/// How long a second stop waits for the stop under way to end: its
+/// [`STOP_WAIT`], and a second for the log line and the clean-up after it.
+const SECOND_STOP_WAIT: Duration = Duration::from_secs(6);
 
 /// The failure of a load cut short by the stop sequence; never logged.
 pub(crate) const STOPPING: &str = "the Gateway is stopping";
@@ -73,16 +78,17 @@ pub(crate) struct Launch<'a> {
     pub(crate) name: &'a str,
     /// Its model file.
     pub(crate) file: &'a Path,
-    /// `context` from its entry (S-11.4).
-    pub(crate) context: Option<u32>,
+    /// The load's options and environment (S-11.3).
+    pub(crate) options: &'a LoadOptions,
+    /// Its entry's `gpu_layers` as S-13.35's rule reads it: `None` for
+    /// `"auto"`.
+    pub(crate) gpu_layers: Option<i64>,
     /// Where its log file goes (S-1.12).
     pub(crate) logs_dir: &'a Path,
     /// The Gateway's ports (S-1.8, S-1.9).
     pub(crate) ports: &'a Ports,
     /// The time limits (S-1.11).
     pub(crate) limits: Limits,
-    /// The options that depend on the build (S-11.8, S-11.11), last.
-    pub(crate) build_options: &'a [OsString],
     /// The load's `bytes_total` (S-10.22), for the progress text.
     pub(crate) bytes_total: u64,
     /// The progress summary (S-10.23).
@@ -118,7 +124,8 @@ pub(crate) struct Server {
     name: String,
     child: Mutex<Child>,
     output: Output,
-    stopped: AtomicBool,
+    /// Its stop (S-1.20).
+    stopping: Stopping,
     /// Its entry in the record (S-1.14), removed when it is stopped or let
     /// go of.
     recorded: Option<(Record, Entry)>,
@@ -135,7 +142,7 @@ impl Server {
             name: name.to_owned(),
             child: Mutex::new(child),
             output: Output::default(),
-            stopped: AtomicBool::new(false),
+            stopping: Stopping::default(),
             recorded: None,
             copy: None,
         }
@@ -160,18 +167,21 @@ impl Server {
 
     /// Whether the Gateway stopped it.
     pub(crate) fn was_stopped(&self) -> bool {
-        self.stopped.load(Ordering::Relaxed)
+        self.stopping.begun()
     }
 
     /// Ends it at once and waits up to 5 seconds for it to exit (S-1.20),
     /// then removes its record entry (S-1.14). One that already exited is
-    /// left alone; a second stop does nothing.
+    /// left alone. A second stop ends nothing more: it waits (up to
+    /// [`SECOND_STOP_WAIT`]) for the stop under way to end, so the stop
+    /// sequence never returns while one is still being stopped (S-1.24).
     pub(crate) fn stop(&self) {
-        if self.stopped.swap(true, Ordering::Relaxed) {
+        if !self.stopping.begin(SECOND_STOP_WAIT) {
             return;
         }
         let exited = self.end();
         self.stopped_after(exited);
+        self.stopping.end();
     }
 
     /// After a stop: its record entry is removed once it has `exited`; one
@@ -228,7 +238,7 @@ impl Drop for Server {
     /// (S-1.14): also when it died on its own and the Gateway, having
     /// noticed (S-1.18), lets go of it.
     fn drop(&mut self) {
-        if self.stopped.load(Ordering::Relaxed) {
+        if self.stopping.begun() {
             return;
         }
         let child = self.child.get_mut().unwrap_or_else(PoisonError::into_inner);
@@ -238,34 +248,6 @@ impl Drop for Server {
         }
         self.forget();
     }
-}
-
-/// The model server's command line (S-1.7, S-11.4, S-11.6), ending with
-/// `build_options` (S-11.8, S-11.11).
-pub(crate) fn arguments(
-    name: &str,
-    file: &Path,
-    port: u16,
-    context: Option<u32>,
-    build_options: &[OsString],
-) -> Vec<OsString> {
-    let mut args: Vec<OsString> = vec!["-m".into(), file.as_os_str().to_owned()];
-    for arg in ["--host", "127.0.0.1", "--port"] {
-        args.push(arg.into());
-    }
-    args.push(port.to_string().into());
-    args.push("--alias".into());
-    args.push(name.into());
-    args.push("--jinja".into());
-    args.push("--no-webui".into());
-    if let Some(context) = context {
-        args.push("-c".into());
-        args.push(context.to_string().into());
-    }
-    args.push("--fit".into());
-    args.push("on".into());
-    args.extend_from_slice(build_options);
-    args
 }
 
 /// Starts the model server of `launch` (S-1.7), tells `models` of the
@@ -284,26 +266,14 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         .pick()
         .map_err(|reason| format!("model \"{name}\": {reason}"))?;
     let key = crate::settings::new_key().map_err(|error| format!("model \"{name}\": {error}"))?;
-    let args = arguments(
-        name,
-        launch.file,
-        port,
-        launch.context,
-        launch.build_options,
-    );
+    let args = command::arguments(name, launch.file, port, &launch.options.args);
     let args = fallback::processor_options(launch.copy.is_some(), args);
     let mut command_line = launch.program.display().to_string();
     for arg in &args {
         command_line.push(' ');
         command_line.push_str(&arg.to_string_lossy());
     }
-    let mut command = Command::new(launch.program);
-    command
-        .args(&args)
-        .env("LLAMA_API_KEY", &key)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    let mut command = command::command(launch.program, &args, &key, &launch.options.env);
     let mut child = job::spawn_tied(&mut command).map_err(|error| match error {
         job::SpawnError::Start(error) => format!(
             "model \"{name}\": could not start {}: {error}",
@@ -329,7 +299,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         name: name.to_owned(),
         child: Mutex::new(child),
         output,
-        stopped: AtomicBool::new(false),
+        stopping: Stopping::default(),
         recorded: Some((launch.record.clone(), entry)),
         copy: launch.copy.clone(),
     });

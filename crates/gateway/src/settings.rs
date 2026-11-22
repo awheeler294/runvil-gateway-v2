@@ -25,9 +25,10 @@
 //! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
 //! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
-//! `cache_type_k` and `cache_type_v` (S-11.8), and `kind`, `description`,
-//! `parallel_tool_calls`, `max_output` and `default_temperature` for the
-//! model list (S-9.2) ([`model`]),
+//! `cache_type_k` and `cache_type_v` (S-11.8), `parallel`, `gpu_layers`,
+//! `flash_attention` and `n_predict` (S-11.5, S-11.6, S-10.29, S-11.25),
+//! and `kind`, `description`, `parallel_tool_calls`, `max_output` and
+//! `default_temperature` for the model list (S-9.2) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
 //! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
@@ -64,7 +65,7 @@ pub(crate) use first_run::Speech;
 pub(crate) use first_run::first_run_text;
 pub(crate) use first_run::{create_new, first_run_state_text, new_key};
 pub(crate) use folders::Folders;
-pub(crate) use model::{LocalModel, Written};
+pub(crate) use model::{GpuLayers, LocalModel, Written};
 
 /// `[server] max_request_mb` when left out (S-2.29).
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;

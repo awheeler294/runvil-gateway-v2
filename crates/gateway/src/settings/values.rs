@@ -139,8 +139,12 @@ pub(super) fn scan_dirs(value: &Value) -> Option<String> {
     })
 }
 
-/// `gpu_layers` (S-11.2): `"auto"`, or a whole number from -1 up.
+/// `gpu_layers` (S-11.2): `"auto"`, or a whole number from -1 up; `true` or
+/// `false` is a boolean where a number belongs (S-11.2, S-11.7).
 pub(super) fn gpu_layers(value: &Value) -> Option<String> {
+    if value.is_bool() {
+        return Some("{at}: `gpu_layers`: Expected a number, got a boolean.".to_owned());
+    }
     let ok = match value {
         Value::String(text) => text == "auto",
         Value::Integer(number) => (-1..=2_147_483_647).contains(number),

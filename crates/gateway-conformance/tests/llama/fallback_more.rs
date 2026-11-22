@@ -106,3 +106,26 @@ fn s13_39_a_failed_load_forgets_it() {
     assert!(on_processor(&runs[3]), "{runs:?}");
     end(home, gateway);
 }
+
+#[test]
+fn s13_35_s11_6_s10_29_an_entrys_gpu_layers_are_never_replayed_on_the_processor() {
+    // The own automatic Vulkan build crashes hard on the card, but the
+    // entry sets `gpu_layers` (a count, or -1): the placement is not
+    // automatic, so the failed start is not replayed (S-13.35).
+    for layers in ["99", "-1"] {
+        let control = Control::every_start(card_crash());
+        let home = home_with("s13_35_gpu_layers_set", &LIBRARIES, &control);
+        let settings = gateway_conformance::discovery::settings_path(&home);
+        let text = fs::read_to_string(&settings).unwrap();
+        // The `tiny` entry is the file's last table.
+        fs::write(&settings, format!("{text}gpu_layers = {layers}\n")).unwrap();
+        let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+        let answer = load(&found, false);
+        assert_eq!(answer.status, 502, "{layers}: {}", answer.text());
+        let runs = starts(&home);
+        assert_eq!(runs.len(), 1, "{layers}: {runs:?}");
+        assert!(!on_processor(&runs[0]), "{runs:?}");
+        assert!(copies(&home).is_empty(), "{:?}", copies(&home));
+        end(home, gateway);
+    }
+}

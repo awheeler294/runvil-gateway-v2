@@ -59,8 +59,8 @@ const VARIABLES: [&str; 14] = [
 ];
 
 /// A load's placement settings (S-11, S-12) and the model server's
-/// environment. The settings do not exist yet, so a load of this version
-/// has none of them ([`Placement::of_gateway`]).
+/// environment. Of the settings, only `gpu_layers` exists yet
+/// ([`Placement::of_load`]).
 pub(crate) struct Placement<'a> {
     /// `gpu_layers`, when set.
     pub(crate) gpu_layers: Option<i64>,
@@ -83,11 +83,12 @@ fn gateway_env(name: &str) -> Option<OsString> {
 }
 
 impl Placement<'static> {
-    /// A load of this version: no placement settings, and the Gateway's
+    /// A load of this version: its entry's `gpu_layers` (`None` for
+    /// `"auto"`), no other placement settings, and the Gateway's
     /// environment.
-    pub(crate) fn of_gateway() -> Self {
+    pub(crate) fn of_load(gpu_layers: Option<i64>) -> Self {
         Self {
-            gpu_layers: None,
+            gpu_layers,
             gpus: 0,
             tensor_split: false,
             n_cpu_moe: None,

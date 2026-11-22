@@ -56,6 +56,65 @@ pub(crate) struct LocalModel {
     /// when left out.
     #[serde(default)]
     pub(crate) default_temperature: Option<f64>,
+    /// `parallel`, the request slots (S-11.5); `None` when left out.
+    #[serde(default)]
+    pub(crate) parallel: Option<u32>,
+    /// `gpu_layers` (S-11.6, S-10.29).
+    #[serde(default)]
+    pub(crate) gpu_layers: GpuLayers,
+    /// `flash_attention` (S-11.8, S-11.25); `None` when left out. Read it
+    /// with [`LocalModel::flash_attention`].
+    #[serde(default)]
+    pub(crate) flash_attention: Option<bool>,
+    /// `n_predict`, the longest reply (S-11.25); `None` when left out.
+    #[serde(default)]
+    pub(crate) n_predict: Option<i64>,
+}
+
+/// `gpu_layers` as read (S-11.1, S-11.6).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "LayersValue")]
+pub(crate) enum GpuLayers {
+    /// `"auto"` or left out: section 12's fitting places the model.
+    #[default]
+    Auto,
+    /// `-1`: llama.cpp places the model alone (S-10.29).
+    LlamaCpp,
+    /// A whole number from 0 up: layers chosen by hand.
+    Layers(u32),
+}
+
+impl GpuLayers {
+    /// The setting as S-13.35's rule reads it: `None` for `"auto"`, else
+    /// the number.
+    pub(crate) fn setting(self) -> Option<i64> {
+        match self {
+            Self::Auto => None,
+            Self::LlamaCpp => Some(-1),
+            Self::Layers(layers) => Some(i64::from(layers)),
+        }
+    }
+}
+
+/// `gpu_layers` as written, once [`super::values::gpu_layers`] has checked
+/// it: `"auto"`, or a whole number from -1 to 2147483647.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LayersValue {
+    /// A number.
+    Number(i64),
+    /// Text: `"auto"`.
+    Text(IgnoredAny),
+}
+
+impl From<LayersValue> for GpuLayers {
+    fn from(value: LayersValue) -> Self {
+        match value {
+            LayersValue::Number(-1) => Self::LlamaCpp,
+            LayersValue::Number(layers) => u32::try_from(layers).map_or(Self::Auto, Self::Layers),
+            LayersValue::Text(_) => Self::Auto,
+        }
+    }
 }
 
 /// A value written where text belongs: the text, or something else, which
@@ -100,6 +159,12 @@ impl LocalModel {
     pub(crate) fn value_format(&self) -> Option<&'static str> {
         memory_format(self.cache_type_v.as_ref())
     }
+
+    /// Whether the entry wants flash attention (S-11.8): `true` unless
+    /// `flash_attention = false` (S-11.25).
+    pub(crate) fn flash_attention(&self) -> bool {
+        self.flash_attention != Some(false)
+    }
 }
 
 /// The format of [`MEMORY_FORMATS`] that `written` names, if any.
@@ -112,3 +177,7 @@ fn memory_format(written: Option<&Written>) -> Option<&'static str> {
         .into_iter()
         .find(|format| *format == text.as_str())
 }
+
+#[cfg(test)]
+#[path = "model-tests.rs"]
+mod tests;

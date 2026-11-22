@@ -35,9 +35,15 @@ pub(crate) struct ListEntry<'a> {
     thinking: Thinking,
     images: bool,
     parallel_tool_calls: bool,
+    /// The entry's `max_output`, a whole number from 1 up; left out (never
+    /// `null`) when the entry does not set it.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "u64", range(min = 1))]
     max_output: Option<u64>,
+    /// The entry's `default_temperature`, a number; left out (never `null`)
+    /// when the entry does not set it.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "f64")]
     default_temperature: Option<f64>,
 }
 

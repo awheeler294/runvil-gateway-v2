@@ -23,3 +23,6 @@ on what's new. Newest last.
 - **12:08 PM, the page: cache sizes and Clear.** To see it: open Settings
   from the tray, click the gear in the left rail, then System; tick a Gateway cache
   and press Clear (it asks first). Feature 22 is done except the model-folders screen.
+- **12:47 PM, what old settings need, part a (the model list).**
+  Workshop's model list now shows what an old settings file says about each model
+  (its kind, description, longest reply and default temperature).

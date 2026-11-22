@@ -13,8 +13,8 @@
 //! (`vulkan_startup_stall` and `vulkan_no_device` never happen yet). The
 //! retries before a replay (S-15.25, S-12.43, S-12.38), projectors and
 //! helper models on the processor, and the model's own placement settings
-//! (S-11, S-12) come with those features: the rule ([`when`]) takes them
-//! once they exist.
+//! other than `gpu_layers` (S-11, S-12) come with those features: the rule
+//! ([`when`]) takes them once they exist.
 
 pub(crate) mod copy;
 pub(crate) mod leftovers;
@@ -136,7 +136,7 @@ impl Fallback {
         models: &Models,
     ) -> Result<Started, String> {
         let name = launch.name;
-        let placement = when::Placement::of_gateway();
+        let placement = when::Placement::of_load(launch.gpu_layers);
         if !self.may(launch.program, &placement) {
             models.forget_fallback(name);
             return server::start(launch, models).await;

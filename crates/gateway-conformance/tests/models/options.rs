@@ -16,7 +16,9 @@ fn help_runs(setup: &Setup) -> Vec<RunRecord> {
         .collect()
 }
 
-/// What each serving start was given after `--fit on`.
+/// What each serving start was given after the fixed start (S-1.7) and
+/// `--fit on`, which is given only when the build's help lists it or
+/// cannot be read (S-11.3, S-11.13).
 fn build_options(setup: &Setup) -> Vec<Vec<String>> {
     runs(setup)
         .into_iter()
@@ -27,13 +29,37 @@ fn build_options(setup: &Setup) -> Vec<Vec<String>> {
                 .iter()
                 .map(|arg| arg.replace('\\', "/"))
                 .collect();
-            let fit = argv
-                .windows(2)
-                .position(|pair| pair == ["--fit", "on"])
-                .unwrap();
-            argv[fit + 2..].to_vec()
+            let fixed = argv.iter().position(|arg| arg == "--no-webui").unwrap();
+            let rest = &argv[fixed + 1..];
+            rest.strip_prefix(&["--fit".to_owned(), "on".to_owned()][..])
+                .unwrap_or(rest)
+                .to_vec()
         })
         .collect()
+}
+
+#[test]
+fn s11_3_s11_6_s11_13_fit_is_given_only_when_the_help_lists_it() {
+    // A build whose help lists neither `--fit` nor flash attention: no
+    // `--fit on`; layers chosen by hand give only their count.
+    let help =
+        "--metrics                               enable prometheus compatible metrics endpoint\n";
+    let setup = setup(
+        "fit_not_in_the_help",
+        &with_help(help),
+        &[("auto", ""), ("by-hand", "gpu_layers = 5\n")],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["auto", "by-hand"]);
+    for run in runs(&setup) {
+        assert!(!run.args.argv.contains(&"--fit".to_owned()), "{run:?}");
+    }
+    assert_eq!(
+        build_options(&setup),
+        [vec!["--metrics"], vec!["--n-gpu-layers", "5", "--metrics"]]
+    );
+    finish(setup, gateway);
 }
 
 /// A control file whose `--help` prints `help`.

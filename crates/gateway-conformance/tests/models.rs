@@ -471,3 +471,7 @@ mod restarts;
 #[cfg(test)]
 #[path = "models/old_list.rs"]
 mod old_list;
+
+#[cfg(test)]
+#[path = "models/old_load.rs"]
+mod old_load;

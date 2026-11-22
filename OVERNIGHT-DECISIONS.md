@@ -2076,3 +2076,17 @@ The owner is away; these are within the spec and easy to change later.
      the entry sets them.** A model found on disk takes the defaults.
 337. **An entry's `images` key is not read yet** (nothing would use it until
      feature 19); `images` stays false.
+338. **With `flash_attention = false` and a llama.cpp whose help can't be
+     read, the Gateway passes `--flash-attn off`.**
+339. **`gpu_layers = 0` also sets `CUDA_VISIBLE_DEVICES=-1` for that model
+     server only**, after `LLAMA_API_KEY`; a layer count or -1 turns off the
+     processor fallback (S-13.35).
+340. **The API description gives `default_temperature` no range**, because
+     online models will share that field.
+341. **`--fit` is passed only when llama.cpp's help lists it** (when the help
+     can't be read, as if listed: the rule already used for flash attention
+     and the memory formats, S-11.13).
+342. **A clean stop now waits up to 6 seconds for a model server's stop that
+     is already under way** (S-1.20's 5 seconds plus 1 for clean-up), so no
+     stop log line, record clean-up or processor-copy clean-up is lost (the
+     cause of a test that failed once; KNOWN-PROBLEMS.md).
