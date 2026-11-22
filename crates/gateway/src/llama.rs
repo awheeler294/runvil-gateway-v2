@@ -35,6 +35,7 @@ pub(crate) mod help;
 pub(crate) mod identity;
 pub(crate) mod install;
 pub(crate) mod job;
+pub(crate) mod links;
 pub(crate) mod load;
 pub(crate) mod loads;
 pub(crate) mod manage;

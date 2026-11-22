@@ -194,10 +194,6 @@ pub(crate) fn system_folder(
 /// Whether a walk through folders must not enter `path` (S-2.19, R-56,
 /// S-19.17): another app's private folder or link folder, or the Gateway's
 /// own folder of links to Ollama's files, `ollama_links`, or a folder in it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the walks of parts 22d and 22e use it")
-)]
 pub(crate) fn never_walked(path: &Path, ollama_links: &Path) -> bool {
     is_private(path) || has_part_named(path, LINK_FOLDERS) || is_at_or_inside(path, ollama_links)
 }

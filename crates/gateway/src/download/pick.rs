@@ -124,15 +124,31 @@ fn first_part_number(stem: &str) -> Option<&str> {
     (digits(number) && digits(count)).then_some(before)
 }
 
+/// Whether `path` is a calibration file (S-17.16): its file name without
+/// `.gguf` has a part `imatrix` (parts separated by `-`, `_` or `.`, any
+/// letter case) at its start, or at its end unless a quant comes before
+/// it; or the name ends `.imatrix`.
+pub(crate) fn is_calibration(path: &str) -> bool {
+    let name = file_name(path).to_ascii_lowercase();
+    if name.ends_with(".imatrix") {
+        return true;
+    }
+    let stem = name.strip_suffix(".gguf").unwrap_or(&name);
+    let separators = ['-', '_', '.'];
+    let at_start = stem
+        .strip_prefix("imatrix")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(separators));
+    let before_end = stem
+        .strip_suffix("imatrix")
+        .and_then(|before| before.strip_suffix(separators));
+    at_start || before_end.is_some_and(|before| !super::label::has_quant(before))
+}
+
 /// Whether `path` is a model file (S-17.16): a GGUF file with a safe path
 /// that is neither a projector (`mmproj` in its file name), a helper file
-/// (S-15.29) nor a calibration file (a file name starting with
-/// `imatrix`).
+/// (S-15.29) nor a calibration file ([`is_calibration`]).
 pub(crate) fn is_model_file(path: &str) -> bool {
-    is_gguf(path)
-        && !is_projector(path)
-        && !is_helper(path)
-        && !file_name(path).to_ascii_lowercase().starts_with("imatrix")
+    is_gguf(path) && !is_projector(path) && !is_helper(path) && !is_calibration(path)
 }
 
 /// The projector a download brings (S-17.16): the first projector whose

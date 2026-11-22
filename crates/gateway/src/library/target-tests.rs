@@ -194,3 +194,38 @@ async fn s19_4_a_cache_model_loads_from_the_cache_s_files_with_its_projector() {
         assert_eq!(loose.projector, None);
     }
 }
+
+#[tokio::test]
+async fn s19_4_s19_12_an_ollama_tag_loads_through_its_links() {
+    use crate::library::disk::ollama::tests::pulled;
+    use crate::library::disk::others::OtherApps;
+    let scratch = Scratch::new("target-ollama");
+    let ollama = scratch.join("ollama");
+    let blob = pulled(
+        &ollama,
+        "registry.ollama.ai/library/tiny/latest",
+        &qwen3().bytes(),
+    );
+    let apps = OtherApps {
+        ollama: vec![ollama.clone()],
+        links: scratch.join("links"),
+        ..OtherApps::default()
+    };
+    let library = Arc::new(
+        Library::new(
+            scratch.join("models"),
+            Vec::new(),
+            Models::new(Vec::new(), 0),
+        )
+        .unwrap()
+        .with_other_apps(apps),
+    );
+    let found = target(&library, Some("ollama/tiny:latest")).await.unwrap();
+    let Source::Ollama(tag) = &found.source else {
+        panic!("{:?}", found.source);
+    };
+    assert_eq!(tag.folder, ollama);
+    assert_eq!((tag.repo.as_str(), tag.tag.as_str()), ("tiny", "latest"));
+    assert_eq!(found.file, Some(blob.clone()));
+    assert_eq!(found.model.source, blob.to_string_lossy());
+}

@@ -6,9 +6,9 @@
 //! then the models found on disk ([`disk`]): the versions the Gateway
 //! downloaded into its models folder ([`found`], S-19.7) and the files put
 //! into it by hand (S-19.8), then those in the Hugging Face caches (S-19.6,
-//! S-19.40), each listed once (S-19.3, [`known`]), hidden models left out
-//! (S-19.5). Other apps' folders and scan folders come in later parts of
-//! feature 22 (PLAN-22.md). The models found
+//! S-19.40), then LM Studio's, Ollama's and Hermes' (S-19.10 to S-19.13),
+//! each listed once (S-19.3, [`known`]), hidden models left out (S-19.5).
+//! Scan folders come in a later part of feature 22 (PLAN-22.md). The models found
 //! on disk are kept between updates (S-19.2); each call brings them up to
 //! date with the disk first, as do start-up and a finished download.
 //!

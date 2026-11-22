@@ -7,15 +7,18 @@
 //! In `found/models_folder.rs` and `found/loads.rs` (part 22c): files put
 //! into the models folder, hidden models, the default cache when another is
 //! set, and a cache model loading from the cache (S-19.8, S-19.5, S-19.40,
-//! S-19.4).
+//! S-19.4). In `found/others.rs` (part 22d): LM Studio's, Ollama's and
+//! Hermes' models, an Ollama tag loading through a link, not a copy, and a
+//! tag pulled again loading its new file (S-19.10 to S-19.14, S-19.46).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
 //! no test makes or looks at ([`tests::outside`]), and a private folder is
 //! named inside the test's own folder and never made. Part 22b's Hugging
-//! Face caches are stand-ins made inside the test's own folder, checked
-//! untouched at the end. Nothing reads the real LM Studio, Ollama, Hermes
-//! or Hugging Face folders.
+//! Face caches, and part 22d's LM Studio, Ollama and Hermes folders, are
+//! stand-ins made inside the test's own folder, checked untouched at the
+//! end. Nothing reads the real LM Studio, Ollama, Hermes or Hugging Face
+//! folders, and no Ollama or LM Studio server is ever asked anything.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -76,3 +79,7 @@ mod models_folder;
 #[cfg(test)]
 #[path = "found/loads.rs"]
 mod loads;
+
+#[cfg(test)]
+#[path = "found/others.rs"]
+mod others;

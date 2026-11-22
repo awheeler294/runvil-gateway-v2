@@ -138,6 +138,33 @@ pub(crate) fn plain_below(base: &Path, path: &str) -> bool {
     }
 }
 
+/// The bytes of the small file at `path`, at most `most` of them, once
+/// every link on the way is judged ([`followable`]); `None` when it may not
+/// be followed, cannot be read or is longer than `most` bytes. It is opened
+/// for reading only.
+pub(crate) fn read_judged(path: &Path, most: u64) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    if !followable(path) {
+        return None;
+    }
+    let file = fs::File::open(path).ok()?;
+    let mut bytes = Vec::new();
+    file.take(most.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (u64::try_from(bytes.len()).ok()? <= most).then_some(bytes)
+}
+
+/// The JSON object `bytes` hold (a UTF-8 byte-order mark allowed before
+/// it), or `None` when they hold no JSON or something other than an object.
+pub(crate) fn json_object(bytes: &[u8]) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    match serde_json::from_slice(bytes).ok()? {
+        serde_json::Value::Object(object) => Some(object),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 #[path = "links-tests.rs"]
 mod tests;

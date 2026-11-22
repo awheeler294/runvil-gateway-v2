@@ -63,6 +63,39 @@ fn s17_16_model_files_leave_out_projectors_calibration_and_bad_paths() {
 }
 
 #[test]
+fn s17_16_calibration_files_imatrix_at_the_start_or_end_unless_a_quant_comes_before() {
+    use super::is_calibration;
+    // `imatrix` as a whole part at the start or end of the name without
+    // `.gguf`, any letter case.
+    for name in [
+        "imatrix.gguf",
+        "IMatrix.GGUF",
+        "imatrix-Qwen3-Q4_K_M.gguf",
+        "imatrix_unsloth.gguf",
+        "sub/Qwen3-8B-imatrix.gguf",
+        "Qwen3.imatrix.gguf",
+        "Qwen3_imatrix.gguf",
+        // A name ending `.imatrix`.
+        "Qwen3-8B.imatrix",
+    ] {
+        assert!(is_calibration(name), "{name}");
+        assert!(!is_model_file(name), "{name}");
+    }
+    // Not calibration files: a quant before a final `imatrix`, `imatrix`
+    // in the middle, or not a whole part.
+    for name in [
+        "Qwen3-8B-Q4_K_M-imatrix.gguf",
+        "Qwen3-8B-UD-Q4_K_XL-imatrix.gguf",
+        "Qwen3-imatrix-Q4_K_M.gguf",
+        "imatrixed-Qwen3-Q4_K_M.gguf",
+        "Qwen3-8B-myimatrix.gguf",
+    ] {
+        assert!(!is_calibration(name), "{name}");
+        assert!(is_model_file(name), "{name}");
+    }
+}
+
+#[test]
 fn s17_16_the_quant_is_a_whole_word_and_the_shortest_path_wins() {
     let repo = [
         "X-UD-Q4_K_M.gguf",

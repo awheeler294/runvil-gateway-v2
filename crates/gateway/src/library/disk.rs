@@ -5,9 +5,11 @@
 //! ([`super::found`], S-19.7) and the files put into it by hand
 //! ([`models_folder`], S-19.8, with S-19.9's [`folder`] rules), then the
 //! Hugging Face cache in use ([`hf_cache`], S-19.6) and the default cache
-//! when another is set (S-19.40). Hidden models are left out ([`hidden`],
-//! S-19.5). Other apps' folders, the remembered download folders and scan
-//! folders come in later parts of feature 22 (PLAN-22.md).
+//! when another is set (S-19.40), then other apps' folders ([`others`]:
+//! LM Studio's, Ollama's and Hermes', S-19.10 to S-19.13). Hidden models are
+//! left out ([`hidden`], S-19.5). The remembered download folders and scan
+//! folders come in a later part of feature 22 (PLAN-22.md). Two Ollama tags
+//! sharing one file are two models (S-19.1).
 //!
 //! S-19.3: a model found on disk is not added when a model of its name is
 //! already known (a `[[local_model]]` entry, then an earlier place), when
@@ -24,12 +26,16 @@
 //! proposed).
 
 pub(crate) mod folder;
+pub(crate) mod hermes;
 pub(crate) mod hf_cache;
 pub(crate) mod hidden;
 pub(crate) mod links;
+pub(crate) mod lmstudio;
 pub(crate) mod models_folder;
+pub(crate) mod ollama;
+pub(crate) mod others;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -72,6 +78,7 @@ pub(super) fn cached(version: &CacheVersion) -> Known {
         added_by: "hf_cache",
         vision: version.projector.is_some(),
         context: None,
+        ollama: None,
     }
 }
 
@@ -98,6 +105,8 @@ pub(crate) struct Sources {
     pub(crate) hidden: Hidden,
     /// The download manager's jobs, asked which repos are being written.
     pub(crate) jobs: Option<Jobs>,
+    /// Other apps' folders (S-19.10, S-19.11, S-19.13), only ever read.
+    pub(crate) apps: others::OtherApps,
 }
 
 impl Sources {
@@ -158,6 +167,12 @@ pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
             }
         }
     }
+    for known in others::found(&sources.apps) {
+        let repo = known.ollama.as_ref().map(|tag| tag.repo.clone());
+        if !hides(&mut check, &known, repo.as_deref(), None) {
+            found.push(known);
+        }
+    }
     found
 }
 
@@ -209,6 +224,15 @@ impl super::Library {
         self
     }
 
+    /// The same library, also listing, read only, the models in other apps'
+    /// folders `apps`: LM Studio's, Ollama's and Hermes' (S-19.10, S-19.11,
+    /// S-19.13).
+    #[must_use]
+    pub(crate) fn with_other_apps(mut self, apps: others::OtherApps) -> Self {
+        self.sources.apps = apps;
+        self
+    }
+
     /// The same library, asking the download manager's `jobs` which repos
     /// are being written: their folders list no version without a record
     /// (S-19.7; a download writes its record last, S-18.6).
@@ -229,7 +253,9 @@ pub(super) fn listed(
 ) -> Vec<Known> {
     let mut names: HashSet<String> = entries.iter().map(|entry| entry.name.clone()).collect();
     // An entry runs its model files; a projector it shares is no reason.
-    let mut files: HashSet<String> = entries
+    // Each file is kept with whether an Ollama tag was found with it first:
+    // two Ollama tags sharing one file are two models (S-19.1).
+    let mut files: HashMap<String, bool> = entries
         .iter()
         .flat_map(|entry| {
             let all = entry.files.as_deref().unwrap_or_default();
@@ -240,22 +266,27 @@ pub(super) fn listed(
             };
             all.iter().take(models)
         })
-        .map(|file| normalised(file))
+        .map(|file| (normalised(file), false))
         .collect();
     let mut kept = Vec::new();
     for model in found {
         let by_source = model.repo.is_some() || model.added_by == "hf_cache";
+        let is_tag = model.ollama.is_some();
         let taken = names.contains(&model.name)
             || (by_source
                 && local_models
                     .iter()
                     .any(|entry| entry.source.eq_ignore_ascii_case(&model.name)))
-            || first_file(&model).is_some_and(|file| files.contains(&file));
+            || first_file(&model)
+                .and_then(|file| files.get(&file))
+                .is_some_and(|first_a_tag| !(is_tag && *first_a_tag));
         if taken {
             continue;
         }
         names.insert(model.name.clone());
-        files.extend(first_file(&model));
+        if let Some(file) = first_file(&model) {
+            files.entry(file).or_insert(is_tag);
+        }
         kept.push(model);
     }
     kept

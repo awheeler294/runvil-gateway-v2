@@ -21,6 +21,9 @@ on what's new. Newest last.
 - **3:22 AM, feature 22 part b (Hugging Face cache).** GGUF models already
   in your Hugging Face cache now appear in the Local list and can be loaded,
   without copying; the Gateway only reads that folder and never removes from it.
+- **4:12 AM, feature 22 part c (models you put in yourself).** Model files you
+  drop into the Gateway's models folder now show in the Local list and load;
+  helper models (speech, embeddings and similar) stay hidden from the list.
 
 ## Sketches waiting for your OK
 

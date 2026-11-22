@@ -689,7 +689,7 @@
     "/admin/library": {
       "get": {
         "operationId": "list_library",
-        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set (only read, never removed), and whether each is loaded. Helper models other features download are left out. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
+        "description": "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), all only read and never removed, and whether each is loaded. Helper models other features download are left out. It changes nothing. File names and folders are shown only to the Settings page signed in with its cookie. For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
         "tags": [
           "Models already on the computer"
         ],
@@ -772,6 +772,26 @@
                         "gemma-3-1b-it-Q4_K_M.gguf"
                       ],
                       "added_by": "hf_cache",
+                      "state": "unloaded",
+                      "error": null,
+                      "loaded": false,
+                      "reload_required": false,
+                      "memory_warning": null
+                    },
+                    {
+                      "name": "ollama/llama3.2:3b",
+                      "title": "llama3.2:3b",
+                      "author": "ollama",
+                      "quant": "Q4_K_M",
+                      "repo": null,
+                      "downloaded": true,
+                      "size_bytes": 2019377376,
+                      "location": "path",
+                      "removable": false,
+                      "files": [
+                        "C:\\Users\\you\\.ollama\\models\\blobs\\sha256-dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff"
+                      ],
+                      "added_by": "ollama",
                       "state": "unloaded",
                       "error": null,
                       "loaded": false,

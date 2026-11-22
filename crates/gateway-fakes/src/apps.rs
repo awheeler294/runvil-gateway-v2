@@ -1,6 +1,7 @@
 //! Stand-in folders of other apps, made inside a test's own temporary
-//! folder, never the real ones (PLAN-22.md, section 6): for now the
-//! Hugging Face hub cache ([`HfCache`]). [`Untouched`] records everything
+//! folder, never the real ones (PLAN-22.md, section 6): the Hugging Face
+//! hub cache ([`HfCache`]) and an Ollama models folder ([`Ollama`]; LM
+//! Studio's and Hermes' folders hold plain files). [`Untouched`] records everything
 //! about such a folder, so a test can prove the Gateway left it exactly as
 //! it was: every entry's name, kind, size, modified time, a link's target
 //! and a file's bytes.
@@ -88,6 +89,97 @@ impl HfCache {
         let main = refs.join("main");
         fs::write(&main, revision).map_err(io("write", &main))?;
         Ok(snapshot)
+    }
+}
+
+/// A stand-in Ollama models folder in Ollama's own layout:
+/// `blobs/sha256-<hex>` and `manifests/<host>/<namespace>/<repo>/<tag>`, a
+/// JSON manifest whose `layers` name the blobs by digest.
+#[derive(Debug, Clone)]
+pub struct Ollama {
+    root: PathBuf,
+}
+
+impl Ollama {
+    /// A folder at `root`, made empty when missing.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be made.
+    pub fn new(root: &Path) -> Result<Self, FakeError> {
+        fs::create_dir_all(root).map_err(io("make", root))?;
+        Ok(Self {
+            root: root.to_path_buf(),
+        })
+    }
+
+    /// The folder.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Writes `bytes` as a blob; its digest and file.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn blob(&self, bytes: &[u8]) -> Result<(String, PathBuf), FakeError> {
+        let hex = sha256_hex(bytes);
+        let blobs = self.root.join("blobs");
+        fs::create_dir_all(&blobs).map_err(io("make", &blobs))?;
+        let file = blobs.join(format!("sha256-{hex}"));
+        fs::write(&file, bytes).map_err(io("write", &file))?;
+        Ok((format!("sha256:{hex}"), file))
+    }
+
+    /// Pulls the tag `path` (`host/namespace/repo/tag`): its model `model`,
+    /// its projector `projector` and a config file naming `file_type`, the
+    /// manifest written last (as a pull does). The model's and projector's
+    /// blob files.
+    ///
+    /// # Errors
+    ///
+    /// When a file cannot be written.
+    pub fn pull(
+        &self,
+        path: &str,
+        model: &[u8],
+        projector: Option<&[u8]>,
+        file_type: &str,
+    ) -> Result<(PathBuf, Option<PathBuf>), FakeError> {
+        let layer = |kind: &str, digest: &str| {
+            serde_json::json!({
+                "mediaType": format!("application/vnd.ollama.image.{kind}"),
+                "digest": digest,
+                "size": 1
+            })
+        };
+        let (model_digest, model_file) = self.blob(model)?;
+        let config = serde_json::json!({ "file_type": file_type }).to_string();
+        let (config_digest, _) = self.blob(config.as_bytes())?;
+        let mut layers = vec![layer("model", &model_digest)];
+        let projector_file = match projector {
+            Some(bytes) => {
+                let (digest, file) = self.blob(bytes)?;
+                layers.push(layer("projector", &digest));
+                Some(file)
+            }
+            None => None,
+        };
+        let manifest = path
+            .split('/')
+            .fold(self.root.join("manifests"), |place, part| place.join(part));
+        if let Some(folder) = manifest.parent() {
+            fs::create_dir_all(folder).map_err(io("make", folder))?;
+        }
+        let body = serde_json::json!({
+            "schemaVersion": 2,
+            "config": { "digest": config_digest },
+            "layers": layers
+        });
+        fs::write(&manifest, body.to_string()).map_err(io("write", &manifest))?;
+        Ok((model_file, projector_file))
     }
 }
 
@@ -208,8 +300,36 @@ fn walk(folder: &Path, entries: &mut Vec<Entry>) -> Result<(), FakeError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HfCache, Untouched};
+    use super::{HfCache, Ollama, Untouched};
     use crate::TestDir;
+
+    #[test]
+    fn an_ollama_folder_in_ollama_s_layout() {
+        let dir = TestDir::new("apps-ollama").unwrap();
+        let ollama = Ollama::new(&dir.path().join("ollama")).unwrap();
+        let (model, projector) = ollama
+            .pull(
+                "registry.ollama.ai/library/tiny/latest",
+                b"model",
+                Some(b"eyes"),
+                "Q4_K_M",
+            )
+            .unwrap();
+        assert_eq!(std::fs::read(&model).unwrap(), b"model");
+        assert_eq!(std::fs::read(projector.unwrap()).unwrap(), b"eyes");
+        let manifest = ollama
+            .root()
+            .join("manifests/registry.ollama.ai/library/tiny/latest");
+        let body: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+        assert_eq!(body["layers"].as_array().unwrap().len(), 2);
+        let name = model.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(
+            body["layers"][0]["digest"],
+            name.replacen("sha256-", "sha256:", 1)
+        );
+        dir.remove().unwrap();
+    }
 
     #[test]
     fn a_cache_in_hugging_face_s_layout_and_the_untouched_check() {

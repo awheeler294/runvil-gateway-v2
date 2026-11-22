@@ -32,7 +32,7 @@ static LIBRARY: Route = Route {
     handler: library,
     doc: Operation {
         id: "list_library",
-        description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set (only read, never removed), and whether each is loaded. Helper models other features download are left out. \
+        description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), all only read and never removed, and whether each is loaded. Helper models other features download are left out. \
             It changes nothing. \
             File names and folders are shown only to the Settings page signed in with its cookie. \
             For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",

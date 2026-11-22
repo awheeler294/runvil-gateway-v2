@@ -53,6 +53,24 @@
       "loaded": false,
       "reload_required": false,
       "memory_warning": null
+    },
+    {
+      "name": "ollama/llama3.2:3b",
+      "title": "llama3.2:3b",
+      "author": "ollama",
+      "quant": "Q4_K_M",
+      "repo": null,
+      "downloaded": true,
+      "size_bytes": 2019377376,
+      "location": "path",
+      "removable": false,
+      "files": ["C:\\Users\\you\\.ollama\\models\\blobs\\sha256-dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff"],
+      "added_by": "ollama",
+      "state": "unloaded",
+      "error": null,
+      "loaded": false,
+      "reload_required": false,
+      "memory_warning": null
     }
   ]
 }

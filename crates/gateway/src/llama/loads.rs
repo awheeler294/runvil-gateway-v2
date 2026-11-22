@@ -22,6 +22,7 @@
 //! yet: idle unload is not built. While llama.cpp is updated or switched,
 //! new loads are refused ([`gate`], S-13.27).
 
+mod files;
 pub(crate) mod gate;
 mod hold;
 pub(crate) mod provisioning;
@@ -38,8 +39,7 @@ use tokio::sync::{Mutex, oneshot, watch};
 
 use super::load::{Loader, Outcome};
 use super::models::{LoadProgress, State, Unload};
-use super::server::{CANCELLED, Server};
-use crate::download::{self, Place};
+use super::server::Server;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::target::{Named, Source, Target};
@@ -57,6 +57,8 @@ pub(crate) struct Hub {
     pub(crate) base_url: String,
     /// The Gateway's own token, for the sign-in cookie only (S-3.8).
     pub(crate) own_token: Option<String>,
+    /// The Gateway's own folder of links to Ollama's files (S-19.12).
+    pub(crate) ollama_links: PathBuf,
 }
 
 impl fmt::Debug for Hub {
@@ -184,6 +186,7 @@ impl Loads {
             models_dir: PathBuf::new(),
             base_url: String::new(),
             own_token: None,
+            ollama_links: PathBuf::new(),
         };
         Self::new(
             Arc::new(loader),
@@ -410,32 +413,15 @@ impl Loads {
             self.loader.fail(&target.name, &reason);
             return Outcome::Failed(reason);
         }
-        let file = match (&target.file, &target.source) {
-            (Some(file), _) => file.clone(),
-            (None, Source::Hub(source)) => {
-                let place = Place {
-                    models_dir: &self.hub.models_dir,
-                    hf_base_url: &self.hub.base_url,
-                    token: self.hub.own_token.as_deref().filter(|_| own_token),
-                };
-                match download::for_load(&place, &self.loader, &target.name, source) {
-                    Ok(file) => file,
-                    Err(reason) if reason == CANCELLED => return Outcome::Cancelled,
-                    Err(reason) => {
-                        return Outcome::Failed(format!("model \"{}\": {reason}", target.name));
-                    }
-                }
-            }
-            // Refused before the load began (`check_files`).
-            (None, _) => {
-                return Outcome::Failed(format!("model \"{}\": no file", target.name));
-            }
+        let (file, projector) = match self.files(target, own_token) {
+            Ok(files) => files,
+            Err(outcome) => return outcome,
         };
         self.loader.load(
             program,
             &target.model,
             &file,
-            (target.projector.as_deref(), target.own_limit),
+            (projector.as_deref(), target.own_limit),
         )
     }
 

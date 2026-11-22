@@ -16,7 +16,8 @@ use crate::settings;
 
 /// The library of the settings' models and the models found on disk (the
 /// models folder, the Hugging Face cache and the default cache when another
-/// is set, S-9.7, S-19.1, S-19.40; hidden models left out with the
+/// is set, LM Studio's, Ollama's and Hermes' folders, S-9.7, S-19.1,
+/// S-19.10, S-19.11, S-19.13, S-19.40; hidden models left out with the
 /// embedding model in use, S-19.5), with the states in `models`. Its first
 /// update with the disk
 /// (S-19.2) starts now, on a thread of its own.
@@ -33,10 +34,19 @@ fn library(
     .map(|library| {
         let var = |name: &str| std::env::var_os(name);
         let default_cache = places.home.join(".cache").join("huggingface").join("hub");
+        let others = &places.others;
+        let apps = crate::library::disk::others::OtherApps {
+            lm_studio_settings: Some(others.lm_studio_settings.clone()),
+            lm_studio: others.lm_studio.clone(),
+            ollama: others.ollama.clone(),
+            hermes: others.hermes_models.clone(),
+            links: llama::links::folder(&places.runtime_dir),
+        };
         Arc::new(
             library
                 .with_hf_cache(places.hf_cache.clone(), &var)
                 .with_default_hf_cache(default_cache, &var)
+                .with_other_apps(apps)
                 .with_embedding_model(settings.embedding_model.as_deref())
                 .with_jobs(jobs.clone()),
         )
@@ -118,6 +128,7 @@ pub(super) fn services(
             models_dir: places.models_dir.clone(),
             base_url: settings.hf_base_url.clone(),
             own_token: token.clone(),
+            ollama_links: llama::links::folder(&places.runtime_dir),
         },
         manage.job.clone(),
     ));

@@ -1809,3 +1809,27 @@ The owner is away; these are within the spec and easy to change later.
      record yet are not listed** (22c review); finished, recorded versions
      in the same folder stay listed, so a running model is never unloaded
      because another version of it is downloading.
+
+## Sprint 11: feature 22 part d (LM Studio, Ollama, Hermes)
+
+256. **Each Ollama tag gets its own link folder** inside the Gateway's own
+     `runtime\ollama-links`, because two tags could otherwise end up with
+     the same file name. Nothing is ever written in Ollama's folder.
+257. **A manifest, config or LM Studio settings file over 4 MiB is treated
+     as unreadable.**
+258. **A file link under Ollama's `manifests` is read when its target is
+     allowed; the `blobs` folder is judged like any other path.**
+259. **A manifest that no longer names a model at load time gives "could
+     not materialize model blob".**
+260. **Load errors keep the usual `model "<name>": ` start** before the
+     spec's words.
+261. **No entry cap on the Ollama walk or Hermes' folders.** KNOWN-ISSUES
+     K-14 says to ask the owner before adding one. **For the owner:**
+     should there be one, like LM Studio's 2,000 per folder?
+262. **A relative LM Studio `downloadsFolder` is ignored** (the spec does
+     not say what it is relative to).
+263. **For the owner (how the spec works, not a choice):** an Ollama model
+     is loaded through hard links the Gateway makes in its own folder.
+     If Ollama later deletes that model, its disk space stays used until
+     the Gateway's runtime cache is cleared (Clear, part 22j). If the
+     Gateway is stopped mid-load, a small leftover link can stay there.

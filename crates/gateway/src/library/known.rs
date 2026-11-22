@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::disk::Sources;
 use super::disk::folder::FolderModel;
+use super::disk::ollama::Tag;
 use super::found::{self, Version};
 use super::hide::is_location;
 use crate::download::pick;
@@ -33,6 +34,8 @@ pub(super) struct Known {
     pub(super) vision: bool,
     /// The entry's context, for a `[[local_model]]`.
     pub(super) context: Option<u32>,
+    /// The Ollama tag it is (S-19.11), loaded through links (S-19.12).
+    pub(super) ollama: Option<Tag>,
 }
 
 /// `path`'s file name without a final `.gguf` (any letter case).
@@ -107,6 +110,7 @@ pub(super) fn entry(
         added_by: "config",
         vision: false,
         context: model.context,
+        ollama: None,
     };
     let is_link = source.starts_with("https://") || source.starts_with("http://");
     if is_link {
@@ -174,6 +178,7 @@ pub(super) fn download(version: &Version) -> Known {
         added_by: "download",
         vision: version.projector.is_some(),
         context: None,
+        ollama: None,
     }
 }
 
@@ -196,6 +201,7 @@ pub(super) fn hand_put(model: &FolderModel) -> Known {
         added_by: "models_folder",
         vision: model.projector.is_some(),
         context: None,
+        ollama: None,
     }
 }
 

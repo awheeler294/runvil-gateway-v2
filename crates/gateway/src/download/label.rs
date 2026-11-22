@@ -205,6 +205,11 @@ fn first_quant(text: &str) -> Option<String> {
         .map(|quant| quant.text.clone())
 }
 
+/// Whether `text` holds a quant as a whole word, in any letter case.
+pub(crate) fn has_quant(text: &str) -> bool {
+    !quants(text).is_empty()
+}
+
 /// Whether `text`, in any letter case, is wholly one quant.
 pub(crate) fn is_quant(text: &str) -> bool {
     quant_at(text.as_bytes(), 0).is_some_and(|(end, _)| end == text.len())

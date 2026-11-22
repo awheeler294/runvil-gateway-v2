@@ -7,12 +7,14 @@
 //! projector, never fetching anything (S-19.4), with an entry made for it
 //! whose `source` is that file: 32,768 tokens, or its own maximum when that
 //! is smaller, and its conversation memory at 8 bits (PLAN-MVP2.md, the
-//! owner's answer to question 1, over S-11.4's 8,192).
+//! owner's answer to question 1, over S-11.4's 8,192). An Ollama tag loads
+//! through links to its blobs (S-19.12, [`Source::Ollama`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::disk::ollama::Tag;
 use super::hide::is_location;
 use super::known::Known;
 use super::{FOUND_CONTEXT, Library, facts};
@@ -32,6 +34,9 @@ pub(crate) enum Source {
     Hub(String),
     /// A link (S-18.37), not loaded yet.
     Link,
+    /// An Ollama tag, loaded through links (S-19.12), its manifest read
+    /// again when its load starts (S-19.46).
+    Ollama(Box<Tag>),
 }
 
 /// A local model a route names, and what loading it takes.
@@ -157,7 +162,11 @@ impl Library {
                 .and_then(|native| u32::try_from(native).ok());
             let file = known.files.as_ref().and_then(|files| files.first());
             let entry = downloaded_entry(&known.name, file.map(PathBuf::as_path), native);
-            (entry, Source::File)
+            let source = known
+                .ollama
+                .clone()
+                .map_or(Source::File, |tag| Source::Ollama(Box::new(tag)));
+            (entry, source)
         };
         let files = known.files.unwrap_or_default();
         let projector = known.vision.then(|| files.last().cloned()).flatten();

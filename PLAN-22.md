@@ -600,3 +600,100 @@ Review fixes (each test written first and seen failing, except where said):
   junction cannot point at a file
   (`s17_18_a_blob_s_name_decides_a_copy_by_text`, passed at once: a
   refactor); the file-link half still runs where links can be made.
+
+## Done: 22d
+
+Behind the scenes only; nothing on the page changed. The Local list now also
+shows the models of LM Studio, Ollama and Hermes, and an Ollama model loads
+through links, never a copy.
+- **LM Studio (S-19.10):** the `downloadsFolder` in `~/.lmstudio/settings.json`
+  (with or without a byte-order mark; anything else is ignored),
+  `~/.lmstudio/models` and `~/.cache/lm-studio/models`. GGUF files there, one
+  folder down and two folders down (`publisher/model`) are listed by their
+  path with S-19.9's projector rule, at most 2,000 entries per folder.
+  Test builds read the `downloadsFolder` only when the test safeguard passes
+  it (inside the temporary folder).
+- **Ollama (S-19.11):** every manifest under `manifests`, any depth, name
+  order, with S-19.11's repo names and every skip rule, listed as
+  `ollama/<repo>:<tag>` with the blob files, `quant` from the config's
+  `file_type`. Two tags sharing one blob are two models. The two Linux
+  folders wait for feature 40.
+- **Hermes (S-19.13):** the top level of `<root>/models` and `<home>/models`,
+  name order; projectors, helper and calibration files left out; a split
+  model once, by its first file, only when every part is there.
+- **Rows (S-19.14):** `added_by` `lmstudio`, `ollama` or `hermes`, `location`
+  `path`, not removable (Remove from disk refuses them; nothing is deleted).
+  Hidden models (S-19.5) are left out of these folders too.
+- **Loading an Ollama tag (S-19.12, S-19.46):** when its load starts, the
+  manifest is read again, then links to the model's and projector's blobs are
+  made in `<home>/.runvil/runtime/ollama-links/<16 hex of the Ollama
+  folder>/<16 hex of repo:tag>/` as `<repo with / as ->-<tag>.gguf` and
+  `...-mmproj.gguf`, one tag at a time: a symbolic link, else a hard link
+  (this laptop: hard links), made under a temporary name and renamed into
+  place. A link that is already the same file is kept; a tag with no
+  projector loses only its old projector link. Every folder from
+  `ollama-links` down must be a real folder of the Gateway's own; a link or
+  junction there gives `... link directory is unavailable` and nothing is
+  made. Failures answer 502 `model_load_failed` with S-19.12's words. The
+  projector link is made but not given to the model server until S-14.
+- **Only read:** nothing in LM Studio's, Ollama's or Hermes' folders is
+  created, changed, renamed, locked or deleted; folder links are never
+  entered (under `manifests`, and in LM Studio's walk), file links and the
+  places themselves are judged by their target's text first, and the
+  Gateway's own link folder is never walked.
+
+Files: new `library/disk/lmstudio.rs`, `disk/ollama.rs`, `disk/hermes.rs`,
+`disk/others.rs` (the places and their rows; each with its `-tests.rs`) and
+`llama/links.rs` (+ `links-tests.rs`); `llama/loads/files.rs` split out of
+`llama/loads.rs` (which files a load starts with), inside the llama area;
+changes in `disk.rs` (`with_other_apps`, the Ollama sharing rule),
+`disk/links.rs` (`read_judged`, `json_object`), `known.rs` (`ollama`),
+`target.rs` (`Source::Ollama`), `settings/protected.rs`,
+`startup/services.rs`, `llama.rs`, the `list_library` description and
+example. Fakes: `Ollama` in `gateway-fakes/src/apps.rs`. Conformance: new
+`tests/found/others.rs`. No new library. `docs/openapi.json` refreshed.
+
+Left for later parts: remembered download folders and scan folders (22e);
+S-19.24's own refusal texts for these rows (22f); the projector at load
+(S-14); S-19.11's Linux folders (feature 40).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): each Ollama tag gets
+a link folder of its own (`<hex of folder>/<hex of repo:tag>`), since
+`foo-bar:x` and `foo:bar-x` both read `foo-bar-x.gguf`; a manifest or config
+file over 4 MiB reads as not JSON (also LM Studio's settings file); a file
+link under `manifests` is read when its target is allowed, and the `blobs`
+folder is judged like any path (not refused for being a link); a manifest
+that no longer names a model at load gives `... could not materialize model
+blob`; load failures keep the usual `model "<name>": ` start before
+S-19.12's words; the Ollama walk has no entry cap (KNOWN-ISSUES K-14 says to
+ask the owner before adding one); Hermes' folders have no entry cap (the
+spec names none); a test build skips a `downloadsFolder` the safeguard
+refuses, with a warning.
+
+Review fixes (each test written first; which failed before the fix):
+- **Calibration files (S-17.16):** now exactly the spec's rule: a name part
+  `imatrix` at the start, or at the end unless a quant comes before it
+  (`X-Q4_K_M-imatrix.gguf` is a model, `X-imatrix.gguf` is not), or a name
+  ending `.imatrix`; before, only names starting `imatrix` counted. Shared by
+  downloads, the version list, the cache and Hermes
+  (`s17_16_calibration_files_imatrix_at_the_start_or_end_unless_a_quant_comes_before`
+  failed first).
+- **The link folders:** every level from `.runvil` down (`runtime`,
+  `ollama-links`, both hex folders) is checked to be a real folder, one at a
+  time, before anything is made in it; nothing follows a link any more
+  (`create_dir_all` is gone). The new test (junctions at each level) passed
+  at once: on this laptop the old code also failed there, by chance.
+- **A folder, or a link or junction to one, at a link's own name** is never
+  replaced; the load fails with S-19.12's model words
+  (`s19_12_a_folder_or_junction_at_the_link_s_own_name_is_refused` failed
+  first: the junction was replaced).
+- **From outside:** a link folder that cannot be made answers 502
+  `model_load_failed` with `Invalid Ollama manifest: link directory is
+  unavailable` and starts no model server (passed at once).
+- **LM Studio:** a relative `downloadsFolder` is ignored, never read from
+  the working folder (the test passed at once in test builds, where the
+  safeguard already refused it; release builds now check too).
+- **Hermes:** split parts match with `-of-` and `.gguf` in any letter case,
+  and `-00001-of-00000` is not a split (a plain model)
+  (`s19_13_split_parts_match_in_any_letter_case_and_a_count_of_zero_is_no_split`
+  and the title test failed first).
