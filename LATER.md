@@ -205,7 +205,7 @@ The spec is silent; decide later:
 
 ## Proxies (sprint 9, 10.3)
 
-The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143):
+The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the owner (2026-11-21):** this computer's addresses never go through a proxy; to build next sprint (HANDOFF.md).
 
 - a release build sends requests for a Hugging Face address on this
   computer (`[hf] base_url` = `http://127.0.0.1:...`, a local mirror)

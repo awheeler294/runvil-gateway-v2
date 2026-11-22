@@ -50,7 +50,14 @@ Decisions today: OVERNIGHT-DECISIONS.md 71 to 160.
 2. Then batch 2 of ROADMAP-ORDER.md: 22, 10, 11, 12, 13, 23 (each needs the
    decisions listed there first).
 
-## Waiting for the owner
+## Answered by the owner (2026-11-21 evening): build first next sprint
+
+- Card `#section` links jump inside the description (decision 161).
+- An unreadable model size loads with 32,768 (decision 162).
+- This computer's addresses never go through a proxy (decision 163).
+- The Local page's "under 32,768 tokens" note waits for feature 36 (164).
+
+## Waiting for the owner (older list; the four items above are answered)
 
 - Card `#section` links (S-3.14, D-113): live links now, but they jump to
   the Local screen on Discover (headings lose their ids in cleaning). Plain

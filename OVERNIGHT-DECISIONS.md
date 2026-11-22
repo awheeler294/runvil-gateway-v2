@@ -1486,3 +1486,20 @@ section 4).
 160. **Linux and macOS.** Start times are not read there yet (0), so S-1.14
     and S-1.15 are listed as partly built for those systems; with start
     times unknown no leftover is ever stopped there.
+
+## The owner's answers of 2026-11-21, evening (to build next sprint)
+
+161. **Card anchors jump inside the description** (S-3.14, D-113; updates
+    135). A `#name` link in a model card scrolls to that heading inside the
+    card, as the spec says; headings need safe names of their own for that,
+    and clicking must not change the page's address (which today opens the
+    Local screen). Not built yet.
+162. **A model whose file header cannot be read loads with 32,768 tokens**,
+    as S-11.4 reads, not the model server's own size. Not built yet.
+163. **This computer's addresses never go through a proxy** (updates 143):
+    a loopback `[hf] base_url` (a local mirror) or any other loopback
+    address goes direct, even when Windows or the environment names a proxy.
+    Not built yet.
+164. **The Local page's "under 32,768 tokens" note (S-20.10) waits for
+    feature 36**, with its sketch then; the Gateway already sends the note
+    (`memory_warning`).

@@ -446,6 +446,7 @@ answers match Studio's.
 - **Before:** 4, 5 and 26.
 
 ### 36. Local and Discover extras
+- **Also (the owner, 2026-11-21):** the Local page's "under 32,768 tokens" note (S-20.10), with its sketch first; the Gateway already sends it.
 - **What:** "↓ Download" and publishers' pictures on Local; a model's own
   settings; llama.cpp, embedding model and cache screens; "Show in
   Explorer"; favourites; sharing load settings as a link; more Discover
