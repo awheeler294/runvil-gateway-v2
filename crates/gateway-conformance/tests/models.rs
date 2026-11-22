@@ -459,3 +459,11 @@ mod profiles;
 #[cfg(test)]
 #[path = "models/keyless.rs"]
 mod keyless;
+
+#[cfg(test)]
+#[path = "models/record.rs"]
+mod record;
+
+#[cfg(test)]
+#[path = "models/restarts.rs"]
+mod restarts;

@@ -107,6 +107,7 @@ fn loader(
         help: llama::help::Cache::default(),
         slots_dir: places.runtime_dir.join("llama-slots"),
         jobs: jobs.clone(),
+        record: llama::children::Record::in_folder(&places.run_dir),
     })
 }
 
@@ -130,6 +131,7 @@ pub(super) fn start_up(
         secrets.hide(token);
     }
     let progress = loader.progress.clone();
+    let record = loader.record.clone();
     let start_up = download::StartUp {
         models_dir: places.models_dir.clone(),
         hf_base_url: settings.hf_base_url.clone(),
@@ -144,6 +146,7 @@ pub(super) fn start_up(
         settings.llama_server_path.clone(),
         environment,
         progress,
+        record,
         Box::new(move |program| {
             system.use_program(program.as_ref().ok().cloned());
             loads.program_found(program.clone());

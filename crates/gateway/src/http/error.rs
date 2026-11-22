@@ -91,6 +91,11 @@ impl ApiError {
         self.status
     }
 
+    /// Its code.
+    pub(crate) fn code(&self) -> &'static str {
+        self.code
+    }
+
     /// Its envelope's `error` object as JSON (C-11.1).
     pub(crate) fn object(&self) -> serde_json::Value {
         serde_json::json!({

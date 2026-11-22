@@ -1408,3 +1408,81 @@ section 4).
     S-3.2's routes answer, and no answer holds the key or the saved Hugging
     Face token. Provider keys are not built yet (features 26, 29); their
     routes will be asked too once documented.
+
+## Feature 8: model servers' record, leftovers and restarts (2026-11-21)
+
+149. **The record's shape.** `<home>\.runvil\run\gateway.children.json`
+    is `{"model_servers": [...]}`, each entry `gateway_pid`,
+    `gateway_started`, `pid`, `started` (seconds since 1970, 0 when
+    unknown) and `program` (the path the Gateway started, as given). It is
+    written through the shared safe write (`discovery::save`: a
+    `gateway.children.json.<pid>-<n>.tmp` file, synced, renamed over it;
+    WHAT-TO-STEAL-CHECK.md item 2).
+    A file of another shape (an older Gateway's, say) counts as empty and
+    is replaced at the next write; its model servers are then never
+    stopped, which can only leave a process running, never stop a
+    stranger's. Simplest within S-1.14.
+150. **When leftovers are stopped.** In step 6, right after the llama.cpp
+    repair and before looking for the program; loads already wait for
+    that. An entry of this very Gateway is treated as the spec words it
+    ("every other entry"); none can exist at that moment. The warning is
+    written only when at least one was stopped. A process is checked and
+    ended through one open handle, so its id cannot pass to another
+    process in between; one that cannot be opened to be ended is left
+    alone.
+151. **"Until the Gateway notices."** A model server that dies keeps its
+    entry until the Gateway notices (its watcher, every 250 ms, or a
+    request that finds it exited) and lets go of it; that removes the
+    entry.
+152. **Restarting on a request (S-1.17).** A chat naming a model whose
+    model server died loads it through the load route's own load (same
+    rules, making room included), then goes to the new model server. The
+    restart count grows when a load begins from that died state (also by
+    `POST /admin/load-model`); it is kept but not shown until
+    `/admin/status` has `local_models` (S-10.25, feature 11). Other
+    requests arriving during the restart get 503 `model_loading`, as
+    today for any loading model (`load_on_request` and waiting for a load
+    are feature 11).
+153. **One retry (S-1.13).** A chat is sent once more only when its first
+    attempt could not connect at all (`upstream_connect`) and before any
+    answer started; the second attempt first runs S-1.17's check, so a
+    dead model server is started again. A broken connection after the
+    request went out is never retried (tested). The retry itself has no
+    outside test: no fake model server refuses connections while alive.
+154. **An abandoned restart (S-1.19).** When the chat that started a
+    restart goes away before the load ends, the load is cancelled as an
+    unload cancels it: the half-started model server is stopped and the
+    model is `unloaded` with 0 bytes loaded. Load route calls still keep
+    loading when their caller goes (decision 14).
+155. **Tests.** Leftovers are stood in for by `ping` processes the test
+    starts (and ends); the conformance crate reads process start times
+    with PowerShell's `Get-Process`, so it needs no `unsafe` code (only
+    the ctrl-c helper is on that list). The Gateway reads them through
+    windows-sys (already used; no new library).
+156. **Two new files inside the `llama` area:** `llama/children.rs` (the
+    record and the leftover stop) and `llama/identity.rs` (process start
+    time, program path, ending through a handle). No new area, no code
+    moved between areas.
+157. **A restart always runs to its end (review fix).** The restart a
+    chat starts runs on a task of its own, so a chat that goes away while
+    the load makes room (or anywhere else) no longer leaves the model
+    `loading` for good: the cancel is read by the load wherever it has got
+    to, and the model ends `unloaded` with 0 bytes, releasing waiters. Only
+    the chat whose own call began the load abandons it (the load reports
+    when it begins it); a chat that only waited on another caller's load
+    (another chat, or `POST /admin/load-model`) never cancels it.
+    `make_room` moved to `llama/loads/room.rs` (a split inside the area;
+    `loads.rs` would pass 500 lines).
+158. **A model server that does not exit keeps its entry.** When a stopped
+    model server is still running 5 seconds later, its record entry stays,
+    so the next start can still stop it (S-1.15).
+159. **A record that cannot be read for a moment.** A missing file, or one
+    whose content is not a record, counts as empty (S-1.14). A file that is
+    there but cannot be opened or read just now (another program holds
+    it) is not taken as empty: the change is made to the entries this
+    Gateway last read or wrote; with none yet, the change is skipped (an
+    entry not added, or no leftovers stopped this start), so no one else's
+    entry is ever dropped. Simplest safe choice.
+160. **Linux and macOS.** Start times are not read there yet (0), so S-1.14
+    and S-1.15 are listed as partly built for those systems; with start
+    times unknown no leftover is ever stopped there.

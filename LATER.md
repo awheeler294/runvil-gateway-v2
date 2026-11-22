@@ -118,13 +118,8 @@ the code).
   - the resident memory counting as load progress and published as the
     loaded bytes (S-1.11, S-10.22), and the `Starting <name> <p>%` text
     (S-10.23);
-  - starting a dead model server again on the next request (S-1.17); until
-    then a chat naming it gets 503 `model_not_loaded` (milestone 3.1);
   - a `[[local_model]]` whose `source` is a link (S-18.37) is skipped at
     start-up without a log line;
-  - the record of running model servers, `gateway.children.json`, and
-    stopping leftovers at start-up (S-1.14, S-1.15); the job object already
-    ends model servers with the Gateway on Windows;
 
 - **The chat route** (left from milestone 3.1):
   - prompt progress (S-8.3, `return_progress`); the early stream's
@@ -145,8 +140,6 @@ the code).
   - model names beyond the exact name (aliases, letter case, S-9.10 to
     S-9.15) and `[local] load_on_request` (S-10.2, S-10.3) (`[server]
     max_request_mb` is now read, feature 4);
-  - S-1.13's single retry of a request whose connection could not be made
-    (the 2-second idle limit on kept connections is in place);
   - the security headers on every reply (S-3.20), and the keyless local
     callers of C-10.2 (the chat route needs the key);
   - reqwest adds `Accept: */*` to every request to a model server, though

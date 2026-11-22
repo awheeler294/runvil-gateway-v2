@@ -81,6 +81,7 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
         child: Mutex::new(child),
         output: Output::default(),
         stopped: AtomicBool::new(false),
+        recorded: None,
     };
     drop(server);
     // Its output ends at once: the process was ended.
@@ -101,6 +102,7 @@ fn server_of(child: std::process::Child) -> super::Server {
         child: std::sync::Mutex::new(child),
         output: crate::llama::output::Output::default(),
         stopped: std::sync::atomic::AtomicBool::new(false),
+        recorded: None,
     }
 }
 
@@ -206,6 +208,7 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         build_options: &[],
         bytes_total: 1000,
         progress: &progress,
+        record: &crate::llama::children::Record::default(),
     };
     loaded(&launch, &models, 427);
     assert_eq!(
@@ -224,4 +227,63 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
     loaded(&launch, &models, 1500);
     assert_eq!(models.progress("m").map(|p| p.loaded), Some(1500));
     assert_eq!(progress.snapshot(), Summary::default());
+}
+
+#[test]
+#[cfg(windows)]
+fn s1_14_s1_20_a_stopped_or_let_go_model_server_leaves_the_record() {
+    use crate::llama::children::{Entry, Record};
+    use crate::llama::scratch::Scratch;
+    use std::process::{Command, Stdio};
+
+    let scratch = Scratch::new("server-record");
+    let record = Record::in_folder(scratch.path());
+    let program = Path::new("ping");
+    let start = || {
+        Command::new("ping")
+            .args(["-n", "60", "127.0.0.1"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    let (first, second) = (start(), start());
+    let (first_entry, second_entry) = (Entry::of(&first, program), Entry::of(&second, program));
+    record.add(&first_entry);
+    record.add(&second_entry);
+    let mut stopped = server_of(first);
+    stopped.recorded = Some((record.clone(), first_entry));
+    let mut let_go = server_of(second);
+    let_go.recorded = Some((record.clone(), second_entry.clone()));
+    stopped.stop();
+    assert_eq!(record.entries(), vec![second_entry]);
+    drop(let_go);
+    assert_eq!(record.entries(), Vec::new());
+}
+
+#[test]
+#[cfg(windows)]
+fn s1_14_s1_20_a_model_server_that_did_not_exit_keeps_its_entry_for_the_next_start() {
+    use crate::llama::children::{Entry, Record};
+    use crate::llama::scratch::Scratch;
+    use std::process::{Command, Stdio};
+
+    let scratch = Scratch::new("server-record-stuck");
+    let record = Record::in_folder(scratch.path());
+    let child = Command::new("ping")
+        .args(["-n", "60", "127.0.0.1"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let entry = Entry::of(&child, Path::new("ping"));
+    record.add(&entry);
+    let mut server = server_of(child);
+    server.recorded = Some((record.clone(), entry.clone()));
+    // Still running 5 seconds after being ended: the entry stays (S-1.15).
+    server.stopped_after(false);
+    assert_eq!(record.entries(), vec![entry]);
+    server.stopped_after(true);
+    assert_eq!(record.entries(), Vec::new());
+    server.stop();
 }

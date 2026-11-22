@@ -22,6 +22,8 @@
 //! yet: idle unload is not built.
 
 mod hold;
+mod restart;
+mod room;
 mod routes;
 
 use std::fmt;
@@ -37,7 +39,6 @@ use super::server::{CANCELLED, Server};
 use crate::download::{self, Place};
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
-use crate::library::hide::public_name;
 use crate::library::target::{Named, Source, Target};
 
 /// `[local] max_loaded_models`: its default (S-10.11).
@@ -161,6 +162,7 @@ impl Loads {
             help: super::help::Cache::default(),
             slots_dir: PathBuf::new(),
             jobs: crate::downloads::Jobs::default(),
+            record: super::children::Record::default(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),
@@ -227,8 +229,20 @@ impl Loads {
         reload: bool,
         own_token: bool,
     ) -> Result<Loaded, ApiError> {
+        self.load_noting(given, (reload, own_token), &|| {}).await
+    }
+
+    /// [`Self::load`], calling `began` once this very call has begun the
+    /// load (not when it waits on another caller's, S-1.19).
+    pub(crate) async fn load_noting(
+        self: &Arc<Self>,
+        given: &str,
+        (reload, own_token): (bool, bool),
+        began: &(dyn Fn() + Sync),
+    ) -> Result<Loaded, ApiError> {
         let name = self.find(Some(given)).await?.name;
         let models = &self.loader.models;
+        super::load::notice_if_exited(models, &name); // S-1.17
         let program = match self.program().await {
             Ok(program) => program,
             Err(reason) => {
@@ -274,6 +288,7 @@ impl Loads {
                 self.wait_for_load(&name, &mut changes).await;
                 continue;
             }
+            began();
             // In S-10.5's order: room is made, then the files are looked
             // for (S-1.7).
             let made = self.make_room(&name, &mut evicted).await;
@@ -305,29 +320,6 @@ impl Loads {
                 ))),
             };
         }
-    }
-
-    /// Unloads other models until `name` has room (S-10.11), adding their
-    /// public names to `evicted`; or the refusal when none can go.
-    async fn make_room(&self, name: &str, evicted: &mut Vec<String>) -> Result<(), ApiError> {
-        let models = &self.loader.models;
-        while models.occupying(name) >= MAX_LOADED_MODELS {
-            let Some((other, server)) = models.evict(name) else {
-                return Err(error(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    ErrorType::Server,
-                    "model_busy",
-                    format!(
-                        "cannot load `{name}`: {MAX_LOADED_MODELS} model(s) may be loaded at once and all are busy; try again shortly"
-                    ),
-                )
-                .retry_after());
-            };
-            tracing::info!("unloading model \"{other}\" to make room for \"{name}\"");
-            stop(server).await;
-            evicted.push(public_name(&other));
-        }
-        Ok(())
     }
 
     /// The refusal of a load whose files cannot be had: a file on this

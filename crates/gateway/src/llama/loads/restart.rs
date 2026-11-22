@@ -1,0 +1,92 @@
+//! Starting a model whose model server died again for the request that
+//! needs it (S-1.17), and abandoning that load when the request goes away
+//! before it ends (S-1.19).
+//!
+//! The load runs on a task of its own, so it always reaches its end however
+//! far it had come when the request went away (while making room, say): an
+//! abandoned load is cancelled as an unload cancels one (S-10.9) and ends
+//! `unloaded` with 0 bytes loaded, releasing whoever waits on it. Only the
+//! request whose call began the load abandons it; one that merely waited
+//! on another caller's load never does (OVERNIGHT-DECISIONS.md 157).
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use super::{Loads, load_failed};
+use crate::http::error::ApiError;
+use crate::llama::models::Models;
+
+impl Loads {
+    /// Loads `name`, whose model server died, again for a request (S-1.17),
+    /// by the rules of any load (S-10.5).
+    pub(crate) async fn restart(self: &Arc<Self>, name: &str) -> Result<(), ApiError> {
+        let turn = Arc::new(Turn::default());
+        let loads = Arc::clone(self);
+        let (owned, noted) = (name.to_owned(), Arc::clone(&turn));
+        let loading = tokio::spawn(async move {
+            let models = loads.loader.models.clone();
+            let began = || noted.began(&models, &owned);
+            loads
+                .load_noting(&owned, (false, false), &began)
+                .await
+                .map(|_| ())
+        });
+        let mut request = Request {
+            turn: &turn,
+            models: &self.loader.models,
+            name,
+            here: true,
+        };
+        let ended = loading.await;
+        request.here = false;
+        ended.unwrap_or_else(|error| {
+            Err(load_failed(format!(
+                "model \"{name}\": its load ended ({error})"
+            )))
+        })
+    }
+}
+
+/// Whether the request's own call began the load, and whether the request
+/// went away; once both, the load is abandoned, whichever came first.
+#[derive(Debug, Default)]
+struct Turn(Mutex<(bool, bool)>);
+
+impl Turn {
+    /// The request's call began the load of `name`.
+    fn began(&self, models: &Models, name: &str) {
+        let mut turn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        turn.0 = true;
+        if turn.1 {
+            models.abandon(name);
+        }
+    }
+
+    /// The request went away before the load of `name` ended.
+    fn gone(&self, models: &Models, name: &str) {
+        let mut turn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        turn.1 = true;
+        if turn.0 {
+            models.abandon(name);
+        }
+    }
+}
+
+/// The request waiting for the load; dropped while `here`, it has gone.
+struct Request<'a> {
+    turn: &'a Turn,
+    models: &'a Models,
+    name: &'a str,
+    here: bool,
+}
+
+impl Drop for Request<'_> {
+    fn drop(&mut self) {
+        if self.here {
+            self.turn.gone(self.models, self.name);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "restart-tests.rs"]
+mod tests;

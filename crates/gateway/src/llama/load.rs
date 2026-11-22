@@ -7,10 +7,11 @@
 //! `GET /v1/models` with the context and chat template its model server
 //! reported. A failure is logged at error level and leaves the model
 //! `failed` with the reason (S-1.3); the next model still loads. A ready
-//! model whose model server exits is `failed` at once (S-1.18); starting it
-//! again on the next request (S-1.17) is not built yet (LATER.md).
+//! model whose model server exits is `failed` at once (S-1.18), and the
+//! next request that needs it loads it again (S-1.17, [`crate::chat`]).
 
 use std::path::{Path, PathBuf};
+use std::process::ExitStatus;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -52,6 +53,8 @@ pub(crate) struct Loader {
     /// The download manager's jobs: a load of a version one writes is
     /// refused (S-18.21).
     pub(crate) jobs: crate::downloads::Jobs,
+    /// The record of running model servers (S-1.14).
+    pub(crate) record: super::children::Record,
 }
 
 /// How a load ended.
@@ -153,6 +156,7 @@ impl Loader {
             build_options: &build_options,
             bytes_total,
             progress: &self.progress,
+            record: &self.record,
         };
         let started = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -228,21 +232,39 @@ fn watch(models: Models, name: String, server: Arc<Server>) {
                     if models.is_stopping() || server.was_stopped() {
                         return;
                     }
-                    let mut text = format!(
-                        "model \"{name}\": llama-server exited unexpectedly ({status}). Last output:"
-                    );
-                    for line in server.output().last(DIED_LINES) {
-                        text.push('\n');
-                        text.push_str(&line);
-                    }
-                    tracing::warn!("{text}");
-                    models.died(&name, &server);
+                    noticed(&models, &name, &server, status);
                     return;
                 }
             }
         });
     if let Err(error) = watching {
         tracing::warn!("cannot watch the model server of \"{watched}\": {error}");
+    }
+}
+
+/// The ready model server `server` of `name` exited with `status` without
+/// being stopped: unless that was noticed already, it is logged with its
+/// last 10 output lines and the model is `failed` (S-1.17, S-1.18). Letting
+/// go of it removes its record entry (S-1.14).
+fn noticed(models: &Models, name: &str, server: &Arc<Server>, status: ExitStatus) {
+    let mut text =
+        format!("model \"{name}\": llama-server exited unexpectedly ({status}). Last output:");
+    for line in server.output().last(DIED_LINES) {
+        text.push('\n');
+        text.push_str(&line);
+    }
+    if models.died(name, server) {
+        tracing::warn!("{text}");
+    }
+}
+
+/// Checks, before the ready model `name` is used, that its model server
+/// still runs, and notices it if it has exited (S-1.17).
+pub(crate) fn notice_if_exited(models: &Models, name: &str) {
+    if let Some(server) = models.unnoticed_exit(name)
+        && let Some(status) = server.exited()
+    {
+        noticed(models, name, &server, status);
     }
 }
 

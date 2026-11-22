@@ -10,7 +10,8 @@
 //! Workshop does (C-3.2). [`http`] speaks raw HTTP over a socket as
 //! Workshop's discovery code does, [`events`] reads an event stream block
 //! by block, and [`discovery`] reads `gateway.json` and waits for it to go
-//! live. This crate never depends on the `gateway` crate.
+//! live. [`process`] reads when a process started. This crate never
+//! depends on the `gateway` crate.
 
 pub mod discovery;
 mod env;
@@ -20,6 +21,7 @@ mod home;
 pub mod http;
 mod launch;
 mod places;
+pub mod process;
 mod settings;
 
 use std::io;

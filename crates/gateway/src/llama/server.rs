@@ -11,7 +11,9 @@
 //! `LLAMA_API_KEY` only, its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime
-//! ([`super::job`]).
+//! ([`super::job`]). It is in the record of running model servers
+//! ([`super::children`], S-1.14) from its start until it is stopped or let
+//! go of.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -20,6 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::children::{Entry, Record};
 use super::models::Models;
 use super::output::{self, Output};
 use super::{job, memory, port::Ports};
@@ -80,6 +83,8 @@ pub(crate) struct Launch<'a> {
     pub(crate) bytes_total: u64,
     /// The progress summary (S-10.23).
     pub(crate) progress: &'a Progress,
+    /// The record of running model servers (S-1.14).
+    pub(crate) record: &'a Record,
 }
 
 /// A model server that answered its health check, and what it reported.
@@ -104,9 +109,25 @@ pub(crate) struct Server {
     child: Mutex<Child>,
     output: Output,
     stopped: AtomicBool,
+    /// Its entry in the record (S-1.14), removed when it is stopped or let
+    /// go of.
+    recorded: Option<(Record, Entry)>,
 }
 
 impl Server {
+    /// A model server named `name` for the running `child`, not recorded,
+    /// for unit tests.
+    #[cfg(test)]
+    pub(crate) fn for_tests(name: &str, child: Child) -> Self {
+        Self {
+            name: name.to_owned(),
+            child: Mutex::new(child),
+            output: Output::default(),
+            stopped: AtomicBool::new(false),
+            recorded: None,
+        }
+    }
+
     /// Its output.
     pub(crate) fn output(&self) -> &Output {
         &self.output
@@ -129,15 +150,38 @@ impl Server {
         self.stopped.load(Ordering::Relaxed)
     }
 
-    /// Ends it at once and waits up to 5 seconds for it to exit (S-1.20).
-    /// One that already exited is left alone; a second stop does nothing.
+    /// Ends it at once and waits up to 5 seconds for it to exit (S-1.20),
+    /// then removes its record entry (S-1.14). One that already exited is
+    /// left alone; a second stop does nothing.
     pub(crate) fn stop(&self) {
         if self.stopped.swap(true, Ordering::Relaxed) {
             return;
         }
+        let exited = self.end();
+        self.stopped_after(exited);
+    }
+
+    /// After a stop: its record entry is removed once it has `exited`; one
+    /// still running keeps it, so the next start can stop it (S-1.15,
+    /// OVERNIGHT-DECISIONS.md 158).
+    fn stopped_after(&self, exited: bool) {
+        if exited {
+            self.forget();
+        }
+    }
+
+    /// Removes its record entry (S-1.14).
+    fn forget(&self) {
+        if let Some((record, entry)) = &self.recorded {
+            record.remove(entry);
+        }
+    }
+
+    /// [`Self::stop`]'s ending of the process; whether it has exited.
+    fn end(&self) -> bool {
         let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
         if matches!(child.try_wait(), Ok(Some(_))) {
-            return;
+            return true;
         }
         let _ = child.kill();
         let deadline = Instant::now() + STOP_WAIT;
@@ -145,7 +189,7 @@ impl Server {
             match child.try_wait() {
                 Ok(Some(_)) => {
                     tracing::info!("llama-server stopped for model \"{}\"", self.name);
-                    return;
+                    return true;
                 }
                 Ok(None) if Instant::now() < deadline => {
                     std::thread::sleep(Duration::from_millis(20));
@@ -156,7 +200,7 @@ impl Server {
                         self.name,
                         STOP_WAIT.as_secs()
                     );
-                    return;
+                    return false;
                 }
             }
         }
@@ -165,7 +209,9 @@ impl Server {
 
 impl Drop for Server {
     /// A model server the Gateway lets go of without stopping it is ended
-    /// the same way, by its handle (S-1.20).
+    /// the same way, by its handle (S-1.20), and its record entry removed
+    /// (S-1.14): also when it died on its own and the Gateway, having
+    /// noticed (S-1.18), lets go of it.
     fn drop(&mut self) {
         if self.stopped.load(Ordering::Relaxed) {
             return;
@@ -175,6 +221,7 @@ impl Drop for Server {
             let _ = child.kill();
             let _ = child.wait();
         }
+        self.forget();
     }
 }
 
@@ -248,6 +295,9 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         ),
         resume @ job::SpawnError::Resume(_) => format!("model \"{name}\": {resume}"),
     })?;
+    // Recorded right after it starts, before it is ready (S-1.14).
+    let entry = Entry::of(&child, launch.program);
+    launch.record.add(&entry);
     let output = Output::create(
         &output::log_path(launch.logs_dir, name, port),
         &command_line,
@@ -264,6 +314,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         child: Mutex::new(child),
         output,
         stopped: AtomicBool::new(false),
+        recorded: Some((launch.record.clone(), entry)),
     });
     models.started(name, &server);
     let waited = wait_until_ready(launch, models, &server, port, &key).await;

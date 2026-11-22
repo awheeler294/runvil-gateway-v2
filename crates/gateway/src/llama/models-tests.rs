@@ -166,3 +166,45 @@ fn s1_2_s10_3_a_start_up_model_waits_for_its_turn_until_its_load_begins_or_is_dr
     models.failed("c", "no program");
     assert!(!models.find("c").unwrap().waiting);
 }
+
+#[test]
+fn s1_17_s1_18_loading_a_model_whose_server_died_counts_one_restart() {
+    let models = Models::new(["m".to_owned()], 0);
+    assert!(!models.has_died("m"));
+    models.failed("m", "model \"m\": file not found");
+    assert!(!models.has_died("m"));
+    // A load after an ordinary failure is no restart.
+    assert!(models.try_begin("m", State::Loading));
+    assert_eq!(models.restarts("m"), 0);
+    models.failed("m", super::DIED);
+    assert!(models.has_died("m"));
+    assert!(models.try_begin("m", State::Loading));
+    assert!(!models.has_died("m"));
+    assert_eq!(models.restarts("m"), 1);
+    // A second load while that one runs begins nothing and counts nothing.
+    assert!(!models.try_begin("m", State::Loading));
+    assert_eq!(models.restarts("m"), 1);
+    assert!(models.unnoticed_exit("m").is_none());
+}
+
+#[test]
+fn s1_19_an_abandoned_load_is_cancelled_and_ends_unloaded_with_no_bytes_loaded() {
+    let models = Models::new(["m".to_owned(), "ready".to_owned()], 0);
+    // Only a load still running is abandoned.
+    models.abandon("ready");
+    assert!(!models.is_cancelled("ready"));
+    assert!(models.try_begin("m", State::Loading));
+    models.load_bytes("m", 1000);
+    models.loaded_bytes("m", 400);
+    models.abandon("m");
+    assert!(models.is_cancelled("m"));
+    models.cancelled("m", true);
+    assert_eq!(models.state("m"), Some((State::Unloaded, None)));
+    assert_eq!(models.progress("m").map(|p| p.loaded), Some(0));
+    // An unload's cancel keeps the loaded bytes (S-10.22).
+    assert!(models.try_begin("m", State::Loading));
+    models.loaded_bytes("m", 400);
+    let _ = models.unload("m", false);
+    models.cancelled("m", true);
+    assert_eq!(models.progress("m").map(|p| p.loaded), Some(400));
+}

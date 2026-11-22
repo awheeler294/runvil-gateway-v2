@@ -20,10 +20,12 @@
 //! lives in `<home>/.runvil/gateway-v2/llama.cpp` (decision 1), with its
 //! working folders beside it.
 
+pub(crate) mod children;
 pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
 pub(crate) mod help;
+pub(crate) mod identity;
 pub(crate) mod install;
 pub(crate) mod job;
 pub(crate) mod load;
@@ -115,14 +117,16 @@ pub(crate) fn folders(places: &Places) -> Folders {
 pub(crate) type Then = Box<dyn FnOnce(Result<PathBuf, String>) + Send>;
 
 /// Starts the background work of start-up steps 6 and 7 (S-1.1): the
-/// repair, the look for the program and, when called for, the automatic
-/// install; then, on the same thread, `then` (step 8). `setting` is
-/// `[local] llama_server_path`.
+/// repair, the stop of leftover model servers (S-1.15), the look for the
+/// program and, when called for, the automatic install; then, on the same
+/// thread, `then` (step 8). `setting` is `[local] llama_server_path`;
+/// `record` is the record of running model servers (S-1.14).
 pub(crate) fn start_up(
     places: &Places,
     setting: Option<PathBuf>,
     environment: Environment,
     progress: Progress,
+    record: children::Record,
     then: Then,
 ) {
     let folders = folders(places);
@@ -130,7 +134,7 @@ pub(crate) fn start_up(
         .name("start-up".to_owned())
         .spawn(move || {
             then(in_background(
-                &folders,
+                (&folders, &record),
                 setting.as_deref(),
                 &environment,
                 &progress,
@@ -143,7 +147,7 @@ pub(crate) fn start_up(
 
 /// The work [`start_up`] starts: the program in use, or why there is none.
 fn in_background(
-    folders: &Folders,
+    (folders, record): (&Folders, &children::Record),
     setting: Option<&Path>,
     environment: &Environment,
     progress: &Progress,
@@ -154,6 +158,9 @@ fn in_background(
         Repair::Restored => restored(folders),
         Repair::Failed(reason) => not_restored(folders, reason),
     }
+    // Then step 6's stop of the model servers an earlier Gateway left
+    // (S-1.15).
+    record.stop_leftovers();
     let found = look(folders, setting, environment);
     if found != Found::Nothing {
         return program(found);

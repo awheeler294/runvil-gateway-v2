@@ -12,11 +12,14 @@
 //! ([`upstream`], [`stream`]) within the first-word and stall limits
 //! ([`limits`], S-8.5, S-8.6).
 //!
+//! A model whose model server died is loaded again first, and the request
+//! then goes to the new model server (S-1.17). A request that could not
+//! connect at all is sent once more, after that same check (S-1.13).
+//!
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
-//! (S-8.3), starting a dead model server again
-//! (S-1.17), aliases and other names (S-9.10), and online models.
+//! (S-8.3), aliases and other names (S-9.10), and online models.
 
 mod body;
 mod limits;
@@ -94,10 +97,44 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     let in_progress = gate.models.request(&name);
     // The first-word clock starts here (S-8.5).
     let started = tokio::time::Instant::now();
-    let upstream = ready(&gate.models, &name)?;
-    let body = body::build(&request, &name, upstream.template.as_ref());
-    let response = upstream::send(&gate.chat, &name, &upstream, &body, started).await?;
+    let sent = send(gate, &name, &request, started).await;
+    let response = match sent {
+        // The request certainly never left: sent once more, to a model
+        // server started again if this one died (S-1.13, S-1.17).
+        Err(error) if error.code() == CONNECT_FAILED => {
+            send(gate, &name, &request, started).await?
+        }
+        sent => sent?,
+    };
     Ok(held(response, in_progress))
+}
+
+/// The code of a request that could not connect to its model server.
+const CONNECT_FAILED: &str = "upstream_connect";
+
+/// Sends `request` to the model server of `name`, started again first if
+/// it died (S-1.17), its first-word clock started at `started` (S-8.5).
+async fn send(
+    gate: &Gate,
+    name: &str,
+    request: &Map<String, Value>,
+    started: tokio::time::Instant,
+) -> Result<Response, ApiError> {
+    start_again_if_dead(gate, name).await?;
+    let upstream = ready(&gate.models, name)?;
+    let body = body::build(request, name, upstream.template.as_ref());
+    upstream::send(&gate.chat, name, &upstream, &body, started).await
+}
+
+/// Before a model is used: a model server found exited is noticed, and a
+/// model whose model server died is loaded again from scratch, by the same
+/// rules as any load (S-1.17); a failed restart is a failed load (S-10).
+async fn start_again_if_dead(gate: &Gate, name: &str) -> Result<(), ApiError> {
+    crate::llama::load::notice_if_exited(&gate.models, name);
+    if gate.models.has_died(name) {
+        gate.loads.restart(name).await?;
+    }
+    Ok(())
 }
 
 /// `response`, still counted in progress until its body's last byte has

@@ -106,6 +106,10 @@ impl Models {
             ) {
                 return false;
             }
+            // Loading a model whose server died is a restart (S-1.17).
+            if entry.state == State::Failed && entry.error.as_deref() == Some(super::DIED) {
+                entry.restarts = entry.restarts.saturating_add(1);
+            }
             entry.state = state;
             entry.error = None;
             entry.listing = None;
@@ -115,6 +119,7 @@ impl Models {
             entry.waiting = false;
             entry.cancel = false;
             entry.cancel_stopped = false;
+            entry.abandoned = false;
             true
         })
     }
@@ -137,6 +142,19 @@ impl Models {
         })
     }
 
+    /// The request that started `name`'s load went away before it finished
+    /// (S-1.19): a load still running is cancelled as an unload cancels it
+    /// (S-10.9), so a half-started model server is stopped, and it ends
+    /// `unloaded` with its loaded bytes at 0.
+    pub(crate) fn abandon(&self, name: &str) {
+        self.change(name, |entry| {
+            if matches!(entry.state, State::Loading | State::Downloading) {
+                entry.cancel = true;
+                entry.abandoned = true;
+            }
+        });
+    }
+
     /// Whether an unload has cancelled `name`'s load (S-10.9).
     pub(crate) fn is_cancelled(&self, name: &str) -> bool {
         self.read(|entries| {
@@ -148,9 +166,14 @@ impl Models {
 
     /// `name`'s cancelled load has ended: it is `unloaded` (S-10.9), and
     /// `stopped` says whether a half-started model server was stopped (for
-    /// `was_loaded`, S-10.8). Its loaded bytes are kept (S-10.22).
+    /// `was_loaded`, S-10.8). Its loaded bytes are kept (S-10.22), or are 0
+    /// when the request that started it went away (S-1.19).
     pub(crate) fn cancelled(&self, name: &str, stopped: bool) {
         self.change(name, |entry| {
+            if entry.abandoned {
+                entry.bytes.0 = 0;
+                entry.abandoned = false;
+            }
             entry.state = State::Unloaded;
             entry.error = None;
             entry.listing = None;

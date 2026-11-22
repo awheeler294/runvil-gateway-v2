@@ -96,6 +96,10 @@ pub(crate) struct Found {
 }
 
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is an independent mark of the model's load"
+)]
 struct Entry {
     name: String,
     state: State,
@@ -118,6 +122,11 @@ struct Entry {
     bytes: (u64, u64),
     /// When its load's download first told its progress (S-18.16).
     fetching_since: Option<Instant>,
+    /// How many times its model server was started again after dying
+    /// (S-1.17).
+    restarts: u32,
+    /// Whether the request that started its load went away (S-1.19).
+    abandoned: bool,
 }
 
 impl Entry {
@@ -138,6 +147,8 @@ impl Entry {
             last_used: Instant::now(),
             bytes: (0, 0),
             fetching_since: None,
+            restarts: 0,
+            abandoned: false,
         }
     }
 }
@@ -339,21 +350,61 @@ impl Models {
     }
 
     /// `name`'s model server `server` died while ready (S-1.18); nothing
-    /// changes when `name` has moved on to another server.
-    pub(crate) fn died(&self, name: &str, server: &Arc<Server>) {
+    /// changes when `name` has moved on to another server. Whether it
+    /// changed.
+    pub(crate) fn died(&self, name: &str, server: &Arc<Server>) -> bool {
         self.change(name, |entry| {
-            if entry
+            let current = entry
                 .server
                 .as_ref()
-                .is_some_and(|current| Arc::ptr_eq(current, server))
-            {
+                .is_some_and(|current| Arc::ptr_eq(current, server));
+            if current {
                 entry.state = State::Failed;
                 entry.error = Some(DIED.to_owned());
                 entry.listing = None;
                 entry.server = None;
                 entry.upstream = None;
             }
-        });
+            current
+        })
+    }
+
+    /// Whether `name`'s model server died while ready and has not been
+    /// started again (S-1.18).
+    pub(crate) fn has_died(&self, name: &str) -> bool {
+        self.state(name)
+            .is_some_and(|(state, error)| state == State::Failed && error.as_deref() == Some(DIED))
+    }
+
+    /// The model server of the ready model `name` when it has exited
+    /// without being stopped and that is not yet noticed (S-1.17).
+    pub(crate) fn unnoticed_exit(&self, name: &str) -> Option<Arc<Server>> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let entry = entries.iter().find(|entry| entry.name == name)?;
+        let server = entry
+            .server
+            .as_ref()
+            .filter(|_| entry.state == State::Ready)?;
+        (server.exited().is_some() && !server.was_stopped()).then(|| Arc::clone(server))
+    }
+
+    /// How many times `name`'s model server was started again after dying
+    /// (S-1.17); shown once `/admin/status` has `local_models` (S-10.25).
+    #[cfg(test)]
+    pub(crate) fn restarts(&self, name: &str) -> u32 {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries
+            .iter()
+            .find(|entry| entry.name == name)
+            .map_or(0, |entry| entry.restarts)
     }
 
     /// `name`'s state and error.

@@ -92,7 +92,18 @@ check answers, `/v1/models` lists it with the `context` and `thinking` its
 `/props` reports (or the entry sets). A start that fails, hangs (the
 `[timeouts]` load limits) or a ready server that dies leaves the model
 `failed` and unlisted, with the reason and the last output in the log; the
-stop sequence stops every model server.
+stop sequence stops every model server. Every model server is in the record
+`<home>/.runvil/run/gateway.children.json` (S-1.14, `llama/children.rs`)
+from its start until it is stopped or its death is noticed (written
+through a temporary file renamed over it). At start-up, after the
+llama.cpp repair, the model servers an earlier Gateway left are ended,
+but only those provably the recorded process (same id, same non-zero start
+time, same program, checked and ended through one handle,
+`llama/identity.rs`); entries of another Gateway still running are kept
+(S-1.15). A chat naming a model whose server died loads it again first and
+goes to the new server (S-1.17); if that chat goes away first, the restart
+is abandoned (S-1.19). A chat that could not connect at all is sent once
+more; one whose connection broke after it was sent never is (S-1.13).
 `POST /v1/chat/completions` (key needed, except from this computer) relays a chat to a ready model's
 server: the body must be a JSON object, the model is named exactly (with
 no `model`, the only one), and the model server gets only the fields S-5.13
@@ -229,7 +240,7 @@ waiting launch, the stop, the tray, the registry values (Launch at Login, the in
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
-stopping model servers; the models' states and list), `download` (Hugging
+stopping model servers, their record and leftovers; the models' states and list), `download` (Hugging
 Face), `downloads` (the download manager), `system` (the computer and its cards), `hf` (Hugging Face through the
 Gateway), `docs` (the OpenAPI document `GET /openapi.json`, made from each
 route's description in the registry), `library` (every local model
