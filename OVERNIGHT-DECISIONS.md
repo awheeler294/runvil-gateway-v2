@@ -1743,3 +1743,8 @@ The owner is away; these are within the spec and easy to change later.
      and links before the private-folder check.** The check reads the path
      as written, so a short name or a junction could still lead into a
      private folder. S-2.19 stays partly built.
+234. **The `url` library was updated from 2.5.8 to 2.5.9** (with
+     `form_urlencoded` 1.2.2 to 1.2.3), same authors and licenses
+     (MIT or Apache-2.0), because a security advisory published tonight
+     (RUSTSEC-2026-0592: a crash on deeply nested `blob:` addresses)
+     made the pre-push license-and-security check fail.
