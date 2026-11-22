@@ -1,4 +1,5 @@
 use super::{Kind, Template, Thinking, kind};
+use crate::llama::models::ModelKind;
 
 #[test]
 fn s6_14_templates_are_told_apart_by_plain_text_checks() {
@@ -52,28 +53,48 @@ fn s6_14_preserve_thinking_means_it_keeps_earlier_thinking() {
     assert!(!Template::read("{{ messages }}").keeps_thinking);
 }
 
+/// A template that can switch thinking on and off.
+const QWEN3: &str = "{%- if enable_thinking is defined and enable_thinking is false %}<think>\n\n</think>{%- endif %}";
+
 #[test]
 fn s6_21_the_setting_wins_else_the_template_decides() {
-    let qwen3 = "{%- if enable_thinking is defined and enable_thinking is false %}<think>\n\n</think>{%- endif %}";
-    assert_eq!(Thinking::of(None, Some(qwen3)), Thinking::Switchable);
+    let chat = |setting, template| Thinking::of(ModelKind::Chat, setting, template);
+    assert_eq!(chat(None, Some(QWEN3)), Thinking::Switchable);
     assert_eq!(
-        Thinking::of(None, Some("{{ reasoning_effort }}")),
+        chat(None, Some("{{ reasoning_effort }}")),
         Thinking::Switchable
     );
-    assert_eq!(
-        Thinking::of(None, Some("<think></think>")),
-        Thinking::Always
-    );
-    assert_eq!(Thinking::of(None, Some("{{ messages }}")), Thinking::Never);
-    assert_eq!(Thinking::of(None, None), Thinking::Never);
-    assert_eq!(Thinking::of(Some("never"), Some(qwen3)), Thinking::Never);
-    assert_eq!(Thinking::of(Some("always"), None), Thinking::Always);
-    assert_eq!(
-        Thinking::of(Some("switchable"), Some("x")),
-        Thinking::Switchable
-    );
+    assert_eq!(chat(None, Some("<think></think>")), Thinking::Always);
+    assert_eq!(chat(None, Some("{{ messages }}")), Thinking::Never);
+    assert_eq!(chat(None, None), Thinking::Never);
+    assert_eq!(chat(Some("never"), Some(QWEN3)), Thinking::Never);
+    assert_eq!(chat(Some("always"), None), Thinking::Always);
+    assert_eq!(chat(Some("switchable"), Some("x")), Thinking::Switchable);
     assert_eq!(
         serde_json::to_string(&Thinking::Switchable).unwrap(),
         "\"switchable\""
+    );
+}
+
+#[test]
+fn s6_21_embedding_and_classifier_kinds_report_never_whatever_the_template() {
+    for kind in [ModelKind::Embedding, ModelKind::Classifier] {
+        assert_eq!(Thinking::of(kind, None, Some(QWEN3)), Thinking::Never);
+        assert_eq!(
+            Thinking::of(kind, None, Some("<think></think>")),
+            Thinking::Never
+        );
+        // Also over the entry's own key (OVERNIGHT-DECISIONS.md 333).
+        for setting in ["always", "switchable"] {
+            assert_eq!(
+                Thinking::of(kind, Some(setting), Some(QWEN3)),
+                Thinking::Never,
+                "{kind:?} {setting}"
+            );
+        }
+    }
+    assert_eq!(
+        Thinking::of(ModelKind::Chat, None, Some(QWEN3)),
+        Thinking::Switchable
     );
 }

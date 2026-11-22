@@ -1,6 +1,6 @@
 //! What `GET /v1/models` lists (S-9.1, S-9.2, S-9.5, C-5.1, C-5.2): the
 //! ready models with a known context, in the entries' order, one entry per
-//! name.
+//! name, each with its entry's own fields ([`super::fields`]).
 
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{Models, State};
+use super::{Listing, Models, State};
 use crate::llama::template::Thinking;
 
 /// Above this many bytes the list leaves out the fields beyond the
@@ -30,11 +30,15 @@ pub(crate) struct ListEntry<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     owned_by: Option<&'static str>,
     kind: &'static str,
-    description: &'static str,
+    description: &'a str,
     context: u32,
     thinking: Thinking,
     images: bool,
     parallel_tool_calls: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_output: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    default_temperature: Option<f64>,
 }
 
 /// The model list (C-5.1).
@@ -47,8 +51,9 @@ pub(crate) struct List<'a> {
 }
 
 impl Models {
-    /// The ready models with their listings, in order: what the list holds.
-    fn listed(&self) -> Vec<(String, u32, Thinking)> {
+    /// The ready models with their listings and known contexts, in order:
+    /// what the list holds.
+    fn listed(&self) -> Vec<(String, u32, Listing)> {
         let entries = self
             .0
             .entries
@@ -58,8 +63,8 @@ impl Models {
             .iter()
             .filter(|entry| entry.state == State::Ready)
             .filter_map(|entry| {
-                let listing = entry.listing?;
-                Some((entry.name.clone(), listing.context?, listing.thinking))
+                let listing = entry.listing.clone()?;
+                Some((entry.name.clone(), listing.context?, listing))
             })
             .collect()
     }
@@ -78,17 +83,23 @@ impl Models {
         let body = |extras: bool| {
             let data = listed
                 .iter()
-                .map(|(name, context, thinking)| ListEntry {
-                    id: name,
-                    object: "model",
-                    created: extras.then_some(self.0.created),
-                    owned_by: extras.then_some("runvil-gateway"),
-                    kind: "chat",
-                    description: "",
-                    context: *context,
-                    thinking: *thinking,
-                    images: false,
-                    parallel_tool_calls: false,
+                .map(|(name, context, listing)| {
+                    let fields = &listing.fields;
+                    ListEntry {
+                        id: name,
+                        object: "model",
+                        created: extras.then_some(self.0.created),
+                        owned_by: extras.then_some("runvil-gateway"),
+                        kind: fields.kind.name(),
+                        description: &fields.description,
+                        context: *context,
+                        thinking: listing.thinking,
+                        // Pictures are not built yet (feature 19).
+                        images: false,
+                        parallel_tool_calls: fields.parallel_tool_calls,
+                        max_output: fields.max_output,
+                        default_temperature: fields.default_temperature,
+                    }
                 })
                 .collect();
             serde_json::to_vec(&List {

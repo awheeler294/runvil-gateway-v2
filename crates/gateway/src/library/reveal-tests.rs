@@ -19,10 +19,7 @@ fn entry(name: &str, source: &Path) -> LocalModel {
     LocalModel {
         name: name.to_owned(),
         source: source.to_string_lossy().into_owned(),
-        context: None,
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     }
 }
 

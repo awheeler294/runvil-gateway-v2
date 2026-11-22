@@ -236,10 +236,7 @@ mod tests {
         let entry = LocalModel {
             name: "tiny".to_owned(),
             source: "acme/Tiny-GGUF:Q8_0".to_owned(),
-            context: None,
-            thinking: None,
-            cache_type_k: None,
-            cache_type_v: None,
+            ..LocalModel::default()
         };
         let models = Models::new(["tiny".to_owned()], 0);
         let library =

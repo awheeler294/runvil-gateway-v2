@@ -17,7 +17,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::help;
-use super::models::{Listing, Models, Upstream};
+use super::models::{Fields, Listing, Models, Upstream};
 use super::port::Ports;
 use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
@@ -171,10 +171,16 @@ impl Loader {
             .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
         let outcome = match started {
             Ok(started) => {
+                let fields = Fields::of(model);
                 let listing = Listing {
                     context: started.context.or(model.context),
-                    thinking: Thinking::of(model.thinking.as_deref(), started.template.as_deref()),
+                    thinking: Thinking::of(
+                        fields.kind,
+                        model.thinking.as_deref(),
+                        started.template.as_deref(),
+                    ),
                     own_limit,
+                    fields,
                 };
                 if listing.context.is_none() {
                     tracing::warn!(

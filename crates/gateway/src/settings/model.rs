@@ -1,5 +1,6 @@
-//! One `[[local_model]]` entry, as far as the MVP reads it (S-2.26, S-11.1),
-//! read once [`super::schema`] has checked its values (S-6.21, S-11.2).
+//! One `[[local_model]]` entry, as far as the MVP reads it (S-2.26, S-9.2,
+//! S-11.1), read once [`super::schema`] has checked its values (S-6.21,
+//! S-11.2).
 
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -13,8 +14,9 @@ pub(crate) const MEMORY_FORMATS: [&str; 9] = [
     "f16", "bf16", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "iq4_nl", "f32",
 ];
 
-/// One `[[local_model]]` entry, as far as the MVP reads it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// One `[[local_model]]` entry, as far as the MVP reads it. `Default` is an
+/// entry with every key left out, an empty name and source.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 pub(crate) struct LocalModel {
     /// Its name (S-9.8).
     pub(crate) name: String,
@@ -36,6 +38,24 @@ pub(crate) struct LocalModel {
     /// when left out.
     #[serde(default)]
     pub(crate) cache_type_v: Option<Written>,
+    /// `kind`: `chat`, `embedding` or `classifier` (S-9.2); `None` when
+    /// left out. Checked as [`super::keys`] says.
+    #[serde(default)]
+    pub(crate) kind: Option<String>,
+    /// `description`, for the model list (S-9.2); `None` when left out.
+    #[serde(default)]
+    pub(crate) description: Option<String>,
+    /// `parallel_tool_calls`, for the model list (S-9.2); `None` when left
+    /// out.
+    #[serde(default)]
+    pub(crate) parallel_tool_calls: Option<bool>,
+    /// `max_output`, for the model list (S-9.2); `None` when left out.
+    #[serde(default)]
+    pub(crate) max_output: Option<u64>,
+    /// `default_temperature`, for the model list (S-9.2, S-6.9); `None`
+    /// when left out.
+    #[serde(default)]
+    pub(crate) default_temperature: Option<f64>,
 }
 
 /// A value written where text belongs: the text, or something else, which

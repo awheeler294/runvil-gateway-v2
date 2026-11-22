@@ -115,10 +115,7 @@ mod tests {
             .map(|name| LocalModel {
                 source: format!("C:/missing/{name}.gguf"),
                 name,
-                context: None,
-                thinking: None,
-                cache_type_k: None,
-                cache_type_v: None,
+                ..LocalModel::default()
             })
             .collect();
         let library = Arc::new(

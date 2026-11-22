@@ -303,6 +303,8 @@ export interface ModelListEntry {
   images: boolean;
   parallel_tool_calls: boolean;
   created?: number | null;
+  default_temperature?: number | null;
+  max_output?: number | null;
   owned_by?: string | null;
 }
 

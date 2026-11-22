@@ -133,10 +133,7 @@ fn s2_18_a_settings_model_on_a_letter_with_no_device_is_listed_unread() {
     let entry = LocalModel {
         name: "m".to_owned(),
         source,
-        context: None,
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     };
     let listed = scan(&scratch.join("models"), &Sources::default(), &[entry]);
     assert_eq!(listed.len(), 1);

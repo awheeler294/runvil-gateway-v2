@@ -95,10 +95,7 @@ fn entry(name: &str, source: &str) -> LocalModel {
     LocalModel {
         name: name.to_owned(),
         source: source.to_owned(),
-        context: None,
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     }
 }
 

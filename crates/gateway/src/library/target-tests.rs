@@ -14,9 +14,7 @@ fn entry(name: &str, source: &str) -> LocalModel {
         name: name.to_owned(),
         source: source.to_owned(),
         context: Some(4096),
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     }
 }
 
@@ -193,6 +191,33 @@ async fn s19_4_a_cache_model_loads_from_the_cache_s_files_with_its_projector() {
         assert_eq!(loose.model.source, located);
         assert_eq!(loose.projector, None);
     }
+}
+
+#[tokio::test]
+async fn s9_2_a_model_found_on_disk_takes_the_defaults() {
+    use crate::llama::models::{Fields, ModelKind};
+    let scratch = Scratch::new("target-defaults");
+    let models_dir = scratch.join("models");
+    download(
+        &models_dir,
+        ("acme", "Plain-GGUF", "Q8_0"),
+        &[("Plain-Q8_0.gguf", &qwen3().bytes())],
+        None,
+        true,
+    );
+    let library = library(&models_dir, Vec::new());
+    let found = target(&library, Some("acme/Plain-GGUF:Q8_0"))
+        .await
+        .unwrap();
+    // No entry: `chat`, an empty description, nothing else set (D-83).
+    let defaults = Fields {
+        kind: ModelKind::Chat,
+        description: String::new(),
+        parallel_tool_calls: false,
+        max_output: None,
+        default_temperature: None,
+    };
+    assert_eq!(Fields::of(&found.model), defaults);
 }
 
 #[tokio::test]

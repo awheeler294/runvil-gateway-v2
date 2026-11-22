@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::library::Library;
 use crate::library::found::tests::download;
 use crate::llama::loads::Loads;
-use crate::llama::models::{DIED, Listing, Models, State, Upstream};
+use crate::llama::models::{DIED, Fields, Listing, Models, State, Upstream};
 use crate::llama::scratch::Scratch;
 use crate::llama::server::Server;
 use crate::llama::template::Thinking;
@@ -45,6 +45,7 @@ fn died_beside_a_ready_model(scratch: &Scratch) -> (Arc<Loads>, Models) {
         context: Some(4096),
         thinking: Thinking::Switchable,
         own_limit: None,
+        fields: Fields::default(),
     };
     let upstream = Upstream {
         port: 1,

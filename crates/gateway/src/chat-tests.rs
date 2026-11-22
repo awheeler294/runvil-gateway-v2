@@ -3,7 +3,7 @@ use serde_json::{Map, Value, json};
 
 use super::upstream::{own_error, read_bounded};
 use super::{choose, ready};
-use crate::llama::models::{Listing, Models, State, Upstream};
+use crate::llama::models::{Fields, Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn object(value: Value) -> Map<String, Value> {
@@ -26,6 +26,7 @@ fn listing() -> Listing {
         context: Some(4096),
         thinking: Thinking::Never,
         own_limit: None,
+        fields: Fields::default(),
     }
 }
 

@@ -5,13 +5,15 @@
 //! its model through `downloading` (Hugging Face models, S-18) and
 //! `loading` to `ready`, or to `failed` with the reason; a ready model whose
 //! model server dies is `failed` too (S-1.18). Only `ready` models with a
-//! known context are listed, in the entries' order, one entry per name.
-//! Clones share the states.
+//! known context are listed, in the entries' order, one entry per name,
+//! with their entries' own fields ([`fields`]). Clones share the states.
 
+pub(crate) mod fields;
 pub(crate) mod list;
 mod routes;
 mod usage;
 
+pub(crate) use fields::{Fields, ModelKind};
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,7 +57,7 @@ impl State {
 }
 
 /// What a ready model's list entry needs, read when it loaded.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Listing {
     /// The context its model server runs with; `None` when not known, and
     /// then it is not listed (C-5.2).
@@ -66,6 +68,8 @@ pub(crate) struct Listing {
     /// own context limit, when below the 32,768 tokens Workshop's chat
     /// needs (S-11.4, C-5.3), for its load report's note (S-12.37).
     pub(crate) own_limit: Option<u32>,
+    /// Its own fields from its entry (S-9.2).
+    pub(crate) fields: Fields,
 }
 
 /// How requests reach a ready model's server (S-1.7, S-4.2), and what its

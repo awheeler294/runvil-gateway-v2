@@ -17,9 +17,7 @@ fn entry(name: &str, source: &str, context: Option<u32>) -> LocalModel {
         name: name.to_owned(),
         source: source.to_owned(),
         context,
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     }
 }
 
@@ -89,7 +87,7 @@ async fn s9_7_s19_7_s19_14_the_settings_models_then_the_downloads() {
 
 #[tokio::test]
 async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() {
-    use crate::llama::models::{Listing, Upstream};
+    use crate::llama::models::{Fields, Listing, Upstream};
     use crate::llama::template::Thinking;
     let scratch = Scratch::new("library-note");
     let models_dir = scratch.join("models");
@@ -122,6 +120,7 @@ async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() 
             context: Some(own_limit.unwrap_or(32_768)),
             thinking: Thinking::Never,
             own_limit,
+            fields: Fields::default(),
         };
         let upstream = Upstream {
             port: 1,
@@ -393,7 +392,7 @@ async fn s19_3_a_settings_file_spelled_another_way_is_listed_once() {
 
 #[tokio::test]
 async fn s9_10_a_public_name_finds_the_loaded_model_first() {
-    use crate::llama::models::{Listing, Upstream};
+    use crate::llama::models::{Fields, Listing, Upstream};
     use crate::llama::template::Thinking;
     let scratch = Scratch::new("library-public");
     let first = scratch.join("a").join("Same.gguf");
@@ -424,6 +423,7 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
         context: Some(2),
         thinking: Thinking::Never,
         own_limit: None,
+        fields: Fields::default(),
     };
     let upstream = Upstream {
         port: 1,

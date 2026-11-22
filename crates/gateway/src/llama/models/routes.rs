@@ -26,7 +26,8 @@ static MODELS: Route = Route {
     handler: models,
     doc: Operation {
         id: "list_models",
-        description: "Lists the local models that can answer a chat now, in the OpenAI list shape, with each model's context size and thinking support. \
+        description: "Lists the local models that can answer now, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. \
+            max_output and default_temperature appear only when the model's settings set them. \
             It changes nothing and starts no model. \
             A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         tag: Tag::ModelList,

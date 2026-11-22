@@ -1,8 +1,11 @@
 //! What a model's chat template understands about thinking (S-6.14), and
-//! the `thinking` a local model shows in the model list (S-6.21).
+//! the `thinking` a local model shows in the model list (S-6.21), `never`
+//! for embedding and classifier models.
 
 use schemars::JsonSchema;
 use serde::Serialize;
+
+use super::models::ModelKind;
 
 /// The thinking levels a template may quote, weakest first (S-6.14).
 pub(crate) const LEVELS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
@@ -124,10 +127,15 @@ pub(crate) enum Thinking {
 }
 
 impl Thinking {
-    /// The model's `thinking` key when set (already checked, S-6.21);
+    /// `never` for a model of a `model_kind` that never thinks (S-6.21:
+    /// embedding and classifier models), whatever its key or template; else
+    /// the model's `thinking` key when set (already checked, S-6.21);
     /// otherwise from the chat template the model server reported at load,
     /// `never` when it reported none.
-    pub(crate) fn of(setting: Option<&str>, template: Option<&str>) -> Self {
+    pub(crate) fn of(model_kind: ModelKind, setting: Option<&str>, template: Option<&str>) -> Self {
+        if model_kind.never_thinks() {
+            return Self::Never;
+        }
         match setting {
             Some("never") => return Self::Never,
             Some("always") => return Self::Always,

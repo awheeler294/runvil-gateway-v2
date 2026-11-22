@@ -149,7 +149,7 @@ S-6.17
 S-6.18  partly built: only the check at start-up; `--reasoning-budget` is not passed to the model server yet
 S-6.19
 S-6.20
-S-6.21  partly built: embedding and rerank models reporting `never` (no `kind` yet); online models (section 16)
+S-6.21  partly built: embedding and rerank models known only by S-9.16's file rules reporting `never` (only the `kind` key counts yet); online models (section 16)
 S-6.22
 S-7.1
 S-7.2
@@ -209,7 +209,7 @@ S-8.29
 S-8.30
 S-8.31
 S-9.1  partly built: online models, live-transcription models and aliases in the list; a trailing `/`; the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
-S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_tool_calls`, `max_output` and `default_temperature` (always `chat`, `""`, `false`, `false`, left out); vision and embedding models (S-9.16); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9); the configuration checks of those keys
+S-9.2  partly built: `images` (always `false` until pictures work, feature 19); vision models and `kind` `embedding` by S-9.16's file rules (only the `kind` key counts yet); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9)
 S-9.3
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
@@ -222,7 +222,7 @@ S-9.12  partly built: only the checks at start-up; requests by alias (S-9.10), a
 S-9.13
 S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
-S-9.16  partly built: the entry's `kind` and `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by the model list and loading
+S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by the model list and loading
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); the 400 `model_not_local` (no online models yet); `load_settings` gives only the context
 S-9.18
 S-9.19
@@ -686,7 +686,7 @@ C-3.7  partly built: the 403 for a caller on another computer has only an inside
 C-3.9  partly built: on macOS, not showing in the Dock (stage 6, other platforms)
 C-3.10  partly built: the Linux and macOS login entries (stage 6, other platforms); built and tested for Windows
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
-C-5.1  partly built: the entry keys `kind` and `description` and the capability fields from the settings (local models are always `chat`, `""`, `images: false`, `parallel_tool_calls: false`); online models and speech-to-text entries
+C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); online models and speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
 C-6.1
 C-6.2
@@ -700,7 +700,7 @@ C-9.2
 C-9.3
 C-10.4  partly built: the routes not built yet (`/admin/config*`, `/admin/env`, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
-C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
+C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (an entry's `kind` is listed, S-9.2, but requests do not check it yet)
 C-12.3  partly built: its online and speech models (S-16, S-23)
 C-13.1
 C-13.2

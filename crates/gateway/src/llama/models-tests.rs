@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{DIED, Found, Listing, Models, State, Upstream};
+use super::{DIED, Fields, Found, Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn listing(context: Option<u32>) -> Listing {
@@ -8,6 +8,7 @@ fn listing(context: Option<u32>) -> Listing {
         context,
         thinking: Thinking::Switchable,
         own_limit: None,
+        fields: Fields::default(),
     }
 }
 

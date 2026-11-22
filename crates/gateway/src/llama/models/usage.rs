@@ -276,7 +276,7 @@ impl Models {
             entries
                 .iter()
                 .find(|entry| entry.name == name && entry.state == State::Ready)
-                .and_then(|entry| entry.listing)
+                .and_then(|entry| entry.listing.as_ref())
                 .and_then(|listing| listing.context)
         })
     }
@@ -289,7 +289,7 @@ impl Models {
             entries
                 .iter()
                 .find(|entry| entry.name == name && entry.state == State::Ready)
-                .and_then(|entry| entry.listing)
+                .and_then(|entry| entry.listing.as_ref())
                 .and_then(|listing| listing.own_limit)
         })
         .map(crate::library::short_context_note)

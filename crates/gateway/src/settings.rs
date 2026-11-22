@@ -25,7 +25,9 @@
 //! `[hf] cache_dir` ([`folders`], S-2.16), `[local] llama_server_path`
 //! (S-13.1), `[hf] base_url` and `token` (S-2.25), each
 //! `[[local_model]]`'s `name`, `source`, `context`, `thinking` (S-6.21),
-//! `cache_type_k` and `cache_type_v` (S-11.8) ([`model`]),
+//! `cache_type_k` and `cache_type_v` (S-11.8), and `kind`, `description`,
+//! `parallel_tool_calls`, `max_output` and `default_temperature` for the
+//! model list (S-9.2) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
 //! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
@@ -114,7 +116,7 @@ impl fmt::Debug for ApiKey {
 }
 
 /// The settings the MVP uses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Settings {
     /// `[server] bind`: where to listen.
     pub(crate) bind: SocketAddr,

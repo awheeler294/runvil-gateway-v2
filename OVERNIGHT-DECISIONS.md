@@ -2071,3 +2071,8 @@ The owner is away; these are within the spec and easy to change later.
      (...)`.**
 335. **ROADMAP-ORDER's "Before 12" question (trying a failed `--help` read
      again) does not block this group.**
+336. **In the model list, `max_output` and `default_temperature` follow
+     `parallel_tool_calls`, in S-9.2's written order, and appear only when
+     the entry sets them.** A model found on disk takes the defaults.
+337. **An entry's `images` key is not read yet** (nothing would use it until
+     feature 19); `images` stays false.

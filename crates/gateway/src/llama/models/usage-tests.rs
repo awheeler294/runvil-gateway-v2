@@ -1,5 +1,5 @@
 use super::Unload;
-use crate::llama::models::{Listing, Models, State, Upstream};
+use crate::llama::models::{Fields, Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
 
 fn ready(models: &Models, name: &str) -> bool {
@@ -9,6 +9,7 @@ fn ready(models: &Models, name: &str) -> bool {
             context: Some(4096),
             thinking: Thinking::Never,
             own_limit: None,
+            fields: Fields::default(),
         },
         Upstream {
             port: 1,

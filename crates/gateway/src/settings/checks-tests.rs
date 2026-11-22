@@ -302,6 +302,36 @@ fn s2_26_s11_2_s6_9_s6_18_load_and_sampling_settings_are_checked() {
 }
 
 #[test]
+fn s9_2_each_key_check_has_its_message() {
+    let found = problems(
+        "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\nkind = \"speech\"\ndescription = 3\n\
+         parallel_tool_calls = \"yes\"\nmax_output = 0\n\
+         [[local_model]]\nname = \"n\"\nsource = \"o/r:Q\"\ncontext = 10\nmax_output = 11\n",
+    );
+    same(
+        found,
+        &[
+            "local_model \"m\".kind: one of chat, embedding, classifier",
+            "local_model \"m\".description: a string",
+            "local_model \"m\".parallel_tool_calls: true or false",
+            "local_model \"m\".max_output: a whole number from 1 up, and not above context",
+            "local_model \"n\".max_output: a whole number from 1 up, and not above context",
+        ],
+    );
+    // Good values are read for the model list.
+    let settings = valid(
+        "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\nkind = \"embedding\"\ndescription = \"d\"\n\
+         parallel_tool_calls = true\nmax_output = 9\ndefault_temperature = 1\n",
+    );
+    let model = &settings.local_models[0];
+    assert_eq!(model.kind.as_deref(), Some("embedding"));
+    assert_eq!(model.description.as_deref(), Some("d"));
+    assert_eq!(model.parallel_tool_calls, Some(true));
+    assert_eq!(model.max_output, Some(9));
+    assert_eq!(model.default_temperature, Some(1.0));
+}
+
+#[test]
 fn s15_1_s14_34_s9_2_rules_inside_one_entry() {
     let found = problems(
         "[[local_model]]\nname = \"m\"\nsource = \"C:/models/m.gguf\"\ncontext = 100\nmax_output = 200\nkind = \"embedding\"\n\

@@ -3613,7 +3613,7 @@
     "/v1/models": {
       "get": {
         "operationId": "list_models",
-        "description": "Lists the local models that can answer a chat now, in the OpenAI list shape, with each model's context size and thinking support. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        "description": "Lists the local models that can answer now, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. max_output and default_temperature appear only when the model's settings set them. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         "tags": [
           "The model list and asking about a model"
         ],
@@ -3650,11 +3650,13 @@
                       "created": 1763712000,
                       "owned_by": "runvil-gateway",
                       "kind": "chat",
-                      "description": "",
+                      "description": "Everyday chat",
                       "context": 32768,
                       "thinking": "switchable",
                       "images": false,
-                      "parallel_tool_calls": false
+                      "parallel_tool_calls": true,
+                      "max_output": 8192,
+                      "default_temperature": 0.6
                     }
                   ]
                 }
@@ -5078,6 +5080,21 @@
           },
           "parallel_tool_calls": {
             "type": "boolean"
+          },
+          "max_output": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "default_temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
           }
         },
         "required": [

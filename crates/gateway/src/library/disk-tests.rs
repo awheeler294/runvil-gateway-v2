@@ -15,7 +15,7 @@ use crate::library::Library;
 use crate::library::found::tests::download;
 use crate::library::found::{self, Version};
 use crate::library::known::download as downloaded;
-use crate::llama::models::{Listing, Models, State, Upstream};
+use crate::llama::models::{Fields, Listing, Models, State, Upstream};
 use crate::llama::scratch::Scratch;
 use crate::llama::template::Thinking;
 use crate::settings::LocalModel;
@@ -24,10 +24,7 @@ fn entry(name: &str, source: &str) -> LocalModel {
     LocalModel {
         name: name.to_owned(),
         source: source.to_owned(),
-        context: None,
-        thinking: None,
-        cache_type_k: None,
-        cache_type_v: None,
+        ..LocalModel::default()
     }
 }
 
@@ -246,6 +243,7 @@ fn listing() -> Listing {
         context: Some(4096),
         thinking: Thinking::Never,
         own_limit: None,
+        fields: Fields::default(),
     }
 }
 

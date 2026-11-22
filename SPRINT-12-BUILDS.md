@@ -20,3 +20,6 @@ on what's new. Newest last.
 - **11:45 AM, feature 22 part j (Clear, behind the scenes).**
   The Gateway can now clear its own caches; it refuses whenever another app's
   folder could be caught up in it. The Caches screen with its Clear button is next.
+- **12:08 PM, the page: cache sizes and Clear.** To see it: open Settings
+  from the tray, click the gear in the left rail, then System; tick a Gateway cache
+  and press Clear (it asks first). Feature 22 is done except the model-folders screen.

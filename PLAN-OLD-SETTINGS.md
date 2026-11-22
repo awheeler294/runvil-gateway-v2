@@ -291,3 +291,50 @@ lines), `tests/llama.rs` 499 (not touched). Plan: new code in new files
 tests in matching `-tests.rs` files; outside tests in
 `tests/models/old_*.rs` and `tests/download/link.rs`). All inside existing
 areas: no approval needed; each summary mentions the splits.
+
+## Done: 3a
+
+Behind the scenes only; nothing on the page changed. The answer of
+`GET /v1/models` changed (new fields), so its description, example, the
+committed `docs/openapi.json` and the page's types were refreshed
+(`cargo xtask docs`; `web/src/types/api.ts` is now 497 lines).
+- **The model list shows each entry's own fields (S-9.2, C-5.1, C-12.3):**
+  `kind` (the entry's `kind`, else `chat`), `description` (else `""`),
+  `parallel_tool_calls` (else `false`), and `max_output` and
+  `default_temperature` only when the entry sets them, after
+  `parallel_tool_calls`. A model found on disk has no entry and takes the
+  defaults. An old `gateway.toml` entry's keys now reach the list.
+- **`images` stays `false`** whatever the entry says, until pictures work
+  (feature 19). The `images` key is checked but not read yet.
+- **Embedding and classifier models never think (S-6.21):** an entry with
+  `kind = "embedding"` or `"classifier"` is listed with `thinking: never`,
+  whatever its template or its own `thinking` key (decision 333). Workshop
+  leaves such a model out of its chat picker (C-5.2); the Harness client
+  still takes the whole list.
+- **Tests that failed first:**
+  `s9_2_entry_kind_description_and_capabilities_are_listed`,
+  `s6_21_embedding_and_classifier_kinds_report_never_whatever_the_template`
+  (inside) and, from outside (`tests/models/old_list.rs`),
+  `c5_1_s9_2_c12_3_an_old_entry_shows_its_list_fields` and
+  `s6_21_c5_2_an_embedding_entry_is_listed_with_thinking_never`. These
+  passed at once, guarding what was already true or built with the list
+  change: `s9_2_max_output_and_default_temperature_left_out_when_not_set`,
+  `s9_2_images_stays_false_until_pictures_work`,
+  `s9_2_a_model_found_on_disk_takes_the_defaults` and
+  `s9_2_each_key_check_has_its_message` (the key checks were already
+  there; now tested by their ID).
+
+Files: new `llama/models/fields.rs` (+ `fields-tests.rs`), a split inside
+the llama area; changes in `settings/model.rs` (the five keys; the entry
+now has `Default`, and the settings drop `Eq` because
+`default_temperature` is a number), `settings.rs` (module notes),
+`llama/models.rs`, `llama/models/list.rs`, `llama/models/usage.rs`,
+`llama/models/routes.rs` and its example, `llama/template.rs`
+(`Thinking::of` takes the kind), `llama/load.rs`, `library/target.rs`;
+test files that build entries now use `..LocalModel::default()`.
+Conformance: new `tests/models/old_list.rs`. No new library.
+
+not-yet-built.txt: S-9.2 and C-5.1 now name only `images` (and, for
+S-9.2, S-9.16's file rules, `quant`, `native_context`, `max_context` and
+public names); S-6.21 names only models known as embedding or rerank by
+S-9.16's file rules, and online models; S-9.16 and C-11.3 reworded.
