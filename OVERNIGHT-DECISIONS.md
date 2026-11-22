@@ -1721,3 +1721,25 @@ The owner is away; these are within the spec and easy to change later.
      outside tests of the folder browser wait for your answer on whether
      a test-only setting for stand-in drives is allowed (PLAN-22.md
      question 2); until then 22h gets inside tests only.
+227. **Scan-folder refusals at start-up all start the same way** (a
+     private folder and a network folder alike): `local.scan_dirs (<folder>): `
+     then the message. For a private folder S-19.16 step 3 says to give
+     S-2.19's message, which itself names the setting, so the text repeats
+     it ("local.scan_dirs (X): local.scan_dirs (X) is inside another app's
+     private folder, ..."). **For the owner:** easy to drop the repeat.
+228. **At start-up a scan folder gets S-19.16's steps 1 to 4, 7 and 8**, as
+     the spec says (the 22a review caught a first version that skipped a
+     blank folder and put off steps 7 and 8).
+229. **A scan folder written as a relative path is read from the settings
+     file's folder**, like the other relative `[local]` folders (decision
+     84), never from the folder the Gateway was started in (which can be
+     C:WindowsSystem32 when it starts at sign-in). The spec does not say.
+230. **When `%ProgramFiles%` or `%ProgramFiles(x86)%` is not set**, the
+     system-folder list uses their usual places.
+231. **Ollama's Linux folders wait for feature 40** (Linux and macOS).
+232. **On Windows, trailing dots or spaces in a folder name don't get
+     around the private-folder check** (Windows ignores them).
+233. **Not built yet (with S-2.20): following 8.3 short names (`UNSLOT~1`)
+     and links before the private-folder check.** The check reads the path
+     as written, so a short name or a junction could still lead into a
+     private folder. S-2.19 stays partly built.

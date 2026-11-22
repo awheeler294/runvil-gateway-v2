@@ -1,0 +1,59 @@
+//! Models already on the computer (SPEC section 19; PLAN-22.md), checked
+//! from outside, one module per part. In `found/protected.rs` (part 22a):
+//! other apps' folders are places the test safeguard checks at start
+//! (R-41.3), and a folder setting inside another app's private folder stops
+//! start-up (S-2.16, S-2.19).
+//!
+//! Other apps' folders here are only ever named as text: a place outside
+//! the temporary folder is a folder at its drive's root that no test makes
+//! or looks at ([`tests::outside`]), and a private folder is named inside
+//! the test's own folder and never made. Nothing reads the real LM Studio,
+//! Ollama, Hermes or Hugging Face folders.
+
+// Helpers unwrap like the tests do, so they sit in a test module, where
+// clippy allows it.
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use gateway_conformance::{Finished, GatewayCommand, TestHome};
+
+    /// For a Gateway expected to stop by itself.
+    pub(super) const EXIT_TIMEOUT: Duration = Duration::from_secs(30);
+    /// For a Gateway the safeguard must stop at once.
+    pub(super) const REFUSAL_DEADLINE: Duration = Duration::from_secs(5);
+
+    /// `<drive root>/gateway-v2-outside/<name>` on the temporary folder's
+    /// drive: outside the temporary folder, worked out as text only, never
+    /// made or looked at.
+    pub(super) fn outside(name: &str) -> PathBuf {
+        let temp = std::env::temp_dir();
+        let root = temp.ancestors().last().unwrap().to_path_buf();
+        root.join("gateway-v2-outside").join(name)
+    }
+
+    /// Runs the Gateway with the harness's own place check skipped, so the
+    /// Gateway judges the places itself, and expects the safeguard to refuse
+    /// before it touches its temporary home. Gives standard error.
+    pub(super) fn expect_refusal(home: &TestHome, command: GatewayCommand<'_>) -> String {
+        let Finished { status, stderr, .. } = command
+            .skip_place_check_for_safeguard_test()
+            .run(REFUSAL_DEADLINE)
+            .unwrap();
+        assert!(!status.success(), "the Gateway started: {stderr}");
+        assert!(!stderr.trim().is_empty(), "no message");
+        for line in stderr.lines() {
+            assert!(line.starts_with("test safeguard: "), "{line}");
+        }
+        assert!(
+            !home.home().join(".runvil").exists(),
+            "the Gateway touched its temporary home before refusing"
+        );
+        stderr
+    }
+}
+
+#[cfg(test)]
+#[path = "found/protected.rs"]
+mod protected;

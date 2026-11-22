@@ -342,3 +342,82 @@ Near the limit now: `library.rs` 419, `startup/cli.rs` 420,
 `cli.rs` moves its tests to `cli-tests.rs`; `places.rs` gives
 `places/others.rs`; new outside tests in `tests/found/*.rs`. All splits
 stay inside existing areas (no approval needed; mention in each summary).
+
+## Done: 22a
+
+Behind the scenes only; nothing on the page changed, and no route answer
+changed.
+- **Other apps' private folders (S-2.19, R-55):** a folder setting with a
+  part named `.unsloth` (any letter case; on Windows also with trailing
+  dots or spaces, which Windows drops), judged after `.` and `..` are
+  worked out, now makes the settings invalid at start-up with S-2.19's
+  words: `[local] cache_dir` and `model_storage_dir` (S-2.16),
+  `[local] llama_server_path` (S-13.1), `[hf] cache_dir` and each
+  `[local] scan_dirs` folder. A network or device scan folder is refused
+  too, with S-19.16's words (S-2.18). The check reads text only; nothing
+  is looked at on disk. The same check judges a path the disk has
+  resolved, for the parts that resolve paths later (22e, feature 23).
+- **The other two lists (S-2.19)** are built and tested, ready for scan
+  folders and download folders: the system folders (on Windows
+  `%SystemRoot%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, each with its
+  usual place when the variable is missing) and the credential and
+  configuration folder names. So is "never walked" (R-56): the private
+  folders, `.studio_links` and the Gateway's own Ollama link folder.
+- **Other apps' folders and scan folders are now places the test
+  safeguard checks at start (R-41.3):** LM Studio's settings file and two
+  models folders, Ollama's folders (`OLLAMA_MODELS`, `~/.ollama/models`),
+  Hermes' root and two models folders (from `LOCALAPPDATA` and
+  `HERMES_HOME`, S-19.13's rules), and every scan folder. A test Gateway
+  given `OLLAMA_MODELS` or `HERMES_HOME` outside the temporary folder stops
+  before it touches anything. The test harness checks the same folders
+  before it starts a Gateway.
+
+Files: new `settings/protected.rs` (+ `protected-tests.rs`) and
+`startup/places/others.rs` (+ `others-tests.rs`), split out beside
+`startup/places.rs` inside the startup area; changes in
+`settings/folders.rs` (the checks; `folded` moved to `protected.rs`),
+`settings.rs`, `startup/places.rs`, `startup/places-tests.rs`,
+`startup/safeguard-tests.rs`; conformance `src/places.rs` and the new
+`tests/found.rs` + `tests/found/protected.rs`. No new library.
+
+Left for later parts: `--scan-dir` (22e, with the command line); the
+remembered download folders as safeguard places (22e, with their reader);
+LM Studio's `downloadsFolder` (22d, read only after the safeguard has
+checked it); S-19.11's two Linux folders (feature 40, question 1).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md):
+`%ProgramFiles%` and `%ProgramFiles(x86)%` default to their usual places
+when not set; S-19.11's Linux folders are left out until feature 40; on
+Windows a trailing dot or space, or a stream name after `:`, in a part
+does not get around the private-folder check.
+
+Review fixes (each test written first; which failed before the fix):
+- Release builds: three `expect(dead_code)` marks that a release build
+  never needed are gone (`Places.scan_dirs`, `Places.others`, `Others`);
+  `cargo clippy -p gateway --release` failed before and passes now.
+- A folder name followed by `:` and a stream name
+  (`.unsloth::$INDEX_ALLOCATION`, `.unsloth:stream`), which Windows opens
+  as the folder itself, is now refused like the folder for every setting
+  the check guards (`s2_19_a_part_named_as_a_private_folder_is_refused_any_case`
+  failed first).
+- Scan folders at start-up now get all of S-19.16's text steps (1 to 4, 7
+  and 8): a blank one is refused with `Path cannot be empty`, a bare drive
+  or `/` with `The filesystem root cannot be registered`, a credential or
+  configuration folder with `Credential or configuration directories are
+  not allowed`. Every refusal reads `local.scan_dirs (<folder>): <message>`,
+  the private one with S-2.19's sentence as its message (S-19.16 step 3).
+  The checks moved into a new `settings/scan_dirs.rs` (+
+  `scan_dirs-tests.rs`), a split inside the settings area
+  (`s19_16_the_start_up_steps_in_order_with_their_messages` and
+  `s2_19_a_scan_folder_in_a_private_folder_is_a_problem` failed first).
+- A relative scan folder is read from the settings file's folder, like the
+  other `[local]` folders (decisions 84 and 229), never the working folder
+  (`s19_16_a_relative_scan_folder_is_read_from_the_settings_file_s_folder`
+  failed first).
+- Missing tests added: a scan folder outside the temporary folder is
+  refused by the safeguard, inside (`safeguard-tests.rs`) and from outside
+  (`found/protected.rs` `r41_3_a_scan_folder_outside_temp_is_refused`);
+  both passed at once.
+- not-yet-built.txt: S-2.19 and S-2.16 say the resolved-path half is not
+  built (8.3 short names such as `UNSLOT~1` and links are not followed
+  yet, with S-2.20); S-19.16 is partly built.

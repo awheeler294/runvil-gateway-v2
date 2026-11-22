@@ -34,7 +34,7 @@ S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit
 S-2.1
 S-2.2
 S-2.3  partly built: `GET /admin/env` and its answer (with `env_file_error`), and `PUT /admin/env`'s 405
-S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.19 and S-2.20, and S-2.18's for the paths still listed there; the checks of `chat_template` (S-11.18), `chat_template_file` (S-11.19) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
+S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; the checks of `chat_template` (S-11.18), `chat_template_file` (S-11.19) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
 S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
 S-2.6
 S-2.7
@@ -46,10 +46,10 @@ S-2.12
 S-2.13
 S-2.14
 S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in gateway.toml until then
-S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.19 and S-2.20; the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
+S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17
-S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, scan folders and `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
-S-2.19
+S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
+S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir`, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17, S-18.22 and S-19.16 step 9, the credential list with S-2.17 and S-18.22 (scan folders use it); walks never entering protected folders come with S-19.17
 S-2.20
 S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
@@ -337,7 +337,7 @@ S-12.49
 S-12.50
 S-12.51
 S-12.52
-S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after the automatic install, an install from the install route, an update and a switch is built
+S-13.1  partly built: refusing `RUNVIL_LLAMA_SERVER` naming a place inside another app's private folder (`[local] llama_server_path` is refused), and skipping such folders on PATH (S-2.19); looking again after the automatic install, an install from the install route, an update and a switch is built
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
@@ -568,13 +568,13 @@ S-19.6
 S-19.7  partly built: GGUF files no record lists, labelled into versions by S-9.14's labels, are not listed; copies in the Hugging Face cache (S-17.18)
 S-19.8
 S-19.9
-S-19.10
-S-19.11
+S-19.10  partly built: only its folders are worked out (`~/.lmstudio/settings.json`, `~/.lmstudio/models`, `~/.cache/lm-studio/models`), for the test safeguard; reading `downloadsFolder` and listing the models (part 22d)
+S-19.11  partly built: only its folders are worked out (`OLLAMA_MODELS`, `~/.ollama/models`), for the test safeguard; the two Linux folders (feature 40); reading manifests and listing the tags (part 22d)
 S-19.12
-S-19.13
+S-19.13  partly built: only its folders are worked out (Hermes' home, root and two models folders), for the test safeguard; listing the models (part 22d)
 S-19.14  partly built: only the rows of downloads (S-19.7) and of `[[local_model]]` entries; the other places' rows come with those places
 S-19.15
-S-19.16
+S-19.16  partly built: steps 1 to 4, 7 and 8 at start-up; the steps on disk (5, 6, 9, 10), staged edits (feature 26) and `--scan-dir` (part 22e)
 S-19.17
 S-19.18
 S-19.19

@@ -1,15 +1,20 @@
-//! The settings that place the program's folders (S-2.16, S-2.23) and the
-//! Hugging Face cache (S-2.17, S-2.25): `[local] cache_dir`, `[local]
-//! model_storage_dir` and `[hf] cache_dir`.
+//! The settings that place the program's folders (S-2.16, S-2.23), the
+//! Hugging Face cache (S-2.17, S-2.25) and the scan folders (S-19.15):
+//! `[local] cache_dir`, `[local] model_storage_dir`, `[hf] cache_dir` and
+//! `[local] scan_dirs`.
 //!
 //! Each is read as written; blank counts as left out. A leading `~` is the
 //! home folder (S-2.17, S-2.18). A network or device path is refused from
-//! the text alone (S-2.18). A relative `[local]` folder is read from the
-//! settings file's folder; a relative `[hf] cache_dir` is refused, as
-//! S-2.17 says (OVERNIGHT-DECISIONS.md 84).
+//! the text alone (S-2.18), and so is a path inside another app's private
+//! folder (S-2.19), judged after `.` and `..` are worked out. A relative
+//! `[local]` folder is read from the settings file's folder; a relative
+//! `[hf] cache_dir` is refused, as S-2.17 says (OVERNIGHT-DECISIONS.md 84).
+//! A scan folder is checked by [`super::scan_dirs`]; a relative one is
+//! read from the settings file's folder too (OVERNIGHT-DECISIONS.md 229).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
+use super::protected::{self, folded};
 use crate::startup::places::Placed;
 
 /// The one folder setting that must be an absolute path (S-2.17).
@@ -24,6 +29,8 @@ pub(crate) struct Folders {
     pub(crate) model_storage_dir: Option<String>,
     /// `[hf] cache_dir`.
     pub(crate) hf_cache: Option<String>,
+    /// `[local] scan_dirs`' folders as written, in order.
+    pub(crate) scan_dirs: Vec<String>,
 }
 
 impl Folders {
@@ -33,6 +40,7 @@ impl Folders {
         cache_dir: Option<String>,
         model_storage_dir: Option<String>,
         hf_cache: Option<String>,
+        scan_dirs: Option<&toml::Value>,
         problems: &mut Vec<String>,
     ) -> Self {
         let mut check = |setting: &str, value: Option<String>| {
@@ -41,18 +49,25 @@ impl Folders {
                 problems.push(super::network_path_problem(setting, Path::new(&value)));
             } else if setting == HF_CACHE && !is_absolute(&value) {
                 problems.push(format!("{setting} ({value}) must be an absolute path"));
+            } else if protected::is_private(Path::new(value.trim())) {
+                problems.push(protected::private_problem(setting, &value));
             }
             Some(value)
         };
+        let cache_dir = check("local.cache_dir", cache_dir);
+        let model_storage_dir = check("local.model_storage_dir", model_storage_dir);
+        let hf_cache = check(HF_CACHE, hf_cache);
         Self {
-            cache_dir: check("local.cache_dir", cache_dir),
-            model_storage_dir: check("local.model_storage_dir", model_storage_dir),
-            hf_cache: check(HF_CACHE, hf_cache),
+            cache_dir,
+            model_storage_dir,
+            hf_cache,
+            scan_dirs: super::scan_dirs::checked(scan_dirs, problems),
         }
     }
 
     /// Where they lead, with `~` read as `home` and a relative `[local]`
-    /// folder read from `settings_folder`, the settings file's folder.
+    /// folder (a scan folder too) read from `settings_folder`, the settings
+    /// file's folder.
     pub(crate) fn placed(&self, home: &Path, settings_folder: &Path) -> Placed {
         let at = |value: &Option<String>| value.as_deref().map(|text| expand(text, home));
         let local =
@@ -61,6 +76,11 @@ impl Folders {
             cache_dir: local(&self.cache_dir),
             model_storage_dir: local(&self.model_storage_dir),
             hf_cache: at(&self.hf_cache),
+            scan_dirs: self
+                .scan_dirs
+                .iter()
+                .map(|text| folded(&settings_folder.join(expand(text, home))))
+                .collect(),
         }
     }
 }
@@ -78,26 +98,6 @@ fn expand(text: &str, home: &Path) -> PathBuf {
     }
 }
 
-/// `path` with its `.` parts left out and each `..` taking away the part
-/// before it, from the text alone (a `..` with no part before it is kept).
-fn folded(path: &Path) -> PathBuf {
-    let mut parts: Vec<Component<'_>> = Vec::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => match parts.last() {
-                Some(Component::Normal(_)) => {
-                    parts.pop();
-                }
-                Some(Component::RootDir) => {}
-                _ => parts.push(part),
-            },
-            _ => parts.push(part),
-        }
-    }
-    parts.iter().collect()
-}
-
 /// Whether `text` is an absolute path once a leading `~` is the home folder.
 fn is_absolute(text: &str) -> bool {
     let text = text.trim();
@@ -112,6 +112,65 @@ mod tests {
     use std::path::Path;
 
     use super::Folders;
+    use crate::settings::SettingsError;
+
+    /// An absolute path on this system, from a drive-less one.
+    fn absolute(path: &str) -> String {
+        if cfg!(windows) {
+            format!("C:{path}")
+        } else {
+            path.to_owned()
+        }
+    }
+
+    /// The problems of a settings file holding `sections`.
+    fn problems(sections: &str) -> Vec<String> {
+        let text = format!("config-version = 0\n[server]\napi_key = \"k\"\n{sections}");
+        match crate::settings::parse(Path::new("s.toml"), &text) {
+            Err(SettingsError::Invalid { problems, .. }) => problems,
+            other => panic!("expected problems, got {other:?}"),
+        }
+    }
+
+    const PRIVATE: &str =
+        "is inside another app's private folder, which the Gateway never reads or writes.";
+
+    #[test]
+    fn s2_16_cache_dir_inside_a_private_folder_is_an_invalid_configuration() {
+        let cache = absolute("/x/.unsloth");
+        let found = problems(&format!(
+            "[local]\ncache_dir = \"{cache}\"\nmodel_storage_dir = \"~/.UNSLOTH/models\"\n"
+        ));
+        assert_eq!(
+            found,
+            [
+                format!("local.cache_dir ({cache}) {PRIVATE}"),
+                format!("local.model_storage_dir (~/.UNSLOTH/models) {PRIVATE}"),
+            ]
+        );
+        // `..` is worked out first: this one leads out again.
+        let away = absolute("/x/.unsloth/../models");
+        let text = format!(
+            "config-version = 0\n[server]\napi_key = \"k\"\n[local]\nmodel_storage_dir = \"{away}\"\n"
+        );
+        assert!(crate::settings::parse(Path::new("s.toml"), &text).is_ok());
+    }
+
+    #[test]
+    fn s2_19_s13_1_the_hugging_face_cache_and_the_model_server_in_a_private_folder() {
+        let hub = absolute("/y/.Unsloth/hub");
+        let server = absolute("/y/.unsloth/llama.cpp/llama-server.exe");
+        let found = problems(&format!(
+            "[local]\nllama_server_path = \"{server}\"\n[hf]\ncache_dir = \"{hub}\"\n"
+        ));
+        assert_eq!(
+            found,
+            [
+                format!("local.llama_server_path ({server}) {PRIVATE}"),
+                format!("hf.cache_dir ({hub}) {PRIVATE}"),
+            ]
+        );
+    }
 
     #[test]
     fn s2_16_tilde_is_the_home_folder_and_blank_is_left_out() {
@@ -120,6 +179,7 @@ mod tests {
             Some("~/cache".to_owned()),
             Some("  ".to_owned()),
             Some("~".to_owned()),
+            None,
             &mut problems,
         );
         assert!(problems.is_empty(), "{problems:?}");
@@ -138,6 +198,7 @@ mod tests {
             Some("cache".to_owned()),
             Some("../models".to_owned()),
             None,
+            None,
             &mut problems,
         );
         assert!(problems.is_empty(), "{problems:?}");
@@ -154,7 +215,7 @@ mod tests {
     #[test]
     fn s2_16_a_relative_hugging_face_cache_is_a_problem() {
         let mut problems = Vec::new();
-        Folders::checked(None, None, Some("hub".to_owned()), &mut problems);
+        Folders::checked(None, None, Some("hub".to_owned()), None, &mut problems);
         assert_eq!(problems, ["hf.cache_dir (hub) must be an absolute path"]);
     }
 
@@ -166,6 +227,7 @@ mod tests {
             None,
             Some(r"\\server\share".to_owned()),
             Some("//server/hub".to_owned()),
+            None,
             &mut problems,
         );
         assert_eq!(problems.len(), 2, "{problems:?}");

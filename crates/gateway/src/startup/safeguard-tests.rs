@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::judge::{Judged, judge, lexical};
 use super::{MESSAGE_START, System, check};
-use crate::startup::places::{HOME_VARIABLE, Place, Places};
+use crate::startup::places::{HOME_VARIABLE, Place, Placed, Places};
 
 /// A folder for one test, inside the computer's temporary folder, named
 /// from the test, the process id and a counter (R-40); removed at the end.
@@ -87,12 +87,33 @@ fn places_inside_the_temporary_folder_pass() {
 }
 
 #[test]
+fn r41_3_a_scan_folder_outside_the_temporary_folder_is_refused() {
+    let scratch = Scratch::new("scan");
+    let system = system(&scratch);
+    let home = system.temp_dir.join("home").into_os_string();
+    let outside = scratch.0.join("elsewhere-scan");
+    let inside = system.temp_dir.join("scan");
+    let places = Places::from_env(|name| (name == HOME_VARIABLE).then(|| home.clone()))
+        .unwrap()
+        .with_folders(&Placed {
+            scan_dirs: vec![inside, outside.clone()],
+            ..Placed::default()
+        })
+        .all();
+    let text = refusal_text(&places, &system);
+    assert_eq!(text.lines().count(), 1, "{text}");
+    assert!(text.contains("the scan folder"), "{text}");
+    assert!(text.contains(&outside.display().to_string()), "{text}");
+}
+
+#[test]
 fn every_line_starts_with_test_safeguard_and_names_the_place() {
     let scratch = Scratch::new("outside");
     let system = system(&scratch);
     let outside = scratch.0.join("elsewhere");
     let text = refusal_text(&places_with_home(&outside), &system);
-    assert_eq!(text.lines().count(), 13, "{text}");
+    // The program's 13 places and other apps' 6 (R-41.3).
+    assert_eq!(text.lines().count(), 19, "{text}");
     for line in text.lines() {
         assert!(line.starts_with("test safeguard: "), "{line}");
         assert!(line.contains(&outside.display().to_string()), "{line}");

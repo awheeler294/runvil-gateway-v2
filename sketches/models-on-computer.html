@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: models already on the computer (S-20.33, S-20.34, S-20.41)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html),
+     as in sketches/stop-button.html and sketches/llama-cpp.html. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --good:#4bbf73; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0;color:var(--text);display:flex;flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:10px 12px;line-height:1.55;background:#10121b;}
+  .sketch b{color:var(--text);} .sketch .mine{color:#e8b06a;}
+  .sketch ul{margin:4px 0 6px 18px;padding:0;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:6px;}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .tabs{display:flex;gap:6px;}
+  .tabs button{font-size:12.5px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .tabs button.on{color:var(--accent);border-color:rgba(255,138,30,.45);}
+
+  .frame{flex:1;min-height:0;display:flex;flex-direction:column;}
+  .win{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-top:1px solid var(--line);}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:56px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;justify-content:center;padding:8px 0;border-radius:var(--r-sm);color:var(--dim);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .content{flex:1;min-width:0;overflow-y:auto;padding:16px 20px 30px;}
+  h1{margin:0 0 16px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 14px;line-height:1.6;max-width:640px;}
+  .settings-body{display:flex;}
+  .settings-nav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px;}
+  .set-item{font-size:13px;color:var(--dim);padding:8px 12px;border-radius:8px;}
+  .set-item.active{background:rgba(255,138,30,.1);color:var(--accent);}
+  .settings-content{flex:1;min-width:0;padding-left:24px;max-width:700px;}
+
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;margin-bottom:14px;}
+  .card h3{margin:0 0 10px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:10px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);line-height:1.7;}
+  .row b{color:var(--text);font-weight:600;}
+  .pill{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .pill.good{color:var(--good);border-color:rgba(75,191,115,.4);}
+  .pill.warn{color:var(--warn);border-color:rgba(232,176,106,.4);}
+  .pill.bad{color:var(--bad);border-color:rgba(224,106,106,.4);}
+  .btn{font-size:12.5px;color:#111;background:var(--accent);border:0;border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:600;}
+  .btn:disabled{opacity:.4;cursor:default;}
+  .btn2{font-size:12.5px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer;}
+  .btn2:hover{color:var(--text);}
+  .danger-btn{font-size:12.5px;color:var(--bad);background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 14px;cursor:pointer;}
+  .danger-btn:disabled{opacity:.4;cursor:default;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  td{padding:8px 6px;border-top:1px solid var(--line-soft);color:var(--dim);vertical-align:middle;}
+  td.n{color:var(--text);} td.r{text-align:right;white-space:nowrap;}
+  td small{display:block;color:var(--faint2);font-size:11.5px;}
+  input[type=checkbox]{accent-color:var(--accent);}
+  input.text{background:var(--panel-3);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px;flex:1;min-width:200px;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+  .chip{font-size:12px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:rgba(255,138,30,.45);}
+  .keyfield{display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:12px;background:var(--panel-3);padding:14px;margin-top:10px;}
+  .kf-label{font-size:13.5px;color:var(--text);line-height:1.5;}
+  .kf-label ul{margin:6px 0 0 18px;padding:0;color:var(--dim);font-size:12.5px;}
+  .kf-actions{display:flex;gap:10px;}
+  .ok-notice{font-size:12.5px;color:var(--good);border:1px solid rgba(75,191,115,.35);background:rgba(75,191,115,.08);border-radius:8px;padding:8px 12px;margin-top:10px;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:5px;border-radius:12px;}
+  .toast{font-size:12.5px;color:var(--dim);margin-top:10px;}
+
+  /* local page: list and panel, simplified from the mock */
+  .local{display:flex;gap:16px;}
+  .list{width:300px;flex:none;display:flex;flex-direction:column;gap:6px;}
+  .item{border:1px solid var(--line);border-radius:10px;background:var(--panel-2);padding:10px 12px;font-size:13px;cursor:pointer;}
+  .item.sel{border-color:rgba(255,138,30,.5);}
+  .item small{display:block;color:var(--faint2);font-size:11.5px;margin-top:2px;}
+  .panel{flex:1;min-width:0;}
+
+  /* folder window */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;}
+  .modal{width:min(560px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px;}
+  .crumbs{font-size:12.5px;color:var(--dim);margin-bottom:8px;word-break:break-all;}
+  .folders{border:1px solid var(--line);border-radius:10px;max-height:260px;overflow-y:auto;}
+  .folders div{padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line-soft);cursor:pointer;color:var(--text);}
+  .folders div:hover{background:var(--panel-2);}
+  .folders div small{color:var(--faint2);margin-left:8px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <b>Sketch only: three new pieces for feature 22, "models already on the computer".</b> Window, rail and colours are copied from your mock;
+  everything inside dashed outlines is new. Models found on the computer (Hugging Face cache, LM Studio, Ollama, scan folders) need
+  no new screen: they appear as ordinary rows in the Local list you already have.
+  <span class="mine">My choices (each easy to change):</span>
+  <ul>
+    <li class="mine"><b>Show in Explorer</b> sits in a local model's panel next to the mock's buttons. Inside Workshop's panel it is shown only for models with a Hugging Face name (paths are hidden there, S-3.9).</li>
+    <li class="mine"><b>Caches</b> go in Settings &gt; System, below what the mock already has there (the spec puts them there, S-20.33). Only the Gateway's own caches can be ticked; other apps' folders say why not. Clear asks first and lists what goes.</li>
+    <li class="mine"><b>Model folders</b> (scan folders) also go in Settings &gt; System, under Caches (the spec names no place). Add by typing, by a suggested-folder chip, or by Browse. Changes are staged like other settings and wait for "Apply" (feature 26).</li>
+  </ul>
+  <div class="sketch-controls">
+    <div class="tabs" id="tabs"></div>
+    <label><input type="checkbox" id="sim-panel"> Show it as inside Workshop's panel</label>
+  </div>
+</div>
+
+<div class="frame"><div class="win">
+  <div class="titlebar"><div class="pmark">P</div><div class="title">PromptForge Gateway</div><div class="titlebar-section" id="section">Local</div></div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content" id="content"></div>
+  </div>
+</div></div>
+<div id="modal"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function esc(t){ const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+  const st = { view:'local', sel:0, revealed:null, ticks:{runtime:false,llama:false,models:false}, asking:false, cleared:null,
+    folders:[
+      {path:'D:\\AI\\models', status:'ok', count:7, sub:true},
+      {path:'E:\\old-models', status:'missing', count:0, sub:false},
+      {path:'C:\\Users\\you\\Downloads\\gguf', status:'ok', count:2, sub:false, run:true},
+    ], typed:'', browsing:null, staged:false };
+
+  const MODELS = [
+    {name:'Qwen3-4B-Instruct Q4_K_M', where:'Downloaded by the Gateway', repo:'Qwen/Qwen3-4B-Instruct-GGUF', path:'C:\\Users\\you\\.runvil\\models\\Qwen\\...\\qwen3-4b-q4_k_m.gguf'},
+    {name:'gemma-3-12b Q5_K_M', where:'Found in the Hugging Face cache', repo:'google/gemma-3-12b-it-GGUF', path:'C:\\Users\\you\\.cache\\huggingface\\hub\\...\\gemma-3-12b-q5.gguf'},
+    {name:'llama3.2:3b', where:'Found in Ollama', repo:null, path:'C:\\Users\\you\\.ollama\\models\\blobs\\sha256-...'},
+    {name:'my-finetune.gguf', where:'Found in scan folder D:\\AI\\models', repo:null, path:'D:\\AI\\models\\my-finetune.gguf'},
+  ];
+  const CACHES = [
+    {key:'models', name:'Models folder (Gateway downloads)', size:'38.2 GB', can:'hand'},
+    {key:'runtime', name:'Runtime files (Gateway)', size:'612 MB', can:true},
+    {key:'llama', name:'Old llama.cpp builds (Gateway)', size:'188 MB', can:true},
+    {key:'hf', name:'Hugging Face cache', size:'61.4 GB', can:false, why:'Belongs to Hugging Face; the Gateway only reads it.', open:true},
+    {key:'lms', name:'LM Studio models', size:'22.0 GB', can:false, why:'Belongs to LM Studio.'},
+    {key:'ollama', name:'Ollama models', size:'9.7 GB', can:false, why:'Belongs to Ollama.'},
+  ];
+
+  function rail(){
+    const items=[['local','&#9638;','Local'],['remote','&#9729;','Remote'],['settings','&#9881;','Settings']];
+    $('rail').innerHTML = items.map(([k,i,t])=>`<a class="${(st.view==='local'&&k==='local')||(st.view!=='local'&&k==='settings')?'active':''}" title="${t}">${i}</a>`).join('');
+  }
+
+  function localView(){
+    const m = MODELS[st.sel], panel=$('sim-panel').checked;
+    const canReveal = !panel || m.repo;
+    return `<h1>Local</h1>
+      <div class="local">
+        <div class="list">${MODELS.map((x,i)=>`<div class="item ${i===st.sel?'sel':''}" onclick="st.sel=${i};st.revealed=null;render()">${esc(x.name)}<small>${esc(x.where)}</small></div>`).join('')}</div>
+        <div class="panel"><div class="card"><h3>${esc(m.name)}</h3>
+          <div class="row">${esc(m.where)}</div>
+          ${panel?'':`<div class="row" style="font-size:12px;color:var(--faint2)">${esc(m.path)}</div>`}
+          <div class="row" style="margin-top:12px">
+            <button class="btn">Load</button>
+            ${canReveal?`<span class="new"><button class="btn2" onclick="reveal()">Show in Explorer</button></span>`:''}
+            <button class="danger-btn" ${m.where.startsWith('Downloaded')?'':'disabled title="Only models the Gateway downloaded can be removed"'}>Remove from disk</button>
+          </div>
+          ${st.revealed?`<div class="toast">${esc(st.revealed)}</div>`:''}
+          ${!canReveal?`<div class="toast">(In Workshop's panel "Show in Explorer" is left out for a model without a Hugging Face name, since its path is not shown there.)</div>`:''}
+        </div></div>
+      </div>`;
+  }
+  function reveal(){
+    const m=MODELS[st.sel];
+    // The real page sends POST /admin/reveal with {"model": repo} or {"path": first file, "model": name}.
+    st.revealed = 'File Explorer opened at the model\u2019s file.'; render();
+  }
+
+  function settingsFrame(inner){
+    const tabs=['System','Gateway','Workshop','Dominions','Endpoints','Tools','About'];
+    return `<h1>Settings</h1><div class="settings-body">
+      <nav class="settings-nav">${tabs.map(t=>`<a class="set-item ${t==='System'?'active':''}">${t}</a>`).join('')}</nav>
+      <div class="settings-content"><p class="page-note">(The mock's System content comes first; not part of this sketch.)</p>${inner}</div></div>`;
+  }
+
+  function cachesView(){
+    const ticked = CACHES.filter(c=>st.ticks[c.key]);
+    return settingsFrame(`<div class="card new"><h3>Caches <span class="pill">Free space on C: 112 GB</span>
+        <button class="btn2" style="margin-left:auto" onclick="st.cleared=null;render()">Refresh</button></h3>
+      <table>${CACHES.map(c=>`<tr>
+        <td style="width:28px">${c.can?`<input type="checkbox" ${st.ticks[c.key]?'checked':''} onchange="st.ticks['${c.key}']=this.checked;st.asking=false;render()" title="${c.can==='hand'?'Only by hand: tick it yourself':''}">`:''}</td>
+        <td class="n">${esc(c.name)}${c.can===false?`<small>${esc(c.why)}</small>`:''}${c.can==='hand'?'<small>Never ticked for you. Clearing it deletes every model in it, files you put there by hand included.</small>':''}</td>
+        <td class="r">${c.size}${c.open?` <button class="btn2" style="padding:3px 9px">Contents</button>`:''}</td></tr>`).join('')}
+        <tr><td></td><td class="n"><b>Total</b></td><td class="r"><b>132.1 GB</b></td></tr></table>
+      <div class="row" style="margin-top:12px"><button class="danger-btn" ${ticked.length?'':'disabled'} onclick="st.asking=true;render()">Clear</button></div>
+      ${st.asking?`<div class="keyfield"><div class="kf-label">Delete these? This cannot be undone.<ul>${ticked.map(c=>`<li>${esc(c.name)} (${c.size})</li>`).join('')}</ul>
+        ${st.ticks.models?'<div style="margin-top:6px;color:var(--bad);font-size:12.5px">Models named by their own path in the settings are kept.</div>':''}</div>
+        <div class="kf-actions"><button class="danger-btn" onclick="doClear()">Delete</button><button class="btn2" onclick="st.asking=false;render()">Cancel</button></div></div>`:''}
+      ${st.cleared?`<div class="ok-notice">${esc(st.cleared)}</div>`:''}
+    </div>`);
+  }
+  function doClear(){
+    // The real page sends POST /admin/caches/clear and shows what was freed and any errors.
+    const n = CACHES.filter(c=>st.ticks[c.key]).length;
+    st.asking=false; st.cleared=`Freed 800 MB from ${n} cache${n>1?'s':''}. No errors.`;
+    Object.keys(st.ticks).forEach(k=>st.ticks[k]=false); render();
+  }
+
+  const STATUS = {ok:['good','OK'], missing:['bad','Missing'], permission_denied:['bad','No permission'], unreadable:['bad','Unreadable'], partial:['warn','Partly read']};
+  function foldersView(){
+    return settingsFrame(`<div class="card new"><h3>Model folders</h3>
+      <div class="row" style="margin-bottom:8px">Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.</div>
+      <table>${st.folders.map((f,i)=>`<tr><td class="n">${esc(f.path)}${f.run?'<small>For this run only (--scan-dir)</small>':''}</td>
+        <td><span class="pill ${STATUS[f.status][0]}">${STATUS[f.status][1]}</span></td>
+        <td>${f.count} model${f.count===1?'':'s'}</td>
+        <td><label class="row" style="gap:5px"><input type="checkbox" ${f.sub?'checked':''} ${f.run?'disabled':''} onchange="st.folders[${i}].sub=this.checked;st.staged=true;render()"> include subfolders</label></td>
+        <td class="r">${f.run?'':`<button class="btn2" onclick="st.folders.splice(${i},1);st.staged=true;render()">Remove</button>`}</td></tr>`).join('')}</table>
+      <div class="row" style="margin-top:12px">
+        <input class="text" id="typed" placeholder="Type a folder path" value="${esc(st.typed)}" oninput="st.typed=this.value">
+        <button class="btn2" onclick="addTyped()">Add</button>
+        <button class="btn2" onclick="browse('This PC')">Browse\u2026</button>
+      </div>
+      <div class="row" style="margin-top:8px">Suggested:</div>
+      <div class="chips">${['C:\\Users\\you\\Downloads','C:\\Users\\you\\Documents\\models','D:\\'].map(p=>`<span class="chip" onclick="add('${p.replace(/\\/g,'\\\\')}')">+ ${esc(p)}</span>`).join('')}</div>
+      ${st.staged?'<div class="toast" style="color:var(--warn)">Changes are staged. They take effect when you apply your settings.</div>':''}
+    </div>`);
+  }
+  function add(p){ if(!st.folders.some(f=>f.path===p)) st.folders.push({path:p,status:'ok',count:0,sub:false}); st.staged=true; st.browsing=null; render(); }
+  function addTyped(){ if(st.typed.trim()) add(st.typed.trim()); st.typed=''; render(); }
+  const TREE = {'This PC':['C:\\','D:\\'],'C:\\':['Users','Program Files'],'C:\\Users':['you'],'C:\\Users\\you':['Downloads','Documents','.cache (hidden)'],
+    'D:\\':['AI','Games'],'D:\\AI':['models','datasets']};
+  function browse(p){ st.browsing=p; render(); }
+  function child(p,c){ if(p==='This PC') return c; return p.endsWith('\\')?p+c:p+'\\'+c; }
+  function modal(){
+    if(!st.browsing) return '';
+    const p=st.browsing, kids=TREE[p]||[];
+    return `<div class="modal-bg"><div class="modal new"><h3 style="margin:0 0 8px;font-size:14px">Choose a folder</h3>
+      <div class="crumbs">${esc(p)}</div>
+      <div class="folders">${p!=='This PC'?`<div onclick="browse('${up(p).replace(/\\/g,'\\\\')}')">\u2190 Up</div>`:''}
+        ${kids.map(c=>`<div onclick="browse('${child(p,c).replace(/\\/g,'\\\\')}')">&#128193; ${esc(c)}</div>`).join('')||'<div style="color:var(--faint2);cursor:default">No folders here</div>'}</div>
+      <label class="row" style="margin-top:8px;gap:6px"><input type="checkbox"> Show hidden folders</label>
+      <div class="kf-actions" style="margin-top:10px"><button class="btn" ${p==='This PC'?'disabled':''} onclick="add('${p.replace(/\\/g,'\\\\')}')">Use this folder</button><button class="btn2" onclick="st.browsing=null;render()">Cancel</button></div>
+    </div></div>`;
+  }
+  function up(p){ if(/^[A-Z]:\\$/.test(p)) return 'This PC'; const i=p.lastIndexOf('\\'); const u=p.slice(0,i); return /^[A-Z]:$/.test(u)?u+'\\':u; }
+
+  const VIEWS=[['local','Show in Explorer (Local)'],['caches','Caches (Settings > System)'],['folders','Model folders (Settings > System)']];
+  function render(){
+    $('tabs').innerHTML = VIEWS.map(([k,l])=>`<button class="${st.view===k?'on':''}" onclick="st.view='${k}';render()">${l}</button>`).join('');
+    $('section').textContent = st.view==='local'?'Local':'Settings';
+    rail();
+    $('content').innerHTML = st.view==='local'?localView():st.view==='caches'?cachesView():foldersView();
+    $('modal').innerHTML = modal();
+  }
+  $('sim-panel').addEventListener('change',render);
+  render();
+</script>
+</body>
+</html>

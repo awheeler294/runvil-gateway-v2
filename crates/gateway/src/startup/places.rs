@@ -20,6 +20,10 @@ use std::path::{Path, PathBuf};
 
 use super::config_file::{self, Candidates};
 
+pub(crate) mod others;
+
+pub(crate) use others::Others;
+
 /// The variable that names the home folder (C-1.1).
 pub(crate) const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 
@@ -70,6 +74,12 @@ pub(crate) struct Places {
     /// `HF_HUB_CACHE`, else `<HF_HOME>/hub`, else
     /// `<home>/.cache/huggingface/hub`.
     pub(crate) hf_cache: PathBuf,
+    /// The scan folders of `[local] scan_dirs` (S-19.15), as the settings
+    /// place them; none until [`Places::with_folders`].
+    pub(crate) scan_dirs: Vec<PathBuf>,
+    /// Other apps' folders: LM Studio's, Ollama's and Hermes' (S-19.10,
+    /// S-19.11, S-19.13), only ever read.
+    pub(crate) others: Others,
 }
 
 /// The environment does not say where the home folder is.
@@ -95,6 +105,8 @@ pub(crate) struct Placed {
     pub(crate) model_storage_dir: Option<PathBuf>,
     /// `[hf] cache_dir`.
     pub(crate) hf_cache: Option<PathBuf>,
+    /// `[local] scan_dirs`' folders, in order.
+    pub(crate) scan_dirs: Vec<PathBuf>,
 }
 
 impl Places {
@@ -115,6 +127,7 @@ impl Places {
         let hf_cache = set("HF_HUB_CACHE")
             .or_else(|| set("HF_HOME").map(|hf_home| hf_home.join("hub")))
             .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"));
+        let others = Others::from_env(&home, &var);
         Ok(Self {
             discovery_file: run_dir.join("gateway.json"),
             instance_lock: run_dir.join("gateway.instance.lock"),
@@ -129,6 +142,8 @@ impl Places {
             run_dir,
             logs_dir,
             hf_cache,
+            scan_dirs: Vec::new(),
+            others,
         })
     }
 
@@ -156,7 +171,7 @@ impl Places {
     /// These places with the folders the settings place (S-2.16): the
     /// llama.cpp install in `<cache_dir>/llama.cpp`, the models in
     /// `model_storage_dir` (else `<cache_dir>/models`), and the Hugging Face
-    /// cache when `[hf] cache_dir` names one.
+    /// cache when `[hf] cache_dir` names one, and the scan folders.
     #[must_use]
     pub(crate) fn with_folders(mut self, placed: &Placed) -> Self {
         let cache_dir = placed
@@ -171,6 +186,7 @@ impl Places {
         if let Some(hf_cache) = &placed.hf_cache {
             self.hf_cache.clone_from(hf_cache);
         }
+        self.scan_dirs.clone_from(&placed.scan_dirs);
         self
     }
 
@@ -233,7 +249,8 @@ impl Places {
         self.state_dir.join("test-opened-commands.txt")
     }
 
-    /// Every place, named, in a fixed order.
+    /// Every place, named, in a fixed order: the program's own, the scan
+    /// folders, then other apps' folders (R-41.3).
     #[cfg_attr(
         not(debug_assertions),
         expect(dead_code, reason = "only the test safeguard lists the places")
@@ -243,7 +260,7 @@ impl Places {
             name,
             path: path.clone(),
         };
-        vec![
+        let mut all = vec![
             place("home folder", &self.home),
             place("state folder", &self.state_dir),
             place("run folder", &self.run_dir),
@@ -257,7 +274,10 @@ impl Places {
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
             place("Hugging Face cache", &self.hf_cache),
-        ]
+        ];
+        all.extend(self.scan_dirs.iter().map(|path| place("scan folder", path)));
+        all.extend(self.others.places());
+        all
     }
 }
 

@@ -47,7 +47,8 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    assert_eq!(all.len(), 13);
+    // The program's 13, LM Studio's 3, Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 19);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -57,7 +58,14 @@ fn every_place_is_listed() {
         &found.settings_file,
         &found.runtime_dir,
         &found.launch_lock,
-    ] {
+        &found.others.lm_studio_settings,
+        &found.others.hermes_root,
+    ]
+    .into_iter()
+    .chain(&found.others.lm_studio)
+    .chain(&found.others.ollama)
+    .chain(&found.others.hermes_models)
+    {
         assert!(paths.contains(path), "{} missing", path.display());
     }
 }
@@ -145,8 +153,28 @@ fn s2_16_c12_4_the_settings_place_llama_cpp_and_the_models() {
         cache_dir: Some(cache.clone()),
         model_storage_dir: Some(PathBuf::from("store")),
         hf_cache: Some(PathBuf::from("hub")),
+        scan_dirs: Vec::new(),
     });
     assert_eq!(both.llama_dir, cache.join("llama.cpp"));
     assert_eq!(both.models_dir, PathBuf::from("store"));
     assert_eq!(both.hf_cache, PathBuf::from("hub"));
+}
+
+#[test]
+fn r41_3_scan_folders_are_places_the_safeguard_checks() {
+    let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
+    let first = PathBuf::from("scan-one");
+    let second = Path::new("home").join("models");
+    let with = found.with_folders(&Placed {
+        scan_dirs: vec![first.clone(), second.clone()],
+        ..Placed::default()
+    });
+    assert_eq!(with.scan_dirs, [first.clone(), second.clone()]);
+    let scan: Vec<PathBuf> = with
+        .all()
+        .into_iter()
+        .filter(|place| place.name == "scan folder")
+        .map(|place| place.path)
+        .collect();
+    assert_eq!(scan, [first, second]);
 }

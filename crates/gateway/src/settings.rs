@@ -48,8 +48,10 @@ mod folders;
 mod keys;
 mod model;
 pub(crate) mod profiles;
+pub(crate) mod protected;
 mod routes;
 mod rules;
+mod scan_dirs;
 mod schema;
 mod server;
 mod timeouts;
@@ -250,6 +252,7 @@ struct Local {
     llama_server_path: Option<String>,
     cache_dir: Option<String>,
     model_storage_dir: Option<String>,
+    scan_dirs: Option<toml::Value>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -333,13 +336,15 @@ pub(crate) fn parse_with(
         .local
         .llama_server_path
         .filter(|path| !path.trim().is_empty());
-    if let Some(path) = &llama_server_path
-        && is_network_path(path)
-    {
-        problems.push(network_path_problem(
-            "local.llama_server_path",
-            Path::new(path),
-        ));
+    if let Some(path) = &llama_server_path {
+        if is_network_path(path) {
+            problems.push(network_path_problem(
+                "local.llama_server_path",
+                Path::new(path),
+            ));
+        } else if protected::is_private(Path::new(path.trim())) {
+            problems.push(protected::private_problem("local.llama_server_path", path));
+        }
     }
     let hf_base_url = document
         .hf
@@ -352,6 +357,7 @@ pub(crate) fn parse_with(
         document.local.cache_dir,
         document.local.model_storage_dir,
         document.hf.cache_dir,
+        document.local.scan_dirs.as_ref(),
         &mut problems,
     );
     let timeouts = document.timeouts.checked(&mut problems);

@@ -2,7 +2,8 @@
 //! environment it is given, from the contract and the plan alone (never the
 //! Gateway's code): `<home>/.runvil/run` and `logs` (C-1.1, C-12.5), the
 //! default settings file, `llama.cpp` and `models` (C-12.1, C-12.4), the Hugging Face
-//! cache (S-2.17) and the temporary folder.
+//! cache (S-2.17), other apps' folders (LM Studio, Ollama and Hermes,
+//! S-19.10, S-19.11, S-19.13) and the temporary folder.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
@@ -83,6 +84,43 @@ pub fn gateway_places(env: &[(OsString, OsString)]) -> Vec<Place> {
         place("runtime folder", runvil.join("runtime")),
         place("Hugging Face cache", hf_cache),
     ]);
+    // Other apps' folders (S-19.10, S-19.11, S-19.13): a test only ever
+    // gives fake copies inside its own folder.
+    let hermes_home = if cfg!(windows) {
+        lookup(env, "LOCALAPPDATA")
+            .unwrap_or_else(|| home.join("AppData").join("Local"))
+            .join("hermes")
+    } else {
+        home.join(".hermes")
+    };
+    places.extend([
+        place("LM Studio folder", home.join(".lmstudio")),
+        place(
+            "LM Studio models folder",
+            home.join(".cache").join("lm-studio").join("models"),
+        ),
+        place("Ollama models folder", home.join(".ollama").join("models")),
+        place("Hermes folder", hermes_home),
+    ]);
+    if let Some(ollama) = lookup(env, "OLLAMA_MODELS") {
+        places.push(place("Ollama folder named by OLLAMA_MODELS", ollama));
+    }
+    if let Some(hermes) = lookup(env, "HERMES_HOME") {
+        // `.../profiles/<name>` makes the folder holding `profiles` the root.
+        let holder = hermes
+            .parent()
+            .filter(|parent| {
+                parent
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("profiles"))
+            })
+            .and_then(Path::parent)
+            .map(Path::to_path_buf);
+        places.push(place("Hermes folder named by HERMES_HOME", hermes));
+        if let Some(holder) = holder {
+            places.push(place("Hermes root above HERMES_HOME", holder));
+        }
+    }
     places
 }
 

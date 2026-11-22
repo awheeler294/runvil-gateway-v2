@@ -245,7 +245,7 @@ come from the Rust types through `schemars`. The committed copy is
 refresh it and the page's types (`web/src/types`).
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
-waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
+waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `protected` (other apps' private folders, system and credential folders, S-2.19), `scan_dirs` (S-19.16 at start-up), `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
 sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
@@ -260,7 +260,8 @@ computer's temporary folder, and it can work out the real home folder, it
 stops with a `test safeguard` message. The settings files `--config` and
 `RUNVIL_GATEWAY_CONFIG` name are judged before any file is looked at, the
 settings file chosen next, and the folders the settings place (`[local]
-cache_dir`, `model_storage_dir`, `[hf] cache_dir`) once it is read, before
-anything is made there. Outside-only compatibility tests live
+cache_dir`, `model_storage_dir`, `[hf] cache_dir`, the scan folders) once it is read, before
+anything is made there. Other apps' folders (LM Studio's, Ollama's and Hermes', from the home
+folder, `OLLAMA_MODELS`, `HERMES_HOME` and `LOCALAPPDATA`) are judged with the first places. Outside-only compatibility tests live
 in `gateway-conformance` and the fake outside services in `gateway-fakes`,
 not here.
