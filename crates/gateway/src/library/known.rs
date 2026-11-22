@@ -118,7 +118,12 @@ pub(super) fn entry(
     }
     if is_location(source) || source.to_ascii_lowercase().ends_with(".gguf") {
         let file = PathBuf::from(source);
+        // Another computer, or a drive letter with no device now (a network
+        // drive not connected), is never looked at: not downloaded.
+        let may_look = !crate::settings::is_network_path(source)
+            && !super::browse::drives::without_device(&file);
         if look
+            && may_look
             && let Ok(meta) = std::fs::metadata(&file)
             && meta.is_file()
         {

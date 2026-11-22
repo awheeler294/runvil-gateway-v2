@@ -4,6 +4,8 @@
 export interface Routes {
   GET:
     | "/admin/downloads"
+    | "/admin/folders"
+    | "/admin/folders/suggested"
     | `/admin/hf/model/${string}/${string}`
     | `/admin/hf/model/${string}/${string}/readme`
     | `/admin/hf/model/${string}/${string}/versions`

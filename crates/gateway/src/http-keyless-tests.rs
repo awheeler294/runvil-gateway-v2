@@ -404,11 +404,15 @@ async fn s13_28_s3_4_s3_2_the_release_notes_need_this_computer_and_the_key() {
 }
 
 #[tokio::test]
-async fn c10_4_s19_30_s19_31_reveal_and_model_path_from_another_computer_are_403() {
+async fn c10_4_s19_20_s19_21_s19_30_s19_31_folder_and_model_place_routes_from_another_computer_are_403()
+ {
     let served = served_main();
     for (method, path) in [
         ("POST", "/admin/reveal"),
         ("GET", "/admin/model-path?model=acme/Tiny-GGUF"),
+        // The folder browser and suggestions (S-19.20, S-19.21).
+        ("GET", "/admin/folders?path=~"),
+        ("GET", "/admin/folders/suggested"),
     ] {
         // Another computer: a bare 403, with or without the key, before
         // anything is looked at (C-10.4, S-3.4).

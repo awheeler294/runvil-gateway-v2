@@ -276,6 +276,232 @@
         }
       }
     },
+    "/admin/folders": {
+      "get": {
+        "operationId": "browse_folders",
+        "description": "Lists a folder's subfolders, inside allowed places only (the home folder, this computer's fixed drives, the Hugging Face caches, scan folders and other apps' model folders), so a scan folder can be picked by browsing. It changes nothing; links are judged by their stored targets before they are followed. A network or device path, a mapped network drive and another app's private folder are refused with 403 `folder_not_browsable` before anything is looked at on the disk. To get folders worth starting from, use suggest_folders instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "The folder: empty for the home folder, `~` or `~/...` for it or inside it, `.` and `..` worked out from the text.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "~/models"
+          },
+          {
+            "name": "show_hidden",
+            "in": "query",
+            "description": "Whether folders whose name starts with `.` are listed: true or 1, false or 0 (the default).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "false"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folder and its subfolders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "`GET /admin/folders`'s answer (S-19.23).",
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "description": "The folder, as the disk names it.",
+                      "type": "string"
+                    },
+                    "parent": {
+                      "description": "The folder above, when it is inside an allowed place; else null\n(also at a drive's top).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "entries": {
+                      "description": "Its subfolders: with models first, then plain, then hidden.",
+                      "type": "array",
+                      "items": {
+                        "description": "One subfolder (S-19.23).",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "Its name.",
+                            "type": "string"
+                          },
+                          "has_models": {
+                            "description": "Whether it seems to hold models.",
+                            "type": "boolean"
+                          },
+                          "hidden": {
+                            "description": "Whether its name starts with `.`.",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "has_models",
+                          "hidden"
+                        ]
+                      }
+                    },
+                    "suggestions": {
+                      "description": "Folders to start from: the home folder, the drive roots,\n`~/.cache/huggingface/hub`, the scan folders and other apps' folders.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "truncated": {
+                      "description": "Whether it holds more than the 2,000 entries looked at.",
+                      "type": "boolean"
+                    },
+                    "model_files_here": {
+                      "description": "The `.gguf` and `.safetensors` files among its first 200 entries,\nby name.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "current",
+                    "parent",
+                    "entries",
+                    "suggestions",
+                    "truncated",
+                    "model_files_here"
+                  ]
+                },
+                "example": {
+                  "current": "C:\\Users\\me\\models",
+                  "parent": "C:\\Users\\me",
+                  "entries": [
+                    {
+                      "name": "Qwen3-8B-GGUF",
+                      "has_models": true,
+                      "hidden": false
+                    },
+                    {
+                      "name": "notes",
+                      "has_models": false,
+                      "hidden": false
+                    }
+                  ],
+                  "suggestions": [
+                    "C:\\Users\\me",
+                    "C:\\",
+                    "C:\\Users\\me\\.cache\\huggingface\\hub",
+                    "C:\\Users\\me\\.lmstudio\\models"
+                  ],
+                  "truncated": false,
+                  "model_files_here": [
+                    "Phi-4-mini-Q4_K_M.gguf"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/folders/suggested": {
+      "get": {
+        "operationId": "suggest_folders",
+        "description": "Suggests folders other apps keep models in, for choosing scan folders: LM Studio's folders, then Ollama's, each only when it holds a downloaded model. It changes nothing and only reads folder names and Ollama's manifests. Network paths, other apps' private folders and system or credential folders are never suggested. To look inside a folder, use browse_folders instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The suggested folders, as the disk names them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "`GET /admin/folders/suggested`'s answer (S-19.20).",
+                  "type": "object",
+                  "properties": {
+                    "folders": {
+                      "description": "The folders, as the disk names them.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "folders"
+                  ]
+                },
+                "example": {
+                  "folders": [
+                    "C:\\Users\\me\\.lmstudio\\models",
+                    "C:\\Users\\me\\.ollama\\models"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/hf/model/{owner}/{name}": {
       "get": {
         "operationId": "get_hugging_face_model",

@@ -139,3 +139,23 @@ fn s19_9_a_folder_s_models_with_their_files_and_sizes() {
         "at most `most`"
     );
 }
+
+#[test]
+fn s19_45_dot_underscore_files_are_not_models() {
+    let scratch = Scratch::new("folder-dot-underscore");
+    let folder = scratch.join("models");
+    fs::create_dir_all(&folder).unwrap();
+    for name in [
+        "._Model-Q4_K_M.gguf",
+        "._mmproj-f16.gguf",
+        "Model-Q4_K_M.gguf",
+    ] {
+        fs::write(folder.join(name), b"x").unwrap();
+    }
+    let mut budget = 2_000;
+    let all = entries(&folder, &mut budget);
+    assert_eq!(all, [("Model-Q4_K_M.gguf".to_owned(), Kind::File)]);
+    let found = models(&folder, &files(&all), 10);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].projector, None);
+}

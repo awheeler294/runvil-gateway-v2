@@ -150,6 +150,10 @@ pub(crate) fn entries(folder: &Path, budget: &mut usize) -> Vec<(String, Kind)> 
     names
         .into_iter()
         .filter_map(|name| {
+            // macOS metadata files are left out of every list (S-19.45).
+            if crate::library::browse::is_metadata(&name) {
+                return None;
+            }
             let place = folder.join(&name);
             let meta = fs::symlink_metadata(&place).ok()?;
             let kind = if meta.file_type().is_symlink() {

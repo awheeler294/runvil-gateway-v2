@@ -131,3 +131,19 @@ fn s19_18_two_levels_snapshots_one_more_hub_as_deep_again_at_most_64_opens() {
     );
     assert_eq!(*wide.borrow(), OPENS);
 }
+
+#[test]
+#[cfg(windows)]
+fn s2_18_s19_18_a_letter_with_no_device_is_missing_without_opening() {
+    use crate::library::browse::drives::{Fake, StandIn};
+    let fake = Fake::here();
+    let folder = PathBuf::from(format!(r"{}:\models", fake.no_device_letter()));
+    let _stand_in = StandIn::put(std::sync::Arc::new(fake));
+    let opened = RefCell::new(Vec::new());
+    let mut open = |folder: &Path| -> Opened {
+        opened.borrow_mut().push(folder.to_path_buf());
+        Ok(Vec::new())
+    };
+    assert_eq!(status_with(&folder, false, &mut open), Status::Missing);
+    assert!(opened.borrow().is_empty(), "nothing is opened");
+}

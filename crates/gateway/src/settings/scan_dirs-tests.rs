@@ -62,6 +62,86 @@ fn s2_18_a_network_scan_folder_is_a_problem() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn s2_18_a_folder_on_a_mapped_network_drive_is_a_network_folder() {
+    use crate::library::browse::drives::{Fake, StandIn};
+    // A stand-in table with `Z:` mapped to another computer: no real drive
+    // is asked about.
+    let mut fake = Fake::here();
+    fake.drives.push((
+        'Z',
+        Some(r"\Device\LanmanRedirector\;Z:01\server\share".to_owned()),
+        3,
+        PathBuf::from(r"Z:\"),
+    ));
+    let _stand_in = StandIn::put(std::sync::Arc::new(fake));
+    let (folders, problems) = check(r#"['Z:\models', { path = "z:/more" }]"#);
+    let message = "A network or device path can't be a scan folder: only folders on this computer's drives may be named (Windows would contact the computer it names).";
+    assert_eq!(
+        problems,
+        [
+            format!(r"local.scan_dirs (Z:\models): {message}"),
+            format!("local.scan_dirs (z:/more): {message}"),
+        ]
+    );
+    assert!(folders.is_empty());
+    let mut problems = Vec::new();
+    Folders::checked(
+        Some(r"Z:\cache".to_owned()),
+        Some(r"Z:\models".to_owned()),
+        Some(r"Z:\hub".to_owned()),
+        None,
+        &mut problems,
+    );
+    let network =
+        |setting: &str, path: &str| crate::settings::network_path_problem(setting, Path::new(path));
+    assert_eq!(
+        problems,
+        [
+            network("local.cache_dir", r"Z:\cache"),
+            network("local.model_storage_dir", r"Z:\models"),
+            network("hf.cache_dir", r"Z:\hub"),
+        ]
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn s2_18_folders_on_a_letter_with_no_device_are_answered_by_text() {
+    use crate::library::browse::drives::{Fake, StandIn};
+    // A stand-in table with no device for the letter: no real drive is
+    // asked about, and the letter is never touched.
+    let fake = Fake::here();
+    let letter = fake.no_device_letter();
+    let _stand_in = StandIn::put(std::sync::Arc::new(fake));
+    let at = |rest: &str| format!(r"{letter}:\{rest}");
+    let mut problems = Vec::new();
+    Folders::checked(
+        Some(at("cache")),
+        Some(at("models")),
+        Some(at("hub")),
+        None,
+        &mut problems,
+    );
+    // The Gateway would write into these two: start-up stops. The cache is
+    // only read, so it is kept and never read.
+    assert_eq!(
+        problems,
+        [
+            format!("local.cache_dir ({}): Path does not exist", at("cache")),
+            format!(
+                "local.model_storage_dir ({}): Path does not exist",
+                at("models")
+            ),
+        ]
+    );
+    // A saved scan folder that is missing now is kept (S-19.16).
+    let (folders, problems) = check(&format!("['{}']", at("scan")));
+    assert_eq!(folders, [at("scan")]);
+    assert!(problems.is_empty());
+}
+
 #[test]
 fn s19_16_the_start_up_steps_in_order_with_their_messages() {
     let mut roots = vec!["/"];

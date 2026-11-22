@@ -49,6 +49,14 @@ impl Folders {
             let value = value.filter(|text| !text.trim().is_empty())?;
             if super::is_network_path(&value) {
                 problems.push(super::network_path_problem(setting, Path::new(&value)));
+            } else if setting != HF_CACHE
+                && crate::library::browse::drives::without_device(Path::new(value.trim()))
+            {
+                // The Gateway writes into these folders: on a drive letter
+                // with no device now (a network drive not connected) it
+                // would have to touch it, so start-up stops (the cache is
+                // only read, and never is there).
+                problems.push(format!("{setting} ({value}): Path does not exist"));
             } else if setting == HF_CACHE && !is_absolute(&value) {
                 problems.push(format!("{setting} ({value}) must be an absolute path"));
             } else if protected::is_private(Path::new(value.trim())) {

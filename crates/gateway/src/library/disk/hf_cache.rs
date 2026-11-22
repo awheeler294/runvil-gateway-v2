@@ -154,9 +154,11 @@ fn gguf_files(folder: &Path, prefix: &str, depth: usize, found: &mut Vec<RepoFil
             }
             continue;
         }
-        let gguf = Path::new(&name)
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"));
+        // macOS metadata files are left out of every list (S-19.45).
+        let gguf = !crate::library::browse::is_metadata(&name)
+            && Path::new(&name)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("gguf"));
         // A link is judged before it is followed (S-2.18, S-2.19).
         let judged = !meta.file_type().is_symlink() || followable(&place);
         if gguf

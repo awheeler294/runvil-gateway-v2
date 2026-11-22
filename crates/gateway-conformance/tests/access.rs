@@ -95,6 +95,8 @@ mod tests {
         for (method, path) in [
             ("GET", "/admin/status"),
             ("GET", "/admin/library"),
+            ("GET", "/admin/folders"),
+            ("GET", "/admin/folders/suggested"),
             ("POST", "/admin/load-model"),
             ("POST", "/shutdown"),
         ] {

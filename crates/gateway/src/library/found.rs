@@ -65,7 +65,8 @@ impl Version {
     }
 }
 
-/// The first [`ENTRIES`] names of a folder's entries, in name order.
+/// The first [`ENTRIES`] names of a folder's entries, in name order; macOS
+/// metadata files left out (S-19.45).
 fn entries(folder: &Path) -> Vec<String> {
     let Ok(read) = fs::read_dir(folder) else {
         return Vec::new();
@@ -73,6 +74,7 @@ fn entries(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = read
         .flatten()
         .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| !super::browse::is_metadata(name))
         .collect();
     names.sort_unstable();
     names.truncate(ENTRIES);

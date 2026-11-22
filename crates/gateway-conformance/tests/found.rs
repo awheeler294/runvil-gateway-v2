@@ -15,7 +15,9 @@
 //! 22f): Remove from disk refuses each kind found outside the Gateway's own
 //! files with its words and deletes a file put into the models folder by
 //! hand (S-19.24 to S-19.28, S-19.43), and the unused companion files are
-//! always none (S-19.27).
+//! always none (S-19.27). In `found/browse.rs` (part 22h): suggested folders
+//! and the folder browser, inside the test's own folder only (S-19.20 to
+//! S-19.23).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -101,3 +103,7 @@ mod reveal;
 #[cfg(test)]
 #[path = "found/remove.rs"]
 mod remove;
+
+#[cfg(test)]
+#[path = "found/browse.rs"]
+mod browse;

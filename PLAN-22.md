@@ -1022,3 +1022,126 @@ Choices made where the sketch or spec said nothing (proposed decisions):
    Switch is a green notice. The job is not asked again while an answer is
    still out (up to 5 seconds), and late answers are ignored; core/poll.ts
    is unchanged.
+
+## Done: 22h
+
+Behind the scenes only; nothing on the page changed (the folder window
+belongs to the model-folders screen, which waits for feature 26).
+- **Suggested folders (S-19.20):** `GET /admin/folders/suggested` gives
+  LM Studio's folders (its `downloadsFolder`, `~/.lmstudio/models`,
+  `~/.cache/lm-studio/models`), then `OLLAMA_MODELS` and `~/.ollama/models`,
+  each once, as the disk names it, only when it holds a downloaded model:
+  an Ollama layout whose manifest's model file is there, or (breadth first,
+  hidden folders skipped, at most 4,000 entries) a `.gguf` that is not a
+  calibration file, a `.safetensors`, or a weights `.bin`. Files are judged
+  by name only, never opened.
+- **The folder browser (S-19.21 to S-19.23):** `GET /admin/folders?path=&show_hidden=`
+  lists a folder's subfolders inside the allowed places (home folder,
+  fixed drive roots, the Hugging Face caches, scan folders, LM Studio's,
+  Ollama's and Hermes' folders, `~/models`), with S-19.22's nine checks in
+  order and their statuses, codes and words, and S-19.23's answer
+  (`current`, `parent`, sorted `entries` with `has_models` and `hidden`,
+  `suggestions`, `truncated` after 2,000, `model_files_here`). It only reads.
+- **Never contacting another computer:** a network or device path is
+  refused from its text before any file call. Before any file call a
+  path's drive letter must be one of this computer's own: Windows' own
+  table says what the letter names (`QueryDosDeviceW`); a network device
+  stops there, and only otherwise is the drive's type asked
+  (`GetDriveTypeW`). A mapped network drive gets the network refusal; a
+  letter not in use counts as not existing. The same check judges every
+  link's stored target (read, never followed first), the allowed places
+  and the suggestions. Drive roots are the fixed drives only, probed at
+  once for 2 seconds; removable and CD drives are never probed. Test
+  builds list no drive roots (question 2, decision 226).
+- **macOS `._` files (S-19.45)** are left out of the browser, the
+  suggestions and the library's lists (models folder, LM Studio, Hermes,
+  scan folders, the Hugging Face cache, downloads without a record).
+- **Access:** both routes this computer only, with the key or the sign-in
+  cookie (C-10.4, S-3.4, S-3.6); in the cross-site and keyless outside
+  tests.
+
+Files: new `library/browse.rs`, `browse/allowed.rs`, `browse/drives.rs`,
+`browse/entries.rs`, `browse/routes.rs` and two examples, and
+`library/suggested.rs` (each with its `-tests.rs`), inside the library
+area; changes in `library.rs`, `disk/links.rs` (`followable_where`),
+`disk/folder.rs`, `disk/hf_cache.rs`, `found.rs`, `startup/services.rs`,
+`http-tests.rs`, `http-keyless-tests.rs`. Conformance: new
+`tests/found/browse.rs`; `tests/access.rs`, `tests/security/cross_site.rs`.
+No new library (`windows-sys` already had the feature). `docs/openapi.json`
+and the page's generated types refreshed. The two answers are written in
+place in the document, not as named shapes, so `web/src/types/api.ts`
+stays under 500 lines (now 491: the next routes will need its generator
+to split it).
+`not-yet-built.txt`: S-19.20, S-19.22 and S-19.23 removed; S-19.21 partly
+built (the outside test of drive roots waits for decision 226); S-19.45
+partly built (oMLX and Linux/macOS external drives, feature 40); S-2.18
+now lists the folder browser as built.
+
+Tests (each seen failing first, except where said): 20 inside tests for
+22h, 18 failed against stubs (the device-text test and the "refused places
+are never suggested" test passed against the stubs); 3 inside tests for
+`._` files in the library's lists failed first; the access test and the
+3 outside tests were written after the routes and passed at once.
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): drive roots are
+the fixed drives only, judged by device name before type; test builds list
+no drive roots; a mapped network drive is refused with the network words
+and a letter not in use counts as missing, both without touching it;
+another app's link folder and the Gateway's own Ollama link folder are
+refused like a private folder; a place whose links may not be followed is
+refused as a private folder (as reveal, decision 276); `show_hidden` is
+checked before the path, its 400 reading `show_hidden must be true, false,
+1 or 0`; `<name>` in the messages is the path as worked out from what was
+asked; a hidden folder with models sorts with the folders with models;
+`model_files_here` gives names, sorted, hidden ones only with
+`show_hidden`; `has_models` never enters a link one level down; steps 6
+and 7 judge both the path asked and where it leads; the two answers are
+written in place in the OpenAPI document; `._` files are left out of the
+library's lists too.
+
+Review fixes (each test written first and seen failing):
+- **Mapped network drives everywhere, not only in the browser:** the
+  Gateway's one network-path check (`is_network_path`, which every link
+  judgement uses) now also asks Windows' own table of drives, so a path
+  or link target on a mapped drive (`Z:\...`) counts as another
+  computer's and is never opened. This covers every place that judged by
+  text only: scan folders, LM Studio's, Ollama's and Hermes' folders, the
+  Hugging Face caches, the models folder walks, hidden-model checks,
+  "Show in Explorer", Remove from disk, the llama.cpp program search, and
+  the settings checks at start-up, where such a folder gets S-2.18's
+  network message. Unit tests use a stand-in table, never the real one
+  (`s2_18_a_folder_on_a_mapped_network_drive_is_a_network_folder`,
+  `s2_18_a_link_to_another_computer_s_drive_is_never_followed`, and the
+  library scan `s2_18_s19_11_an_ollama_folder_on_another_computer_s_drive_is_never_read`).
+- **The safe direction:** only devices known to be this computer's own
+  (disk volumes, CD, floppy, and `subst` letters on them) count as local;
+  any other device, known network kinds and unknown ones alike, counts as
+  another computer's and its type is never asked
+  (`s19_21_s2_18_only_known_local_devices_count_as_this_computer_s`).
+- **Only "nothing there" passes a link walk:** any other disk error
+  refuses (`s2_18_only_nothing_there_counts_as_nothing_to_follow`).
+- **Browser order:** a mapped drive gets step 1's refusal before step 2
+  (`Z:\x\.unsloth`); a link to another computer's drive gets step 1's
+  refusal; a path on a removable or CD drive outside the allowed places is
+  refused before it is looked at (decision 298); a drive still being
+  probed is not probed again (one thread per hung drive, not one per
+  request). New browser tests: `\\?\C:\`, `\\.\C:`, an unused `Q:\x`, a
+  junction to a stand-in remote folder, a junction into a private folder;
+  entry names checked, not only counts; the suggestions route added to
+  the keyless outside test.
+
+- **A drive letter with no device is never touched** (a remembered
+  network drive that is not connected can have none, and touching its
+  letter makes Windows reconnect it and sign in): such a path is answered
+  from Windows' table only. Every link walk refuses it; a `--scan-dir`
+  folder there "does not exist"; a saved scan folder's status is
+  `missing` without opening it; a `[[local_model]]` file there is "not
+  downloaded" (a load answers `model_file_missing`); the llama.cpp setting,
+  `RUNVIL_LLAMA_SERVER` and `PATH` folders there (and network `PATH`
+  folders) are not looked in; a settings file there is not read or
+  created; and `[local] cache_dir` or `model_storage_dir` there stops
+  start-up with `<setting> (<folder>): Path does not exist` (the Gateway
+  writes into them). `[hf] cache_dir` there is kept and never read. Tests
+  (stand-in table): the decision, link walks, settings, status, the
+  settings file failed first; the scan-folder and model-entry tests passed
+  at once (the same answers as before, now without looking).

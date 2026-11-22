@@ -273,6 +273,14 @@ pub(crate) fn load_or_create(
     earlier: &[String],
     speech: &dyn Fn() -> Speech,
 ) -> Result<(Settings, bool), SettingsError> {
+    // A drive letter with no device now (a network drive not connected) is
+    // never touched: the file is not there.
+    if crate::library::browse::drives::without_device(path) {
+        return Err(SettingsError::Read {
+            path: path.to_path_buf(),
+            source: io::Error::new(io::ErrorKind::NotFound, "Path does not exist"),
+        });
+    }
     let created = if !may_create || path.exists() {
         false
     } else {
@@ -437,14 +445,18 @@ fn checked_document(
 
 /// Whether the path written `text` names another computer or a device
 /// (S-2.18): on Windows, after surrounding spaces, two `\` or `/` in any
-/// mix, or `\??\`. Judged from the text alone, so nothing is contacted.
+/// mix, or `\??\`; or a drive letter that Windows' own table of drives
+/// says is another computer's, such as a mapped network drive
+/// ([`crate::library::browse::drives`]). Judged from the text and that
+/// table alone, so nothing is contacted.
 pub(crate) fn is_network_path(text: &str) -> bool {
     let text = text.trim();
     cfg!(windows)
         && (text.starts_with(r"\??\")
             || text
                 .get(..2)
-                .is_some_and(|start| start.chars().all(|c| c == '\\' || c == '/')))
+                .is_some_and(|start| start.chars().all(|c| c == '\\' || c == '/'))
+            || crate::library::browse::drives::on_another_computer(Path::new(text)))
 }
 
 /// S-2.18's refusal of the network or device path `path` named by `setting`.

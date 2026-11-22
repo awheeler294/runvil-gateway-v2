@@ -1,9 +1,11 @@
 //! Links are judged before they are followed (S-2.18, S-2.19): every link
 //! on the way to a path is read with `symlink_metadata` and `read_link`,
 //! never followed to find out, and its target's text is checked first. A
-//! target naming another computer or a device (S-2.18), or leading into
-//! another app's private folder (S-2.19), is refused, and nothing beyond it
-//! is followed. A relative target is read from the link's folder, `..`
+//! target naming another computer or a device (S-2.18; a drive letter
+//! Windows' own table calls another computer's, such as a mapped network
+//! drive, counts too), or leading into another app's private folder
+//! (S-2.19), is refused, and nothing beyond it is followed. Only "nothing
+//! there" stops the walk as followable; any other error refuses. A relative target is read from the link's folder, `..`
 //! worked out from the text. A Windows target written `\\?\C:\...` or
 //! `\??\C:\...` (as links store them) is read as `C:\...`; any other such
 //! target (`UNC`, a volume or a device) is refused.
@@ -13,6 +15,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::library::browse::drives::without_device;
 use crate::settings::is_network_path;
 use crate::settings::protected::{folded, is_private};
 
@@ -37,9 +40,10 @@ pub(crate) fn plain(target: &Path) -> Option<PathBuf> {
 }
 
 /// Whether `path`, as text, may be followed: no other computer or device
-/// (S-2.18), no other app's private folder (S-2.19).
+/// (S-2.18), no other app's private folder (S-2.19), and not a drive letter
+/// with no device now (a disconnected network drive, never touched).
 fn allowed_text(path: &Path) -> bool {
-    !is_network_path(&path.to_string_lossy()) && !is_private(path)
+    !is_network_path(&path.to_string_lossy()) && !is_private(path) && !without_device(path)
 }
 
 /// Where the link at `link`, whose stored target is `target`, leads, as
@@ -58,10 +62,17 @@ pub(crate) fn target_allowed(link: &Path, target: &Path) -> Option<PathBuf> {
 /// any is: each part is looked at with `symlink_metadata` on a path whose
 /// earlier links were already judged and replaced by their targets.
 pub(crate) fn followable(path: &Path) -> bool {
+    followable_where(path, &|_| true)
+}
+
+/// [`followable`], with `path` and every place a link on the way leads to
+/// also given to `allowed` before anything there is looked at (the folder
+/// browser: only this computer's own drives, S-19.21).
+pub(crate) fn followable_where(path: &Path, allowed: &dyn Fn(&Path) -> bool) -> bool {
     let Some(path) = plain(path) else {
         return false;
     };
-    if !allowed_text(&path) {
+    if !allowed_text(&path) || !allowed(&path) {
         return false;
     }
     let mut pending: VecDeque<OsString> = path
@@ -83,9 +94,12 @@ pub(crate) fn followable(path: &Path) -> bool {
             }
             Some(Component::Normal(_)) => current.push(&part),
         }
-        let Ok(meta) = fs::symlink_metadata(&current) else {
+        let meta = match fs::symlink_metadata(&current) {
+            Ok(meta) => meta,
             // Nothing there: nothing further can be followed.
-            return true;
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            // Any other answer: nothing is guessed.
+            Err(_) => return false,
         };
         if !meta.file_type().is_symlink() {
             continue;
@@ -97,7 +111,7 @@ pub(crate) fn followable(path: &Path) -> bool {
         if hops > HOPS {
             return false;
         }
-        let Some(leads) = target_allowed(&current, &stored) else {
+        let Some(leads) = target_allowed(&current, &stored).filter(|leads| allowed(leads)) else {
             return false;
         };
         let rest: Vec<OsString> = pending.drain(..).collect();

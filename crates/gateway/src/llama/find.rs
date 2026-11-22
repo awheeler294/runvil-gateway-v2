@@ -70,10 +70,19 @@ pub(crate) struct Lookup<'a> {
     pub(crate) path: Option<&'a OsStr>,
 }
 
+/// Whether `place` may be looked at on disk: not another computer or a
+/// device (S-2.18, a mapped network drive included) and not a drive letter
+/// with no device now (a network drive not connected, which looking at
+/// would reconnect). Such a place is simply not there.
+fn may_look(place: &Path) -> bool {
+    !is_network_path(&place.to_string_lossy())
+        && !crate::library::browse::drives::without_device(place)
+}
+
 /// Looks for the program as S-13.1 says.
 pub(crate) fn find(lookup: &Lookup<'_>) -> Found {
     if let Some(setting) = lookup.setting {
-        return if setting.is_file() {
+        return if may_look(setting) && setting.is_file() {
             Found::Program(setting.to_path_buf(), Source::ConfigFile)
         } else {
             Found::Error(format!(
@@ -95,7 +104,7 @@ pub(crate) fn find(lookup: &Lookup<'_>) -> Found {
         .path
         .into_iter()
         .flat_map(std::env::split_paths)
-        .filter(|folder| !folder.as_os_str().is_empty())
+        .filter(|folder| !folder.as_os_str().is_empty() && may_look(folder))
         .map(|folder| folder.join(PROGRAM))
         .find(|program| program.is_file())
         .map_or(Found::Nothing, |program| {
@@ -108,6 +117,12 @@ pub(crate) fn find(lookup: &Lookup<'_>) -> Found {
 fn from_variable(named: &Path) -> Found {
     if is_network_path(&named.to_string_lossy()) {
         return Found::Error(network_path_problem("RUNVIL_LLAMA_SERVER", named));
+    }
+    if !may_look(named) {
+        return Found::Error(format!(
+            "RUNVIL_LLAMA_SERVER is set to {} but no llama-server is there",
+            named.display()
+        ));
     }
     if named.is_file() {
         return Found::Program(named.to_path_buf(), Source::Env);

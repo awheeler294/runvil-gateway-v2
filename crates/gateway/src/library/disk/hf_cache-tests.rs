@@ -118,6 +118,19 @@ fn s19_6_datasets_files_and_bad_names_are_skipped() {
 }
 
 #[test]
+fn s19_45_dot_underscore_files_in_a_snapshot_are_not_models() {
+    let scratch = Scratch::new("hf-cache-dot-underscore");
+    let cache = scratch.join("hub");
+    let files = [
+        ("._Tiny-Q8_0.gguf", b"meta".as_slice()),
+        ("sub/._Tiny-Q2_K.gguf", b"meta".as_slice()),
+        ("Tiny-Q4_K_M.gguf", b"tiny".as_slice()),
+    ];
+    snapshot(&cache, "models--acme--Tiny-GGUF", "1", &files);
+    assert_eq!(names(&versions(&cache)), ["acme/Tiny-GGUF:Q4_K_M"]);
+}
+
+#[test]
 fn s19_6_at_most_2000_entries_are_looked_at() {
     let scratch = Scratch::new("hf-cache-entries");
     let cache = scratch.join("hub");

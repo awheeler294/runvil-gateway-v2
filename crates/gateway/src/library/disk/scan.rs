@@ -99,6 +99,11 @@ pub(crate) fn checked_on_disk(
     if let Some(message) = early_refusal(COMMAND_LINE, text) {
         return Err(message);
     }
+    // A drive letter with no device now (a network drive not connected) is
+    // answered from the table, never touched.
+    if crate::library::browse::drives::without_device(placed) {
+        return Err("Path does not exist".to_owned());
+    }
     if !followable(placed) {
         return Err(NETWORK.to_owned());
     }

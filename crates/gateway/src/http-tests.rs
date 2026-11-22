@@ -178,6 +178,12 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/model-path", Access::ThisComputerKeyOrCookie),
         ("POST", "/admin/reveal", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/orphans", Access::ThisComputerKeyOrCookie),
+        ("GET", "/admin/folders", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/folders/suggested",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/load-model", Access::KeyOrCookie),
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),

@@ -1941,3 +1941,30 @@ The owner is away; these are within the spec and easy to change later.
      the last one answers** (core/poll.ts). The llama.cpp section now
      skips a tick while one is waiting; other screens keep the shared
      design (Local's five-second list refresh). A later look, not urgent.
+
+## Sprint 12: feature 22 part h (folder browser routes)
+
+298. **The folder browser lists fixed drives only**, each judged by what
+     Windows says the drive is before anything on it is touched; removable
+     and CD drives are never touched. A mapped network drive gets the
+     network refusal; an unused letter counts as missing.
+299. **Test builds list no drive roots** (decision 226 still waits for you).
+300. **Link folders, and links that may not be followed, get the
+     private-folder refusal** (as decision 276).
+301. **`show_hidden` is checked first**; messages name the path as worked
+     out from what was asked; hidden folders holding models sort with the
+     model folders; `model_files_here` is sorted by name.
+302. **The page's generated types file is near its 500-line limit**; the
+     next routes will need the generator to split it (inside the same area).
+303. **Every place that opens a folder or follows a link now asks Windows
+     what the drive really is first** (22h review): a mapped network drive,
+     a WebDAV or any drive Windows does not report as a plain local disk
+     counts as a network place and is never opened, so no scan can make
+     Windows sign in to a server. Only known local disk forms count as
+     local (the safe direction).
+304. **A drive letter with no device behind it is never touched** (a
+     remembered but disconnected network drive could otherwise make Windows
+     try to reconnect and sign in). Such paths are answered from their text:
+     a scan folder reads `missing`, a model file "not downloaded", and a
+     `cache_dir` or `model_storage_dir` there stops start-up with "Path does
+     not exist".

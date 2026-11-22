@@ -50,7 +50,13 @@ fn library(
                 .with_other_apps(apps)
                 .with_scan_dirs(scan_dirs(places, settings, &var))
                 .with_embedding_model(settings.embedding_model.as_deref())
-                .with_jobs(jobs.clone()),
+                .with_jobs(jobs.clone())
+                .with_folders(crate::library::browse::Folders {
+                    home: places.home.clone(),
+                    drives: Arc::new(crate::library::browse::drives::System),
+                    // Test builds list no drive root (PLAN-22.md question 2).
+                    list_drives: cfg!(not(debug_assertions)),
+                }),
             places,
         ))
     })

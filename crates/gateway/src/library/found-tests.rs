@@ -178,6 +178,19 @@ fn s19_7_gguf_files_no_record_lists_are_versions_too() {
 }
 
 #[test]
+fn s19_45_s19_7_dot_underscore_files_are_not_versions() {
+    let scratch = Scratch::new("found-dot-underscore");
+    let models = scratch.join("models");
+    let repo_dir = models.join("acme").join("Tiny-GGUF");
+    fs::create_dir_all(&repo_dir).unwrap();
+    for name in ["._Tiny-Q8_0.gguf", "Tiny-Q4_K_M.gguf"] {
+        fs::write(repo_dir.join(name), b"x").unwrap();
+    }
+    let names: Vec<String> = downloads(&models, None).iter().map(Version::name).collect();
+    assert_eq!(names, ["acme/Tiny-GGUF:Q4_K_M"]);
+}
+
+#[test]
 fn s17_18_s19_7_a_record_whose_files_are_in_the_hugging_face_cache() {
     let scratch = Scratch::new("found-cache-copy");
     let models = scratch.join("models");

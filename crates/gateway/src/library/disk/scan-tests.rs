@@ -379,3 +379,17 @@ fn s19_17_the_walk_stops_64_folders_down() {
         [text(&near)]
     );
 }
+
+#[test]
+#[cfg(windows)]
+fn s1_5_s2_18_a_scan_dir_on_a_letter_with_no_device_does_not_exist() {
+    use crate::library::browse::drives::{Fake, StandIn};
+    let fake = Fake::here();
+    let text = format!(r"{}:\models", fake.no_device_letter());
+    let _stand_in = StandIn::put(std::sync::Arc::new(fake));
+    let none = |_: &str| None;
+    assert_eq!(
+        checked_on_disk(&text, Path::new(&text), &none),
+        Err("Path does not exist".to_owned())
+    );
+}

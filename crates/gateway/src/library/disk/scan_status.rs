@@ -117,6 +117,11 @@ pub(crate) fn status_with(
     if is_private(folder) {
         return Status::Unreadable;
     }
+    // A drive letter with no device now (a network drive not connected):
+    // gone, from the table, never opened.
+    if crate::library::browse::drives::without_device(folder) {
+        return Status::Missing;
+    }
     let mut opens = 0;
     let top = match open(folder) {
         Ok(entries) => entries,

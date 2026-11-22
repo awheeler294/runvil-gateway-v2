@@ -24,8 +24,10 @@
 //! Remove from disk and what it would free (S-19.24 to S-19.28) are in
 //! [`remove`]; a model's place and "Show in Explorer" (S-19.29 to S-19.32) in
 //! [`reveal`]; the always empty unused companion files (S-19.27) beside the
-//! library's own routes.
+//! library's own routes; the folder browser and suggested folders (S-19.20
+//! to S-19.23) in [`browse`] and `suggested`.
 
+pub(crate) mod browse;
 pub(crate) mod disk;
 mod facts;
 pub(crate) mod found;
@@ -36,6 +38,7 @@ pub(crate) mod remove;
 pub(crate) mod reveal;
 mod routes;
 pub(crate) mod shared;
+mod suggested;
 pub(crate) mod target;
 
 use std::collections::HashMap;
@@ -176,6 +179,8 @@ pub(crate) struct Library {
     wait: Duration,
     /// What opens the file manager (S-19.32): never started by test builds.
     opener: reveal::opener::Opener,
+    /// The folder browser's home folder and drives (S-19.21).
+    folders: browse::Folders,
 }
 
 /// The time left until `deadline`.
@@ -204,6 +209,7 @@ impl Library {
             last: Mutex::new(None),
             wait: WAIT,
             opener: reveal::opener::Opener::default(),
+            folders: browse::Folders::default(),
         })
     }
 

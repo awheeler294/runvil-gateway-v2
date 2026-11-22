@@ -1,0 +1,16 @@
+{
+  "current": "C:\\Users\\me\\models",
+  "parent": "C:\\Users\\me",
+  "entries": [
+    {"name": "Qwen3-8B-GGUF", "has_models": true, "hidden": false},
+    {"name": "notes", "has_models": false, "hidden": false}
+  ],
+  "suggestions": [
+    "C:\\Users\\me",
+    "C:\\",
+    "C:\\Users\\me\\.cache\\huggingface\\hub",
+    "C:\\Users\\me\\.lmstudio\\models"
+  ],
+  "truncated": false,
+  "model_files_here": ["Phi-4-mini-Q4_K_M.gguf"]
+}

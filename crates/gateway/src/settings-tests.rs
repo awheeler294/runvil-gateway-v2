@@ -444,3 +444,30 @@ fn s11_2_s11_8_memory_formats_are_read_and_text_is_required() {
         );
     }
 }
+
+#[test]
+#[cfg(windows)]
+fn s2_18_a_settings_file_on_a_letter_with_no_device_is_never_touched() {
+    use crate::library::browse::drives::{Fake, StandIn};
+    let fake = Fake::here();
+    let path = PathBuf::from(format!(
+        r"{}:\gateway-v2\gateway.toml",
+        fake.no_device_letter()
+    ));
+    let _stand_in = StandIn::put(std::sync::Arc::new(fake));
+    let refused = load_or_create(
+        &path,
+        &path.with_extension("toml.rv-tmp"),
+        true,
+        &[],
+        &|| Speech::Included,
+    );
+    // Answered from the table: not created, not read.
+    match refused {
+        Err(SettingsError::Read { path: read, source }) => {
+            assert_eq!(read, path);
+            assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
+        }
+        other => panic!("{:?}", other.map(|(_, created)| created)),
+    }
+}
