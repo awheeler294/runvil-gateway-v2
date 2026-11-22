@@ -295,3 +295,68 @@ Fixes after the review (test first):
   unpacked into the program's own folder (S-13.17). Test:
   `s13_17_cuda_libraries_come_before_unpacking_and_sit_beside_a_packed_program`
   (a build with the program in `build/bin`).
+
+## Done: 9b
+
+There is now an install command: `runvil-gateway --install-llama-cpp`.
+It installs llama.cpp into the Gateway's own llama.cpp folder by the same
+steps as the automatic install, prints each step on the screen (standard
+output only, never into `gateway.log`), and exits: 0 when installed, 1
+with the reason when not, leaving any earlier install as it was. It never
+serves and takes no lock (decisions 169, 172, 181).
+- `--backend auto|cpu|cuda|rocm|vulkan|metal` picks the build (`auto` is
+  the automatic choice, decision 170); `--llama-tag b12503` picks the
+  release (else the newest). A missing value or an unknown backend prints
+  the reason and the usage text and exits 2; the three options need
+  `--install-llama-cpp`.
+- Without `--backend` it uses the choice the install record remembers; an
+  older record without one counts as the build it names (S-13.19,
+  S-13.20). When this computer or the release has no build for that
+  choice, it says "the <b> backend chosen earlier isn't available here;
+  installing the automatic choice", installs the automatic build, and the
+  record keeps the choice marked unavailable so a later install tries it
+  again. A remembered choice that is not a real backend is refused before
+  GitHub is asked.
+- A build (with NVIDIA's libraries) over 1 GB is refused before anything
+  is downloaded unless `--confirm-large` is given (S-13.10). The automatic
+  install is never checked.
+- Asking for a CUDA build when `nvidia-smi` sees a card but gives no CUDA
+  version now says exactly that (decision 179).
+- The command reads the settings file for `[local] cache_dir` but never
+  writes one.
+
+Files: new `llama/command.rs`, `llama/remember.rs`, `llama/size.rs` (with
+`remember-tests.rs`, `size-tests.rs`); `llama/install.rs` takes a request
+(tag, backend, large allowed) and holds the shared runner, so
+`llama/automatic.rs` is now a short call; `llama/choose.rs` (name check,
+CUDA-version message); `startup/cli.rs` (the four options);
+`startup/config_file.rs` (settings read without writing); `log.rs`
+(plain lines on standard output); `main.rs`. Outside tests in
+`gateway-conformance/tests/llama/command.rs`. All inside existing areas.
+Still to come: the routes' `backend` and `confirm_large` (9d, 9e) and the
+processor fallback's use of the remembered choice (9g).
+
+Review fixes (9b):
+- A refused or failed install command now cleans up the download and
+  staging folders only once it has begun downloading, so a refusal (too
+  large, an unknown remembered choice, GitHub out of reach) leaves another
+  install's folders alone (decision 182). Tests:
+  `s13_16_a_failure_before_downloading_leaves_the_working_folders_alone`
+  (inside) and `s13_10_large_build_refused_without_confirm_and_nothing_downloaded`
+  (a marker in each folder survives).
+- On the command line the large-download refusal says "ask again with
+  --confirm-large"; the message takes the confirmation's name, so the
+  routes can still say S-13.10's `confirm_large` (decision 183). Tests:
+  `s13_10_message_text`, and the outside test above.
+- The settings file and the command, tested from outside (nothing needed
+  fixing): `[local] cache_dir` installs into `<cache_dir>/llama.cpp`
+  (`s1_6_s2_16_install_goes_into_the_cache_dir_setting`); `--config`
+  naming a missing file exits 1 (`s1_6_config_naming_a_missing_file_exits_1`);
+  no first-run `gateway.toml` is ever written
+  (`s1_6_install_command_never_writes_a_first_run_settings_file`), and an
+  existing one is left unchanged (added to
+  `s1_6_s13_16_install_command_prints_its_steps_and_exits_0`). These live
+  in the new `gateway-conformance/tests/llama/command_settings.rs`, split
+  from `command.rs` to stay under 500 lines.
+- `startup/cli.rs`: the usage line break is written as `\n` (no change in
+  behavior).

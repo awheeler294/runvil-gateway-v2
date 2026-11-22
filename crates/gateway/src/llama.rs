@@ -17,11 +17,14 @@
 //! release (S-13.4) and the build for this computer's graphics hardware
 //! (S-13.5 to S-13.7, S-13.17), checked against GitHub's published digest.
 //! The install lives in the program's own llama.cpp folder (S-13.2), with
-//! its working folders beside it.
+//! its working folders beside it. The install command (`--install-llama-cpp`,
+//! [`command`]) runs the same install with the backend asked for or the
+//! remembered choice ([`remember`]) and the large-download rule ([`size`]).
 
 mod automatic;
 pub(crate) mod children;
 pub(crate) mod choose;
+pub(crate) mod command;
 pub(crate) mod fetch;
 pub(crate) mod find;
 pub(crate) mod github;
@@ -38,10 +41,12 @@ pub(crate) mod pick;
 pub(crate) mod place;
 pub(crate) mod port;
 pub(crate) mod record;
+pub(crate) mod remember;
 mod routes;
 #[cfg(test)]
 pub(crate) mod scratch;
 pub(crate) mod server;
+pub(crate) mod size;
 pub(crate) mod template;
 pub(crate) mod unpack;
 

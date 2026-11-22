@@ -2,12 +2,16 @@
 //! <NAME>` (C-12.2), `--no-tray`, `--print-url`, `--browser`, `--login` and the `diagnostics`
 //! subcommand (S-1.27), which takes `--config` too, before or after it. `--version`, `--help`
 //! and `diagnostics` answer before any file is written or the log is touched (S-1.1 step 1;
-//! the owner's sprint-1 answer).
+//! the owner's sprint-1 answer). `--install-llama-cpp` (S-1.6) installs llama.cpp and exits,
+//! with `--backend` (`auto` too, OVERNIGHT-DECISIONS.md 170), `--llama-tag` and
+//! `--confirm-large`, which need it. A usage error prints its reason and the usage text.
 
 use std::ffi::OsString;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use clap::error::ContextKind;
 use clap::{Parser, Subcommand};
 
 /// The program's name, as `--version` prints it.
@@ -69,6 +73,36 @@ struct Cli {
         help = "Started by the login entry (Launch at Login): never open a browser"
     )]
     login: bool,
+    /// `--install-llama-cpp` (S-1.6).
+    #[arg(
+        long,
+        help = "Install llama.cpp's newest official build for this computer into the Gateway's own llama.cpp folder, then exit"
+    )]
+    install_llama_cpp: bool,
+    /// `--backend <BACKEND>` (S-1.6, S-13.6).
+    #[arg(
+        long,
+        value_name = "BACKEND",
+        value_parser = crate::llama::choose::check_name,
+        requires = "install_llama_cpp",
+        help = "With --install-llama-cpp: the build to install: auto, cpu, cuda, rocm, vulkan or metal"
+    )]
+    backend: Option<String>,
+    /// `--llama-tag <TAG>` (S-1.6, S-13.4).
+    #[arg(
+        long,
+        value_name = "TAG",
+        requires = "install_llama_cpp",
+        help = "With --install-llama-cpp: the llama.cpp release to install, such as b12503 (otherwise the latest)"
+    )]
+    llama_tag: Option<String>,
+    /// `--confirm-large` (S-1.6, S-13.10).
+    #[arg(
+        long,
+        requires = "install_llama_cpp",
+        help = "With --install-llama-cpp: allow a download over 1 GB"
+    )]
+    confirm_large: bool,
     /// The subcommand, if any.
     #[command(subcommand)]
     command: Option<Sub>,
@@ -103,6 +137,17 @@ pub(crate) struct Launch {
     pub(crate) no_tray: bool,
 }
 
+/// What `--install-llama-cpp` is asked for (S-1.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Install {
+    /// `--backend`: `auto` or one of the five backends.
+    pub(crate) backend: Option<String>,
+    /// `--llama-tag`: the release; the latest when left out.
+    pub(crate) tag: Option<String>,
+    /// `--confirm-large`: a download over 1 GB is allowed (S-13.10).
+    pub(crate) confirm_large: bool,
+}
+
 /// What the command line asks for.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Asked {
@@ -110,6 +155,8 @@ pub(crate) enum Asked {
     Serve(Launch),
     /// Print the `diagnostics` report and exit (S-1.27).
     Diagnostics,
+    /// Install llama.cpp and exit (S-1.6).
+    InstallLlama(Install),
     /// The answer was printed (`--version`, `--help`, or a usage error);
     /// exit with this status.
     Exit(ExitCode),
@@ -121,7 +168,6 @@ pub(crate) enum Asked {
 pub(crate) struct CommandLine(Result<Cli, clap::Error>);
 
 /// The command line's definition, as clap builds it.
-#[cfg(test)]
 fn command() -> clap::Command {
     <Cli as clap::CommandFactory>::command()
 }
@@ -151,6 +197,11 @@ impl CommandLine {
                 command: Some(Sub::Diagnostics),
                 ..
             }) => Asked::Diagnostics,
+            Ok(cli) if cli.install_llama_cpp => Asked::InstallLlama(Install {
+                backend: cli.backend,
+                tag: cli.llama_tag,
+                confirm_large: cli.confirm_large,
+            }),
             Ok(cli) => Asked::Serve(Launch {
                 print_url: cli.print_url,
                 browser: cli.browser,
@@ -161,6 +212,13 @@ impl CommandLine {
                 // Standard output may be missing; there is nowhere else to say it.
                 let _ = error.print();
                 if error.use_stderr() {
+                    // S-1.6: the reason and the usage text; clap leaves the
+                    // usage out of some errors (a missing or refused value).
+                    if error.get(ContextKind::Usage).is_none() {
+                        let usage = command().render_usage();
+                        let mut stderr = std::io::stderr().lock();
+                        let _ = writeln!(stderr, "\n{usage}");
+                    }
                     Asked::Exit(ExitCode::from(2))
                 } else {
                     Asked::Exit(ExitCode::SUCCESS)
@@ -182,7 +240,7 @@ mod tests {
     use std::ffi::OsString;
     use std::process::ExitCode;
 
-    use super::{Asked, Launch, read};
+    use super::{Asked, Install, Launch, read};
 
     fn args(list: &[&str]) -> Vec<OsString> {
         list.iter().map(OsString::from).collect()
@@ -302,6 +360,53 @@ mod tests {
                 .any(|line| line.trim_start().starts_with("help")),
             "{usage}"
         );
+    }
+
+    #[test]
+    fn s1_6_install_options_are_read() {
+        assert_eq!(
+            read(args(&["x", "--install-llama-cpp"])),
+            Asked::InstallLlama(Install::default())
+        );
+        assert_eq!(
+            read(args(&[
+                "x",
+                "--install-llama-cpp",
+                "--backend",
+                "cuda",
+                "--llama-tag",
+                "b12503",
+                "--confirm-large",
+            ])),
+            Asked::InstallLlama(Install {
+                backend: Some("cuda".to_owned()),
+                tag: Some("b12503".to_owned()),
+                confirm_large: true,
+            })
+        );
+        // `auto` is accepted (OVERNIGHT-DECISIONS.md 170).
+        assert_eq!(
+            read(args(&["x", "--install-llama-cpp", "--backend", "auto"])),
+            Asked::InstallLlama(Install {
+                backend: Some("auto".to_owned()),
+                ..Install::default()
+            })
+        );
+    }
+
+    #[test]
+    fn s1_6_missing_value_unknown_backend_or_no_install_is_a_usage_error() {
+        for list in [
+            &["x", "--install-llama-cpp", "--backend"][..],
+            &["x", "--install-llama-cpp", "--llama-tag"],
+            &["x", "--install-llama-cpp", "--backend", "sycl"],
+            &["x", "--install-llama-cpp", "--backend", "CPU"],
+            &["x", "--backend", "cpu"],
+            &["x", "--llama-tag", "b1"],
+            &["x", "--confirm-large"],
+        ] {
+            assert_eq!(read(args(list)), Asked::Exit(ExitCode::from(2)), "{list:?}");
+        }
     }
 
     #[test]

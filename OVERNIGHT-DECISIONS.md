@@ -1554,3 +1554,19 @@ The owner is away; these are within the spec and easy to change later.
 180. **Release-list pages have no size cap or overall limit** beyond the
     usual 30 s to connect and 60 s of silence (as the tag lookup always
     had); section 13 gives none. On LATER.md.
+181. **The install command's failure reason is printed on standard output**
+    too, with exit code 1 (decision 169 covers progress; the spec says
+    nothing about where the failure goes).
+182. **A refused or failed install command cleans up only what it started**
+    (9b review): the download and staging folders are emptied only after
+    this run began downloading, so a refusal (size, an unknown remembered
+    choice, GitHub unreachable) never touches a running Gateway's own
+    install. Two installs at once (the repair step included) stay on
+    LATER.md with decision 172.
+183. **On the command line the large-download refusal names
+    `--confirm-large`**; the route keeps S-13.10's `confirm_large` wording.
+184. **Other options given with `--install-llama-cpp`** (`diagnostics`,
+    `--print-url`, `--browser`, `--login`, `--no-tray`, `--profile`) are
+    still accepted and ignored: the spec says nothing, so nothing extra is
+    built (LATER.md). Failures before logging starts (no home folder, the
+    test safeguard) stay on standard error.

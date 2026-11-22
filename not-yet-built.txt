@@ -18,7 +18,6 @@ S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
 S-1.4  partly built: loads from requests and load routes failing with the reason (start-up loads do, in the log), and loads during the automatic install answered as S-13.41 says
 S-1.5
-S-1.6
 S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the projector (`--mmproj`); the load options of S-11 beyond `-c`, `--fit on`, flash attention and the memory formats (S-11.8) and the start-up defaults (S-11.11)
 S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
@@ -342,16 +341,15 @@ S-12.52
 S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after an update, a switch or the install route (S-13.25, S-13.33, S-13.42)
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
-S-13.4  partly built: `--llama-tag` (S-1.6; the tag check and the lookup by tag are built); a switch reading the installed release (S-13.33)
-S-13.6  partly built: the backend asked for (`--backend`, the routes' `backend`) and the remembered choice (S-13.19) are not passed in yet; only the automatic install uses the choice
+S-13.4  partly built: a switch reading the installed release by its tag (S-13.33)
+S-13.6  partly built: the routes' `backend` (S-13.25, S-13.32, S-13.42); `--backend` and the remembered choice are built
 S-13.7  partly built: `update_size_bytes` of the update check (S-13.24)
 S-13.9
-S-13.10
+S-13.10  partly built: the routes' `confirm_large` (update, switch and install, S-13.25, S-13.32, S-13.42) and a switch to the installed build going unchecked; `--confirm-large` is built
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
-S-13.16
 S-13.18
-S-13.19
-S-13.20
+S-13.19  partly built: an update without `backend` using the remembered choice (S-13.25), and `auto` or `backend_choice_unavailable` counting as automatic for the processor fallback (S-13.35); the install command's part is built
+S-13.20  partly built: updates and switching keeping an old record's backend (S-13.25, S-13.32), and an old record counting as automatic for the processor fallback (S-13.35); the install command's part is built
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
 S-13.22
 S-13.23

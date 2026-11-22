@@ -181,6 +181,15 @@ runvil-gateway#2): places under it are then `null`, and test builds'
 safeguard checks only the settings files named on the command line or in
 `RUNVIL_GATEWAY_CONFIG`; serving still stops, saying on standard error
 that the home folder is unknown.
+`runvil-gateway --install-llama-cpp [--backend <auto|cpu|cuda|rocm|vulkan|metal>]
+[--llama-tag <TAG>] [--confirm-large]` (S-1.6, S-13.16, `llama::command`)
+installs llama.cpp into `<cache_dir>/llama.cpp` by the same steps as the
+automatic install and exits without serving: 0 when installed, 1 with the
+reason otherwise, the old install left in place. Without `--backend` it
+uses the choice the install record remembers (S-13.19, S-13.20); a build
+over 1 GB needs `--confirm-large` (S-13.10). It prints its steps on
+standard output only, takes no lock and never writes `gateway.log` or the
+first-run settings file.
 On Windows it shows a tray icon (C-3.9, `startup::tray`) unless launched
 with `--no-tray` or `--print-url`: a disabled status line (`Starting`
 while its start-up work runs, `Running - ready`, `Running - <progress

@@ -70,8 +70,9 @@ fn main() -> ExitCode {
     }
     let profile = command_line.profile();
     let config = command_line.config();
-    let launch = match command_line.answer() {
-        Asked::Serve(launch) => launch,
+    let (launch, install) = match command_line.answer() {
+        Asked::Serve(launch) => (launch, None),
+        Asked::InstallLlama(options) => (Launch::default(), Some(options)),
         Asked::Diagnostics => {
             // Needs no home folder (S-1.27; runvil-gateway#2).
             let without_home = places
@@ -96,6 +97,9 @@ fn main() -> ExitCode {
     if let Err(refusal) = guard(&Ok(places.clone()), Vec::new()) {
         say(&refusal);
         return ExitCode::FAILURE;
+    }
+    if let Some(options) = install {
+        return install_llama(&places, &options);
     }
     // The lock comes before the log is touched (S-1.1 step 2, D-105): until
     // this launch holds it, lines go to standard error only.
@@ -195,6 +199,19 @@ fn named_settings_files(command_line: &cli::CommandLine) -> Vec<startup::places:
         path,
     });
     flag.into_iter().chain(variable).collect()
+}
+
+/// The install command (S-1.6): its lines on standard output only, never
+/// in the log, and no instance lock (OVERNIGHT-DECISIONS.md 169, 172).
+fn install_llama(places: &Places, options: &cli::Install) -> ExitCode {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the program's entry point installs the one log subscriber"
+    )]
+    if tracing::subscriber::set_global_default(log::plain_lines()).is_err() {
+        say(&format!("{}: logging could not be started", cli::PROGRAM));
+    }
+    llama::command::run(places, options)
 }
 
 /// Writes `line` to standard error. A failure is ignored: standard error

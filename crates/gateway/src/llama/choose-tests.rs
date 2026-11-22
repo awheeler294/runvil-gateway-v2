@@ -134,3 +134,35 @@ fn s13_6_unknown_backend_and_missing_card_texts() {
         Err("this install records an unsupported llama.cpp backend choice (\"sycl\"); install with --backend to replace it".to_owned())
     );
 }
+
+/// OVERNIGHT-DECISIONS.md 179: a CUDA build asked for when nvidia-smi sees
+/// a card but gives no CUDA version says so, instead of S-13.7's "no cuda
+/// build is published".
+#[test]
+fn s13_6_cuda_asked_without_a_driver_cuda_version_says_so() {
+    let mut card = nvidia();
+    card.cuda_version = None;
+    let refusal = "a CUDA build needs the CUDA version of the NVIDIA driver, and nvidia-smi did not report one".to_owned();
+    assert_eq!(
+        choose(Some("cuda"), None, &card, WINDOWS),
+        Err(refusal.clone())
+    );
+    assert_eq!(choose(None, Some("cuda"), &card, WINDOWS), Err(refusal));
+    // The automatic choice still picks cuda; the build pick steps down.
+    assert_eq!(auto(&card, WINDOWS), "cuda");
+}
+
+#[test]
+fn s1_6_s13_6_backend_names_are_checked_as_typed() {
+    for name in ["auto", "cpu", "cuda", "rocm", "vulkan", "metal"] {
+        assert_eq!(super::check_name(name), Ok(name.to_owned()));
+    }
+    for name in ["", "CPU", "cuda-blackwell", " cpu"] {
+        assert_eq!(
+            super::check_name(name),
+            Err(format!(
+                "unknown llama.cpp backend \"{name}\"; choose one of auto, cpu, cuda, rocm, vulkan, metal"
+            ))
+        );
+    }
+}

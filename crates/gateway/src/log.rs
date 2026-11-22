@@ -237,6 +237,21 @@ impl Drop for EventWriter {
     }
 }
 
+/// The subscriber for a run that only prints its lines (the install
+/// command, S-1.6, S-13.16): each message as a plain line on standard
+/// output, with no time, level or source, at `info`; no file is touched
+/// (OVERNIGHT-DECISIONS.md 169).
+pub(crate) fn plain_lines() -> impl Subscriber + Send + Sync + 'static {
+    tracing_subscriber::fmt()
+        .with_writer(io::stdout)
+        .with_ansi(false)
+        .without_time()
+        .with_level(false)
+        .with_target(false)
+        .with_max_level(LevelFilter::INFO)
+        .finish()
+}
+
 /// Moves `gateway.log.<n>` to `gateway.log.<n+1>` (the oldest is deleted)
 /// and `gateway.log` to `gateway.log.1`. Returns the problems met.
 fn rotate_logs(places: &Places) -> Vec<String> {

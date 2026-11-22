@@ -461,3 +461,11 @@ mod chat;
 #[cfg(test)]
 #[path = "llama/latest.rs"]
 mod latest;
+
+#[cfg(test)]
+#[path = "llama/command.rs"]
+mod command;
+
+#[cfg(test)]
+#[path = "llama/command_settings.rs"]
+mod command_settings;

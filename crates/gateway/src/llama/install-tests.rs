@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use super::{Plan, downloading_text, install, megabytes, percent, phase_text};
-use crate::llama::choose::{Choice, Platform};
+use super::{Plan, Request, downloading_text, install, megabytes, percent, phase_text};
+use crate::llama::choose::Platform;
 use crate::llama::github::GitHub;
 use crate::llama::place::Folders;
 use crate::llama::record::RECORD_FILE;
@@ -22,14 +22,14 @@ async fn install_into(folders: &Folders) -> Result<std::path::PathBuf, String> {
     let plan = Plan {
         github: &github,
         folders,
-        tag: None,
-        choice: Choice {
-            backend: "vulkan",
-            automatic: true,
+        request: Request {
+            tag: None,
+            backend: Some("auto"),
+            large_allowed: false,
+            confirm_with: "confirm_large",
         },
         hardware: &hardware,
         platform: Platform::this(),
-        backend_choice: "auto",
         progress: &progress,
         version_limit: Duration::from_secs(5),
     };
@@ -67,6 +67,23 @@ async fn s13_15_an_install_stops_when_the_repair_fails_and_keeps_the_rollback() 
     let error = install_into(&folders).await.unwrap_err();
     assert!(error.contains("could not be put back"), "{error}");
     assert!(folders.rollback.join(RECORD_FILE).is_file());
+}
+
+#[tokio::test]
+async fn s13_16_a_failure_before_downloading_leaves_the_working_folders_alone() {
+    // OVERNIGHT-DECISIONS.md 182: GitHub out of reach is a failure before
+    // this run downloads anything, so another install's download and
+    // staging folders are left as they are.
+    let dir = Scratch::new("refusal-keeps-folders");
+    let folders = folders(dir.path(), &dir.join("llama.cpp"));
+    for folder in [&folders.download, &folders.staging] {
+        fs::create_dir(folder).unwrap();
+        fs::write(folder.join("marker"), "another install's").unwrap();
+    }
+    let error = install_into(&folders).await.unwrap_err();
+    assert!(error.starts_with("cannot reach GitHub"), "{error}");
+    assert!(folders.download.join("marker").is_file());
+    assert!(folders.staging.join("marker").is_file());
 }
 
 #[test]

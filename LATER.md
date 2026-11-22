@@ -85,7 +85,9 @@ the code).
   - (feature 9a review) GitHub release-list pages have no size cap or
     overall time limit beyond 30 s to connect and 60 s of silence
     (decision 180); no lock between `--install-llama-cpp` and a running
-    Gateway (decision 172).
+    Gateway (decision 172), so two installs at once can still meet in the
+    repair step (decision 182); options given with `--install-llama-cpp`
+    that it ignores, such as `diagnostics` (decision 184).
 
 - **The model download** (left from milestone 2.2):
   - the SHA-256 is worked out in a second read of the finished file (S-18.5

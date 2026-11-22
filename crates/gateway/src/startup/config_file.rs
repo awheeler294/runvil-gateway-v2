@@ -167,6 +167,36 @@ pub(crate) fn read_settings(
     Ok((settings, places))
 }
 
+/// The places with the folders the settings file places (S-2.16), for a
+/// run that does not serve (the install command, S-1.6): the file is read
+/// but never written, so a missing default file means the default folders
+/// and no first-run file. Test builds check the places (R-41). The reason
+/// when the file cannot be read or is refused.
+pub(crate) fn places_without_serving(places: &Places) -> Result<Places, String> {
+    let path = &places.settings_file;
+    let is_default = *path == places.state_dir.join(FILE_NAME);
+    let with_folders = if is_default && !path.exists() {
+        places.clone()
+    } else {
+        let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
+        let temp = Places::first_run_temp(path, std::process::id());
+        let (settings, _) =
+            settings::load_or_create(path, &temp, false, &dot_env.problems, &|| {
+                settings::Speech::Included
+            })
+            .map_err(|error| error.to_string())?;
+        let settings_folder = path.parent().unwrap_or_else(|| Path::new(""));
+        places
+            .clone()
+            .with_folders(&settings.folders.placed(&places.home, settings_folder))
+    };
+    #[cfg(debug_assertions)]
+    super::safeguard::System::current()
+        .and_then(|system| super::safeguard::check(&with_folders.all(), &system))
+        .map_err(|refusal| refusal.to_string())?;
+    Ok(with_folders)
+}
+
 /// Chooses the profile (C-12.2, S-1.2; S-1.1 step 4): `flag`
 /// (`--profile`), then `RUNVIL_PROFILE`, then the saved selection beside
 /// the settings file, read only when neither is given. Logs which, and any

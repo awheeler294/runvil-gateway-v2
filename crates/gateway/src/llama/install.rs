@@ -1,35 +1,60 @@
 //! One install of a llama.cpp build into the program's own folder (S-13.4
 //! to S-13.15, S-13.17), showing its progress (S-13.41).
 //!
-//! The steps, each logged as S-13.16 says: ask GitHub for the release (the
-//! one asked for, else the latest, S-13.4), pick the build file for the
-//! chosen backend (S-13.7, logging why an automatic choice stepped down),
-//! download and check it and, for a CUDA build, NVIDIA's libraries file
-//! (S-13.17); then unpack the build into the staging folder and the
+//! The steps, each logged as S-13.16 says: put back an interrupted install
+//! (S-13.15); decide the backend from the one asked for, else the choice
+//! the record remembers (S-13.6, S-13.19, S-13.20); ask GitHub for the
+//! release (the one asked for, else the latest, S-13.4), pick the build
+//! file (S-13.7, logging why an automatic choice stepped down); refuse a
+//! large download that was not confirmed (S-13.10); download and check it
+//! and, for a CUDA build, NVIDIA's libraries file (S-13.17); then unpack the build into the staging folder and the
 //! libraries beside the program, in its own folder (OVERNIGHT-DECISIONS.md
 //! 178); try it with `--version`, write the record there, and put it in
 //! place. While the files download, the progress summary
 //! says `Installing llama.cpp <tag> (<backend> build): <n>%`, and then
 //! `Installing llama.cpp <tag>: <phase>`. A failure leaves the old install
-//! as it was and removes the download and staging folders.
+//! as it was; once this run has begun downloading, it also removes the
+//! download and staging folders, which before then may be another
+//! install's (OVERNIGHT-DECISIONS.md 182).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use super::choose::{Choice, Platform};
+use super::Environment;
+use super::choose::Platform;
 use super::fetch::{self, Wanted};
 use super::github::{Asset, GitHub};
-use super::pick;
 use super::place::{self, Folders};
 use super::record::{self, Record};
+use super::remember::{self, unavailable_text};
+use super::size;
 use super::unpack::{unpack, unpack_beside};
 use crate::progress::{Progress, Summary};
-use crate::system::hardware::Hardware;
+use crate::system::hardware::{self, Hardware};
 
 /// The folder, inside the download folder, that NVIDIA's libraries file
 /// goes into.
 const RUNTIME_FOLDER: &str = "cudart";
+
+/// What an install is asked for: by the command (S-1.6) or the
+/// automatic install (S-13.41).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Request<'a> {
+    /// The release asked for, such as `b12503`; `None` for the latest
+    /// (S-13.4).
+    pub(crate) tag: Option<&'a str>,
+    /// The backend asked for, or `auto`; `None` for the remembered
+    /// choice (S-13.19).
+    pub(crate) backend: Option<&'a str>,
+    /// Whether a download over 1 GB is allowed (S-13.10): confirmed, or
+    /// the automatic install, which is never checked.
+    pub(crate) large_allowed: bool,
+    /// How the refusal of a large download names the confirmation: the
+    /// command's option, or S-13.10's `confirm_large` for the routes
+    /// (OVERNIGHT-DECISIONS.md 183).
+    pub(crate) confirm_with: &'a str,
+}
 
 /// What to install, and with what.
 #[derive(Debug)]
@@ -38,28 +63,58 @@ pub(crate) struct Plan<'a> {
     pub(crate) github: &'a GitHub,
     /// The install folder and its working folders.
     pub(crate) folders: &'a Folders,
-    /// The release asked for, such as `b12503`; `None` for the latest
-    /// (S-13.4).
-    pub(crate) tag: Option<&'a str>,
-    /// The backend chosen (S-13.6).
-    pub(crate) choice: Choice,
+    /// What is asked for.
+    pub(crate) request: Request<'a>,
     /// What the look at the hardware found (S-13.5).
     pub(crate) hardware: &'a Hardware,
     /// This computer's system and processor.
     pub(crate) platform: Platform,
-    /// What the record keeps as `backend_choice` (S-13.19).
-    pub(crate) backend_choice: &'a str,
     /// Where to show progress.
     pub(crate) progress: &'a Progress,
     /// How long the new build's `--version` may take (S-13.13).
     pub(crate) version_limit: Duration,
 }
 
+/// Installs as `request` asks into `folders`, on a runtime of its own:
+/// looks at the hardware first (S-13.5, logged as S-13.16 says), then
+/// [`install`]s. The installed program, or why the install failed.
+pub(crate) fn blocking(
+    folders: &Folders,
+    environment: &Environment,
+    progress: &Progress,
+    request: Request<'_>,
+) -> Result<PathBuf, String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("cannot start the download's async runtime ({error})"))?;
+    let github = GitHub::new(
+        environment.github_api.as_deref(),
+        environment.token.as_deref(),
+    )?;
+    tracing::info!("looking at this computer's graphics hardware...");
+    let hardware = hardware::once(&environment.tools);
+    tracing::debug!("graphics hardware: {hardware:?}");
+    let plan = Plan {
+        github: &github,
+        folders,
+        request,
+        hardware: &hardware,
+        platform: Platform::this(),
+        progress,
+        version_limit: place::VERSION_LIMIT,
+    };
+    runtime.block_on(install(&plan))
+}
+
 /// Installs as `plan` says; the installed program on success, the reason
-/// otherwise. The progress summary is left as the last step set it.
+/// otherwise. The progress summary is left as the last step set it. A
+/// failure cleans up only what this run started (OVERNIGHT-DECISIONS.md
+/// 182).
 pub(crate) async fn install(plan: &Plan<'_>) -> Result<PathBuf, String> {
-    let installed = steps(plan).await;
-    if installed.is_err() {
+    let mut downloading = false;
+    let installed = steps(plan, &mut downloading).await;
+    if installed.is_err() && downloading {
         let _ = fs::remove_dir_all(&plan.folders.download);
         let _ = fs::remove_dir_all(&plan.folders.staging);
     }
@@ -123,12 +178,36 @@ fn repair_first(folders: &Folders) -> Result<(), String> {
     }
 }
 
-/// The install's steps.
-async fn steps(plan: &Plan<'_>) -> Result<PathBuf, String> {
+/// Writes the install `record` into the `staging` folder; the reason when
+/// it cannot.
+fn write_record(staging: &Path, record: &Record) -> Result<(), String> {
+    record::write(staging, record).map_err(|error| {
+        format!(
+            "cannot write the install record in {} ({error})",
+            staging.display()
+        )
+    })
+}
+
+/// The install's steps; `downloading` is set once the first download
+/// begins.
+async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, String> {
     let folders = plan.folders;
     repair_first(folders)?;
-    let release = plan.github.chosen_release(plan.tag).await?;
-    let picked = pick::pick(&release, plan.choice, plan.hardware, plan.platform)?;
+    // The remembered choice is read after the repair, which may have put
+    // the earlier install back (S-13.15).
+    let decided = remember::decide(
+        plan.request.backend,
+        record::read(&folders.install).as_ref(),
+        plan.hardware,
+        plan.platform,
+    )?;
+    if let Some(why) = &decided.unavailable {
+        tracing::info!("{why}");
+        tracing::info!("{}", unavailable_text(&decided.backend_choice));
+    }
+    let release = plan.github.chosen_release(plan.request.tag).await?;
+    let (picked, unavailable) = remember::pick(&release, &decided, plan.hardware, plan.platform)?;
     if let Some(why) = &picked.step_down {
         tracing::info!("{why}");
     }
@@ -142,9 +221,16 @@ async fn steps(plan: &Plan<'_>) -> Result<PathBuf, String> {
         megabytes(picked.build.size),
         folders.install.display()
     );
+    // Nothing is downloaded before the size check (S-13.10).
+    size::check(
+        &picked,
+        plan.request.large_allowed,
+        plan.request.confirm_with,
+    )?;
+    *downloading = true;
     let busy = |text: String| plan.progress.set(Summary { busy: true, text });
     busy(downloading_text(tag, backend, 0));
-    let total = picked.build.size + picked.runtime.map_or(0, |runtime| runtime.size);
+    let total = size::download_bytes(&picked);
     let archive = download(
         plan,
         (tag, backend),
@@ -198,17 +284,12 @@ async fn steps(plan: &Plan<'_>) -> Result<PathBuf, String> {
         size_bytes: picked.build.size,
         binary: record::with_slashes(&relative),
         installed_at: record::utc_seconds(SystemTime::now())?,
-        backend_choice: Some(plan.backend_choice.to_owned()),
-        backend_choice_unavailable: false,
+        backend_choice: Some(decided.backend_choice),
+        backend_choice_unavailable: unavailable,
         runtime_asset: picked.runtime.map(|runtime| runtime.name.clone()),
         runtime_sha256,
     };
-    record::write(&folders.staging, &record).map_err(|error| {
-        format!(
-            "cannot write the install record in {} ({error})",
-            folders.staging.display()
-        )
-    })?;
+    write_record(&folders.staging, &record)?;
     phase("switching to the new build");
     place::put_in_place(folders)?;
     let installed = folders.install.join(relative);
