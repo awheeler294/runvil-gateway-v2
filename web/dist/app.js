@@ -42,11 +42,11 @@
 
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
-  function element(tag, className, text7) {
+  function element(tag, className, text8) {
     const made = document.createElement(tag);
     made.className = className;
-    if (text7 !== void 0) {
-      made.textContent = text7;
+    if (text8 !== void 0) {
+      made.textContent = text8;
     }
     return made;
   }
@@ -151,11 +151,11 @@
       watcher(shown);
     }
   }
-  function notify(kind, text7) {
-    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text7)) {
+  function notify(kind, text8) {
+    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text8)) {
       return;
     }
-    change({ ...shown, notices: [...shown.notices, { kind, text: text7 }] });
+    change({ ...shown, notices: [...shown.notices, { kind, text: text8 }] });
   }
   function dismiss(notice) {
     change({ ...shown, notices: shown.notices.filter((known) => known !== notice) });
@@ -168,11 +168,11 @@
   function isUnreachable() {
     return shown.unreachable;
   }
-  function setAlert(text7) {
-    change({ ...shown, alert: text7, unreachable: false });
+  function setAlert(text8) {
+    change({ ...shown, alert: text8, unreachable: false });
   }
-  function setWaiting(text7) {
-    change({ ...shown, waiting: text7 });
+  function setWaiting(text8) {
+    change({ ...shown, waiting: text8 });
   }
   function watch(watcher) {
     const own = (now) => watcher(now);
@@ -234,9 +234,9 @@
     const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     return type === "application/json" || type.endsWith("+json");
   }
-  function parsed(text7) {
+  function parsed(text8) {
     try {
-      return JSON.parse(text7);
+      return JSON.parse(text8);
     } catch {
       return void 0;
     }
@@ -403,7 +403,7 @@
   // src/core/store.ts
   function makeStore(initial, start2) {
     let value = initial;
-    let text7 = JSON.stringify(initial);
+    let text8 = JSON.stringify(initial);
     const watchers2 = /* @__PURE__ */ new Set();
     let working;
     return {
@@ -428,11 +428,11 @@
       },
       set(next) {
         const nextText = JSON.stringify(next);
-        if (nextText === text7) {
+        if (nextText === text8) {
           return;
         }
         value = next;
-        text7 = nextText;
+        text8 = nextText;
         for (const watcher of [...watchers2]) {
           watcher(value);
         }
@@ -470,16 +470,16 @@
     const value = element("b", "rv-pill-value", NOT_YET);
     shown2.append(icon, value, element("span", "rv-pill-unit", look.unit));
     host.append(shown2);
-    return (text7) => {
-      value.textContent = text7;
+    return (text8) => {
+      value.textContent = text8;
     };
   }
   function hardwarePill(host, look, read2) {
     const set = pill(host, look);
     systemAnswers.watch((system) => {
-      const text7 = system === void 0 ? void 0 : read2(system);
-      if (text7 !== void 0) {
-        set(text7);
+      const text8 = system === void 0 ? void 0 : read2(system);
+      if (text8 !== void 0) {
+        set(text8);
       }
     });
   }
@@ -1396,14 +1396,14 @@
       }
     }
     function started(value) {
-      const fields2 = value !== null && typeof value === "object" ? value : {};
-      if (fields2["started"] !== true) {
-        const message = fields2["message"] ?? fields2["reason"];
-        const kind = fields2["reason"] === "llama_backend_selected" ? "success" : "error";
+      const fields3 = value !== null && typeof value === "object" ? value : {};
+      if (fields3["started"] !== true) {
+        const message = fields3["message"] ?? fields3["reason"];
+        const kind = fields3["reason"] === "llama_backend_selected" ? "success" : "error";
         deps.notify(kind, typeof message === "string" ? message : "llama.cpp was not changed.");
         return;
       }
-      const now = readJob(fields2["job"]);
+      const now = readJob(fields3["job"]);
       job = now.state === "running" ? now : { ...now, state: "running" };
       follow();
     }
@@ -1510,11 +1510,11 @@
   };
   function place(host) {
     let shown2;
-    return (key, draw6) => {
-      const text7 = JSON.stringify(key);
-      if (text7 !== shown2) {
-        shown2 = text7;
-        host.replaceChildren(...draw6());
+    return (key, draw7) => {
+      const text8 = JSON.stringify(key);
+      if (text8 !== shown2) {
+        shown2 = text8;
+        host.replaceChildren(...draw7());
       }
     };
   }
@@ -1545,10 +1545,10 @@
   });
 
   // src/parts/notices/draw.ts
-  function line(className, role, text7) {
+  function line(className, role, text8) {
     const shown2 = element("div", `rv-notice ${className}`);
     shown2.setAttribute("role", role);
-    shown2.append(element("span", "rv-notice-text", text7));
+    shown2.append(element("span", "rv-notice-text", text8));
     return shown2;
   }
   function lines(now) {
@@ -1597,6 +1597,559 @@
     mount(host) {
       hardwarePill(host, { icon: "≡", unit: "RAM", label: "The computer's memory" }, ram);
     }
+  });
+
+  // src/parts/system/caches-card.ts
+  function button2(className, words, focus, act, disabled = false) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.disabled = disabled;
+    made.dataset["focus"] = focus;
+    made.addEventListener("click", act);
+    return made;
+  }
+  function contentsList(contents) {
+    const list = element("ul", "rv-cache-entries");
+    for (const item of contents.items) {
+      const line2 = element("li", "rv-cache-entry");
+      const name = element("span", "rv-cache-entry-name", item.name);
+      name.title = item.path;
+      line2.append(name, element("span", "rv-cache-entry-size", item.size));
+      list.append(line2);
+    }
+    for (const words of contents.lines) {
+      list.append(element("li", "rv-cache-entries-note", words));
+    }
+    return list;
+  }
+  function rowLines(row2, busy, act) {
+    const line2 = element("tr", "rv-cache-row");
+    line2.dataset["key"] = row2.key;
+    const tick = element("td", "rv-cache-tick");
+    if (row2.tickable) {
+      const box = element("input", "rv-cache-box");
+      box.type = "checkbox";
+      box.checked = row2.ticked;
+      box.disabled = busy || row2.measuring !== null;
+      box.dataset["focus"] = `tick:${row2.key}`;
+      box.setAttribute("aria-label", `Clear ${row2.name}`);
+      if (row2.measuring !== null) {
+        box.title = row2.measuring;
+      } else if (row2.warning !== null) {
+        box.title = "Only by hand: tick it yourself";
+      }
+      box.addEventListener("change", () => act({ does: "tick", key: row2.key, on: box.checked }));
+      tick.append(box);
+    }
+    const name = element("td", "rv-cache-name");
+    name.append(element("span", "rv-cache-label", row2.name));
+    for (const path of row2.paths) {
+      name.append(element("small", "rv-cache-path", path));
+    }
+    name.append(element("small", "rv-cache-count", row2.count));
+    if (row2.reason !== null) {
+      name.append(element("small", "rv-cache-reason", row2.reason));
+    }
+    if (row2.warning !== null) {
+      name.append(element("small", "rv-cache-warning", row2.warning));
+    }
+    const size2 = element("td", "rv-cache-r");
+    size2.append(element("span", "rv-cache-size", row2.size));
+    if (row2.contentsButton !== null) {
+      size2.append(" ", button2("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
+    }
+    line2.append(tick, name, size2);
+    if (row2.contents === null) {
+      return [line2];
+    }
+    const more = element("tr", "rv-cache-contents-row");
+    more.dataset["key"] = row2.key;
+    const cell = element("td", "rv-cache-contents-cell");
+    cell.colSpan = 3;
+    cell.append(contentsList(row2.contents));
+    more.append(cell);
+    return [line2, more];
+  }
+  function question2(asked2, act) {
+    const box = element("div", "rv-caches-question");
+    box.setAttribute("role", "alertdialog");
+    const said = element("div", "rv-caches-question-text", asked2.text);
+    const list = element("ul", "rv-caches-question-list");
+    for (const item of asked2.items) {
+      list.append(element("li", "rv-caches-question-item", item));
+    }
+    said.append(list);
+    if (asked2.note !== null) {
+      said.append(element("div", "rv-caches-question-note", asked2.note));
+    }
+    const actions = element("div", "rv-caches-question-actions");
+    actions.append(
+      button2("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
+      button2("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
+    );
+    box.append(said, actions);
+    return box;
+  }
+  function cachesCard(view, act) {
+    const card2 = element("section", "rv-caches-card");
+    const title = element("h3", "rv-caches-title");
+    title.append(element("span", "rv-caches-heading", "Caches"));
+    if (view.free !== null) {
+      title.append(element("span", "rv-caches-pill rv-caches-free", view.free));
+    }
+    title.append(button2("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
+    card2.append(title);
+    for (const words of [view.status, view.refreshing]) {
+      if (words !== null) {
+        card2.append(element("div", "rv-caches-status", words));
+      }
+    }
+    if (view.rows.length > 0) {
+      const table = element("table", "rv-caches-table");
+      for (const row2 of view.rows) {
+        table.append(...rowLines(row2, view.busy, act));
+      }
+      if (view.total !== null) {
+        const total = element("tr", "rv-cache-total-row");
+        const label = element("td", "rv-cache-name");
+        label.append(element("b", "", "Total"));
+        const size2 = element("td", "rv-cache-r");
+        size2.append(element("b", "rv-caches-total", view.total));
+        total.append(element("td", ""), label, size2);
+        table.append(total);
+      }
+      card2.append(table);
+    }
+    const actions = element("div", "rv-caches-actions");
+    actions.append(button2("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
+    card2.append(actions);
+    if (view.question !== null) {
+      card2.append(question2(view.question, act));
+    }
+    if (view.outcome !== null) {
+      const shown2 = element("div", `rv-caches-outcome ${view.outcome.kind === "ok" ? "rv-caches-done" : "rv-caches-warn"}`);
+      shown2.setAttribute("role", "status");
+      shown2.append(...view.outcome.lines.map((line2) => element("div", "rv-caches-outcome-line", line2)));
+      card2.append(shown2);
+    }
+    return card2;
+  }
+
+  // src/parts/system/caches-read.ts
+  function fields2(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function text4(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function count2(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+  }
+  function texts(value) {
+    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  }
+  function readRow3(value) {
+    const row2 = fields2(value);
+    const key = text4(row2?.key);
+    if (row2 === void 0 || key === null || key === "") {
+      return void 0;
+    }
+    return {
+      key,
+      group: text4(row2.group) ?? "",
+      paths: texts(row2.paths),
+      measuredPaths: texts(row2.measured_paths),
+      size: count2(row2.size_bytes) ?? 0,
+      entries: count2(row2.entry_count) ?? 0,
+      present: row2.present === true,
+      clearable: row2.clearable === true,
+      clearSize: count2(row2.clear_size_bytes) ?? 0,
+      blocked: text4(row2.blocked_reason)
+    };
+  }
+  function readCaches(value) {
+    const answer = fields2(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    const rows = Array.isArray(answer.caches) ? answer.caches : [];
+    return {
+      rows: rows.map(readRow3).filter((row2) => row2 !== void 0),
+      total: count2(answer.total_bytes),
+      free: count2(answer.free_bytes),
+      refreshing: answer.refreshing === true
+    };
+  }
+  function readEntry(value) {
+    const entry = fields2(value);
+    const name = text4(entry?.name);
+    if (entry === void 0 || name === null) {
+      return void 0;
+    }
+    return { name, path: text4(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
+  }
+  function readEntries(value) {
+    const answer = fields2(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    const entries2 = Array.isArray(answer.entries) ? answer.entries : [];
+    return { entries: entries2.map(readEntry).filter((entry) => entry !== void 0), truncated: answer.truncated === true };
+  }
+  function readResult(value) {
+    const result = fields2(value);
+    const key = text4(result?.key);
+    if (result === void 0 || key === null) {
+      return void 0;
+    }
+    return { key, freed: count2(result.freed_bytes) ?? 0, errors: texts(result.errors) };
+  }
+  function readCleared(value) {
+    const answer = fields2(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    const results = Array.isArray(answer.results) ? answer.results : [];
+    return {
+      results: results.map(readResult).filter((result) => result !== void 0),
+      freed: count2(answer.freed_bytes) ?? 0,
+      sizes: readCaches(answer.sizes)
+    };
+  }
+
+  // src/parts/system/caches-words.ts
+  var HF_KEYS = ["hf_xet", "hf_assets", "hf_datasets", "hf_hub"];
+  var MODELS_KEY = "gateway_models";
+  var NAMES = {
+    gateway_models: "Models folder (Gateway downloads)",
+    gateway_runtime: "Runtime files (Gateway)",
+    gateway_llama_cpp: "llama.cpp install (Gateway)",
+    gateway_logs: "Logs (Gateway)",
+    hf_hub: "Hugging Face cache",
+    hf_xet: "Hugging Face Xet files",
+    hf_assets: "Hugging Face assets",
+    hf_datasets: "Hugging Face datasets",
+    uv: "uv (Python packages)",
+    pip: "pip (Python packages)",
+    npm: "npm (JavaScript packages)",
+    bun: "Bun (JavaScript packages)",
+    torch_inductor: "PyTorch Inductor (compiled kernels)",
+    torch_extensions: "PyTorch extensions (compiled)",
+    triton: "Triton (compiled kernels)",
+    cuda: "CUDA compute cache",
+    numba: "Numba (compiled code)",
+    matplotlib: "Matplotlib (font lists)",
+    vllm: "vLLM"
+  };
+  function cacheName(key) {
+    return NAMES[key] ?? key;
+  }
+  function sizeText2(bytes) {
+    if (bytes >= 9995e5) {
+      return `${(bytes / 1e9).toFixed(1)} GB`;
+    }
+    if (bytes >= 999500) {
+      return `${Math.round(bytes / 1e6)} MB`;
+    }
+    return `${Math.round(bytes / 1e3)} KB`;
+  }
+  function freeText(bytes) {
+    return `Free space: ${sizeText2(bytes)}`;
+  }
+  function entriesText(count4) {
+    return count4 === 1 ? "1 entry" : `${count4} entries`;
+  }
+  var MODELS_WARNING = "Never ticked for you. Clearing it deletes every model in it, files you put there by hand included.";
+  var QUESTION = "Delete these? This cannot be undone.";
+  var MODELS_NOTE = "Models named by their own path in the settings are kept.";
+  function questionLine(key, bytes) {
+    const line2 = `${cacheName(key)} (${sizeText2(bytes)})`;
+    return key === MODELS_KEY ? `${line2}, files you put there by hand included` : line2;
+  }
+  function freedText(bytes, caches, errors) {
+    const freed = `Freed ${sizeText2(bytes)} from ${caches} cache${caches === 1 ? "" : "s"}.`;
+    return errors === 0 ? `${freed} No errors.` : freed;
+  }
+  var CLEAR_UNKNOWN = "Clear's result is not known: it may still be running. The sizes were asked again.";
+  var LOADING = "Measuring the caches…";
+  var FAILED = "The cache sizes could not be read.";
+  var NO_ROWS = "No caches were found on this computer.";
+  var REFRESHING = "Some caches are still being measured; Refresh shows their newest sizes.";
+  var CONTENTS_LOADING = "Reading its contents…";
+  var CONTENTS_FAILED = "Its contents could not be read.";
+  var CONTENTS_EMPTY = "Nothing in it.";
+  var CONTENTS_TRUNCATED = "Measuring ran out of time, so this list or some sizes are short.";
+
+  // src/parts/system/caches-controller.ts
+  var GROUPS = ["gateway", "models"];
+  function rank(row2) {
+    const at6 = GROUPS.indexOf(row2.group);
+    return at6 === -1 ? GROUPS.length : at6;
+  }
+  function tickable(row2) {
+    return row2.clearable && row2.blocked === null;
+  }
+  function openCaches(deps, show) {
+    let open = true;
+    let caches;
+    let loading = false;
+    let clearing = false;
+    let asking = false;
+    let outcome2 = null;
+    const ticked = /* @__PURE__ */ new Set();
+    const opened2 = /* @__PURE__ */ new Set();
+    const contents = /* @__PURE__ */ new Map();
+    let round = 0;
+    const rows = () => (caches?.rows ?? []).filter((row2) => row2.present).sort((a, b) => rank(a) - rank(b));
+    const measuring = () => caches?.refreshing === true;
+    const canTick = (row2) => tickable(row2) && !measuring();
+    const chosen = () => rows().filter((row2) => canTick(row2) && ticked.has(row2.key));
+    const busy = () => loading || clearing;
+    function render() {
+      if (open) {
+        show(view());
+      }
+    }
+    function status() {
+      if (caches === void 0) {
+        return loading ? LOADING : FAILED;
+      }
+      return rows().length === 0 ? NO_ROWS : null;
+    }
+    function contentsView(key) {
+      const now = contents.get(key);
+      if (!opened2.has(key) || now === void 0) {
+        return null;
+      }
+      if (now === "loading" || now === "failed") {
+        return { items: [], lines: [now === "loading" ? CONTENTS_LOADING : CONTENTS_FAILED] };
+      }
+      const lines2 = [...now.entries.length === 0 ? [CONTENTS_EMPTY] : [], ...now.truncated ? [CONTENTS_TRUNCATED] : []];
+      return { items: now.entries.map((entry) => ({ name: entry.name, path: entry.path, size: sizeText2(entry.size) })), lines: lines2 };
+    }
+    function rowView(row2) {
+      const boxed = tickable(row2);
+      const hf = HF_KEYS.includes(row2.key);
+      return {
+        key: row2.key,
+        name: cacheName(row2.key),
+        size: sizeText2(row2.size),
+        paths: row2.measuredPaths.length > 0 ? row2.measuredPaths : row2.paths,
+        count: entriesText(row2.entries),
+        tickable: boxed,
+        measuring: boxed && measuring() ? REFRESHING : null,
+        ticked: canTick(row2) && ticked.has(row2.key),
+        warning: boxed && row2.key === MODELS_KEY ? MODELS_WARNING : null,
+        reason: row2.blocked,
+        contentsButton: hf ? opened2.has(row2.key) ? "Hide" : "Contents" : null,
+        contents: hf ? contentsView(row2.key) : null
+      };
+    }
+    function view() {
+      const going = chosen();
+      return {
+        known: caches !== void 0,
+        busy: busy(),
+        refreshButton: loading ? "Measuring…" : "Refresh",
+        free: caches?.free === null || caches === void 0 ? null : freeText(caches.free),
+        status: status(),
+        refreshing: caches?.refreshing === true ? REFRESHING : null,
+        rows: rows().map(rowView),
+        total: caches?.total === null || caches === void 0 ? null : sizeText2(caches.total),
+        canClear: going.length > 0 && !busy(),
+        question: asking ? {
+          text: QUESTION,
+          items: going.map((row2) => questionLine(row2.key, row2.clearSize)),
+          note: going.some((row2) => row2.key === MODELS_KEY) ? MODELS_NOTE : null
+        } : null,
+        outcome: outcome2
+      };
+    }
+    function use(now) {
+      caches = now;
+      if (measuring()) {
+        asking = false;
+      }
+      const shown2 = new Set(rows().filter(canTick).map((row2) => row2.key));
+      for (const key of [...ticked]) {
+        if (!shown2.has(key)) {
+          ticked.delete(key);
+        }
+      }
+    }
+    function newRound() {
+      round += 1;
+      opened2.clear();
+      contents.clear();
+    }
+    async function ask(refresh) {
+      loading = true;
+      render();
+      const now = readCaches(await deps.list(refresh));
+      loading = false;
+      if (!open) {
+        return;
+      }
+      if (now !== void 0) {
+        use(now);
+      }
+      render();
+    }
+    async function askContents(key) {
+      const mine = round;
+      contents.set(key, "loading");
+      render();
+      const now = readEntries(await deps.entries(key));
+      if (!open || mine !== round) {
+        return;
+      }
+      contents.set(key, now ?? "failed");
+      render();
+    }
+    async function clear() {
+      const keys = chosen().map((row2) => row2.key);
+      clearing = true;
+      asking = false;
+      outcome2 = null;
+      render();
+      const reply = await deps.clear(JSON.stringify({ keys }));
+      clearing = false;
+      if (!open) {
+        return;
+      }
+      const answer = typeof reply === "string" ? void 0 : readCleared(reply.value);
+      ticked.clear();
+      newRound();
+      if (answer === void 0) {
+        outcome2 = reply === "refused" ? null : { kind: "warn", lines: [CLEAR_UNKNOWN] };
+        void ask(false);
+        return;
+      }
+      const errors = answer.results.flatMap((result) => result.errors.map((error) => `${cacheName(result.key)}: ${error}`));
+      outcome2 = { kind: errors.length === 0 ? "ok" : "warn", lines: [freedText(answer.freed, answer.results.length, errors.length), ...errors] };
+      if (answer.sizes === void 0) {
+        void ask(false);
+        return;
+      }
+      use(answer.sizes);
+      render();
+    }
+    function toggleContents(key) {
+      if (!HF_KEYS.includes(key) || !rows().some((row2) => row2.key === key)) {
+        return;
+      }
+      if (opened2.has(key)) {
+        opened2.delete(key);
+        render();
+        return;
+      }
+      opened2.add(key);
+      const now = contents.get(key);
+      if (now === void 0 || now === "failed") {
+        void askContents(key);
+        return;
+      }
+      render();
+    }
+    void ask(false);
+    return {
+      press(press) {
+        if (!open) {
+          return;
+        }
+        switch (press.does) {
+          case "refresh":
+            if (!busy()) {
+              outcome2 = null;
+              asking = false;
+              newRound();
+              void ask(true);
+            }
+            break;
+          case "tick":
+            if (!busy() && rows().some((row2) => row2.key === press.key && canTick(row2))) {
+              if (press.on) {
+                ticked.add(press.key);
+              } else {
+                ticked.delete(press.key);
+              }
+              asking = false;
+              render();
+            }
+            break;
+          case "contents":
+            toggleContents(press.key);
+            break;
+          case "clear":
+            if (chosen().length > 0 && !busy()) {
+              asking = true;
+              render();
+            }
+            break;
+          case "yes":
+            if (asking && !busy() && chosen().length > 0) {
+              void clear();
+            }
+            break;
+          default:
+            asking = false;
+            render();
+        }
+      },
+      stop() {
+        open = false;
+      }
+    };
+  }
+
+  // src/parts/system/draw.ts
+  var PAGE3 = {
+    list: (refresh) => call("GET", refresh ? "/admin/caches?refresh=1" : "/admin/caches"),
+    entries: (key) => call("GET", `/admin/caches/${encodeURIComponent(key)}`),
+    async clear(body) {
+      const answer = await send("POST", "/admin/caches/clear", body);
+      const value = jsonOf(answer);
+      if (value !== void 0) {
+        return { ok: true, value };
+      }
+      report(answer);
+      const refused = answer !== void 0 && answer.status >= 400 && answer.status < 500 && envelopeMessage(parsed(answer.body)) !== void 0;
+      return refused ? "refused" : "unknown";
+    }
+  };
+  function focused(place2) {
+    const now = document.activeElement;
+    return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
+  }
+  function draw3(host) {
+    const place2 = element("div", "rv-caches-place");
+    host.append(place2);
+    let wanted;
+    const show = (card2) => {
+      const now = document.activeElement;
+      if (now !== null && now !== document.body && !place2.contains(now)) {
+        wanted = void 0;
+      } else {
+        wanted = focused(place2) ?? wanted;
+      }
+      place2.replaceChildren(card2);
+      const again = wanted === void 0 ? null : place2.querySelector(`[data-focus="${CSS.escape(wanted)}"]`);
+      if (again !== null && !again.disabled) {
+        again.focus();
+      }
+    };
+    const caches = openCaches(PAGE3, (view) => show(cachesCard(view, (press) => caches.press(press))));
+    return () => caches.stop();
+  }
+
+  // src/parts/system/register.ts
+  registerPart({
+    slot: "settings",
+    key: "system",
+    label: "System",
+    order: 10,
+    modes: ["browser", "panel"],
+    mount: draw3
   });
 
   // src/parts/vram/register.ts
@@ -1694,89 +2247,89 @@
   // src/screens/discover/label.ts
   var digit = (code) => code !== void 0 && code >= "0" && code <= "9";
   var word = (code) => code !== void 0 && /^[A-Za-z0-9_]$/.test(code);
-  function literal(text7, at6, wanted) {
-    return text7.slice(at6, at6 + wanted.length).toLowerCase() === wanted ? at6 + wanted.length : void 0;
+  function literal(text8, at6, wanted) {
+    return text8.slice(at6, at6 + wanted.length).toLowerCase() === wanted ? at6 + wanted.length : void 0;
   }
-  function digits(text7, at6) {
+  function digits(text8, at6) {
     if (at6 === void 0) {
       return void 0;
     }
     let end = at6;
-    while (digit(text7[end])) {
+    while (digit(text8[end])) {
       end += 1;
     }
     return end > at6 ? end : void 0;
   }
-  function rest(text7, at6) {
+  function rest(text8, at6) {
     let end = at6;
-    while (word(text7[end])) {
+    while (word(text8[end])) {
       end += 1;
     }
     return end;
   }
-  function someRest(text7, at6) {
+  function someRest(text8, at6) {
     if (at6 === void 0) {
       return void 0;
     }
-    const end = rest(text7, at6);
+    const end = rest(text8, at6);
     return end > at6 ? end : void 0;
   }
-  var starts = (text7, at6) => at6 === 0 || "-_./\\ ".includes(text7[at6 - 1] ?? "");
-  var ends = (text7, at6) => at6 === text7.length || "-./\\".includes(text7[at6] ?? "");
-  function bpw(text7, at6) {
-    let end = digits(text7, literal(text7, at6, "-"));
+  var starts = (text8, at6) => at6 === 0 || "-_./\\ ".includes(text8[at6 - 1] ?? "");
+  var ends = (text8, at6) => at6 === text8.length || "-./\\".includes(text8[at6] ?? "");
+  function bpw(text8, at6) {
+    let end = digits(text8, literal(text8, at6, "-"));
     if (end === void 0) {
       return void 0;
     }
-    const dot = literal(text7, end, ".");
+    const dot = literal(text8, end, ".");
     if (dot !== void 0) {
-      end = digits(text7, dot);
+      end = digits(text8, dot);
     }
-    return end === void 0 ? void 0 : literal(text7, end, "bpw");
+    return end === void 0 ? void 0 : literal(text8, end, "bpw");
   }
-  function forms(text7, at6) {
-    const whole = (end) => end === text7.length ? end : void 0;
-    const after = (end, wanted) => end === void 0 ? void 0 : literal(text7, end, wanted);
-    const q2 = digits(text7, literal(text7, at6, "q"));
-    const mx = literal(text7, at6, "mxfp");
-    const nv = literal(text7, at6, "nvfp");
+  function forms(text8, at6) {
+    const whole = (end) => end === text8.length ? end : void 0;
+    const after = (end, wanted) => end === void 0 ? void 0 : literal(text8, end, wanted);
+    const q2 = digits(text8, literal(text8, at6, "q"));
+    const mx = literal(text8, at6, "mxfp");
+    const nv = literal(text8, at6, "nvfp");
     const found = [
-      [whole(mx === void 0 ? void 0 : rest(text7, mx)), false],
-      [whole(nv === void 0 ? void 0 : rest(text7, nv)), false],
-      [someRest(text7, after(digits(text7, literal(text7, at6, "iq")), "_")), false],
-      [digits(text7, after(digits(text7, literal(text7, at6, "tq")), "_")), false],
-      [someRest(text7, after(q2, "_k_")), false],
-      [digits(text7, after(q2, "_")), false],
+      [whole(mx === void 0 ? void 0 : rest(text8, mx)), false],
+      [whole(nv === void 0 ? void 0 : rest(text8, nv)), false],
+      [someRest(text8, after(digits(text8, literal(text8, at6, "iq")), "_")), false],
+      [digits(text8, after(digits(text8, literal(text8, at6, "tq")), "_")), false],
+      [someRest(text8, after(q2, "_k_")), false],
+      [digits(text8, after(q2, "_")), false],
       [after(q2, "_k"), false],
-      [literal(text7, at6, "bf16"), true],
-      [literal(text7, at6, "f16"), true],
-      [literal(text7, at6, "f32"), true]
+      [literal(text8, at6, "bf16"), true],
+      [literal(text8, at6, "f16"), true],
+      [literal(text8, at6, "f32"), true]
     ];
     return found.filter((one) => one[0] !== void 0);
   }
-  function quantAt(text7, at6) {
+  function quantAt(text8, at6) {
     const tryFrom = (core2) => {
-      for (const [end, float] of forms(text7, core2)) {
-        const suffix = bpw(text7, end);
-        const last = suffix !== void 0 && ends(text7, suffix) ? suffix : end;
-        if (ends(text7, last)) {
+      for (const [end, float] of forms(text8, core2)) {
+        const suffix = bpw(text8, end);
+        const last = suffix !== void 0 && ends(text8, suffix) ? suffix : end;
+        if (ends(text8, last)) {
           return [last, float];
         }
       }
       return void 0;
     };
-    const core = literal(text7, at6, "ud-") ?? at6;
+    const core = literal(text8, at6, "ud-") ?? at6;
     return tryFrom(core) ?? (core !== at6 ? tryFrom(at6) : void 0);
   }
-  function firstQuant(text7) {
+  function firstQuant(text8) {
     const found = [];
     let at6 = 0;
-    while (at6 < text7.length) {
-      const quant = starts(text7, at6) ? quantAt(text7, at6) : void 0;
+    while (at6 < text8.length) {
+      const quant = starts(text8, at6) ? quantAt(text8, at6) : void 0;
       if (quant === void 0) {
         at6 += 1;
       } else {
-        found.push({ text: text7.slice(at6, quant[0]), float: quant[1] });
+        found.push({ text: text8.slice(at6, quant[0]), float: quant[1] });
         at6 = quant[0];
       }
     }
@@ -1823,8 +2376,8 @@
   var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
   var named = (part) => part !== void 0 && part !== "" && !/^\.+$/.test(part);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
-  function parseInput(text7) {
-    const trimmed = text7.trim();
+  function parseInput(text8) {
+    const trimmed = text8.trim();
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
       const parts2 = (link[1] ?? "").split("/").filter((part) => part !== "");
@@ -1880,7 +2433,7 @@
   function at3(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function count2(value) {
+  function count3(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
   }
   function dateText(value) {
@@ -1893,7 +2446,7 @@
   function compact(value) {
     return value === null ? null : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
-  function readResult(value) {
+  function readResult2(value) {
     const raw = at3(value, "id") ?? at3(value, "modelId");
     const pair = typeof raw === "string" ? /^([^/]+)\/([^/]+)$/.exec(raw) : null;
     if (pair === null || !named(pair[1]) || !named(pair[2])) {
@@ -1903,8 +2456,8 @@
       id: pair[0],
       owner: pair[1],
       name: pair[2],
-      likes: count2(at3(value, "likes")),
-      downloads: count2(at3(value, "downloads")),
+      likes: count3(at3(value, "likes")),
+      downloads: count3(at3(value, "downloads")),
       updated: dateText(at3(value, "lastModified"))
     };
   }
@@ -1916,7 +2469,7 @@
         continue;
       }
       for (const item of answer) {
-        const result = readResult(item);
+        const result = readResult2(item);
         if (result !== void 0 && !seen.has(result.id.toLowerCase())) {
           seen.add(result.id.toLowerCase());
           results.push(result);
@@ -2046,7 +2599,7 @@
   }
   var MIB = 1024 ** 2;
   var GIB2 = 1024 ** 3;
-  function sizeText2(bytes) {
+  function sizeText3(bytes) {
     return bytes < GIB2 ? `${Math.round(bytes / MIB)} MiB` : `${(bytes / GIB2).toFixed(1)} GiB`;
   }
   function partsText(file) {
@@ -2076,7 +2629,7 @@
         quant: version.quant,
         recommended: index === best,
         parts: partsText(version.file),
-        size: sizeText2(version.sizeBytes),
+        size: sizeText3(version.sizeBytes),
         fit: fitFor(version.sizeBytes, inputs.memory) ?? null,
         action: actionFor(
           version,
@@ -2158,8 +2711,8 @@
         return;
       }
       cards.set(id, null);
-      void sources.readme(result.owner, result.name).then((text7) => {
-        cards.set(id, text7);
+      void sources.readme(result.owner, result.name).then((text8) => {
+        cards.set(id, text8);
         update();
       });
     }
@@ -2207,7 +2760,7 @@
     }
     function details(result, mine) {
       const value = pageValues.get(key(result.id));
-      const fresh = value === void 0 ? void 0 : readResult(value);
+      const fresh = value === void 0 ? void 0 : readResult2(value);
       const tags = at3(value, "tags");
       const state2 = versions.get(key(result.id)) ?? { kind: "loading" };
       const downloads2 = sources.downloads.now();
@@ -2256,7 +2809,7 @@
       if (input.kind === "repo") {
         const result = { id: `${input.owner}/${input.name}`, owner: input.owner, name: input.name, likes: null, downloads: null, updated: null };
         const value = await page(result);
-        const read2 = readResult(value);
+        const read2 = readResult2(value);
         found = read2 === void 0 ? [] : [read2];
       } else {
         const answers2 = await Promise.all(searchPaths(input.q, sort, chips).map((path) => sources.search(path, signal.signal)));
@@ -2335,11 +2888,11 @@
     stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
     search2();
     return {
-      type(text7) {
+      type(text8) {
         if (!open) {
           return;
         }
-        box = text7;
+        box = text8;
         searchSoon(TYPE_WAIT_MS);
       },
       sort(value) {
@@ -2916,7 +3469,7 @@
     "mprescripts",
     "none"
   ]);
-  var text4 = freeze(["#text"]);
+  var text5 = freeze(["#text"]);
   var html = freeze([
     "accept",
     "action",
@@ -3459,7 +4012,7 @@
       ...svg$1,
       ...svgFilters,
       ...mathMl$1,
-      ...text4
+      ...text5
     ]);
     let ALLOWED_ATTR = null;
     const DEFAULT_ALLOWED_ATTR = addToSet({}, [
@@ -3649,7 +4202,7 @@
       if (RETURN_DOM_FRAGMENT) RETURN_DOM = true;
       if (USE_PROFILES) {
         if ((objectHasOwnProperty(cfg, "ALLOWED_TAGS") || objectHasOwnProperty(cfg, "ALLOWED_ATTR")) && typeof console !== "undefined" && typeof console.warn === "function") console.warn("DOMPurify: USE_PROFILES overrides ALLOWED_TAGS and ALLOWED_ATTR. Do not use these options together.");
-        ALLOWED_TAGS = addToSet({}, text4);
+        ALLOWED_TAGS = addToSet({}, text5);
         ALLOWED_ATTR = create(null);
         if (USE_PROFILES.html === true) {
           addToSet(ALLOWED_TAGS, html$1);
@@ -4095,9 +4648,9 @@
         return true;
       }
       if (SAFE_FOR_TEMPLATES && nodeType === NODE_TYPE.text) {
-        const text7 = currentNode.textContent;
-        const content = _stripTemplateExpressions(text7);
-        if (text7 !== content) {
+        const text8 = currentNode.textContent;
+        const content = _stripTemplateExpressions(text8);
+        if (text8 !== content) {
           arrayPush(DOMPurify.removed, { element: currentNode.cloneNode() });
           currentNode.textContent = content;
         }
@@ -5953,8 +6506,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var SIDEWAYS = "Scroll sideways for more";
   var BASE = "http://page.invalid/config/";
   var LINK_SCHEMES = /* @__PURE__ */ new Set(["http:", "https:", "mailto:"]);
-  function withoutFrontMatter(text7) {
-    const body = text7.startsWith("\uFEFF") ? text7.slice(1) : text7;
+  function withoutFrontMatter(text8) {
+    const body = text8.startsWith("\uFEFF") ? text8.slice(1) : text8;
     const lines2 = body.split("\n");
     if (lines2[0]?.trimEnd() !== "---") {
       return body;
@@ -6198,9 +6751,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       note.hidden = view.list.kind !== "note";
       note.textContent = view.list.kind === "note" ? view.list.text : "";
       head.hidden = view.list.kind === "note";
-      const text7 = JSON.stringify(shown2);
-      if (text7 !== drawn) {
-        drawn = text7;
+      const text8 = JSON.stringify(shown2);
+      if (text8 !== drawn) {
+        drawn = text8;
         const ids = new Set(shown2.map((row2) => row2.id));
         for (const id of [...marks.keys()].filter((one) => !ids.has(one))) {
           marks.delete(id);
@@ -6216,7 +6769,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     none: "No GGUF files listed in this repo.",
     failed: "Could not load quant sizes for this repo."
   };
-  function text5(shown2, words) {
+  function text6(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -6251,11 +6804,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button3 = element("button", "rv-q-download", "↓ Download");
-    button3.type = "button";
-    button3.disabled = action.busy;
-    button3.addEventListener("click", () => act.download(source));
-    return button3;
+    const button4 = element("button", "rv-q-download", "↓ Download");
+    button4.type = "button";
+    button4.disabled = action.busy;
+    button4.addEventListener("click", () => act.download(source));
+    return button4;
   }
   function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
@@ -6278,9 +6831,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           name.append(element("span", "rv-q-parts", next.parts));
         }
       }
-      text5(size2, next.size);
+      text6(size2, next.size);
       fit.hidden = next.fit === null;
-      text5(fit, next.fit?.label ?? "");
+      text6(fit, next.fit?.label ?? "");
       fit.className = next.fit === null ? "rv-q-fit" : `rv-q-fit rv-q-fit-${next.fit.tone}`;
       const action = next.action;
       const bar = cell.querySelector("progress");
@@ -6288,7 +6841,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const progressKey = action.kind === "progress" ? `progress ${action.cancel} ${action.cancelling}` : "";
       if (action.kind === "progress" && actionShown === progressKey && bar !== null && pct !== null) {
         bar.value = action.percent;
-        text5(pct, `${action.percent}%`);
+        text6(pct, `${action.percent}%`);
       } else {
         const actionText = action.kind === "progress" ? progressKey : JSON.stringify(action);
         if (actionText !== actionShown) {
@@ -6321,11 +6874,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       table.hidden = versions.kind !== "table";
       section.hidden = versions.kind !== "table";
       if (versions.kind !== "table") {
-        text5(note, NOTES[versions.kind]);
+        text6(note, NOTES[versions.kind]);
         return;
       }
       hiddenNote.hidden = versions.hidden === 0;
-      text5(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
+      text6(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
       const elements = [tableHead];
       const keep = /* @__PURE__ */ new Set();
       for (const row2 of versions.rows) {
@@ -6488,7 +7041,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function draw3(host) {
+  function draw4(host) {
     const top = element("div", "rv-disc-controls");
     const list = element("div", "rv-disc-list");
     list.setAttribute("aria-label", "Hugging Face models");
@@ -6538,7 +7091,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw3
+    render: draw4
   });
 
   // src/services/loads.ts
@@ -6787,7 +7340,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function contextText(tokens) {
     return tokens === null || tokens <= 0 ? null : `${Math.max(1, Math.round(tokens / 1024))}k context`;
   }
-  function sizeText3(bytes) {
+  function sizeText4(bytes) {
     if (!Number.isFinite(bytes) || bytes < 0) {
       return null;
     }
@@ -6815,7 +7368,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
   var NO_REMOVAL = { frees: void 0, confirming: false };
-  function button2(row2, pending) {
+  function button3(row2, pending) {
     if (pending?.kind === "load") {
       return { label: progressText(pending.progress), does: null };
     }
@@ -6840,7 +7393,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (!row2.removable) {
       return { remove: { label: "Remove from disk", does: null }, frees: null, removeNote: NOT_REMOVED_HERE, confirm: null };
     }
-    const frees2 = removal.frees === void 0 ? null : sizeText3(removal.frees);
+    const frees2 = removal.frees === void 0 ? null : sizeText4(removal.frees);
     const open = frees2 !== null && pending === void 0;
     return {
       // Pressed only once the number its question gives is known.
@@ -6866,9 +7419,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       author: row2.author,
       tags,
       quant: row2.quant,
-      size: sizeText3(size2),
+      size: sizeText4(size2),
       fit: fitFor(size2, memory2) ?? null,
-      button: button2(row2, pending),
+      button: button3(row2, pending),
       note: !row2.downloaded && row2.repo === null ? "File not found" : null,
       unload: unloadButton(row2, pending),
       error: row2.state === "failed" ? row2.error : null,
@@ -6890,8 +7443,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return rows.filter((row2) => row2.downloaded === (filter === "downloaded"));
   }
-  function countText(count3) {
-    return `${count3} ${count3 === 1 ? "model" : "models"}`;
+  function countText(count4) {
+    return `${count4} ${count4 === 1 ? "model" : "models"}`;
   }
   var TITLE_MAX = 30;
   function cut(title) {
@@ -7073,17 +7626,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button3) {
-        showIf(made, button3 !== null);
-        does = button3?.does ?? null;
+      set(button4) {
+        showIf(made, button4 !== null);
+        does = button4?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button3?.label ?? "")) {
-          made.textContent = button3?.label ?? "";
+        if (made.textContent !== (button4?.label ?? "")) {
+          made.textContent = button4?.label ?? "";
         }
       }
     };
   }
-  function text6(shown2, words) {
+  function text7(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -7121,10 +7674,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     revealed.setAttribute("role", "status");
     const confirm = element("div", "rv-local-confirm");
     confirm.setAttribute("role", "alertdialog");
-    const question2 = element("p", "rv-local-question");
+    const question3 = element("p", "rv-local-question");
     const yes = liveButton("rv-local-confirm-remove", press);
     const no = liveButton("rv-local-confirm-cancel", press);
-    confirm.append(question2, yes.element, no.element);
+    confirm.append(question3, yes.element, no.element);
     const error = element("p", "rv-local-error");
     error.setAttribute("role", "status");
     const parts2 = [head, tags, quant, manage, revealed, confirm, error];
@@ -7137,8 +7690,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (host.firstChild !== head) {
         host.replaceChildren(...parts2);
       }
-      text6(title, view.title);
-      text6(author, view.author);
+      text7(title, view.title);
+      text7(author, view.author);
       const tagText = JSON.stringify(view.tags);
       if (tagText !== tagsShown) {
         tagsShown = tagText;
@@ -7147,31 +7700,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         );
       }
       showIf(tags, view.tags.length > 0);
-      text6(q2, view.quant);
-      text6(size2, view.size ?? "—");
+      text7(q2, view.quant);
+      text7(size2, view.size ?? "—");
       showIf(fit, view.fit !== null);
-      text6(fit, view.fit?.label ?? "");
+      text7(fit, view.fit?.label ?? "");
       fit.className = view.fit === null ? "rv-fit" : `rv-fit rv-fit-${view.fit.tone}`;
       action.set(view.button);
       action.element.classList.toggle("rv-on", view.button?.does === "unload" || view.button?.label === "✓ Loaded");
       showIf(note, view.button === null && view.note !== null);
-      text6(note, view.note ?? "");
+      text7(note, view.note ?? "");
       unload.set(view.unload);
       reveal2.set(view.reveal);
       showIf(revealed, view.revealed !== null);
-      text6(revealed, view.revealed ?? "");
+      text7(revealed, view.revealed ?? "");
       remove.set(view.remove);
       showIf(frees2, view.frees !== null);
-      text6(frees2, view.frees ?? "");
+      text7(frees2, view.frees ?? "");
       showIf(removeNote, view.removeNote !== null);
-      text6(removeNote, view.removeNote ?? "");
+      text7(removeNote, view.removeNote ?? "");
       showIf(manage, view.unload !== null || view.reveal !== null || view.remove !== null);
       showIf(confirm, view.confirm !== null);
-      text6(question2, view.confirm ?? "");
+      text7(question3, view.confirm ?? "");
       yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });
       no.set(view.confirm === null ? null : { label: "Cancel", does: "cancel-remove" });
       showIf(error, view.error !== null);
-      text6(error, view.error ?? "");
+      text7(error, view.error ?? "");
     };
   }
 
@@ -7218,28 +7771,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button3 = element("button", "rv-local-filter", filter.label);
-      button3.type = "button";
-      button3.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button3);
-      group.append(button3);
+      const button4 = element("button", "rv-local-filter", filter.label);
+      button4.type = "button";
+      button4.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button4);
+      group.append(button4);
     }
     controls2.append(group);
     const head = element("div", "rv-local-head");
-    const count3 = element("span", "rv-local-count");
-    head.append(count3);
+    const count4 = element("span", "rv-local-count");
+    head.append(count4);
     const rows = element("ul", "rv-local-rows");
     host.append(head, rows);
     let drawn = "";
     return (view) => {
-      for (const [id, button3] of buttons) {
-        button3.classList.toggle("rv-on", id === view.filter);
-        button3.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button4] of buttons) {
+        button4.classList.toggle("rv-on", id === view.filter);
+        button4.setAttribute("aria-pressed", String(id === view.filter));
       }
-      count3.textContent = view.known ? view.count : "";
-      const text7 = JSON.stringify(view.rows);
-      if (text7 !== drawn) {
-        drawn = text7;
+      count4.textContent = view.known ? view.count : "";
+      const text8 = JSON.stringify(view.rows);
+      if (text8 !== drawn) {
+        drawn = text8;
         rows.replaceChildren(...view.rows.map((row2) => rowElement2(row2, actions)));
       }
     };
@@ -7259,7 +7812,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function reveal(body) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
-  function draw4(host, context) {
+  function draw5(host, context) {
     const controls2 = element("div", "rv-local-controls");
     const list = element("div", "rv-local-list");
     list.setAttribute("aria-label", "Models on this computer");
@@ -7303,14 +7856,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦" },
     modes: ["browser", "panel"],
-    render: draw4
+    render: draw5
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw5(host, context, shown2) {
+  function draw6(host, context, shown2) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown2) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -7343,7 +7896,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙" },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw5
+    render: draw6
   });
 
   // src/core/bridge.ts
@@ -7425,14 +7978,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const parts2 = host.split(".");
     return parts2.length === 4 && parts2[0] === "127" && parts2.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
   }
-  function loopbackOrigin(text7) {
-    const afterScheme = text7.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
-    if (afterScheme === text7 || /[/?#@\\]/.test(afterScheme)) {
+  function loopbackOrigin(text8) {
+    const afterScheme = text8.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    if (afterScheme === text8 || /[/?#@\\]/.test(afterScheme)) {
       return null;
     }
     let url;
     try {
-      url = new URL(text7);
+      url = new URL(text8);
     } catch {
       return null;
     }

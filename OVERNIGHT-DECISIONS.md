@@ -2029,3 +2029,31 @@ The owner is away; these are within the spec and easy to change later.
 324. **When Clear can't tell what to keep, it doesn't clear** (22j second
      review): if the remembered-folders file, or any other list of places to
      keep, can't be read or understood, the models folder is not cleared.
+
+## Sprint 12: the page for cache sizes and Clear
+
+325. **Settings now lists System first; it holds only the Caches card until
+     feature 35 builds the mock's other System content.**
+326. **Cache rows: the Gateway's own first, then Hugging Face, then other
+     programs'; caches with no folder are hidden.** Sizes show as GB with
+     one decimal, whole MB below 1 GB, whole KB below 1 MB; "Free space"
+     names no drive letter (the answer doesn't say which).
+327. **A cache the Gateway blocks shows its reason and gets no tick box**;
+     the Clear question lists what a clear would remove now, not the whole
+     size; while sizes are still being measured the card says so; each
+     Clear error reads "cache name: Gateway's text", and the result turns
+     amber when there are errors; a Hugging Face breakdown is kept until
+     Refresh or Clear.
+328. **No cache can be ticked for Clear while any size is still being
+     measured** (Caches page review; the Gateway's answer says only that
+     some cache is being measured, not which): otherwise the question could
+     say "0 KB" for a models folder holding many GB. The tick boxes show
+     greyed with "being measured". After a Clear that gets no answer, the sizes
+     are asked again and the ticks cleared. **For you:** easy to change.
+329. **Visible differences from the approved sketch, all from the spec or
+     the real data:** "Free space" names no drive; rows show their folders
+     and entry counts; the llama.cpp row is "llama.cpp install (Gateway)"
+     and can't be ticked (S-19.34); a Logs row appears; Refresh reads
+     "Measuring…" while it works; Contents becomes "Hide"; the models
+     warning is amber; status lines say when sizes are being measured,
+     failed or found nothing.

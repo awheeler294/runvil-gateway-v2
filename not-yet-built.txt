@@ -609,7 +609,6 @@ S-20.28
 S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the key boxes (S-20.20, S-20.23)
 S-20.30
 S-20.32
-S-20.33
 S-20.35
 S-20.36
 S-20.37

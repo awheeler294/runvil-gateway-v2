@@ -1424,3 +1424,87 @@ said; new `caches/clear-spelling-tests.rs`):
 - **Test added (passed at once):** kept places spelled another way (capitals
   and a trailing separator; `\?\`) still count
   (`s19_26_s19_38_kept_places_spelled_another_way_still_count`).
+
+## Done: page, cache sizes and Clear
+
+Built from the approved sketch's "Caches (Settings > System)" view
+(sketches/models-on-computer.html, decision 280). Only the page changed.
+
+What the owner sees now:
+- **Settings > System**, first in the Settings list (before llama.cpp), and
+  what `#/settings` opens; in the browser and in Workshop's panel. It holds
+  only the **Caches** card for now: the mock's other System content comes
+  with feature 35.
+- **The Caches card** (S-20.33): "Free space: …" and Refresh (which measures
+  again, `refresh=1`) beside the title; one row per cache that has a folder,
+  the Gateway's own first, then Hugging Face, then other programs', each
+  with its size, folder(s), entry count and, where it is not cleared, the
+  Gateway's reason; the total. A tick box only where the Gateway says the
+  cache can be cleared; none is ticked for you, and the models folder says
+  "Never ticked for you. Clearing it deletes every model in it, files you
+  put there by hand included." A Hugging Face row has "Contents" (its
+  breakdown, largest first; "Hide" closes it; a cut-short answer says so).
+  When a size is still being measured, the card says so.
+- **Clear** asks first, in place: "Delete these? This cannot be undone.",
+  each ticked cache with what it would free now (the models folder adds
+  "files you put there by hand included"), and with the models folder
+  ticked the sketch's note "Models named by their own path in the settings
+  are kept." Delete sends the ticked keys, then says "Freed … from N
+  caches." and either "No errors." (green) or each error and "in use" line
+  with its cache's name (amber); the sizes shown are the answer's. A
+  refusal is a red notice and the ticks stay.
+
+Files: new `web/src/parts/system/` (register.ts, draw.ts, caches-card.ts,
+caches-controller.ts, caches-read.ts, caches-words.ts, caches.css, and
+three Node tests beside them); `screens/settings/draw.ts` (comment);
+`web/tests/caches.spec.ts` (new) and `llama-cpp.spec.ts` (System now comes
+first, so the llama.cpp tests open its section). No new library.
+`not-yet-built.txt`: S-20.33 removed.
+
+Tests: 13 Node tests (words, answers, controller), all failing first (no
+code yet); 4 browser tests (both modes: sizes, Refresh and contents; Clear
+asking first, the result and a refusal), written after the card and passing
+on their first run. One full browser run: 66 passed, alarm quiet.
+
+Choices made where the sketch or spec said nothing (proposed decisions):
+1. Row order: the Gateway's own, then Hugging Face, then other programs'
+   (the sketch's order), each in the Gateway's order; caches with no
+   folder are not shown.
+2. The free-space pill reads "Free space: 112.0 GB": the answer does not
+   name the drive (the sketch's "on C:").
+3. Sizes: GB with one decimal, whole MB below 1 GB, whole KB below 1 MB.
+4. A cache the Gateway could clear but blocks (a failed safety check) shows
+   its reason and has no tick box.
+5. The question lists what a clear would remove now (`clear_size_bytes`),
+   not the whole size.
+6. While sizes are still measured (`refreshing`), the card says "Some caches
+   are still being measured; Refresh shows their newest sizes." and does not
+   ask again by itself.
+7. Each Clear error is shown as "<cache name>: <the Gateway's text>"; with
+   any error the result note is amber, not green.
+8. A Hugging Face breakdown is asked once and kept until Refresh or Clear;
+   each entry shows its name and size, its path on hover.
+
+Review fixes (the conductor's review; unit tests written first):
+- **Nothing is ticked while a size is still measured** (the conductor's
+  decision): the answer says only that some cache is still measured
+  (`refreshing`), not which, so while it is true every tick box is shown
+  disabled with the "still being measured" words, ticks already made go, an
+  open question closes, and Clear sends nothing; so the question never shows
+  a 0 or old size. (`s20_33_s19_49_a_row_being_measured_…`, failed first.)
+- **A Clear without a usable answer** clears the ticks and asks the sizes
+  again. A refusal from the Gateway is its red notice (nothing was cleared);
+  no answer at all (a time limit, the network, the bridge, an answer that
+  can't be read) says "Clear's result is not known: it may still be running.
+  The sizes were asked again." (`s20_33_a_clear_without_a_usable_answer_…`,
+  failed first.) Before, a refusal kept the ticks.
+- **Keyboard focus:** the card is drawn afresh at each change; the control
+  that had the focus (a tick box, Contents/Hide, Refresh, Clear, Delete,
+  Cancel) gets it back, also Refresh once it is usable again.
+- **Tests added (passed at once, the behaviour was already right):** Delete
+  pressed twice sends once; Refresh closes an open question and keeps a tick
+  on a cache still clearable; contents asked before a Refresh are not used;
+  closing the card during a Clear uses no late answer.
+- Browser tests: the focus, the disabled boxes while measuring, and the
+  "not known" note after a 502 were added to `caches.spec.ts`. One full
+  browser run: 66 passed, alarm quiet.

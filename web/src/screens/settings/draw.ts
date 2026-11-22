@@ -2,7 +2,7 @@
 // that signed up and show in this mode, in their order (the design's order:
 // System, Gateway, llama.cpp, Workshop, Dominions, Endpoints, Tools, About),
 // and the chosen one beside it. `#/settings` alone shows the first section
-// (S-20.7 names System for it; until System is built, the first one built).
+// (S-20.7 names System for it, and System is first in the order).
 
 import { element } from "../../core/frame.ts";
 import { type Context, sectionsFor } from "../../core/registry.ts";

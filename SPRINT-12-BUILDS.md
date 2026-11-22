@@ -17,3 +17,6 @@ on what's new. Newest last.
 - **10:33 AM, feature 22 part i (cache sizes, behind the scenes).**
   The Gateway can now measure its own caches and other tools' caches without
   changing them; the Caches screen comes after part j (Clear).
+- **11:45 AM, feature 22 part j (Clear, behind the scenes).**
+  The Gateway can now clear its own caches; it refuses whenever another app's
+  folder could be caught up in it. The Caches screen with its Clear button is next.
