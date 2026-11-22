@@ -179,6 +179,41 @@ fn r41_3_scan_folders_are_places_the_safeguard_checks() {
     assert_eq!(scan, [first, second]);
 }
 
+#[test]
+fn r41_3_s1_5_scan_dir_folders_are_places_unless_refused_by_their_text() {
+    let base = std::env::temp_dir().join("working");
+    let home = std::env::temp_dir().join("home");
+    let found = places(&[(HOME_VARIABLE, home.to_str().unwrap())])
+        .unwrap()
+        .with_scan_dir_args(
+            vec![
+                " rel ".to_owned(),
+                "~/m".to_owned(),
+                r"\\server\share".to_owned(),
+                // A bare root is refused only after the disk steps (S-19.16
+                // steps 5 to 7), so it is never a place the safeguard checks.
+                "/".to_owned(),
+            ],
+            base.clone(),
+        );
+    let named: Vec<PathBuf> = found
+        .all()
+        .into_iter()
+        .filter(|place| place.name == "scan folder named with --scan-dir")
+        .map(|place| place.path)
+        .collect();
+    assert_eq!(named, [base.join("rel"), home.join("m")]);
+    let all = found.command_line_scan_dirs();
+    assert_eq!(all[0].0, "rel");
+    assert!(
+        all[2]
+            .1
+            .as_ref()
+            .unwrap_err()
+            .starts_with("A network or device path")
+    );
+}
+
 /// S-2.20's problem for `key` at `folder` and the cache `cache`.
 fn overlap(key: &str, folder: &Path, cache: &Path) -> String {
     format!(

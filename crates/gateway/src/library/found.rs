@@ -352,6 +352,22 @@ pub(crate) fn downloads_except(
     cache: Option<&Path>,
     writing: &HashSet<String>,
 ) -> Vec<Version> {
+    walk(models_dir, cache, Some(writing))
+}
+
+/// The versions with a record in each `<org>/<repo>` folder two levels down
+/// in the scan folder `folder` whose files are all there (S-19.17 step 2),
+/// as [`downloads_except`] finds them, without the versions no record names.
+pub(crate) fn recorded(folder: &Path) -> Vec<Version> {
+    walk(folder, None, None)
+}
+
+/// [`downloads_except`]; with `writing` `None`, only versions with a record.
+fn walk(
+    models_dir: &Path,
+    cache: Option<&Path>,
+    writing: Option<&HashSet<String>>,
+) -> Vec<Version> {
     let mut found = Vec::new();
     for org in entries(models_dir)
         .into_iter()
@@ -388,7 +404,9 @@ pub(crate) fn downloads_except(
                     found.push(version);
                 }
             }
-            if !writing.contains(&format!("{org}/{repo}").to_lowercase()) {
+            if writing
+                .is_some_and(|writing| !writing.contains(&format!("{org}/{repo}").to_lowercase()))
+            {
                 found.extend(unrecorded(&repo_dir, (&org, &repo), &listed, &recorded));
             }
         }

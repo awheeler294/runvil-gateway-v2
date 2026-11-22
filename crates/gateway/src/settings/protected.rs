@@ -176,7 +176,7 @@ fn parts(path: &Path) -> Vec<String> {
 
 /// Whether `path` is `folder` or inside it, both [`judged`], letter case
 /// ignored on Windows.
-fn is_at_or_inside(path: &Path, folder: &Path) -> bool {
+pub(crate) fn is_at_or_inside(path: &Path, folder: &Path) -> bool {
     parts(path).starts_with(&parts(folder))
 }
 

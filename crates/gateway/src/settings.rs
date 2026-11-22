@@ -51,7 +51,7 @@ pub(crate) mod profiles;
 pub(crate) mod protected;
 mod routes;
 mod rules;
-mod scan_dirs;
+pub(crate) mod scan_dirs;
 mod schema;
 mod server;
 mod timeouts;

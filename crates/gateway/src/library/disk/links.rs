@@ -21,7 +21,7 @@ const HOPS: usize = 32;
 
 /// `target` without a `\\?\` or `\??\` before a drive; `None` for another
 /// target written with one of those (another computer, a volume, a device).
-fn plain(target: &Path) -> Option<PathBuf> {
+pub(crate) fn plain(target: &Path) -> Option<PathBuf> {
     let text = target.to_string_lossy();
     let Some(rest) = text
         .strip_prefix(r"\\?\")

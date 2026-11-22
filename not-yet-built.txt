@@ -16,7 +16,6 @@
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
-S-1.5
 S-1.7  partly built: the model's `extra_args` and `env` (not read from the settings yet); the projector (`--mmproj`); the load options of S-11 beyond `-c`, `--fit on`, flash attention and the memory formats (S-11.8) and the start-up defaults (S-11.11)
 S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
@@ -48,8 +47,8 @@ S-2.14
 S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in gateway.toml until then
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17
-S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
-S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir`, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17, S-18.22 and S-19.16 step 9, the credential list with S-2.17 and S-18.22 (scan folders use it); walks never entering protected folders come with S-19.17
+S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
+S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves) and `[hf] cache_dir`, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19); staged edits (feature 26)
 S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
@@ -214,7 +213,7 @@ S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_t
 S-9.3
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
-S-9.7  partly built: only the `[[local_model]]` entries, the Gateway's own downloads and the Hugging Face cache are listed (other apps' folders, scan folders, remembered download folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25) beyond `memory_warning`; `reload_required` is always false (no apply yet)
+S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`; `reload_required` is always false (no apply yet)
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
 S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
 S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
@@ -559,20 +558,18 @@ S-18.40
 S-18.41
 S-18.42
 S-18.43
-S-19.1  partly built: the remembered download folders and the scan folders are not looked at yet (part 22e)
-S-19.2  partly built: updates at start-up, at each `GET /admin/library` (and the library's other routes) and when a download finishes; `GET /admin/config` and applies (feature 26), `--scan-dir` (part 22e) and the `/v1/models` side (feature 10) are not built
-S-19.3  partly built: the remembered download folders and scan folders come with them (part 22e)
+S-19.1  partly built: the remembered download folders are not looked at yet (S-19.19)
+S-19.2  partly built: updates at start-up (after the `--scan-dir` folders are added), at each `GET /admin/library` (and the library's other routes) and when a download finishes; `GET /admin/config` and applies (feature 26) and the `/v1/models` side (feature 10) are not built
+S-19.3  partly built: the remembered download folders come with them (S-19.19)
 S-19.4  partly built: the projector is not yet given to the model server (S-14, vision); an adapter file found on disk is not refused at load (S-15.7); saved load settings staged as a new entry (S-2.7, feature 26)
-S-19.5  partly built: remembered download folders and scan folders apply it when they are built (part 22e)
+S-19.5  partly built: remembered download folders apply it when they are built (S-19.19)
 S-19.6  partly built: a change of `[hf] cache_dir` by an apply (feature 26)
-S-19.9  partly built: the 200 models per scan folder come with scan folders (part 22e)
 S-19.11  partly built: the two Linux folders `/usr/share/ollama/.ollama/models` and `/var/lib/ollama/.ollama/models` (feature 40)
 S-19.12  partly built: the projector's link is made but not yet given to the model server (S-14, vision)
-S-19.14  partly built: the rows of remembered download folders (S-19.19) and scan folders (S-19.17) come with those places (part 22e)
-S-19.15
-S-19.16  partly built: steps 1 to 4, 7 and 8 at start-up; the steps on disk (5, 6, 9, 10), staged edits (feature 26) and `--scan-dir` (part 22e)
-S-19.17
-S-19.18
+S-19.14  partly built: the rows of remembered download folders (S-19.19) come with that place
+S-19.15  partly built: adding, changing and removing scan folders by a staged edit from the Settings page, and finding or dropping their models at apply (S-2.7, S-2.9, feature 26)
+S-19.16  partly built: staged edits (feature 26); the steps on disk (5, 6, 9, 10) run for `--scan-dir` folders only so far
+S-19.18  partly built: the status is worked out (tested inside only); the report under `settings["local.scan_dirs"].folders` in `GET /admin/config`, with `source` and `models`, comes with feature 26
 S-19.19
 S-19.20
 S-19.21

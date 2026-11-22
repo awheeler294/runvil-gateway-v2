@@ -9,7 +9,9 @@
 //! set, and a cache model loading from the cache (S-19.8, S-19.5, S-19.40,
 //! S-19.4). In `found/others.rs` (part 22d): LM Studio's, Ollama's and
 //! Hermes' models, an Ollama tag loading through a link, not a copy, and a
-//! tag pulled again loading its new file (S-19.10 to S-19.14, S-19.46).
+//! tag pulled again loading its new file (S-19.10 to S-19.14, S-19.46). In
+//! `found/scan.rs` (part 22e): scan folders from `[local] scan_dirs` and
+//! `--scan-dir` (S-1.5, S-19.15 to S-19.17).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -83,3 +85,7 @@ mod loads;
 #[cfg(test)]
 #[path = "found/others.rs"]
 mod others;
+
+#[cfg(test)]
+#[path = "found/scan.rs"]
+mod scan;

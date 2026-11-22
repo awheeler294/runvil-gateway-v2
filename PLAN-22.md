@@ -697,3 +697,91 @@ Review fixes (each test written first; which failed before the fix):
   and `-00001-of-00000` is not a split (a plain model)
   (`s19_13_split_parts_match_in_any_letter_case_and_a_count_of_zero_is_no_split`
   and the title test failed first).
+
+## Done: 22e
+
+Behind the scenes only; nothing on the page changed. The Local list now also
+shows the models in scan folders, from `gateway.toml` and from `--scan-dir`.
+- **Scan folders (S-19.15, S-19.17):** each `[local] scan_dirs` folder (with
+  its `subfolders` switch) is looked at after every other place. In each, in
+  this order, each file once, at most 200 models: Hugging Face caches inside
+  it (the folder and its `hub` folder), the Gateway's download records two
+  levels down, the GGUF files in it (and with `subfolders` in every folder
+  below, at most 2,000 entries, the models folder skipped), LM Studio's
+  layout one and two folders down, and an Ollama layout. Rows are `added_by`
+  `scan_folder`, `location` `path`, not removable, named by the first file's
+  path (an Ollama tag as `ollama/<repo>:<tag>`); hidden models are left out.
+  The same folder given twice is looked at once.
+- **Only read:** nothing in a scan folder is created, changed, renamed or
+  deleted (inside tests compare every file before and after; outside tests
+  use the `Untouched` check). Folder links are never entered, file links and
+  the folders themselves are judged by their target's text first, and
+  another app's private folder or link folder and the Gateway's own link
+  folder are never entered.
+- **`--scan-dir` (S-1.5):** repeatable, several folders joined by `;`, empty
+  parts ignored, for this run only (`gateway.toml` is never written). Each
+  folder gets all of S-19.16's steps, the disk ones too (does not exist, not
+  a folder, inside a system folder, not readable; a link on the way judged
+  before it is followed, then the resolved folder checked again for a
+  private folder), in the spec's order. A refused folder is logged as
+  `--scan-dir folder skipped: <reason>` and start-up goes on; one already in
+  `gateway.toml` is not added twice. Without a value: `--scan-dir needs a
+  folder`, the usage text, exit status 2. The folders are places the test
+  safeguard checks at start (R-41.3), except those their text already
+  refuses.
+- **A scan folder's status (S-19.18):** worked out and tested inside only
+  (`ok`, `missing`, `permission_denied`, `unreadable`, `partial`; two
+  levels, `snapshots` one more, `hub` as deep again, at most 64 opens, the
+  spec's Windows error numbers). Shown in `GET /admin/config` with feature 26.
+
+Files: new `library/disk/scan.rs` (+ `scan-tests.rs`) and
+`library/disk/scan_status.rs` (+ `scan_status-tests.rs`), inside the
+library area; `startup/cli.rs`'s tests moved to `startup/cli-tests.rs` (a
+split inside the startup area, to stay under 500 lines); changes in
+`library/disk.rs`, `disk/others.rs`, `disk/links.rs`, `library/found.rs`
+(`recorded`), `library/routes.rs` (the `list_library` description),
+`settings.rs`, `settings/scan_dirs.rs` (the `subfolders` switch, the text
+steps for `--scan-dir`), `settings/folders.rs`, `settings/protected.rs`,
+`startup/places.rs` (+ a test), `startup/services.rs`, `main.rs`.
+Conformance: new `tests/found/scan.rs`. No new library.
+`docs/openapi.json` refreshed.
+
+Left for later: remembered download folders (S-19.19: their layout of one
+subfolder per revision comes with feature 23, which writes them); a slow
+scan folder (S-19.41: given up after a time and reported `slow`); the
+report in `GET /admin/config` and staged scan-folder edits (feature 26).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): a relative
+`--scan-dir` folder is read from the folder the Gateway was started in; a
+`--scan-dir` folder is listed as typed, not as the disk resolves it; a link
+on the way to a `--scan-dir` folder that may not be followed is refused with
+S-19.16 step 2's words; step 3's reason names `--scan-dir`; the 200-model
+cap counts before hidden models are left out; a model file found in an
+earlier step is left out of S-19.9's choice in later steps; `--scan-dir`
+folders have `subfolders` off; the status's folder links are never opened;
+the GGUF walk stops 64 folders down.
+
+Review fixes (each test written first; which failed before the fix):
+- **A shared projector no longer hides a version:** only model files count
+  when a scan folder's files are matched, never the projector, so a vision
+  repo's Q8_0 is listed beside its Q4_K_M (cache versions and download
+  records alike), and two Ollama tags sharing one file are two models
+  (`s19_17_versions_sharing_a_projector_are_all_listed` and
+  `s19_1_s19_17_two_ollama_tags_sharing_a_blob_are_two_models` failed first).
+- **The skip line is S-1.5's exactly:** `--scan-dir folder skipped:
+  <reason>`, without the folder (the outside test now checks the whole end
+  of the line; written with the fix).
+- **S-19.16's order for `--scan-dir`:** steps 5 and 6 (does not exist, not a
+  folder) now come before 7 and 8 (bare drive, credential folder), so
+  `--scan-dir X:\` with no X: drive says `Path does not exist`
+  (`s19_16_s1_5_disk_steps_5_and_6_come_before_steps_7_and_8` failed first;
+  the test picks a free letter from Windows' list of drive letters and
+  looks at no drive). A bare root is never a safeguard place.
+- **Missing tests added (passed at once):** a junction whose target is in
+  another app's private folder, and a network path, are refused with step
+  2's words and never walked (the private target is never made); a helper
+  model in a scan folder is hidden (S-19.5); Remove from disk refuses a
+  scan-folder model and leaves its file (S-19.24).
+- **The GGUF walk no longer calls itself:** it keeps a list of folders to
+  look at and stops 64 folders down
+  (`s19_17_the_walk_stops_64_folders_down` failed first).

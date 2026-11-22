@@ -49,7 +49,11 @@ compile_error!("test builds need debug assertions on, so the test safeguard (R-4
 fn main() -> ExitCode {
     let var = |name: &str| std::env::var_os(name);
     let command_line = cli::parse(std::env::args_os());
-    let places = Places::from_env(var);
+    // `--scan-dir` folders are places too (S-1.5, R-41.3); a relative one is
+    // read from the working folder.
+    let working_dir = std::env::current_dir().unwrap_or_default();
+    let places = Places::from_env(var)
+        .map(|places| places.with_scan_dir_args(command_line.scan_dirs(), working_dir));
     // The settings files the command line and the environment name are
     // judged from their text before any file is looked at (R-41).
     #[cfg(debug_assertions)]
@@ -136,7 +140,7 @@ fn main() -> ExitCode {
 /// (S-2.3): a variable already set wins. Its unreadable lines are reported
 /// when the settings are read ([`startup::config_file::read_settings`]).
 /// Gives the places worked out again from the environment, the settings
-/// file kept.
+/// file and the `--scan-dir` folders kept.
 fn load_dot_env(places: &Places) -> Places {
     let file = settings::dot_env::read(&settings::dot_env::beside(&places.settings_file));
     for (name, value) in &file.values {
@@ -145,7 +149,9 @@ fn load_dot_env(places: &Places) -> Places {
         }
     }
     Places::from_env(|name| std::env::var_os(name)).map_or(places.clone(), |fresh| {
-        fresh.with_settings_file(places.settings_file.clone())
+        fresh
+            .with_settings_file(places.settings_file.clone())
+            .with_scan_dir_args(places.scan_dir_args.clone(), places.working_dir.clone())
     })
 }
 

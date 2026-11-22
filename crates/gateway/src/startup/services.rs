@@ -9,6 +9,7 @@ use super::StartError;
 use super::places::Places;
 use super::tray::StartedMark;
 use crate::download;
+use crate::library::disk::scan::ScanDir;
 use crate::llama;
 use crate::log::Secrets;
 use crate::progress::Progress;
@@ -47,6 +48,7 @@ fn library(
                 .with_hf_cache(places.hf_cache.clone(), &var)
                 .with_default_hf_cache(default_cache, &var)
                 .with_other_apps(apps)
+                .with_scan_dirs(scan_dirs(places, settings, &var))
                 .with_embedding_model(settings.embedding_model.as_deref())
                 .with_jobs(jobs.clone()),
         )
@@ -60,6 +62,42 @@ fn library(
         tracing::warn!("the first look for models on disk could not start: {error}");
     }
     Ok(library)
+}
+
+/// The scan folders (S-19.15): `[local] scan_dirs` with their `subfolders`
+/// switch, then each `--scan-dir` folder S-19.16's steps accept (S-1.5), not
+/// added twice; a refused one is logged as `--scan-dir folder skipped:
+/// <reason>` (S-1.5's words) and start-up goes on. The system's variables
+/// are read through `var`.
+fn scan_dirs(
+    places: &Places,
+    settings: &settings::Settings,
+    var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> Vec<ScanDir> {
+    let switches = settings.folders.scan_subfolders.iter().copied();
+    let mut dirs: Vec<ScanDir> = places
+        .scan_dirs
+        .iter()
+        .zip(switches.chain(std::iter::repeat(false)))
+        .map(|(path, subfolders)| ScanDir {
+            path: path.clone(),
+            subfolders,
+        })
+        .collect();
+    for (text, leads) in places.command_line_scan_dirs() {
+        let checked = leads.and_then(|path| {
+            crate::library::disk::scan::checked_on_disk(&text, &path, var).map(|_| path)
+        });
+        match checked {
+            Err(reason) => tracing::warn!("--scan-dir folder skipped: {reason}"),
+            Ok(path) if !dirs.iter().any(|dir| dir.is(&path)) => dirs.push(ScanDir {
+                path,
+                subfolders: false,
+            }),
+            Ok(_) => {}
+        }
+    }
+    dirs
 }
 
 /// The services the routes and start-up share, as [`super::serving`] uses them.

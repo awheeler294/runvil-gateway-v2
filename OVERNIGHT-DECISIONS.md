@@ -1833,3 +1833,25 @@ The owner is away; these are within the spec and easy to change later.
      If Ollama later deletes that model, its disk space stays used until
      the Gateway's runtime cache is cleared (Clear, part 22j). If the
      Gateway is stopped mid-load, a small leftover link can stay there.
+
+## Sprint 11: feature 22 part e (scan folders and --scan-dir)
+
+264. **A relative `--scan-dir` folder is read from the folder the Gateway
+     was started in** (as usual for the command line; settings-file scan
+     folders are read from the settings file's folder, decision 229).
+265. **A `--scan-dir` folder is listed as typed**, not as the disk resolves
+     it.
+266. **A link on the way to a `--scan-dir` folder that may not be followed
+     is refused with S-19.16 step 2's words.**
+267. **A refused `--scan-dir` folder is logged as S-1.5 says, `--scan-dir
+     folder skipped: <reason>`**, and start-up goes on (22e review).
+268. **The 200-model limit per scan folder counts before hidden models are
+     left out.**
+269. **`--scan-dir` folders do not include subfolders.**
+270. **Left for later:** reading the remembered download folders (S-19.19)
+     comes with feature 23, which writes them; slow scan folders (S-19.41)
+     need a per-folder time limit and a kept status.
+271. **For the owner and the spec side:** a scan folder with "include
+     subfolders" on that happens to hold a Hugging Face cache lists GGUF
+     files from older snapshots too (by path); S-19.6 lists only the newest
+     snapshot for the real cache. Left as is.

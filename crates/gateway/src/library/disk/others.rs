@@ -56,7 +56,7 @@ pub(crate) fn existing(folders: &[PathBuf], links: &Path) -> Vec<PathBuf> {
 
 /// A model found in a folder of LM Studio's (`added_by` `lmstudio`) or
 /// Hermes' (`hermes`), as the library knows it (S-19.14).
-fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
+pub(super) fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
     let name = model.file.to_string_lossy().into_owned();
     let title = if added_by == "hermes" {
         hermes::title(&name)
@@ -82,7 +82,7 @@ fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
 }
 
 /// An Ollama tag as the library knows it (S-19.14).
-fn tag(model: &OllamaModel) -> Known {
+pub(super) fn tag(model: &OllamaModel) -> Known {
     let files = &model.files;
     Known {
         name: model.tag.name(),

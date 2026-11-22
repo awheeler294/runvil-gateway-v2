@@ -24,6 +24,9 @@ on what's new. Newest last.
 - **4:12 AM, feature 22 part c (models you put in yourself).** Model files you
   drop into the Gateway's models folder now show in the Local list and load;
   helper models (speech, embeddings and similar) stay hidden from the list.
+- **4:55 AM, feature 22 part d (LM Studio, Ollama, Hermes).** Models you
+  already have in LM Studio, Ollama or Hermes now show in the Local list and
+  load from where they are; those apps' folders are only read, never changed.
 
 ## Sketches waiting for your OK
 

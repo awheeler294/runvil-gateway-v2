@@ -31,6 +31,8 @@ pub(crate) struct Folders {
     pub(crate) hf_cache: Option<String>,
     /// `[local] scan_dirs`' folders as written, in order.
     pub(crate) scan_dirs: Vec<String>,
+    /// Each scan folder's `subfolders` switch, in the same order.
+    pub(crate) scan_subfolders: Vec<bool>,
 }
 
 impl Folders {
@@ -57,11 +59,15 @@ impl Folders {
         let cache_dir = check("local.cache_dir", cache_dir);
         let model_storage_dir = check("local.model_storage_dir", model_storage_dir);
         let hf_cache = check(HF_CACHE, hf_cache);
+        let (scan_dirs, scan_subfolders) = super::scan_dirs::with_subfolders(scan_dirs, problems)
+            .into_iter()
+            .unzip();
         Self {
             cache_dir,
             model_storage_dir,
             hf_cache,
-            scan_dirs: super::scan_dirs::checked(scan_dirs, problems),
+            scan_dirs,
+            scan_subfolders,
         }
     }
 
@@ -87,7 +93,7 @@ impl Folders {
 
 /// `text` without surrounding spaces, its leading `~` (alone, or before a
 /// `/` or `\`) read as `home`.
-fn expand(text: &str, home: &Path) -> PathBuf {
+pub(super) fn expand(text: &str, home: &Path) -> PathBuf {
     let text = text.trim();
     match text.strip_prefix('~') {
         Some("") => home.to_path_buf(),

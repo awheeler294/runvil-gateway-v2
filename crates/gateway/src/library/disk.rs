@@ -7,8 +7,8 @@
 //! Hugging Face cache in use ([`hf_cache`], S-19.6) and the default cache
 //! when another is set (S-19.40), then other apps' folders ([`others`]:
 //! LM Studio's, Ollama's and Hermes', S-19.10 to S-19.13). Hidden models are
-//! left out ([`hidden`], S-19.5). The remembered download folders and scan
-//! folders come in a later part of feature 22 (PLAN-22.md). Two Ollama tags
+//! left out ([`hidden`], S-19.5), then the scan folders ([`scan`], S-19.15 to
+//! S-19.17); the remembered download folders come later (S-19.19). Two Ollama tags
 //! sharing one file are two models (S-19.1).
 //!
 //! S-19.3: a model found on disk is not added when a model of its name is
@@ -34,6 +34,8 @@ pub(crate) mod lmstudio;
 pub(crate) mod models_folder;
 pub(crate) mod ollama;
 pub(crate) mod others;
+pub(crate) mod scan;
+pub(crate) mod scan_status;
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -107,6 +109,8 @@ pub(crate) struct Sources {
     pub(crate) jobs: Option<Jobs>,
     /// Other apps' folders (S-19.10, S-19.11, S-19.13), only ever read.
     pub(crate) apps: others::OtherApps,
+    /// The scan folders (S-19.15), only ever read.
+    pub(crate) scan: Vec<scan::ScanDir>,
 }
 
 impl Sources {
@@ -173,6 +177,12 @@ pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
             found.push(known);
         }
     }
+    for model in scan::found(&sources.scan, models_dir, &sources.apps.links) {
+        let (repo, snapshot) = (model.repo.as_deref(), model.snapshot.as_deref());
+        if !hides(&mut check, &model.known, repo, snapshot) {
+            found.push(model.known);
+        }
+    }
     found
 }
 
@@ -230,6 +240,14 @@ impl super::Library {
     #[must_use]
     pub(crate) fn with_other_apps(mut self, apps: others::OtherApps) -> Self {
         self.sources.apps = apps;
+        self
+    }
+
+    /// The same library, also listing, read only, the models in the scan
+    /// folders `dirs` (S-19.15, S-19.17), after every other place.
+    #[must_use]
+    pub(crate) fn with_scan_dirs(mut self, dirs: Vec<scan::ScanDir>) -> Self {
+        self.sources.scan = dirs;
         self
     }
 

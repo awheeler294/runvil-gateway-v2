@@ -96,6 +96,11 @@ pub(crate) struct Places {
     /// Other apps' folders: LM Studio's, Ollama's and Hermes' (S-19.10,
     /// S-19.11, S-19.13), only ever read.
     pub(crate) others: Others,
+    /// The `--scan-dir` folders of this run as typed (S-1.5).
+    pub(crate) scan_dir_args: Vec<String>,
+    /// The folder a relative `--scan-dir` folder is read from: the working
+    /// folder the Gateway was started in.
+    pub(crate) working_dir: PathBuf,
 }
 
 /// The environment does not say where the home folder is.
@@ -160,7 +165,38 @@ impl Places {
             hf_cache,
             scan_dirs: Vec::new(),
             others,
+            scan_dir_args: Vec::new(),
+            working_dir: PathBuf::new(),
         })
+    }
+
+    /// These places with the `--scan-dir` folders `args` as typed (S-1.5), a
+    /// relative one read from `working_dir`.
+    #[must_use]
+    pub(crate) fn with_scan_dir_args(mut self, args: Vec<String>, working_dir: PathBuf) -> Self {
+        self.scan_dir_args = args;
+        self.working_dir = working_dir;
+        self
+    }
+
+    /// The `--scan-dir` folders, each as typed (surrounding spaces removed)
+    /// with where it leads (`~` the home folder, a relative one read from
+    /// the working folder), or the refusal of S-19.16's steps 1 to 3, judged
+    /// before any file call.
+    pub(crate) fn command_line_scan_dirs(&self) -> Vec<(String, Result<PathBuf, String>)> {
+        use crate::library::disk::scan::COMMAND_LINE;
+        use crate::settings::scan_dirs::{early_refusal, placed};
+        self.scan_dir_args
+            .iter()
+            .map(|text| {
+                let text = text.trim();
+                let leads = match early_refusal(COMMAND_LINE, text) {
+                    Some(refusal) => Err(refusal),
+                    None => Ok(placed(text, &self.home, &self.working_dir)),
+                };
+                (text.to_owned(), leads)
+            })
+            .collect()
     }
 
     /// Where C-12.1 looks for the settings file, given `--config`'s value
@@ -295,7 +331,7 @@ impl Places {
     }
 
     /// Every place, named, in a fixed order: the program's own, the scan
-    /// folders, then other apps' folders (R-41.3).
+    /// folders (`--scan-dir` ones too), then other apps' folders (R-41.3).
     #[cfg_attr(
         not(debug_assertions),
         expect(dead_code, reason = "only the test safeguard lists the places")
@@ -321,6 +357,13 @@ impl Places {
             place("Hugging Face cache", &self.hf_cache),
         ];
         all.extend(self.scan_dirs.iter().map(|path| place("scan folder", path)));
+        all.extend(
+            self.command_line_scan_dirs()
+                .into_iter()
+                .filter(|(text, _)| crate::settings::scan_dirs::late_refusal(text).is_none())
+                .filter_map(|(_, leads)| leads.ok())
+                .map(|path| place("scan folder named with --scan-dir", &path)),
+        );
         all.extend(self.others.places());
         all
     }

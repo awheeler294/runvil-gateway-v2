@@ -1,5 +1,6 @@
 //! The command line (C-3.6): `--version`, `--help`, `--config <PATH>` (C-12.1), `--profile
-//! <NAME>` (C-12.2), `--no-tray`, `--print-url`, `--browser`, `--login` and the `diagnostics`
+//! <NAME>` (C-12.2), `--no-tray`, `--print-url`, `--browser`, `--login`, `--scan-dir` (S-1.5;
+//! without a folder: `--scan-dir needs a folder` and the usage text) and the `diagnostics`
 //! subcommand (S-1.27), which takes `--config` too, before or after it. `--version`, `--help`
 //! and `diagnostics` answer before any file is written or the log is touched (S-1.1 step 1;
 //! the owner's sprint-1 answer). `--install-llama-cpp` (S-1.6) installs llama.cpp and exits,
@@ -103,6 +104,13 @@ struct Cli {
         help = "With --install-llama-cpp: allow a download over 1 GB"
     )]
     confirm_large: bool,
+    /// `--scan-dir <FOLDER>` (S-1.5), repeatable.
+    #[arg(
+        long = "scan-dir",
+        value_name = "FOLDER",
+        help = "Also look for models in this folder, for this run only (several may be joined by the path separator; repeatable)"
+    )]
+    scan_dir: Vec<String>,
     /// The subcommand, if any.
     #[command(subcommand)]
     command: Option<Sub>,
@@ -190,6 +198,21 @@ impl CommandLine {
         self.0.as_ref().ok().and_then(|cli| cli.profile.clone())
     }
 
+    /// The `--scan-dir` folders as typed (S-1.5), in order: each value split
+    /// at the system's path separator (`;` on Windows, `:` elsewhere), empty
+    /// parts left out.
+    pub(crate) fn scan_dirs(&self) -> Vec<String> {
+        let separator = if cfg!(windows) { ';' } else { ':' };
+        self.0
+            .as_ref()
+            .map_or(&[][..], |cli| cli.scan_dir.as_slice())
+            .iter()
+            .flat_map(|value| value.split(separator))
+            .filter(|part| !part.trim().is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
     /// What the command line asks for, printing any answer it asks for.
     pub(crate) fn answer(self) -> Asked {
         match self.0 {
@@ -208,6 +231,13 @@ impl CommandLine {
                 login: cli.login,
                 no_tray: cli.no_tray,
             }),
+            Err(error) if is_scan_dir_without_value(&error) => {
+                // S-1.5's own words, then the usage text.
+                let usage = command().render_usage();
+                let mut stderr = std::io::stderr().lock();
+                let _ = writeln!(stderr, "error: --scan-dir needs a folder\n\n{usage}");
+                Asked::Exit(ExitCode::from(2))
+            }
             Err(error) => {
                 // Standard output may be missing; there is nowhere else to say it.
                 let _ = error.print();
@@ -228,6 +258,19 @@ impl CommandLine {
     }
 }
 
+/// Whether `error` is `--scan-dir` given without a folder (S-1.5).
+fn is_scan_dir_without_value(error: &clap::Error) -> bool {
+    error.kind() == clap::error::ErrorKind::InvalidValue
+        && matches!(
+            error.get(ContextKind::InvalidArg),
+            Some(clap::error::ContextValue::String(arg)) if arg.starts_with("--scan-dir")
+        )
+        && matches!(
+            error.get(ContextKind::InvalidValue),
+            Some(clap::error::ContextValue::String(value)) if value.is_empty()
+        )
+}
+
 /// Reads the command line `args` (the program's own path first) and prints
 /// any answer it asks for.
 #[cfg(test)]
@@ -236,185 +279,5 @@ fn read(args: impl IntoIterator<Item = OsString>) -> Asked {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::ffi::OsString;
-    use std::process::ExitCode;
-
-    use super::{Asked, Install, Launch, read};
-
-    fn args(list: &[&str]) -> Vec<OsString> {
-        list.iter().map(OsString::from).collect()
-    }
-
-    #[test]
-    fn no_arguments_serve() {
-        assert_eq!(
-            read(args(&["runvil-gateway.exe"])),
-            Asked::Serve(Launch::default())
-        );
-    }
-
-    #[test]
-    fn print_url_browser_and_login_are_read() {
-        assert_eq!(
-            read(args(&["x", "--print-url"])),
-            Asked::Serve(Launch {
-                print_url: true,
-                ..Launch::default()
-            })
-        );
-        assert_eq!(
-            read(args(&["x", "--browser", "--login"])),
-            Asked::Serve(Launch {
-                browser: true,
-                login: true,
-                ..Launch::default()
-            })
-        );
-    }
-
-    #[test]
-    fn version_and_help_exit_with_success() {
-        assert_eq!(
-            read(args(&["x", "--version"])),
-            Asked::Exit(ExitCode::SUCCESS)
-        );
-        assert_eq!(read(args(&["x", "--help"])), Asked::Exit(ExitCode::SUCCESS));
-    }
-
-    #[test]
-    fn c12_1_config_names_the_settings_file() {
-        let parsed = super::parse(args(&["x", "--config", "my.toml", "--browser"]));
-        assert_eq!(parsed.config(), Some(std::path::PathBuf::from("my.toml")));
-        assert_eq!(
-            parsed.answer(),
-            Asked::Serve(Launch {
-                browser: true,
-                ..Launch::default()
-            })
-        );
-        assert_eq!(super::parse(args(&["x"])).config(), None);
-        assert_eq!(
-            read(args(&["x", "--config"])),
-            Asked::Exit(ExitCode::from(2))
-        );
-    }
-
-    #[test]
-    fn c12_2_s1_2_profile_names_the_profile_for_this_run() {
-        let parsed = super::parse(args(&["x", "--profile", "work"]));
-        assert_eq!(parsed.profile().as_deref(), Some("work"));
-        assert_eq!(parsed.answer(), Asked::Serve(Launch::default()));
-        assert_eq!(super::parse(args(&["x"])).profile(), None);
-        assert_eq!(
-            read(args(&["x", "--profile"])),
-            Asked::Exit(ExitCode::from(2))
-        );
-    }
-
-    #[test]
-    fn c3_6_no_tray_is_read() {
-        assert_eq!(
-            read(args(&["x", "--no-tray", "--login"])),
-            Asked::Serve(Launch {
-                no_tray: true,
-                login: true,
-                ..Launch::default()
-            })
-        );
-    }
-
-    #[test]
-    fn s1_27_diagnostics_is_a_subcommand_taking_config_before_or_after() {
-        for list in [
-            &["x", "diagnostics"][..],
-            &["x", "diagnostics", "--config", "my.toml"],
-            &["x", "--config", "my.toml", "diagnostics"],
-        ] {
-            let parsed = super::parse(args(list));
-            let config = parsed.config();
-            assert_eq!(parsed.answer(), Asked::Diagnostics, "{list:?}");
-            if list.len() > 2 {
-                assert_eq!(config, Some(std::path::PathBuf::from("my.toml")));
-            }
-        }
-        assert_eq!(
-            read(args(&["x", "diagnostics", "--nope"])),
-            Asked::Exit(ExitCode::from(2))
-        );
-    }
-
-    /// C-3.6 lists no `help` subcommand, so it is an unknown argument and
-    /// `--help` does not offer it.
-    #[test]
-    fn c3_6_there_is_no_help_subcommand() {
-        assert_eq!(read(args(&["x", "help"])), Asked::Exit(ExitCode::from(2)));
-        assert_eq!(
-            read(args(&["x", "help", "diagnostics"])),
-            Asked::Exit(ExitCode::from(2))
-        );
-        let usage = super::command().render_help().to_string();
-        assert!(
-            !usage
-                .lines()
-                .any(|line| line.trim_start().starts_with("help")),
-            "{usage}"
-        );
-    }
-
-    #[test]
-    fn s1_6_install_options_are_read() {
-        assert_eq!(
-            read(args(&["x", "--install-llama-cpp"])),
-            Asked::InstallLlama(Install::default())
-        );
-        assert_eq!(
-            read(args(&[
-                "x",
-                "--install-llama-cpp",
-                "--backend",
-                "cuda",
-                "--llama-tag",
-                "b12503",
-                "--confirm-large",
-            ])),
-            Asked::InstallLlama(Install {
-                backend: Some("cuda".to_owned()),
-                tag: Some("b12503".to_owned()),
-                confirm_large: true,
-            })
-        );
-        // `auto` is accepted (OVERNIGHT-DECISIONS.md 170).
-        assert_eq!(
-            read(args(&["x", "--install-llama-cpp", "--backend", "auto"])),
-            Asked::InstallLlama(Install {
-                backend: Some("auto".to_owned()),
-                ..Install::default()
-            })
-        );
-    }
-
-    #[test]
-    fn s1_6_missing_value_unknown_backend_or_no_install_is_a_usage_error() {
-        for list in [
-            &["x", "--install-llama-cpp", "--backend"][..],
-            &["x", "--install-llama-cpp", "--llama-tag"],
-            &["x", "--install-llama-cpp", "--backend", "sycl"],
-            &["x", "--install-llama-cpp", "--backend", "CPU"],
-            &["x", "--backend", "cpu"],
-            &["x", "--llama-tag", "b1"],
-            &["x", "--confirm-large"],
-        ] {
-            assert_eq!(read(args(list)), Asked::Exit(ExitCode::from(2)), "{list:?}");
-        }
-    }
-
-    #[test]
-    fn unknown_arguments_are_a_usage_error() {
-        assert_eq!(read(args(&["x", "--nope"])), Asked::Exit(ExitCode::from(2)));
-        assert_eq!(
-            read(args(&["x", "--browser=yes"])),
-            Asked::Exit(ExitCode::from(2))
-        );
-    }
-}
+#[path = "cli-tests.rs"]
+mod tests;
