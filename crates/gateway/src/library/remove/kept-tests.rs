@@ -247,7 +247,7 @@ async fn s19_43_s3_11_removal_takes_a_location_code_never_a_public_name() {
     let plan = Arc::clone(&library).removal(&code).await.unwrap().unwrap();
     assert_eq!(plan.name, text(&file));
     assert_eq!(plan.repo, None);
-    let freed = Arc::clone(&library).remove(plan.name).await.unwrap();
+    let freed = Arc::clone(&library).remove(plan.name, ()).await.unwrap();
     assert_eq!(freed, 5);
     assert!(!file.exists());
     let unknown = Arc::clone(&library)

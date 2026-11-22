@@ -88,6 +88,7 @@ fn caches(places: &Places, settings: &settings::Settings) -> crate::library::cac
             models: places.models_dir.clone(),
             llama: places.llama_dir.clone(),
             logs: places.logs_dir.clone(),
+            settings: places.settings_file.clone(),
         },
         var: Arc::new(|name: &str| std::env::var_os(name)),
         // pip and npm run in the temporary folder, never the working folder.

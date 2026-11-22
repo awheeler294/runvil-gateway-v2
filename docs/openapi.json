@@ -315,6 +315,349 @@
         }
       }
     },
+    "/admin/caches/clear": {
+      "post": {
+        "operationId": "clear_caches",
+        "description": "Empties the Gateway's own caches named in `keys`; this cannot be undone. Only `gateway_runtime` (its working files) and `gateway_models` (the models folder, only when named) are ever emptied; every other cache, the Hugging Face cache, other apps' folders, the logs, the settings and the llama.cpp install are never touched, and their result says why. Files a loading or loaded model or a download uses, scan and remembered download folders, and files named by their path in the settings are kept, and links and junctions are removed as links, never followed. New loads, and while the models folder is cleared new downloads, wait until it is done. The answer ends with the cache sizes measured again; to see what a clear would remove first, use list_caches.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "`POST /admin/caches/clear`'s body (S-19.38), for the OpenAPI document\nonly: the route reads the body itself, so its refusals keep the spec's\nwords.",
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "description": "The caches to empty, by key; a key named twice counts once.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "keys"
+                ]
+              },
+              "example": {
+                "keys": [
+                  "gateway_runtime",
+                  "hf_hub"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What each cache named freed, and the sizes now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "`POST /admin/caches/clear`'s answer (S-19.38).",
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "description": "One result per cache named, in the order first named.",
+                      "type": "array",
+                      "items": {
+                        "description": "One result of `POST /admin/caches/clear` (S-19.38).",
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "description": "The cache's key.",
+                            "type": "string"
+                          },
+                          "freed_bytes": {
+                            "description": "The bytes freed.",
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0
+                          },
+                          "removed_entries": {
+                            "description": "The entries directly in its folder that were removed.",
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0
+                          },
+                          "errors": {
+                            "description": "Why it was not cleared, each entry kept because it is in use\n(`<path> is in use`), and each that could not be deleted.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "freed_bytes",
+                          "removed_entries",
+                          "errors"
+                        ]
+                      }
+                    },
+                    "freed_bytes": {
+                      "description": "The bytes freed, added up.",
+                      "type": "integer",
+                      "format": "uint64",
+                      "minimum": 0
+                    },
+                    "sizes": {
+                      "description": "The cache sizes, measured again.",
+                      "type": "object",
+                      "properties": {
+                        "caches": {
+                          "description": "The rows, in order.",
+                          "type": "array",
+                          "items": {
+                            "description": "One row of `GET /admin/caches` (S-19.36).",
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "description": "The row's name.",
+                                "type": "string"
+                              },
+                              "group": {
+                                "description": "`packages`, `compile`, `models` or `gateway`.",
+                                "type": "string"
+                              },
+                              "opt_in": {
+                                "description": "Whether it is only ever cleared when named.",
+                                "type": "boolean"
+                              },
+                              "paths": {
+                                "description": "Its folders that are folders now, each once.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "measured_paths": {
+                                "description": "The folders measured.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "size_bytes": {
+                                "description": "The bytes of every file below its measured folders.",
+                                "type": "integer",
+                                "format": "uint64",
+                                "minimum": 0
+                              },
+                              "entry_count": {
+                                "description": "The entries directly in its measured folders.",
+                                "type": "integer",
+                                "format": "uint64",
+                                "minimum": 0
+                              },
+                              "system_disk_bytes": {
+                                "description": "For the Hugging Face rows, the bytes on the drive the system runs\nfrom; else null.",
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "format": "uint64",
+                                "minimum": 0
+                              },
+                              "present": {
+                                "description": "Whether it has any folder.",
+                                "type": "boolean"
+                              },
+                              "clearable": {
+                                "description": "Whether \"clear\" may empty it (the program's own caches only).",
+                                "type": "boolean"
+                              },
+                              "clear_size_bytes": {
+                                "description": "What a clear would remove now, in bytes.",
+                                "type": "integer",
+                                "format": "uint64",
+                                "minimum": 0
+                              },
+                              "clear_entry_count": {
+                                "description": "What a clear would remove now, in entries.",
+                                "type": "integer",
+                                "format": "uint64",
+                                "minimum": 0
+                              },
+                              "blocked_reason": {
+                                "description": "Why it is not cleared, or null.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "group",
+                              "opt_in",
+                              "paths",
+                              "measured_paths",
+                              "size_bytes",
+                              "entry_count",
+                              "system_disk_bytes",
+                              "present",
+                              "clearable",
+                              "clear_size_bytes",
+                              "clear_entry_count",
+                              "blocked_reason"
+                            ]
+                          }
+                        },
+                        "total_bytes": {
+                          "description": "The sizes of the present rows, added up.",
+                          "type": "integer",
+                          "format": "uint64",
+                          "minimum": 0
+                        },
+                        "clearable_bytes": {
+                          "description": "The clear sizes of the present, clearable rows that are not opt-in.",
+                          "type": "integer",
+                          "format": "uint64",
+                          "minimum": 0
+                        },
+                        "free_bytes": {
+                          "description": "The free space on the drive of `<home>/.runvil`, else of the home\nfolder; null when neither can be read.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "uint64",
+                          "minimum": 0
+                        },
+                        "total_disk_bytes": {
+                          "description": "That drive's size, or null.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "uint64",
+                          "minimum": 0
+                        },
+                        "refreshing": {
+                          "description": "Whether a row is still being measured in the background.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "caches",
+                        "total_bytes",
+                        "clearable_bytes",
+                        "free_bytes",
+                        "total_disk_bytes",
+                        "refreshing"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "results",
+                    "freed_bytes",
+                    "sizes"
+                  ]
+                },
+                "example": {
+                  "results": [
+                    {
+                      "key": "gateway_runtime",
+                      "freed_bytes": 52428800,
+                      "removed_entries": 1,
+                      "errors": [
+                        "C:\\Users\\me\\.runvil\\runtime\\llama-cpu-0123456789abcdef is in use"
+                      ]
+                    },
+                    {
+                      "key": "hf_hub",
+                      "freed_bytes": 0,
+                      "removed_entries": 0,
+                      "errors": [
+                        "The Gateway never deletes from the Hugging Face cache."
+                      ]
+                    }
+                  ],
+                  "freed_bytes": 52428800,
+                  "sizes": {
+                    "caches": [
+                      {
+                        "key": "hf_hub",
+                        "group": "models",
+                        "opt_in": true,
+                        "paths": [
+                          "C:\\Users\\me\\.cache\\huggingface\\hub"
+                        ],
+                        "measured_paths": [
+                          "C:\\Users\\me\\.cache\\huggingface\\hub"
+                        ],
+                        "size_bytes": 5833840897,
+                        "entry_count": 3,
+                        "system_disk_bytes": 5833840897,
+                        "present": true,
+                        "clearable": false,
+                        "clear_size_bytes": 0,
+                        "clear_entry_count": 0,
+                        "blocked_reason": "The Gateway never deletes from the Hugging Face cache."
+                      },
+                      {
+                        "key": "gateway_runtime",
+                        "group": "gateway",
+                        "opt_in": false,
+                        "paths": [
+                          "C:\\Users\\me\\.runvil\\runtime"
+                        ],
+                        "measured_paths": [
+                          "C:\\Users\\me\\.runvil\\runtime"
+                        ],
+                        "size_bytes": 31457280,
+                        "entry_count": 1,
+                        "system_disk_bytes": null,
+                        "present": true,
+                        "clearable": true,
+                        "clear_size_bytes": 0,
+                        "clear_entry_count": 0,
+                        "blocked_reason": null
+                      }
+                    ],
+                    "total_bytes": 5865298177,
+                    "clearable_bytes": 0,
+                    "free_bytes": 120311513088,
+                    "total_disk_bytes": 511101108224,
+                    "refreshing": false
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/caches/{key}": {
       "get": {
         "operationId": "list_cache_entries",

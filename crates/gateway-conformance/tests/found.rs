@@ -18,7 +18,9 @@
 //! always none (S-19.27). In `found/browse.rs` (part 22h): suggested folders
 //! and the folder browser, inside the test's own folder only (S-19.20 to
 //! S-19.23). In `found/caches.rs` (part 22i): cache sizes and the Hugging
-//! Face cache's breakdown, only read (S-19.33 to S-19.37).
+//! Face cache's breakdown, only read (S-19.33 to S-19.37). In
+//! `found/clear.rs` (part 22j): clearing the Gateway's own caches in the
+//! test's own home, every other cache refused and untouched (S-19.38).
 //!
 //! In part 22a's tests other apps' folders are only ever named as text: a
 //! place outside the temporary folder is a folder at its drive's root that
@@ -112,3 +114,7 @@ mod browse;
 #[cfg(test)]
 #[path = "found/caches.rs"]
 mod caches;
+
+#[cfg(test)]
+#[path = "found/clear.rs"]
+mod clear;

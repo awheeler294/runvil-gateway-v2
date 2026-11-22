@@ -1273,3 +1273,154 @@ More decisions proposed: the breakdown answer gains `truncated` (the spec
 has no mark; S-19.23's word); the breakdown's walk stops 1 s before the
 request's 10 s; pip and npm run in the temporary folder; the shared
 runner keeps at most 1 MiB of each stream for its other callers.
+
+## Done: 22j
+
+Behind the scenes only; nothing on the page changed (the cache sizes and
+Clear screen waits for the approved sketch and the Settings, System
+section).
+- **Clear (S-19.38):** `POST /admin/caches/clear` with `{"keys": [...]}`
+  empties only the Gateway's own caches: `gateway_runtime`, and
+  `gateway_models` only when named. Every other key (other programs'
+  caches, the Hugging Face rows, the logs, the llama.cpp install), and an
+  own folder refused by S-19.35's checks, gets its `blocked_reason` in its
+  result and nothing is touched. The answer: each key's `freed_bytes`,
+  `removed_entries` and `errors`, the total freed, and the cache sizes
+  measured again. Bad bodies are 400 `malformed_request` with the spec's
+  words; a key named twice counts once.
+- **Every delete is checked as Remove from disk's are** (`remove/erase.rs`):
+  the entry is opened as itself, where its handle really is must be inside
+  the folder being cleared and not kept, and it is deleted through that
+  same handle. A link or junction is deleted as the link, never followed;
+  a folder only once it is empty. Another app's private or link folder is
+  never entered or deleted. Walks go at most 64 folders down.
+- **Kept and reported `<path> is in use`:** the files of a model that is
+  downloading, loading or loaded, and the whole folder of such a model's
+  Hugging Face repo and of a download under way; an Ollama tag's links
+  while its model starts or runs; a processor-only copy while the process
+  its owner file names runs (S-1.16's rule). Ollama's own files are never
+  touched (only the Gateway's links go).
+- **Kept quietly (S-19.26, decision 224):** the Hugging Face caches,
+  LM Studio's, Ollama's and Hermes' folders and scan folders that sit
+  inside the folder; remembered download folders (read from
+  `download-folders.toml`, only to keep them); files a `[[local_model]]`
+  entry names by its path (a download it names as `org/repo:QUANT` is
+  cleared and the entry reads `downloaded: false`); the program's other
+  folders and the settings file with its companions; everything directly
+  in `<home>/.runvil` when the models folder is that folder.
+  `runtime/llama-slots` stays, emptied, while a model server starts or
+  runs.
+- **While it clears:** new loads wait, and while the models folder is
+  cleared a new download gets the removal's 409 `remove_in_progress`.
+- **Clear sizes (S-19.34):** `clear_size_bytes` and `clear_entry_count`
+  of the two own caches now count what a clear would remove now, by the
+  same walk without deleting.
+- **Access:** this computer only, with the key or the sign-in cookie; in
+  the cross-site, cookie, access and keyless tests.
+
+Files: new `library/caches/clear.rs` (the walk, the library's clear) and
+`library/caches/keep.rs` (what is kept), with `clear-tests.rs`, and two
+examples, inside the library area; changes in `library/caches.rs`
+(`Measured` clear sizes), `caches/answer.rs` (the answer, `blocked_reason`
+shared), `caches/routes.rs` (the route, the key checks), `caches/rows.rs`
+(`KEYS`, the settings file in `Own`), `remove/erase.rs` (Clear's entries:
+links and empty folders), `settings/protected.rs` (`other_apps_folder`),
+`llama/loads/hold.rs` (`held`), `llama/fallback/leftovers.rs` (two helpers
+shared), `downloads.rs`, `downloads/job.rs`, `downloads/removal.rs` (the
+hold), `startup/services.rs`, `http-tests.rs`, `http-keyless-tests.rs`.
+Conformance: new `tests/found/clear.rs`; `security.rs` (CHANGING),
+`access.rs`. No new library. `docs/openapi.json` and the page's types
+refreshed; `api.ts` is at 495 lines, so its generator was not split.
+`not-yet-built.txt`: S-19.34 removed; S-19.26 now misses only Remove from
+disk in remembered folders (feature 23); S-19.38 partly built (a save
+being written and the kept saved conversations: saving before an idle
+unload, S-10.18, is feature 11's and not built).
+
+Tests (each seen failing first, except where said): the 5 clear walk tests
+and the 2 erase tests failed first; the refusals test passed against the
+stub (the refusals were written with it); the key-list test was written
+with the route and the download-hold test after it, both passed at once;
+the 4 outside tests were written after the route and passed at once. The
+models-folder test found that a library made without other apps kept no
+scan folder (its link folder was empty); the keeper now names the
+Gateway's own link folder itself.
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): new loads, and new
+downloads while the models folder is cleared, wait or are refused with the
+removal's words; a repo folder in use is kept whole (its versions share a
+projector); a copy is in use while its owner runs; `llama-slots` stays
+while a model server runs; the program's other folders, the settings and
+the state folder's own files are kept; `clear_size_bytes` counts what is
+freed (a link or a file another name keeps counts 0); `removed_entries`
+and `clear_entry_count` count entries directly in the folder that go
+entirely; the key count is checked as sent; results follow the order
+first named; failures read `could not delete <path>: <reason>`; paths are
+shown to every caller; Clear is not limited in time, as Remove is not.
+
+Review fixes (each test written first and seen failing, except where said):
+- **A folder that is, or lies inside, a place Clear never empties is
+  refused whole:** when another app's models folder (LM Studio, Ollama,
+  Hermes), the Hugging Face cache, a scan folder or a remembered download
+  folder is the models folder or holds it, `gateway_models` answers `<path>
+  is or lies inside <place>; it is not cleared`, nothing is touched and its
+  clear size is 0. Such places inside the folder are kept whole. Before,
+  Remove from disk's rule (a place holding the models folder keeps nothing
+  of it) let Clear delete that app's files
+  (`s19_26_s19_38_an_app_or_scan_folder_that_is_or_holds_the_models_folder_refuses_the_row`;
+  the outside Ollama test passed at once).
+- **The holds last as long as the deleting:** the held-back loads and
+  downloads now go with the disk work (owned guards), so a caller going
+  away mid-clear no longer lets a load or download start while files are
+  deleted. Remove from disk had the same gap; fixed the same way
+  (`s19_38_s19_24_the_holds_outlive_a_dropped_request`).
+- **Checked again right before deleting:** each key's row is judged again
+  just before it is emptied, and a link or junction on the way from
+  `.runvil` to it refuses it with `Cache root is a symlink: <path>`,
+  nothing followed
+  (`s19_35_s19_38_a_state_folder_turned_link_is_refused_nothing_followed`).
+- **Links to kept files are kept:** a `[[local_model]]` file (or a file in
+  use) reached through a junction keeps that junction
+  (`s19_26_s19_38_an_entry_file_reached_through_a_junction_keeps_the_junction`).
+- **Hard links:** a file's bytes count once when all its names inside the
+  folder go; the clear-size walk stops after two minutes (decision 310)
+  (`s19_34_s19_38_a_hard_linked_file_counts_once_when_all_its_names_go`).
+- **The settings file is known by what it is**, also when written in its
+  8.3 short form (`s19_34_s19_38_the_settings_file_is_kept_by_what_it_is_not_its_spelling`).
+- **Test added (passed at once):** a download under way keeps its files.
+- Files: the walk moved to a new `library/caches/empty.rs` (split from
+  `clear.rs`, to stay under 500 lines); new `caches/clear-safety-tests.rs`;
+  changes in `remove/kept.rs` (`all`, `at_or_holding`), `remove/erase.rs`
+  (an entry's identity and names), `remove.rs` and `remove/routes.rs`
+  (holds), `llama/loads.rs` and `loads/hold.rs` (owned guards).
+
+More decisions proposed: the refusal's words above; such a refused row's
+`blocked_reason` in the cache sizes stays as the spec gives it (only the
+clear size is 0); a scan folder holding the models folder (your home
+folder, say) now stops Clear of the models folder (Remove from disk is
+unchanged, decision 288).
+
+Second review fixes (each test written first and seen failing, except where
+said; new `caches/clear-spelling-tests.rs`):
+- **The way from `.runvil` is worked out by what each folder is:** each
+  folder on the way to the cleared folder is compared with the state folder
+  where it really leads (letter case and 8.3 names do not matter), so a
+  link on the way is found however the folders are written; a folder whose
+  text says it lies in `.runvil` but whose way cannot be worked out is
+  refused (`s19_35_s19_38_a_link_on_the_way_is_found_however_the_folders_are_spelled`).
+- **8.3 names of kept links:** a place's last part is read as its long name,
+  so `<models>\MYLONG~1\Mine.gguf` keeps the junction
+  (`s19_26_s19_38_an_entry_through_a_short_named_junction_keeps_it`).
+- **When Clear cannot tell what to keep, it clears nothing:** a
+  `download-folders.toml` or `hf-cache-history.toml` that is there but over
+  64 KiB, not text, not TOML, without its list, holding something other than
+  absolute paths, or naming over 64 remembered folders, or an LM Studio
+  settings file that cannot be read, refuses both own caches with `<path>
+  is not cleared: <file> could not be read (<why>), so what it must keep is
+  not known` (`s19_38_a_list_of_kept_places_that_cannot_be_read_stops_the_clear`).
+  Earlier Hugging Face cache locations are now kept places too.
+- **A scan, app or remembered folder reached through a junction inside the
+  folder keeps that junction**
+  (`s19_26_s19_38_a_scan_folder_reached_through_a_junction_keeps_the_junction`).
+- **Test added (passed at once):** kept places spelled another way (capitals
+  and a trailing separator; `\?\`) still count
+  (`s19_26_s19_38_kept_places_spelled_another_way_still_count`).

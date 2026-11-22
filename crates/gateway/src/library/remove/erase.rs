@@ -4,7 +4,10 @@
 //! as it is: a link there is only a link (S-19.26), so removing it never
 //! touches what it leads to. The file is deleted only when it sits, so
 //! located, inside the models folder, resolved too; a folder (a junction
-//! included) is never deleted.
+//! included) is never deleted. Clear (S-19.38) uses the same checks for
+//! every entry of a folder it empties ([`delete_entry_inside`]): there a
+//! link or junction to a folder is deleted as the link itself, and a folder
+//! only when it is empty, through its own handle.
 //!
 //! On Windows the check and the deletion use one open handle: the file is
 //! opened as itself (a link not followed), the handle's own final path is
@@ -107,13 +110,84 @@ pub(crate) fn located(path: &Path) -> io::Result<PathBuf> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     judged(parent)?;
-    Ok(std::fs::canonicalize(parent)?.join(name))
+    Ok(long_name(&std::fs::canonicalize(parent)?.join(name)))
+}
+
+/// `path` with its last part's 8.3 short name, if it has one, written as
+/// its long name (asked of the folder, not followed when it is a link), so
+/// it reads as a walk finds it; `path` as it is when it cannot be asked.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "a file's long name is read only through the Windows API (windows-sys)"
+)]
+fn long_name(path: &Path) -> PathBuf {
+    use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+    use windows_sys::Win32::Storage::FileSystem::GetLongPathNameW;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut buffer = vec![0u16; 1024];
+    for _ in 0..2 {
+        let Ok(capacity) = u32::try_from(buffer.len()) else {
+            break;
+        };
+        // SAFETY: `wide` is NUL-terminated and `buffer` holds `capacity`
+        // characters; both live through the call.
+        let written = unsafe { GetLongPathNameW(wide.as_ptr(), buffer.as_mut_ptr(), capacity) };
+        let Ok(written) = usize::try_from(written) else {
+            break;
+        };
+        if written == 0 || written > 32_768 {
+            break;
+        }
+        if written < buffer.len() {
+            buffer.truncate(written);
+            return PathBuf::from(std::ffi::OsString::from_wide(&buffer));
+        }
+        buffer = vec![0u16; written + 1];
+    }
+    path.to_path_buf()
+}
+
+/// `path` as it is: other systems have no 8.3 short names.
+#[cfg(not(windows))]
+fn long_name(path: &Path) -> PathBuf {
+    path.to_path_buf()
 }
 
 /// The space deleting a file frees: none for a link, or for a file whose
 /// bytes another name (a hard link) keeps; else its size.
 fn freed(link: bool, names: u64, size: u64) -> u64 {
     if link || names > 1 { 0 } else { size }
+}
+
+/// What deleting one entry frees, and, for a file other names keep, what
+/// Clear needs to count its bytes once all its names are gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Gone {
+    /// The bytes deleting this name alone frees.
+    pub(crate) frees: u64,
+    /// For a file with several names (hard links): its identity (volume or
+    /// device, and number), its number of names and its size.
+    pub(crate) shared: Option<((u64, u64), u64, u64)>,
+}
+
+impl Gone {
+    /// A folder, or a link to one: nothing freed.
+    fn nothing() -> Self {
+        Self {
+            frees: 0,
+            shared: None,
+        }
+    }
+
+    /// A file entry: a link (`link`), or a file of `names` names and `size`
+    /// bytes with the identity `id`.
+    fn of(link: bool, names: u64, size: u64, id: (u64, u64)) -> Self {
+        Self {
+            frees: freed(link, names, size),
+            shared: (!link && names > 1).then_some((id, names, size)),
+        }
+    }
 }
 
 /// Says whether a file, at the resolved path it was opened at, must be kept
@@ -128,7 +202,7 @@ pub(crate) fn measure_inside(
     keep: Keep<'_>,
     path: &Path,
 ) -> Result<Option<u64>, Refused> {
-    imp::inside(folder, keep, path, false)
+    imp::inside(folder, keep, path, false, false).map(|gone| gone.map(|gone| gone.frees))
 }
 
 /// Deletes the file `path` names when it sits inside `folder` (the models
@@ -141,7 +215,30 @@ pub(crate) fn delete_inside(
     keep: Keep<'_>,
     path: &Path,
 ) -> Result<Option<u64>, Refused> {
-    imp::inside(folder, keep, path, true)
+    imp::inside(folder, keep, path, true, false).map(|gone| gone.map(|gone| gone.frees))
+}
+
+/// [`measure_inside`] for any entry Clear meets (S-19.38): a link or
+/// junction to a folder counts as a link (nothing freed), a folder as
+/// nothing.
+pub(crate) fn measure_entry_inside(
+    folder: &Path,
+    keep: Keep<'_>,
+    path: &Path,
+) -> Result<Option<Gone>, Refused> {
+    imp::inside(folder, keep, path, false, true)
+}
+
+/// [`delete_inside`] for any entry Clear meets (S-19.38): a link or
+/// junction to a folder is deleted as the link, never followed; a folder
+/// only when empty (else `Failed` with `DirectoryNotEmpty`), through its
+/// own handle as a file is.
+pub(crate) fn delete_entry_inside(
+    folder: &Path,
+    keep: Keep<'_>,
+    path: &Path,
+) -> Result<Option<Gone>, Refused> {
+    imp::inside(folder, keep, path, true, true)
 }
 
 #[cfg(windows)]
@@ -155,13 +252,13 @@ mod imp {
 
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
-        FILE_DISPOSITION_INFO, FILE_FLAG_OPEN_REPARSE_POINT, FILE_NAME_NORMALIZED,
-        FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-        FileDispositionInfo, GetFileInformationByHandle, GetFinalPathNameByHandleW, SYNCHRONIZE,
-        SetFileInformationByHandle,
+        FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_NAME_NORMALIZED, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FileDispositionInfo, GetFileInformationByHandle,
+        GetFinalPathNameByHandleW, SYNCHRONIZE, SetFileInformationByHandle,
     };
 
-    use super::{Keep, Refused, freed, is_inside};
+    use super::{Gone, Keep, Refused, is_inside};
 
     /// The final path of the open `file`, its folders resolved.
     #[expect(
@@ -203,7 +300,7 @@ mod imp {
         unsafe_code,
         reason = "a file's number of names is read only through the Windows API (windows-sys)"
     )]
-    fn facts(file: &File) -> io::Result<(u32, u64, u64)> {
+    fn facts(file: &File) -> io::Result<(u32, u64, u64, (u64, u64))> {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         // SAFETY: the handle is open for the call; `info` is a valid
         // BY_HANDLE_FILE_INFORMATION that lives through it.
@@ -212,7 +309,14 @@ mod imp {
             return Err(io::Error::last_os_error());
         }
         let size = (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow);
-        Ok((info.dwFileAttributes, size, u64::from(info.nNumberOfLinks)))
+        let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+        let id = (u64::from(info.dwVolumeSerialNumber), index);
+        Ok((
+            info.dwFileAttributes,
+            size,
+            u64::from(info.nNumberOfLinks),
+            id,
+        ))
     }
 
     /// Asks Windows to delete the open `file` when it is closed.
@@ -245,18 +349,25 @@ mod imp {
         keep: Keep<'_>,
         path: &Path,
         delete: bool,
-    ) -> Result<Option<u64>, Refused> {
+        entries: bool,
+    ) -> Result<Option<Gone>, Refused> {
         let failed = |error: io::Error| Refused::Failed(path.to_path_buf(), error);
         let access = if delete {
             DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
         } else {
             FILE_READ_ATTRIBUTES | SYNCHRONIZE
         };
-        // The file itself: a link at the end is opened as the link.
+        // The file itself: a link at the end is opened as the link; for
+        // Clear's entries a folder (a junction included) opens too.
+        let flags = if entries {
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS
+        } else {
+            FILE_FLAG_OPEN_REPARSE_POINT
+        };
         let opened = OpenOptions::new()
             .access_mode(access)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .custom_flags(flags)
             .open(path);
         let file = match opened {
             Ok(file) => file,
@@ -270,16 +381,23 @@ mod imp {
         if keep(&real) {
             return Err(Refused::Kept(real));
         }
-        let (attributes, size, names) = facts(&file).map_err(failed)?;
-        if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
-            return Err(failed(io::Error::other("it is not a file")));
-        }
-        let frees = freed(attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0, names, size);
+        let (attributes, size, names, id) = facts(&file).map_err(failed)?;
+        let link = attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+        // A folder is deleted only as Clear's entry: a link or junction as
+        // the link itself, a folder only when Windows finds it empty.
+        let gone = if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
+            if !entries {
+                return Err(failed(io::Error::other("it is not a file")));
+            }
+            Gone::nothing()
+        } else {
+            Gone::of(link, names, size, id)
+        };
         if delete {
             mark_deleted(&file).map_err(|error| Refused::Failed(real, error))?;
         }
         drop(file);
-        Ok(Some(frees))
+        Ok(Some(gone))
     }
 }
 
@@ -289,14 +407,15 @@ mod imp {
     use std::os::unix::fs::MetadataExt;
     use std::path::Path;
 
-    use super::{Keep, Refused, freed, is_inside, located};
+    use super::{Gone, Keep, Refused, is_inside, located};
 
     pub(super) fn inside(
         folder: &Path,
         keep: Keep<'_>,
         path: &Path,
         delete: bool,
-    ) -> Result<Option<u64>, Refused> {
+        entries: bool,
+    ) -> Result<Option<Gone>, Refused> {
         let failed = |error: io::Error| Refused::Failed(path.to_path_buf(), error);
         let place = match located(path) {
             Ok(place) => place,
@@ -315,13 +434,26 @@ mod imp {
             Err(error) => return Err(failed(error)),
         };
         if meta.is_dir() {
-            return Err(failed(io::Error::other("it is not a file")));
+            // A real folder (a link to one is not `is_dir` here): only as
+            // Clear's entry, and only when empty.
+            if !entries {
+                return Err(failed(io::Error::other("it is not a file")));
+            }
+            if delete {
+                std::fs::remove_dir(&place).map_err(|error| Refused::Failed(place, error))?;
+            }
+            return Ok(Some(Gone::nothing()));
         }
-        let frees = freed(meta.file_type().is_symlink(), meta.nlink(), meta.len());
+        let gone = Gone::of(
+            meta.file_type().is_symlink(),
+            meta.nlink(),
+            meta.len(),
+            (meta.dev(), meta.ino()),
+        );
         if delete {
             std::fs::remove_file(&place).map_err(|error| Refused::Failed(place, error))?;
         }
-        Ok(Some(frees))
+        Ok(Some(gone))
     }
 }
 

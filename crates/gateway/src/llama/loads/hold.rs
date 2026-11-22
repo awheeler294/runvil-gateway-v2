@@ -2,10 +2,13 @@
 //! (S-19.24): the model is unloaded, not forced, and no new load begins
 //! until the removal is done, the start-up profile's included, so no model
 //! server opens its files meanwhile. A model still waiting for its start-up
-//! load is not removed (OVERNIGHT-DECISIONS.md, entry 57).
+//! load is not removed (OVERNIGHT-DECISIONS.md, entry 57). New loads are
+//! also held back while the Gateway's own caches are cleared (S-19.38).
 
 use axum::http::StatusCode;
-use tokio::sync::MutexGuard;
+use std::sync::Arc;
+
+use tokio::sync::OwnedMutexGuard;
 
 use super::{Loads, error};
 use crate::http::error::{ApiError, ErrorType};
@@ -24,11 +27,11 @@ impl Loads {
     pub(crate) async fn unloaded_and_held(
         &self,
         name: &str,
-    ) -> Result<MutexGuard<'_, ()>, ApiError> {
+    ) -> Result<OwnedMutexGuard<()>, ApiError> {
         for _ in 0..TRIES {
             self.unload(name, false).await?;
             // Loads begin only under this lock (S-10.11).
-            let room = self.room.lock().await;
+            let room = Arc::clone(&self.room).lock_owned().await;
             let found = self.loader.models.find(name);
             if found.as_ref().is_some_and(|found| found.waiting) {
                 return Err(error(
@@ -54,6 +57,14 @@ impl Loads {
             "model_busy",
             format!("`{name}` was loaded again while it was being removed; try again"),
         ))
+    }
+
+    /// Holds back every new load, the start-up profile's included, until
+    /// the guard is dropped, while the Gateway's own caches are cleared
+    /// (S-19.38): no model server begins to use a file meanwhile. Loads
+    /// already begun go on; Clear keeps what they use.
+    pub(crate) async fn held(&self) -> OwnedMutexGuard<()> {
+        Arc::clone(&self.room).lock_owned().await
     }
 
     /// The start-up profile's load of `name` begins in `first` (S-1.2),

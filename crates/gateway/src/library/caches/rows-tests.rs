@@ -18,6 +18,7 @@ fn own(home: &Path) -> Own {
         models: state.join("models"),
         llama: state.join("llama.cpp"),
         logs: state.join("logs"),
+        settings: state.join("gateway.toml"),
         state,
     }
 }

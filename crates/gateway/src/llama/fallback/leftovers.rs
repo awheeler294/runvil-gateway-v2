@@ -16,7 +16,7 @@ use super::copy::{OWNER_FILE, PREFIX, REMOVE_RETRY, remove_folder};
 use crate::llama::identity;
 
 /// Whether `name` is a copy's folder name: `llama-cpu-<16 hex digits>`.
-fn is_copy_name(name: &str) -> bool {
+pub(crate) fn is_copy_name(name: &str) -> bool {
     name.strip_prefix(PREFIX)
         .is_some_and(|hex| hex.len() == 16 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
@@ -26,7 +26,7 @@ const OWNER_LIMIT: u64 = 64;
 
 /// The process id the owner file in `folder` names, if it names one; only
 /// its first 64 bytes are read.
-fn owner(folder: &Path) -> Option<u32> {
+pub(crate) fn owner(folder: &Path) -> Option<u32> {
     let mut text = String::new();
     fs::File::open(folder.join(OWNER_FILE))
         .ok()?

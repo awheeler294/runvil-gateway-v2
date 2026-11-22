@@ -321,6 +321,8 @@ pub(crate) struct Table {
     stopping: bool,
     /// The repos being removed from disk (S-19.24), in lower case.
     pub(super) removing: Vec<String>,
+    /// How many clears of the models folder run (S-19.38): no job starts.
+    pub(super) clearing: usize,
 }
 
 /// A file one job writes, so no other writes it at the same time (two

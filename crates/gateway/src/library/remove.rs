@@ -358,11 +358,44 @@ impl Library {
     }
 
     /// Removes the model named exactly `name` from disk (S-19.24), on a
-    /// thread of its own: the bytes freed. Not limited in time: an answer
-    /// before the deleting ends would not be true.
-    pub(crate) async fn remove(self: Arc<Self>, name: String) -> Result<u64, Failure> {
+    /// thread of its own holding `holds` (loads and downloads held back)
+    /// until it ends, also when the request goes away: the bytes freed. Not
+    /// limited in time: an answer before the deleting ends would not be
+    /// true.
+    pub(crate) async fn remove<H: Send + 'static>(
+        self: Arc<Self>,
+        name: String,
+        holds: H,
+    ) -> Result<u64, Failure> {
+        self.remove_held(name, holds, || ()).await
+    }
+
+    /// [`Self::remove`], the disk work first waiting for `gate`.
+    #[cfg(test)]
+    pub(crate) async fn remove_paused<H: Send + 'static>(
+        self: Arc<Self>,
+        name: String,
+        holds: H,
+        gate: std::sync::mpsc::Receiver<()>,
+    ) -> Result<u64, Failure> {
+        self.remove_held(name, holds, move || {
+            let _ = gate.recv();
+        })
+        .await
+    }
+
+    /// [`Self::remove`], `before` run first on the disk work's thread.
+    async fn remove_held<H: Send + 'static>(
+        self: Arc<Self>,
+        name: String,
+        holds: H,
+        before: impl FnOnce() + Send + 'static,
+    ) -> Result<u64, Failure> {
         let library = Arc::clone(&self);
         tokio::task::spawn_blocking(move || {
+            // Held until the disk work ends, whatever became of the request.
+            let _holds = holds;
+            before();
             remove_now(
                 &library.models_dir,
                 &library.sources,

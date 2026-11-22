@@ -26,6 +26,20 @@ impl Drop for Removing {
     }
 }
 
+/// The models folder held against new downloads while it is cleared
+/// (S-19.38); given back when dropped.
+#[derive(Debug)]
+pub(crate) struct Clearing {
+    jobs: Jobs,
+}
+
+impl Drop for Clearing {
+    fn drop(&mut self) {
+        let mut table = self.jobs.table();
+        table.clearing = table.clearing.saturating_sub(1);
+    }
+}
+
 /// 409 for a download of `repo` asked for while it is removed from disk.
 pub(super) fn being_removed(repo: &str) -> ApiError {
     ApiError::new(
@@ -50,6 +64,16 @@ fn download_in_progress(name: &str, repo: &str) -> ApiError {
 }
 
 impl Downloads {
+    /// Holds the models folder against new downloads while it is cleared
+    /// (S-19.38): a download asked for meanwhile gets the removal's 409.
+    /// The jobs already running go on; Clear keeps what they write.
+    pub(crate) fn hold_clear(&self) -> Clearing {
+        self.jobs.table().clearing += 1;
+        Clearing {
+            jobs: self.jobs.clone(),
+        }
+    }
+
     /// Whether a model of `repo` other than `except` is downloading or
     /// loading.
     fn repo_loading_except(&self, repo: &str, except: &str) -> bool {

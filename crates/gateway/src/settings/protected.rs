@@ -195,7 +195,13 @@ pub(crate) fn system_folder(
 /// S-19.17): another app's private folder or link folder, or the Gateway's
 /// own folder of links to Ollama's files, `ollama_links`, or a folder in it.
 pub(crate) fn never_walked(path: &Path, ollama_links: &Path) -> bool {
-    is_private(path) || has_part_named(path, LINK_FOLDERS) || is_at_or_inside(path, ollama_links)
+    other_apps_folder(path) || is_at_or_inside(path, ollama_links)
+}
+
+/// Whether `path` is, or is inside, another app's private folder or link
+/// folder (S-2.19, R-56), from its text: never entered, never deleted.
+pub(crate) fn other_apps_folder(path: &Path) -> bool {
+    is_private(path) || has_part_named(path, LINK_FOLDERS)
 }
 
 #[cfg(test)]

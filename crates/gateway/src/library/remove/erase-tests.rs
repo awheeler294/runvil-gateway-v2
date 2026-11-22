@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use super::{Refused, delete_inside, is_inside, measure_inside, resolved};
+use super::{
+    Refused, delete_entry_inside, delete_inside, is_inside, measure_entry_inside, measure_inside,
+    resolved,
+};
 use crate::llama::scratch::Scratch;
 
 /// Makes `link` lead to the folder `target`: a symbolic link where allowed,
@@ -169,4 +172,77 @@ fn s19_26_a_junction_at_the_end_of_a_path_is_never_followed() {
     assert!(measure_inside(&models, &nothing, &junction).is_err());
     assert!(fs::symlink_metadata(&junction).is_ok(), "left as it is");
     assert_eq!(fs::read(outside.join("keep.gguf")).unwrap(), b"not yours");
+}
+
+#[test]
+fn s19_38_erase_removes_a_folder_link_as_the_link() {
+    let scratch = Scratch::new("erase-entry-junction");
+    let (models, outside) = folders(&scratch);
+    fs::write(outside.join("keep.gguf"), b"not yours").unwrap();
+    let junction = models.join("leads-out");
+    link_folder(&outside, &junction);
+    // Measured as a link: it frees nothing.
+    assert_eq!(
+        measure_entry_inside(&models, &nothing, &junction)
+            .unwrap()
+            .map(|gone| gone.frees),
+        Some(0)
+    );
+    assert_eq!(
+        delete_entry_inside(&models, &nothing, &junction)
+            .unwrap()
+            .map(|gone| gone.frees),
+        Some(0)
+    );
+    assert!(fs::symlink_metadata(&junction).is_err(), "the link is gone");
+    assert_eq!(fs::read(outside.join("keep.gguf")).unwrap(), b"not yours");
+}
+
+#[test]
+fn s19_38_an_empty_folder_is_deleted_through_its_handle_a_full_one_kept() {
+    let scratch = Scratch::new("erase-entry-folder");
+    let (models, _) = folders(&scratch);
+    let empty = models.join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    let full = models.join("full");
+    fs::create_dir_all(&full).unwrap();
+    fs::write(full.join("a.gguf"), b"a").unwrap();
+    assert_eq!(
+        delete_entry_inside(&models, &nothing, &empty)
+            .unwrap()
+            .map(|gone| gone.frees),
+        Some(0)
+    );
+    assert!(!empty.exists());
+    match delete_entry_inside(&models, &nothing, &full) {
+        Err(Refused::Failed(_, error)) => {
+            assert_eq!(
+                error.kind(),
+                std::io::ErrorKind::DirectoryNotEmpty,
+                "{error}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(fs::read(full.join("a.gguf")).unwrap(), b"a");
+    // A file goes as before.
+    assert_eq!(
+        delete_entry_inside(&models, &nothing, &full.join("a.gguf"))
+            .unwrap()
+            .map(|gone| gone.frees),
+        Some(1)
+    );
+    // Never the folder itself, nor a folder its keeper keeps or outside it.
+    assert!(delete_entry_inside(&models, &nothing, &models).is_err());
+    let kept = |_: &Path| true;
+    assert!(matches!(
+        delete_entry_inside(&models, &kept, &full),
+        Err(Refused::Kept(_))
+    ));
+    let climbing = models.join("..").join("outside");
+    assert!(matches!(
+        delete_entry_inside(&models, &nothing, &climbing),
+        Err(Refused::Outside(_))
+    ));
+    assert!(full.is_dir() && scratch.join("outside").is_dir());
 }

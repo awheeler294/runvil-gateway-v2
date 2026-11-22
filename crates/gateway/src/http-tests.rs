@@ -190,6 +190,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/caches/{key}",
             Access::ThisComputerKeyOrCookie,
         ),
+        (
+            "POST",
+            "/admin/caches/clear",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/load-model", Access::KeyOrCookie),
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),

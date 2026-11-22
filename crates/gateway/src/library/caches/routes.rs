@@ -1,5 +1,6 @@
-//! The routes the cache sizes sign up: `GET /admin/caches` (S-19.36) and
-//! `GET /admin/caches/{key}` (S-19.37), for this computer only (C-10.4,
+//! The routes the cache sizes sign up: `GET /admin/caches` (S-19.36),
+//! `GET /admin/caches/{key}` (S-19.37) and `POST /admin/caches/clear`
+//! (S-19.38), for this computer only (C-10.4,
 //! S-3.4), with the key or the sign-in cookie (S-3.6), the cookie only from
 //! the page itself. Paths are shown as they are to every caller these
 //! routes admit (S-3.9).
@@ -12,13 +13,18 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::{Entry, Sizes};
+use super::rows::KEYS;
+use super::{Cleared, Entry, Sizes};
 use crate::auth::query_value;
 use crate::http::Gate;
+use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
+};
 use crate::http::registry::{Access, Params, ROUTES, Route};
 
 #[distributed_slice(ROUTES)]
@@ -90,6 +96,137 @@ static ENTRIES: Route = Route {
         }],
     },
 };
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static CLEAR: Route = Route {
+    method: "POST",
+    pattern: "/admin/caches/clear",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: clear,
+    doc: Operation {
+        id: "clear_caches",
+        description: "Empties the Gateway's own caches named in `keys`; this cannot be undone. \
+            Only `gateway_runtime` (its working files) and `gateway_models` (the models folder, only when named) are ever emptied; \
+            every other cache, the Hugging Face cache, other apps' folders, the logs, the settings and the llama.cpp install are never touched, and their result says why. \
+            Files a loading or loaded model or a download uses, scan and remembered download folders, and files named by their path in the settings are kept, and links and junctions are removed as links, never followed. \
+            New loads, and while the models folder is cleared new downloads, wait until it is done. \
+            The answer ends with the cache sizes measured again; to see what a clear would remove first, use list_caches.",
+        tag: Tag::OnComputer,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<ClearRequest>,
+            example: include_str!("examples/clear_caches-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "What each cache named freed, and the sizes now.",
+            content: Content::Json {
+                schema: schema::<Cleared>,
+                example: include_str!("examples/clear_caches.json"),
+            },
+        }],
+    },
+};
+
+/// `POST /admin/caches/clear`'s body (S-19.38), for the OpenAPI document
+/// only: the route reads the body itself, so its refusals keep the spec's
+/// words.
+#[derive(Deserialize, JsonSchema)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "read only by the tests; the route reads the body itself"
+    )
+)]
+#[schemars(inline)]
+struct ClearRequest {
+    /// The caches to empty, by key; a key named twice counts once.
+    keys: Vec<String>,
+}
+
+/// The body `POST /admin/caches/clear` expects, for its 400s.
+const CLEAR_SHAPE: &str = "{\"keys\": [\"<key>\", ...]}";
+
+/// The keys `body` names (S-19.38), each once, in the order first named;
+/// or the 400 `malformed_request` for a body that is not JSON, `keys` not a
+/// list of text, empty or longer than the number of rows (as sent), or a
+/// key not listed.
+pub(super) fn clear_keys(body: &[u8]) -> Result<Vec<String>, ApiError> {
+    let expected = |detail: &str| ApiError::malformed(format!("expected {CLEAR_SHAPE}: {detail}"));
+    let object = match serde_json::from_slice(body) {
+        Ok(Value::Object(object)) => object,
+        Ok(_) => return Err(expected("the body is not a JSON object")),
+        Err(error) => return Err(expected(&error.to_string())),
+    };
+    let given: Vec<String> = match object.get("keys") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| item.as_str().map(str::to_owned))
+            .collect::<Option<_>>()
+            .ok_or_else(|| expected("`keys` is not a list of text"))?,
+        Some(_) => return Err(expected("`keys` is not a list of text")),
+        None => return Err(expected("`keys` is missing")),
+    };
+    if given.is_empty() || given.len() > KEYS.len() {
+        return Err(ApiError::malformed(format!(
+            "`keys` must name 1 to {} caches",
+            KEYS.len()
+        )));
+    }
+    let mut keys: Vec<String> = Vec::new();
+    for key in given {
+        if !KEYS.contains(&key.as_str()) {
+            return Err(ApiError::malformed(format!("Unknown cache key: '{key}'")));
+        }
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    Ok(keys)
+}
+
+/// `POST /admin/caches/clear` (S-19.38): the keys checked, new loads (and,
+/// for the models folder, new downloads) held back while the caches are
+/// cleared, then the sizes measured again.
+fn clear(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let (parts, body) = request.into_parts();
+        let bytes = match read_json(&parts, body).await {
+            Ok(bytes) => bytes,
+            Err(error) => return error.into_response(),
+        };
+        let keys = match clear_keys(&bytes) {
+            Ok(keys) => keys,
+            Err(error) => return error.into_response(),
+        };
+        let loads_held = gate.loads.held().await;
+        let downloads_held = keys
+            .iter()
+            .any(|key| key == "gateway_models")
+            .then(|| gate.downloads.hold_clear());
+        // The holds go with the disk work, so they last as long as it does,
+        // also when the caller goes away meanwhile.
+        let holds = (loads_held, downloads_held);
+        let results = match Arc::clone(&gate.library).clear_caches(keys, holds).await {
+            Ok(results) => results,
+            Err(reason) => return task_failed(&reason).into_response(),
+        };
+        match Arc::clone(&gate.library).cache_sizes(true).await {
+            Ok(sizes) => answer(
+                StatusCode::OK,
+                serde_json::to_vec(&Cleared::new(results, sizes)).unwrap_or_default(),
+            ),
+            Err(reason) => task_failed(&reason).into_response(),
+        }
+    })
+}
 
 /// `GET /admin/caches/{key}`'s answer (S-19.37).
 #[derive(Serialize, JsonSchema)]
@@ -188,5 +325,59 @@ mod tests {
         for word in ["", "2", "maybe", " 1"] {
             assert!(super::refresh(Some(word)).is_err(), "{word}");
         }
+    }
+
+    #[test]
+    fn s19_38_key_list_checks() {
+        let message = |body: &str| {
+            let error = super::clear_keys(body.as_bytes()).unwrap_err();
+            assert_eq!(
+                error.status(),
+                axum::http::StatusCode::BAD_REQUEST,
+                "{body}"
+            );
+            let error = error.object();
+            assert_eq!(error["code"], "malformed_request", "{body}");
+            error["message"].as_str().unwrap().to_owned()
+        };
+        let shape = "expected {\"keys\": [\"<key>\", ...]}: ";
+        assert!(message("not json").starts_with(shape));
+        assert_eq!(
+            message("[]"),
+            format!("{shape}the body is not a JSON object")
+        );
+        assert_eq!(message("{}"), format!("{shape}`keys` is missing"));
+        for keys in ["\"gateway_runtime\"", "[1]", "[\"uv\", null]", "{}"] {
+            assert_eq!(
+                message(&format!("{{\"keys\": {keys}}}")),
+                format!("{shape}`keys` is not a list of text"),
+                "{keys}"
+            );
+        }
+        let many = vec!["\"uv\""; 20].join(", ");
+        for keys in ["[]".to_owned(), format!("[{many}]")] {
+            assert_eq!(
+                message(&format!("{{\"keys\": {keys}}}")),
+                "`keys` must name 1 to 19 caches"
+            );
+        }
+        assert_eq!(
+            message(r#"{"keys": ["gateway_runtime", "Gateway_Models", "clear"]}"#),
+            "Unknown cache key: 'Gateway_Models'"
+        );
+        // A key named twice counts once, in the order first named.
+        let keys =
+            super::clear_keys(br#"{"keys": ["hf_hub", "gateway_runtime", "hf_hub"]}"#).unwrap();
+        assert_eq!(keys, ["hf_hub", "gateway_runtime"]);
+        let all: Vec<String> = super::KEYS.iter().map(|key| format!("\"{key}\"")).collect();
+        let keys = super::clear_keys(format!("{{\"keys\": [{}]}}", all.join(",")).as_bytes());
+        assert_eq!(keys.unwrap().len(), 19);
+        // The documented example is a body the route takes.
+        let example = include_str!("examples/clear_caches-request.json");
+        let documented: super::ClearRequest = serde_json::from_str(example).unwrap();
+        assert_eq!(
+            super::clear_keys(example.as_bytes()).unwrap(),
+            documented.keys
+        );
     }
 }

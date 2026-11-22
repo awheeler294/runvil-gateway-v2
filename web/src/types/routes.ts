@@ -32,6 +32,7 @@ export interface Routes {
     | "/openapi.json"
     | "/v1/models";
   POST:
+    | "/admin/caches/clear"
     | "/admin/downloads"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"

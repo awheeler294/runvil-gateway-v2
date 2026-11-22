@@ -39,6 +39,30 @@ pub(crate) const VARIABLES: &[&str] = &[
 /// The Hugging Face rows, the only ones with a breakdown (S-19.37).
 pub(crate) const HF_KEYS: [&str; 4] = ["hf_xet", "hf_assets", "hf_datasets", "hf_hub"];
 
+/// Every row's key, in [`rows`]' order: what `POST /admin/caches/clear`
+/// may name (S-19.38).
+pub(crate) const KEYS: [&str; 19] = [
+    "uv",
+    "pip",
+    "npm",
+    "bun",
+    "torch_inductor",
+    "torch_extensions",
+    "triton",
+    "cuda",
+    "numba",
+    "matplotlib",
+    "vllm",
+    "hf_xet",
+    "hf_assets",
+    "hf_datasets",
+    "hf_hub",
+    "gateway_models",
+    "gateway_runtime",
+    "gateway_llama_cpp",
+    "gateway_logs",
+];
+
 /// The system the usual folders are worked out for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Os {
@@ -118,6 +142,9 @@ pub(crate) struct Own {
     pub(crate) llama: PathBuf,
     /// `<home>/.runvil/logs`.
     pub(crate) logs: PathBuf,
+    /// The settings file (C-12.1), whose companions sit beside it (S-2.1):
+    /// never cleared (S-19.34).
+    pub(crate) settings: PathBuf,
 }
 
 impl Own {

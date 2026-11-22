@@ -16,7 +16,10 @@
 
 mod answer;
 pub(crate) mod ask;
+mod clear;
+mod empty;
 mod hf;
+mod keep;
 mod measure;
 mod plan;
 mod routes;
@@ -33,7 +36,7 @@ use super::Library;
 use super::browse::drives::{Place, drive_letter, place_of};
 use super::browse::finished;
 use super::shared::{Outcome, Shared};
-pub(crate) use answer::{CacheRow, Entry, Sizes};
+pub(crate) use answer::{CacheRow, Cleared, Entry, Sizes};
 use measure::Judge;
 use plan::Planned;
 use rows::{Env, Os};
@@ -113,6 +116,10 @@ pub(crate) struct Measured {
     entries: u64,
     /// The bytes on the system's drive.
     system_disk: u64,
+    /// What a clear would free now (S-19.34), for the program's own caches.
+    clear_size: u64,
+    /// The entries a clear would remove now, for the program's own caches.
+    clear_entries: u64,
 }
 
 /// A row's last measuring.
@@ -205,13 +212,16 @@ impl Caches {
     }
 }
 
-/// The measuring of `roots` for the row `key`, kept in `kept` when done.
+/// The measuring of `roots` for the row `key`, kept in `kept` when done;
+/// for the program's own caches, `clearing` also counts what a clear would
+/// remove now (S-19.34).
 fn measuring(
     kept: KeptRows,
     key: &'static str,
     roots: Vec<PathBuf>,
     patterns: bool,
     (links, system): (PathBuf, Option<char>),
+    clearing: Option<(Arc<Library>, Planned)>,
 ) -> impl FnOnce() -> Measured + Send + 'static {
     move || {
         let started = Instant::now();
@@ -230,6 +240,9 @@ fn measuring(
             if system.is_some() && drive_letter(root) == system {
                 measured.system_disk = measured.system_disk.saturating_add(walked.size);
             }
+        }
+        if let Some((library, plan)) = clearing {
+            (measured.clear_size, measured.clear_entries) = library.clear_sizes(&plan);
         }
         locked(&kept).insert(
             key,
@@ -329,6 +342,8 @@ impl Library {
                 plan.roots.clone(),
                 plan.row.patterns,
                 (links.clone(), system),
+                (plan.row.owner == rows::Owner::OwnCache)
+                    .then(|| (Arc::clone(&self), plan.clone())),
             );
             match last {
                 Some(last)

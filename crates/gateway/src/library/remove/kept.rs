@@ -42,6 +42,31 @@ impl Owner {
     }
 }
 
+/// The kept places `sources` names, as written, with their owners.
+pub(crate) fn written(sources: &Sources) -> [(Vec<PathBuf>, Owner); 5] {
+    let apps = &sources.apps;
+    let mut lm_studio: Vec<PathBuf> = apps
+        .lm_studio_settings
+        .iter()
+        .filter_map(|settings| downloads_folder(settings))
+        .collect();
+    lm_studio.extend(apps.lm_studio.iter().cloned());
+    let caches: Vec<PathBuf> = sources
+        .cache
+        .iter()
+        .chain(&sources.other_caches)
+        .cloned()
+        .collect();
+    let scan: Vec<PathBuf> = sources.scan.iter().map(|dir| dir.path.clone()).collect();
+    [
+        (caches, Owner::HfCache),
+        (lm_studio, Owner::App("LM Studio")),
+        (apps.ollama.clone(), Owner::App("Ollama")),
+        (apps.hermes.clone(), Owner::App("Hermes")),
+        (scan, Owner::Chosen),
+    ]
+}
+
 /// The kept places that do not hold the models folder, resolved.
 #[derive(Debug, Default)]
 pub(crate) struct Kept {
@@ -55,28 +80,17 @@ impl Kept {
         let Ok(models) = std::fs::canonicalize(models_dir) else {
             return Self::default();
         };
+        let mut kept = Self::all(sources);
+        kept.places
+            .retain(|(real, _)| compared(real) != compared(&models) && !is_inside(real, &models));
+        kept
+    }
+
+    /// Every place `sources` names, resolved, also one that is or holds a
+    /// given folder: Clear refuses such a folder whole (S-19.38).
+    pub(crate) fn all(sources: &Sources) -> Self {
         let apps = &sources.apps;
-        let mut lm_studio: Vec<PathBuf> = apps
-            .lm_studio_settings
-            .iter()
-            .filter_map(|settings| downloads_folder(settings))
-            .collect();
-        lm_studio.extend(apps.lm_studio.iter().cloned());
-        let caches: Vec<PathBuf> = sources
-            .cache
-            .iter()
-            .chain(&sources.other_caches)
-            .cloned()
-            .collect();
-        let scan: Vec<PathBuf> = sources.scan.iter().map(|dir| dir.path.clone()).collect();
-        let groups = [
-            (caches, Owner::HfCache),
-            (lm_studio, Owner::App("LM Studio")),
-            (apps.ollama.clone(), Owner::App("Ollama")),
-            (apps.hermes.clone(), Owner::App("Hermes")),
-            (scan, Owner::Chosen),
-        ];
-        let places = groups
+        let places = written(sources)
             .into_iter()
             .flat_map(|(folders, owner)| {
                 existing(&folders, &apps.links)
@@ -84,9 +98,16 @@ impl Kept {
                     .filter_map(|folder| std::fs::canonicalize(folder).ok())
                     .map(move |real| (real, owner))
             })
-            .filter(|(real, _)| compared(real) != compared(&models) && !is_inside(real, &models))
             .collect();
         Self { places }
+    }
+
+    /// The owner of the kept place that is the resolved `real` or holds it.
+    pub(crate) fn at_or_holding(&self, real: &Path) -> Option<Owner> {
+        self.places
+            .iter()
+            .find(|(folder, _)| compared(folder) == compared(real) || is_inside(folder, real))
+            .map(|(_, owner)| *owner)
     }
 
     /// Whether no place is kept.

@@ -169,7 +169,7 @@ impl Downloads {
             if self.repo_loading(&repo) {
                 return Err(load_in_progress(&repo));
             }
-            if table.removing.contains(&repo.to_ascii_lowercase()) {
+            if table.removing.contains(&repo.to_ascii_lowercase()) || table.clearing > 0 {
                 return Err(removal::being_removed(&repo));
             }
             asked.target_dir?;

@@ -1997,3 +1997,35 @@ The owner is away; these are within the spec and easy to change later.
 315. **A Hugging Face cache breakdown that runs out of time answers what it
      counted so far, marked `truncated`**, stopping 1 second before the
      request's own limit (the spec has no such mark).
+
+## Sprint 12: feature 22 part j (Clear)
+
+316. **While Clear runs, new loads wait, and new downloads are refused with
+     the existing removal words** if the models folder is being cleared.
+317. **A model folder in use is kept whole**; a processor copy counts as in
+     use while its owner process runs; `llama-slots` is kept (emptied)
+     while a model server runs.
+318. **The Gateway's other own folders, the settings file and the state
+     folder's own files are never cleared.**
+319. **Clear sizes count bytes actually freed** (a link, or a file another
+     name keeps, counts 0); entry counts are entries directly in the folder
+     that go entirely; results follow the order the keys were named.
+320. **Clear's failures read `could not delete <path>: <reason>`**, with the
+     path shown to every caller, as S-3.9 allows for the cache routes. Clear
+     has no time limit (the spec sets none, like Remove from disk). **For
+     you:** while Clear runs it holds loads back, so a chat that needs a
+     model loaded waits until Clear ends.
+321. **Clear refuses the models folder outright when another app's folder
+     or a scan folder is the same folder or holds it** (22j review: without
+     this, clearing could have deleted LM Studio's or Ollama's models), and
+     the "no new loads or downloads" hold lasts exactly as long as the
+     deleting, for Remove from disk too.
+322. **A refused Clear row reads `<path> is or lies inside <place>; it is not
+     cleared`**, with a clear size of 0; its `blocked_reason` in the cache
+     sizes stays as the spec gives it.
+323. **A scan folder that holds the whole models folder (your home folder,
+     say) blocks Clear of the models folder**; Remove from disk is not
+     affected (decision 288).
+324. **When Clear can't tell what to keep, it doesn't clear** (22j second
+     review): if the remembered-folders file, or any other list of places to
+     keep, can't be read or understood, the models folder is not cleared.

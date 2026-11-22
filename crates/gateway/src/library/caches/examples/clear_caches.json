@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "key": "gateway_runtime",
+      "freed_bytes": 52428800,
+      "removed_entries": 1,
+      "errors": ["C:\\Users\\me\\.runvil\\runtime\\llama-cpu-0123456789abcdef is in use"]
+    },
+    {
+      "key": "hf_hub",
+      "freed_bytes": 0,
+      "removed_entries": 0,
+      "errors": ["The Gateway never deletes from the Hugging Face cache."]
+    }
+  ],
+  "freed_bytes": 52428800,
+  "sizes": {
+    "caches": [
+      {
+        "key": "hf_hub",
+        "group": "models",
+        "opt_in": true,
+        "paths": ["C:\\Users\\me\\.cache\\huggingface\\hub"],
+        "measured_paths": ["C:\\Users\\me\\.cache\\huggingface\\hub"],
+        "size_bytes": 5833840897,
+        "entry_count": 3,
+        "system_disk_bytes": 5833840897,
+        "present": true,
+        "clearable": false,
+        "clear_size_bytes": 0,
+        "clear_entry_count": 0,
+        "blocked_reason": "The Gateway never deletes from the Hugging Face cache."
+      },
+      {
+        "key": "gateway_runtime",
+        "group": "gateway",
+        "opt_in": false,
+        "paths": ["C:\\Users\\me\\.runvil\\runtime"],
+        "measured_paths": ["C:\\Users\\me\\.runvil\\runtime"],
+        "size_bytes": 31457280,
+        "entry_count": 1,
+        "system_disk_bytes": null,
+        "present": true,
+        "clearable": true,
+        "clear_size_bytes": 0,
+        "clear_entry_count": 0,
+        "blocked_reason": null
+      }
+    ],
+    "total_bytes": 5865298177,
+    "clearable_bytes": 0,
+    "free_bytes": 120311513088,
+    "total_disk_bytes": 511101108224,
+    "refreshing": false
+  }
+}

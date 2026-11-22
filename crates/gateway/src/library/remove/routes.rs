@@ -295,12 +295,15 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
     if let Some(repo) = &plan.repo {
         gate.downloads.check_removal(repo, &name, &shown(&name))?;
     }
-    let _loads_held = gate.loads.unloaded_and_held(&name).await?;
-    let _downloads_held = match &plan.repo {
+    let loads_held = gate.loads.unloaded_and_held(&name).await?;
+    let downloads_held = match &plan.repo {
         Some(repo) => Some(gate.downloads.hold_removal(repo, &name, &shown(&name))?),
         None => None,
     };
-    match Arc::clone(library).remove(name.clone()).await {
+    // The holds go with the disk work, so they last as long as it does,
+    // also when the caller goes away meanwhile.
+    let holds = (loads_held, downloads_held);
+    match Arc::clone(library).remove(name.clone(), holds).await {
         Ok(freed) => Ok(Removed {
             removed: shown(&name),
             freed_bytes: freed,

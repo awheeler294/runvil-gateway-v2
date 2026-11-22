@@ -404,7 +404,7 @@ async fn s13_28_s3_4_s3_2_the_release_notes_need_this_computer_and_the_key() {
 }
 
 #[tokio::test]
-async fn c10_4_s19_20_s19_21_s19_30_s19_31_s19_36_folder_model_place_and_cache_routes_from_another_computer_are_403()
+async fn c10_4_s19_20_s19_21_s19_30_s19_31_s19_36_s19_38_folder_model_place_and_cache_routes_from_another_computer_are_403()
  {
     let served = served_main();
     for (method, path) in [
@@ -416,6 +416,8 @@ async fn c10_4_s19_20_s19_21_s19_30_s19_31_s19_36_folder_model_place_and_cache_r
         // The cache sizes (S-19.36, S-19.37).
         ("GET", "/admin/caches?refresh=1"),
         ("GET", "/admin/caches/hf_hub"),
+        // Clear (S-19.38).
+        ("POST", "/admin/caches/clear"),
     ] {
         // Another computer: a bare 403, with or without the key, before
         // anything is looked at (C-10.4, S-3.4).

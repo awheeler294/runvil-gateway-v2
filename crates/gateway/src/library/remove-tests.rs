@@ -268,7 +268,7 @@ async fn s19_24_a_settings_model_from_hugging_face_stays_listed_not_downloaded()
         .unwrap()
         .unwrap();
     assert_eq!(plan.repo.as_deref(), Some("Qwen/Qwen3-4B-GGUF"));
-    let freed = Arc::clone(&library).remove(plan.name).await.unwrap();
+    let freed = Arc::clone(&library).remove(plan.name, ()).await.unwrap();
     assert!(freed >= 7);
     assert!(!repo_dir.join("Qwen3-4B-Q4_K_M.gguf").exists());
     let rows = Arc::clone(&library).rows(true).await.unwrap();

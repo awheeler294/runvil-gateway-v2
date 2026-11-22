@@ -71,6 +71,7 @@ fn library_asking(
         models: state.join("models"),
         llama: state.join("llama.cpp"),
         logs: state.join("logs"),
+        settings: state.join("gateway.toml"),
         state,
     };
     let lookup = vars.to_vec();

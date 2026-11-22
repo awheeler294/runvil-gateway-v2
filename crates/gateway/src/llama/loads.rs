@@ -82,7 +82,7 @@ pub(crate) struct Loads {
     /// The llama.cpp job: loads wait for no automatic install (S-13.41).
     job: super::manage::job::Job,
     /// One room decision at a time (S-10.11).
-    room: Mutex<()>,
+    room: Arc<Mutex<()>>,
 }
 
 /// A load route's answer (S-10.5).
@@ -159,7 +159,7 @@ impl Loads {
             hub,
             program: watch::Sender::new(None),
             job,
-            room: Mutex::new(()),
+            room: Arc::new(Mutex::new(())),
         }
     }
 

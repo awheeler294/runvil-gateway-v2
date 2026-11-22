@@ -14,3 +14,6 @@ on what's new. Newest last.
 - **9:39 AM, feature 22 part h (folder browser, behind the scenes).**
   The Gateway can now list folders and suggest ones holding models, and it never
   touches a network drive while doing so; the folder window comes with feature 26.
+- **10:33 AM, feature 22 part i (cache sizes, behind the scenes).**
+  The Gateway can now measure its own caches and other tools' caches without
+  changing them; the Caches screen comes after part j (Clear).

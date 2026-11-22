@@ -99,6 +99,7 @@ mod tests {
             ("GET", "/admin/folders/suggested"),
             ("GET", "/admin/caches"),
             ("GET", "/admin/caches/hf_hub"),
+            ("POST", "/admin/caches/clear"),
             ("POST", "/admin/load-model"),
             ("POST", "/shutdown"),
         ] {

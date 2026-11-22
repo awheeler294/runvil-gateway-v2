@@ -351,3 +351,26 @@ async fn s19_2_a_finished_download_brings_the_library_up_to_date() {
     }
     assert_eq!(serde_json::to_value(job.row()).unwrap()["status"], "done");
 }
+
+#[tokio::test]
+async fn s19_38_no_download_starts_while_the_models_folder_is_cleared() {
+    let dir = Scratch::new("downloads-clearing");
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let models = Models::new(Vec::<String>::new(), 0);
+    let downloads = manager(&dir, &models, Vec::new(), &silent);
+    let held = downloads.hold_clear();
+    let error = downloads
+        .start(asked("acme/Eyes-GGUF:Q2_K"))
+        .unwrap_err()
+        .object();
+    assert_eq!(error["code"], "remove_in_progress");
+    assert_eq!(
+        error["message"],
+        "'acme/Eyes-GGUF' is being removed from disk; start the download again when that is done"
+    );
+    drop(held);
+    let (job, new) = downloads.start(asked("acme/Eyes-GGUF:Q2_K")).unwrap();
+    assert!(new);
+    downloads.stop_all().await;
+    assert!(!job.is_running());
+}
