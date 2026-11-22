@@ -1873,3 +1873,18 @@ The owner is away; these are within the spec and easy to change later.
      (22g review).
 279. **Reveal refuses network and private folders only, as the spec lists**;
      any path that is not a model's file already gets 404.
+
+## Sprint 12 (day of 2026-11-22)
+
+280. **The owner approved both sketches as they are (2026-11-22):**
+     `sketches/llama-cpp.html` and `sketches/models-on-computer.html`. Their
+     menu items are added through the page's own registry
+     (`web/src/core/registry.ts`). Order of building: llama.cpp in Settings
+     and "Show in Explorer" first (their routes exist); cache sizes and
+     Clear after parts 22i and 22j; the model-folders screen after feature
+     26 (adding a folder stages a settings change, S-20.41).
+281. **The page gets a Settings screen frame now** (the mock's rail item),
+     holding only the sections that are built, each signing itself up
+     through the registry in the mock's tab order. Today that is only
+     llama.cpp (after where Gateway will go). The mock's other tabs appear
+     when feature 35 builds them.
