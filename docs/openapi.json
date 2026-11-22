@@ -995,6 +995,83 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "switch_llama_backend",
+        "description": "Switches the Gateway's own llama.cpp to another build of the installed release (for example from the Vulkan build to the processor-only one, or back with `auto`), and remembers the choice. It always answers 200: `started` says whether the switch began, and otherwise `reason` and `message` say why not (another llama.cpp job running, a llama-server the Gateway does not manage, the latest release unknown, no such build for this computer, or the build already chosen). A switch is not refused while a model answers: once its checks have passed, it refuses new loads of local models until it ends and unloads every local model, cutting off replies in progress. Follow it with the job in get_llama_backend or get_llama_update; a build over 1 GB needs `confirm_large`, and if the switch fails the old build stays.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlamaSwitchRequest"
+              },
+              "example": {
+                "backend": "cpu",
+                "confirm_large": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the switch started, why not, and the job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaSwitch"
+                },
+                "example": {
+                  "started": true,
+                  "reason": null,
+                  "message": null,
+                  "job": {
+                    "state": "running",
+                    "operation": "switch",
+                    "requested_backend": "cpu",
+                    "message": "Installing the cpu llama.cpp build...",
+                    "from_tag": "b12503",
+                    "to_tag": null,
+                    "reload_required": null,
+                    "error": null,
+                    "progress": 0.0,
+                    "phase": null,
+                    "started_at": "2026-11-21T20:40:00Z",
+                    "finished_at": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/admin/llama/install": {
@@ -1143,6 +1220,82 @@
                     "progress": null,
                     "phase": null,
                     "started_at": null,
+                    "finished_at": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "update_llama_cpp",
+        "description": "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder while the Gateway runs, and uses it from then on. It refuses while a local model is answering requests unless `force` is true; otherwise it refuses new loads of local models (503 model_busy until the update ends), unloads every local model (with `force`, cutting off replies in progress), and answers. The install then runs in the background; follow it with the job in get_llama_update or get_llama_backend, and load your model again once it has ended. `backend` picks the build (left out: the one chosen before); a build over 1 GB needs `confirm_large`. Only the Gateway's own install can be updated, and if the update fails the installed build is kept.",
+        "tags": [
+          "llama.cpp: install, update, builds, fallback"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlamaUpdateRequest"
+              },
+              "example": {
+                "backend": "vulkan",
+                "force": false,
+                "confirm_large": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The models are unloaded and the update has started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaUpdateStarted"
+                },
+                "example": {
+                  "started": true,
+                  "job": {
+                    "state": "running",
+                    "operation": "update",
+                    "requested_backend": "vulkan",
+                    "message": null,
+                    "from_tag": "b12503",
+                    "to_tag": null,
+                    "reload_required": null,
+                    "error": null,
+                    "progress": 0.0,
+                    "phase": null,
+                    "started_at": "2026-11-21T20:40:00Z",
                     "finished_at": null
                   }
                 }
@@ -2508,6 +2661,13 @@
           "code": {
             "type": "string",
             "description": "A short code for the failure, such as `model_not_found`."
+          },
+          "param": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The request field the refusal is about, where there is one."
           }
         },
         "required": [
@@ -2980,6 +3140,60 @@
         ],
         "description": "The job as the routes show it (S-13.26)."
       },
+      "LlamaSwitch": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "boolean",
+            "description": "Whether the switch started."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, as a code (`llama_switch_running`, `llama_path_configured`,\n`llama_not_managed`, `llama_release_unavailable`,\n`llama_backend_unavailable`, `llama_backend_selected`); null when\nstarted."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, in words for people; null when started."
+          },
+          "job": {
+            "$ref": "#/components/schemas/LlamaJob",
+            "description": "The llama.cpp job."
+          }
+        },
+        "required": [
+          "started",
+          "reason",
+          "message",
+          "job"
+        ],
+        "description": "`POST /admin/llama/backend`'s answer (S-13.32)."
+      },
+      "LlamaSwitchRequest": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "type": "string",
+            "description": "`auto`, `cpu`, `cuda`, `rocm` or `vulkan`."
+          },
+          "confirm_large": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Download a build over 1 GB."
+          }
+        },
+        "required": [
+          "backend"
+        ],
+        "description": "`POST /admin/llama/backend`'s body (S-13.32), for the OpenAPI document\nonly: [`parse`] reads the body itself, so its refusals keep the spec's\nwords. Other keys are ignored."
+      },
       "LlamaUpdate": {
         "type": "object",
         "properties": {
@@ -3084,6 +3298,52 @@
           "job"
         ],
         "description": "`GET /admin/llama/update`'s answer (S-13.24)."
+      },
+      "LlamaUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "backend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`auto`, `cpu`, `cuda`, `rocm`, `vulkan` or `metal`; left out, the\nbuild chosen before."
+          },
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Update even while a local model answers requests, cutting them off."
+          },
+          "confirm_large": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Download a build over 1 GB."
+          }
+        },
+        "description": "`POST /admin/llama/update`'s body (S-13.25), for the OpenAPI document\nonly: [`parse`] reads the body itself, so its refusals keep the spec's\nwords. The body may be empty."
+      },
+      "LlamaUpdateStarted": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "job": {
+            "$ref": "#/components/schemas/LlamaJob",
+            "description": "The llama.cpp job, now running."
+          }
+        },
+        "required": [
+          "started",
+          "job"
+        ],
+        "description": "`POST /admin/llama/update`'s answer (S-13.25)."
       },
       "LoadProgress": {
         "type": "object",
@@ -3538,12 +3798,12 @@
           {
             "type": "string",
             "const": "update",
-            "description": "An update (built later, S-13.25)."
+            "description": "An update (S-13.25)."
           },
           {
             "type": "string",
             "const": "switch",
-            "description": "A switch (built later, S-13.32)."
+            "description": "A switch (S-13.32)."
           }
         ],
         "description": "What the job does."

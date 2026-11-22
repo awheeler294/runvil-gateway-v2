@@ -34,6 +34,8 @@ pub(crate) struct ApiError {
     message: String,
     /// Whether the answer carries `Retry-After: 5` (C-11.3).
     retry_after: bool,
+    /// The field the refusal is about, where the spec names one (S-5.1).
+    param: Option<&'static str>,
 }
 
 /// The envelope's inner object, in the contract's order.
@@ -47,6 +49,9 @@ struct Inner<'a> {
     kind: ErrorType,
     /// A short code for the failure, such as `model_not_found`.
     code: &'a str,
+    /// The request field the refusal is about, where there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    param: Option<&'a str>,
 }
 
 /// The error envelope every refusal and failure is answered with (C-11.1).
@@ -76,7 +81,14 @@ impl ApiError {
             code,
             message: message.into(),
             retry_after: false,
+            param: None,
         }
+    }
+
+    /// The same failure, about the request field `param` (S-5.1).
+    pub(crate) fn with_param(mut self, param: &'static str) -> Self {
+        self.param = Some(param);
+        self
     }
 
     /// The same failure, answered with `Retry-After: 5` (C-11.3).
@@ -98,11 +110,15 @@ impl ApiError {
 
     /// Its envelope's `error` object as JSON (C-11.1).
     pub(crate) fn object(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut object = serde_json::json!({
             "message": self.message,
             "type": self.kind,
             "code": self.code,
-        })
+        });
+        if let (Some(param), Some(fields)) = (self.param, object.as_object_mut()) {
+            fields.insert("param".to_owned(), param.into());
+        }
+        object
     }
 
     /// 401 for a request with no key (S-3.1).
@@ -186,6 +202,7 @@ impl ApiError {
                 message: &self.message,
                 kind: self.kind,
                 code: self.code,
+                param: self.param,
             },
         };
         let body = serde_json::to_vec(&envelope).unwrap_or_default();

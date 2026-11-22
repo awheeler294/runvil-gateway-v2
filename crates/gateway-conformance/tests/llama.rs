@@ -477,3 +477,11 @@ mod command_settings;
 #[cfg(test)]
 #[path = "llama/routes.rs"]
 mod routes;
+
+#[cfg(test)]
+#[path = "llama/update.rs"]
+mod update;
+
+#[cfg(test)]
+#[path = "llama/switch.rs"]
+mod switch;

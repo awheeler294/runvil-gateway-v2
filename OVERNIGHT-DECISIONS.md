@@ -1621,3 +1621,30 @@ The owner is away; these are within the spec and easy to change later.
 199. **Which releases are "between" the installed and the newest** (S-13.28
     does not say): to be settled when the route is built; recommendation:
     GitHub's release list, newest first, down to the installed tag.
+
+## Sprint 11 (night of 2026-11-21): feature 9e, update and switch while running
+
+200. **Update and switch wait for start-up's look for llama.cpp** (as the
+     install route does, decision 191). Past 30 seconds the update answers
+     409 `llama_update_running` and the switch answers `started: false`
+     with `llama_switch_running`.
+201. **A reply that starts between the busy check and an unforced unload**
+     ends the job with an error, and the route answers 409 `model_busy`.
+202. **An update's `requested_backend` is empty (null) when no `backend`
+     is given** (the remembered choice is used).
+203. **Switching to the build already in use** (`llama_backend_selected`)
+     ends the job as `success` with both `message` and `error` holding
+     "llama.cpp is already set to <build>.", as S-13.32 says word for
+     word (the 9e review caught the first version leaving `error` empty).
+204. **Invalid JSON gets no `param`** in the error; other refusals name the
+     field. For the owner: S-13.32 says "each with `param`" but names no
+     field for broken JSON (there is none to name).
+205. **The switch's forced GitHub lookup and the hardware look share one
+     30-second limit**; GitHub's reason goes to the log.
+206. **A start-up profile load that falls during an update or switch does
+     not begin**; that model stays unloaded until it is next needed.
+207. **"Unload every local model" skips models that already failed.**
+208. **The switch's `reload_required` means "a model server was stopped".**
+209. **During the automatic first install, an update is refused with
+     `llama_update_unsupported`** (that refusal comes first in S-13.25's
+     order).

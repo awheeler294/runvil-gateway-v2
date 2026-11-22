@@ -227,3 +227,8 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the
 
 - Listening on this computer's IPv6 addresses too: the home-network
   listener takes every IPv4 address only (OVERNIGHT-DECISIONS.md 145).
+
+- No overall time limit on reading one GitHub release (install, update and
+  switch): each read has GitHub's 30 s connect and 60 s per-read limits, so
+  a server sending a byte a minute could keep the llama.cpp job running.
+  The spec gives no overall figure (sprint 11, 9e review).

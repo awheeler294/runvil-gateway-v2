@@ -1,7 +1,10 @@
 //! The routes the llama.cpp side signs up: `GET /admin/llama/update`
-//! (S-13.24), `GET /admin/llama/backend` (S-13.31) and
-//! `POST /admin/llama/install` (S-13.42), for this computer only (S-3.4),
-//! with the key or the sign-in cookie (S-3.6).
+//! (S-13.24), `GET /admin/llama/backend` (S-13.31),
+//! `POST /admin/llama/install` (S-13.42), `POST /admin/llama/update`
+//! (S-13.25) and `POST /admin/llama/backend` (S-13.32), for this computer
+//! only (S-3.4), with the key or the sign-in cookie (S-3.6). The routes
+//! that change the install take the llama.cpp job here and run the change
+//! on a thread that may block.
 
 use std::sync::Arc;
 
@@ -13,6 +16,8 @@ use linkme::distributed_slice;
 
 use super::builds::Builds;
 use super::install_route::{self, InstallRequest, Started};
+use super::switch::{self, SwitchRequest, Switched};
+use super::update::{self, UpdateRequest};
 use super::update_check::Check;
 use crate::auth::query_value;
 use crate::http::Gate;
@@ -195,5 +200,135 @@ fn update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             StatusCode::OK,
             serde_json::to_vec(&update).unwrap_or_default(),
         )
+    })
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static LLAMA_UPDATE_RUN: Route = Route {
+    method: "POST",
+    pattern: "/admin/llama/update",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: run_update,
+    doc: Operation {
+        id: "update_llama_cpp",
+        description: "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder while the Gateway runs, and uses it from then on. \
+            It refuses while a local model is answering requests unless `force` is true; otherwise it refuses new loads of local models (503 model_busy until the update ends), unloads every local model (with `force`, cutting off replies in progress), and answers. \
+            The install then runs in the background; follow it with the job in get_llama_update or get_llama_backend, and load your model again once it has ended. \
+            `backend` picks the build (left out: the one chosen before); a build over 1 GB needs `confirm_large`. \
+            Only the Gateway's own install can be updated, and if the update fails the installed build is kept.",
+        tag: Tag::Llama,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<UpdateRequest>,
+            example: include_str!("examples/update_llama_cpp-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "The models are unloaded and the update has started.",
+            content: Content::Json {
+                schema: schema::<update::Started>,
+                example: include_str!("examples/update_llama_cpp.json"),
+            },
+        }],
+    },
+};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static LLAMA_SWITCH: Route = Route {
+    method: "POST",
+    pattern: "/admin/llama/backend",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: run_switch,
+    doc: Operation {
+        id: "switch_llama_backend",
+        description: "Switches the Gateway's own llama.cpp to another build of the installed release (for example from the Vulkan build to the processor-only one, or back with `auto`), and remembers the choice. \
+            It always answers 200: `started` says whether the switch began, and otherwise `reason` and `message` say why not (another llama.cpp job running, a llama-server the Gateway does not manage, the latest release unknown, no such build for this computer, or the build already chosen). \
+            A switch is not refused while a model answers: once its checks have passed, it refuses new loads of local models until it ends and unloads every local model, cutting off replies in progress. \
+            Follow it with the job in get_llama_backend or get_llama_update; a build over 1 GB needs `confirm_large`, and if the switch fails the old build stays.",
+        tag: Tag::Llama,
+        marks: Marks::DESTRUCTIVE,
+        query: &[],
+        headers: &[],
+        body: Some(RequestBody {
+            schema: schema::<SwitchRequest>,
+            example: include_str!("examples/switch_llama_backend-request.json"),
+        }),
+        answers: &[Answer {
+            status: 200,
+            description: "Whether the switch started, why not, and the job.",
+            content: Content::Json {
+                schema: schema::<Switched>,
+                example: include_str!("examples/switch_llama_backend.json"),
+            },
+        }],
+    },
+};
+
+/// `POST /admin/llama/update` (S-13.25): the job is taken and the models
+/// unloaded here; the install runs on a thread that may block.
+fn run_update(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let started = async {
+            let (parts, body) = request.into_parts();
+            let asked = update::parse(&read_json(&parts, body).await?)?;
+            let job = gate.llama.begin_update(&asked, &gate.loads).await?;
+            let background = Arc::clone(&gate);
+            tokio::task::spawn_blocking(move || {
+                let gate = background;
+                gate.llama.run_update(&asked, &gate.progress, |program| {
+                    gate.system.use_program(program.as_ref().ok().cloned());
+                    gate.loads.program_found(program);
+                });
+            });
+            Ok::<_, ApiError>(update::Started { started: true, job })
+        };
+        match started.await {
+            Ok(started) => json(
+                StatusCode::OK,
+                serde_json::to_vec(&started).unwrap_or_default(),
+            ),
+            Err(error) => error.into_response(),
+        }
+    })
+}
+
+/// `POST /admin/llama/backend` (S-13.32): the steps run here; once
+/// started, the switch runs on a thread that may block (S-13.33).
+fn run_switch(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let answered = async {
+            let (parts, body) = request.into_parts();
+            let asked = switch::parse(&read_json(&parts, body).await?)?;
+            let answer = gate.llama.start_switch(&asked).await;
+            if answer.started {
+                let background = Arc::clone(&gate);
+                tokio::task::spawn_blocking(move || {
+                    let gate = background;
+                    gate.llama
+                        .run_switch(&asked, &gate.loads, &gate.progress, |program| {
+                            gate.system.use_program(program.as_ref().ok().cloned());
+                            gate.loads.program_found(program);
+                        });
+                });
+            }
+            Ok::<_, ApiError>(answer)
+        };
+        match answered.await {
+            Ok(answer) => json(
+                StatusCode::OK,
+                serde_json::to_vec(&answer).unwrap_or_default(),
+            ),
+            Err(error) => error.into_response(),
+        }
     })
 }

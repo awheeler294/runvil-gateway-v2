@@ -16,15 +16,13 @@
 
 use std::path::PathBuf;
 
-use axum::http::StatusCode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
-use super::Manage;
 use super::job::{JobState, Operation, Start, View};
-use crate::http::error::{ApiError, ErrorType};
-use crate::llama::choose::{self, AUTO};
+use super::{Manage, body, conflict};
+use crate::http::error::ApiError;
+use crate::llama::choose::AUTO;
 use crate::llama::find::Source;
 use crate::llama::install::{self, Request};
 use crate::llama::record;
@@ -98,50 +96,12 @@ pub(crate) struct Asked {
 
 /// The body (S-13.42): empty, or a JSON object with only [`KEYS`].
 pub(crate) fn parse(bytes: &[u8]) -> Result<Asked, ApiError> {
-    let mut asked = Asked {
-        backend: AUTO.to_owned(),
-        confirm_large: false,
-        replace: false,
-    };
-    if bytes.iter().all(u8::is_ascii_whitespace) {
-        return Ok(asked);
-    }
-    let value: Value = serde_json::from_slice(bytes)
-        .map_err(|error| ApiError::malformed(format!("Invalid JSON in request body: {error}")))?;
-    let Value::Object(object) = value else {
-        return Err(ApiError::malformed("the body must be a JSON object"));
-    };
-    if let Some(other) = object.keys().find(|key| !KEYS.contains(&key.as_str())) {
-        return Err(ApiError::malformed(format!(
-            "unknown field `{other}`; expected backend, confirm_large or replace"
-        )));
-    }
-    let flag = |name: &str| match object.get(name) {
-        None => Ok(false),
-        Some(Value::Bool(value)) => Ok(*value),
-        Some(_) => Err(ApiError::malformed(format!(
-            "`{name}` must be true or false"
-        ))),
-    };
-    asked.confirm_large = flag("confirm_large")?;
-    asked.replace = flag("replace")?;
-    match object.get("backend") {
-        None => {}
-        Some(Value::String(backend)) => backend.clone_into(&mut asked.backend),
-        Some(_) => return Err(ApiError::malformed("`backend` must be a string")),
-    }
-    choose::check_name(&asked.backend).map_err(ApiError::malformed)?;
-    Ok(asked)
-}
-
-/// A 409 with `code` and `message`.
-fn conflict(code: &'static str, message: impl Into<String>) -> ApiError {
-    ApiError::new(
-        StatusCode::CONFLICT,
-        ErrorType::InvalidRequest,
-        code,
-        message,
-    )
+    let object = body::read(bytes, &KEYS)?;
+    Ok(Asked {
+        confirm_large: body::flag(&object, "confirm_large")?,
+        replace: body::flag(&object, "replace")?,
+        backend: body::backend(&object)?.unwrap_or_else(|| AUTO.to_owned()),
+    })
 }
 
 impl Manage {
@@ -220,10 +180,7 @@ impl Manage {
         self.latest.forget();
         match (installed, record::read(&self.folders.install)) {
             (Ok(_), Some(record)) => {
-                let setting = self.setting.as_deref();
-                let look = crate::llama::look(&self.folders, setting, &self.environment);
-                self.found(crate::llama::source_of(&look, setting));
-                found(crate::llama::program(look));
+                self.look_again(found);
                 self.job.succeed(
                     &record.tag,
                     loaded_at_start || loaded(),

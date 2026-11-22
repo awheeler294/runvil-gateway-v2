@@ -1,0 +1,17 @@
+{
+  "started": true,
+  "job": {
+    "state": "running",
+    "operation": "update",
+    "requested_backend": "vulkan",
+    "message": null,
+    "from_tag": "b12503",
+    "to_tag": null,
+    "reload_required": null,
+    "error": null,
+    "progress": 0.0,
+    "phase": null,
+    "started_at": "2026-11-21T20:40:00Z",
+    "finished_at": null
+  }
+}

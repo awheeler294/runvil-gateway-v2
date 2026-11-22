@@ -337,35 +337,25 @@ S-12.49
 S-12.50
 S-12.51
 S-12.52
-S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after an update or a switch (S-13.25, S-13.33); looking again after the automatic install and after an install from the install route is built
+S-13.1  partly built: refusing a setting or variable that names a place inside another app's private folder, and skipping such folders on PATH (S-2.19); looking again after the automatic install, an install from the install route, an update and a switch is built
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
-S-13.4  partly built: a switch reading the installed release by its tag (S-13.33)
-S-13.6  partly built: the update and switch routes' `backend` (S-13.25, S-13.32); `--backend`, the install route's `backend` and the remembered choice are built
-S-13.9  partly built: the switch's release lookup and the release notes keeping to the hold (S-13.33, S-13.28); the update and switch routes' lookups starting the hold (with S-13.25, S-13.32); the build list keeping to it and the install route's lookups starting it are built
-S-13.10  partly built: the update and switch routes' `confirm_large` (S-13.25, S-13.32) and a switch to the installed build going unchecked; `--confirm-large` and the install route's `confirm_large` are built
+S-13.9  partly built: the release notes keeping to the hold (S-13.28); the build list and the switch keeping to it, and the installs', updates' and switches' lookups starting it, are built
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
 S-13.18
-S-13.19  partly built: an update without `backend` using the remembered choice (S-13.25), and `auto` or `backend_choice_unavailable` counting as automatic for the processor fallback (S-13.35); the install command's part is built
-S-13.20  partly built: updates and switching keeping an old record's backend (S-13.25, S-13.32), and an old record counting as automatic for the processor fallback (S-13.35); the install command's part is built
+S-13.19  partly built: `auto` or `backend_choice_unavailable` counting as automatic for the processor fallback (S-13.35); the install command's, the install route's, the update's and the switch's parts are built
+S-13.20  partly built: an old record counting as automatic for the processor fallback (S-13.35); the install command, updates and switching keeping an old record's backend are built
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
-S-13.23  partly built: dropping the kept answer after an update or switch (S-13.25, S-13.33)
-S-13.25
-S-13.26  partly built: run by updates and switches (S-13.25, S-13.32); the automatic install's and the install route's jobs, and the job in `GET /admin/llama/update` and `GET /admin/llama/backend`, are built
-S-13.27
 S-13.28
 S-13.29  partly built: the listing and its summary line are built; nothing answers with them yet (the release-notes route, S-13.28)
 S-13.30  partly built: only `https://github.com/` links are kept as links; nothing returns the notes yet (the release-notes route, S-13.28)
-S-13.32
-S-13.33
-S-13.34
 S-13.35
 S-13.36
 S-13.37
 S-13.38
 S-13.39
 S-13.40
-S-13.41  partly built: refusing an update and a switch while it runs (S-13.25, S-13.32; the install route's refusal is built); the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
+S-13.41  partly built: the progress summary is busy only once GitHub has named the release, not while the hardware is looked at and the release list read
 S-14.1
 S-14.2
 S-14.3

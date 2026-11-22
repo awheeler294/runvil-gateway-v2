@@ -65,6 +65,7 @@ export interface ErrorDetail {
   message: string;
   type: ErrorType;
   code: string;
+  param?: string | null;
 }
 
 /** The error envelope every refusal and failure is answered with (C-11.1). */
@@ -162,6 +163,20 @@ export interface LlamaJob {
   finished_at: string | null;
 }
 
+/** `POST /admin/llama/backend`'s answer (S-13.32). */
+export interface LlamaSwitch {
+  started: boolean;
+  reason: string | null;
+  message: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/backend`'s body (S-13.32), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. Other keys are ignored. */
+export interface LlamaSwitchRequest {
+  backend: string;
+  confirm_large?: boolean | null;
+}
+
 /** `GET /admin/llama/update`'s answer (S-13.24). */
 export interface LlamaUpdate {
   supported: boolean;
@@ -177,6 +192,19 @@ export interface LlamaUpdate {
   age_days: number | null;
   update_size_bytes: number | null;
   error: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/update`'s body (S-13.25), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+export interface LlamaUpdateRequest {
+  backend?: string | null;
+  confirm_large?: boolean | null;
+  force?: boolean | null;
+}
+
+/** `POST /admin/llama/update`'s answer (S-13.25). */
+export interface LlamaUpdateStarted {
+  started: boolean;
   job: LlamaJob;
 }
 
@@ -383,9 +411,13 @@ export type RemoveModelFilesBody = RemoveRequest;
 export type PreviewModelRemovalAnswer = RemovalPreview;
 export type PreviewModelRemovalBody = RemovePreviewRequest;
 export type GetLlamaBackendAnswer = LlamaBuilds;
+export type SwitchLlamaBackendAnswer = LlamaSwitch;
+export type SwitchLlamaBackendBody = LlamaSwitchRequest;
 export type InstallLlamaCppAnswer = LlamaInstallStarted;
 export type InstallLlamaCppBody = LlamaInstallRequest;
 export type GetLlamaUpdateAnswer = LlamaUpdate;
+export type UpdateLlamaCppAnswer = LlamaUpdateStarted;
+export type UpdateLlamaCppBody = LlamaUpdateRequest;
 export type LoadModelAnswer = LoadedModel;
 export type LoadModelBody = LoadRequest;
 export type GetLoadProgressAnswer = LoadProgress;

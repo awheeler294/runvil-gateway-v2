@@ -1,0 +1,19 @@
+{
+  "started": true,
+  "reason": null,
+  "message": null,
+  "job": {
+    "state": "running",
+    "operation": "switch",
+    "requested_backend": "cpu",
+    "message": "Installing the cpu llama.cpp build...",
+    "from_tag": "b12503",
+    "to_tag": null,
+    "reload_required": null,
+    "error": null,
+    "progress": 0.0,
+    "phase": null,
+    "started_at": "2026-11-21T20:40:00Z",
+    "finished_at": null
+  }
+}

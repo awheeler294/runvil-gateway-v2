@@ -3,10 +3,14 @@
 //! S-13.26), the latest release kept for a day ([`cache`], S-13.23),
 //! GitHub's rate-limit hold ([`hold`], S-13.9), the update check
 //! ([`update_check`], `GET /admin/llama/update`, S-13.24), the build list
-//! ([`builds`], `GET /admin/llama/backend`, S-13.31) and the install route
-//! ([`install_route`], `POST /admin/llama/install`, S-13.42); their routes
-//! are in `routes`. Named `manage`, since `llama::job` is the Windows job object.
+//! ([`builds`], `GET /admin/llama/backend`, S-13.31), the install route
+//! ([`install_route`], `POST /admin/llama/install`, S-13.42), the update
+//! ([`update`], `POST /admin/llama/update`, S-13.25) and the switch
+//! ([`switch`], `POST /admin/llama/backend`, S-13.32, S-13.33); their
+//! routes are in `routes`. Named `manage`, since `llama::job` is the
+//! Windows job object.
 
+mod body;
 pub(crate) mod builds;
 pub(crate) mod cache;
 pub(crate) mod hold;
@@ -21,10 +25,15 @@ pub(crate) mod job;
 )]
 pub(crate) mod notes;
 mod routes;
+pub(crate) mod switch;
+mod switch_run;
+pub(crate) mod update;
 pub(crate) mod update_check;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
+
+use axum::http::StatusCode;
 use std::time::{Duration, SystemTime};
 
 use super::Environment;
@@ -35,8 +44,19 @@ use super::pick::pick;
 use super::place::Folders;
 use super::record::{self, BACKENDS, Record};
 use super::size;
+use crate::http::error::{ApiError, ErrorType};
 use crate::system::hardware;
 use update_check::Check;
+
+/// A 409 with `code` and `message` (S-13.25, S-13.42).
+pub(crate) fn conflict(code: &'static str, message: impl Into<String>) -> ApiError {
+    ApiError::new(
+        StatusCode::CONFLICT,
+        ErrorType::InvalidRequest,
+        code,
+        message,
+    )
+}
 
 /// The reason the Gateway cannot update the program from `source`
 /// (S-13.22); `None` for its own install.
@@ -168,6 +188,15 @@ impl Manage {
             tokio::time::timeout(self.update_limit, looked.wait_for(|looked| *looked)).await,
             Ok(Ok(_))
         )
+    }
+
+    /// Looks for the program again after an install, update or switch
+    /// (S-13.1), noting where it came from and handing it to `found`.
+    pub(crate) fn look_again(&self, found: impl FnOnce(Result<PathBuf, String>)) {
+        let setting = self.setting.as_deref();
+        let look = super::look(&self.folders, setting, &self.environment);
+        self.found(super::source_of(&look, setting));
+        found(super::program(look));
     }
 
     /// Where the program in use came from.

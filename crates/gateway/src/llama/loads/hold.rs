@@ -60,9 +60,18 @@ impl Loads {
     /// under the same lock as the load routes' (S-10.11), so it never
     /// begins while a model's files are removed; whether it began (a load
     /// route may have begun or ended one first, S-10.4). Waits for that
-    /// lock, so it is called off the async threads.
+    /// lock, so it is called off the async threads. While llama.cpp is
+    /// updated or switched it does not begin (S-13.27): the model is left
+    /// `unloaded`, no longer waiting for its turn.
     pub(crate) fn begin_start_up(&self, name: &str, first: State) -> bool {
         let _room = self.room.blocking_lock();
+        if self.refused().is_err() {
+            tracing::info!(
+                "model \"{name}\": not loaded at start-up, since llama.cpp is being updated"
+            );
+            self.loader.models.not_waiting(name);
+            return false;
+        }
         self.loader.models.try_begin(name, first)
     }
 }

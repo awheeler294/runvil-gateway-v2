@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 9] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 11] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -98,6 +98,12 @@ mod tests {
         (
             "POST",
             "/admin/llama/install",
+            Some(r#"{"backend": "cpu"}"#),
+        ),
+        ("POST", "/admin/llama/update", Some(r#"{"force": true}"#)),
+        (
+            "POST",
+            "/admin/llama/backend",
             Some(r#"{"backend": "cpu"}"#),
         ),
         ("POST", "/shutdown", None),

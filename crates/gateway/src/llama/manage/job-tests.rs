@@ -72,3 +72,119 @@ fn s13_26_one_job_at_a_time_and_its_end() {
     job.step("unpacking", "unpacking".to_owned(), UNPACKING);
     assert_eq!(job.view().phase, None);
 }
+
+fn change(operation: Operation) -> Start<'static> {
+    Start {
+        operation,
+        requested_backend: Some("cpu"),
+        from_tag: Some("b1"),
+        automatic: false,
+    }
+}
+
+#[test]
+fn s13_27_loads_are_refused_only_while_the_job_says_so_and_runs() {
+    let job = Job::default();
+    assert!(!job.loads_refused());
+    assert!(job.begin(change(Operation::Switch)));
+    // A switch refuses loads only once its checks have passed (S-13.33).
+    assert!(!job.loads_refused());
+    job.refuse_loads();
+    assert!(job.loads_refused());
+    // Not shown in the job.
+    let shown = serde_json::to_value(job.view()).unwrap();
+    assert!(shown.get("refusing_loads").is_none(), "{shown}");
+    // Allowed again as soon as it ends, whether it succeeded or failed.
+    job.fail("Could not switch llama.cpp to cpu.", "no build");
+    assert!(!job.loads_refused());
+    assert!(job.begin(change(Operation::Update)));
+    job.refuse_loads();
+    job.succeed("b2", true, "Updated.".to_owned());
+    assert!(!job.loads_refused());
+    // Nothing changes once the job has ended.
+    job.refuse_loads();
+    assert!(!job.loads_refused());
+}
+
+#[test]
+fn s13_32_the_message_and_from_tag_follow_the_steps_and_a_refusal_ends_the_job() {
+    let job = Job::default();
+    assert!(job.begin(change(Operation::Switch)));
+    job.say("Checking the cpu llama.cpp build...", None);
+    assert_eq!(
+        job.view().message.as_deref(),
+        Some("Checking the cpu llama.cpp build...")
+    );
+    assert_eq!(job.view().from_tag.as_deref(), Some("b1"));
+    job.say("Installing the cpu llama.cpp build...", Some("b7"));
+    assert_eq!(job.view().from_tag.as_deref(), Some("b7"));
+    job.refuse("llama.cpp is already set to cpu.", true);
+    let view = job.view();
+    assert_eq!(view.state, JobState::Success, "{view:?}");
+    assert_eq!(view.progress, Some(DONE));
+    assert_eq!(
+        view.message.as_deref(),
+        Some("llama.cpp is already set to cpu.")
+    );
+    assert_eq!(
+        view.error.as_deref(),
+        Some("llama.cpp is already set to cpu.")
+    );
+    assert!(view.finished_at.is_some());
+    assert!(job.begin(change(Operation::Switch)));
+    job.refuse(
+        "No cpu llama.cpp build is available for this machine.",
+        false,
+    );
+    let view = job.view();
+    assert_eq!(view.state, JobState::Error);
+    assert_eq!(view.message, view.error);
+    assert!(view.finished_at.is_some());
+}
+
+#[test]
+fn s13_33_a_failure_before_stopping_models_says_no_reload_is_needed() {
+    let job = Job::default();
+    assert!(job.begin(change(Operation::Switch)));
+    job.fail_before_stopping(
+        "Could not switch llama.cpp to cpu; no model was stopped.",
+        "why",
+    );
+    let view = job.view();
+    assert_eq!(view.state, JobState::Error);
+    assert_eq!(view.reload_required, Some(false));
+    assert_eq!(view.error.as_deref(), Some("why"));
+}
+
+#[test]
+fn s13_34_a_dropped_request_ends_the_job_unless_disarmed() {
+    let job = Job::default();
+    assert!(job.begin(change(Operation::Update)));
+    job.refuse_loads();
+    let armed = job.end_if_dropped();
+    drop(armed);
+    let view = job.view();
+    assert_eq!(view.state, JobState::Error);
+    assert_eq!(view.message.as_deref(), Some(DROPPED));
+    assert_eq!(view.error.as_deref(), Some(DROPPED));
+    assert!(view.finished_at.is_some());
+    assert!(!job.loads_refused(), "loads are allowed again");
+    // Disarmed: the job runs on.
+    assert!(job.begin(change(Operation::Switch)));
+    job.end_if_dropped().disarm();
+    assert_eq!(job.view().state, JobState::Running);
+}
+
+#[test]
+fn s13_34_a_guard_never_ends_a_later_job() {
+    let job = Job::default();
+    assert!(job.begin(change(Operation::Switch)));
+    let armed = job.end_if_dropped();
+    job.refuse(
+        "No cpu llama.cpp build is available for this machine.",
+        false,
+    );
+    assert!(job.begin(change(Operation::Update)));
+    drop(armed);
+    assert_eq!(job.view().state, JobState::Running);
+}

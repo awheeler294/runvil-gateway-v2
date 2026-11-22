@@ -53,17 +53,9 @@ pub(crate) enum JobState {
 pub(crate) enum Operation {
     /// An install (automatic or from the install route).
     Install,
-    /// An update (built later, S-13.25).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the update route comes with part 9e")
-    )]
+    /// An update (S-13.25).
     Update,
-    /// A switch (built later, S-13.32).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the switch route comes with part 9e")
-    )]
+    /// A switch (S-13.32).
     Switch,
 }
 
@@ -98,6 +90,15 @@ pub(crate) struct View {
     /// Whether it is the automatic first install (S-13.41); not shown.
     #[serde(skip)]
     pub(crate) automatic: bool,
+    /// Whether new loads of local models are refused while it runs: an
+    /// update or switch stopping models and installing (S-13.27); not
+    /// shown.
+    #[serde(skip)]
+    pub(crate) refusing_loads: bool,
+    /// Counts the jobs begun, so a guard armed for one job never ends a
+    /// later one; not shown.
+    #[serde(skip)]
+    pub(crate) number: u64,
 }
 
 /// How a job starts.
@@ -112,6 +113,10 @@ pub(crate) struct Start<'a> {
     /// Whether it is the automatic first install.
     pub(crate) automatic: bool,
 }
+
+/// The job's message and error when the request that started an update
+/// or switch ended before the change began (S-13.34).
+pub(crate) const DROPPED: &str = "The request that started this llama.cpp change ended before the change began; nothing was installed.";
 
 /// The one llama.cpp job; clones share it.
 #[derive(Debug, Clone)]
@@ -153,6 +158,7 @@ impl Job {
                 return false;
             }
             *view = View {
+                number: view.number.wrapping_add(1),
                 state: JobState::Running,
                 operation: Some(start.operation),
                 requested_backend: start.requested_backend.map(str::to_owned),
@@ -164,6 +170,75 @@ impl Job {
             };
             true
         })
+    }
+
+    /// New loads of local models are refused until the running job ends
+    /// (S-13.27).
+    pub(crate) fn refuse_loads(&self) {
+        self.0.send_if_modified(|view| {
+            if view.state != JobState::Running {
+                return false;
+            }
+            view.refusing_loads = true;
+            true
+        });
+    }
+
+    /// Whether new loads of local models are refused now (S-13.27).
+    pub(crate) fn loads_refused(&self) -> bool {
+        let view = self.0.borrow();
+        view.refusing_loads && view.state == JobState::Running
+    }
+
+    /// The running job says `message`, and, when given, that `from_tag` is
+    /// the release installed before it (S-13.32's steps).
+    pub(crate) fn say(&self, message: &str, from_tag: Option<&str>) {
+        self.0.send_if_modified(|view| {
+            if view.state != JobState::Running {
+                return false;
+            }
+            view.message = Some(message.to_owned());
+            if let Some(from_tag) = from_tag {
+                view.from_tag = Some(from_tag.to_owned());
+            }
+            true
+        });
+    }
+
+    /// A switch's refusal `message` ends the running job (S-13.32): as
+    /// `success` with progress 1 when `selected` (the build asked for is
+    /// already the one in use), otherwise as `error`; either way `message`
+    /// and `error` both hold the refusal's message, as the spec says.
+    pub(crate) fn refuse(&self, message: &str, selected: bool) {
+        self.end(|view| {
+            view.message = Some(message.to_owned());
+            view.error = Some(message.to_owned());
+            if selected {
+                view.state = JobState::Success;
+                view.progress = Some(DONE);
+            } else {
+                view.state = JobState::Error;
+            }
+        });
+    }
+
+    /// The running job failed with `error` before any model was stopped,
+    /// saying `message`: nothing needs loading again (S-13.33).
+    pub(crate) fn fail_before_stopping(&self, message: &str, error: &str) {
+        self.end(|view| {
+            view.state = JobState::Error;
+            view.message = Some(message.to_owned());
+            view.error = Some(error.to_owned());
+            view.reload_required = Some(false);
+        });
+    }
+
+    /// Ends the running job with [`DROPPED`] when what this gives is
+    /// dropped before it is disarmed: the request that started the change
+    /// went away (S-13.34).
+    pub(crate) fn end_if_dropped(&self) -> Armed {
+        let number = self.0.borrow().number;
+        Armed(Some((self.clone(), number)))
     }
 
     /// The running job is at `phase`, saying `message`, `progress` done.
@@ -202,14 +277,45 @@ impl Job {
 
     /// Ends the running job as `how` says, setting `finished_at`.
     fn end(&self, how: impl FnOnce(&mut View)) {
+        let number = self.0.borrow().number;
+        self.end_numbered(number, how);
+    }
+
+    /// [`Job::end`], only when the running job is job `number`.
+    fn end_numbered(&self, number: u64, how: impl FnOnce(&mut View)) {
         self.0.send_if_modified(|view| {
-            if view.state != JobState::Running {
+            if view.state != JobState::Running || view.number != number {
                 return false;
             }
             how(view);
             view.finished_at = now();
             true
         });
+    }
+}
+
+/// Ends the job with [`DROPPED`] when dropped, unless disarmed (S-13.34).
+#[derive(Debug)]
+#[must_use = "dropping it at once ends the job"]
+pub(crate) struct Armed(Option<(Job, u64)>);
+
+impl Armed {
+    /// The change has begun, or the job has ended otherwise: dropping no
+    /// longer ends it.
+    pub(crate) fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for Armed {
+    fn drop(&mut self) {
+        if let Some((job, number)) = self.0.take() {
+            job.end_numbered(number, |view| {
+                view.state = JobState::Error;
+                view.message = Some(DROPPED.to_owned());
+                view.error = Some(DROPPED.to_owned());
+            });
+        }
     }
 }
 

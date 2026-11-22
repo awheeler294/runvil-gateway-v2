@@ -1,0 +1,5 @@
+{
+  "backend": "vulkan",
+  "force": false,
+  "confirm_large": false
+}

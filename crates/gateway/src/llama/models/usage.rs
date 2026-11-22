@@ -282,6 +282,24 @@ impl Models {
         }
     }
 
+    /// The requests in progress on every local model (S-13.25).
+    pub(crate) fn answering(&self) -> usize {
+        self.read(|entries| entries.iter().map(|entry| entry.in_progress).sum())
+    }
+
+    /// The names of the models that occupy room: `ready`, `loading` or
+    /// `downloading` (S-10.11), whose model servers an update or switch
+    /// stops (S-13.25, S-13.33).
+    pub(crate) fn occupying_names(&self) -> Vec<String> {
+        self.read(|entries| {
+            entries
+                .iter()
+                .filter(|entry| occupies(entry))
+                .map(|entry| entry.name.clone())
+                .collect()
+        })
+    }
+
     /// An unload of `name` (S-10.8): a ready model is taken out of service
     /// unless it is answering requests and `force` is false; a load is
     /// cancelled (S-10.9); anything else becomes `unloaded`.

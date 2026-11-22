@@ -544,3 +544,83 @@ links to `https://github.com/` stay links (S-13.30).
   day, the 60-second and 30-second rules, the hold), the query checks, and
   its docs and outside tests. not-yet-built.txt marks S-13.29 and S-13.30
   as partly built for that reason.
+
+## Done: 9e
+
+Two new admin routes, for this computer only, with the key or the sign-in
+cookie (feature 7's rules; cross-site requests blocked as for every route):
+- **`POST /admin/llama/update`, updating while running** (S-13.25): installs
+  the newest official release into the Gateway's own llama.cpp folder and
+  uses it from then on. Refusals, in order: a wrong body or an unknown
+  build (400), a llama-server that is not the Gateway's own (409), a
+  llama.cpp job running (409 `llama.cpp is already being updated`), and a
+  local model answering requests without `force` (409 `model_busy`, `<N>
+  request(s) are being answered; ...`). Then it refuses new loads, unloads
+  every local model (with `force`, cutting off replies), and answers; the
+  install runs in the background with the build asked for (left out: the
+  one chosen before, an old record counting as its own build) and
+  `confirm_large`. The job ends `Updated llama.cpp from <a> to <b>
+  (<build>). Reload your model to use it.` or `The update failed; the
+  installed build was kept.`.
+- **`POST /admin/llama/backend`, switching builds** (S-13.32, S-13.33):
+  always answers 200 with `started`, `reason`, `message` and the job, by
+  the spec's steps (a job running; a llama-server set in the settings or
+  by `RUNVIL_LLAMA_SERVER`, or not the Gateway's own; the newest release
+  looked up again; no such build here; already set to it). Once started,
+  it first checks the installed release's build for the choice and the
+  1 GB rule (skipped for the build already installed) with no model
+  stopped; only then it refuses loads, unloads every local model (cutting
+  off replies) and installs the build, or, for the build already
+  installed, only rewrites the record's remembered choice. The job ends
+  `llama.cpp is now running on <build>.` (plus ` Reload your model to use
+  it.` when a model had been loaded), or says no model was stopped, or
+  `Could not switch llama.cpp to <b>.`.
+- **Loads during an update or switch** (S-13.27): every new load of a local
+  model (the load route, a restart for a request) gets 503 `model_busy`,
+  `Retry-After: 5`, `llama.cpp is being updated; try again shortly`; a
+  start-up profile load does not begin. Loads are allowed again as soon as
+  the job ends.
+- **A dropped request** (S-13.34): if the caller goes away while an update
+  unloads models, or before a switch has started, the job ends `error`
+  with the spec's message and loads are allowed again.
+- After either, the program is looked for again (S-13.1) and the kept
+  newest release is dropped (S-13.23). Their GitHub lookups start the
+  rate-limit hold; the switch's forced lookup uses a kept answer during a
+  hold (S-13.9).
+- The error envelope can now carry `param` (the switch's body refusals
+  name `backend` or `confirm_large`).
+
+Files: new `llama/manage/update.rs`, `switch.rs`, `switch_run.rs`,
+`body.rs` (the install and update routes' shared body reading), with their
+tests and examples; new `llama/loads/gate.rs` (the 503, unloading every
+model; the unload route's loop moved here from `loads.rs`); changes in
+`llama/manage.rs` (`look_again`, `conflict`), `manage/routes.rs` (the two
+routes), `manage/job.rs` (refusing loads, the switch's messages, the
+dropped-request guard), `manage/install_route.rs`, `llama/loads.rs`,
+`loads/hold.rs`, `models/usage.rs` (requests in progress across models),
+`http/error.rs` (`param`), `http-tests.rs`. Outside tests in the new
+`gateway-conformance/tests/llama/update.rs` and `switch.rs`; `security.rs`
+`CHANGING` now sends to both routes. All inside existing areas.
+`docs/openapi.json` and the page's generated types were refreshed by
+`cargo xtask docs`; nothing on the page itself changed (the Update and
+Switch buttons wait for a sketch). Decisions proposed: see the 9e report
+(not yet numbered). Still to come: release notes' route (9f), the
+processor fallback (9g).
+
+Review fixes (9e; each test written first):
+- A switch refused with `llama_backend_selected` now ends the job
+  `success`, progress 1, with both `message` and `error` holding
+  `llama.cpp is already set to <b>.`, as S-13.32 says; a switch that ran
+  still ends with `error` null. `job-tests.rs`
+  `s13_32_the_message_and_from_tag_...` failed first; the outside switch
+  tests now check `error` too.
+- A slow hardware look during a switch no longer replaces a good kept
+  newest release with a failure: the hardware is looked at first, and a
+  failure is kept only when the lookup itself ran late (as the build list
+  does). `s13_32_s13_23_a_slow_hardware_look_keeps_the_kept_release`
+  failed first.
+- Missing outside tests added (all passed at once, nothing else to fix):
+  `s13_32_the_latest_release_unavailable_ends_the_job`,
+  `s13_32_a_llama_server_path_setting_is_not_switched`,
+  `s13_32_a_llama_cpp_the_gateway_did_not_install_is_not_managed`,
+  `s13_27_loads_refused_503_during_a_switch`.

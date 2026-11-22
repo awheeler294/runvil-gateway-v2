@@ -19,8 +19,10 @@
 //! An unload stops a ready model's server, or cancels its load (S-10.9),
 //! refused while it answers requests unless `force` is given (S-10.10).
 //! The kept saved conversations an unload deletes (S-10.20) do not exist
-//! yet: idle unload is not built.
+//! yet: idle unload is not built. While llama.cpp is updated or switched,
+//! new loads are refused ([`gate`], S-13.27).
 
+pub(crate) mod gate;
 mod hold;
 pub(crate) mod provisioning;
 mod restart;
@@ -247,6 +249,7 @@ impl Loads {
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
         let name = self.find(Some(given)).await?.name;
+        self.refused()?; // S-13.27
         let models = &self.loader.models;
         super::load::notice_if_exited(models, &name); // S-1.17
         let program = match self.program().await {
@@ -262,6 +265,9 @@ impl Loads {
         let mut evicted = Vec::new();
         loop {
             let room = self.room.lock().await;
+            // Checked under the lock an update or switch waits for before
+            // it unloads every model (S-13.27).
+            self.refused()?;
             let state = models.state(&name).map(|(state, _)| state);
             match state {
                 // A load of this model is running: wait for it (S-10.4).
@@ -430,29 +436,8 @@ impl Loads {
         force: bool,
     ) -> Result<(String, bool), ApiError> {
         let name = self.find(Some(given)).await?.name;
-        let models = &self.loader.models;
-        let mut changes = models.changes();
-        let mut stopped = false;
-        loop {
-            match models.unload(&name, force) {
-                Unload::Busy(count) => return Err(busy(&name, count)),
-                Unload::Stop(server) => {
-                    tracing::info!("unloading model \"{name}\"");
-                    stop(server).await;
-                    return Ok((name, true));
-                }
-                Unload::Cancel(server) => {
-                    tracing::info!("cancelling the load of model \"{name}\"");
-                    if let Some(server) = server {
-                        stop(server).await;
-                        stopped = true;
-                    }
-                    self.wait_for_load(&name, &mut changes).await;
-                    stopped |= models.take_cancel_stopped(&name);
-                }
-                Unload::Nothing => return Ok((name, stopped)),
-            }
-        }
+        let stopped = self.unload_known(&name, force).await?;
+        Ok((name, stopped))
     }
 
     /// The load progress of the model `given` names, or with no name the

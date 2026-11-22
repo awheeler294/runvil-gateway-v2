@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: llama.cpp in Settings (S-20.31)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html),
+     as in sketches/stop-button.html. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73;
+    --r-sm:9px;
+    font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; color:var(--text); display:flex; flex-direction:column;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);
+  }
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:10px 12px;line-height:1.55;background:#10121b;}
+  .sketch b{color:var(--text);}
+  .sketch .mine{color:#e8b06a;}
+  .sketch ul{margin:4px 0 6px 18px;padding:0;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:6px;}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input,.sketch-controls select{accent-color:var(--accent);}
+  .sketch-controls select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 8px;}
+  .sketch-controls button{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+
+  .frame{flex:1;min-height:0;display:flex;flex-direction:column;}
+  .win{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-top:1px solid var(--line);}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;pointer-events:none;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;
+    background:radial-gradient(circle at 50% 38%,#2a2622,#141210);border:1.5px solid #3a3d42;
+    box-shadow:0 0 12px rgba(255,122,26,.4), inset 0 0 7px rgba(0,0,0,.6);
+    color:#ff8a1e;font-weight:800;display:grid;place-items:center;
+    font-family:Georgia,"Times New Roman",serif;font-size:24px;
+    text-shadow:0 0 9px rgba(255,138,30,.9),0 0 2px rgba(255,200,120,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:56px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;justify-content:center;padding:8px 0;border-radius:var(--r-sm);color:var(--dim);font-size:13px;}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 16px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 16px;max-width:640px;line-height:1.6;}
+  .settings-body{display:flex;padding:0 20px 30px;}
+  .settings-nav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px;}
+  .set-item{font-size:13px;color:var(--dim);padding:8px 12px;border-radius:8px;cursor:pointer;}
+  .set-item:hover{background:var(--panel-2);color:var(--text);}
+  .set-item.active{background:rgba(255,138,30,.1);color:var(--accent);}
+  .settings-content{flex:1;min-width:0;padding-left:24px;max-width:700px;}
+
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;margin-bottom:14px;}
+  .card h3{margin:0 0 10px;font-size:14px;font-weight:650;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);line-height:1.7;}
+  .row b{color:var(--text);font-weight:600;}
+  .pill{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--dim);}
+  .pill.good{color:var(--good);border-color:rgba(75,191,115,.4);}
+  .pill.acc{color:var(--accent);border-color:rgba(255,138,30,.4);}
+  .btn{font-size:12.5px;color:#111;background:var(--accent);border:0;border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:600;}
+  .btn:disabled{opacity:.4;cursor:default;}
+  .btn2{font-size:12.5px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer;}
+  .btn2:hover{color:var(--text);}
+  .btn2:disabled{opacity:.4;cursor:default;}
+  select.pick{background:var(--panel-3);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12.5px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  td{padding:7px 6px;border-top:1px solid var(--line-soft);color:var(--dim);vertical-align:middle;}
+  td:first-child{color:var(--text);font-weight:600;width:80px;}
+  td.r{text-align:right;}
+  .notes{margin:10px 0 0;padding:0;list-style:none;max-height:220px;overflow-y:auto;border-top:1px solid var(--line-soft);}
+  .notes li{font-size:12.5px;color:var(--dim);padding:6px 0;border-bottom:1px solid var(--line-soft);line-height:1.5;}
+  .notes li b{color:var(--text);margin-right:6px;}
+  .notes a{color:var(--accent);text-decoration:none;}
+  .bar{height:8px;border-radius:99px;background:var(--panel-3);overflow:hidden;margin:8px 0 4px;}
+  .bar i{display:block;height:100%;background:var(--accent);transition:width .2s;}
+  .keyfield{display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:12px;background:var(--panel-3);padding:14px;margin-top:10px;}
+  .kf-label{font-size:13.5px;color:var(--text);line-height:1.5;}
+  .kf-actions{display:flex;gap:10px;align-items:center;}
+  .danger-btn{font-size:12.5px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 14px;cursor:pointer;}
+  .err-notice{font-size:12.5px;color:#e06a6a;border:1px solid rgba(224,106,106,.35);background:rgba(224,106,106,.08);border-radius:8px;padding:8px 12px;margin-top:10px;}
+  .ok-notice{font-size:12.5px;color:var(--good);border:1px solid rgba(75,191,115,.35);background:rgba(75,191,115,.08);border-radius:8px;padding:8px 12px;margin-top:10px;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:5px;border-radius:12px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <b>Sketch only: llama.cpp in Settings (spec S-20.31).</b> The window, rail, Settings tabs and colours are copied from your mock;
+  everything inside the dashed outlines is new. Words come from the spec where it gives them.
+  Nothing here is built on the page yet; the routes behind it are (or are being) built.
+  <span class="mine">My choices (each easy to change):</span>
+  <ul>
+    <li class="mine">A new <b>llama.cpp</b> tab in the Settings list, after Gateway (the mock's tabs have no place for it). Alternative: a section at the bottom of System.</li>
+    <li class="mine">Three cards: <b>Installed</b> (release, build, age, update and "What's new"), <b>Builds</b> (one row per build type, with Switch) and, when the Gateway has no install of its own, <b>Install llama.cpp</b> with a build choice (Automatic first).</li>
+    <li class="mine">Every question (big download, cut off replies, replace the folder) opens in place under the button, like the mock's key entry box. Progress shows as a bar with the job's message, refreshed every second.</li>
+  </ul>
+  <div class="sketch-controls">
+    <label>Situation
+      <select id="sim-state">
+        <option value="update">Own install, update available</option>
+        <option value="current">Own install, up to date</option>
+        <option value="path">No own install (found on PATH)</option>
+        <option value="none">Nothing found</option>
+        <option value="auto">Automatic first install running</option>
+      </select></label>
+    <label><input type="checkbox" id="sim-busy"> A model is answering</label>
+    <label><input type="checkbox" id="sim-large"> Chosen build is over 1 GB</label>
+    <label><input type="checkbox" id="sim-folder"> Folder holds other files</label>
+    <label><input type="checkbox" id="sim-fail"> Make the job fail</label>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="win">
+    <div class="titlebar">
+      <div class="pmark">P</div>
+      <div class="title">PromptForge Gateway</div>
+      <div class="titlebar-section">Settings</div>
+    </div>
+    <div class="body">
+      <nav class="rail">
+        <a title="Model hub">&#9638;</a><a title="Profiles">&#9645;</a><a title="Secrets">&#9919;</a>
+        <a class="active" title="Settings">&#9881;</a>
+      </nav>
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TABS = [['system','System'],['gateway','Gateway'],['llama','llama.cpp'],['workshop','Workshop'],
+                ['dominions','Dominions'],['endpoints','Endpoints'],['tools','Tools'],['about','About']];
+  const BUILDS = [
+    ['cpu','Processor only','38 MB',true],
+    ['cuda','NVIDIA (CUDA 12.4)','1.31 GB',true],
+    ['rocm','AMD (ROCm)',null,false,'No build for this computer in this release'],
+    ['vulkan','Vulkan (any graphics card)','41 MB',true],
+    ['metal','Apple (Metal)',null,false,'Only for Macs'],
+  ];
+  const NOTES = [
+    ['b12620','server: fix tool-call parsing when a reply ends early'],
+    ['b12611','vulkan: faster prompt reading on Intel Arc'],
+    ['b12604','model: add support for a new vision model family'],
+    ['b12590','cuda: lower memory use for long contexts'],
+    ['b12577','server: new option for slot saving'],
+  ];
+  const $ = id => document.getElementById(id);
+  const st = {};
+  function fresh(){
+    Object.assign(st,{tab:'llama', ask:null, askFor:null, notesOpen:false, job:null, error:null, done:null,
+      installed: 'b12503', build:'vulkan', latest:'b12620', pick:'auto'});
+    const s = $('sim-state').value;
+    if(s==='current') st.installed='b12620';
+    if(s==='path'||s==='none') st.installed=null;
+    if(s==='auto') startJob('install','auto', true);
+  }
+
+  function esc(t){ const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+
+  function installedCard(){
+    const s=$('sim-state').value;
+    if(!st.installed){
+      const where = s==='path' ? 'A llama-server found on PATH is used. The Gateway has no llama.cpp install of its own.'
+                               : 'No llama.cpp was found. Local models cannot load until one is installed.';
+      return `<div class="card new"><h3>Install llama.cpp</h3>
+        <div class="row">${where}</div>
+        <div class="row" style="margin-top:10px">
+          <select class="pick" id="pick" onchange="st.pick=this.value">${['auto','cpu','cuda','vulkan']
+            .map(b=>`<option value="${b}" ${st.pick===b?'selected':''}>${b==='auto'?'Automatic (recommended)':label(b)}</option>`).join('')}</select>
+          <button class="btn" ${st.job?'disabled':''} onclick="tryRun('install',st.pick)">Install llama.cpp</button>
+        </div>${question('install')}</div>`;
+    }
+    const upd = st.installed!==st.latest;
+    return `<div class="card new"><h3>Installed</h3>
+      <div class="row"><b>${st.installed}</b> <span class="pill">${label(st.build)}</span>
+        <span>installed 12 days ago</span>
+        ${upd ? `<span class="pill acc">Update available: ${st.latest} (41 MB)</span>` : `<span class="pill good">Up to date</span>`}</div>
+      <div class="row" style="margin-top:10px">
+        ${upd ? `<button class="btn" ${st.job?'disabled':''} onclick="tryRun('update')">Update to ${st.latest}</button>
+                 <button class="btn2" onclick="st.notesOpen=!st.notesOpen;render()">${st.notesOpen?'Hide':'What’s new'}</button>` : ''}
+      </div>${question('update')}
+      ${upd && st.notesOpen ? `<ul class="notes">${NOTES.map(([t,x])=>`<li><b>${t}</b>${esc(x)} <a href="#" onclick="return false">release page</a></li>`).join('')}
+        <li>and 12 more changes, not shown</li></ul>` : ''}
+    </div>`;
+  }
+  function label(b){ const r=BUILDS.find(x=>x[0]===b); return r?r[1]:b; }
+
+  function buildsCard(){
+    if(!st.installed) return '';
+    return `<div class="card new"><h3>Builds for this computer</h3>
+      <div class="row" style="margin-bottom:6px">Automatic choice for this computer: <b>Vulkan</b>. Newest release: <b>${st.latest}</b>.</div>
+      <table>${BUILDS.map(([k,l,size,ok,why])=>`<tr><td>${k}</td><td>${l}${k===st.build?' <span class="pill good">installed</span>':''}</td>
+        <td>${ok?size:esc(why)}</td>
+        <td class="r">${ok&&k!==st.build?`<button class="btn2" ${st.job?'disabled':''} onclick="tryRun('switch','${k}')">Switch</button>`:''}</td></tr>`).join('')}</table>
+      ${question('switch')}</div>`;
+  }
+
+  function question(where){
+    if(st.askFor!==where) return '';
+    const q = {
+      large:['This build is a large download (1.31 GB). Download it?','Download',"confirm"],
+      force:['A model is answering now. Updating stops it and cuts off its reply. Update anyway?','Update anyway',"danger"],
+      replace:['The llama.cpp folder already holds other files. Installing replaces what is there now. Go on?','Replace and install',"danger"],
+    }[st.ask];
+    return `<div class="keyfield"><span class="kf-label">${q[0]}</span><div class="kf-actions">
+      <button class="${q[2]==='danger'?'danger-btn':'btn'}" onclick="answer()">${q[1]}</button>
+      <button class="btn2" onclick="st.ask=null;st.askFor=null;render()">Cancel</button></div></div>`;
+  }
+
+  function jobCard(){
+    if(st.job){
+      return `<div class="card new"><h3>${st.job.op==='install'?'Installing':st.job.op==='update'?'Updating':'Switching'} llama.cpp</h3>
+        <div class="bar"><i style="width:${Math.round(st.job.p*100)}%"></i></div>
+        <div class="row">${esc(st.job.msg)}</div></div>`;
+    }
+    if(st.error) return `<div class="err-notice new">${esc(st.error)}</div>`;
+    if(st.done) return `<div class="ok-notice new">${esc(st.done)}</div>`;
+    return '';
+  }
+
+  // The real page: POST the route, then GET /admin/llama/update every second for the job.
+  let pending=null;
+  function tryRun(op,backend){
+    st.error=null; st.done=null; pending={op,backend,flags:{}};
+    if(op==='update' && $('sim-busy').checked){ st.ask='force'; st.askFor='update'; return render(); }
+    if(op==='install' && $('sim-folder').checked){ st.ask='replace'; st.askFor='install'; return render(); }
+    checkLarge();
+  }
+  function checkLarge(){
+    const p=pending, big = $('sim-large').checked || p.backend==='cuda';
+    if(big && !p.flags.confirm_large){ st.ask='large'; st.askFor=p.op; return render(); }
+    st.ask=null; st.askFor=null; startJob(p.op,p.backend,false);
+  }
+  function answer(){
+    if(st.ask==='force') pending.flags.force=true;
+    if(st.ask==='replace') pending.flags.replace=true;
+    if(st.ask==='large') pending.flags.confirm_large=true;
+    st.ask=null; checkLarge();
+  }
+  let timer=null;
+  function startJob(op,backend,automatic){
+    const to = st.latest, b = backend && backend!=='auto' ? backend : 'vulkan';
+    st.job={op,p:0,msg:`downloading llama.cpp ${to} (${label(b)})`};
+    clearInterval(timer);
+    timer=setInterval(()=>{
+      const j=st.job; j.p=Math.min(1,j.p+0.07);
+      if(j.p>0.9) j.msg='unpacking'; if(j.p>0.95) j.msg='trying the new llama-server';
+      if($('sim-fail').checked && j.p>0.6){
+        clearInterval(timer); st.job=null;
+        st.error='Install failed: the download did not match its published checksum. The previous llama.cpp is still in use.';
+        return render();
+      }
+      if(j.p>=1){
+        clearInterval(timer); st.job=null; st.installed=to; st.build=b;
+        st.done = op==='install' && !automatic ? `llama.cpp ${to} is installed.` :
+          `llama.cpp ${to} is in place. Load your models again to use it.`;
+      }
+      render();
+    },300);
+    render();
+  }
+
+  function render(){
+    const c=$('content');
+    const tab = st.tab==='llama'
+      ? `${jobCard()}${installedCard()}${buildsCard()}`
+      : `<p class="page-note">(As in the mock; not part of this sketch.)</p>`;
+    c.innerHTML = `<div class="topbar"><div class="htitle"><h1>Settings</h1></div></div>
+      <div class="settings-body">
+        <nav class="settings-nav">${TABS.map(([k,l])=>`<a class="set-item ${k===st.tab?'active':''} ${k==='llama'?'new':''}" onclick="st.tab='${k}';render()">${l}</a>`).join('')}</nav>
+        <div class="settings-content">${st.tab==='llama'?'<p class="page-note">The program that runs local models.</p>':''}${tab}</div>
+      </div>`;
+  }
+  $('sim-state').addEventListener('change',()=>{clearInterval(timer);fresh();render();});
+  $('reset').addEventListener('click',()=>{clearInterval(timer);fresh();render();});
+  fresh(); render();
+</script>
+</body>
+</html>
