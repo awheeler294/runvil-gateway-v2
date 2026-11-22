@@ -1703,3 +1703,21 @@ The owner is away; these are within the spec and easy to change later.
      Linux and macOS nothing is removed yet (feature 40).
 223. **An abandoned restart (S-1.19) forgets the processor fallback**, and
      so does a build that can no longer fall back.
+
+## Sprint 11: feature 22, models already on the computer (PLAN-22.md)
+
+224. **"Clear" never empties a file that a `[[local_model]]` entry names
+     by its path** (model, projector, `chat_template_file`, adapters), as
+     S-19.26 says outright (PLAN.md question 10, first point). A download
+     that an entry names as `org/repo:QUANT` is still cleared, and the
+     entry then reads `downloaded: false`.
+225. **A remembered download folder leaves the list only through the
+     64-folder cap** (the one used longest ago goes); a folder that is
+     gone or now refused stays remembered (S-19.19; PLAN.md question 10,
+     second point). Feature 22 only reads the list; feature 23 writes it.
+226. **For the owner (not built yet, part 22h):** the folder browser lists
+     drive letters, and touching a mapped network drive can make Windows
+     sign in to that server. Recommendation: list local drives only. The
+     outside tests of the folder browser wait for your answer on whether
+     a test-only setting for stand-in drives is allowed (PLAN-22.md
+     question 2); until then 22h gets inside tests only.

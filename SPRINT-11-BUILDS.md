@@ -11,3 +11,6 @@ on what's new. Newest last.
 - **12:34 AM, feature 9f (llama.cpp release notes).** The Gateway can now
   list what each newer llama.cpp release changes, one line per release,
   with links only to GitHub. Nothing new to see on the page yet (same sketch).
+- **1:25 AM, feature 9g; feature 9 is now finished.** If a model crashes the
+  graphics driver on the automatic Vulkan build, the Gateway retries it once
+  on the processor instead of failing. Nothing to click; it shows only in the log.

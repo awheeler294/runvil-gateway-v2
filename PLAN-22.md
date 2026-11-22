@@ -1,0 +1,344 @@
+# Plan for feature 22: models already on the computer
+
+Written 2026-11-22 (sprint 11, overnight) by a planning helper. Nothing here
+is built yet. ROADMAP-MENU.md feature 22; spec section 19 (S-19.1 to
+S-19.50), S-9.7, S-9.8, S-9.23, S-1.5, S-17.18, with S-2.18 and S-2.19,
+which section 19 leans on. Spec read at `gateway-spec@4a7197d`.
+
+## In short (for the owner)
+
+- **Today** the Gateway's model list shows only the models named in the
+  settings file and the ones the Gateway downloaded itself.
+- **Feature 22 adds:** models you already have, found and listed without
+  copying anything: in the Hugging Face cache, LM Studio, Ollama, Hermes,
+  files you put into the models folder, and folders you choose ("scan
+  folders", also with `--scan-dir` for one run). They load like any other
+  model. It also adds a folder browser for picking scan folders, "Show in
+  Explorer", cache sizes, and "Clear" for the Gateway's own caches.
+- **Safety:** the Gateway only ever reads the Hugging Face cache and other
+  apps' folders. Nothing there is created, changed or deleted. Tests use
+  only throw-away copies of those folders, never the real ones.
+- **Ten parts** (22a to 22j), one helper session each. That is more than
+  the menu's 3 to 4: section 19 has 50 items.
+- **The page:** your mock already has the model list and "Remove from
+  disk", so new models just show up there. Three things are not in the
+  mock and need a sketch and your OK first: "Show in Explorer", the cache
+  sizes and "Clear" screen, and the scan-folder screen with its folder
+  browser. Only the behind-the-scenes parts are built now.
+- **Two small spec conflicts** (PLAN.md question 10) have a safe reading
+  below; the spec mostly settles both. One question needs a decision
+  before its tests run: how tests keep the folder browser away from the
+  computer's real drives (question 2).
+
+## 1. What exists and what feature 22 adds
+
+**Exists (`crates/gateway/src/library/`):** `library.rs` (419 lines: the
+library, its 10-second wait, the last list kept); `known.rs` (the
+`Known` row: `[[local_model]]` entries then downloads, S-19.3 between
+those two); `found.rs` (download records in `<models>/<org>/<repo>`,
+marks); `gguf.rs`, `facts.rs` (headers); `hide.rs` (S-3.9 to S-3.11:
+paths hidden, location codes, public names); `target.rs` (what a load
+names; downloads load with 32,768 tokens and q8_0); `shared.rs` (one disk
+job per key, waited for only so long); `remove.rs` + `remove/erase.rs` +
+`remove/routes.rs` (Remove from disk, preview; handle-checked deletes
+that never follow a link). `startup/places.rs` (every place, from an
+environment closure; Hugging Face cache from `HF_HUB_CACHE`/`HF_HOME`),
+`startup/safeguard.rs` (R-41), `settings/folders.rs` (S-2.18 for the
+three folder settings), `settings/values.rs` (`scan_dirs` read for shape
+only). Conformance: `src/env.rs` builds each test Gateway's environment
+from nothing (home, `LOCALAPPDATA`, `TMP`, XDG all inside the test folder;
+`OLLAMA_MODELS`, `HERMES_HOME`, HF variables never passed on; no `PATH`).
+
+**Not there yet that 22 needs:** S-2.19's three lists (nothing checks
+`.unsloth` today); a store of "models found on disk" kept between
+updates (S-19.2; today the disk is re-read per call); `GET /admin/config`
+and staged edits (feature 26).
+
+**Out of feature 22:** S-19.39 (feature 42); S-19.47 and the Linux/macOS
+half of S-19.45 (feature 40); writing `download-folders.toml` (S-18.24,
+feature 23: 22 only reads it); the `/v1/models` side of S-19.2 and S-9.23
+(feature 10, question 5); S-19.42 and S-19.44 (question 6); the page
+(section 3).
+
+## 2. The parts, in build order
+
+Every part: tests first, named with the ID; new routes get
+`Access::ThisComputerKeyOrCookie` (feature 7; `/admin/reveal` and
+`/admin/orphans` are on C-10.4's list), a description and an example, and
+`cargo xtask docs` refreshes `docs/openapi.json`; disk work runs through
+`library/shared.rs` with a wait (decision 13: 500 `blocking_task_failed`
+past it); lines leave `not-yet-built.txt` only when fully built. Outside
+tests go in a new `gateway-conformance/tests/found.rs` + `tests/found/`
+(one module per part). Builders for fake app folders (HF cache layout,
+LM Studio, Ollama manifests and blobs, Hermes) go in a new
+`gateway-fakes/src/apps.rs`, with an `untouched` check (every file's name,
+size and modified time before and after) used by every test that has a
+fake HF cache or app folder. Inside tests make their own small layouts
+with `llama/scratch.rs` and `remove/erase-tests.rs`'s `link_folder`.
+
+### 22a. Protected places and other apps' folders (first)
+- **IDs:** S-2.19 (the three lists, R-55, R-56); S-2.18 for scan folders
+  and `--scan-dir`; S-2.16's "refused by S-2.19" for `cache_dir` and
+  `model_storage_dir`; R-41.3 for the new places.
+- **Files:** new `settings/protected.rs` (other apps' private folders by
+  part name, judged from text after `.`/`..` and again on a resolved
+  path; system folders; credential folders; `.studio_links` and the
+  Gateway's own Ollama link folder as "never walked"). New
+  `startup/places/others.rs` (split from `places.rs`): LM Studio's three
+  folders, Ollama's folders, Hermes' root and two model folders, from the
+  home folder and an environment closure only, never `std::env`
+  directly. `places.rs` `all()` lists them, plus scan folders and the
+  remembered folders, so the safeguard checks them at start.
+  `settings/folders.rs` gains the S-2.19 problem.
+- **Fakes:** none.
+- **Tests first (inside):** `s2_19_a_part_named_as_a_private_folder_is_refused_any_case`, `s2_19_dot_dot_is_worked_out_before_judging`, `s2_19_a_resolved_path_leading_into_one_is_refused` (the resolved text is passed in; no such folder is made, question 3), `s2_19_system_folders_on_windows`, `s2_19_credential_folder_names`, `s2_16_cache_dir_inside_a_private_folder_is_an_invalid_configuration`, `s19_10_s19_11_s19_13_other_apps_folders_come_from_home_and_variables` (fake closure: `OLLAMA_MODELS`, `HERMES_HOME` forms, `LOCALAPPDATA` missing).
+  **Outside:** `r41_a_gateway_whose_ollama_models_is_outside_temp_is_refused`, `r41_hermes_home_outside_temp_is_refused` (text only, as `safeguard.rs` does), `s2_19_model_storage_dir_in_a_private_folder_stops_start_up`.
+- **Libraries:** none.
+
+### 22b. The disk update and the Hugging Face cache
+- **IDs:** S-19.1 (order, one listing per file, skips), S-19.2 (start-up,
+  each `GET /admin/library`, download finished; removal once idle),
+  S-19.3 (all places), S-19.6, S-19.14 (`hf_cache` row), S-9.7 and S-9.8
+  for these rows.
+- **Files:** new `library/disk.rs` (the found-on-disk store, one update at
+  a time, add/remove rules) and `library/disk/hf_cache.rs` (repos in name
+  order, at most 2,000; newest snapshot; versions by S-17.16's labels
+  from `download/label.rs`; split models complete only). `known.rs` takes
+  the store's list. `downloads/run.rs` asks for an update when a job ends.
+- **Tests first (inside):** `s19_6_each_complete_version_of_the_newest_snapshot_is_a_model`, `s19_6_datasets_files_and_bad_names_are_skipped`, `s19_6_a_split_model_missing_a_part_is_left_out`, `s19_6_the_projector_follows_s17_16`, `s19_3_a_local_model_entry_wins_by_name_path_and_source`, `s19_1_a_file_found_twice_is_listed_where_found_first`, `s19_2_a_vanished_model_answering_a_request_stays_until_idle`.
+  **Outside:** `s19_6_s19_14_cache_models_listed_read_only` (fake cache; `untouched` passes), `s19_2_a_finished_download_appears_without_restart`, `s9_8_cache_versions_are_named_org_repo_quant`.
+
+### 22c. Hidden models, loading what was found, files put in by hand
+- **IDs:** S-19.5 (R-67's extra repos too), S-19.4, S-17.18 (copies in the
+  cache), S-19.7's rest (unrecorded GGUF files; copies in the cache),
+  S-19.8, S-19.9, S-19.40 (the default cache when another is set; earlier
+  locations from `hf-cache-history.toml` when the file is there).
+- **Files:** new `library/disk/hidden.rs` (named so it is not confused
+  with `hide.rs`, which hides paths), `library/disk/folder.rs` (S-19.9's
+  rules, shared by 22d and 22e), `library/disk/models_folder.rs`;
+  `found.rs` and `hf/versions.rs` count cache copies (S-17.18);
+  `target.rs` loads a found model from where it is, with its projector.
+- **Fakes:** fake llama-server records its `--model`/`--mmproj` (exists).
+- **Tests first (inside):** `s19_5_hidden_repos_whole_name_any_case`, `s19_5_path_rules_stories260k_bge_and_cache_folder_names`, `s19_5_whisper_config_json_hides_at_most_4_mib_read`, `s19_9_one_model_gets_the_f16_projector_several_get_none`, `s19_9_only_the_first_part_of_a_split_model_counts`, `s19_8_two_levels_only_at_most_2000`, `s17_18_a_cache_blob_name_is_a_copy_identity` (skips with a note where file links cannot be made, as `erase-tests.rs` does).
+  **Outside:** `s19_4_a_cache_model_loads_from_the_cache_without_fetching` (fake HF records no request; `untouched`), `s19_8_s19_14_a_file_put_in_the_models_folder_is_listed_by_its_path`, `s19_5_llama_cpp_test_models_are_not_listed`, `s19_40_the_default_cache_is_listed_when_another_is_set`.
+
+### 22d. LM Studio, Ollama and Hermes
+- **IDs:** S-19.10, S-19.11, S-19.12, S-19.13, S-19.46, S-19.14 rows.
+- **Files:** `library/disk/lmstudio.rs`, `library/disk/ollama.rs`
+  (manifests, layers, blob names), `library/disk/hermes.rs`; new
+  `llama/links.rs` (S-19.12: links under
+  `<home>/.runvil/runtime/ollama-links/<16 hex of the Ollama folder>/`,
+  symbolic link else hard link, made beside then renamed so never seen
+  half-made; never a copy; S-19.46: the manifest read again at load).
+- **Tests first (inside):** `s19_10_downloads_folder_from_settings_json_with_bom`, `s19_10_publisher_model_layout_three_levels`, `s19_11_repo_names_for_library_namespaces_and_other_hosts`, `s19_11_each_skip_rule`, `s19_11_links_and_junctions_under_manifests_are_not_entered`, `s19_13_hermes_root_rules`, `s19_12_link_names_never_collide_across_folders_or_tags`, `s19_12_an_existing_same_file_link_is_kept`, `s19_12_no_link_possible_gives_the_spec_message`.
+  **Outside:** `s19_10_s19_14_lm_studio_models_listed_by_path`, `s19_11_s19_12_an_ollama_tag_loads_through_a_link_not_a_copy` (fake server got the link path; blob untouched; free bytes unchanged), `s19_46_a_tag_pulled_again_loads_the_new_file`, `s19_13_hermes_models_listed`.
+
+### 22e. Scan folders and remembered download folders
+- **IDs:** S-1.5, S-19.15, S-19.16, S-19.17, S-19.18 (worked out; shown in
+  `GET /admin/config` with feature 26, question 4), S-19.41, S-19.19
+  (read only), S-19.14 rows.
+- **Files:** `startup/cli.rs` (`--scan-dir`; 420 lines, so its tests move
+  to `cli-tests.rs`); new `settings/scan_dirs.rs` (S-19.16's ten steps,
+  which apply when); `library/disk/scan.rs` (S-19.17's five steps, the
+  walk), `library/disk/scan_status.rs` (S-19.18: at most 64 opens, the
+  Windows error numbers), `library/disk/remembered.rs` (reads
+  `<home>/.runvil/download-folders.toml`; skips gone or refused folders).
+- **Tests first (inside):** `s19_16_each_step_in_order_with_its_message`, `s19_16_a_saved_missing_folder_is_kept`, `s19_17_cache_inside_records_walk_lm_studio_and_ollama_layouts`, `s19_17_the_walk_never_enters_protected_or_link_folders`, `s19_18_status_ok_missing_permission_denied_unreadable_partial`, `s19_41_a_slow_folder_is_given_up_and_reported_slow` (a stand-in reader that blocks), `s19_19_versions_found_by_record_each_by_its_first_file`, `s19_19_a_remembered_folder_inside_the_models_folder_is_listed`.
+  **Outside:** `s1_5_scan_dir_folders_for_this_run_only` (`gateway.toml` unchanged), `s1_5_a_refused_scan_dir_is_skipped_with_a_warning`, `s1_5_scan_dir_without_a_value_prints_usage_non_zero`, `s19_15_scan_dirs_in_gateway_toml_list_their_models`, `s19_16_a_network_scan_dir_in_gateway_toml_is_invalid`, `s19_19_models_in_a_hand_written_remembered_list_are_listed`.
+
+### 22f. Remove from disk, the rest
+- **IDs:** S-19.24 (refusals per kind; versions in remembered folders,
+  inside their own subfolder only), S-19.26 (Remove part), S-19.28
+  (cache and remembered versions), S-19.43 (question 7), S-19.27.
+- **Files:** `library/remove.rs` (`Refusal` gains the spec's five texts;
+  remembered-folder targets checked against the version's resolved
+  subfolder); `remove/routes.rs` takes location codes (S-19.43); new
+  `library/orphans.rs` (always empty).
+- **Tests first (inside):** `s19_24_each_kind_is_refused_with_its_text_nothing_deleted`, `s19_24_a_remembered_folder_version_deletes_only_its_subfolder_files`, `s19_26_an_older_version_beside_a_newer_one_leaves_the_newer`, `s19_28_cache_versions_count_zero`, `s19_43_a_hand_put_file_and_unshared_projector_are_removed`.
+  **Outside:** `s19_24_s19_26_hf_cache_model_refused_and_cache_untouched`, `s19_24_ollama_model_refused_blob_untouched`, `s19_27_orphans_is_empty_and_this_computer_only`.
+
+### 22g. A model's path and "Show in Explorer"
+- **IDs:** S-19.29, S-19.30, S-19.31, S-19.32 (Windows; macOS command
+  built and unit-tested only).
+- **Files:** new `library/reveal.rs` (place, checks in order) and
+  `library/reveal/opener.rs` (builds `explorer /select,"<file>"` with
+  `raw_arg`, or `explorer <folder>`; started, not waited for). Test builds
+  never start it: like `startup/hand_off.rs` with the browser, they write
+  the command line to `<home>/.runvil/test-revealed.txt` (S-19.32, R-49).
+- **Tests first (inside):** `s19_32_windows_command_for_file_folder_and_quote_in_name`, `s19_32_macos_and_other_commands`, `s19_31_cannot_start_gives_500_reveal_error` (an opener that fails, passed in), `s19_31_checks_in_order` (blank, network, private, several share a file, none, gone).
+  **Outside:** `s19_30_path_of_repo_and_version`, `s19_30_not_found_texts`, `s19_31_reveal_by_repo_records_the_command_and_opens_nothing`, `s19_31_reveal_by_file_for_an_lm_studio_model`, `s19_31_network_path_is_403_not_revealable`, `c10_4_reveal_from_another_computer_is_403`.
+
+### 22h. Suggested folders and the folder browser
+- **IDs:** S-19.20, S-19.21, S-19.22, S-19.23; S-19.45's `._` files (all
+  systems).
+- **Files:** new `library/browse.rs`, `browse/allowed.rs` (allowed
+  places; drive roots, question 2), `browse/entries.rs` (filters, stored
+  link targets read not followed, `has_models`), `library/suggested.rs`.
+- **Tests first (inside):** `s19_22_each_check_in_order_with_status_and_code`, `s19_23_entries_sorted_models_plain_hidden`, `s19_23_a_link_naming_another_computer_is_left_out_unread`, `s19_23_truncated_after_2000`, `s19_21_drive_roots_skip_network_drives` (a fake drive list), `s19_20_only_folders_holding_a_model_suggested`, `s19_45_dot_underscore_files_left_out`.
+  **Outside (after question 2):** `s19_21_browse_the_temp_home`, `s19_22_outside_allowed_places_is_403`, `s19_20_suggests_the_fake_lm_studio_and_ollama_folders`.
+
+### 22i. Cache sizes
+- **IDs:** S-19.33, S-19.34, S-19.35, S-19.36, S-19.37, S-19.49, S-19.50,
+  S-19.48 (question 9).
+- **Files:** new `library/caches.rs`, `caches/rows.rs` (the table, from an
+  environment closure, home and temp folder), `caches/measure.rs` (checks,
+  walk without following links, a minute kept, background after 2 s),
+  `caches/routes.rs`. Free space through `system/disk.rs`.
+- **Tests first (inside):** `s19_33_each_row_from_its_variable_else_usual_folder`, `s19_33_matplotlib_patterns_only`, `s19_35_each_check_message`, `s19_35_a_variable_set_to_home_is_never_walked`, `s19_36_blocked_reasons_and_totals`, `s19_49_slow_rows_answer_last_size_with_refreshing`, `s19_48_pip_and_npm_asked_with_a_stand_in`.
+  **Outside:** `s19_36_rows_and_sizes_in_the_temp_home`, `s19_36_bad_refresh_word_is_400`, `s19_37_hf_hub_entries_largest_first_and_other_keys_400`.
+
+### 22j. Clear
+- **IDs:** S-19.38, S-19.26 (clear part), the S-19.34 clear sizes.
+- **Files:** new `library/caches/clear.rs`, reusing `remove/erase.rs`
+  for every delete, `llama/loads/hold.rs` for "in use", and the
+  conversation saves of S-10.18.
+- **Tests first (inside):** `s19_38_runtime_cleared_except_in_use_links_and_copies`, `s19_38_models_folder_cleared_except_scan_and_remembered_folders_and_in_use`, `s19_26_s19_38_clear_keeps_files_local_model_entries_name_by_path` (conflict 1), `s19_38_a_link_or_junction_is_removed_never_followed`, `s19_38_other_keys_refused_with_blocked_reason`, `s19_38_key_list_checks`.
+  **Outside:** `s19_38_clear_runtime_frees_and_reports_sizes`, `s19_38_hf_hub_named_is_refused_cache_untouched`.
+
+## 3. The page
+
+**In the mock (no sketch needed):** the Local list and a model's panel
+(title, author, quant row, Load, Unload, Remove from disk with "Frees n
+GB"). Models found on disk arrive as ordinary library rows, so they show
+up with no page change; the greyed "Stored outside the Gateway's models
+folder" note is built (decision 59). The Settings, System storage box is
+in the mock but belongs to features 26 and 35.
+
+**Not in the mock (sketch and owner's OK first; no page code planned).**
+They are page items S-20.33, S-20.34 and S-20.41, which the menu puts in
+feature 36:
+1. **"Show in Explorer" (S-20.34):** a button in a local model's panel,
+   near Remove from disk; it is left out in Workshop's panel for a model
+   with no `repo`; what an error looks like (S-19.31's 404, 403, 500).
+2. **Cache sizes and Clear (S-20.33), under Settings, System:** rows by
+   group (packages, compile, models, gateway) with size, entry count and
+   path; tick boxes only on the Gateway's own rows (models folder only by
+   hand); `blocked_reason` text on the others; total, clearable total,
+   free space; Refresh; a Hugging Face row opening its contents; the
+   confirmation listing what goes and "cannot be undone"; the result
+   (freed, errors, "in use"). Needs the Settings screen (feature 35).
+3. **Scan folders (S-20.41):** the folder list with status chips (`ok`,
+   `missing`, `permission_denied`, `unreadable`, `partial`, `slow`) and
+   model counts; "include subfolders" switch; remove; "for this run only"
+   for `--scan-dir` folders; a path box; suggested-folder chips; and the
+   folder window (current path, parent, subfolders with a "has models"
+   mark, "show hidden", model files here, suggestions, "truncated" note,
+   S-19.22's refusals). It stages edits, so it also waits for feature 26.
+
+## 4. The two PLAN.md question-10 conflicts
+
+1. **Can "Clear" delete a file a `[[local_model]]` entry names (S-19.26
+   against S-19.38)?** *The spec settles it:* S-19.26 lists "a file a
+   `[[local_model]]` entry names by its path" among what is never
+   deleted and says "clear never empties them". S-19.38's exception list
+   only leaves it out. *Recommendation (safer, one function to change):*
+   Clear never deletes a file any `[[local_model]]` key names by a path
+   (the model, its projector, `chat_template_file`, adapters), nor the
+   folders on the way to it. A file an entry names as `org/repo:QUANT`
+   is a download, so Clear deletes it and the entry reads
+   `downloaded: false` (S-19.38's last sentence). Kept files are left out
+   of `clear_size_bytes` (S-19.34) and are not reported as errors.
+2. **When does a remembered download folder leave the list (S-18.24 and
+   S-19.19)?** *The spec mostly settles it:* S-18.24's only rule is the
+   cap of 64, dropping the one used longest ago; S-19.19 says a gone or
+   refused folder "stays remembered". *Recommendation (safer, one
+   function):* the cap is the only way out. Removing a folder's last
+   model, the folder going missing, or a check now refusing it never
+   drops it, and no route forgets one (that would be an extra: LATER.md).
+   "Used" means a download started into it; the file keeps the folders
+   newest first. 22 only reads the list; feature 23 writes it.
+
+## 5. Questions (each with a recommendation)
+
+1. **Ollama's Linux folders on Windows (S-19.11, S-19.20).**
+   `/usr/share/ollama/...` and `/var/lib/ollama/...` would be read as
+   `C:\usr\...` on Windows, a real folder outside every test folder (the
+   safeguard would refuse every test Gateway). *Recommendation:* look at
+   them on Linux and macOS only (feature 40); on Windows, `OLLAMA_MODELS`
+   and `~/.ollama/models`.
+2. **HARD STOP for 22h's outside tests: drive roots (S-19.21, S-19.23).**
+   Probing Windows drive letters includes mapped network drives, and
+   touching one makes Windows contact the server with the user's sign-in
+   (CLAUDE.md: tests must never trigger Windows authentication). The
+   spec names no way to give a test Gateway stand-in drives.
+   *Recommendation:* (a) in the product, list only local drives
+   (`GetDriveTypeW` fixed or removable; `windows-sys` already has the
+   feature), probing each for at most 2 s, for S-2.18's own reason;
+   (b) inside tests pass a fake drive list; (c) for outside tests, a
+   test-build-only variable under R-49, `RUNVIL_GATEWAY_TEST_DRIVE_ROOTS`
+   (empty means none), which `env.rs` always sets. Until (c) is agreed,
+   22h is built with inside tests only.
+3. **Folders named `.unsloth` / `.studio_links` in tests.** CLAUDE.md says
+   never read any such folder. *Recommendation:* never make one; test
+   "leads into" by giving the check a resolved path as text. If an
+   outside test is wanted later, ask the owner whether an empty temp
+   folder of that name, made by the test, is acceptable.
+4. **S-19.18 and staged scan-folder edits need `GET`/`PUT /admin/config`
+   (feature 26).** *Recommendation:* build the status work now, tested
+   inside; S-19.15, S-19.16 and S-19.18 stay "partly built: staged edits
+   and the report in `GET /admin/config` (feature 26)".
+5. **S-9.23 and S-19.2's `/v1/models` part need feature 10's list** (today
+   `/v1/models` lists only `[[local_model]]` entries, S-9.1).
+   *Recommendation:* move them to feature 10, which comes next.
+6. **S-19.42 and S-19.44** list safetensors, full models, image folders,
+   unfinished cache downloads and speech repos for other engines and
+   speech. *Recommendation:* move them to features 33 and 32. Without
+   those, the rows could not load.
+7. **S-19.43 changes decision 55:** files you put into the models folder
+   become removable (with the page's confirmation). It is in the spec and
+   in feature 22. *Recommendation:* build it in 22f, and tell the owner in
+   the summary.
+8. **S-19.41's "too long"** has no number. *Recommendation:* 5 s per scan
+   folder, so the library still answers within its 10 s.
+9. **S-19.48 runs `pip cache dir` and `npm config get cache`.** No time
+   limit is given. *Recommendation:* only when found on `PATH`; 5 s each,
+   then stopped by its handle; inside tests use a stand-in runner. The
+   test environment passes no `PATH`, so nothing real runs.
+10. **Where the code goes.** *Recommendation:* all inside existing areas
+    (`library/disk/`, `library/browse/`, `library/caches/`,
+    `library/reveal*`, `settings/protected.rs`, `settings/scan_dirs.rs`,
+    `startup/places/others.rs`, `llama/links.rs`); no new top-level area.
+    A separate `caches` or `folders` area would need the owner.
+11. **Libraries:** none needed. Walking, JSON, TOML (`toml`), hashing
+    (`sha2`), links (`std`), drive types (`windows-sys`) are all present.
+
+## 6. Test safety
+
+- The Hugging Face cache, LM Studio, Ollama and Hermes folders are other
+  apps' folders. In tests they are only fake copies made inside the
+  test's own temp folder, built by `gateway-fakes/src/apps.rs`, and
+  removed afterwards.
+- **How each place points at temp.** Outside tests: `env.rs` already sets
+  the home folder (LM Studio's `~/.lmstudio` and `~/.cache/lm-studio`,
+  `~/.ollama`, `~/.cache/huggingface/hub`), `LOCALAPPDATA` (Hermes on
+  Windows), `TMP`/`TEMP`, `APPDATA`, XDG, and the test sets
+  `OLLAMA_MODELS`, `HERMES_HOME`, `HF_HUB_CACHE`/`HF_HOME` or `[hf]
+  cache_dir`, `[local] scan_dirs` or `--scan-dir` to temp paths. These are
+  all variables and settings the spec names; no test-only variable except
+  question 2's. Inside tests: every scanner takes its folders as
+  arguments or an environment closure, never `std::env`.
+- The cache list's variables (`UV_CACHE_DIR`, `PIP_CACHE_DIR`, npm, bun,
+  torch, triton, CUDA, numba, matplotlib, vLLM, `HF_*`) are never passed
+  on by `env.rs`, so every row lands in temp. Add them to `CLEARED`'s
+  list and to the suite's own place check (`gateway-conformance/src/places.rs`).
+- The safeguard (R-41.3) also checks scan folders, `--scan-dir` folders,
+  other apps' folders, remembered folders and cache rows at start.
+- The Hugging Face cache is only read. Every test with a fake cache ends
+  with the `untouched` check; Remove from disk and Clear tests also check
+  its files are all still there.
+- "Show in Explorer" never opens a window in tests: test builds write
+  the command to `test-revealed.txt` (22g). The real Explorer is checked
+  by hand (QA.md).
+- Ollama links are made only in the temp home's `runtime`. On this laptop
+  file links fall back to hard links (same temp drive).
+- No test lists a real drive root (question 2), runs real pip/npm, or
+  makes a `.unsloth` folder (question 3).
+
+## 7. The 500-line limit
+
+Near the limit now: `library.rs` 419, `startup/cli.rs` 420,
+`library/remove/routes.rs` 385, conformance `tests/library.rs` 335,
+`tests/safeguard.rs` 345. Plan: new code in new files only (section 2);
+`cli.rs` moves its tests to `cli-tests.rs`; `places.rs` gives
+`places/others.rs`; new outside tests in `tests/found/*.rs`. All splits
+stay inside existing areas (no approval needed; mention in each summary).
