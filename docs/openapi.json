@@ -1698,6 +1698,68 @@
         }
       }
     },
+    "/admin/model-path": {
+      "get": {
+        "operationId": "get_model_path",
+        "description": "Gives where a repo, or one version of it, sits on this computer: the repo's folder in the models folder, else its newest snapshot in the Hugging Face cache, or a version's first file. It changes nothing. A repo or version not on the computer gets 404 `model_not_found`. To open the file manager there, use reveal_model instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The repo, <org>/<repo>, or one version of it, <org>/<repo>:<label>.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where it sits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPath"
+                },
+                "example": {
+                  "path": "C:\\Users\\you\\.runvil\\models\\Qwen\\Qwen3-8B-GGUF\\Qwen3-8B-Q4_K_M.gguf",
+                  "folder": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/profiles": {
       "get": {
         "operationId": "list_profiles",
@@ -1780,6 +1842,68 @@
                   "type": "string"
                 },
                 "example": "data: {\"busy\":true,\"text\":\"Loading Qwen3-8B-Q4_K_M\"}\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reveal": {
+      "post": {
+        "operationId": "reveal_model",
+        "description": "Opens this computer's file manager at a local model's file, shown selected, or at its folder: by repo or version, or by the file a listed model outside the Hugging Face cache runs from. It writes and deletes nothing. A network or device path, and another app's private folder, are refused with 403 `not_revealable` before anything is looked at on the disk. To only learn where a model sits, use get_model_path instead.",
+        "tags": [
+          "Models already on the computer"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file manager was started there.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revealed"
+                },
+                "example": {
+                  "path": "C:\\Users\\you\\.runvil\\models\\Qwen\\Qwen3-8B-GGUF\\Qwen3-8B-Q4_K_M.gguf"
+                }
               }
             }
           },
@@ -3965,6 +4089,24 @@
         ],
         "description": "One entry of the list, in S-9.2's order."
       },
+      "ModelPath": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The place, as found."
+          },
+          "folder": {
+            "type": "boolean",
+            "description": "Whether it is a folder."
+          }
+        },
+        "required": [
+          "path",
+          "folder"
+        ],
+        "description": "`GET /admin/model-path`'s answer (S-19.30)."
+      },
       "ModelVersion": {
         "type": "object",
         "properties": {
@@ -4228,6 +4370,39 @@
           "freed_bytes"
         ],
         "description": "`POST /admin/library/remove`'s answer (S-19.24)."
+      },
+      "RevealRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "By file: the file a listed model runs from."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "By repo, `<org>/<repo>` or `<org>/<repo>:<label>`; by file, the\nmodel's name, to tell apart models sharing the file."
+          }
+        },
+        "description": "What to show in the file manager (S-19.31)."
+      },
+      "Revealed": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The place opened."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "description": "`POST /admin/reveal`'s answer (S-19.31)."
       },
       "StatusReport": {
         "type": "object",

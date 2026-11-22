@@ -402,3 +402,24 @@ async fn s13_28_s3_4_s3_2_the_release_notes_need_this_computer_and_the_key() {
     let keyed = answer(&served, "GET", path, HERE, &[KEY]).await;
     assert_eq!(keyed.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn c10_4_s19_30_s19_31_reveal_and_model_path_from_another_computer_are_403() {
+    let served = served_main();
+    for (method, path) in [
+        ("POST", "/admin/reveal"),
+        ("GET", "/admin/model-path?model=acme/Tiny-GGUF"),
+    ] {
+        // Another computer: a bare 403, with or without the key, before
+        // anything is looked at (C-10.4, S-3.4).
+        for headers in [&[][..], &[KEY][..]] {
+            let response = answer(&served, method, path, ELSEWHERE, headers).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+            assert_eq!(response.headers()["content-length"], "0", "{path}");
+        }
+        // This computer without the key: 401 (S-3.2).
+        let keyless = answer(&served, method, path, HERE, &[]).await;
+        assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED, "{path}");
+        assert_eq!(message(keyless).await.as_deref(), Some(NEEDS_THE_KEY));
+    }
+}

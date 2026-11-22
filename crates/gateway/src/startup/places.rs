@@ -330,6 +330,14 @@ impl Places {
         self.state_dir.join("test-opened-commands.txt")
     }
 
+    /// `test-revealed.txt`, where test builds record, in place of starting
+    /// the file manager (S-19.32, R-49), its command line: a line each,
+    /// the parts separated by tabs.
+    #[cfg(debug_assertions)]
+    pub(crate) fn revealed(&self) -> PathBuf {
+        self.state_dir.join("test-revealed.txt")
+    }
+
     /// Every place, named, in a fixed order: the program's own, the scan
     /// folders (`--scan-dir` ones too), then other apps' folders (R-41.3).
     #[cfg_attr(

@@ -306,6 +306,12 @@ export interface ModelListEntry {
   owned_by?: string | null;
 }
 
+/** `GET /admin/model-path`'s answer (S-19.30). */
+export interface ModelPath {
+  path: string;
+  folder: boolean;
+}
+
 /** One row of the version list (S-17.17), in its order. */
 export interface ModelVersion {
   file: string;
@@ -373,6 +379,17 @@ export interface RemoveRequest {
 export interface RemovedModel {
   removed: string;
   freed_bytes: number;
+}
+
+/** What to show in the file manager (S-19.31). */
+export interface RevealRequest {
+  model?: string | null;
+  path?: string | null;
+}
+
+/** `POST /admin/reveal`'s answer (S-19.31). */
+export interface Revealed {
+  path: string;
 }
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
@@ -448,7 +465,10 @@ export type LoadModelAnswer = LoadedModel;
 export type LoadModelBody = LoadRequest;
 export type GetLoadProgressAnswer = LoadProgress;
 export type GetModelInfoAnswer = ModelInfo;
+export type GetModelPathAnswer = ModelPath;
 export type ListProfilesAnswer = Profiles;
+export type RevealModelAnswer = Revealed;
+export type RevealModelBody = RevealRequest;
 export type GetStatusAnswer = StatusReport;
 export type SwitchProfileAnswer = SwitchAnswer;
 export type SwitchProfileBody = SwitchRequest;

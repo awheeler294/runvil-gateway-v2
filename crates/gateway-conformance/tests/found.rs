@@ -89,3 +89,7 @@ mod others;
 #[cfg(test)]
 #[path = "found/scan.rs"]
 mod scan;
+
+#[cfg(test)]
+#[path = "found/reveal.rs"]
+mod reveal;

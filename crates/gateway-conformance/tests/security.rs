@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 11] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 12] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -106,6 +106,7 @@ mod tests {
             "/admin/llama/backend",
             Some(r#"{"backend": "cpu"}"#),
         ),
+        ("POST", "/admin/reveal", Some(r#"{"model": "org/repo"}"#)),
         ("POST", "/shutdown", None),
     ];
 

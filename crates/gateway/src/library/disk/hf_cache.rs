@@ -120,7 +120,7 @@ fn repo_of(folder: &str) -> Option<(String, String)> {
 
 /// The snapshot of `repo_dir` modified last, on a tie the greater path; a
 /// `snapshots` folder that is a link or junction is never entered.
-fn newest_snapshot(repo_dir: &Path) -> Option<PathBuf> {
+pub(crate) fn newest_snapshot(repo_dir: &Path) -> Option<PathBuf> {
     let snapshots = repo_dir.join("snapshots");
     if !is_real_folder(&snapshots) {
         return None;

@@ -785,3 +785,83 @@ Review fixes (each test written first; which failed before the fix):
 - **The GGUF walk no longer calls itself:** it keeps a list of folders to
   look at and stops 64 folders down
   (`s19_17_the_walk_stops_64_folders_down` failed first).
+
+## Done: 22g
+
+Behind the scenes only; nothing on the page changed (the "Show in Explorer"
+button waits for the sketch and your OK).
+- **A model's path (S-19.29, S-19.30):** `GET /admin/model-path?model=`
+  gives where a repo or one version sits: the repo's folder in the models
+  folder, else its newest snapshot in the Hugging Face cache, else its cache
+  folder; a version's first file, found as a load finds it (its download
+  record, else matching names; the models folder first, then the cache),
+  never asking Hugging Face. Answers 400 for a bad repo or version, 404
+  `model_not_found` with the spec's two texts, 403 `not_revealable` for
+  another app's private folder.
+- **"Show in Explorer" (S-19.31):** `POST /admin/reveal` by repo
+  (`{"model": "org/repo[:label]"}`) or by file (`{"path": ..., "model":
+  ...}`) for a listed model outside the Hugging Face cache (a file set in
+  `gateway.toml`, the models folder, scan folders, LM Studio, Ollama,
+  Hermes). The spec's checks in order: blank; another computer or a device
+  (refused from the text alone, before any file call, so no computer is
+  ever contacted); another app's private folder from the text; then the
+  listed models, compared where each file really leads (links judged by
+  their target's text before they are followed), letter case ignored on
+  Windows: several share it (400), none (404), it leads into a private
+  folder (403), it is gone (404). The file manager not starting is 500
+  `reveal_error`. Paths are shown to every caller these routes admit
+  (S-3.9).
+- **How it is opened (S-19.32):** Windows `explorer /select,"<file>"` (one
+  raw argument; the folder above when the path holds `"`) or `explorer
+  "<folder>"` (see the review fixes); macOS `open -R` / `open`; elsewhere `xdg-open` on the folder.
+  Started, not waited for. Test builds never start it: like the browser
+  (`startup/hand_off.rs`), they write the command line to
+  `<home>/.runvil/test-revealed.txt` in the test's own home, and unit
+  tests use an opener that fails or a record. The real Explorer is checked
+  by hand (QA.md Q-87).
+- **Access:** both routes this computer only, with the key or the sign-in
+  cookie (C-10.4, S-3.4, S-3.6); `/admin/reveal` is in the cross-site and
+  cookie tests' list of routes that change something.
+
+Files: new `library/reveal.rs` (+ `reveal-tests.rs`), `library/reveal/opener.rs`,
+`library/reveal/routes.rs` (a new file inside the library area, to keep
+`reveal.rs` small) and three examples; changes in `library.rs` (the opener),
+`library/remove.rs` and `remove/routes.rs` (the repo and version checks
+shared), `library/disk/hf_cache.rs` (`newest_snapshot` shared),
+`startup/places.rs` (`revealed`), `startup/services.rs` (test builds'
+record), `http-tests.rs`, `http-keyless-tests.rs`. Conformance: new
+`tests/found/reveal.rs`; `tests/security.rs` (CHANGING). No new library.
+`docs/openapi.json` and the page's generated types refreshed.
+`not-yet-built.txt`: S-19.29 to S-19.32 removed; C-10.4 now "partly built"
+(its routes not built yet listed).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): a body with a text
+`path` is the by-file form even when blank (then 400 `path or model is
+required`); a body not JSON, or with neither as text, is that same 400;
+every reveal not-found is 404 `reveal_path_not_found` "Model not found on
+the computer", a missing version included; the private-folder message
+names the setting `path`; a place whose links may not be followed is
+refused as a private folder; the by-file match is on each model's first
+file; the C-10.4 test is inside the code (a peer address put on the
+request), as feature 7 does, since no test may listen where another
+computer could reach it.
+
+Review fixes (each test written first where it could be; which failed
+before the fix):
+- **Explorer by its full path:** `explorer.exe` in the Windows folder
+  Windows names (`GetSystemWindowsDirectoryW`), never looked for, as the
+  browser's `rundll32.exe` is (decision 128); a unit test checks the
+  program path (the Windows command test was rewritten with the fix).
+- **The private-folder text check before the disk is read:** by file, a
+  path in another app's private folder is now refused beside the network
+  check, before the model list is read (moved; already tested by text).
+- **Explorer outside the Gateway's job:** started through
+  `startup/detached.rs` (no console, its own process group, outside the
+  job), so its window stays open when the Gateway stops; `detached.rs`
+  now takes one argument written as it is on the command line. Checked by
+  hand only (test builds never start it).
+- **Nothing opened late:** when the time to answer has run out, the file
+  manager is not started even if the disk work finishes afterwards
+  (`s19_31_nothing_is_opened_once_the_time_is_up` failed first).
+- **A folder always quoted:** `explorer "<folder>"`, so a comma in its name
+  cannot split it (in the rewritten Windows command test).

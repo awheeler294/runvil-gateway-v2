@@ -22,7 +22,8 @@
 //! no paths ([`hide`], S-3.9).
 //!
 //! Remove from disk and what it would free (S-19.24 to S-19.28) are in
-//! [`remove`].
+//! [`remove`]; a model's place and "Show in Explorer" (S-19.29 to S-19.32) in
+//! [`reveal`].
 
 pub(crate) mod disk;
 mod facts;
@@ -31,6 +32,7 @@ mod gguf;
 pub(crate) mod hide;
 mod known;
 pub(crate) mod remove;
+pub(crate) mod reveal;
 mod routes;
 pub(crate) mod shared;
 pub(crate) mod target;
@@ -171,6 +173,8 @@ pub(crate) struct Library {
     last: Mutex<Option<Vec<Known>>>,
     /// How long a request waits for the disk.
     wait: Duration,
+    /// What opens the file manager (S-19.32): never started by test builds.
+    opener: reveal::opener::Opener,
 }
 
 /// The time left until `deadline`.
@@ -198,6 +202,7 @@ impl Library {
             reads: Shared::new(),
             last: Mutex::new(None),
             wait: WAIT,
+            opener: reveal::opener::Opener::default(),
         })
     }
 

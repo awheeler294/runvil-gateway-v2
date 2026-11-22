@@ -27,6 +27,9 @@ on what's new. Newest last.
 - **4:55 AM, feature 22 part d (LM Studio, Ollama, Hermes).** Models you
   already have in LM Studio, Ollama or Hermes now show in the Local list and
   load from where they are; those apps' folders are only read, never changed.
+- **5:31 AM, feature 22 part e (folders you choose).** Folders listed under
+  `scan_dirs` in the settings file are now searched for models (read only);
+  there is no screen to add them yet (it is in the sketch).
 
 ## Sketches waiting for your OK
 

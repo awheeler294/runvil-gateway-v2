@@ -1,4 +1,4 @@
-# Handoff: sprint 11, middle of the night (2026-11-22, 2:20 AM)
+# Handoff: end of sprint 11 (2026-11-22, morning)
 
 Read CLAUDE.md first. The order of work is [ROADMAP-ORDER.md](ROADMAP-ORDER.md).
 This is sprint 11, an overnight run on its own until about 7 AM. The
@@ -53,21 +53,32 @@ owner's instructions for the night are copied below; follow them exactly.
   fallback test that failed once on timing, fixed).
 - Release builds made after each part; the latest is from 2:18 AM.
 
-## Next
+## Done after 2:20 AM (same session: the app would not start a new one
+without the owner there, decision 235)
 
-1. Feature 22, parts **22b** onward, in PLAN-22.md's order (22b: the disk
-   update and the Hugging Face cache). Each part: build helper -> fresh
-   review helper -> fixes by the build helper (SendMessage to resume it)
-   -> commit -> push -> release build -> note in SPRINT-11-BUILDS.md.
-   22h's outside tests wait for the owner (decision 226).
-2. Then features 10, 11, 12, 13, 23 as time allows (each needs a planning
-   helper first, writing PLAN-<n>.md, like PLAN-22.md). Check
-   ROADMAP-ORDER.md's "Before 12" question (trying a failed `--help` read
-   again, LATER.md): take the safe reading and record it.
-3. No new feature after 6 AM. By 7 AM: final release build, the summary,
-   and CHECKLIST-SPRINT-11.md (no command line, no typed addresses; e.g.
-   double-click SWAP-IN-NEW-GATEWAY.cmd, open Settings from the tray,
-   open each sketch by double-clicking it in File Explorer).
+- Feature 22 parts **22b** (Hugging Face cache, read only), **22c** (hidden
+  helper models, files put in by hand, cache copies, loading found
+  models), **22d** (LM Studio, Ollama, Hermes; Ollama loads through hard
+  links in the Gateway's own folder), **22e** (scan folders, `--scan-dir`),
+  **22g** ("Show in Explorer" and the model-path route). Each built,
+  reviewed, fixed test-first and pushed. PLAN-22.md "Done: 22b" to
+  "Done: 22g". Decisions 235 to 279. Spec questions 17 and 18 added.
+- CHECKLIST-SPRINT-11.md written for the owner.
+
+## Next (sprint 12)
+
+1. The owner's answers on the sketches and the decisions marked "For the
+   owner" (OVERNIGHT-DECISIONS.md 204, 214, 221, 226, 227, 237, 254, 261,
+   263, 271; 233 is a known gap).
+2. Feature 22's remaining parts, in PLAN-22.md's order: **22f** (Remove
+   from disk, the rest; S-19.43 and orphans), **22h** (suggested folders and
+   the folder browser; its outside tests wait for decision 226), **22i**
+   (cache sizes), **22j** (Clear; decision 224). Also S-19.19 (with
+   feature 23) and S-19.41 (slow scan folders; decision 270).
+3. Then features 10, 11, 12, 13, 23 (ROADMAP-ORDER.md batch 2), each with
+   a planning helper first.
+4. Page work for features 9 and 22 only after the owner's OK on
+   `sketches/llama-cpp.html` and `sketches/models-on-computer.html`.
 
 ## How the conductor works (keep doing this)
 

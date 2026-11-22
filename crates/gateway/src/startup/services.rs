@@ -43,7 +43,7 @@ fn library(
             hermes: others.hermes_models.clone(),
             links: llama::links::folder(&places.runtime_dir),
         };
-        Arc::new(
+        Arc::new(test_opener(
             library
                 .with_hf_cache(places.hf_cache.clone(), &var)
                 .with_default_hf_cache(default_cache, &var)
@@ -51,7 +51,8 @@ fn library(
                 .with_scan_dirs(scan_dirs(places, settings, &var))
                 .with_embedding_model(settings.embedding_model.as_deref())
                 .with_jobs(jobs.clone()),
-        )
+            places,
+        ))
     })
     .map_err(StartError::Codes)?;
     let first = Arc::clone(&library);
@@ -279,4 +280,20 @@ fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
         .filter(|token| !token.is_empty())?;
     secrets.hide(&token);
     Some(token)
+}
+
+/// Test builds (R-41, R-49): `library` records the file manager's command
+/// line in `test-revealed.txt` in the state folder, never starting it
+/// (S-19.32).
+#[cfg(debug_assertions)]
+fn test_opener(library: crate::library::Library, places: &Places) -> crate::library::Library {
+    library.with_opener(crate::library::reveal::opener::Opener::Record(
+        places.revealed(),
+    ))
+}
+
+/// Release builds start the file manager (S-19.32): `library` as it is.
+#[cfg(not(debug_assertions))]
+fn test_opener(library: crate::library::Library, _: &Places) -> crate::library::Library {
+    library
 }

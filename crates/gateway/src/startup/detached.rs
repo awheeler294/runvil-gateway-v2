@@ -110,19 +110,29 @@ fn system_folder() -> Result<PathBuf, String> {
 /// Starts `program` with `args`, detached; on failure, why. The program is
 /// left to run: dropping its handle neither waits for it nor ends it.
 fn spawn(program: &Path, args: &[&OsStr]) -> Result<(), String> {
-    spawn_child(program, args).map(drop)
+    spawn_child(program, args, None).map(drop)
 }
 
+/// Starts `program` with `args` and then `raw` (see [`command`]), detached
+/// from the Gateway and outside its job, as the browser is: the file
+/// manager (S-19.32) stays open whatever happens to the Gateway.
+#[cfg_attr(
+    debug_assertions,
+    expect(dead_code, reason = "test builds record the command instead (R-41)")
+)]
+pub(crate) fn start_with(program: &Path, args: &[&OsStr], raw: Option<&str>) -> Result<(), String> {
+    spawn_child(program, args, raw).map(drop)
+}
 /// [`spawn`], giving the started program.
-fn spawn_child(program: &Path, args: &[&OsStr]) -> Result<Child, String> {
-    match command(program, args, true).spawn() {
+fn spawn_child(program: &Path, args: &[&OsStr], raw: Option<&str>) -> Result<Child, String> {
+    match command(program, args, raw, true).spawn() {
         Ok(child) => Ok(child),
         Err(error) if refused_breakaway(&error) => {
             tracing::warn!(
                 "{} cannot be started outside the job the Gateway was started in; it may end with the Gateway",
                 program.display()
             );
-            command(program, args, false)
+            command(program, args, raw, false)
                 .spawn()
                 .map_err(|error| error.to_string())
         }
@@ -131,8 +141,9 @@ fn spawn_child(program: &Path, args: &[&OsStr]) -> Result<Child, String> {
 }
 
 /// The command for `program` with `args`: detached, and outside the job
-/// when `breakaway`.
-fn command(program: &Path, args: &[&OsStr], breakaway: bool) -> Command {
+/// when `breakaway`; `raw`, when given, is written last on Windows' command
+/// line exactly as it is (elsewhere it is one more argument).
+fn command(program: &Path, args: &[&OsStr], raw: Option<&str>, breakaway: bool) -> Command {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -143,11 +154,17 @@ fn command(program: &Path, args: &[&OsStr], breakaway: bool) -> Command {
     {
         use std::os::windows::process::CommandExt as _;
         command.creation_flags(flags(breakaway));
+        if let Some(raw) = raw {
+            command.raw_arg(raw);
+        }
     }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt as _;
         let _ = breakaway;
+        if let Some(raw) = raw {
+            command.arg(raw);
+        }
         command.process_group(0);
     }
     command
@@ -232,7 +249,7 @@ mod tests {
             .join("System32")
             .join("PING.EXE");
         let args = ["-n", "30", "127.0.0.1"].map(std::ffi::OsStr::new);
-        let mut detached = spawn_child(&program, &args).unwrap();
+        let mut detached = spawn_child(&program, &args, None).unwrap();
         assert_eq!(crate::llama::job::in_job(&detached), Ok(false));
         for child in [&mut tied, &mut detached] {
             child.kill().unwrap();

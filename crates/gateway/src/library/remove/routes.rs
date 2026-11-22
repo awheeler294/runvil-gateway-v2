@@ -315,7 +315,7 @@ async fn removed(gate: &Arc<Gate>, request: Request) -> Result<Removed, ApiError
 
 /// Whether `repo` is a valid repo name: `name` or `owner/name`, each part
 /// as S-17.17's rule (S-19.28).
-fn valid_repo(repo: &str) -> bool {
+pub(in crate::library) fn valid_repo(repo: &str) -> bool {
     match repo.split_once('/') {
         Some((owner, name)) => repo_part(owner) && repo_part(name),
         None => repo_part(repo),
@@ -325,7 +325,7 @@ fn valid_repo(repo: &str) -> bool {
 /// Whether `version` is a valid version name (S-19.28): 1 to 512
 /// characters, no control character, no surrounding spaces, no empty, `.`
 /// or `..` part between `/`.
-fn valid_version(version: &str) -> bool {
+pub(in crate::library) fn valid_version(version: &str) -> bool {
     (1..=512).contains(&version.chars().count())
         && !version.chars().any(char::is_control)
         && version.trim() == version

@@ -579,10 +579,6 @@ S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19
 S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19); other apps' and scan folders are not listed yet
 S-19.27
 S-19.28  partly built: versions in remembered download folders, which are not listed yet; the Hugging Face cache's versions counting zero is not tested yet (part 22f)
-S-19.29
-S-19.30
-S-19.31
-S-19.32
 S-19.33
 S-19.34
 S-19.35
@@ -715,7 +711,7 @@ C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET
 C-9.1
 C-9.2
 C-9.3
-C-10.4
+C-10.4  partly built: the routes not built yet (`/admin/config*`, `/admin/env`, `/admin/cloud-models*`, `/admin/restart`, `/admin/orphans`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (every MVP model is a chat model)
 C-12.3  partly built: its online and speech models (S-16, S-23)

@@ -1855,3 +1855,21 @@ The owner is away; these are within the spec and easy to change later.
      subfolders" on that happens to hold a Hugging Face cache lists GGUF
      files from older snapshots too (by path); S-19.6 lists only the newest
      snapshot for the real cache. Left as is.
+
+## Sprint 11: feature 22 part g (model path and "Show in Explorer")
+
+272. **A reveal body with a text `path` is the by-file form even when
+     blank** (answered 400).
+273. **A reveal body that is not JSON, or has neither text field, gets 400
+     `path or model is required`.**
+274. **Every reveal "not found", a missing version included, is 404
+     `reveal_path_not_found`.**
+275. **The private-folder refusal names the field `path`.**
+276. **A place whose links may not be followed is refused as a private
+     folder.**
+277. **Reveal by file matches each model's first file.**
+278. **Explorer is started by its full path in the Windows folder**, outside
+     the Gateway's job (as the browser is, decision 128), never by bare name
+     (22g review).
+279. **Reveal refuses network and private folders only, as the spec lists**;
+     any path that is not a model's file already gets 404.

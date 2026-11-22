@@ -16,7 +16,7 @@
 //! name keeps, frees nothing. Empty folders are left.
 
 pub(crate) mod erase;
-mod routes;
+pub(in crate::library) mod routes;
 
 use std::collections::HashSet;
 use std::io;
