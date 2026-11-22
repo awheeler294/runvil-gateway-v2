@@ -235,3 +235,34 @@ fn s13_39_s13_40_a_processor_fallback_is_kept_until_unloaded_or_a_load_ends_othe
     models.forget_fallback("m");
     assert_eq!(models.kept_fallback("m"), None);
 }
+
+#[test]
+fn s19_2_an_unload_when_idle_leaves_a_loading_or_busy_model_alone() {
+    let models = Models::new(["a".to_owned(), "b".to_owned()], 0);
+    // Loading: it stays, its load not cancelled.
+    assert!(models.try_begin("a", State::Loading));
+    assert!(models.unload_if_idle("a").is_none());
+    assert!(!models.is_cancelled("a"));
+    assert_eq!(
+        models.state("a").map(|(state, _)| state),
+        Some(State::Loading)
+    );
+    // Ready and answering: it stays.
+    assert!(ready(&models, "a"));
+    let request = models.request("a");
+    assert!(models.unload_if_idle("a").is_none());
+    assert_eq!(
+        models.state("a").map(|(state, _)| state),
+        Some(State::Ready)
+    );
+    // Idle: unloaded in the same step.
+    drop(request);
+    assert!(matches!(models.unload_if_idle("a"), Some(Unload::Nothing)));
+    assert_eq!(
+        models.state("a").map(|(state, _)| state),
+        Some(State::Unloaded)
+    );
+    // A model the states never knew is not added.
+    assert!(matches!(models.unload_if_idle("c"), Some(Unload::Nothing)));
+    assert!(models.state("c").is_none());
+}

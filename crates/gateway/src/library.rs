@@ -2,12 +2,14 @@
 //! one model's details, `GET /admin/model-info?model=` (S-9.17). Its routes
 //! are in [`routes`].
 //!
-//! The MVP's library is the `[[local_model]]` entries, in the file's
-//! order, then the versions the Gateway downloaded into its models folder
-//! ([`found`], S-19.7), each listed once (S-19.3, [`known`]). Other places
-//! models are found (the Hugging Face cache, other apps' folders, scan
-//! folders, files put into the models folder by hand) are on the later list
-//! (PLAN-MVP2.md, section 5). The disk is read at each call.
+//! The library is the `[[local_model]]` entries, in the file's order,
+//! then the models found on disk ([`disk`]): the versions the Gateway
+//! downloaded into its models folder ([`found`], S-19.7), then those in
+//! the Hugging Face cache (S-19.6), each listed once (S-19.3, [`known`]).
+//! Other apps' folders, scan folders and files put into the models folder
+//! by hand come in later parts of feature 22 (PLAN-22.md). The models found
+//! on disk are kept between updates (S-19.2); each call brings them up to
+//! date with the disk first, as do start-up and a finished download.
 //!
 //! A model's details read its first file's GGUF header ([`gguf`], S-9.16,
 //! [`facts`]), remembered while the file's size and modification time stay
@@ -21,6 +23,7 @@
 //! Remove from disk and what it would free (S-19.24 to S-19.28) are in
 //! [`remove`].
 
+pub(crate) mod disk;
 mod facts;
 pub(crate) mod found;
 mod gguf;
@@ -150,6 +153,11 @@ type Remembered = (u64, Option<SystemTime>, Option<Header>);
 #[derive(Debug)]
 pub(crate) struct Library {
     models_dir: PathBuf,
+    /// The Hugging Face cache (S-2.17), only ever read; none read without
+    /// one.
+    hf_cache: Option<PathBuf>,
+    /// The models found on disk, kept between updates (S-19.2).
+    disk: disk::Disk,
     local_models: Vec<LocalModel>,
     models: Models,
     codes: Codes,
@@ -179,6 +187,8 @@ impl Library {
     ) -> Result<Self, String> {
         Ok(Self {
             models_dir,
+            hf_cache: None,
+            disk: disk::Disk::default(),
             local_models,
             models,
             codes: Codes::new()?,
@@ -188,6 +198,63 @@ impl Library {
             last: Mutex::new(None),
             wait: WAIT,
         })
+    }
+
+    /// The same library, also listing the models in the Hugging Face cache
+    /// `hf_cache` (S-19.6), unless S-2.18 or S-2.19 refuse it (the
+    /// system's variables read through `var`): then it is never read.
+    #[must_use]
+    pub(crate) fn with_hf_cache(
+        mut self,
+        hf_cache: PathBuf,
+        var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+    ) -> Self {
+        if disk::hf_cache::readable(&hf_cache, var) {
+            self.hf_cache = Some(hf_cache);
+        } else {
+            tracing::warn!(
+                "the Hugging Face cache {} is a network path or in a protected folder; it is never read",
+                hf_cache.display()
+            );
+        }
+        self
+    }
+
+    /// Brings the models found on disk up to date with the disk (S-19.2),
+    /// one update at a time, on the calling thread (a download that has
+    /// just ended, start-up).
+    pub(crate) fn update_now(&self) {
+        let _ = self.updated();
+    }
+
+    /// [`Self::update_now`]: every local model, in the library's order,
+    /// kept as the last list read.
+    fn updated(&self) -> Vec<Known> {
+        let scan = || {
+            let mut all = known::scan(
+                &self.models_dir,
+                self.hf_cache.as_deref(),
+                &self.local_models,
+            );
+            let found = all.split_off(self.local_models.len().min(all.len()));
+            (all, found)
+        };
+        let publish = |list: &[Known]| {
+            *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(list.to_vec());
+        };
+        self.disk.update(scan, &self.models, publish)
+    }
+
+    /// The names in the last list read, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn last_names(&self) -> Vec<String> {
+        self.last
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .flatten()
+            .map(|known| known.name.clone())
+            .collect()
     }
 
     /// The same library, waiting `wait` for the disk.
@@ -202,12 +269,9 @@ impl Library {
     /// the scan failed.
     async fn current(self: &Arc<Self>, deadline: Instant) -> Result<Vec<Known>, String> {
         let library = Arc::clone(self);
-        let scan = move || known::scan(&library.models_dir, &library.local_models);
+        let scan = move || library.updated();
         match self.scans.run((), left(deadline), scan).await {
-            Outcome::Done(list) => {
-                *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(list.clone());
-                Ok(list)
-            }
+            Outcome::Done(list) => Ok(list),
             Outcome::Failed(reason) => Err(reason),
             Outcome::TimedOut => {
                 tracing::warn!("the models folder did not answer in time; listing what is known");

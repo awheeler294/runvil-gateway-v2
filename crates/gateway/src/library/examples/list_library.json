@@ -17,6 +17,24 @@
       "loaded": true,
       "reload_required": false,
       "memory_warning": null
+    },
+    {
+      "name": "ggml-org/gemma-3-1b-it-GGUF:Q4_K_M",
+      "title": "gemma-3-1b-it-GGUF",
+      "author": "ggml-org",
+      "quant": "Q4_K_M",
+      "repo": null,
+      "downloaded": true,
+      "size_bytes": 806058240,
+      "location": "hf_cache",
+      "removable": false,
+      "files": ["gemma-3-1b-it-Q4_K_M.gguf"],
+      "added_by": "hf_cache",
+      "state": "unloaded",
+      "error": null,
+      "loaded": false,
+      "reload_required": false,
+      "memory_warning": null
     }
   ]
 }

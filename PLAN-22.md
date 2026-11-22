@@ -421,3 +421,89 @@ Review fixes (each test written first; which failed before the fix):
 - not-yet-built.txt: S-2.19 and S-2.16 say the resolved-path half is not
   built (8.3 short names such as `UNSLOT~1` and links are not followed
   yet, with S-2.20); S-19.16 is partly built.
+
+## Done: 22b
+
+Behind the scenes only; nothing on the page changed. Models in the Hugging
+Face cache now arrive as ordinary rows of the Local list.
+- **The Hugging Face cache (S-19.6, S-19.14, S-9.8):** every GGUF version in
+  the newest snapshot of each `models--<org>--<repo>` folder is listed as
+  `<org>/<repo>:<label>` (the repo spelled as its folder spells it), with
+  `added_by` and `location` `hf_cache`, `removable` false, `repo` null, its
+  files and the projector S-17.16 picks. Datasets, files, bad repo names,
+  older snapshots and split models missing a part are left out; at most
+  2,000 entries of the cache are looked at. The cache is only read:
+  nothing there is created, changed, renamed or deleted, a folder reached
+  through a link is never entered, and a cache named as a network path or
+  inside another app's private folder is never read. Remove from disk
+  refuses these models (with the general refusal until 22f).
+- **The found-on-disk store (S-19.1 to S-19.3):** the models found on disk
+  are kept between updates, in S-19.1's order (the models folder's
+  downloads, then the cache). One update runs at a time: at start-up (in
+  the background), at each library call, and when a download finishes. A
+  model no longer on disk is unloaded and removed once it answers nothing;
+  until then it stays. An entry wins by name, by its file or by its
+  `source`; a file found twice is listed where it was found first.
+- **Fixed on the way:** a download sharing its projector with a download a
+  `[[local_model]]` entry names was hidden from the list; only the model
+  file counts now (S-19.3).
+
+Files: new `library/disk.rs` (+ `disk-tests.rs`) and `library/disk/hf_cache.rs`
+(+ `hf_cache-tests.rs`), inside the library area; changes in `library.rs`
+(the store, `with_hf_cache`, `update_now`), `known.rs` (the listing rules
+moved to `disk.rs`), `remove.rs` (reads the cache too, for what other
+models use), `routes.rs` and the `list_library` example, `downloads.rs` and
+`downloads/run.rs` (the update when a job ends), `startup/services.rs`,
+`hf.rs` and `hf/versions.rs` (the version grouping shared). Fakes: new
+`gateway-fakes/src/apps.rs` (a stand-in cache in Hugging Face's layout and
+the `Untouched` check). Conformance: new `tests/found/hf_cache.rs`, and
+`s19_2_a_finished_download_appears_without_restart` in `tests/downloads.rs`
+(beside its helpers). No new library. `docs/openapi.json` refreshed.
+
+Left for later parts: hidden repos (S-19.5) and loading from the cache
+(S-19.4), part 22c; S-19.24's own refusal texts, part 22f; the update at
+`GET /admin/config` and applies (feature 26); the `/v1/models` side
+(feature 10).
+
+Decisions proposed (not yet in OVERNIGHT-DECISIONS.md): a model loading
+when its file vanishes stays until a later update; a snapshot is walked at
+most 16 folders down and 2,000 entries per folder; the library's other
+routes (model details, loads, Remove from disk) also update first, as they
+read the disk today; folder links in the cache are not entered; the update
+at a finished download runs after the job has ended; `models--` is matched
+in lower case, as Hugging Face writes it; the first update at start-up runs
+in the background.
+
+Review fixes (each test written first and seen failing, except where said):
+- **Links are judged before they are followed (S-2.18, S-2.19):** every
+  link on the way to a cache file, the cache folder itself and the paths
+  Remove from disk resolves is read with `read_link` first; a target naming
+  another computer or a device, or leading into another app's private
+  folder, is refused (the file is not listed, nothing is followed). A
+  relative target is read from the link's folder, `..` worked out from the
+  text. New `library/disk/links.rs` (+ `links-tests.rs`); the three tests
+  failed first. A junction test (folder links in the cache are never
+  entered) passed at once.
+- **Remove from disk on a cache model** answers 409 `not_removable` with
+  S-19.24's words; inside and outside tests check status, code and text.
+- **No reload is cancelled by the disk update:** the "idle?" check and the
+  unload are one step under the states' lock (`Models::unload_if_idle`);
+  a loading or busy model stays (`s19_2_an_unload_when_idle_...` failed
+  first).
+- **An older list never overwrites a newer one:** the last list is kept
+  while the one-at-a-time lock is still held (no test: a timing race).
+- **A cache in a system or credential folder is never read** (S-2.19 as
+  S-2.17 checks a cache), checked when the library is made.
+- **The update compares names with a set**, and a snapshot without GGUF
+  files is skipped at once (no test: speed only).
+- **S-2.20 is built from the text:** a models folder or llama.cpp folder
+  that is the cache, inside it or holds it stops start-up with S-2.20's
+  words (inside and outside tests failed first); a cache refused by S-2.18
+  or S-2.19 is never compared. Links are not followed yet (not-yet-built).
+- **Outside download test:** nothing seen from outside shows the found
+  models without a library call (which updates first), so it cannot tell
+  the job's update from the call's; the inside test does (noted in it).
+
+More decisions proposed: S-2.20's `local.cache_dir (<folder>)` names the
+llama.cpp folder, the one that overlaps; at most 32 links are followed on
+the way to one path.

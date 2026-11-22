@@ -68,6 +68,7 @@ fn manager(
         token: None,
         mmproj: None,
         local_models: Arc::new(local),
+        library: None,
     };
     Downloads::new(Jobs::default(), work, models.clone(), library)
 }
@@ -244,6 +245,7 @@ fn s3_15_the_token_never_shows_in_debug_output() {
         token: Some("hf_secret_token".to_owned()),
         mmproj: None,
         local_models: Arc::new(Vec::new()),
+        library: None,
     };
     let mut sent = asked("a/b:Q");
     sent.token = Some("hf_secret_token".to_owned());
@@ -306,4 +308,46 @@ async fn s19_24_a_repo_being_written_is_not_removed_and_one_being_removed_is_not
     );
     downloads.stop_all().await;
     assert!(!job.is_running() && !other.is_running());
+}
+
+#[tokio::test]
+async fn s19_2_a_finished_download_brings_the_library_up_to_date() {
+    let dir = Scratch::new("downloads-update");
+    // Its file is already there, so the job only reads the list and writes
+    // the record.
+    let repo_dir = dir.join("acme").join("Tiny-GGUF");
+    std::fs::create_dir_all(&repo_dir).unwrap();
+    std::fs::write(repo_dir.join("Tiny-Q8_0.gguf"), b"weights").unwrap();
+    let list = br#"[{"type":"file","path":"Tiny-Q8_0.gguf","size":7}]"#;
+    let mut answer = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        list.len()
+    )
+    .into_bytes();
+    answer.extend_from_slice(list);
+    let address = crate::llama::scratch::serving(answer).await;
+    let models = Models::new([], 0);
+    let library =
+        Arc::new(Library::new(dir.path().to_path_buf(), Vec::new(), models.clone()).unwrap());
+    let work = Work {
+        models_dir: dir.path().to_path_buf(),
+        base_url: address,
+        token: None,
+        mmproj: None,
+        local_models: Arc::new(Vec::new()),
+        library: None,
+    };
+    let downloads = Downloads::new(Jobs::default(), work, models, Arc::clone(&library));
+    let (job, _) = downloads.start(asked("acme/Tiny-GGUF:Q8_0")).unwrap();
+    // Nobody asks the library: the job's end brings it up to date.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while library.last_names() != ["acme/Tiny-GGUF:Q8_0"] {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "never listed; the job: {:?}",
+            serde_json::to_value(job.row()).unwrap()
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(serde_json::to_value(job.row()).unwrap()["status"], "done");
 }

@@ -19,9 +19,11 @@
 //! The library holds the programs' code and what tests need to use them: the
 //! settings types (written as JSON files), [`FakeServer`] to start and stop
 //! the two web fakes, [`TestDir`] for a temporary folder per test (R-40), and
-//! the request records ([`record`]). This crate never depends on the
+//! the request records ([`record`]), and stand-in folders of other apps
+//! with a check that they were left untouched ([`apps`]). This crate never depends on the
 //! `gateway` crate.
 
+pub mod apps;
 pub mod github;
 pub mod gpu_tool;
 pub mod hf;

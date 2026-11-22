@@ -104,6 +104,13 @@ fn s19_24_s3_10_refusals_use_the_spec_s_words_and_hide_paths_from_the_key() {
         "'Mine' was not removed: it is a file you set in gateway.toml; the Gateway does not delete it",
     );
     check(
+        Refusal::InHfCache("acme/Tiny-GGUF:Q8_0".to_owned()),
+        true,
+        409,
+        "not_removable",
+        "'acme/Tiny-GGUF:Q8_0' was not removed: it is stored in the Hugging Face cache, outside the Gateway's models folder; it is not removed here",
+    );
+    check(
         Refusal::NoModelsFolder,
         true,
         409,

@@ -14,20 +14,32 @@ use crate::log::Secrets;
 use crate::progress::Progress;
 use crate::settings;
 
-/// The library of the settings' models and the downloads in the models
-/// folder (S-9.7), with the states in `models`.
+/// The library of the settings' models and the models found on disk (the
+/// downloads in the models folder and the Hugging Face cache, S-9.7,
+/// S-19.1), with the states in `models`. Its first update with the disk
+/// (S-19.2) starts now, on a thread of its own.
 fn library(
     places: &Places,
     settings: &settings::Settings,
     models: &llama::models::Models,
 ) -> Result<Arc<crate::library::Library>, StartError> {
-    crate::library::Library::new(
+    let library = crate::library::Library::new(
         places.models_dir.clone(),
         settings.local_models.clone(),
         models.clone(),
     )
-    .map(Arc::new)
-    .map_err(StartError::Codes)
+    .map(|library| {
+        Arc::new(library.with_hf_cache(places.hf_cache.clone(), &|name| std::env::var_os(name)))
+    })
+    .map_err(StartError::Codes)?;
+    let first = Arc::clone(&library);
+    let started = std::thread::Builder::new()
+        .name("library".to_owned())
+        .spawn(move || first.update_now());
+    if let Err(error) = started {
+        tracing::warn!("the first look for models on disk could not start: {error}");
+    }
+    Ok(library)
 }
 
 /// The services the routes and start-up share, as [`super::serving`] uses them.
@@ -84,6 +96,7 @@ pub(super) fn services(
             token: None,
             mmproj: None,
             local_models: Arc::new(settings.local_models.clone()),
+            library: None,
         },
         models.clone(),
         Arc::clone(&library),

@@ -182,13 +182,6 @@ fn is_at_or_inside(path: &Path, folder: &Path) -> bool {
 
 /// The system folder (S-2.19) that `path` is, or is inside, if any, with the
 /// system's variables read through `var`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "scan folders (part 22e) and download folders use it"
-    )
-)]
 pub(crate) fn system_folder(
     path: &Path,
     var: &dyn Fn(&str) -> Option<OsString>,

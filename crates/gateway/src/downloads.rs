@@ -130,6 +130,7 @@ impl Downloads {
             token: None,
             mmproj: None,
             local_models: Arc::new(Vec::new()),
+            library: None,
         };
         Self::new(Jobs::default(), work, models, library)
     }
@@ -181,6 +182,7 @@ impl Downloads {
         let work = Work {
             token: asked.token,
             mmproj: asked.mmproj,
+            library: Some(Arc::clone(&self.library)),
             ..self.work.clone()
         };
         run::spawn(&job, work, self.jobs.clone());

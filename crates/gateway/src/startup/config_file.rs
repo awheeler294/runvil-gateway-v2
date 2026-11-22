@@ -164,7 +164,22 @@ pub(crate) fn read_settings(
     super::safeguard::System::current()
         .and_then(|system| super::safeguard::check(&places.all(), &system))
         .map_err(|refusal| StartError::Safeguard(refusal.to_string()))?;
+    overlaps(&places, path)?;
     Ok((settings, places))
+}
+
+/// S-2.20: the program's own folders and the Hugging Face cache must not
+/// overlap, a problem of the settings file `path` (S-2.4).
+fn overlaps(places: &Places, path: &Path) -> Result<(), settings::SettingsError> {
+    let problems = places.overlaps(&|name| std::env::var_os(name));
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(settings::SettingsError::Invalid {
+            path: path.to_path_buf(),
+            problems,
+        })
+    }
 }
 
 /// The places with the folders the settings file places (S-2.16), for a
@@ -194,6 +209,7 @@ pub(crate) fn places_without_serving(places: &Places) -> Result<Places, String> 
     super::safeguard::System::current()
         .and_then(|system| super::safeguard::check(&with_folders.all(), &system))
         .map_err(|refusal| refusal.to_string())?;
+    overlaps(&with_folders, path).map_err(|error| error.to_string())?;
     Ok(with_folders)
 }
 

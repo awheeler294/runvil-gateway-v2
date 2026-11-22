@@ -9,7 +9,8 @@
 //! with resuming and checksums; a file another job is writing (two
 //! versions of a repo share its projector) is waited for, then used when
 //! it has come. Last, the record is written (S-18.6) and the job ends
-//! `done` with the model it became (S-18.18).
+//! `done` with the model it became (S-18.18), and the library is brought
+//! up to date with the disk (S-19.2).
 //!
 //! A cancel stops the fetching at once (the unfinished file stays, so the
 //! next download resumes it, S-18.4) and writes the version's mark; a
@@ -31,7 +32,7 @@ use crate::download::list::{self, RepoFile};
 use crate::download::mark;
 use crate::download::pick::{self, HfSource};
 use crate::download::record::{self, Copies, inside};
-use crate::library::found;
+use crate::library::{Library, found};
 use crate::llama::server::CANCELLED;
 use crate::settings::LocalModel;
 
@@ -55,6 +56,9 @@ pub(crate) struct Work {
     pub(crate) mmproj: Option<bool>,
     /// The `[[local_model]]` entries, for the model a job becomes.
     pub(crate) local_models: Arc<Vec<LocalModel>>,
+    /// The library, brought up to date with the disk when a job has
+    /// ended done (S-19.2); set by the manager for each job.
+    pub(crate) library: Option<Arc<Library>>,
 }
 
 impl fmt::Debug for Work {
@@ -140,6 +144,7 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
         Err(Stopped::Failed(reason)) => Status::Failed(reason),
         Err(Stopped::Cancelled) => Status::Cancelled,
     };
+    let finished_done = matches!(status, Status::Done(_));
     let cancelled = status == Status::Cancelled || !job.end(status);
     if cancelled {
         let files: &[RepoFile] = picked.get().map_or(&[], Vec::as_slice);
@@ -149,6 +154,14 @@ fn run(job: &Job, work: &Work, jobs: &Jobs) {
         mark::remove(&repo_dir, &source.quant);
     }
     job.finished();
+    // The new model joins the library at once (S-19.2), after the job
+    // counts as ended, so a stop never waits for the disk.
+    if finished_done
+        && !cancelled
+        && let Some(library) = &work.library
+    {
+        library.update_now();
+    }
 }
 
 /// The model a finished job became (S-18.18): the `[[local_model]]` entry

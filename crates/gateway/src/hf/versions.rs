@@ -81,7 +81,7 @@ pub(super) fn within_bounds(repo: &str, files: &[RepoFile]) -> Result<(), String
 /// The versions in `files`, in listing order: each label (letter case
 /// ignored) once, named by its first file's label, with its files
 /// (S-17.16).
-fn grouped(files: &[RepoFile]) -> Vec<(String, Vec<RepoFile>)> {
+pub(crate) fn grouped(files: &[RepoFile]) -> Vec<(String, Vec<RepoFile>)> {
     let models: Vec<(&RepoFile, String)> = files
         .iter()
         .filter(|file| is_model_file(&file.path))

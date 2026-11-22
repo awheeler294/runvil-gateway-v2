@@ -333,6 +333,30 @@ impl Models {
         self.change(name, |entry| unload_entry(entry, force, false))
     }
 
+    /// An unload of `name` made only while it is idle, in one step under
+    /// the states' lock (S-19.2): `None`, nothing changed, while it is
+    /// loading or answering requests; else what the unload found (a model
+    /// the states never knew is not added).
+    pub(crate) fn unload_if_idle(&self, name: &str) -> Option<Unload> {
+        let unloaded = {
+            let mut entries = self
+                .0
+                .entries
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let Some(entry) = entries.iter_mut().find(|entry| entry.name == name) else {
+                return Some(Unload::Nothing);
+            };
+            match entry.state {
+                State::Loading | State::Downloading => return None,
+                State::Ready if entry.in_progress > 0 => return None,
+                _ => unload_entry(entry, false, false),
+            }
+        };
+        self.woken();
+        Some(unloaded)
+    }
+
     /// [`Self::unload`] for a reload by the load route (S-10.7), which
     /// keeps a processor fallback (S-13.39).
     pub(crate) fn unload_keeping_fallback(&self, name: &str) -> Unload {

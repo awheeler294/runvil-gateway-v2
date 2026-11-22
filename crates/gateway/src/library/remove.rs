@@ -42,6 +42,8 @@ pub(crate) enum Refusal {
     SetByPath(String),
     /// Not a download of the Gateway's, so not removable here.
     NotTheGateways(String),
+    /// In the Hugging Face cache, which is never written (S-19.24).
+    InHfCache(String),
     /// The models folder does not exist.
     NoModelsFolder,
     /// A target leads outside the models folder: where.
@@ -99,6 +101,7 @@ fn removable(known: &Known) -> Result<(), Refusal> {
     match (known.removable, known.added_by) {
         (true, _) => Ok(()),
         (false, "config") => Err(Refusal::SetByPath(known.name.clone())),
+        (false, "hf_cache") => Err(Refusal::InHfCache(known.name.clone())),
         (false, _) => Err(Refusal::NotTheGateways(known.name.clone())),
     }
 }
@@ -152,13 +155,15 @@ fn plan_of(
 }
 
 /// Removes the model named exactly `name` from `models_dir` (S-19.24),
-/// reading the disk afresh: the bytes freed.
+/// reading the disk afresh (the Hugging Face cache `hf_cache` too, only
+/// read, for what other models use): the bytes freed.
 pub(super) fn remove_now(
     models_dir: &Path,
+    hf_cache: Option<&Path>,
     local_models: &[crate::settings::LocalModel],
     name: &str,
 ) -> Result<u64, Failure> {
-    let known = known::scan(models_dir, local_models);
+    let known = known::scan(models_dir, hf_cache, local_models);
     let (targets, folder) = plan_of(models_dir, &known, name).map_err(Failure::Refused)?;
     let shared = used_by_others(&known, |model| model.name == name);
     let mut freed = 0u64;
@@ -266,7 +271,12 @@ impl Library {
     pub(crate) async fn remove(self: Arc<Self>, name: String) -> Result<u64, Failure> {
         let library = Arc::clone(&self);
         tokio::task::spawn_blocking(move || {
-            remove_now(&library.models_dir, &library.local_models, &name)
+            remove_now(
+                &library.models_dir,
+                library.hf_cache.as_deref(),
+                &library.local_models,
+                &name,
+            )
         })
         .await
         .map_err(|error| Failure::Task(format!("the disk work stopped: {error}")))?

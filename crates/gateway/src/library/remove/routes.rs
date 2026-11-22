@@ -220,6 +220,10 @@ fn refused(refusal: Refusal, shown: impl Fn(&str) -> String, paths: bool) -> Api
             "'{}' was not removed: it is a file you set in gateway.toml; the Gateway does not delete it",
             shown(&name)
         )),
+        Refusal::InHfCache(name) => not_removable(format!(
+            "'{}' was not removed: it is stored in the Hugging Face cache, outside the Gateway's models folder; it is not removed here",
+            shown(&name)
+        )),
         Refusal::NotTheGateways(name) => not_removable(format!(
             "'{}' was not removed: it is a file put into the models folder by hand; the Gateway does not delete it",
             shown(&name)

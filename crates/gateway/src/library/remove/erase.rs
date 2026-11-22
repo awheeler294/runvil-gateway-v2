@@ -19,6 +19,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::library::disk::links::followable;
+
 /// Why a file was not deleted.
 #[derive(Debug)]
 pub(crate) enum Refused {
@@ -69,7 +71,21 @@ pub(crate) fn plain(path: &Path) -> String {
 
 /// Where `path` really leads, when it exists.
 pub(crate) fn resolved(path: &Path) -> io::Result<PathBuf> {
+    judged(path)?;
     std::fs::canonicalize(path)
+}
+
+/// An error unless every link on the way to `path` may be followed
+/// (S-2.18, S-2.19), judged from its target's text before any is.
+fn judged(path: &Path) -> io::Result<()> {
+    if followable(path) {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "a link on the way to {} leads to another computer, a device or another app's private folder",
+            path.display()
+        )))
+    }
 }
 
 /// Where the file `path` names sits: its folder resolved, its own name as
@@ -82,6 +98,7 @@ pub(crate) fn located(path: &Path) -> io::Result<PathBuf> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
+    judged(parent)?;
     Ok(std::fs::canonicalize(parent)?.join(name))
 }
 

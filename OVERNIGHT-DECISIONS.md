@@ -1748,3 +1748,32 @@ The owner is away; these are within the spec and easy to change later.
      (MIT or Apache-2.0), because a security advisory published tonight
      (RUSTSEC-2026-0592: a crash on deeply nested `blob:` addresses)
      made the pre-push license-and-security check fail.
+235. **The 2:20 AM handoff stayed in this session.** HANDOFF.md was written
+     and pushed as asked, but the app refused to start a new session
+     without the owner there to approve it, so the same conductor carried
+     on (the app shortens older conversation by itself when it gets long).
+236. **A model that is loading when its file disappears stays listed until
+     a later disk update** (22b).
+237. **Walking a Hugging Face snapshot stops at 16 folders deep and 2,000
+     entries per folder**, as a safety net. **For the owner:** S-19.6 says
+     "any depth"; real snapshots are one or two folders deep.
+238. **The library's other routes (model details, loads, Remove from
+     disk) also refresh the disk list first**, as they already read the
+     disk each time.
+239. **Folder links inside the Hugging Face cache are not entered; file
+     links are read where they lead** (the cache's own files are links).
+240. **The disk update after a download runs once the download job has
+     ended**, so stopping the Gateway never waits on the disk.
+241. **A Hugging Face cache folder counts only when named `models--...` in
+     lower case**, as Hugging Face writes it.
+242. **The first disk update at start-up runs in the background**, so the
+     Gateway answers at once.
+243. **A link on the way to a Hugging Face cache file is checked by where
+     it points (read as text) before it is followed**; a link to another
+     computer, a device or another app's private folder means the file is
+     not listed (22b review). At most 32 links are followed for one path.
+244. **S-2.20's overlap rule is built as a text check**: a models folder or
+     llama.cpp folder inside the Hugging Face cache (or the cache inside
+     it) stops start-up with the spec's words, so the Gateway can never
+     write into the cache. The `cache_dir` message names the llama.cpp
+     folder.

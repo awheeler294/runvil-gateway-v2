@@ -2,13 +2,16 @@
 //! from outside, one module per part. In `found/protected.rs` (part 22a):
 //! other apps' folders are places the test safeguard checks at start
 //! (R-41.3), and a folder setting inside another app's private folder stops
-//! start-up (S-2.16, S-2.19).
+//! start-up (S-2.16, S-2.19). In `found/hf_cache.rs` (part 22b): the models
+//! in the Hugging Face cache are listed, and the cache is only read (S-19.6).
 //!
-//! Other apps' folders here are only ever named as text: a place outside
-//! the temporary folder is a folder at its drive's root that no test makes
-//! or looks at ([`tests::outside`]), and a private folder is named inside
-//! the test's own folder and never made. Nothing reads the real LM Studio,
-//! Ollama, Hermes or Hugging Face folders.
+//! In part 22a's tests other apps' folders are only ever named as text: a
+//! place outside the temporary folder is a folder at its drive's root that
+//! no test makes or looks at ([`tests::outside`]), and a private folder is
+//! named inside the test's own folder and never made. Part 22b's Hugging
+//! Face caches are stand-ins made inside the test's own folder, checked
+//! untouched at the end. Nothing reads the real LM Studio, Ollama, Hermes
+//! or Hugging Face folders.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -57,3 +60,7 @@ mod tests {
 #[cfg(test)]
 #[path = "found/protected.rs"]
 mod protected;
+
+#[cfg(test)]
+#[path = "found/hf_cache.rs"]
+mod hf_cache;

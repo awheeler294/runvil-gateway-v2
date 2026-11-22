@@ -178,3 +178,72 @@ fn r41_3_scan_folders_are_places_the_safeguard_checks() {
         .collect();
     assert_eq!(scan, [first, second]);
 }
+
+/// S-2.20's problem for `key` at `folder` and the cache `cache`.
+fn overlap(key: &str, folder: &Path, cache: &Path) -> String {
+    format!(
+        "local.{key} ({}) and the Hugging Face cache ({}) overlap; the Gateway deletes files in its own folders, so they must be separate folders",
+        folder.display(),
+        cache.display()
+    )
+}
+
+#[test]
+fn s2_20_the_program_s_own_folders_and_the_cache_must_not_overlap() {
+    let home = Path::new("H:").join("home");
+    let found = places(&[(HOME_VARIABLE, home.to_str().unwrap())]).unwrap();
+    let none = |_: &str| None;
+    // The defaults are apart.
+    assert!(found.overlaps(&none).is_empty());
+    let hub = home.join("hub");
+    let placed = |models: Option<PathBuf>, cache: Option<PathBuf>, hf: PathBuf| {
+        found.clone().with_folders(&Placed {
+            cache_dir: cache,
+            model_storage_dir: models,
+            hf_cache: Some(hf),
+            scan_dirs: Vec::new(),
+        })
+    };
+    // The models folder inside the cache, the cache inside it, or the same.
+    let inside = hub.join("models");
+    let with = placed(Some(inside.clone()), None, hub.clone());
+    assert_eq!(
+        with.overlaps(&none),
+        [overlap("model_storage_dir", &inside, &hub)]
+    );
+    let with = placed(Some(home.clone()), None, hub.clone());
+    assert_eq!(
+        with.overlaps(&none),
+        [overlap("model_storage_dir", &home, &hub)]
+    );
+    let same = if cfg!(windows) {
+        PathBuf::from(hub.to_string_lossy().to_uppercase())
+    } else {
+        hub.clone()
+    };
+    let with = placed(Some(same.clone()), None, hub.clone());
+    assert_eq!(
+        with.overlaps(&none),
+        [overlap("model_storage_dir", &same, &hub)]
+    );
+    // `..` is worked out from the text.
+    let climbing = hub.join("x").join("..").join("m");
+    let with = placed(Some(climbing.clone()), None, hub.clone());
+    assert_eq!(
+        with.overlaps(&none),
+        [overlap("model_storage_dir", &climbing, &hub)]
+    );
+    // The llama.cpp folder of `[local] cache_dir`.
+    let with = placed(Some(home.join("m")), Some(hub.clone()), hub.clone());
+    assert_eq!(
+        with.overlaps(&none),
+        [overlap("cache_dir", &hub.join("llama.cpp"), &hub)]
+    );
+    // A name that only starts the same is apart.
+    let with = placed(Some(home.join("hub2")), None, hub.clone());
+    assert!(with.overlaps(&none).is_empty());
+    // A cache S-2.19 refuses is never asked about.
+    let refused = home.join(".config").join("hub");
+    let with = placed(Some(refused.join("models")), None, refused);
+    assert!(with.overlaps(&none).is_empty());
+}

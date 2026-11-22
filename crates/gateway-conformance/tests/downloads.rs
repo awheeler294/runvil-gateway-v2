@@ -335,6 +335,30 @@ mod tests {
         }
         finish(setup);
     }
+
+    #[test]
+    fn s19_2_a_finished_download_appears_without_restart() {
+        let setup = setup(
+            "s19_2_a_finished_download_appears_without_restart",
+            300,
+            &HfConfig::default(),
+            "",
+        );
+        let found = &setup.found;
+        assert!(library_row(found, MODEL).is_none());
+        let answer = start(found, &[&found.bearer()], &json!({"source": MODEL}));
+        assert_eq!(answer.status, 202, "{}", answer.text());
+        assert_eq!(wait_ended(found, 1)["status"], "done");
+        // Nothing seen from outside shows the found models without a library
+        // call, which updates first (`/v1/models` lists them with feature 10),
+        // so this cannot tell the update at the job's end from the call's own;
+        // the inside test `s19_2_a_finished_download_brings_the_library_up_to_date` does.
+        let row = library_row(found, MODEL).unwrap();
+        assert_eq!(row["added_by"], "download");
+        assert_eq!(row["downloaded"], true);
+        assert_eq!(row["size_bytes"], 300 + 50);
+        finish(setup);
+    }
 }
 
 #[cfg(test)]

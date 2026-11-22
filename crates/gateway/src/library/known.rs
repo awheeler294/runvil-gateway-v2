@@ -1,6 +1,6 @@
 //! The local models as the library knows them: the `[[local_model]]`
-//! entries, then the downloads in the models folder ([`super::found`]),
-//! each once (S-19.3).
+//! entries, then the models found on disk ([`super::disk`]), each once
+//! (S-19.3).
 
 use std::path::{Path, PathBuf};
 
@@ -140,7 +140,7 @@ pub(super) fn entry(models_dir: &Path, model: &LocalModel, look: bool) -> Known 
 }
 
 /// A downloaded version as the library knows it.
-fn download(version: &Version) -> Known {
+pub(super) fn download(version: &Version) -> Known {
     Known {
         name: version.name(),
         title: version.repo.clone(),
@@ -166,30 +166,24 @@ pub(super) fn settings_only(models_dir: &Path, local_models: &[LocalModel]) -> V
         .collect()
 }
 
-/// Every local model, in the library's order, read from the disk now.
-pub(super) fn scan(models_dir: &Path, local_models: &[LocalModel]) -> Vec<Known> {
+/// Every local model, in the library's order, read from the disk now:
+/// the `[[local_model]]` entries, then the models found on disk that S-19.3
+/// lets in ([`super::disk`]), with the Hugging Face cache `hf_cache` when
+/// given.
+pub(super) fn scan(
+    models_dir: &Path,
+    hf_cache: Option<&Path>,
+    local_models: &[LocalModel],
+) -> Vec<Known> {
     let mut known: Vec<Known> = local_models
         .iter()
         .map(|model| entry(models_dir, model, true))
         .collect();
-    let entry_files: Vec<String> = known
-        .iter()
-        .flat_map(|entry| entry.files.iter().flatten())
-        .map(|file| normalised(file))
-        .collect();
-    for version in found::downloads(models_dir) {
-        let name = version.name();
-        let taken = known.iter().any(|other| other.name == name)
-            || local_models
-                .iter()
-                .any(|model| model.source.eq_ignore_ascii_case(&name))
-            || version
-                .all_files()
-                .iter()
-                .any(|file| entry_files.contains(&normalised(file)));
-        if !taken {
-            known.push(download(&version));
-        }
-    }
+    let found = super::disk::listed(
+        &known,
+        local_models,
+        super::disk::found(models_dir, hf_cache),
+    );
+    known.extend(found);
     known
 }

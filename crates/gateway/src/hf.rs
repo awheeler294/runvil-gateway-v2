@@ -24,7 +24,7 @@ mod readme;
 mod routes;
 mod search;
 mod upstream;
-mod versions;
+pub(crate) mod versions;
 
 use std::fmt;
 use std::path::PathBuf;

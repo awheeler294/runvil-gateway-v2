@@ -50,7 +50,7 @@ S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, a
 S-2.17
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir` are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, `--scan-dir`, model sources and their projectors, `chat_template_file`, adapters, `extra_args`, download folders, the folder browser and the settings file's own path
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `[hf] cache_dir`, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17, S-18.22 and S-19.16 step 9, the credential list with S-2.17 and S-18.22 (scan folders use it); walks never entering protected folders come with S-19.17
-S-2.20
+S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19); staged edits (feature 26)
 S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
@@ -214,8 +214,8 @@ S-9.2  partly built: the entry keys `kind`, `description`, `images`, `parallel_t
 S-9.3
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
-S-9.7  partly built: only the `[[local_model]]` entries and the Gateway's own downloads are listed (the Hugging Face cache, other apps' folders, scan folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25) beyond `memory_warning`; `reload_required` is always false (no apply yet)
-S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads exist; the names of models found in the Hugging Face cache, Ollama and by their file (S-19) come with those places
+S-9.7  partly built: only the `[[local_model]]` entries, the Gateway's own downloads and the Hugging Face cache are listed (other apps' folders, scan folders, remembered download folders and files put into the models folder by hand are later, S-19); a loaded model's load report (S-10.25) beyond `memory_warning`; `reload_required` is always false (no apply yet)
+S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
 S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
 S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
 S-9.11  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
@@ -559,12 +559,12 @@ S-18.40
 S-18.41
 S-18.42
 S-18.43
-S-19.1
-S-19.2
-S-19.3  partly built: only between `[[local_model]]` entries and the Gateway's own downloads; the other places come with them (S-19)
+S-19.1  partly built: only the models folder's downloads and the Hugging Face cache are looked at; LM Studio, Ollama, Hermes, the remembered download folders, the scan folders and files put into the models folder by hand come in parts 22c to 22e
+S-19.2  partly built: updates at start-up, at each `GET /admin/library` (and the library's other routes) and when a download finishes; `GET /admin/config` and applies (feature 26), `--scan-dir` (part 22e) and the `/v1/models` side (feature 10) are not built
+S-19.3  partly built: only between `[[local_model]]` entries, the Gateway's own downloads and the Hugging Face cache; the other places come with them (S-19)
 S-19.4
 S-19.5
-S-19.6
+S-19.6  partly built: loading from the cache's own files is not tested yet (S-19.4, part 22c); hidden repos (S-19.5, part 22c); a change of `[hf] cache_dir` by an apply (feature 26)
 S-19.7  partly built: GGUF files no record lists, labelled into versions by S-9.14's labels, are not listed; copies in the Hugging Face cache (S-17.18)
 S-19.8
 S-19.9
@@ -572,7 +572,7 @@ S-19.10  partly built: only its folders are worked out (`~/.lmstudio/settings.js
 S-19.11  partly built: only its folders are worked out (`OLLAMA_MODELS`, `~/.ollama/models`), for the test safeguard; the two Linux folders (feature 40); reading manifests and listing the tags (part 22d)
 S-19.12
 S-19.13  partly built: only its folders are worked out (Hermes' home, root and two models folders), for the test safeguard; listing the models (part 22d)
-S-19.14  partly built: only the rows of downloads (S-19.7) and of `[[local_model]]` entries; the other places' rows come with those places
+S-19.14  partly built: only the rows of downloads (S-19.7), of the Hugging Face cache (S-19.6) and of `[[local_model]]` entries; the other places' rows come with those places
 S-19.15
 S-19.16  partly built: steps 1 to 4, 7 and 8 at start-up; the steps on disk (5, 6, 9, 10), staged edits (feature 26) and `--scan-dir` (part 22e)
 S-19.17
@@ -582,10 +582,10 @@ S-19.20
 S-19.21
 S-19.22
 S-19.23
-S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), and the refusals for the Hugging Face cache, other apps' folders and scan folders, whose models are not listed yet
-S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19); the Hugging Face cache, other apps' and scan folders are not listed yet
+S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25); the spec's own refusal texts for the Hugging Face cache (refused with the general text for now), other apps' folders and scan folders (part 22f)
+S-19.26  partly built: the "clear" of S-19.38, and Remove from disk in remembered download folders (S-19.19); other apps' and scan folders are not listed yet
 S-19.27
-S-19.28  partly built: versions found in the Hugging Face cache and in remembered download folders, which are not listed yet
+S-19.28  partly built: versions in remembered download folders, which are not listed yet; the Hugging Face cache's versions counting zero is not tested yet (part 22f)
 S-19.29
 S-19.30
 S-19.31

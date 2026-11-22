@@ -32,7 +32,7 @@ static LIBRARY: Route = Route {
     handler: library,
     doc: Operation {
         id: "list_library",
-        description: "Lists every model on this computer that the Gateway knows, read from the disk now: downloads, models named in the settings, and whether each is loaded. \
+        description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, the models in the Hugging Face cache (only read, never removed), and whether each is loaded. \
             It changes nothing. \
             File names and folders are shown only to the Settings page signed in with its cookie. \
             For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",

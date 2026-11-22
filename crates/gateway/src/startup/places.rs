@@ -24,6 +24,22 @@ pub(crate) mod others;
 
 pub(crate) use others::Others;
 
+/// The parts of `path` as compared for S-2.20: `.` and `..` worked out
+/// from the text, in lower case on Windows.
+fn compared_parts(path: &Path) -> Vec<String> {
+    crate::settings::protected::folded(path)
+        .components()
+        .map(|part| {
+            let text = part.as_os_str().to_string_lossy();
+            if cfg!(windows) {
+                text.to_lowercase()
+            } else {
+                text.into_owned()
+            }
+        })
+        .collect()
+}
+
 /// The variable that names the home folder (C-1.1).
 pub(crate) const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 
@@ -188,6 +204,35 @@ impl Places {
         }
         self.scan_dirs.clone_from(&placed.scan_dirs);
         self
+    }
+
+    /// S-2.20's problems: the models folder or the llama.cpp folder is the
+    /// Hugging Face cache, inside it or holds it, compared from the text
+    /// (`..` worked out, letter case ignored on Windows); none when the
+    /// cache is refused by S-2.18 or S-2.19 (the system's variables read
+    /// through `var`), which is then never read.
+    pub(crate) fn overlaps(&self, var: &dyn Fn(&str) -> Option<OsString>) -> Vec<String> {
+        if !crate::library::disk::hf_cache::readable(&self.hf_cache, var) {
+            return Vec::new();
+        }
+        let cache = compared_parts(&self.hf_cache);
+        [
+            ("model_storage_dir", &self.models_dir),
+            ("cache_dir", &self.llama_dir),
+        ]
+        .into_iter()
+        .filter(|(_, folder)| {
+            let folder = compared_parts(folder);
+            folder.starts_with(&cache) || cache.starts_with(&folder)
+        })
+        .map(|(key, folder)| {
+            format!(
+                "local.{key} ({}) and the Hugging Face cache ({}) overlap; the Gateway deletes files in its own folders, so they must be separate folders",
+                folder.display(),
+                self.hf_cache.display()
+            )
+        })
+        .collect()
     }
 
     /// `gateway.log.<n>`, the log of the `n`-th previous run (S-21.1), in
