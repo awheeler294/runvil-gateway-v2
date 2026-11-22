@@ -1512,6 +1512,8 @@ The owner is away; these are within the spec and easy to change later.
     GitHub's source archives have no published checksum, so it cannot meet
     S-13.11 or CLAUDE.md's checksum rule, and this laptop has no C++ build
     tools. Left for the owner and the spec side (SPEC-QUESTIONS.md).
+    The owner (2026-11-21, start of sprint 11): stays skipped; added to
+    SPEC-QUESTIONS.md row 16.
 166. **Processor fallback before feature 13.** The hard-crash replay is
     built now; S-12.5's Vulkan reading (feature 13) counts as "other" until
     it exists, and S-13.36 stays partly built.
@@ -1605,8 +1607,8 @@ The owner is away; these are within the spec and easy to change later.
     load's.
 196. **The install route waits at most 30 seconds for the start-up look**
     (decision 191); past that it answers 409 `llama_update_running` with
-    "still looking for llama.cpp; try again shortly". For the owner to
-    confirm (the spec gives no answer for this case).
+    "still looking for llama.cpp; try again shortly". Confirmed by the
+    owner (2026-11-21, start of sprint 11).
 197. **Release notes count only build releases** (9f review; S-13.29
     "every build release"): a release whose tag is not a build number
     (`v1.0`, `latest`) is left out, like drafts.
