@@ -85,7 +85,29 @@ no-effect keys when an apply rewrites the file (26).
    bar (problem 3; the bar is not in your mock, so a sketch first)
 7. 31 Web search: small to medium, 1
 
-**5. Local model extras** (16 to 22 sessions)
+**5. Old bugs, second check** (2 to 3 sessions; your step, 2026-11-22)
+1. Read the GitHub issues again, open and closed, in
+   cppalliance/runvil-gateway and the other public cppalliance repos whose
+   names start with "runvil" (not runvil-design), including any filed since
+   the first survey (ISSUES-SURVEY.md). Same rules as before (CLAUDE.md):
+   only what each bug was (title, description, comments describing the
+   problem); never the linked pull requests, commits, code or fixes; no
+   comments, reactions or anything opened on any repo; skip anything about
+   Unsloth Studio or a proof of concept.
+2. Test every Gateway-related bug that the new Gateway can now be tested
+   against, with outside tests (C- style: the built program, its routes,
+   files and command line only), written test-first. Each test names the
+   spec ID it checks and gives the issue's address in a comment (R-93).
+   Where an issue expects something the documents describe differently,
+   the documents win; where they say nothing, ask you and build nothing.
+3. Update ISSUES-SURVEY.md and give you a plain-language status: which bugs
+   the new Gateway passes, which it fails, and which still wait for
+   features not built yet.
+Failures are not fixed in this step: they are listed for you. A failing
+test is kept out of the pre-push checks (marked as waiting, with the
+issue's address) so pushes still pass, until you decide what to do.
+
+**6. Local model extras** (16 to 22 sessions)
 1. 10 Model names and the model list, the rest: large, 2 to 3
 2. 11 Loading and unloading, the rest: large, 3 to 4
 3. 12 Load settings and model server options, the rest: large, 2 to 3
@@ -93,7 +115,7 @@ no-effect keys when an apply rewrites the file (26).
 5. 13 Graphics cards, memory and fitting: large, 4 to 6
 6. 23 Downloads, the rest (with S-19.19): large, 3 to 4
 
-**6. Everything else** (54 to 65 sessions)
+**7. Everything else** (54 to 65 sessions)
 1. 32 Dictation: large, 3
 2. 14 More request routes: large, 3 to 4
 3. 15 Request clean-up: large, 3
@@ -252,6 +274,9 @@ order still puts "everything else" items ahead of contract items in places.
 - Before 34a: question 1 (which Settings screens come first), sketches where the mock has no screen, and problem 3 above.
 - Before 31: question 10's Brave `count` cap.
 
+**Old bugs, second check**
+- Before it starts: none; it uses only what is built by then.
+
 **Local model extras**
 - Before 12: trying a failed `--help` read again (LATER.md).
 - 13 needs other hardware for full tries (QA.md).
@@ -273,9 +298,10 @@ order still puts "everything else" items ahead of contract items in places.
 | Models already on the computer | 4 to 5 left (6 done) |
 | What old settings need | 3 to 4 |
 | Online models | 18 to 22 |
+| Old bugs, second check | 2 to 3 |
 | Local model extras | 16 to 22 |
 | Everything else | 54 to 65 |
-| **Left** | **about 95 to 118** |
+| **Left** | **about 97 to 121** |
 
 These come from the features' own sizes and include your answers of
 2026-11-22. Those fixes add about 2 to 4 sessions to "online models" (1 for 12's staging checks, 1 to 2
