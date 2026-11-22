@@ -30,6 +30,9 @@ on what's new. Newest last.
 - **5:31 AM, feature 22 part e (folders you choose).** Folders listed under
   `scan_dirs` in the settings file are now searched for models (read only);
   there is no screen to add them yet (it is in the sketch).
+- **6:01 AM, feature 22 part g; the final build of the night.** The Gateway
+  can now open File Explorer at a model's file and say where a model is on
+  disk; the "Show in Explorer" button waits for your OK on the sketch.
 
 ## Sketches waiting for your OK
 
