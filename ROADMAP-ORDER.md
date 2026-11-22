@@ -72,20 +72,8 @@ the picture projector
 embedding and classifier entries actually answering (21), and keeping the
 no-effect keys when an apply rewrites the file (26).
 
-**4. Online models** (18 to 22 sessions)
-1. 26 Settings: staging, applying, saved keys: large, 4, with 12's checks
-   on staged extra options, `env` and chat templates and 11's "load again"
-   flag (problems 2 and 4)
-2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
-3. 25 Hugging Face token, gated and private models: medium, 2
-4. 38b Docs made from the code, second part: small to medium, 1 to 2
-5. 29a Online providers, the core: large, 4 to 5, with the pieces of 10,
-   11 and 15 it needs (problem 5)
-6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
-   bar (problem 3; the bar is not in your mock, so a sketch first)
-7. 31 Web search: small to medium, 1
-
-**5. Old bugs, second check** (2 to 3 sessions; your step, 2026-11-22)
+**4. Old bugs, second check** (2 to 3 sessions; your step, 2026-11-22;
+moved before online models by you, 2026-11-22)
 1. Read the GitHub issues again, open and closed, in
    cppalliance/runvil-gateway and the other public cppalliance repos whose
    names start with "runvil" (not runvil-design), including any filed since
@@ -106,6 +94,19 @@ no-effect keys when an apply rewrites the file (26).
 Failures are not fixed in this step: they are listed for you. A failing
 test is kept out of the pre-push checks (marked as waiting, with the
 issue's address) so pushes still pass, until you decide what to do.
+
+**5. Online models** (18 to 22 sessions)
+1. 26 Settings: staging, applying, saved keys: large, 4, with 12's checks
+   on staged extra options, `env` and chat templates and 11's "load again"
+   flag (problems 2 and 4)
+2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
+3. 25 Hugging Face token, gated and private models: medium, 2
+4. 38b Docs made from the code, second part: small to medium, 1 to 2
+5. 29a Online providers, the core: large, 4 to 5, with the pieces of 10,
+   11 and 15 it needs (problem 5)
+6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
+   bar (problem 3; the bar is not in your mock, so a sketch first)
+7. 31 Web search: small to medium, 1
 
 **6. Windows swap installer** (2 to 3 sessions; your step, 2026-11-22;
 Windows only for now)
@@ -285,15 +286,15 @@ order still puts "everything else" items ahead of contract items in places.
 **What old settings need**
 - Whether an `https` model source with a checksum pin (S-18.37) joins this group (problem 9).
 
+**Old bugs, second check**
+- Before it starts: none; it uses only what is built by then.
+
 **Online models**
 - Before 26: PLAN.md questions 2 (saved keys on a settings round trip) and 6 (the key file on Windows); problems 2 and 4 above.
 - Before 21: problem 1 above.
 - Before 29: question 10's status tags (S-16.2 against S-16.3); problem 5 above.
 - Before 34a: question 1 (which Settings screens come first), sketches where the mock has no screen, and problem 3 above.
 - Before 31: question 10's Brave `count` cap.
-
-**Old bugs, second check**
-- Before it starts: none; it uses only what is built by then.
 
 **Windows swap installer**
 - Before it is built: your OK on the proposed details (see the step).
@@ -318,8 +319,8 @@ order still puts "everything else" items ahead of contract items in places.
 | Drop-in basics | 16 to 21 (done) |
 | Models already on the computer | 4 to 5 left (6 done) |
 | What old settings need | 3 to 4 |
-| Online models | 18 to 22 |
 | Old bugs, second check | 2 to 3 |
+| Online models | 18 to 22 |
 | Windows swap installer | 2 to 3 |
 | Local model extras | 16 to 22 |
 | Everything else | 54 to 65 |
