@@ -10,7 +10,7 @@ import type { Stop, Watchable } from "../../core/store.ts";
 import type { Library, LibraryRow } from "../../services/library.ts";
 import type { Loads } from "../../services/loads.ts";
 import type { Memory } from "../../services/system.ts";
-import { type DetailsView, type Does, type Info, type Removal, NO_REMOVAL, detailsView } from "./details.ts";
+import { type DetailsView, type Does, type Info, type Removal, type Reveal, NO_REMOVAL, detailsView } from "./details.ts";
 import { type Filter, type RowView, choose, countText, filtered, rowViews } from "./list.ts";
 
 /** What the screen reads and does: the page's services, or a test's. */
@@ -26,6 +26,10 @@ export interface Sources {
   info(name: string): Promise<Info | undefined>;
   /** What removing `row` would free (S-20.13). */
   frees(row: LibraryRow): Promise<number>;
+  /** The body of "Show in Explorer" for `row` (S-20.34), or `null` when not offered. */
+  revealBody(row: LibraryRow): string | null;
+  /** Sends `POST /admin/reveal` with `body`; whether the file manager opened (a refusal is shown, S-20.6). */
+  reveal(body: string): Promise<boolean>;
 }
 
 /** Everything the screen shows. */
@@ -62,6 +66,8 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
   // What removing the selection frees, asked once per downloaded selection.
   let freesAsked: string | null = null;
   let removal: Removal = NO_REMOVAL;
+  // "Show in Explorer" for the selection: kept until another is selected.
+  let reveal: Reveal & { readonly name: string | null } = { name: null, sending: false, done: false };
   const stops: Stop[] = [];
 
   const update = (): void => {
@@ -80,12 +86,16 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
     if (key !== freesAsked) {
       askFrees(key, row);
     }
+    if (reveal.name !== selected) {
+      reveal = { name: selected, sending: false, done: false };
+    }
+    const offered = row !== undefined && sources.revealBody(row) !== null;
     show({
       known: library.known,
       filter,
       count: countText(rows.length),
       rows: rowViews(rows, selected, loads),
-      details: row === undefined ? null : detailsView(row, info, loads[row.name], sources.memory.now(), removal),
+      details: row === undefined ? null : detailsView(row, info, loads[row.name], sources.memory.now(), removal, offered ? reveal : null),
     });
   };
 
@@ -120,6 +130,24 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
     });
   }
 
+  // Sends "Show in Explorer" for `name`, once at a time; the answer counts
+  // only while `name` is still selected.
+  function showInExplorer(name: string): void {
+    const row = sources.library.now().rows.find((one) => one.name === name);
+    const body = row === undefined ? null : sources.revealBody(row);
+    if (body === null || reveal.sending) {
+      return;
+    }
+    reveal = { name, sending: true, done: false };
+    update();
+    void sources.reveal(body).then((opened) => {
+      if (open && reveal.name === name) {
+        reveal = { name, sending: false, done: opened };
+        update();
+      }
+    });
+  }
+
   stops.push(sources.library.watch(update), sources.memory.watch(update), sources.loads.watch(update));
   return {
     filter(next) {
@@ -145,6 +173,9 @@ export function openLocal(sources: Sources, show: (view: LocalView) => void): Lo
           break;
         case "unload":
           sources.unload(name);
+          break;
+        case "reveal":
+          showInExplorer(name);
           break;
         case "confirm-remove":
           if (removal.confirming) {

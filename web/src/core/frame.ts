@@ -3,7 +3,7 @@
 // with an entry for each screen that has one, the parts above the screen,
 // and the screen. Built from the registries; it names no screen or part.
 
-import { type Context, type Screen, type Slot, partsFor, screensFor } from "./registry.ts";
+import { type Context, type FrameSlot, type Screen, partsFor, screensFor } from "./registry.ts";
 import type { Outlet } from "./router.ts";
 
 /** The product's name in the title bar (S-20.7). */
@@ -26,7 +26,7 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 /** The frame's places the router and the parts use. */
 export interface Frame extends Outlet {
   /** The element of `slot`. */
-  slot(slot: Slot): HTMLElement;
+  slot(slot: FrameSlot): HTMLElement;
 }
 
 /** The title bar: icon, product name, "← Back" and the screen name, then its parts. */
@@ -77,7 +77,7 @@ function rail(screens: readonly Screen[]): { nav: HTMLElement; entries: Map<stri
 }
 
 /** Mounts every part of `slot` for `context` into `host`, each in its own element. */
-function mountParts(slot: Slot, host: HTMLElement, context: Context): void {
+function mountParts(slot: FrameSlot, host: HTMLElement, context: Context): void {
   for (const part of partsFor(slot, context.mode)) {
     const own = element("div", "rv-part");
     host.append(own);
@@ -90,7 +90,7 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
   const screenName = element("h1", "rv-screen-name");
   const back = element("a", "rv-back", "← Back");
   back.hidden = true;
-  const slots: Record<Slot, HTMLElement> = {
+  const slots: Record<FrameSlot, HTMLElement> = {
     "titlebar.right": element("div", "rv-slot rv-titlebar-right"),
     "screen.top": element("div", "rv-slot rv-screen-top"),
   };
@@ -103,7 +103,7 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
   const frame = element("div", "rv-frame");
   frame.append(titleBar(back, screenName, slots["titlebar.right"]), body);
   root.replaceChildren(frame);
-  for (const slot of Object.keys(slots) as Slot[]) {
+  for (const slot of Object.keys(slots) as FrameSlot[]) {
     mountParts(slot, slots[slot], context);
   }
   return {

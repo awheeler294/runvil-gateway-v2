@@ -36,6 +36,8 @@ export interface LibraryRow {
   readonly loaded: boolean;
   /** Remove from disk would delete it (S-9.7, S-20.12). */
   readonly removable: boolean;
+  /** Its first file, or `null` (paths are `""` for Workshop's panel, S-3.9). */
+  readonly file: string | null;
 }
 
 /** The list: `known` once a first answer was read. */
@@ -64,6 +66,8 @@ function readRow(value: unknown): LibraryRow | undefined {
   }
   const title = text(at(value, "title"), "");
   const size = at(value, "size_bytes");
+  const files = at(value, "files");
+  const first: unknown = Array.isArray(files) ? files[0] : undefined;
   return {
     name,
     title: title === "" ? name : title,
@@ -76,6 +80,7 @@ function readRow(value: unknown): LibraryRow | undefined {
     error: text(at(value, "error"), null),
     loaded: at(value, "loaded") === true,
     removable: at(value, "removable") === true,
+    file: typeof first === "string" && first !== "" ? first : null,
   };
 }
 

@@ -1916,3 +1916,28 @@ The owner is away; these are within the spec and easy to change later.
      says "never deletes from scan folders", so please confirm.
 289. **A row of an unknown kind is refused with "'<name>' was not removed:
      the Gateway does not delete it"** (the spec has no text for it).
+
+## Sprint 12: the page for llama.cpp and "Show in Explorer"
+
+290. **"Show in Explorer" appears only for a model with files on disk.**
+291. **The large-download question comes first**, from the size the page
+     already has; the "a model is answering" question comes after the
+     Gateway refuses an update for that reason.
+292. **The page asks for the llama.cpp job's progress every second only
+     while a job runs.**
+293. **When the latest release can't be looked up, the card says "Could not
+     check for an update: <reason>"; when the release notes fail, "What's
+     new could not be read."**
+294. **When `gateway.toml` or RUNVIL_LLAMA_SERVER names the program, the
+     llama.cpp section shows only the Gateway's reason** (nothing to
+     install, update or switch).
+295. **Settings sections sign up through the registry as parts in a
+     `settings` slot**; `#/settings` opens the first built section until
+     System exists.
+296. **The Settings screen shows its name in the title bar only**, like the
+     built Local screen, not again as a heading inside the page (the
+     sketch repeated it). Easy to add if you want it.
+297. **The page's shared every-second timer can send a new request before
+     the last one answers** (core/poll.ts). The llama.cpp section now
+     skips a tick while one is waiting; other screens keep the shared
+     design (Local's five-second list refresh). A later look, not urgent.

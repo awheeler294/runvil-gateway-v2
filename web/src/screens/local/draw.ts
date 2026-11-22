@@ -4,14 +4,15 @@
 // from the Gateway through the shared services; the screen gives back the
 // stop the router calls when it is left, which stops every watch and timer.
 
-import { jsonOf, send } from "../../core/api.ts";
+import { jsonOf, report, send } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
+import type { Context } from "../../core/registry.ts";
 import type { Stop } from "../../core/store.ts";
 import { type LibraryRow, library } from "../../services/library.ts";
 import { loads, previewBody, readFreed } from "../../services/loads.ts";
 import { memory } from "../../services/system.ts";
 import { type Local, openLocal } from "./controller.ts";
-import { readInfo } from "./details.ts";
+import { readInfo, revealBody } from "./details.ts";
 import { drawDetails } from "./draw-details.ts";
 import { drawList } from "./draw-list.ts";
 
@@ -38,8 +39,16 @@ async function frees(row: LibraryRow): Promise<number> {
   return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row.sizeBytes;
 }
 
-/** Draws the screen into `host`; gives what closes it. */
-export function draw(host: HTMLElement): Stop {
+/**
+ * `POST /admin/reveal` with `body` (S-20.34, S-19.31); whether the file
+ * manager opened. A refusal is shown as its message (S-20.6).
+ */
+async function reveal(body: string): Promise<boolean> {
+  return report(await send("POST", "/admin/reveal", body)) !== undefined;
+}
+
+/** Draws the screen into `host` for `context`; gives what closes it. */
+export function draw(host: HTMLElement, context: Context): Stop {
   const controls = element("div", "rv-local-controls");
   const list = element("div", "rv-local-list");
   list.setAttribute("aria-label", "Models on this computer");
@@ -68,6 +77,8 @@ export function draw(host: HTMLElement): Stop {
       remove: (name, title) => void loads.remove(name, title),
       info,
       frees,
+      revealBody: (row) => revealBody(row, context.mode),
+      reveal,
     },
     (view) => {
       showList(view);

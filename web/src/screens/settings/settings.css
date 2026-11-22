@@ -1,0 +1,41 @@
+/* The Settings screen, in the owner's design: a side list 150 px wide, the
+   chosen item orange on a faint orange ground, and the section beside it,
+   at most 700 px wide. */
+
+.rv-settings-body {
+  display: flex;
+  padding: 18px 20px 30px;
+}
+
+.rv-settings-nav {
+  width: 150px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rv-set-item {
+  font-size: 13px;
+  color: var(--dim);
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.rv-set-item:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.rv-set-item.rv-active {
+  background: rgba(255, 138, 30, 0.1);
+  color: var(--accent);
+}
+
+.rv-settings-content {
+  flex: 1;
+  min-width: 0;
+  max-width: 700px;
+  padding-left: 24px;
+}

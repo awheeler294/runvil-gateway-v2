@@ -141,6 +141,7 @@
 }
 
 .rv-local-unload,
+.rv-local-reveal,
 .rv-local-remove,
 .rv-local-confirm-cancel {
   font: inherit;
@@ -154,6 +155,7 @@
 }
 
 .rv-local-unload:hover:not(:disabled),
+.rv-local-reveal:hover:not(:disabled),
 .rv-local-remove:hover:not(:disabled),
 .rv-local-confirm-cancel:hover:not(:disabled) {
   background: var(--panel-3);
@@ -161,6 +163,7 @@
 }
 
 .rv-local-unload:disabled,
+.rv-local-reveal:disabled,
 .rv-local-remove:disabled {
   cursor: default;
   opacity: 0.55;
@@ -206,6 +209,13 @@
   border-radius: 9px;
   padding: 9px 16px;
   cursor: pointer;
+}
+
+/* What "Show in Explorer" says once the file manager opened (S-20.34). */
+.rv-local-revealed {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--dim);
 }
 
 .rv-local-error {

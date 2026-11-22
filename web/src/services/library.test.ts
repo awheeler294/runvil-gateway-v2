@@ -39,7 +39,17 @@ const QWEN_ROW: LibraryRow = {
   error: null,
   loaded: true,
   removable: true,
+  file: null,
 };
+
+test("s20_34_s3_9_a_rows_first_file_is_kept_and_a_hidden_path_reads_as_none", () => {
+  const files = (value: unknown) => readLibrary({ models: [{ ...QWEN, files: value }] })?.[0]?.file;
+  assert.equal(files(["D:\\AI\\models\\a.gguf", "D:\\AI\\models\\mmproj.gguf"]), "D:\\AI\\models\\a.gguf");
+  assert.equal(files([""]), null, "paths are hidden from key holders (S-3.9)");
+  assert.equal(files(null), null);
+  assert.equal(files([3]), null);
+  assert.equal(files("D:\\a.gguf"), null);
+});
 
 test("s20_9_the_list_is_read_from_the_library_in_its_order", () => {
   const other = { ...QWEN, name: "other", title: "Other", loaded: false, state: "failed", error: "it broke" };
@@ -91,6 +101,7 @@ test("s20_9_bad_or_missing_fields_never_crash_the_list", () => {
       error: null,
       loaded: false,
       removable: false,
+      file: null,
     },
     {
       name: "big",
@@ -104,6 +115,7 @@ test("s20_9_bad_or_missing_fields_never_crash_the_list", () => {
       error: null,
       loaded: false,
       removable: false,
+      file: null,
     },
   ]);
 });

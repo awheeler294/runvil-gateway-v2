@@ -1,8 +1,9 @@
 // The screens' addresses (S-20.7): the URL's hash names the screen, so
-// Workshop's `route` (S-20.4) and the browser's back button work. An unknown
-// address opens `#/local`. Built from the screens that signed up.
+// Workshop's `route` (S-20.4) and the browser's back button work. A screen
+// may also answer names under its address (`#/settings/<section>`). An
+// unknown address opens `#/local`. Built from the screens that signed up.
 
-import { type Context, type Screen, screensFor } from "./registry.ts";
+import { type Context, type Mode, type Screen, screensFor } from "./registry.ts";
 
 /** Where an unknown or empty address goes (S-20.4, S-20.7). */
 export const HOME = "#/local";
@@ -15,10 +16,19 @@ export interface Outlet {
   shown(screen: Screen | undefined): void;
 }
 
-/** The screen at `hash` in `context.mode`, else the one at [`HOME`]. */
-function find(hash: string, context: Context): { screen: Screen | undefined; hash: string } {
-  const screens = screensFor(context.mode);
-  const screen = screens.find((known) => known.hash === hash);
+/** Whether `screen` answers `hash` in `mode`: its own address, or one of its sub-addresses. */
+function answers(screen: Screen, hash: string, mode: Mode): boolean {
+  if (screen.hash === hash) {
+    return true;
+  }
+  const prefix = `${screen.hash}/`;
+  return hash.startsWith(prefix) && (screen.subpages?.(mode) ?? []).includes(hash.slice(prefix.length));
+}
+
+/** The screen at `hash` in `mode`, with the address shown; else the one at [`HOME`]. */
+export function findScreen(hash: string, mode: Mode): { screen: Screen | undefined; hash: string } {
+  const screens = screensFor(mode);
+  const screen = screens.find((known) => answers(known, hash, mode));
   if (screen !== undefined) {
     return { screen, hash };
   }
@@ -42,7 +52,7 @@ export class Router {
 
   /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
   show(hash: string): void {
-    const found = find(hash, this.context);
+    const found = findScreen(hash, this.context.mode);
     if (window.location.hash !== found.hash) {
       // Corrects the address without a new history entry or event.
       history.replaceState(history.state, "", found.hash);
@@ -55,7 +65,7 @@ export class Router {
     this.leave = undefined;
     this.outlet.host.replaceChildren();
     this.outlet.shown(found.screen);
-    const left = found.screen?.render(this.outlet.host, this.context);
+    const left = found.screen?.render(this.outlet.host, this.context, found.hash);
     this.leave = typeof left === "function" ? left : undefined;
   }
 }

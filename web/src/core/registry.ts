@@ -1,14 +1,19 @@
 // The page's two registries (PLAN-MVP2.md, "Page side"): each screen and
-// each part of the frame signs itself up here from its own folder's
-// register.ts, and the frame, the rail and the router are built from what
-// signed up. Nothing here touches the page, so the registries can be
-// checked on their own.
+// each part signs itself up here from its own folder's register.ts, and the
+// frame, the rail, the router and the Settings list are built from what
+// signed up. A part goes into the frame (the title bar, above the screen)
+// or is a section of the Settings screen (decision 281), listed in its own
+// order. Nothing here touches the page, so the registries can be checked on
+// their own.
 
 /** How the page was opened (S-20.2). */
 export type Mode = "browser" | "panel";
 
-/** Where a part goes: the title bar's right side, or above the screen. */
-export type Slot = "titlebar.right" | "screen.top";
+/** Where a part of the frame goes: the title bar's right side, or above the screen. */
+export type FrameSlot = "titlebar.right" | "screen.top";
+
+/** Where a part goes: the frame, or the Settings screen's sections. */
+export type Slot = FrameSlot | "settings";
 
 /** What a screen or part is given when it is drawn. */
 export interface Context {
@@ -39,24 +44,51 @@ export interface Screen {
    * opened from another; while it shows, that screen's rail entry is lit.
    */
   readonly back?: string;
-  /** Draws it into `host`; may return what to do when it is left. */
-  render(host: HTMLElement, context: Context): (() => void) | void;
+  /**
+   * The names under its address it also shows in `mode`, such as `system`
+   * for `#/settings/system` (S-20.7); none when left out.
+   */
+  subpages?(mode: Mode): readonly string[];
+  /**
+   * Draws it into `host` for the address shown (its own, or one of its
+   * sub-addresses); may return what to do when it is left.
+   */
+  render(host: HTMLElement, context: Context, address: string): (() => void) | void;
 }
 
-/** A part of the frame, such as a hardware pill. */
-export interface Part {
-  /** Where it goes. */
-  readonly slot: Slot;
+/** What every part has. */
+interface Placed {
   /** The modes it shows in. */
   readonly modes: readonly Mode[];
   /** Its place among the slot's parts, smallest first (0 when left out). */
   readonly order?: number;
-  /** Draws it into `host`, its own element in the slot. */
-  mount(host: HTMLElement, context: Context): void;
+  /** Draws it into `host`, its own element; may return what to do when it is taken away. */
+  mount(host: HTMLElement, context: Context): (() => void) | void;
 }
+
+/** A part of the frame, such as a hardware pill. */
+export interface FramePart extends Placed {
+  /** Where it goes. */
+  readonly slot: FrameSlot;
+}
+
+/** A section of the Settings screen (decision 281), such as llama.cpp. */
+export interface Section extends Placed {
+  readonly slot: "settings";
+  /** Its name in its address, `#/settings/<key>` (S-20.7). */
+  readonly key: string;
+  /** Its words in the Settings list. */
+  readonly label: string;
+}
+
+/** A part: of the frame, or a Settings section. */
+export type Part = FramePart | Section;
 
 /** A screen address: `#/` then lower-case words, digits, `-` and `/`. */
 const HASH = /^#\/[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+
+/** A section's name in its address. */
+const KEY = /^[a-z0-9-]+$/;
 
 const screens: Screen[] = [];
 const parts: Part[] = [];
@@ -72,8 +104,17 @@ export function registerScreen(screen: Screen): void {
   screens.push(screen);
 }
 
-/** Signs up a part of the frame. */
+/** Signs up a part. Two Settings sections with one name are refused. */
 export function registerPart(part: Part): void {
+  if (part.slot === "settings") {
+    const key = part.key;
+    if (!KEY.test(key)) {
+      throw new Error(`the settings section ${JSON.stringify(key)} is not a plain lower-case name`);
+    }
+    if (parts.some((known) => known.slot === "settings" && known.key === key)) {
+      throw new Error(`the settings section ${key} is signed up twice`);
+    }
+  }
   parts.push(part);
 }
 
@@ -82,9 +123,19 @@ export function screensFor(mode: Mode): Screen[] {
   return screens.filter((screen) => screen.modes.includes(mode));
 }
 
-/** The parts for `slot` that show in `mode`, by their order. */
-export function partsFor(slot: Slot, mode: Mode): Part[] {
-  return parts
-    .filter((part) => part.slot === slot && part.modes.includes(mode))
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+/** By their order, smallest first. */
+function ordered<T extends Placed>(found: T[]): T[] {
+  return found.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+/** The parts of the frame for `slot` that show in `mode`, by their order. */
+export function partsFor(slot: FrameSlot, mode: Mode): FramePart[] {
+  return ordered(
+    parts.filter((part): part is FramePart => part.slot === slot && part.modes.includes(mode)),
+  );
+}
+
+/** The Settings sections that show in `mode`, by their order. */
+export function sectionsFor(mode: Mode): Section[] {
+  return ordered(parts.filter((part): part is Section => part.slot === "settings" && part.modes.includes(mode)));
 }

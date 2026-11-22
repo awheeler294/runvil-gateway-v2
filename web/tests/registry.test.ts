@@ -8,7 +8,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Part, type Screen, partsFor, registerPart, registerScreen, screensFor } from "../src/core/registry.ts";
+import { type Part, type Screen, partsFor, registerPart, registerScreen, screensFor, sectionsFor } from "../src/core/registry.ts";
+import { findScreen } from "../src/core/router.ts";
 
 const draw = (): void => {};
 
@@ -48,4 +49,39 @@ test("page_registry_refuses_a_second_screen_at_one_address_and_honours_modes", (
   assert.deepEqual(partsFor("titlebar.right", "panel"), [early, late]);
   assert.deepEqual(partsFor("titlebar.right", "browser"), [unordered, late]);
   assert.equal(partsFor("screen.top", "panel").length, 1);
+});
+
+test("page_registry_lists_the_settings_sections_by_their_order_and_refuses_a_second_at_one_address", () => {
+  const llama = { slot: "settings", key: "llama-cpp", label: "llama.cpp", order: 30, modes: ["browser", "panel"], mount: draw } satisfies Part;
+  const system = { slot: "settings", key: "system", label: "System", order: 10, modes: ["browser"], mount: draw } satisfies Part;
+  registerPart(llama);
+  registerPart(system);
+  assert.deepEqual(sectionsFor("browser"), [system, llama]);
+  assert.deepEqual(sectionsFor("panel"), [llama]);
+  assert.equal(partsFor("titlebar.right", "browser").includes(llama as never), false, "a section is no frame part");
+  assert.throws(() => registerPart({ ...llama, label: "again" }), { message: /the settings section llama-cpp is signed up twice/ });
+  for (const bad of ["", "Upper", "a/b", "a b"]) {
+    assert.throws(() => registerPart({ ...llama, key: bad }), { message: /is not a plain lower-case name/ }, bad);
+  }
+});
+
+test("page_router_finds_a_screen_by_its_address_or_a_sub_address_it_answers", () => {
+  registerScreen({
+    hash: "#/settings",
+    title: "Settings",
+    modes: ["browser", "panel"],
+    subpages: (mode) => (mode === "browser" ? ["one", "two"] : ["one"]),
+    render: draw,
+  });
+  registerScreen(screen("#/local", ["browser", "panel"]));
+  const found = (hash: string, mode: "browser" | "panel") => {
+    const at = findScreen(hash, mode);
+    return [at.screen?.hash, at.hash];
+  };
+  assert.deepEqual(found("#/settings", "browser"), ["#/settings", "#/settings"]);
+  assert.deepEqual(found("#/settings/two", "browser"), ["#/settings", "#/settings/two"]);
+  assert.deepEqual(found("#/settings/two", "panel"), ["#/local", "#/local"], "a sub-address not shown in the panel");
+  assert.deepEqual(found("#/settings/elsewhere", "browser"), ["#/local", "#/local"]);
+  assert.deepEqual(found("#/settings/one/more", "browser"), ["#/local", "#/local"]);
+  assert.deepEqual(found("#/nowhere", "panel"), ["#/local", "#/local"]);
 });

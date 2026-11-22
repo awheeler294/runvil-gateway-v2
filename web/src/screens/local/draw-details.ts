@@ -2,7 +2,8 @@
 // author, the "Vision" and context tags, one row with the quant, the size,
 // the fit badge and the button, then "Unload", "Remove from disk" with
 // "Frees <n> GB" (or its note when greyed) and, once pressed, its own
-// confirmation with Remove and Cancel, and a failed model's error.
+// confirmation with Remove and Cancel, "Show in Explorer" (S-20.34) with
+// what it says once the file manager opened, and a failed model's error.
 // Its elements are made once and only their words and states change, so
 // the progress shown every 0.7 s never replaces a button under the mouse
 // and a click is never lost (as S-20.9 asks of the list). Everything from
@@ -73,10 +74,13 @@ export function drawDetails(host: HTMLElement, press: (does: Does) => void): (vi
   quant.append(q, size, fit, action.element, note);
   const manage = element("div", "rv-local-manage");
   const unload = liveButton("rv-local-unload", press);
+  const reveal = liveButton("rv-local-reveal", press);
   const remove = liveButton("rv-local-remove", press);
   const frees = element("span", "rv-local-frees");
   const removeNote = element("span", "rv-local-note");
-  manage.append(unload.element, remove.element, frees, removeNote);
+  manage.append(unload.element, reveal.element, remove.element, frees, removeNote);
+  const revealed = element("p", "rv-local-revealed");
+  revealed.setAttribute("role", "status");
   const confirm = element("div", "rv-local-confirm");
   confirm.setAttribute("role", "alertdialog");
   const question = element("p", "rv-local-question");
@@ -85,7 +89,7 @@ export function drawDetails(host: HTMLElement, press: (does: Does) => void): (vi
   confirm.append(question, yes.element, no.element);
   const error = element("p", "rv-local-error");
   error.setAttribute("role", "status");
-  const parts = [head, tags, quant, manage, confirm, error];
+  const parts = [head, tags, quant, manage, revealed, confirm, error];
   let tagsShown = "";
   return (view) => {
     if (view === null) {
@@ -116,12 +120,15 @@ export function drawDetails(host: HTMLElement, press: (does: Does) => void): (vi
     showIf(note, view.button === null && view.note !== null);
     text(note, view.note ?? "");
     unload.set(view.unload);
+    reveal.set(view.reveal);
+    showIf(revealed, view.revealed !== null);
+    text(revealed, view.revealed ?? "");
     remove.set(view.remove);
     showIf(frees, view.frees !== null);
     text(frees, view.frees ?? "");
     showIf(removeNote, view.removeNote !== null);
     text(removeNote, view.removeNote ?? "");
-    showIf(manage, view.unload !== null || view.remove !== null);
+    showIf(manage, view.unload !== null || view.reveal !== null || view.remove !== null);
     showIf(confirm, view.confirm !== null);
     text(question, view.confirm ?? "");
     yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });

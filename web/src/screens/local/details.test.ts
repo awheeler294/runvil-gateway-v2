@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { NOT_REMOVED_HERE, contextText, detailsView, progressText, readInfo, sizeText } from "./details.ts";
+import { NOT_REMOVED_HERE, REVEALED, contextText, detailsView, progressText, readInfo, revealBody, sizeText } from "./details.ts";
 
 const GB = 1e9;
 const MEMORY = { card: { free: 8 * GB, total: 9 * GB }, ramFree: 12 * GB };
@@ -25,6 +25,7 @@ const ROW = {
   error: null,
   loaded: false,
   removable: true,
+  file: null,
 };
 
 test("s20_10_model_info_gives_vision_and_context_and_never_crashes_on_bad_fields", () => {
@@ -77,6 +78,8 @@ test("s20_10_a_downloaded_model_shows_its_row_badge_and_load_button", () => {
     frees: null,
     removeNote: null,
     confirm: null,
+    reveal: null,
+    revealed: null,
   });
   const noInfo = detailsView(ROW, undefined, undefined, { card: undefined, ramFree: undefined });
   assert.deepEqual(noInfo.tags, [], "model-info failing leaves the tags out");
@@ -171,4 +174,27 @@ test("s20_12_remove_is_greyed_while_a_load_or_unload_of_the_model_is_pending", (
     assert.deepEqual(view.remove, { label: "Remove from disk", does: null }, pending.kind);
     assert.equal(view.confirm, null, pending.kind);
   }
+});
+
+test("s20_34_s3_9_show_in_explorer_sends_the_repo_or_in_a_browser_the_first_file", () => {
+  const byFile = { ...ROW, repo: null, name: "my-finetune", file: "D:\\AI\\models\\my-finetune.gguf" };
+  assert.equal(revealBody(ROW, "browser"), JSON.stringify({ model: "Qwen/Qwen3-4B-GGUF:Q4_K_M" }));
+  assert.equal(revealBody(ROW, "panel"), JSON.stringify({ model: "Qwen/Qwen3-4B-GGUF:Q4_K_M" }));
+  assert.equal(revealBody(byFile, "browser"), JSON.stringify({ path: "D:\\AI\\models\\my-finetune.gguf", model: "my-finetune" }));
+  assert.equal(revealBody(byFile, "panel"), null, "paths are not shown in Workshop's panel (S-3.9)");
+  assert.equal(revealBody({ ...byFile, file: null }, "browser"), null, "no file to show");
+  assert.equal(revealBody({ ...ROW, downloaded: false }, "browser"), null, "nothing on disk yet");
+});
+
+test("s20_34_the_panel_offers_show_in_explorer_and_says_when_it_opened", () => {
+  assert.deepEqual(detailsView(ROW, undefined, undefined, MEMORY, undefined, { sending: false, done: false }).reveal, {
+    label: "Show in Explorer",
+    does: "reveal",
+  });
+  const sending = detailsView(ROW, undefined, undefined, MEMORY, undefined, { sending: true, done: false });
+  assert.deepEqual(sending.reveal, { label: "Show in Explorer", does: null }, "not pressed twice");
+  const done = detailsView(ROW, undefined, undefined, MEMORY, undefined, { sending: false, done: true });
+  assert.equal(done.revealed, REVEALED);
+  assert.equal(REVEALED, "File Explorer opened at the model’s file.");
+  assert.equal(detailsView(ROW, undefined, undefined, MEMORY).reveal, null, "not offered");
 });

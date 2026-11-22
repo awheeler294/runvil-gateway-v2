@@ -53,6 +53,7 @@ const row = (name: string, more: Record<string, unknown> = {}) => ({
   error: null,
   loaded: false,
   removable: true,
+  file: null,
   ...more,
 });
 
@@ -81,10 +82,36 @@ function setup() {
       asked.push(name);
       return new Promise((done) => infos.set(name, done));
     },
+    revealBody: (row) => (row.repo === null ? null : JSON.stringify({ model: row.repo })),
+    reveal(body) {
+      revealed.push(body);
+      return new Promise((done) => {
+        answers.revealAnswer = done;
+      });
+    },
   };
+  const revealed: string[] = [];
+  const answers: { revealAnswer?: (opened: boolean) => void } = {};
   const views: LocalView[] = [];
   const local = openLocal(sources, (view) => views.push(view));
-  return { clock, library, memory, loads, asked, infos, freed, freesAsked, sent, views, local, last: () => views.at(-1) };
+  return {
+    clock,
+    library,
+    memory,
+    loads,
+    asked,
+    infos,
+    freed,
+    freesAsked,
+    sent,
+    views,
+    local,
+    revealed,
+    get revealAnswer() {
+      return answers.revealAnswer;
+    },
+    last: () => views.at(-1),
+  };
 }
 
 async function settle(): Promise<void> {
@@ -202,5 +229,31 @@ test("s20_12_s20_13_remove_asks_first_with_what_it_frees_and_cancel_sends_nothin
   assert.deepEqual(s.freesAsked, ["a"]);
   s.local.choose("a");
   assert.equal(s.last()?.details?.confirm, null, "the question does not come back by itself");
+  s.local.stop();
+});
+
+test("s20_34_show_in_explorer_sends_the_selections_body_and_says_when_it_opened", async () => {
+  const s = setup();
+  s.library.set({ known: true, rows: [row("a", { repo: "Org/A-GGUF:Q4_K_M" }), row("b")] });
+  assert.deepEqual(s.last()?.details?.reveal, { label: "Show in Explorer", does: "reveal" });
+  s.local.press("reveal");
+  assert.deepEqual(s.revealed, [JSON.stringify({ model: "Org/A-GGUF:Q4_K_M" })]);
+  assert.deepEqual(s.last()?.details?.reveal, { label: "Show in Explorer", does: null }, "waits for the answer");
+  s.local.press("reveal");
+  assert.equal(s.revealed.length, 1, "not sent twice");
+  s.revealAnswer?.(true);
+  await settle();
+  assert.equal(s.last()?.details?.revealed, "File Explorer opened at the model’s file.");
+  s.local.choose("b");
+  assert.equal(s.last()?.details?.revealed, null, "a new selection clears it");
+  assert.equal(s.last()?.details?.reveal, null, "no body for b: not offered");
+  s.local.press("reveal");
+  assert.equal(s.revealed.length, 1);
+  s.local.choose("a");
+  s.local.press("reveal");
+  s.revealAnswer?.(false);
+  await settle();
+  assert.equal(s.last()?.details?.revealed, null, "a refusal is shown by the page's notice, not here");
+  assert.deepEqual(s.last()?.details?.reveal, { label: "Show in Explorer", does: "reveal" });
   s.local.stop();
 });

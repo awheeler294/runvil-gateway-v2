@@ -956,3 +956,69 @@ Review fixes (each test written first; which failed before the fix):
 
 More decision proposed: the general refusal's words above (the spec has
 none for a kind it does not list).
+
+## Done: page for features 9 and 22 (first part)
+
+Built from the two sketches the owner approved (decisions 280 and 281).
+Nothing in the Gateway itself changed; only the page.
+
+What the owner sees now:
+- **Settings in the rail**, under Local. It opens the Settings screen with
+  its list on the left. Only built sections are listed, in the mock's
+  order; today that is only **llama.cpp** (`#/settings/llama-cpp`;
+  `#/settings` alone opens the first built section until System is
+  built). It shows in the browser and in Workshop's panel.
+- **The llama.cpp section** (S-20.31), as the sketch: the Installed card
+  (release, build, age, "Update available: … (size)" or "Up to date",
+  "Update to …", "What's new" with the release notes, links only to
+  GitHub, everything else as plain text); the Builds card with Switch; the
+  Install card when the Gateway has no install of its own (Automatic
+  first). Questions open in place under the button: a download over 1 GB,
+  a model answering while updating, a folder holding other files. While a
+  job runs (also the automatic first install) a bar and its message are
+  asked every second; at the end the page says how it went, and "Load your
+  models again to use it." when the job says so. Other refusals show as
+  red notices with their own words.
+- **"Show in Explorer"** (S-20.34) in a local model's panel, between Unload
+  and Remove from disk. It sends the model's Hugging Face name, or in the
+  browser its first file and name. In Workshop's panel a model without a
+  Hugging Face name has no button (paths are hidden there). Once it opens,
+  the panel says "File Explorer opened at the model's file."; a refusal is
+  a red notice.
+
+How it is built: Settings sections sign themselves up like the frame's
+parts (`registerPart` with the slot `settings`, a key, a label and an
+order), so no file lists them; the router shows a screen's own sub-pages
+(`#/settings/<key>`). The section lives in `web/src/parts/llama-cpp/`, the
+screen in `web/src/screens/settings/`.
+
+Tests: 20 new unit tests (registry and router, the llama.cpp answers,
+words and controller, the library's first file, Show in Explorer), each
+failing before its code; 7 new browser tests (5 for llama.cpp, 2 for
+Show in Explorer) and the frame test now expects Local and Settings in the
+rail. One full browser run: 62 passed, alarm quiet. S-20.31 and S-20.34
+are off the not-yet-built list.
+
+Choices made where the sketch or spec said nothing (proposed decisions):
+1. "Show in Explorer" is offered only for a model with files on disk.
+2. The large-download question comes first (from the size the page
+   already has); the "model answering" question comes after the Gateway's
+   refusal.
+3. The page asks `GET /admin/llama/update` only while a job runs, not
+   while idle; a job started elsewhere shows when the section is opened.
+4. When the latest release cannot be looked up, the Installed card says
+   "Could not check for an update: <reason>"; failed release notes say
+   "What's new could not be read."
+5. With the program named in gateway.toml or RUNVIL_LLAMA_SERVER, the
+   section shows only the Gateway's reason, in an Installed card.
+6. Each release-notes row, as the sketch: the tag in bold (the change's
+   first link's label), the summary, then "release page" (only to GitHub).
+7. After a page review: an install ends "llama.cpp <tag> is installed.",
+   an update or switch "llama.cpp <tag> is in place.", and either "… is in
+   place. Load your models again to use it." when the job says to reload
+   (so also an automatic install says "is installed", since it never needs
+   a reload). The CUDA build shows its version from the build's file name
+   ("NVIDIA (CUDA 12.4)"), else "NVIDIA (CUDA)". "Already set to …" after
+   Switch is a green notice. The job is not asked again while an answer is
+   still out (up to 5 seconds), and late answers are ignored; core/poll.ts
+   is unchanged.

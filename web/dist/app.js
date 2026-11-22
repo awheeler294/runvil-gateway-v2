@@ -1,6 +1,7 @@
 (() => {
   // src/core/registry.ts
   var HASH = /^#\/[a-z0-9-]+(\/[a-z0-9-]+)*$/;
+  var KEY = /^[a-z0-9-]+$/;
   var screens = [];
   var parts = [];
   function registerScreen(screen) {
@@ -13,22 +14,39 @@
     screens.push(screen);
   }
   function registerPart(part) {
+    if (part.slot === "settings") {
+      const key = part.key;
+      if (!KEY.test(key)) {
+        throw new Error(`the settings section ${JSON.stringify(key)} is not a plain lower-case name`);
+      }
+      if (parts.some((known) => known.slot === "settings" && known.key === key)) {
+        throw new Error(`the settings section ${key} is signed up twice`);
+      }
+    }
     parts.push(part);
   }
   function screensFor(mode2) {
     return screens.filter((screen) => screen.modes.includes(mode2));
   }
+  function ordered(found) {
+    return found.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  }
   function partsFor(slot, mode2) {
-    return parts.filter((part) => part.slot === slot && part.modes.includes(mode2)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    return ordered(
+      parts.filter((part) => part.slot === slot && part.modes.includes(mode2))
+    );
+  }
+  function sectionsFor(mode2) {
+    return ordered(parts.filter((part) => part.slot === "settings" && part.modes.includes(mode2)));
   }
 
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
-  function element(tag, className, text6) {
+  function element(tag, className, text7) {
     const made = document.createElement(tag);
     made.className = className;
-    if (text6 !== void 0) {
-      made.textContent = text6;
+    if (text7 !== void 0) {
+      made.textContent = text7;
     }
     return made;
   }
@@ -133,11 +151,11 @@
       watcher(shown);
     }
   }
-  function notify(kind, text6) {
-    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text6)) {
+  function notify(kind, text7) {
+    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text7)) {
       return;
     }
-    change({ ...shown, notices: [...shown.notices, { kind, text: text6 }] });
+    change({ ...shown, notices: [...shown.notices, { kind, text: text7 }] });
   }
   function dismiss(notice) {
     change({ ...shown, notices: shown.notices.filter((known) => known !== notice) });
@@ -150,11 +168,11 @@
   function isUnreachable() {
     return shown.unreachable;
   }
-  function setAlert(text6) {
-    change({ ...shown, alert: text6, unreachable: false });
+  function setAlert(text7) {
+    change({ ...shown, alert: text7, unreachable: false });
   }
-  function setWaiting(text6) {
-    change({ ...shown, waiting: text6 });
+  function setWaiting(text7) {
+    change({ ...shown, waiting: text7 });
   }
   function watch(watcher) {
     const own = (now) => watcher(now);
@@ -216,9 +234,9 @@
     const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     return type === "application/json" || type.endsWith("+json");
   }
-  function parsed(text6) {
+  function parsed(text7) {
     try {
-      return JSON.parse(text6);
+      return JSON.parse(text7);
     } catch {
       return void 0;
     }
@@ -385,7 +403,7 @@
   // src/core/store.ts
   function makeStore(initial, start2) {
     let value = initial;
-    let text6 = JSON.stringify(initial);
+    let text7 = JSON.stringify(initial);
     const watchers2 = /* @__PURE__ */ new Set();
     let working;
     return {
@@ -410,11 +428,11 @@
       },
       set(next) {
         const nextText = JSON.stringify(next);
-        if (nextText === text6) {
+        if (nextText === text7) {
           return;
         }
         value = next;
-        text6 = nextText;
+        text7 = nextText;
         for (const watcher of [...watchers2]) {
           watcher(value);
         }
@@ -452,16 +470,16 @@
     const value = element("b", "rv-pill-value", NOT_YET);
     shown2.append(icon, value, element("span", "rv-pill-unit", look.unit));
     host.append(shown2);
-    return (text6) => {
-      value.textContent = text6;
+    return (text7) => {
+      value.textContent = text7;
     };
   }
   function hardwarePill(host, look, read2) {
     const set = pill(host, look);
     systemAnswers.watch((system) => {
-      const text6 = system === void 0 ? void 0 : read2(system);
-      if (text6 !== void 0) {
-        set(text6);
+      const text7 = system === void 0 ? void 0 : read2(system);
+      if (text7 !== void 0) {
+        set(text7);
       }
     });
   }
@@ -529,6 +547,8 @@
     }
     const title = text(at(value, "title"), "");
     const size2 = at(value, "size_bytes");
+    const files = at(value, "files");
+    const first = Array.isArray(files) ? files[0] : void 0;
     return {
       name,
       title: title === "" ? name : title,
@@ -540,7 +560,8 @@
       state: text(at(value, "state"), "unloaded"),
       error: text(at(value, "error"), null),
       loaded: at(value, "loaded") === true,
-      removable: at(value, "removable") === true
+      removable: at(value, "removable") === true,
+      file: typeof first === "string" && first !== "" ? first : null
     };
   }
   function readLibrary(value) {
@@ -548,7 +569,7 @@
     if (!Array.isArray(models)) {
       return void 0;
     }
-    return models.map(readRow).filter((row) => row !== void 0);
+    return models.map(readRow).filter((row2) => row2 !== void 0);
   }
   function libraryStore(deps) {
     let asked2 = 0;
@@ -611,22 +632,22 @@
   }
   function readDownloads(value) {
     const rows = at2(value, "downloads");
-    return Array.isArray(rows) ? rows.map(readRow2).filter((row) => row !== void 0) : void 0;
+    return Array.isArray(rows) ? rows.map(readRow2).filter((row2) => row2 !== void 0) : void 0;
   }
   function dueToAsk(rows, sinceMs) {
-    return sinceMs >= (rows.some((row) => row.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
+    return sinceMs >= (rows.some((row2) => row2.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
   }
   function percentOf(fraction) {
     return fraction === null ? 0 : Math.floor(Math.min(1, Math.max(0, fraction)) * 100);
   }
   var NAME_MAX = 26;
   function rollup(rows) {
-    const running = rows.filter((row) => row.status === "running");
+    const running = rows.filter((row2) => row2.status === "running");
     const first = running[0];
     if (first === void 0) {
       return null;
     }
-    const average = running.reduce((sum, row) => sum + (row.fraction ?? 0), 0) / running.length;
+    const average = running.reduce((sum, row2) => sum + (row2.fraction ?? 0), 0) / running.length;
     if (running.length > 1) {
       return { label: `${running.length} downloads`, whole: null, percent: percentOf(average) };
     }
@@ -635,25 +656,25 @@
   }
   function runningFor(rows, source) {
     const wanted = source.toLowerCase();
-    return rows.find((row) => row.status === "running" && row.source.toLowerCase() === wanted);
+    return rows.find((row2) => row2.status === "running" && row2.source.toLowerCase() === wanted);
   }
   function endings(seen, rows) {
-    const listed = new Set(rows.map((row) => row.id));
+    const listed = new Set(rows.map((row2) => row2.id));
     const next = new Set([...seen].filter((id) => listed.has(id)));
     const notices = [];
-    for (const row of rows) {
-      if (row.id === null) {
+    for (const row2 of rows) {
+      if (row2.id === null) {
         continue;
       }
-      if (row.status === "running") {
-        next.add(row.id);
-      } else if (next.delete(row.id)) {
-        if (row.status === "done") {
-          notices.push({ kind: "success", text: `Download finished: ${row.source}` });
-        } else if (row.status === "cancelled") {
+      if (row2.status === "running") {
+        next.add(row2.id);
+      } else if (next.delete(row2.id)) {
+        if (row2.status === "done") {
+          notices.push({ kind: "success", text: `Download finished: ${row2.source}` });
+        } else if (row2.status === "cancelled") {
           notices.push({ kind: "error", text: "Download cancelled" });
         } else {
-          notices.push({ kind: "error", text: `Download failed: ${row.error ?? row.source}` });
+          notices.push({ kind: "error", text: `Download failed: ${row2.error ?? row2.source}` });
         }
       }
     }
@@ -693,7 +714,7 @@
         deps.notify(notice.kind, notice.text);
       }
       change2({ known: true, rows });
-      const runs = rows.some((row) => row.status === "running");
+      const runs = rows.some((row2) => row2.status === "running");
       if (runs && following === void 0) {
         following = made.store.watch(() => void 0);
       } else if (!runs && following !== void 0) {
@@ -796,11 +817,738 @@
     mount: drawBar
   });
 
+  // src/parts/llama-cpp/cards.ts
+  function button(className, words, act, busy = false) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.disabled = busy;
+    made.addEventListener("click", act);
+    return made;
+  }
+  function card(className, title) {
+    const made = element("section", `rv-llama-card ${className}`);
+    made.append(element("h3", "rv-llama-title", title));
+    return made;
+  }
+  function row(...children) {
+    const made = element("div", "rv-llama-row");
+    made.append(...children);
+    return made;
+  }
+  function question(view, where, act) {
+    const asked2 = view.question;
+    if (asked2 === null || asked2.where !== where) {
+      return [];
+    }
+    const box = element("div", "rv-llama-question");
+    box.setAttribute("role", "alertdialog");
+    const actions = element("div", "rv-llama-question-actions");
+    actions.append(
+      button(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
+      button("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
+    );
+    box.append(element("span", "rv-llama-question-text", asked2.text), actions);
+    return [box];
+  }
+  function jobCard(view) {
+    if (view.job !== null) {
+      const shown2 = card("rv-llama-job", view.job.title);
+      const bar = element("div", "rv-llama-bar");
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-valuenow", String(view.job.percent));
+      const fill = element("i", "");
+      fill.style.width = `${view.job.percent}%`;
+      bar.append(fill);
+      shown2.append(bar, row(element("span", "rv-llama-message", view.job.message)));
+      return [shown2];
+    }
+    if (view.outcome !== null) {
+      const shown2 = element("div", `rv-llama-outcome ${view.outcome.kind === "ok" ? "rv-llama-done" : "rv-llama-failed"}`);
+      shown2.setAttribute("role", "status");
+      shown2.append(...view.outcome.lines.map((line2) => element("div", "rv-llama-outcome-line", line2)));
+      return [shown2];
+    }
+    return [];
+  }
+  function notesList(view) {
+    if (view.notes === null) {
+      return [];
+    }
+    const list = element("ul", "rv-llama-notes");
+    for (const change2 of view.notes.items) {
+      const item = element("li", "rv-llama-change");
+      if (change2.tag !== null) {
+        item.append(element("b", "rv-llama-change-tag", change2.tag));
+      }
+      item.append(element("span", "rv-llama-summary", change2.summary));
+      if (change2.url !== null) {
+        const anchor = element("a", "rv-llama-link", "release page");
+        anchor.href = change2.url;
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+        item.append(" ", anchor);
+      }
+      list.append(item);
+    }
+    for (const line2 of [view.notes.more, view.notes.problem]) {
+      if (line2 !== null) {
+        list.append(element("li", "rv-llama-more", line2));
+      }
+    }
+    return [list];
+  }
+  function mainCard(view, act) {
+    if (view.installed !== null) {
+      const now = view.installed;
+      const shown2 = card("rv-llama-installed", "Installed");
+      const facts = row(element("b", "rv-llama-tag", now.tag));
+      if (now.build !== "") {
+        facts.append(element("span", "rv-llama-pill rv-llama-build", now.build));
+      }
+      if (now.age !== null) {
+        facts.append(element("span", "rv-llama-age", now.age));
+      }
+      if (now.update !== null) {
+        facts.append(element("span", "rv-llama-pill rv-llama-acc rv-llama-available", now.update));
+      } else if (now.upToDate) {
+        facts.append(element("span", "rv-llama-pill rv-llama-good rv-llama-current", "Up to date"));
+      }
+      shown2.append(facts);
+      if (now.problem !== null) {
+        shown2.append(row(element("span", "rv-llama-problem", now.problem)));
+      }
+      if (now.updateButton !== null) {
+        const actions = row(button("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
+        if (now.notesButton !== null) {
+          actions.append(button("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
+        }
+        actions.classList.add("rv-llama-actions");
+        shown2.append(actions);
+      }
+      shown2.append(...question(view, "update", act), ...notesList(view));
+      return [shown2];
+    }
+    if (view.install !== null) {
+      const now = view.install;
+      const shown2 = card("rv-llama-install", "Install llama.cpp");
+      const pick = element("select", "rv-llama-pick");
+      pick.setAttribute("aria-label", "Build to install");
+      for (const choice of now.choices) {
+        const option = element("option", "", choice.label);
+        option.value = choice.value;
+        option.selected = choice.value === now.pick;
+        pick.append(option);
+      }
+      pick.addEventListener("change", () => act({ does: "pick", backend: pick.value }));
+      const actions = row(pick, button("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
+      actions.classList.add("rv-llama-actions");
+      shown2.append(row(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
+      return [shown2];
+    }
+    if (view.unmanaged !== null) {
+      const shown2 = card("rv-llama-unmanaged", "Installed");
+      shown2.append(row(element("span", "rv-llama-reason", view.unmanaged)));
+      return [shown2];
+    }
+    return [];
+  }
+  function buildsCard(view, act) {
+    const now = view.builds;
+    if (now === null) {
+      return [];
+    }
+    const shown2 = card("rv-llama-builds", "Builds for this computer");
+    const intro = row("Automatic choice for this computer: ", element("b", "rv-llama-automatic", now.automatic), ".");
+    if (now.newest !== null) {
+      intro.append(" Newest release: ", element("b", "rv-llama-newest", now.newest), ".");
+    }
+    shown2.append(intro);
+    if (now.problem !== null) {
+      shown2.append(row(element("span", "rv-llama-problem", now.problem)));
+    }
+    const table = element("table", "rv-llama-table");
+    for (const build of now.rows) {
+      const line2 = element("tr", "rv-llama-build-row");
+      line2.dataset["backend"] = build.backend;
+      const name = element("td", "rv-llama-build-label", build.label);
+      if (build.installed) {
+        name.append(" ", element("span", "rv-llama-pill rv-llama-good", "installed"));
+      }
+      const action = element("td", "rv-llama-r");
+      if (build.canSwitch) {
+        action.append(button("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
+      }
+      line2.append(element("td", "rv-llama-key", build.backend), name, element("td", "rv-llama-size", build.size), action);
+      table.append(line2);
+    }
+    shown2.append(table, ...question(view, "switch", act));
+    return [shown2];
+  }
+
+  // src/parts/llama-cpp/read.ts
+  var IDLE = { state: "idle", operation: null, message: null, toTag: null, reloadRequired: false, error: null, progress: null };
+  var STATES = ["idle", "running", "success", "error"];
+  var OPERATIONS = ["install", "update", "switch"];
+  var GITHUB = "https://github.com/";
+  function fields(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function text3(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function count(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+  }
+  function oneOf(value, known) {
+    return known.find((one) => one === value) ?? null;
+  }
+  function readJob(value) {
+    const job = fields(value);
+    if (job === void 0) {
+      return IDLE;
+    }
+    const progress = job.progress;
+    return {
+      state: oneOf(job.state, STATES) ?? "idle",
+      operation: oneOf(job.operation, OPERATIONS),
+      message: text3(job.message),
+      toTag: text3(job.to_tag),
+      reloadRequired: job.reload_required === true,
+      error: text3(job.error),
+      progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null
+    };
+  }
+  function readUpdate(value) {
+    const answer = fields(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    return {
+      source: text3(answer.source) ?? "none",
+      reason: text3(answer.reason),
+      installedTag: text3(answer.installed_tag),
+      backend: text3(answer.backend),
+      latestTag: text3(answer.latest_tag),
+      updateAvailable: answer.update_available === true,
+      ageDays: count(answer.age_days),
+      updateSize: count(answer.update_size_bytes),
+      error: text3(answer.error),
+      job: readJob(answer.job)
+    };
+  }
+  function readOption(value) {
+    const option = fields(value);
+    const backend = text3(option?.backend);
+    if (option === void 0 || backend === null || backend === "") {
+      return void 0;
+    }
+    return {
+      backend,
+      available: option.available === true,
+      reason: text3(option.unavailable_reason),
+      tag: text3(option.release_tag) ?? "",
+      asset: text3(option.asset),
+      size: count(option.download_size_bytes)
+    };
+  }
+  function readBuilds(value) {
+    const answer = fields(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    const options = Array.isArray(answer.options) ? answer.options : [];
+    return {
+      source: text3(answer.source) ?? "none",
+      backend: text3(answer.backend),
+      automatic: text3(answer.automatic) ?? "auto",
+      options: options.map(readOption).filter((option) => option !== void 0),
+      error: text3(answer.error),
+      job: readJob(answer.job)
+    };
+  }
+  function github(url) {
+    return typeof url === "string" && url.startsWith(GITHUB) ? url : null;
+  }
+  function readChange(value) {
+    const change2 = fields(value);
+    const summary = text3(change2?.summary);
+    if (change2 === void 0 || summary === null) {
+      return void 0;
+    }
+    const links = Array.isArray(change2.links) ? change2.links : [];
+    return {
+      summary,
+      links: links.flatMap((link) => {
+        const label = text3(fields(link)?.label);
+        return label === null ? [] : [{ label, url: github(fields(link)?.url) }];
+      })
+    };
+  }
+  function readNotes(value) {
+    const answer = fields(value);
+    if (answer === void 0) {
+      return void 0;
+    }
+    const changes = Array.isArray(answer.changes) ? answer.changes : [];
+    return {
+      matched: answer.matched === true,
+      changes: changes.map(readChange).filter((change2) => change2 !== void 0),
+      total: count(answer.total_changes) ?? 0,
+      truncated: answer.truncated === true,
+      releaseUrl: github(answer.release_url),
+      error: text3(answer.error)
+    };
+  }
+  function readRefusal(value) {
+    const error = fields(fields(value)?.error);
+    const message = text3(error?.message);
+    return message === null ? void 0 : { code: text3(error?.code) ?? "", message };
+  }
+
+  // src/parts/llama-cpp/words.ts
+  var LABELS = {
+    auto: "Automatic (recommended)",
+    cpu: "Processor only",
+    cuda: "NVIDIA (CUDA)",
+    rocm: "AMD (ROCm)",
+    vulkan: "Vulkan (any graphics card)",
+    metal: "Apple (Metal)"
+  };
+  var CUDA_VERSION = /-cuda-(\d+(?:\.\d+)*)-/;
+  function buildLabel(backend, asset = null) {
+    const version = backend === "cuda" ? asset?.match(CUDA_VERSION)?.[1] : void 0;
+    return version === void 0 ? LABELS[backend] ?? backend : `NVIDIA (CUDA ${version})`;
+  }
+  function sizeText(bytes) {
+    if (bytes >= 1e9) {
+      return `${(bytes / 1e9).toFixed(2)} GB`;
+    }
+    const mb = bytes / 1e6;
+    return `${mb < 1 ? mb.toFixed(1) : Math.round(mb).toString()} MB`;
+  }
+  function ageText(days) {
+    if (days === null) {
+      return null;
+    }
+    if (days === 0) {
+      return "installed today";
+    }
+    return days === 1 ? "installed 1 day ago" : `installed ${days} days ago`;
+  }
+  var LARGE_BYTES = 1e9;
+  function isLarge(bytes) {
+    return bytes !== null && bytes > LARGE_BYTES;
+  }
+  function largeQuestion(bytes) {
+    return `This build is a large download (${sizeText(bytes)}). Download it?`;
+  }
+  var FORCE_QUESTION = "A model is answering now. Updating stops it and cuts off its reply. Update anyway?";
+  var REPLACE_QUESTION = "The llama.cpp folder already holds other files. Installing replaces what is there now. Go on?";
+  function jobTitle(operation) {
+    switch (operation) {
+      case "install":
+        return "Installing llama.cpp";
+      case "update":
+        return "Updating llama.cpp";
+      case "switch":
+        return "Switching llama.cpp";
+      default:
+        return "llama.cpp";
+    }
+  }
+  function outcome(job) {
+    if (job.state === "error") {
+      const lines2 = [job.message, job.error].filter((line2) => line2 !== null && line2 !== "");
+      return { kind: "error", lines: lines2.length > 0 ? lines2 : ["The llama.cpp job failed."] };
+    }
+    const tag = job.toTag === null ? "llama.cpp" : `llama.cpp ${job.toTag}`;
+    if (job.reloadRequired) {
+      return { kind: "ok", lines: [`${tag} is in place. Load your models again to use it.`] };
+    }
+    return { kind: "ok", lines: [job.operation === "install" ? `${tag} is installed.` : `${tag} is in place.`] };
+  }
+  function sourceText(source) {
+    return source === "path" ? "A llama-server found on PATH is used. The Gateway has no llama.cpp install of its own." : "No llama.cpp was found. Local models cannot load until one is installed.";
+  }
+  function moreText(more) {
+    return `and ${more} more change${more === 1 ? "" : "s"}, not shown`;
+  }
+
+  // src/parts/llama-cpp/controller.ts
+  var JOB_EVERY_MS = 1e3;
+  var SKIPPED_TICKS = 5;
+  var WHERE = { update: "update", install: "install", backend: "switch" };
+  var NOTES_FAILED = { items: [], more: null, problem: "What’s new could not be read." };
+  function openLlama(deps, show) {
+    let open = true;
+    let update;
+    let builds;
+    let notes;
+    let notesAsked = false;
+    let notesOpen = false;
+    let pick = "auto";
+    let pending = null;
+    let ask = null;
+    let sending = false;
+    let job = null;
+    let ended = null;
+    let polling;
+    let follows = 0;
+    let asked2 = 0;
+    let used = 0;
+    let asking = false;
+    let skipped = 0;
+    const source = () => update?.source ?? builds?.source;
+    const label = (backend) => buildLabel(backend, builds?.options.find((option) => option.backend === backend)?.asset ?? null);
+    const sizeOf2 = (call2) => {
+      if (call2.route === "update") {
+        return update?.updateSize ?? null;
+      }
+      const wanted = call2.backend === null || call2.backend === "auto" ? builds?.automatic : call2.backend;
+      return builds?.options.find((option) => option.backend === wanted)?.size ?? null;
+    };
+    function render() {
+      if (!open) {
+        return;
+      }
+      show(view());
+    }
+    function view() {
+      const from = source();
+      const busy = job !== null || sending;
+      return {
+        known: update !== void 0 || builds !== void 0,
+        busy,
+        job: job === null ? null : { title: jobTitle(job.operation), percent: Math.round((job.progress ?? 0) * 100), message: job.message ?? "" },
+        outcome: ended,
+        installed: from === "own" && update !== void 0 ? installedView(update) : null,
+        install: from === "path" || from === "none" ? installView(from) : null,
+        unmanaged: from === "config_file" || from === "env" ? update?.reason ?? null : null,
+        builds: from === "own" && builds !== void 0 ? buildsView(builds) : null,
+        question: questionView(),
+        notes: !notesOpen || notes === void 0 ? null : notes === "failed" ? NOTES_FAILED : notesView(notes)
+      };
+    }
+    function installedView(now) {
+      const size2 = now.updateSize === null ? "" : ` (${sizeText(now.updateSize)})`;
+      const available = now.updateAvailable && now.latestTag !== null;
+      return {
+        tag: now.installedTag ?? "",
+        build: now.backend === null ? "" : label(now.backend),
+        age: ageText(now.ageDays),
+        update: available ? `Update available: ${now.latestTag}${size2}` : null,
+        upToDate: !available && now.latestTag !== null && now.error === null,
+        updateButton: available ? `Update to ${now.latestTag}` : null,
+        notesButton: available ? notesOpen ? "Hide" : "What’s new" : null,
+        problem: now.error === null ? null : `Could not check for an update: ${now.error}`
+      };
+    }
+    function installView(from) {
+      const offered = (builds?.options ?? []).filter((option) => option.available).map((option) => option.backend);
+      return {
+        text: sourceText(from),
+        choices: ["auto", ...offered].map((value) => ({ value, label: label(value) })),
+        pick
+      };
+    }
+    function buildsView(now) {
+      return {
+        automatic: label(now.automatic),
+        newest: now.options[0]?.tag ?? update?.latestTag ?? null,
+        rows: now.options.map((option) => ({
+          backend: option.backend,
+          label: buildLabel(option.backend, option.asset),
+          installed: option.backend === now.backend,
+          size: option.available ? option.size === null ? "" : sizeText(option.size) : option.reason ?? "",
+          canSwitch: option.available && option.backend !== now.backend
+        })),
+        problem: now.error
+      };
+    }
+    function questionView() {
+      if (pending === null || ask === null) {
+        return null;
+      }
+      const where = WHERE[pending.route];
+      switch (ask) {
+        case "large":
+          return { where, text: largeQuestion(sizeOf2(pending) ?? 0), yes: "Download", danger: false };
+        case "force":
+          return { where, text: FORCE_QUESTION, yes: "Update anyway", danger: true };
+        default:
+          return { where, text: REPLACE_QUESTION, yes: "Replace and install", danger: true };
+      }
+    }
+    function notesView(now) {
+      const more = now.total - now.changes.length;
+      return {
+        items: now.changes.map((change2) => ({ tag: change2.links[0]?.label ?? null, summary: change2.summary, url: change2.links[0]?.url ?? null })),
+        more: more > 0 ? moreText(more) : null,
+        problem: now.changes.length === 0 && now.error !== null ? NOTES_FAILED.problem : null
+      };
+    }
+    function follow() {
+      if (polling === void 0) {
+        follows += 1;
+        asking = false;
+        skipped = 0;
+        polling = deps.every(JOB_EVERY_MS, poll);
+      }
+    }
+    function unfollow() {
+      polling?.();
+      polling = void 0;
+      follows += 1;
+    }
+    async function poll() {
+      if (asking && skipped < SKIPPED_TICKS) {
+        skipped += 1;
+        return;
+      }
+      const mine = follows;
+      asked2 += 1;
+      const number = asked2;
+      asking = true;
+      skipped = 0;
+      const now = readUpdate(await deps.get("update"));
+      if (!open || mine !== follows || number < used) {
+        return;
+      }
+      if (number === asked2) {
+        asking = false;
+      }
+      if (now === void 0) {
+        return;
+      }
+      used = number;
+      update = now;
+      if (now.job.state === "running") {
+        job = now.job;
+      } else if (job !== null) {
+        ended = now.job.state === "idle" ? null : outcome(now.job);
+        job = null;
+        unfollow();
+        notes = void 0;
+        notesAsked = false;
+        notesOpen = false;
+        void askBuilds();
+      }
+      render();
+    }
+    async function askBuilds() {
+      const now = readBuilds(await deps.get("backend"));
+      if (open && now !== void 0) {
+        builds = now;
+        render();
+      }
+    }
+    async function askNotes() {
+      notesAsked = true;
+      notes = void 0;
+      const now = readNotes(await deps.get("notes"));
+      if (!open) {
+        return;
+      }
+      notes = now ?? "failed";
+      notesAsked = now !== void 0;
+      render();
+    }
+    function step() {
+      if (pending === null) {
+        return;
+      }
+      if (pending.flags.confirm_large !== true && isLarge(sizeOf2(pending))) {
+        ask = "large";
+        render();
+        return;
+      }
+      ask = null;
+      void send2(pending);
+    }
+    async function send2(call2) {
+      sending = true;
+      ended = null;
+      render();
+      const body = call2.backend === null ? { ...call2.flags } : { backend: call2.backend, ...call2.flags };
+      const answer = await deps.post(call2.route, JSON.stringify(body));
+      sending = false;
+      if (!open) {
+        return;
+      }
+      if (answer === null) {
+        pending = null;
+      } else if (!answer.ok) {
+        refusedWith(call2, answer.code, answer.message);
+      } else {
+        pending = null;
+        started(answer.value);
+      }
+      render();
+    }
+    function refusedWith(call2, code, message) {
+      if (call2.route === "update" && code === "model_busy" && call2.flags.force !== true) {
+        ask = "force";
+      } else if (call2.route === "install" && code === "llama_folder_not_empty" && call2.flags.replace !== true) {
+        ask = "replace";
+      } else {
+        pending = null;
+        deps.notify("error", message);
+      }
+    }
+    function started(value) {
+      const fields2 = value !== null && typeof value === "object" ? value : {};
+      if (fields2["started"] !== true) {
+        const message = fields2["message"] ?? fields2["reason"];
+        const kind = fields2["reason"] === "llama_backend_selected" ? "success" : "error";
+        deps.notify(kind, typeof message === "string" ? message : "llama.cpp was not changed.");
+        return;
+      }
+      const now = readJob(fields2["job"]);
+      job = now.state === "running" ? now : { ...now, state: "running" };
+      follow();
+    }
+    function begin(route, backend) {
+      if (job !== null || sending) {
+        return;
+      }
+      pending = { route, backend, flags: {} };
+      step();
+    }
+    void Promise.all([deps.get("update"), deps.get("backend")]).then(([first, second]) => {
+      if (!open) {
+        return;
+      }
+      if (asked2 === 0) {
+        update = readUpdate(first);
+      }
+      builds = readBuilds(second);
+      if (asked2 === 0 && job === null && update?.job.state === "running") {
+        job = update.job;
+        follow();
+      }
+      render();
+    });
+    render();
+    return {
+      press(press) {
+        if (!open) {
+          return;
+        }
+        switch (press.does) {
+          case "update":
+            begin("update", null);
+            break;
+          case "install":
+            begin("install", pick);
+            break;
+          case "switch":
+            begin("backend", press.backend);
+            break;
+          case "pick":
+            pick = press.backend;
+            render();
+            break;
+          case "notes":
+            notesOpen = !notesOpen;
+            if (notesOpen && !notesAsked) {
+              void askNotes();
+            }
+            render();
+            break;
+          case "yes":
+            if (pending !== null && ask !== null) {
+              const flag = ask === "large" ? "confirm_large" : ask;
+              pending = { ...pending, flags: { ...pending.flags, [flag]: true } };
+              step();
+            }
+            break;
+          default:
+            pending = null;
+            ask = null;
+            render();
+        }
+      },
+      stop() {
+        open = false;
+        unfollow();
+      }
+    };
+  }
+
+  // src/parts/llama-cpp/draw.ts
+  var GETS = {
+    update: "/admin/llama/update",
+    backend: "/admin/llama/backend",
+    notes: "/admin/llama/release-notes"
+  };
+  var POSTS = {
+    update: "/admin/llama/update",
+    install: "/admin/llama/install",
+    backend: "/admin/llama/backend"
+  };
+  var PAGE2 = {
+    async get(route) {
+      return report(await send("GET", GETS[route], null));
+    },
+    async post(route, body) {
+      const answer = await send("POST", POSTS[route], body);
+      const value = jsonOf(answer);
+      if (value !== void 0) {
+        return { ok: true, value };
+      }
+      if (answer !== void 0 && (answer.status === 400 || answer.status === 409)) {
+        const refusal = readRefusal(parsed(answer.body));
+        if (refusal !== void 0) {
+          return { ok: false, ...refusal };
+        }
+      }
+      report(answer);
+      return null;
+    },
+    every: (intervalMs, task) => every(intervalMs, task),
+    notify
+  };
+  function place(host) {
+    let shown2;
+    return (key, draw6) => {
+      const text7 = JSON.stringify(key);
+      if (text7 !== shown2) {
+        shown2 = text7;
+        host.replaceChildren(...draw6());
+      }
+    };
+  }
+  function draw(host) {
+    const note = element("p", "rv-llama-page-note", "The program that runs local models.");
+    const job = element("div", "rv-llama-place");
+    const main = element("div", "rv-llama-place");
+    const builds = element("div", "rv-llama-place");
+    host.append(note, job, main, builds);
+    const places = { job: place(job), main: place(main), builds: place(builds) };
+    const act = (press) => llama.press(press);
+    const llama = openLlama(PAGE2, (view) => {
+      places.job([view.job, view.outcome], () => jobCard(view));
+      places.main([view.installed, view.install, view.unmanaged, view.question, view.notes, view.busy], () => mainCard(view, act));
+      places.builds([view.builds, view.question, view.busy], () => buildsCard(view, act));
+    });
+    return () => llama.stop();
+  }
+
+  // src/parts/llama-cpp/register.ts
+  registerPart({
+    slot: "settings",
+    key: "llama-cpp",
+    label: "llama.cpp",
+    order: 30,
+    modes: ["browser", "panel"],
+    mount: draw
+  });
+
   // src/parts/notices/draw.ts
-  function line(className, role, text6) {
+  function line(className, role, text7) {
     const shown2 = element("div", `rv-notice ${className}`);
     shown2.setAttribute("role", role);
-    shown2.append(element("span", "rv-notice-text", text6));
+    shown2.append(element("span", "rv-notice-text", text7));
     return shown2;
   }
   function lines(now) {
@@ -825,7 +1573,7 @@
     }
     return drawn;
   }
-  function draw(host) {
+  function draw2(host) {
     host.classList.add("rv-notices");
     watch((now) => host.replaceChildren(...lines(now)));
   }
@@ -834,7 +1582,7 @@
   registerPart({
     slot: "screen.top",
     modes: ["browser", "panel"],
-    mount: draw
+    mount: draw2
   });
 
   // src/parts/ram/register.ts
@@ -875,15 +1623,15 @@
   // src/services/system.ts
   function readMemory(system) {
     const cards = field(system, "gpus");
-    let card;
+    let card2;
     if (Array.isArray(cards)) {
       const first = cards[0];
-      card = cards.length === 0 ? null : {
+      card2 = cards.length === 0 ? null : {
         free: amount(field(first, "free_bytes")) ?? null,
         total: amount(field(first, "total_bytes")) ?? null
       };
     }
-    return { card, ramFree: amount(field(field(system, "ram"), "free_bytes")) };
+    return { card: card2, ramFree: amount(field(field(system, "ram"), "free_bytes")) };
   }
   function merged(last, next) {
     return {
@@ -946,89 +1694,89 @@
   // src/screens/discover/label.ts
   var digit = (code) => code !== void 0 && code >= "0" && code <= "9";
   var word = (code) => code !== void 0 && /^[A-Za-z0-9_]$/.test(code);
-  function literal(text6, at6, wanted) {
-    return text6.slice(at6, at6 + wanted.length).toLowerCase() === wanted ? at6 + wanted.length : void 0;
+  function literal(text7, at6, wanted) {
+    return text7.slice(at6, at6 + wanted.length).toLowerCase() === wanted ? at6 + wanted.length : void 0;
   }
-  function digits(text6, at6) {
+  function digits(text7, at6) {
     if (at6 === void 0) {
       return void 0;
     }
     let end = at6;
-    while (digit(text6[end])) {
+    while (digit(text7[end])) {
       end += 1;
     }
     return end > at6 ? end : void 0;
   }
-  function rest(text6, at6) {
+  function rest(text7, at6) {
     let end = at6;
-    while (word(text6[end])) {
+    while (word(text7[end])) {
       end += 1;
     }
     return end;
   }
-  function someRest(text6, at6) {
+  function someRest(text7, at6) {
     if (at6 === void 0) {
       return void 0;
     }
-    const end = rest(text6, at6);
+    const end = rest(text7, at6);
     return end > at6 ? end : void 0;
   }
-  var starts = (text6, at6) => at6 === 0 || "-_./\\ ".includes(text6[at6 - 1] ?? "");
-  var ends = (text6, at6) => at6 === text6.length || "-./\\".includes(text6[at6] ?? "");
-  function bpw(text6, at6) {
-    let end = digits(text6, literal(text6, at6, "-"));
+  var starts = (text7, at6) => at6 === 0 || "-_./\\ ".includes(text7[at6 - 1] ?? "");
+  var ends = (text7, at6) => at6 === text7.length || "-./\\".includes(text7[at6] ?? "");
+  function bpw(text7, at6) {
+    let end = digits(text7, literal(text7, at6, "-"));
     if (end === void 0) {
       return void 0;
     }
-    const dot = literal(text6, end, ".");
+    const dot = literal(text7, end, ".");
     if (dot !== void 0) {
-      end = digits(text6, dot);
+      end = digits(text7, dot);
     }
-    return end === void 0 ? void 0 : literal(text6, end, "bpw");
+    return end === void 0 ? void 0 : literal(text7, end, "bpw");
   }
-  function forms(text6, at6) {
-    const whole = (end) => end === text6.length ? end : void 0;
-    const after = (end, wanted) => end === void 0 ? void 0 : literal(text6, end, wanted);
-    const q2 = digits(text6, literal(text6, at6, "q"));
-    const mx = literal(text6, at6, "mxfp");
-    const nv = literal(text6, at6, "nvfp");
+  function forms(text7, at6) {
+    const whole = (end) => end === text7.length ? end : void 0;
+    const after = (end, wanted) => end === void 0 ? void 0 : literal(text7, end, wanted);
+    const q2 = digits(text7, literal(text7, at6, "q"));
+    const mx = literal(text7, at6, "mxfp");
+    const nv = literal(text7, at6, "nvfp");
     const found = [
-      [whole(mx === void 0 ? void 0 : rest(text6, mx)), false],
-      [whole(nv === void 0 ? void 0 : rest(text6, nv)), false],
-      [someRest(text6, after(digits(text6, literal(text6, at6, "iq")), "_")), false],
-      [digits(text6, after(digits(text6, literal(text6, at6, "tq")), "_")), false],
-      [someRest(text6, after(q2, "_k_")), false],
-      [digits(text6, after(q2, "_")), false],
+      [whole(mx === void 0 ? void 0 : rest(text7, mx)), false],
+      [whole(nv === void 0 ? void 0 : rest(text7, nv)), false],
+      [someRest(text7, after(digits(text7, literal(text7, at6, "iq")), "_")), false],
+      [digits(text7, after(digits(text7, literal(text7, at6, "tq")), "_")), false],
+      [someRest(text7, after(q2, "_k_")), false],
+      [digits(text7, after(q2, "_")), false],
       [after(q2, "_k"), false],
-      [literal(text6, at6, "bf16"), true],
-      [literal(text6, at6, "f16"), true],
-      [literal(text6, at6, "f32"), true]
+      [literal(text7, at6, "bf16"), true],
+      [literal(text7, at6, "f16"), true],
+      [literal(text7, at6, "f32"), true]
     ];
     return found.filter((one) => one[0] !== void 0);
   }
-  function quantAt(text6, at6) {
+  function quantAt(text7, at6) {
     const tryFrom = (core2) => {
-      for (const [end, float] of forms(text6, core2)) {
-        const suffix = bpw(text6, end);
-        const last = suffix !== void 0 && ends(text6, suffix) ? suffix : end;
-        if (ends(text6, last)) {
+      for (const [end, float] of forms(text7, core2)) {
+        const suffix = bpw(text7, end);
+        const last = suffix !== void 0 && ends(text7, suffix) ? suffix : end;
+        if (ends(text7, last)) {
           return [last, float];
         }
       }
       return void 0;
     };
-    const core = literal(text6, at6, "ud-") ?? at6;
+    const core = literal(text7, at6, "ud-") ?? at6;
     return tryFrom(core) ?? (core !== at6 ? tryFrom(at6) : void 0);
   }
-  function firstQuant(text6) {
+  function firstQuant(text7) {
     const found = [];
     let at6 = 0;
-    while (at6 < text6.length) {
-      const quant = starts(text6, at6) ? quantAt(text6, at6) : void 0;
+    while (at6 < text7.length) {
+      const quant = starts(text7, at6) ? quantAt(text7, at6) : void 0;
       if (quant === void 0) {
         at6 += 1;
       } else {
-        found.push({ text: text6.slice(at6, quant[0]), float: quant[1] });
+        found.push({ text: text7.slice(at6, quant[0]), float: quant[1] });
         at6 = quant[0];
       }
     }
@@ -1075,8 +1823,8 @@
   var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
   var named = (part) => part !== void 0 && part !== "" && !/^\.+$/.test(part);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
-  function parseInput(text6) {
-    const trimmed = text6.trim();
+  function parseInput(text7) {
+    const trimmed = text7.trim();
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
       const parts2 = (link[1] ?? "").split("/").filter((part) => part !== "");
@@ -1132,7 +1880,7 @@
   function at3(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function count(value) {
+  function count2(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
   }
   function dateText(value) {
@@ -1155,15 +1903,15 @@
       id: pair[0],
       owner: pair[1],
       name: pair[2],
-      likes: count(at3(value, "likes")),
-      downloads: count(at3(value, "downloads")),
+      likes: count2(at3(value, "likes")),
+      downloads: count2(at3(value, "downloads")),
       updated: dateText(at3(value, "lastModified"))
     };
   }
-  function mergeResults(answers) {
+  function mergeResults(answers2) {
     const seen = /* @__PURE__ */ new Set();
     const results = [];
-    for (const answer of answers) {
+    for (const answer of answers2) {
       if (!Array.isArray(answer)) {
         continue;
       }
@@ -1179,10 +1927,10 @@
   }
   function downloadedRepos(rows) {
     const repos = /* @__PURE__ */ new Set();
-    for (const row of rows) {
-      if (row.downloaded && row.repo !== null) {
-        const colon = row.repo.lastIndexOf(":");
-        repos.add((colon >= 0 ? row.repo.slice(0, colon) : row.repo).toLowerCase());
+    for (const row2 of rows) {
+      if (row2.downloaded && row2.repo !== null) {
+        const colon = row2.repo.lastIndexOf(":");
+        repos.add((colon >= 0 ? row2.repo.slice(0, colon) : row2.repo).toLowerCase());
       }
     }
     return repos;
@@ -1247,11 +1995,11 @@
     return size2 !== null && size2 * OVERHEAD > total;
   }
   function recommended(versions, memory2) {
-    const card = memory2.card;
-    if (card === null || card === void 0) {
+    const card2 = memory2.card;
+    if (card2 === null || card2 === void 0) {
       return null;
     }
-    for (const room of [card.free, card.total]) {
+    for (const room of [card2.free, card2.total]) {
       if (room === null) {
         continue;
       }
@@ -1279,26 +2027,26 @@
       return void 0;
     }
     const versions = [];
-    for (const row of rows) {
-      const quant = at3(row, "quant");
-      const sizeBytes = size(at3(row, "size_bytes"));
+    for (const row2 of rows) {
+      const quant = at3(row2, "quant");
+      const sizeBytes = size(at3(row2, "size_bytes"));
       if (typeof quant !== "string" || quant === "" || sizeBytes === void 0) {
         continue;
       }
-      const file = at3(row, "file");
+      const file = at3(row2, "file");
       versions.push({
         file: typeof file === "string" ? file : "",
         quant,
         sizeBytes,
-        downloadBytes: size(at3(row, "download_bytes")) ?? sizeBytes,
-        downloaded: at3(row, "downloaded") === true
+        downloadBytes: size(at3(row2, "download_bytes")) ?? sizeBytes,
+        downloaded: at3(row2, "downloaded") === true
       });
     }
     return versions.sort((a, b) => a.sizeBytes - b.sizeBytes);
   }
   var MIB = 1024 ** 2;
   var GIB2 = 1024 ** 3;
-  function sizeText(bytes) {
+  function sizeText2(bytes) {
     return bytes < GIB2 ? `${Math.round(bytes / MIB)} MiB` : `${(bytes / GIB2).toFixed(1)} GiB`;
   }
   function partsText(file) {
@@ -1328,7 +2076,7 @@
         quant: version.quant,
         recommended: index === best,
         parts: partsText(version.file),
-        size: sizeText(version.sizeBytes),
+        size: sizeText2(version.sizeBytes),
         fit: fitFor(version.sizeBytes, inputs.memory) ?? null,
         action: actionFor(
           version,
@@ -1339,7 +2087,7 @@
         )
       };
     });
-    const shown2 = inputs.fitsOnly ? rows.filter((row) => row.fit?.label !== "Too large") : rows;
+    const shown2 = inputs.fitsOnly ? rows.filter((row2) => row2.fit?.label !== "Too large") : rows;
     return { rows: shown2, hidden: rows.length - shown2.length };
   }
 
@@ -1410,8 +2158,8 @@
         return;
       }
       cards.set(id, null);
-      void sources.readme(result.owner, result.name).then((text6) => {
-        cards.set(id, text6);
+      void sources.readme(result.owner, result.name).then((text7) => {
+        cards.set(id, text7);
         update();
       });
     }
@@ -1439,11 +2187,11 @@
         chips,
         fitsOnly,
         head: headText({ searching, count: results.length, capped, fit: fitsOnly && !searching ? { shown: shown2.length, checking } : null }),
-        list: searching || note === null && results.length > 0 ? { kind: "rows", rows: searching ? [] : shown2.map((one) => row(one, mine)) } : { kind: "note", text: note ?? NO_MATCH },
+        list: searching || note === null && results.length > 0 ? { kind: "rows", rows: searching ? [] : shown2.map((one) => row2(one, mine)) } : { kind: "note", text: note ?? NO_MATCH },
         details: searching || chosen === void 0 ? null : details(chosen, mine)
       });
     }
-    function row(result, mine) {
+    function row2(result, mine) {
       const characters = Array.from(result.name);
       return {
         id: result.id,
@@ -1511,12 +2259,12 @@
         const read2 = readResult(value);
         found = read2 === void 0 ? [] : [read2];
       } else {
-        const answers = await Promise.all(searchPaths(input.q, sort, chips).map((path) => sources.search(path, signal.signal)));
-        const bad = answers.find((answer) => !answer.ok);
+        const answers2 = await Promise.all(searchPaths(input.q, sort, chips).map((path) => sources.search(path, signal.signal)));
+        const bad = answers2.find((answer) => !answer.ok);
         if (bad !== void 0 && !bad.ok) {
           failed2 = bad.message ?? "";
         } else {
-          const values = answers.map((answer) => answer.ok ? answer.value : void 0);
+          const values = answers2.map((answer) => answer.ok ? answer.value : void 0);
           found = mergeResults(values);
           full = values.some((value) => Array.isArray(value) && value.length >= LIMIT);
         }
@@ -1587,11 +2335,11 @@
     stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
     search2();
     return {
-      type(text6) {
+      type(text7) {
         if (!open) {
           return;
         }
-        box = text6;
+        box = text7;
         searchSoon(TYPE_WAIT_MS);
       },
       sort(value) {
@@ -2168,7 +2916,7 @@
     "mprescripts",
     "none"
   ]);
-  var text3 = freeze(["#text"]);
+  var text4 = freeze(["#text"]);
   var html = freeze([
     "accept",
     "action",
@@ -2711,7 +3459,7 @@
       ...svg$1,
       ...svgFilters,
       ...mathMl$1,
-      ...text3
+      ...text4
     ]);
     let ALLOWED_ATTR = null;
     const DEFAULT_ALLOWED_ATTR = addToSet({}, [
@@ -2901,7 +3649,7 @@
       if (RETURN_DOM_FRAGMENT) RETURN_DOM = true;
       if (USE_PROFILES) {
         if ((objectHasOwnProperty(cfg, "ALLOWED_TAGS") || objectHasOwnProperty(cfg, "ALLOWED_ATTR")) && typeof console !== "undefined" && typeof console.warn === "function") console.warn("DOMPurify: USE_PROFILES overrides ALLOWED_TAGS and ALLOWED_ATTR. Do not use these options together.");
-        ALLOWED_TAGS = addToSet({}, text3);
+        ALLOWED_TAGS = addToSet({}, text4);
         ALLOWED_ATTR = create(null);
         if (USE_PROFILES.html === true) {
           addToSet(ALLOWED_TAGS, html$1);
@@ -3347,9 +4095,9 @@
         return true;
       }
       if (SAFE_FOR_TEMPLATES && nodeType === NODE_TYPE.text) {
-        const text6 = currentNode.textContent;
-        const content = _stripTemplateExpressions(text6);
-        if (text6 !== content) {
+        const text7 = currentNode.textContent;
+        const content = _stripTemplateExpressions(text7);
+        if (text7 !== content) {
           arrayPush(DOMPurify.removed, { element: currentNode.cloneNode() });
           currentNode.textContent = content;
         }
@@ -5205,8 +5953,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var SIDEWAYS = "Scroll sideways for more";
   var BASE = "http://page.invalid/config/";
   var LINK_SCHEMES = /* @__PURE__ */ new Set(["http:", "https:", "mailto:"]);
-  function withoutFrontMatter(text6) {
-    const body = text6.startsWith("\uFEFF") ? text6.slice(1) : text6;
+  function withoutFrontMatter(text7) {
+    const body = text7.startsWith("\uFEFF") ? text7.slice(1) : text7;
     const lines2 = body.split("\n");
     if (lines2[0]?.trimEnd() !== "---") {
       return body;
@@ -5217,9 +5965,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function markdownToHtml(markdown) {
     return new ne({ gfm: true, breaks: false }).parse(markdown, { async: false });
   }
-  function resolved(address, page = BASE) {
+  function resolved(address2, page = BASE) {
     try {
-      return new URL(address, page);
+      return new URL(address2, page);
     } catch {
       return null;
     }
@@ -5293,13 +6041,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return null;
     }
   }
-  function wrapWide(card) {
-    const document2 = card.ownerDocument;
+  function wrapWide(card2) {
+    const document2 = card2.ownerDocument;
     if (document2 === null) {
       return [];
     }
     const wrapped = [];
-    for (const wide of Array.from(card.querySelectorAll("table, pre"))) {
+    for (const wide of Array.from(card2.querySelectorAll("table, pre"))) {
       if (wide.parentElement?.closest("table, pre") != null || wide.parentNode === null) {
         continue;
       }
@@ -5340,14 +6088,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         shown2 = markdown;
         unwatch();
         cleaner ??= makeCleaner(window, window.location.href);
-        const card = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
-        if (card === null) {
+        const card2 = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
+        if (card2 === null) {
           body.replaceChildren();
           part.hidden = true;
           return;
         }
-        const wide = wrapWide(card);
-        body.replaceChildren(card);
+        const wide = wrapWide(card2);
+        body.replaceChildren(card2);
         part.hidden = false;
         const measure = () => {
           for (const { box, hint } of wide) {
@@ -5393,34 +6141,34 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     box.append(image);
     return box;
   }
-  function rowElement(row, mark2, choose2) {
-    const item = element("li", row.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
+  function rowElement(row2, mark2, choose2) {
+    const item = element("li", row2.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
     const pick = element("button", "rv-disc-pick");
     pick.type = "button";
-    if (row.selected) {
+    if (row2.selected) {
       pick.setAttribute("aria-current", "true");
     }
-    pick.addEventListener("click", () => choose2(row.id));
+    pick.addEventListener("click", () => choose2(row2.id));
     const name = element("span", "rv-disc-name");
-    const title = element("span", "rv-disc-title", row.text);
-    if (row.text !== row.name) {
-      title.title = row.name;
+    const title = element("span", "rv-disc-title", row2.text);
+    if (row2.text !== row2.name) {
+      title.title = row2.name;
     }
     name.append(title);
-    if (row.downloaded) {
+    if (row2.downloaded) {
       name.append(element("span", "rv-disc-have", "✓ Downloaded"));
     }
     const meta = element("span", "rv-disc-meta");
-    meta.append(name, element("span", "rv-disc-owner", row.owner));
+    meta.append(name, element("span", "rv-disc-owner", row2.owner));
     const stats = element("span", "rv-disc-stats");
     const counts = element("span", "rv-disc-counts");
-    if (row.likes !== null) {
-      counts.append(element("span", "rv-disc-likes", `♥ ${row.likes}`));
+    if (row2.likes !== null) {
+      counts.append(element("span", "rv-disc-likes", `♥ ${row2.likes}`));
     }
-    if (row.downloads !== null) {
-      counts.append(element("span", "rv-disc-downloads", `↓ ${row.downloads}`));
+    if (row2.downloads !== null) {
+      counts.append(element("span", "rv-disc-downloads", `↓ ${row2.downloads}`));
     }
-    stats.append(counts, element("span", "rv-disc-updated", row.updated ?? ""));
+    stats.append(counts, element("span", "rv-disc-updated", row2.updated ?? ""));
     pick.append(mark2, meta, stats);
     item.append(pick);
     return item;
@@ -5433,13 +6181,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head, rows, note);
     let drawn = "";
     const marks = /* @__PURE__ */ new Map();
-    const markOf = (row) => {
-      const known = marks.get(row.id);
+    const markOf = (row2) => {
+      const known = marks.get(row2.id);
       if (known !== void 0) {
         return known;
       }
-      const made = avatar(row.owner, 40, "rv-disc-mark");
-      marks.set(row.id, made);
+      const made = avatar(row2.owner, 40, "rv-disc-mark");
+      marks.set(row2.id, made);
       return made;
     };
     return (view) => {
@@ -5450,14 +6198,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       note.hidden = view.list.kind !== "note";
       note.textContent = view.list.kind === "note" ? view.list.text : "";
       head.hidden = view.list.kind === "note";
-      const text6 = JSON.stringify(shown2);
-      if (text6 !== drawn) {
-        drawn = text6;
-        const ids = new Set(shown2.map((row) => row.id));
+      const text7 = JSON.stringify(shown2);
+      if (text7 !== drawn) {
+        drawn = text7;
+        const ids = new Set(shown2.map((row2) => row2.id));
         for (const id of [...marks.keys()].filter((one) => !ids.has(one))) {
           marks.delete(id);
         }
-        rows.replaceChildren(...shown2.map((row) => rowElement(row, markOf(row), choose2)));
+        rows.replaceChildren(...shown2.map((row2) => rowElement(row2, markOf(row2), choose2)));
       }
     };
   }
@@ -5468,7 +6216,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     none: "No GGUF files listed in this repo.",
     failed: "Could not load quant sizes for this repo."
   };
-  function text4(shown2, words) {
+  function text5(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -5503,13 +6251,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button2 = element("button", "rv-q-download", "↓ Download");
-    button2.type = "button";
-    button2.disabled = action.busy;
-    button2.addEventListener("click", () => act.download(source));
-    return button2;
+    const button3 = element("button", "rv-q-download", "↓ Download");
+    button3.type = "button";
+    button3.disabled = action.busy;
+    button3.addEventListener("click", () => act.download(source));
+    return button3;
   }
-  function versionRow(row, act) {
+  function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
     const name = element("span", "rv-q-name");
     const size2 = element("span", "rv-q-size");
@@ -5530,9 +6278,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           name.append(element("span", "rv-q-parts", next.parts));
         }
       }
-      text4(size2, next.size);
+      text5(size2, next.size);
       fit.hidden = next.fit === null;
-      text4(fit, next.fit?.label ?? "");
+      text5(fit, next.fit?.label ?? "");
       fit.className = next.fit === null ? "rv-q-fit" : `rv-q-fit rv-q-fit-${next.fit.tone}`;
       const action = next.action;
       const bar = cell.querySelector("progress");
@@ -5540,7 +6288,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const progressKey = action.kind === "progress" ? `progress ${action.cancel} ${action.cancelling}` : "";
       if (action.kind === "progress" && actionShown === progressKey && bar !== null && pct !== null) {
         bar.value = action.percent;
-        text4(pct, `${action.percent}%`);
+        text5(pct, `${action.percent}%`);
       } else {
         const actionText = action.kind === "progress" ? progressKey : JSON.stringify(action);
         if (actionText !== actionShown) {
@@ -5549,7 +6297,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-    set(row);
+    set(row2);
     return { element: made, set };
   }
   function drawDetails(host, act) {
@@ -5562,7 +6310,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const hiddenNote = element("span", "rv-q-hidden");
     const note = element("p", "rv-disc-note");
     const table = element("div", "rv-q-table");
-    const card = drawCard();
+    const card2 = drawCard();
     const rows = /* @__PURE__ */ new Map();
     const tableHead = element("div", "rv-q-row rv-q-head");
     for (const label of ["Quant", "Size", "Fit", "Actions"]) {
@@ -5573,22 +6321,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       table.hidden = versions.kind !== "table";
       section.hidden = versions.kind !== "table";
       if (versions.kind !== "table") {
-        text4(note, NOTES[versions.kind]);
+        text5(note, NOTES[versions.kind]);
         return;
       }
       hiddenNote.hidden = versions.hidden === 0;
-      text4(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
+      text5(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
       const elements = [tableHead];
       const keep = /* @__PURE__ */ new Set();
-      for (const row of versions.rows) {
-        keep.add(row.source);
-        const known = rows.get(row.source);
+      for (const row2 of versions.rows) {
+        keep.add(row2.source);
+        const known = rows.get(row2.source);
         if (known === void 0) {
-          const made = versionRow(row, act);
-          rows.set(row.source, made);
+          const made = versionRow(row2, act);
+          rows.set(row2.source, made);
           elements.push(made.element);
         } else {
-          known.set(row);
+          known.set(row2);
           elements.push(known.element);
         }
       }
@@ -5602,7 +6350,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const show = (view) => {
       if (view === null) {
         repo = null;
-        card.show(null);
+        card2.show(null);
         host.replaceChildren();
         return;
       }
@@ -5614,7 +6362,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         names.append(element("h2", "rv-disc-d-title", view.name), element("div", "rv-disc-d-owner", view.owner));
         head.replaceChildren(avatar(view.owner, 46, "rv-disc-d-mark"), names);
         section.replaceChildren("Available GGUF quantizations", hiddenNote);
-        host.replaceChildren(head, specs, tags, section, note, table, card.element);
+        host.replaceChildren(head, specs, tags, section, note, table, card2.element);
         headShown = "";
       }
       const headText2 = JSON.stringify([view.downloaded, view.downloads, view.likes, view.updated, view.tags]);
@@ -5644,9 +6392,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         tags.hidden = view.tags.length === 0;
       }
       showVersions(view.versions);
-      card.show(view.card);
+      card2.show(view.card);
     };
-    return { show, stop: card.stop };
+    return { show, stop: card2.stop };
   }
 
   // src/screens/discover/draw.ts
@@ -5740,7 +6488,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function draw2(host) {
+  function draw3(host) {
     const top = element("div", "rv-disc-controls");
     const list = element("div", "rv-disc-list");
     list.setAttribute("aria-label", "Hugging Face models");
@@ -5790,7 +6538,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw2
+    render: draw3
   });
 
   // src/services/loads.ts
@@ -6039,7 +6787,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function contextText(tokens) {
     return tokens === null || tokens <= 0 ? null : `${Math.max(1, Math.round(tokens / 1024))}k context`;
   }
-  function sizeText2(bytes) {
+  function sizeText3(bytes) {
     if (!Number.isFinite(bytes) || bytes < 0) {
       return null;
     }
@@ -6052,44 +6800,57 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const fraction = shown2 ? progress.fraction : null;
     return fraction === null ? words : `${words} ${Math.floor(fraction * 100)}%`;
   }
+  var REVEALED = "File Explorer opened at the model’s file.";
+  function revealBody(row2, mode2) {
+    if (!row2.downloaded) {
+      return null;
+    }
+    if (row2.repo !== null) {
+      return JSON.stringify({ model: row2.repo });
+    }
+    if (mode2 === "panel" || row2.file === null) {
+      return null;
+    }
+    return JSON.stringify({ path: row2.file, model: row2.name });
+  }
   var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
   var NO_REMOVAL = { frees: void 0, confirming: false };
-  function button(row, pending) {
+  function button2(row2, pending) {
     if (pending?.kind === "load") {
       return { label: progressText(pending.progress), does: null };
     }
-    if (row.state === "loading" || row.state === "downloading") {
-      return { label: row.state === "downloading" ? "Downloading…" : "Loading…", does: null };
+    if (row2.state === "loading" || row2.state === "downloading") {
+      return { label: row2.state === "downloading" ? "Downloading…" : "Loading…", does: null };
     }
-    if (!row.downloaded) {
+    if (!row2.downloaded) {
       return null;
     }
     const busy = pending !== void 0;
-    return row.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
+    return row2.loaded ? { label: "✓ Loaded", does: busy ? null : "unload" } : { label: "Load", does: busy ? null : "load" };
   }
-  function unloadButton(row, pending) {
-    const loading = pending?.kind === "load" || row.state === "loading" || row.state === "downloading";
-    if (!row.loaded && !loading) {
+  function unloadButton(row2, pending) {
+    const loading = pending?.kind === "load" || row2.state === "loading" || row2.state === "downloading";
+    if (!row2.loaded && !loading) {
       return null;
     }
     const asked2 = pending?.kind === "unload" || pending?.kind === "remove" || pending?.kind === "load" && pending.cancelling;
     return { label: "Unload", does: asked2 ? null : "unload" };
   }
-  function removeParts(row, pending, removal) {
-    if (!row.removable) {
+  function removeParts(row2, pending, removal) {
+    if (!row2.removable) {
       return { remove: { label: "Remove from disk", does: null }, frees: null, removeNote: NOT_REMOVED_HERE, confirm: null };
     }
-    const frees2 = removal.frees === void 0 ? null : sizeText2(removal.frees);
+    const frees2 = removal.frees === void 0 ? null : sizeText3(removal.frees);
     const open = frees2 !== null && pending === void 0;
     return {
       // Pressed only once the number its question gives is known.
       remove: { label: "Remove from disk", does: open && !removal.confirming ? "remove" : null },
       frees: frees2 === null ? null : `Frees ${frees2}`,
       removeNote: null,
-      confirm: open && removal.confirming ? `Remove ${row.title} ${row.quant} from disk? This frees ${frees2}.` : null
+      confirm: open && removal.confirming ? `Remove ${row2.title} ${row2.quant} from disk? This frees ${frees2}.` : null
     };
   }
-  function detailsView(row, info2, pending, memory2, removal = NO_REMOVAL) {
+  function detailsView(row2, info2, pending, memory2, removal = NO_REMOVAL, reveal2 = null) {
     const tags = [];
     if (info2?.vision === true) {
       tags.push("Vision");
@@ -6098,20 +6859,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (context !== null) {
       tags.push(context);
     }
-    const size2 = row.downloaded ? row.sizeBytes : 0;
+    const size2 = row2.downloaded ? row2.sizeBytes : 0;
     return {
-      name: row.name,
-      title: row.title,
-      author: row.author,
+      name: row2.name,
+      title: row2.title,
+      author: row2.author,
       tags,
-      quant: row.quant,
-      size: sizeText2(size2),
+      quant: row2.quant,
+      size: sizeText3(size2),
       fit: fitFor(size2, memory2) ?? null,
-      button: button(row, pending),
-      note: !row.downloaded && row.repo === null ? "File not found" : null,
-      unload: unloadButton(row, pending),
-      error: row.state === "failed" ? row.error : null,
-      ...removeParts(row, pending, removal)
+      button: button2(row2, pending),
+      note: !row2.downloaded && row2.repo === null ? "File not found" : null,
+      unload: unloadButton(row2, pending),
+      error: row2.state === "failed" ? row2.error : null,
+      ...removeParts(row2, pending, removal),
+      reveal: reveal2 === null ? null : { label: "Show in Explorer", does: reveal2.sending ? null : "reveal" },
+      revealed: reveal2?.done === true ? REVEALED : null
     };
   }
 
@@ -6125,10 +6888,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (filter === "all") {
       return rows;
     }
-    return rows.filter((row) => row.downloaded === (filter === "downloaded"));
+    return rows.filter((row2) => row2.downloaded === (filter === "downloaded"));
   }
-  function countText(count2) {
-    return `${count2} ${count2 === 1 ? "model" : "models"}`;
+  function countText(count3) {
+    return `${count3} ${count3 === 1 ? "model" : "models"}`;
   }
   var TITLE_MAX = 30;
   function cut(title) {
@@ -6136,31 +6899,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return characters.length > TITLE_MAX ? { text: `${characters.slice(0, TITLE_MAX).join("")}…`, whole: title } : { text: title, whole: null };
   }
   function choose(rows, selected) {
-    if (selected !== null && rows.some((row) => row.name === selected)) {
+    if (selected !== null && rows.some((row2) => row2.name === selected)) {
       return selected;
     }
     return rows[0]?.name ?? null;
   }
-  function rowStatus(row, pending) {
+  function rowStatus(row2, pending) {
     if (pending?.kind === "load") {
       return pending.progress?.phase === "downloading" ? "Downloading…" : "Loading…";
     }
-    if (row.state === "loading") {
+    if (row2.state === "loading") {
       return "Loading…";
     }
-    return row.state === "downloading" ? "Downloading…" : null;
+    return row2.state === "downloading" ? "Downloading…" : null;
   }
   function rowViews(rows, selected, loads2) {
-    return rows.map((row) => {
-      const title = cut(row.title);
+    return rows.map((row2) => {
+      const title = cut(row2.title);
       return {
-        name: row.name,
+        name: row2.name,
         text: title.text,
         whole: title.whole,
-        author: row.author,
-        loaded: row.loaded,
-        status: rowStatus(row, loads2[row.name]),
-        selected: row.name === selected
+        author: row2.author,
+        loaded: row2.loaded,
+        status: rowStatus(row2, loads2[row2.name]),
+        selected: row2.name === selected
       };
     });
   }
@@ -6174,6 +6937,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let info2;
     let freesAsked = null;
     let removal = NO_REMOVAL;
+    let reveal2 = { name: null, sending: false, done: false };
     const stops = [];
     const update = () => {
       if (!open) {
@@ -6186,17 +6950,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (selected !== asked2) {
         ask(selected);
       }
-      const row = rows.find((one) => one.name === selected);
-      const key = row !== void 0 && row.downloaded && row.removable ? `${row.name} ${row.sizeBytes}` : null;
+      const row2 = rows.find((one) => one.name === selected);
+      const key = row2 !== void 0 && row2.downloaded && row2.removable ? `${row2.name} ${row2.sizeBytes}` : null;
       if (key !== freesAsked) {
-        askFrees(key, row);
+        askFrees(key, row2);
       }
+      if (reveal2.name !== selected) {
+        reveal2 = { name: selected, sending: false, done: false };
+      }
+      const offered = row2 !== void 0 && sources.revealBody(row2) !== null;
       show({
         known: library2.known,
         filter,
         count: countText(rows.length),
         rows: rowViews(rows, selected, loads2),
-        details: row === void 0 ? null : detailsView(row, info2, loads2[row.name], sources.memory.now(), removal)
+        details: row2 === void 0 ? null : detailsView(row2, info2, loads2[row2.name], sources.memory.now(), removal, offered ? reveal2 : null)
       });
     };
     function ask(name) {
@@ -6212,15 +6980,30 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     }
-    function askFrees(key, row) {
+    function askFrees(key, row2) {
       freesAsked = key;
       removal = NO_REMOVAL;
-      if (key === null || row === void 0) {
+      if (key === null || row2 === void 0) {
         return;
       }
-      void sources.frees(row).then((frees2) => {
+      void sources.frees(row2).then((frees2) => {
         if (open && freesAsked === key) {
           removal = { ...removal, frees: frees2 };
+          update();
+        }
+      });
+    }
+    function showInExplorer(name) {
+      const row2 = sources.library.now().rows.find((one) => one.name === name);
+      const body = row2 === void 0 ? null : sources.revealBody(row2);
+      if (body === null || reveal2.sending) {
+        return;
+      }
+      reveal2 = { name, sending: true, done: false };
+      update();
+      void sources.reveal(body).then((opened2) => {
+        if (open && reveal2.name === name) {
+          reveal2 = { name, sending: false, done: opened2 };
           update();
         }
       });
@@ -6250,6 +7033,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
             break;
           case "unload":
             sources.unload(name);
+            break;
+          case "reveal":
+            showInExplorer(name);
             break;
           case "confirm-remove":
             if (removal.confirming) {
@@ -6287,17 +7073,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button2) {
-        showIf(made, button2 !== null);
-        does = button2?.does ?? null;
+      set(button3) {
+        showIf(made, button3 !== null);
+        does = button3?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button2?.label ?? "")) {
-          made.textContent = button2?.label ?? "";
+        if (made.textContent !== (button3?.label ?? "")) {
+          made.textContent = button3?.label ?? "";
         }
       }
     };
   }
-  function text5(shown2, words) {
+  function text6(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -6326,19 +7112,22 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     quant.append(q2, size2, fit, action.element, note);
     const manage = element("div", "rv-local-manage");
     const unload = liveButton("rv-local-unload", press);
+    const reveal2 = liveButton("rv-local-reveal", press);
     const remove = liveButton("rv-local-remove", press);
     const frees2 = element("span", "rv-local-frees");
     const removeNote = element("span", "rv-local-note");
-    manage.append(unload.element, remove.element, frees2, removeNote);
+    manage.append(unload.element, reveal2.element, remove.element, frees2, removeNote);
+    const revealed = element("p", "rv-local-revealed");
+    revealed.setAttribute("role", "status");
     const confirm = element("div", "rv-local-confirm");
     confirm.setAttribute("role", "alertdialog");
-    const question = element("p", "rv-local-question");
+    const question2 = element("p", "rv-local-question");
     const yes = liveButton("rv-local-confirm-remove", press);
     const no = liveButton("rv-local-confirm-cancel", press);
-    confirm.append(question, yes.element, no.element);
+    confirm.append(question2, yes.element, no.element);
     const error = element("p", "rv-local-error");
     error.setAttribute("role", "status");
-    const parts2 = [head, tags, quant, manage, confirm, error];
+    const parts2 = [head, tags, quant, manage, revealed, confirm, error];
     let tagsShown = "";
     return (view) => {
       if (view === null) {
@@ -6348,8 +7137,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (host.firstChild !== head) {
         host.replaceChildren(...parts2);
       }
-      text5(title, view.title);
-      text5(author, view.author);
+      text6(title, view.title);
+      text6(author, view.author);
       const tagText = JSON.stringify(view.tags);
       if (tagText !== tagsShown) {
         tagsShown = tagText;
@@ -6358,28 +7147,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         );
       }
       showIf(tags, view.tags.length > 0);
-      text5(q2, view.quant);
-      text5(size2, view.size ?? "—");
+      text6(q2, view.quant);
+      text6(size2, view.size ?? "—");
       showIf(fit, view.fit !== null);
-      text5(fit, view.fit?.label ?? "");
+      text6(fit, view.fit?.label ?? "");
       fit.className = view.fit === null ? "rv-fit" : `rv-fit rv-fit-${view.fit.tone}`;
       action.set(view.button);
       action.element.classList.toggle("rv-on", view.button?.does === "unload" || view.button?.label === "✓ Loaded");
       showIf(note, view.button === null && view.note !== null);
-      text5(note, view.note ?? "");
+      text6(note, view.note ?? "");
       unload.set(view.unload);
+      reveal2.set(view.reveal);
+      showIf(revealed, view.revealed !== null);
+      text6(revealed, view.revealed ?? "");
       remove.set(view.remove);
       showIf(frees2, view.frees !== null);
-      text5(frees2, view.frees ?? "");
+      text6(frees2, view.frees ?? "");
       showIf(removeNote, view.removeNote !== null);
-      text5(removeNote, view.removeNote ?? "");
-      showIf(manage, view.unload !== null || view.remove !== null);
+      text6(removeNote, view.removeNote ?? "");
+      showIf(manage, view.unload !== null || view.reveal !== null || view.remove !== null);
       showIf(confirm, view.confirm !== null);
-      text5(question, view.confirm ?? "");
+      text6(question2, view.confirm ?? "");
       yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });
       no.set(view.confirm === null ? null : { label: "Cancel", does: "cancel-remove" });
       showIf(error, view.error !== null);
-      text5(error, view.error ?? "");
+      text6(error, view.error ?? "");
     };
   }
 
@@ -6394,28 +7186,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     box.append(image);
     return box;
   }
-  function rowElement2(row, actions) {
-    const item = element("li", row.selected ? "rv-local-row rv-selected" : "rv-local-row");
+  function rowElement2(row2, actions) {
+    const item = element("li", row2.selected ? "rv-local-row rv-selected" : "rv-local-row");
     const pick = element("button", "rv-local-pick");
     pick.type = "button";
-    if (row.selected) {
+    if (row2.selected) {
       pick.setAttribute("aria-current", "true");
     }
-    pick.addEventListener("click", () => actions.choose(row.name));
+    pick.addEventListener("click", () => actions.choose(row2.name));
     const name = element("span", "rv-local-name");
-    const title = element("span", "rv-local-title", row.text);
-    if (row.whole !== null) {
-      title.title = row.whole;
+    const title = element("span", "rv-local-title", row2.text);
+    if (row2.whole !== null) {
+      title.title = row2.whole;
     }
     name.append(title);
-    if (row.loaded) {
+    if (row2.loaded) {
       name.append(element("span", "rv-local-live", "● Loaded"));
     }
-    if (row.status !== null) {
-      name.append(element("span", "rv-local-status", row.status));
+    if (row2.status !== null) {
+      name.append(element("span", "rv-local-status", row2.status));
     }
     const meta = element("span", "rv-local-meta");
-    meta.append(name, element("span", "rv-local-author", row.author));
+    meta.append(name, element("span", "rv-local-author", row2.author));
     pick.append(mark(), meta);
     item.append(pick);
     return item;
@@ -6426,29 +7218,29 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button2 = element("button", "rv-local-filter", filter.label);
-      button2.type = "button";
-      button2.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button2);
-      group.append(button2);
+      const button3 = element("button", "rv-local-filter", filter.label);
+      button3.type = "button";
+      button3.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button3);
+      group.append(button3);
     }
     controls2.append(group);
     const head = element("div", "rv-local-head");
-    const count2 = element("span", "rv-local-count");
-    head.append(count2);
+    const count3 = element("span", "rv-local-count");
+    head.append(count3);
     const rows = element("ul", "rv-local-rows");
     host.append(head, rows);
     let drawn = "";
     return (view) => {
-      for (const [id, button2] of buttons) {
-        button2.classList.toggle("rv-on", id === view.filter);
-        button2.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button3] of buttons) {
+        button3.classList.toggle("rv-on", id === view.filter);
+        button3.setAttribute("aria-pressed", String(id === view.filter));
       }
-      count2.textContent = view.known ? view.count : "";
-      const text6 = JSON.stringify(view.rows);
-      if (text6 !== drawn) {
-        drawn = text6;
-        rows.replaceChildren(...view.rows.map((row) => rowElement2(row, actions)));
+      count3.textContent = view.known ? view.count : "";
+      const text7 = JSON.stringify(view.rows);
+      if (text7 !== drawn) {
+        drawn = text7;
+        rows.replaceChildren(...view.rows.map((row2) => rowElement2(row2, actions)));
       }
     };
   }
@@ -6457,14 +7249,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function info(name) {
     return readInfo(jsonOf(await send("GET", `/admin/model-info?model=${encodeURIComponent(name)}`, null)));
   }
-  async function frees(row) {
-    const body = previewBody(row.repo);
+  async function frees(row2) {
+    const body = previewBody(row2.repo);
     if (body === null) {
-      return row.sizeBytes;
+      return row2.sizeBytes;
     }
-    return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row.sizeBytes;
+    return readFreed(jsonOf(await send("POST", "/admin/library/remove-preview", body))) ?? row2.sizeBytes;
   }
-  function draw3(host) {
+  async function reveal(body) {
+    return report(await send("POST", "/admin/reveal", body)) !== void 0;
+  }
+  function draw4(host, context) {
     const controls2 = element("div", "rv-local-controls");
     const list = element("div", "rv-local-list");
     list.setAttribute("aria-label", "Models on this computer");
@@ -6490,7 +7285,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         unload: (name) => void loads.unload(name),
         remove: (name, title) => void loads.remove(name, title),
         info,
-        frees
+        frees,
+        revealBody: (row2) => revealBody(row2, context.mode),
+        reveal
       },
       (view) => {
         showList(view);
@@ -6506,7 +7303,47 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦" },
     modes: ["browser", "panel"],
-    render: draw3
+    render: draw4
+  });
+
+  // src/screens/settings/draw.ts
+  function address(key) {
+    return `#/settings/${key}`;
+  }
+  function draw5(host, context, shown2) {
+    const sections = sectionsFor(context.mode);
+    const chosen = sections.find((section) => address(section.key) === shown2) ?? sections[0];
+    const nav = element("nav", "rv-settings-nav");
+    nav.setAttribute("aria-label", "Settings sections");
+    for (const section of sections) {
+      const item = element("a", "rv-set-item", section.label);
+      item.href = address(section.key);
+      if (section === chosen) {
+        item.classList.add("rv-active");
+        item.setAttribute("aria-current", "page");
+      }
+      nav.append(item);
+    }
+    const content = element("div", "rv-settings-content");
+    const body = element("div", "rv-settings-body");
+    body.append(nav, content);
+    host.append(body);
+    const left = chosen?.mount(content, context);
+    return () => {
+      if (typeof left === "function") {
+        left();
+      }
+    };
+  }
+
+  // src/screens/settings/register.ts
+  registerScreen({
+    hash: "#/settings",
+    title: "Settings",
+    menu: { label: "Settings", icon: "⚙" },
+    modes: ["browser", "panel"],
+    subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
+    render: draw5
   });
 
   // src/core/bridge.ts
@@ -6588,14 +7425,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const parts2 = host.split(".");
     return parts2.length === 4 && parts2[0] === "127" && parts2.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
   }
-  function loopbackOrigin(text6) {
-    const afterScheme = text6.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
-    if (afterScheme === text6 || /[/?#@\\]/.test(afterScheme)) {
+  function loopbackOrigin(text7) {
+    const afterScheme = text7.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    if (afterScheme === text7 || /[/?#@\\]/.test(afterScheme)) {
       return null;
     }
     let url;
     try {
-      url = new URL(text6);
+      url = new URL(text7);
     } catch {
       return null;
     }
@@ -6613,9 +7450,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/core/router.ts
   var HOME = "#/local";
-  function find(hash, context) {
-    const screens2 = screensFor(context.mode);
-    const screen = screens2.find((known) => known.hash === hash);
+  function answers(screen, hash, mode2) {
+    if (screen.hash === hash) {
+      return true;
+    }
+    const prefix = `${screen.hash}/`;
+    return hash.startsWith(prefix) && (screen.subpages?.(mode2) ?? []).includes(hash.slice(prefix.length));
+  }
+  function findScreen(hash, mode2) {
+    const screens2 = screensFor(mode2);
+    const screen = screens2.find((known) => answers(known, hash, mode2));
     if (screen !== void 0) {
       return { screen, hash };
     }
@@ -6635,7 +7479,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
     show(hash) {
-      const found = find(hash, this.context);
+      const found = findScreen(hash, this.context.mode);
       if (window.location.hash !== found.hash) {
         history.replaceState(history.state, "", found.hash);
       }
@@ -6647,7 +7491,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       this.leave = void 0;
       this.outlet.host.replaceChildren();
       this.outlet.shown(found.screen);
-      const left = found.screen?.render(this.outlet.host, this.context);
+      const left = found.screen?.render(this.outlet.host, this.context, found.hash);
       this.leave = typeof left === "function" ? left : void 0;
     }
   };

@@ -21,6 +21,7 @@ const row = (name: string, more: Record<string, unknown> = {}) => ({
   error: null,
   loaded: false,
   removable: true,
+  file: null,
   ...more,
 });
 
