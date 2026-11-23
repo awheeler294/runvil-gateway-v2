@@ -2,7 +2,14 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry, LocalModelRemoved } from "./api.ts";
+import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry } from "./api.ts";
+
+/** What removing an entry removed with it (E-1.8). */
+export interface LocalModelRemoved {
+  local_model: string;
+  profiles: string[];
+  aliases: string[];
+}
 
 /** A removal's answer (E-1.8). */
 export interface LocalModelRemovedStaged {

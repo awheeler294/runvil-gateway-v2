@@ -3172,6 +3172,69 @@
         }
       }
     },
+    "/admin/hf/token/validate": {
+      "post": {
+        "operationId": "check_hf_token",
+        "description": "Says whether Hugging Face accepts a token: the X-Runvil-HF-Token header, else for the Settings page the Gateway's own token, else none (missing). The status is missing, valid, invalid (Hugging Face refused it), rate_limited (with retry_after_seconds when known) or unavailable (no usable answer within 10 seconds). Answers are remembered for a while, and each caller may reach Hugging Face 3 times an hour. It takes no body and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What Hugging Face says of the token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HfTokenCheck"
+                },
+                "example": {
+                  "status": "valid",
+                  "retry_after_seconds": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/library": {
       "get": {
         "operationId": "list_library",
@@ -7522,6 +7585,59 @@
           "stored"
         ],
         "description": "`GET /admin/hf/token`'s answer (S-17.8)."
+      },
+      "HfTokenCheck": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HfTokenCheckStatus",
+            "description": "What the check says."
+          },
+          "retry_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "With `rate_limited` only: the seconds to wait before checking again\n(at least 1), or null when not known."
+          }
+        },
+        "required": [
+          "status",
+          "retry_after_seconds"
+        ],
+        "description": "`POST /admin/hf/token/validate`'s answer (S-17.9)."
+      },
+      "HfTokenCheckStatus": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "missing",
+            "description": "No token to check."
+          },
+          {
+            "type": "string",
+            "const": "valid",
+            "description": "Hugging Face accepts it."
+          },
+          {
+            "type": "string",
+            "const": "invalid",
+            "description": "Hugging Face refuses it (401)."
+          },
+          {
+            "type": "string",
+            "const": "rate_limited",
+            "description": "Hugging Face answered 429, or this caller has used up its checks."
+          },
+          {
+            "type": "string",
+            "const": "unavailable",
+            "description": "Any other answer, no answer within 10 seconds, or no connection."
+          }
+        ],
+        "description": "What the check says (S-17.9)."
       },
       "HfTokenRequest": {
         "type": "object",

@@ -3,7 +3,9 @@
 //! (`GET /admin/hf/model/{owner}/{name}` and `.../readme`, S-17.14, the
 //! card in [`readme`]) and a repo's versions with their sizes and what is
 //! already on the computer (`GET /admin/hf/model/{owner}/{name}/versions`,
-//! S-17.17). Its routes are in [`routes`].
+//! S-17.17). Its routes are in [`routes`]. Checking a token (`POST
+//! /admin/hf/token/validate`, S-17.9, S-17.10) is in [`validate`], with
+//! what it remembers, in memory only.
 //!
 //! Every request to Hugging Face carries the token of S-17.5 ([`Hf::token`]):
 //! the caller's `X-Runvil-HF-Token` header; else, for the sign-in cookie
@@ -17,7 +19,7 @@
 //! input: bodies are read up to size limits far above any real answer, so
 //! a huge or broken answer is an error answer, never an exhausted Gateway
 //! (OVERNIGHT-DECISIONS.md, entries 31 and 32). Nothing is kept between
-//! requests.
+//! requests, except the token check's answers and limits (S-17.10).
 
 pub(crate) mod names;
 pub(crate) mod own_token;
@@ -26,6 +28,7 @@ mod routes;
 mod search;
 pub(crate) mod token;
 mod upstream;
+mod validate;
 pub(crate) mod versions;
 
 use std::fmt;
@@ -84,6 +87,8 @@ pub(crate) struct Hf {
     client: Client,
     /// The version list's disk work, one at a time per repo and list.
     disk: DiskWork,
+    /// The token check's memory and limits (S-17.10).
+    checks: validate::Checks,
 }
 
 impl fmt::Debug for Hf {
@@ -113,6 +118,7 @@ impl Hf {
             limit: LIMIT,
             client: hub::client()?,
             disk: Shared::new(),
+            checks: validate::Checks::default(),
         })
     }
 

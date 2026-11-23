@@ -209,6 +209,15 @@ export interface HfToken {
   stored: SecretStatus;
 }
 
+/** `POST /admin/hf/token/validate`'s answer (S-17.9). */
+export interface HfTokenCheck {
+  status: HfTokenCheckStatus;
+  retry_after_seconds: number | null;
+}
+
+/** What the check says (S-17.9). */
+export type HfTokenCheckStatus = "missing" | "valid" | "invalid" | "rate_limited" | "unavailable";
+
 /** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
 export interface HfTokenRequest {
   token: string;
@@ -430,13 +439,6 @@ export type LocalModelPending = "added" | "changed" | "removed";
 
 /** A removal's answers, for the OpenAPI document only. */
 export type LocalModelRemoveResult = LocalModelRemovedStaged | DryRunAnswer;
-
-/** What removing an entry removed with it (E-1.8). */
-export interface LocalModelRemoved {
-  local_model: string;
-  profiles: string[];
-  aliases: string[];
-}
 
 export * from "./api-2.ts";
 export * from "./operations.ts";

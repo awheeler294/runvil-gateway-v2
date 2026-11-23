@@ -21,3 +21,6 @@ on what's new. Newest last.
 - **11:04 AM, 14.6, feature 37a part g: programs can add, change and remove aliases and profiles one at a time.**
   Every safety check and the change log apply; a profile that is running shows it needs a restart.
   Nothing new on the page.
+- **12:10 PM, 14.7, feature 25 part a: the Hugging Face token can be saved, changed or removed through the settings.**
+  A new token is used from the next request, with no restart; it is saved encrypted and always shown
+  as "***". Nothing new on the page.

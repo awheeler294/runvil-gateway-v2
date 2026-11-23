@@ -2597,3 +2597,26 @@ The owner is asleep; these are within the spec and easy to change later.
      `set_by_environment` and stages nothing (S-17.8); start-up downloads
      read the token per model, so an apply counts from the next request
      (S-2.25). Two spec-side questions: SPEC-QUESTIONS.md rows 35 and 36.
+423. **The token check (25b plan, accepted by the conductor):** remembered
+     answers are kept in memory only, keyed by a hash of the token and the
+     address; a `Retry-After` from Hugging Face counts only as whole
+     seconds (a date counts as none); every check sent to Hugging Face
+     counts toward the caller's three, even one with no answer, while
+     waiting on another request's check or a remembered answer uses none;
+     the caller is the peer's IP, port ignored; a body sent with the
+     request is ignored.
+424. **The token check, after the 14.8 review (replaces part of 423):**
+     a check that never reaches Hugging Face (no connection, no answer)
+     does not count toward the caller's three, as S-17.10's words say;
+     every loopback address counts as one caller, so a program can't get
+     past the limit by using 127.0.0.2 and so on; a remembered
+     `rate_limited` answer gives the time still left. Whether "caller"
+     should mean the key or the page's cookie rather than the address:
+     SPEC-QUESTIONS.md row 37.
+425. **Tools run with a time limit (14.8, after the nvidia-smi test hung
+     once; KNOWN-PROBLEMS.md):** every limited tool (nvidia-smi,
+     hipinfo/rocminfo, llama-server's `--version`, `--help` and device
+     list, the cache questions) runs in a Windows job of its own; when its
+     time is up the whole job is stopped and one grace period (2 to 5 s,
+     counted from the stop) covers waiting for it and for its output.
+     Nothing outside that job is ever stopped.

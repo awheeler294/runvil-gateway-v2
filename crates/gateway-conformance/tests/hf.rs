@@ -6,7 +6,9 @@
 //! caller's own token (S-17.4, S-17.5, S-17.13 to S-17.17, S-3.3, S-3.8,
 //! S-3.15, C-8.5, C-11.2). In `hf/token_route.rs` (milestone 14.7):
 //! saving and clearing the owner's token, staged like any setting and used
-//! from the next request after the apply (S-17.8, S-2.25).
+//! from the next request after the apply (S-17.8, S-2.25). In
+//! `hf/token_check.rs` (milestone 14.8): checking a token (S-17.9,
+//! S-17.10).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -375,3 +377,7 @@ mod readme;
 #[cfg(test)]
 #[path = "hf/token_route.rs"]
 mod token_route;
+
+#[cfg(test)]
+#[path = "hf/token_check.rs"]
+mod token_check;

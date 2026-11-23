@@ -5,12 +5,13 @@ use std::collections::VecDeque;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use super::find::PROGRAM;
+use super::job::Tree;
 use super::record;
 
 /// How long a new build's `--version` may take (S-13.13).
@@ -91,7 +92,8 @@ const KEPT: u64 = 1024 * 1024;
 pub(crate) struct Bounds {
     /// How long it may run.
     pub(crate) limit: Duration,
-    /// How long its output is still waited for once it ended.
+    /// How long, once it ended or was stopped, it and its output are still
+    /// waited for, both within this one span.
     pub(crate) grace: Duration,
     /// The most bytes kept of each stream; the rest is read and dropped.
     pub(crate) most: u64,
@@ -104,8 +106,11 @@ pub(crate) struct Bounds {
 }
 
 /// Runs `command` with no input and its output collected, allowed `limit`,
-/// then stopped by its handle. Its output is waited for at most `grace`
-/// after it ends, since a process it started may hold the pipes open.
+/// then stopped by its handle together with every process it started (a
+/// job of its own, [`Bounds::tree`]). From the moment it ends or is
+/// stopped, one `grace` covers both the wait for it to end (Windows may
+/// hold a stopped program) and the wait for its output (a process it
+/// started may hold the pipes open); it is never waited for longer.
 /// Returns how it ended and its output (standard output, then standard
 /// error, trimmed; at most 1 MiB of each), or why it did not end and its
 /// output so far.
@@ -121,15 +126,32 @@ pub(crate) fn run_with_limit(
             grace,
             most: KEPT,
             stdout_only: false,
-            tree: false,
+            tree: true,
         },
     )
 }
 
 /// [`run_with_limit`] within `bounds`.
 pub(crate) fn run_bounded(
+    command: Command,
+    bounds: Bounds,
+) -> Result<(ExitStatus, String), (String, String)> {
+    run_stopping(command, bounds, stop)
+}
+
+/// Ends `child` and every process in its `tree` now, by their handles.
+fn stop(child: &mut Child, tree: Option<&Tree>) {
+    if let Some(tree) = tree {
+        tree.end();
+    }
+    let _ = child.kill();
+}
+
+/// [`run_bounded`], ending the program with `stop` when its time is up.
+fn run_stopping(
     mut command: Command,
     bounds: Bounds,
+    stop: impl FnOnce(&mut Child, Option<&Tree>),
 ) -> Result<(ExitStatus, String), (String, String)> {
     command
         .stdin(Stdio::null())
@@ -156,16 +178,26 @@ pub(crate) fn run_bounded(
         child.stderr.take().map(|stream| collect(stream, most)),
     ];
     let started = Instant::now();
+    // One grace from the moment it ended or was stopped covers both the
+    // wait for it to end and the wait for its output.
+    let mut deadline = None;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
             Ok(None) if started.elapsed() >= bounds.limit => {
-                if let Some(tree) = &tree {
-                    tree.end();
+                let until = Instant::now() + bounds.grace;
+                deadline = Some(until);
+                stop(&mut child, tree.as_ref());
+                // Never waited for without a limit once its time is up.
+                let left = until.saturating_duration_since(Instant::now());
+                if wait_within(&mut child, left).is_none() {
+                    tracing::warn!(
+                        "{:?} was stopped after {} but has not ended yet",
+                        command.get_program(),
+                        span(bounds.limit)
+                    );
                 }
-                let _ = child.kill();
-                let _ = child.wait();
-                break Err(format!("no answer within {} s", bounds.limit.as_secs()));
+                break Err(format!("no answer within {}", span(bounds.limit)));
             }
             Ok(None) => thread::sleep(POLL),
             Err(error) => break Err(error.to_string()),
@@ -174,8 +206,7 @@ pub(crate) fn run_bounded(
     // Whatever it started and left running ends with its tree, which
     // closes the pipes too.
     drop(tree);
-    let grace = bounds.grace;
-    let deadline = Instant::now() + grace;
+    let deadline = deadline.unwrap_or_else(|| Instant::now() + bounds.grace);
     let output: Vec<String> = readers
         .into_iter()
         .flatten()
@@ -189,6 +220,29 @@ pub(crate) fn run_bounded(
     match status {
         Ok(status) => Ok((status, output)),
         Err(reason) => Err((reason, output)),
+    }
+}
+
+/// `limit` in words: whole seconds as `N s`, anything else as `N ms`.
+fn span(limit: Duration) -> String {
+    if limit.subsec_nanos() == 0 {
+        format!("{} s", limit.as_secs())
+    } else {
+        format!("{} ms", limit.as_millis())
+    }
+}
+
+/// Waits at most `within` for `child` to end; how it ended, or `None`
+/// when it has not (Windows may hold a stopped program a long while, for
+/// example while a file it opened is being scanned).
+pub(crate) fn wait_within(child: &mut Child, within: Duration) -> Option<ExitStatus> {
+    let deadline = Instant::now() + within;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status),
+            Ok(None) if Instant::now() < deadline => thread::sleep(POLL),
+            Ok(None) | Err(_) => return None,
+        }
     }
 }
 

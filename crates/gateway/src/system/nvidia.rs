@@ -24,7 +24,7 @@ pub(crate) const GENERATIONS: [&str; 2] = ["--query-gpu=compute_cap", "--format=
 const NOTHING_FOUND: i32 = 6;
 
 /// How long its output is waited for after it ends.
-const OUTPUT_GRACE: Duration = Duration::from_secs(2);
+pub(crate) const OUTPUT_GRACE: Duration = Duration::from_secs(2);
 
 /// What the lookup reads from the environment (S-12.3).
 #[derive(Debug, Clone, Default)]

@@ -183,3 +183,23 @@ pub(super) fn model_page(
     page.insert("siblings".to_owned(), Value::Array(siblings));
     json_answer(200, &Value::Object(page))
 }
+
+/// `GET /api/whoami-v2`, the token check (S-17.9): 200 for a token in
+/// [`HfConfig::tokens`], else 401 as Hugging Face answers a bad one.
+pub(super) fn whoami(config: &HfConfig, received: &Received) -> Response {
+    let sent = received
+        .header(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.strip_prefix("Bearer "));
+    if sent.is_some_and(|token| config.tokens.iter().any(|known| known == token)) {
+        return json_answer(200, &json!({"type": "user", "name": "fake-user"}));
+    }
+    let message = "Invalid credentials in Authorization header";
+    answer(
+        401,
+        &[
+            ("content-type", "application/json; charset=utf-8"),
+            ("x-error-message", message),
+        ],
+        json!({"error": message}).to_string(),
+    )
+}

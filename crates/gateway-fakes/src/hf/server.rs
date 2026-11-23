@@ -141,6 +141,12 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
             let lookup = Lookup::new(&shared, &config, None, org, repo, revision, rest);
             lookup.map_or_else(|refusal| *refusal, |lookup| raw(&lookup))
         }
+        ["api", "whoami-v2"] if received.method == "GET" => {
+            if let Some(gate) = config.whoami_wait_for.as_deref() {
+                wait_for_gate(&shared.root, gate).await;
+            }
+            super::pages::whoami(&config, &received)
+        }
         ["api", "models"] if read => super::pages::search(&shared.root, &config, &received),
         ["api", "models", org, repo] if read => {
             // A gated repo's page is public; only its files are gated.

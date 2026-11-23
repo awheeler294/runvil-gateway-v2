@@ -112,3 +112,62 @@ feature 35.
    for the cookie (`tests/download/hf_token.rs`), and the order after an
    apply is file, then `HF_TOKEN`, then saved (`effects::own_hf_token`,
    inside, plus file then `HF_TOKEN` from outside).
+
+## Done: 25b (milestone 14.8)
+
+**What the Gateway now does.** `POST /admin/hf/token/validate` says
+whether Hugging Face accepts a token: the caller's `X-Runvil-HF-Token`,
+else, for the owner's page, the Gateway's own token, else none
+(`missing`, nothing asked). It asks `<[hf] base_url>/api/whoami-v2`
+with the token, following redirects as S-17.4 says (the token never
+goes past Hugging Face's own address), within 10 seconds, and answers
+`valid` (2xx), `invalid` (401), `rate_limited` (429, with
+`retry_after_seconds` from `Retry-After`) or `unavailable` (anything
+else, no answer in time, no connection). It remembers answers in memory
+only, by the token's SHA-256 and the address (`valid` and `invalid` an
+hour, others 15 seconds or `Retry-After`, at most 4,096). Each caller
+address may reach Hugging Face 3 times an hour (at most 4,096
+addresses). A second request for a token already being checked waits
+up to 30 seconds for that check's answer. This computer only, with the
+key or the cookie; the cross-site check covers it. It takes no body.
+The token, and its hash, never reach an answer or the log.
+
+**Decisions (accepted by the conductor).** `Retry-After` counts only
+as whole seconds (a date counts as none); every check sent counts
+toward the caller's 3, even one with no answer, while a kept answer or
+waiting for another's check uses none; the caller is the peer's
+address, its port aside; a body sent is ignored.
+
+**Files.** New: `hf/validate.rs`, `hf/validate/routes.rs`,
+`hf/validate/memory.rs` (split so each stays small), their tests, and
+`hf/examples/check_hf_token.json`. Changed: `hf.rs`, `http-tests.rs`,
+the docs and the page's generated types, `not-yet-built.txt` (S-17.9
+and S-17.10 done; S-17.4 and S-17.5 narrowed to the relay and S-9.18).
+Fake Hugging Face: `GET /api/whoami-v2`, its `tokens` and its
+`whoami_wait_for` hold. Conformance: new `tests/hf/token_check.rs`
+(with the test from runvil-gateway#25), and the route added to the
+list of routes that change something (cross-site checks).
+
+**Left.** 25c to 25e as planned. The check's button on the page comes
+with feature 35.
+
+### Review fixes (14.8)
+1. Every loopback address (all of `127.0.0.0/8`, `::1`, and IPv4
+   loopback written as IPv6) counts as one caller, so other loopback
+   addresses can't get around the 3-an-hour limit or fill the table.
+   Answers stay remembered by the token's hash and the Hugging Face
+   address, as S-17.10 says.
+2. Only checks that reach Hugging Face count: a check with no connection
+   or no answer in 10 seconds is given back to its caller (the spec wins
+   over decision 423's wording).
+3. A remembered `rate_limited` gives the seconds still to wait (rounded
+   up, at least 1 while it is remembered), not Hugging Face's first
+   figure.
+4. Stronger tests: the hiding test runs a real check first, then looks
+   for the token and its hash (hex, either case, and as bytes) in what
+   `Debug` shows. The 10-second limit and the waiting are now proven
+   from outside, with the fake holding the check: both requests answer
+   `unavailable` after 10 to 30 seconds, from one check.
+5. New inside test: a `Retry-After` of 60 is remembered past 15
+   seconds and counts down, then Hugging Face is asked again. The
+   checks now read the time through a clock that tests can move.

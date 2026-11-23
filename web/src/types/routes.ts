@@ -48,6 +48,7 @@ export interface Routes {
     | "/admin/config-apply"
     | "/admin/config-revert"
     | "/admin/downloads"
+    | "/admin/hf/token/validate"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
     | "/admin/llama/backend"

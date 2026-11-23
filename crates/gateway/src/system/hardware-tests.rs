@@ -155,10 +155,15 @@ fn s13_5_an_nvidia_smi_that_runs_too_long_adds_nothing() {
     let dir = Scratch::new("nvidia-smi-slow");
     // It never ends; cmd's own loop, so stopping it leaves nothing behind.
     let places = stand_in(&dir, ":loop\r\ngoto loop");
-    let limit = Duration::from_millis(500);
+    // Long enough for cmd.exe to start on a busy computer (KNOWN-PROBLEMS.md,
+    // 2026-11-23: 500 ms stopped it before it wrote its run).
+    let limit = Duration::from_secs(2);
+    let margin = Duration::from_secs(2);
     let started = Instant::now();
     assert_eq!(nvidia_cards(&places, limit), (Vec::new(), None));
-    assert!(started.elapsed() < Duration::from_secs(5));
+    let took = started.elapsed();
+    assert!(took < limit + nvidia::OUTPUT_GRACE + margin, "{took:?}");
+    // Asked once: no card, so the CUDA version is not asked for.
     assert_eq!(runs(&dir), 1);
 
     // The cards answer, but the CUDA version question runs too long: the
@@ -170,8 +175,43 @@ fn s13_5_an_nvidia_smi_that_runs_too_long_adds_nothing() {
     );
     let started = Instant::now();
     assert_eq!(nvidia_cards(&places, limit), (vec!["8.6".to_owned()], None));
-    assert!(started.elapsed() < Duration::from_secs(5));
+    // The cards' answer came within its limit, then the version's ran out.
+    let took = started.elapsed();
+    assert!(took < limit * 2 + nvidia::OUTPUT_GRACE + margin, "{took:?}");
     assert_eq!(runs(&dir), 2);
+}
+
+#[cfg(windows)]
+#[test]
+fn s13_5_an_nvidia_smi_that_runs_too_long_is_stopped_with_what_it_started() {
+    // KNOWN-PROBLEMS.md, 2026-11-23: the stand-in starts a `PING` that
+    // holds the output pipes (and its own `ping.txt`) open for 20 s, then
+    // never ends. Stopping only `cmd.exe` left the `PING` running.
+    let dir = Scratch::new("nvidia-smi-tree");
+    let places = stand_in(
+        &dir,
+        "start /b \"\" PING.EXE -n 20 127.0.0.1 >\"%~dp0ping.txt\"\r\n:loop\r\ngoto loop",
+    );
+    let limit = Duration::from_secs(3);
+    let started = Instant::now();
+    assert_eq!(nvidia_cards(&places, limit), (Vec::new(), None));
+    let took = started.elapsed();
+    assert!(
+        took < limit + nvidia::OUTPUT_GRACE + Duration::from_secs(2),
+        "{took:?}"
+    );
+    assert_eq!(runs(&dir), 1);
+    let ping = dir.join("ping.txt");
+    assert!(ping.is_file(), "the stand-in did not get to start its PING");
+    // The PING ended with the stand-in, so its file is free at once.
+    let freed = (0..20).any(|_| {
+        let removed = fs::remove_file(&ping).is_ok();
+        if !removed {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        removed
+    });
+    assert!(freed, "the PING the stand-in started is still running");
 }
 
 #[test]

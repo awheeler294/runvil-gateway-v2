@@ -481,12 +481,10 @@ S-16.54
 S-17.1
 S-17.2
 S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); a refused token read again without it (S-17.6); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
-S-17.4  partly built: the relay and the token check (S-17.9, S-17.11) do not exist yet
-S-17.5  partly built: the relay (S-17.11), the token check (S-17.9) and S-9.18's question are not built yet
+S-17.4  partly built: the relay (S-17.11) does not exist yet
+S-17.5  partly built: the relay (S-17.11) and S-9.18's question are not built yet
 S-17.6
 S-17.7
-S-17.9
-S-17.10
 S-17.11
 S-17.12
 S-17.15  partly built: the relay (S-17.11) and ModelScope's fields (S-17.29) are not built yet

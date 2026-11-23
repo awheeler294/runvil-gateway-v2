@@ -204,6 +204,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("PUT", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
         ("DELETE", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
         (
+            "POST",
+            "/admin/hf/token/validate",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
             "GET",
             "/admin/hf/model/{owner}/{name}",
             Access::ThisComputerKeyOrCookie,

@@ -36,6 +36,11 @@
 //!   file. Cards are public, so gated repos answer too.
 //! - `GET /api/avatars/<owner>`: 404, so the page falls back to its own
 //!   mark (S-20.29).
+//! - `GET /api/whoami-v2`: the token check (S-17.9): 200 with
+//!   `{"type": "user", "name": "fake-user"}` for `Authorization: Bearer
+//!   <token>` naming one of [`HfConfig::tokens`], else 401 with
+//!   `{"error": "Invalid credentials in Authorization header"}`; held while
+//!   [`HfConfig::whoami_wait_for`] says so.
 //!
 //! The search and model pages take each repo's details from
 //! [`HfConfig::models`]; a repo with a `.gguf` file has the tag `gguf`.
@@ -100,6 +105,13 @@ pub struct HfConfig {
     pub missing_repo_404: bool,
     /// The search results' and model pages' details, by `<org>/<repo>`.
     pub models: BTreeMap<String, ModelDetails>,
+    /// The tokens `GET /api/whoami-v2` accepts (S-17.9): 200 with
+    /// `Authorization: Bearer <token>` for one of them, else 401.
+    pub tokens: Vec<String>,
+    /// Hold each `GET /api/whoami-v2` until a file of this name exists in
+    /// the fake's folder, so a test decides when the check answers; at most
+    /// a minute, then it goes on anyway.
+    pub whoami_wait_for: Option<String>,
 }
 
 /// A repo's details on the search and model pages. Every field may be left

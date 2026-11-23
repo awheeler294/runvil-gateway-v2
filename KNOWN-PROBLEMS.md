@@ -721,3 +721,40 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   0.80 s in three runs, and 1.03 s (`or`) and 1.16 s (`%`) once each. The
   test now covers every arithmetic operator at
   the new limit and mixes at both limits. Not rerun-and-ignored.
+
+## 2026-11-23 (sprint 14, during 14.8's review fixes): the nvidia-smi time-limit test hung once
+
+- **Test:** `system::hardware::tests::s13_5_an_nvidia_smi_that_runs_too_long_adds_nothing`
+  (`crates/gateway/src/system/hardware-tests.rs`), which gives a stand-in
+  `nvidia-smi` (a cmd loop that never ends) a 500 ms limit.
+- **What it printed:** nothing captured (a filtered gateway nextest piece);
+  it ran 364 seconds, then passed alone in 1.2 seconds.
+- **What else was running:** only that helper's own nextest piece; no
+  browser tests, no push, no other helper.
+- **Failed once more, in the review of the fix:** the same test, at
+  `hardware-tests.rs:162`: `left: 0, right: 1` (the stand-in was stopped
+  before it wrote its run, so it never got going within 500 ms). Only the
+  reviewer's own filtered nextest run was running.
+- **Fix:** the cause of the 364-second hang is not proven: it could not
+  be made to happen again (320 timed runs and the stress runs below found
+  no hang). What was wrong in the code, and is fixed: once a tool's time
+  was up, the Gateway stopped only the tool itself, then waited for it to
+  end with no limit. If Windows holds a stopped program (most likely: a
+  new stand-in file being scanned, which also slows the stand-ins' start
+  under load), that wait never ends; anything the tool had started kept
+  running and held its output open. Now every tool run with a time limit
+  (nvidia-smi, hipinfo or rocminfo, llama-server's `--version`, `--help`
+  and device list, and the other apps' cache questions) runs in a job of
+  its own; when its time is up the whole job is stopped, and one grace
+  period (1 s for the cache questions, 2 s for most tools, 5 s for
+  `--version`), counted from the stop, covers both the wait for it to end
+  and the wait for its output. Then the Gateway answers anyway and logs
+  it. Limits under a second are logged in milliseconds. The tests: three
+  new ones failed first and pass now (a stopped tool's children end with
+  it; the wait after a stop has a limit, inside and through the whole
+  run); the stand-in tests now allow 2 to 3 seconds, enough for cmd.exe
+  to start, and still check it was asked once and added nothing.
+  Stress check (the test 30 times with the other `system` tests): 7 to 8
+  failures in 30 before; 30 of 30 passed after. The `LEAK` of
+  `s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`
+  no longer shows. Not rerun-and-ignored.

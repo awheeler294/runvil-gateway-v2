@@ -1,7 +1,7 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
 // Each operation's answer when it works, and its request body (E-2.1).
 
-import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, ApplyAnswer, CancelledDownload, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EnvAnswer, Health, HfToken, HfTokenRequest, HfTokenResult, LibraryList, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, ModelInfo, ModelList, ModelPath, ModelVersions, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel } from "./api.ts";
+import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, ApplyAnswer, CancelledDownload, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EnvAnswer, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, ModelInfo, ModelList, ModelPath, ModelVersions, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel } from "./api.ts";
 
 export type ListAliasesAnswer = Aliases;
 export type AddAliasAnswer = DryRunAnswer;
@@ -38,6 +38,7 @@ export type GetHfTokenAnswer = HfToken;
 export type SetHfTokenAnswer = HfTokenResult;
 export type SetHfTokenBody = HfTokenRequest;
 export type RemoveHfTokenAnswer = HfTokenResult;
+export type CheckHfTokenAnswer = HfTokenCheck;
 export type ListLibraryAnswer = LibraryList;
 export type RemoveModelFilesAnswer = RemovedModel;
 export type RemoveModelFilesBody = RemoveRequest;

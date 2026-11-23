@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 32] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 33] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -165,6 +165,7 @@ mod tests {
             Some(r#"{"token": "hf_cross_site_token"}"#),
         ),
         ("DELETE", "/admin/hf/token", None),
+        ("POST", "/admin/hf/token/validate", None),
         ("POST", "/admin/config-revert", None),
         ("POST", "/admin/config-apply", None),
         ("POST", "/shutdown", None),
