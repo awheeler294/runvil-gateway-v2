@@ -128,13 +128,19 @@ pub(crate) fn print(places: Option<&Places>, config_without_home: Option<PathBuf
     let facts = Facts {
         places,
         config_without_home,
-        exists: &|path| path.try_exists().unwrap_or(false),
+        exists: &there,
         running: &|file| discovery::live_elsewhere(file, own_pid).is_some(),
     };
     let text = serde_json::to_string_pretty(&report(&facts)).unwrap_or_default();
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{text}");
     let _ = out.flush();
+}
+
+/// Whether `path` is there. A path on another computer, a device or a
+/// drive letter with no device now is never looked at (S-2.18): not there.
+fn there(path: &Path) -> bool {
+    !crate::settings::untouchable(path) && path.try_exists().unwrap_or(false)
 }
 
 #[cfg(test)]

@@ -65,7 +65,9 @@ fn main() -> ExitCode {
         let chosen = places
             .settings_candidates(command_line.config(), var)
             .choose(std::path::Path::is_file);
-        places.with_settings_file(chosen.path)
+        places
+            .with_settings_file(chosen.path)
+            .with_passed_over(chosen.passed_over)
     });
     #[cfg(debug_assertions)]
     if let Err(refusal) = guard(&places, Vec::new()) {
@@ -140,7 +142,8 @@ fn main() -> ExitCode {
 /// (S-2.3): a variable already set wins. Its unreadable lines are reported
 /// when the settings are read ([`startup::config_file::read_settings`]).
 /// Gives the places worked out again from the environment, the settings
-/// file and the `--scan-dir` folders kept.
+/// file (and the places passed over choosing it) and the `--scan-dir`
+/// folders kept.
 fn load_dot_env(places: &Places) -> Places {
     let file = settings::dot_env::read(&settings::dot_env::beside(&places.settings_file));
     for (name, value) in &file.values {
@@ -151,6 +154,7 @@ fn load_dot_env(places: &Places) -> Places {
     Places::from_env(|name| std::env::var_os(name)).map_or(places.clone(), |fresh| {
         fresh
             .with_settings_file(places.settings_file.clone())
+            .with_passed_over(places.passed_over.clone())
             .with_scan_dir_args(places.scan_dir_args.clone(), places.working_dir.clone())
     })
 }

@@ -79,6 +79,9 @@ pub(crate) struct Places {
     /// The settings file (C-12.1): until [`Places::with_settings_file`], the
     /// default `<home>/.runvil/gateway.toml`.
     pub(crate) settings_file: PathBuf,
+    /// The places passed over without a look while choosing the settings
+    /// file (S-2.18, S-2.19), for the log.
+    pub(crate) passed_over: Vec<PathBuf>,
     /// `<home>/.runvil/runtime` (S-2.16); saved conversations go to its
     /// `llama-slots` (S-11.11).
     pub(crate) runtime_dir: PathBuf,
@@ -162,6 +165,7 @@ impl Places {
             launch_lock: run_dir.join("gateway.json.lock"),
             log_file: logs_dir.join("gateway.log"),
             settings_file: state_dir.join(config_file::FILE_NAME),
+            passed_over: Vec::new(),
             runtime_dir: state_dir.join("runtime"),
             llama_dir: state_dir.join("llama.cpp"),
             models_dir: state_dir.join("models"),
@@ -240,6 +244,14 @@ impl Places {
     #[must_use]
     pub(crate) fn with_settings_file(mut self, path: PathBuf) -> Self {
         self.settings_file = path;
+        self
+    }
+
+    /// These places with `passed_over`, the places passed over while
+    /// choosing the settings file.
+    #[must_use]
+    pub(crate) fn with_passed_over(mut self, passed_over: Vec<PathBuf>) -> Self {
+        self.passed_over = passed_over;
         self
     }
 

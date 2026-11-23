@@ -163,4 +163,28 @@ mod tests {
         assert!(!discovery_path(&home).exists());
         home.remove().unwrap();
     }
+
+    #[test]
+    fn c12_1_c12_5_a_settings_file_over_1_mib_stops_with_the_reason_in_the_log() {
+        let home = TestHome::new(
+            "c12_1_c12_5_a_settings_file_over_1_mib_stops_with_the_reason_in_the_log",
+        )
+        .unwrap();
+        let path = settings_path(&home);
+        write_settings(&path, "big-key");
+        let text = fs::read_to_string(&path).unwrap() + "# " + &"x".repeat(1 << 20) + "\n";
+        fs::write(&path, text).unwrap();
+        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+        assert!(!finished.status.success());
+        let said = log(&home);
+        assert!(
+            said.contains(&format!(
+                "cannot read config file {}: the file is larger than 1 MiB",
+                path.display()
+            )),
+            "{said}"
+        );
+        assert!(!discovery_path(&home).exists());
+        home.remove().unwrap();
+    }
 }

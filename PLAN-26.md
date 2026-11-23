@@ -378,3 +378,52 @@ part of 26b fits this milestone; the rest is listed below.
 2. An empty `${}` names no variable.
 3. The names come from the start-up resolver (`expand.rs` `resolve`),
    not a copy of it.
+
+## Done: start-up drive check (milestone 13.1)
+
+Feature 26, the 12.17 review's left-over item.
+
+- **What the Gateway now does.** The settings file is judged before
+  anything at it or beside it is touched (`settings/network.rs`
+  `settings_file_place`): on another computer or a device the start stops
+  with S-2.18's own message, `the settings file (<path>) is a network or
+  device path; ...`; on a drive letter with no device now there is no file
+  there (as before). It is then read through `read_capped`, so a file over
+  1 MiB stops the start with `cannot read config file <path>: the file is
+  larger than 1 MiB` (proposed decision; the spec sets no size).
+- The check comes first in the start-up read (before the `.env` and saved
+  keys beside the file), in the install command's read, and in
+  `load_or_create` itself.
+- Choosing the file (C-12.1) no longer looks at another computer:
+  `RUNVIL_GATEWAY_CONFIG` naming one is used unlooked-at (so the start
+  stops with the reason); a `gateway.toml` beside the program or in the
+  working folder on another computer, or any candidate on a letter with no
+  device, is passed over (proposed decision). `diagnostics` reports such a
+  place as not there without looking.
+- Other readers checked: `/admin/env` already used `read_capped`; the
+  library's Clear only resolves the path through its own may-touch check;
+  there is no reload or old-settings importer yet (S-2.9 not built).
+- Tests: 6 inside, 1 outside (over 1 MiB; a network path cannot be tried
+  from outside, as test builds' safeguard refuses any settings file
+  outside the temporary folder first). not-yet-built.txt: the settings
+  file's own path is off S-2.18's line.
+- Files: `settings.rs`, `settings/network.rs`, `settings/network-tests.rs`
+  (new), `startup/config_file.rs`, `startup/diagnostics.rs` and its tests,
+  `gateway-conformance/tests/settings_file.rs`, `not-yet-built.txt`.
+- **Review fixes (13.1).** A settings file inside another app's private
+  folder now stops the start with S-2.19's message (judged from its text;
+  S-2.19's line in not-yet-built.txt names it). A relative `--config` or
+  `RUNVIL_GATEWAY_CONFIG` is read from the working folder first, then
+  judged. Each `gateway.toml` place passed over (beside the program or in
+  the working folder, on another computer, a device, a letter with no
+  device or in a private folder) gets one log line naming it, never
+  anything in it. The 1 MiB cap stays (the conductor's decision).
+  `config_file.rs`'s tests moved to `config_file-tests.rs` (same folder)
+  to stay under 500 lines; `startup/places.rs` and `main.rs` carry the
+  passed-over places to the log.
+- Left: the rest of 26b (`GET /admin/config`).
+
+### Left for later
+
+- 26e must refuse to write a settings file over 1 MiB, with a clear error,
+  so the Gateway never writes a file it would then refuse to read.

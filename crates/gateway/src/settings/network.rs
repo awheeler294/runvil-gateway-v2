@@ -27,8 +27,8 @@ pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
     )
 }
 
-/// The most bytes read from `.env` or the settings file for the settings
-/// routes and `.env` at start-up: 1 MiB.
+/// The most bytes read from `.env` or the settings file, at start-up and
+/// for the settings routes: 1 MiB.
 pub(crate) const READ_CAP: usize = 1 << 20;
 
 /// Whether `path` must never be touched: it names another computer or a
@@ -60,3 +60,33 @@ pub(crate) fn read_capped(path: &Path) -> std::io::Result<String> {
     }
     String::from_utf8(bytes).map_err(|_| Error::new(ErrorKind::InvalidData, "not UTF-8 text"))
 }
+
+/// S-2.18 for the settings file `path`, judged before anything at it or
+/// beside it is touched: on another computer or a device the start stops
+/// with S-2.18's message, inside another app's private folder with
+/// S-2.19's (judged from the text); on a drive letter with no device now (a network
+/// drive not connected) there is no file there, and nothing is touched.
+pub(crate) fn settings_file_place(path: &Path) -> Result<(), super::SettingsError> {
+    if is_network_path(&path.to_string_lossy()) {
+        return Err(super::SettingsError::Refused(network_path_problem(
+            "the settings file",
+            path,
+        )));
+    }
+    if super::protected::is_private(path) {
+        return Err(super::SettingsError::Refused(
+            super::protected::private_problem("the settings file", &path.display().to_string()),
+        ));
+    }
+    if crate::library::browse::drives::without_device(path) {
+        return Err(super::SettingsError::Read {
+            path: path.to_path_buf(),
+            source: std::io::Error::new(std::io::ErrorKind::NotFound, "Path does not exist"),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "network-tests.rs"]
+mod tests;

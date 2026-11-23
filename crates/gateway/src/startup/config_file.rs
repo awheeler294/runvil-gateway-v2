@@ -6,8 +6,18 @@
 //!
 //! A file named with `--config` is used even when it is missing, so the
 //! start stops with the reason rather than quietly reading another file
-//! (OVERNIGHT-DECISIONS.md 81). [`read_settings`] reads it and writes the
-//! first-run files.
+//! (OVERNIGHT-DECISIONS.md 81). A relative `--config` or variable is read
+//! from the working folder first, and then judged like any other path.
+//!
+//! No place on another computer, a device, a drive letter with no device
+//! now (S-2.18) or another app's private folder (S-2.19) is looked at while
+//! choosing. A `--config` or variable naming such a place is used unlooked
+//! at, so [`read_settings`] stops the start with S-2.18's or S-2.19's
+//! reason ([`settings::settings_file_place`]); a variable on a letter with
+//! no device now names no file. A `gateway.toml` beside the program or in
+//! the working folder in such a place is passed over, and the log names
+//! each place passed over ([`passed_over_lines`]), never anything in it.
+//! [`read_settings`] reads the file and writes the first-run files.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -19,6 +29,7 @@ use super::registry::{self, Registry};
 use crate::log::Secrets;
 use crate::settings;
 use crate::settings::profiles::Selection;
+use crate::settings::protected::is_private;
 
 /// The settings file's name everywhere but `--config` and the variable.
 pub(crate) const FILE_NAME: &str = "gateway.toml";
@@ -48,6 +59,28 @@ pub(crate) struct Chosen {
     pub(crate) path: PathBuf,
     /// How it was found.
     pub(crate) how: How,
+    /// The places passed over before it without a look (S-2.18, S-2.19).
+    pub(crate) passed_over: Vec<PathBuf>,
+}
+
+/// The log line for each place in `places`, passed over without a look
+/// while choosing the settings file.
+pub(crate) fn passed_over_lines(places: &[PathBuf]) -> Vec<String> {
+    places
+        .iter()
+        .map(|place| {
+            format!(
+                "did not look for a settings file at {}: a place on another computer, a device, a drive with no device now or another app's private folder is never looked at",
+                place.display()
+            )
+        })
+        .collect()
+}
+
+/// Whether the settings file `path` is refused from its text: another
+/// computer or a device (S-2.18), or another app's private folder (S-2.19).
+fn refused_by_text(path: &Path) -> bool {
+    settings::is_network_path(&path.to_string_lossy()) || is_private(path)
 }
 
 /// Where to look, as the environment gives it.
@@ -87,22 +120,46 @@ impl Candidates {
     /// Chooses the file as the module says; `is_file` says whether a path
     /// names an existing file.
     pub(crate) fn choose(&self, is_file: impl Fn(&Path) -> bool) -> Chosen {
-        self.found(is_file)
-            .unwrap_or_else(|| chosen(self.default.clone(), How::StateFolder))
+        let (found, passed_over) = self.look(is_file);
+        let (path, how) = found.unwrap_or_else(|| (self.default.clone(), How::StateFolder));
+        Chosen {
+            path,
+            how,
+            passed_over,
+        }
     }
 
     /// The file chosen before the default one: `--config`'s, or the first
     /// existing file of the others; `None` when only the default is left.
     pub(crate) fn found(&self, is_file: impl Fn(&Path) -> bool) -> Option<Chosen> {
+        let (found, passed_over) = self.look(is_file);
+        found.map(|(path, how)| Chosen {
+            path,
+            how,
+            passed_over,
+        })
+    }
+
+    /// The file chosen before the default one, if any, and the places
+    /// passed over without a look.
+    fn look(&self, is_file: impl Fn(&Path) -> bool) -> (Option<(PathBuf, How)>, Vec<PathBuf>) {
+        let resolved = |path: PathBuf| match &self.working_dir {
+            Some(folder) if path.is_relative() => folder.join(path),
+            _ => path,
+        };
         if let Some(path) = &self.command_line {
-            return Some(chosen(path.clone(), How::CommandLine));
+            return (Some((resolved(path.clone()), How::CommandLine)), Vec::new());
         }
         let variable = self
             .variable
             .as_ref()
             .filter(|value| !value.is_empty())
-            .map(PathBuf::from);
-        let found = [
+            .map(|value| resolved(PathBuf::from(value)));
+        if let Some(path) = variable.as_ref().filter(|path| refused_by_text(path)) {
+            return (Some((path.clone(), How::Variable)), Vec::new());
+        }
+        let mut passed_over = Vec::new();
+        for (path, how) in [
             (variable, How::Variable),
             (
                 self.program_dir.as_ref().map(|dir| dir.join(FILE_NAME)),
@@ -112,17 +169,17 @@ impl Candidates {
                 self.working_dir.as_ref().map(|dir| dir.join(FILE_NAME)),
                 How::WorkingFolder,
             ),
-        ]
-        .into_iter()
-        .find_map(|(path, how)| path.filter(|path| is_file(path)).map(|path| (path, how)));
-        found.map(|(path, how)| chosen(path, how))
+        ] {
+            let Some(path) = path else { continue };
+            if settings::untouchable(&path) || is_private(&path) {
+                passed_over.push(path);
+            } else if is_file(&path) {
+                return (Some((path, how)), passed_over);
+            }
+        }
+        (None, passed_over)
     }
 }
-
-fn chosen(path: PathBuf, how: How) -> Chosen {
-    Chosen { path, how }
-}
-
 /// Reads the settings file (writing the first-run files when it is the
 /// default one and missing, C-12.1), with the problems of the `.env` file
 /// beside it (S-2.3; `main` loaded its variables already) and the keys
@@ -142,7 +199,12 @@ pub(crate) fn read_settings(
 ) -> Result<(settings::Settings, Places), StartError> {
     let path = &places.settings_file;
     let is_default = *path == places.state_dir.join(FILE_NAME);
+    for line in passed_over_lines(&places.passed_over) {
+        tracing::warn!("{line}");
+    }
     tracing::info!("using the settings file {}", path.display());
+    // S-2.18 and S-2.19, before the `.env` and the saved keys beside it are read.
+    settings::settings_file_place(path)?;
     let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
     // The saved keys (S-2.13), hidden from the log as soon as read (S-3.15);
     // those that must be entered again are named (S-2.14).
@@ -204,6 +266,11 @@ fn overlaps(places: &Places, path: &Path) -> Result<(), settings::SettingsError>
 pub(crate) fn places_without_serving(places: &Places) -> Result<Places, String> {
     let path = &places.settings_file;
     let is_default = *path == places.state_dir.join(FILE_NAME);
+    for line in passed_over_lines(&places.passed_over) {
+        tracing::warn!("{line}");
+    }
+    // S-2.18 and S-2.19, before the file is looked for.
+    settings::settings_file_place(path).map_err(|error| error.to_string())?;
     let with_folders = if is_default && !path.exists() {
         places.clone()
     } else {
@@ -312,59 +379,5 @@ fn first_run_state(places: &Places, pid: u32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::ffi::OsString;
-    use std::path::{Path, PathBuf};
-
-    use super::{Candidates, How};
-
-    fn candidates() -> Candidates {
-        Candidates {
-            command_line: None,
-            variable: Some(OsString::from("var.toml")),
-            program_dir: Some(PathBuf::from("exe")),
-            working_dir: Some(PathBuf::from("cwd")),
-            default: PathBuf::from("home/.runvil/gateway.toml"),
-        }
-    }
-
-    #[test]
-    fn c12_1_the_first_existing_file_is_used_in_the_contracts_order() {
-        let all = |_: &Path| true;
-        let chosen = candidates().choose(all);
-        assert_eq!(
-            (chosen.path, chosen.how),
-            (PathBuf::from("var.toml"), How::Variable)
-        );
-        let not_var = |path: &Path| path != Path::new("var.toml");
-        let chosen = candidates().choose(not_var);
-        assert_eq!(chosen.path, Path::new("exe").join("gateway.toml"));
-        assert_eq!(chosen.how, How::BesideProgram);
-        let only_cwd = |path: &Path| path.starts_with("cwd");
-        let chosen = candidates().choose(only_cwd);
-        assert_eq!(chosen.path, Path::new("cwd").join("gateway.toml"));
-        assert_eq!(chosen.how, How::WorkingFolder);
-        let chosen = candidates().choose(|_| false);
-        assert_eq!(chosen.path, PathBuf::from("home/.runvil/gateway.toml"));
-        assert_eq!(chosen.how, How::StateFolder);
-    }
-
-    #[test]
-    fn c12_1_config_on_the_command_line_wins_even_when_missing() {
-        let mut given = candidates();
-        given.command_line = Some(PathBuf::from("mine.toml"));
-        let chosen = given.choose(|_| false);
-        assert_eq!(
-            (chosen.path, chosen.how),
-            (PathBuf::from("mine.toml"), How::CommandLine)
-        );
-    }
-
-    #[test]
-    fn c12_1_an_empty_variable_counts_as_not_set() {
-        let mut given = candidates();
-        given.variable = Some(OsString::new());
-        let chosen = given.choose(|path: &Path| path.as_os_str().is_empty());
-        assert_eq!(chosen.how, How::StateFolder);
-    }
-}
+#[path = "config_file-tests.rs"]
+mod tests;

@@ -91,3 +91,19 @@ fn s1_27_with_no_home_folder_every_place_under_it_is_null() {
     }
     assert!(!asked.get(), "no discovery file to look at");
 }
+
+#[test]
+#[cfg(windows)]
+fn s1_27_s2_18_a_place_on_another_computer_or_a_device_is_never_looked_at() {
+    let file =
+        std::env::temp_dir().join(format!("rgw-unit-diagnostics-{}.toml", std::process::id()));
+    std::fs::write(&file, "").unwrap();
+    assert!(super::there(&file));
+    // A device path to the same file: judged from its text, never looked at.
+    assert!(!super::there(Path::new(&format!(
+        r"\??\{}",
+        file.display()
+    ))));
+    std::fs::remove_file(&file).unwrap();
+    assert!(!file.exists());
+}

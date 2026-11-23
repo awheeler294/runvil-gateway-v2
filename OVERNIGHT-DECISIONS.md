@@ -2225,3 +2225,18 @@ The owner is away; these are within the spec and easy to change later.
      network, device or no-device drive, nor past 1 MiB** (12.17 review). The
      start-up read of the settings file itself still lacks the drive check:
      first thing for sprint 13 (HANDOFF.md).
+
+## Sprint 13, milestone 13.1 (feature 26: the start-up drive check)
+
+The owner is asleep; these are within the spec and easy to change later.
+
+366. **A settings file over 1 MiB stops start-up, like a file that can't be
+     read** (keeps decision 365's cap for every read of it). So the Gateway
+     never writes a file it would then refuse, part 26e must refuse to save
+     a settings file over 1 MiB, with a clear error. Easy to lift later.
+367. **A settings file on another computer:** if `--config` or
+     `RUNVIL_GATEWAY_CONFIG` names it, start-up stops with S-2.18's reason;
+     a `gateway.toml` on a network place beside the program or in the
+     working folder is skipped (as is one on a drive letter with no
+     device), with one log line naming the skipped place. A relative
+     `--config` is judged after joining it to the working folder.

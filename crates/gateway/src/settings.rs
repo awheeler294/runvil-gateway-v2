@@ -41,7 +41,6 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::fs;
 use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -78,7 +77,7 @@ pub(crate) use first_run::{first_run_state_text, new_key};
 pub(crate) use folders::Folders;
 pub(crate) use model::{GpuLayers, LocalModel, Written};
 pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now};
-pub(crate) use network::{is_network_path, network_path_problem};
+pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};
 pub(crate) use own_key::{own_key, unsaved_key};
 pub(crate) use safe_write::create_new;
 
@@ -238,6 +237,10 @@ pub(crate) enum SettingsError {
         /// What the TOML reader said.
         message: String,
     },
+    /// The file's own path names another computer or a device (S-2.18):
+    /// S-2.18's message.
+    #[error("{0}")]
+    Refused(String),
     /// The file breaks the checks (S-2.4's message form).
     #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.join("; "))]
     Invalid {
@@ -287,6 +290,10 @@ struct Local {
 /// (the file is the default `<home>/.runvil/gateway.toml`, C-12.1), the
 /// first-run file is written there first (making its folder), by way of the
 /// new file `temp` in the same folder. Also says whether it was written now.
+/// A file on another computer, a device or in another app's private folder
+/// is refused, one on a drive letter
+/// with no device now is not there ([`settings_file_place`], S-2.18), and
+/// one over 1 MiB cannot be read.
 /// `earlier` are problems found before the file was read (its `.env`
 /// file's, S-2.3), reported with the file's own.
 /// `speech` gives the installer's speech choice (C-3.11); it is asked only
@@ -300,20 +307,15 @@ pub(crate) fn load_or_create(
     speech: &dyn Fn() -> Speech,
     own_key: OwnKey<'_>,
 ) -> Result<(Settings, bool), SettingsError> {
-    // A drive letter with no device now (a network drive not connected) is
-    // never touched: the file is not there.
-    if crate::library::browse::drives::without_device(path) {
-        return Err(SettingsError::Read {
-            path: path.to_path_buf(),
-            source: io::Error::new(io::ErrorKind::NotFound, "Path does not exist"),
-        });
-    }
+    // Another computer, a device or a drive letter with no device now is
+    // never touched (S-2.18); past 1 MiB the file is not read.
+    settings_file_place(path)?;
     let created = if !may_create || path.exists() {
         false
     } else {
         first_run::create_first_run(path, temp, speech)?
     };
-    let text = fs::read_to_string(path).map_err(|source| SettingsError::Read {
+    let text = network::read_capped(path).map_err(|source| SettingsError::Read {
         path: path.to_path_buf(),
         source,
     })?;
