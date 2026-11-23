@@ -15,3 +15,6 @@ on what's new. Newest last.
 - **8:20 AM, 14.4, feature 37a part e: each settings section can be read and changed on its own, and the log level is a setting.**
   Programs can now change one part of the settings at a time with every safety check; the log's
   detail level changes without a restart. Also a chat template timing fix. Nothing new on the page.
+- **10:06 AM, 14.5, feature 37a part f: programs can add, change and remove settings for each model on the computer.**
+  A model found on disk gets the usual starting settings; removing one also tidies the profiles and
+  aliases that named it. Keys stay hidden. Nothing new on the page.

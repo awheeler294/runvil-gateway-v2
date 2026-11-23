@@ -2563,3 +2563,14 @@ The owner is asleep; these are within the spec and easy to change later.
      `[[local_model]]`, `[[model]]` and `[[stt_model]]` names exactly; a
      hand-written `local_model` that is not a list is refused, never
      replaced. Two spec-side questions: SPEC-QUESTIONS.md rows 33 and 34.
+419. **Aliases and profiles (37a-g plan, accepted by the conductor):**
+     `POST /admin/profiles` is this computer only, like
+     `/admin/profiles/{name}`, while `GET /admin/profiles` stays open to
+     any admitted peer (S-3.4); alias names in the path match with spaces
+     trimmed and letter case ignored (S-9.12), and the 409 `alias_exists`
+     checks aliases only; profile names match exactly (S-2.5); `DELETE`
+     answers `removed: {alias}` or `removed: {profile}`; an entry removed
+     by a staged edit can still be read with `pending: "removed"`, and
+     writes to it are 404 (as 417). A shared engine for named lists
+     (`settings/resources/named.rs`); moving local models onto it is a
+     later tidy-up.
