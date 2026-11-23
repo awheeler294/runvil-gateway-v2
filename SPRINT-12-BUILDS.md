@@ -47,3 +47,6 @@ on what's new. Newest last.
 - **5:31 PM, 12.16, feature 26 part a: saved keys and safe saving.** Saved keys are now kept
   encrypted, the key file is locked to your account, and a settings file with no Gateway key
   gets one made and kept. Nothing new to see on the page.
+- **6:06 PM, 12.17, feature 26 part b (first half); the final build of sprint 12.** The
+  Gateway can list your settings' variables by name (never their values); the full settings
+  view comes in sprint 13. Nothing new on the page.
