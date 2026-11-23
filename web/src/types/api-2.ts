@@ -2,7 +2,31 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, DryRunAnswer, ProgressSummary, Ram } from "./api.ts";
+import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
+
+/** `GET /admin/profiles`'s body (C-7.1). */
+export interface Profiles {
+  profiles: string[];
+}
+
+/** The summary: exactly the contract's two fields (C-7.4). */
+export interface ProgressSummary {
+  busy: boolean;
+  text: string;
+}
+
+/** The computer's memory: total, and available ("free"). */
+export interface Ram {
+  total_bytes: number;
+  free_bytes: number;
+}
+
+/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
+export interface RemovalPreview {
+  repo: string;
+  version: string | null;
+  freed_bytes: number;
+}
 
 /** What to preview the removal of (S-19.28). */
 export interface RemovePreviewRequest {
@@ -66,6 +90,8 @@ export type Source = "command_line" | "file" | "environment" | "stored" | "defau
 export interface StageAnswer {
   staged: string[];
   revision: string;
+  kept_from_disk?: string[];
+  secrets_missing?: string[];
 }
 
 /** A whole configuration to stage (S-2.7). */

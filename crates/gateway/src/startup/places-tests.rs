@@ -36,6 +36,7 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
     assert_eq!(found.state_file(), runvil.join("gateway.state.toml"));
     assert_eq!(found.secrets_file(), runvil.join("gateway.secrets.toml"));
     assert_eq!(found.key_file(), runvil.join("secret.key"));
+    assert_eq!(found.config_log(), runvil.join("config-log.jsonl"));
     assert_eq!(found.llama_dir, runvil.join("llama.cpp"));
     assert_eq!(found.models_dir, runvil.join("models"));
     assert_eq!(found.runtime_dir, runvil.join("runtime"));
@@ -49,10 +50,11 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 19 (the two staged files of S-2.7 with the record of the
-    // settings file they were made from, and the saved keys kept while
-    // applying, S-2.9, included), LM Studio's 3, Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 25);
+    // The program's 20 (the two staged files of S-2.7 with the record of the
+    // settings file they were made from, the saved keys kept while
+    // applying, S-2.9, and the change log, E-1.19, included), LM Studio's 3,
+    // Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 26);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -64,6 +66,7 @@ fn every_place_is_listed() {
         &found.key_file(),
         &found.runtime_dir,
         &found.launch_lock,
+        &found.config_log(),
         &found.others.lm_studio_settings,
         &found.others.hermes_root,
     ]
@@ -340,5 +343,21 @@ fn r41_3_s11_19_template_files_are_places_the_safeguard_checks() {
     assert_eq!(
         named,
         [PathBuf::from("rel/t.jinja"), PathBuf::from(r"C:\t\u.jinja")]
+    );
+}
+
+#[test]
+fn e1_19_r41_3_the_change_log_is_a_place_the_safeguard_checks() {
+    // In the state folder even with a settings file named elsewhere.
+    let found = places(&[(HOME_VARIABLE, "home")])
+        .unwrap()
+        .with_settings_file(PathBuf::from("elsewhere").join("gateway.toml"));
+    let log = found.state_dir.join("config-log.jsonl");
+    assert_eq!(found.config_log(), log);
+    assert!(
+        found
+            .all()
+            .iter()
+            .any(|place| place.name == "change log" && place.path == log)
     );
 }

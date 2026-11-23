@@ -142,6 +142,7 @@ fn e1_4_e1_2_a_dry_run_needs_no_revision_but_names_one_sent() {
         asked(&parts("/admin/config?dry_run=true")).unwrap(),
         Asked {
             dry_run: true,
+            import: false,
             revision: None
         }
     );
@@ -149,6 +150,7 @@ fn e1_4_e1_2_a_dry_run_needs_no_revision_but_names_one_sent() {
         asked(&parts("/admin/config?dry_run=true&revision=abc")).unwrap(),
         Asked {
             dry_run: true,
+            import: false,
             revision: Some(vec!["abc".to_owned()])
         }
     );
@@ -163,5 +165,20 @@ fn e1_4_e1_2_a_dry_run_needs_no_revision_but_names_one_sent() {
             (StatusCode::BAD_REQUEST, "malformed_request"),
             "{uri}"
         );
+    }
+}
+
+#[test]
+fn e1_21_import_is_true_or_false_and_still_needs_the_revision() {
+    assert!(
+        asked(&parts("/admin/config?import=true&dry_run=true"))
+            .unwrap()
+            .import
+    );
+    let error = asked(&parts("/admin/config?import=true")).unwrap_err();
+    assert_eq!(error.code(), "config_revision_required");
+    for uri in ["/admin/config?import=yes", "/admin/config?import"] {
+        let error = asked(&parts(uri)).unwrap_err();
+        assert_eq!(error.code(), "malformed_request", "{uri}");
     }
 }

@@ -61,6 +61,12 @@ impl Edits {
         }
     }
 
+    /// The lock, when no edit holds it now: for reads that must never wait
+    /// but may act only while no edit runs.
+    pub(crate) fn try_hold(&self) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        Arc::clone(&self.lock).try_lock_owned().ok()
+    }
+
     /// A mark of the cancels so far, taken when an apply is asked for.
     pub(crate) fn ticket(&self) -> u64 {
         self.cancels.load(Ordering::SeqCst)

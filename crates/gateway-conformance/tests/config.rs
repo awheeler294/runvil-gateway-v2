@@ -25,7 +25,9 @@
 //! back keeps them (S-2.6, S-2.7; OVERNIGHT-DECISIONS.md 397). In
 //! `config/references.rs` (milestone 14.2): a staged write may not add a
 //! `${NAME}` reference as a key or move one to a new place (S-2.7;
-//! decision 398).
+//! decision 398). In `config/change_log.rs` (milestone 14.3, part 37a-d):
+//! the change log and `GET /admin/config-log` (E-1.19). In
+//! `config/import.rs` (milestone 14.3): export and import (E-1.21).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -70,3 +72,11 @@ mod hidden_values;
 #[cfg(test)]
 #[path = "config/references.rs"]
 mod references;
+
+#[cfg(test)]
+#[path = "config/change_log.rs"]
+mod change_log;
+
+#[cfg(test)]
+#[path = "config/import.rs"]
+mod import;

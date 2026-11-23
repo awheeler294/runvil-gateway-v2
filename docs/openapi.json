@@ -901,7 +901,7 @@
       },
       "put": {
         "operationId": "stage_config",
-        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision.",
+        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision; with ?import=true it stages an export (get_config's config, also from another computer), staging keys it cannot keep without one and keeping settings only a hand edit may change as they are, each listed in the answer.",
         "tags": [
           "Settings"
         ],
@@ -935,6 +935,16 @@
             "name": "dry_run",
             "in": "query",
             "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "import",
+            "in": "query",
+            "description": "true to stage an export (get_config's config, perhaps from another computer): a key sent as \"***\" with none here to keep is staged without one and listed in secrets_missing, and settings only a hand edit may change are kept as they are here and listed in kept_from_disk, instead of refusing the write.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -1131,6 +1141,106 @@
                     "local"
                   ],
                   "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/config-log": {
+      "get": {
+        "operationId": "config_log",
+        "description": "Lists the changes made to the configuration, newest first: each staging write, revert and apply, with who made it and the rows of the change set, and each hand edit of the settings file the Gateway noticed. Keys show only as \"***\" or null, and a ${NAME} reference as written, never its value. Dry runs and refused writes are not listed; the newest 1000 entries are kept. It changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many entries to answer, newest first: 1 to 1000 (default 100).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "example": "20"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogAnswer"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "at": "2026-11-23T14:05:09.120Z",
+                      "action": "file_changed",
+                      "by": {
+                        "kind": "file",
+                        "name": null,
+                        "via": null
+                      },
+                      "revision": "9b1e4c7a2d3f5e6a8c0b1d2e3f4a5b6c",
+                      "changes": []
+                    },
+                    {
+                      "at": "2026-11-23T14:02:41.877Z",
+                      "action": "apply",
+                      "by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                      "changes": [
+                        {
+                          "path": "local.max_loaded_models",
+                          "running": 1,
+                          "pending": 2,
+                          "applies": "next_load",
+                          "staged_by": {
+                            "kind": "page",
+                            "name": null,
+                            "via": "admin_api"
+                          },
+                          "restart_required": false,
+                          "needs_secret": false
+                        }
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -4489,6 +4599,120 @@
         ],
         "description": "`GET /admin/config-dirty`'s answer (S-2.8)."
       },
+      "ConfigLogAction": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "stage",
+            "description": "A staging write."
+          },
+          {
+            "type": "string",
+            "const": "revert",
+            "description": "A revert."
+          },
+          {
+            "type": "string",
+            "const": "apply",
+            "description": "An apply."
+          },
+          {
+            "type": "string",
+            "const": "file_changed",
+            "description": "A hand edit of `gateway.toml`."
+          }
+        ],
+        "description": "What an entry records (E-1.19's `action`)."
+      },
+      "ConfigLogBy": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ConfigLogByKind",
+            "description": "`page` for the sign-in cookie, `gateway_key` for the Gateway's own\nkey (which Workshop's panel also uses), `file` for a hand edit."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A named key's name; null otherwise."
+          },
+          "via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StagedVia"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the change came: `admin_api`; null for a hand edit."
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "via"
+        ],
+        "description": "Who made a change (E-1.19's `by`)."
+      },
+      "ConfigLogByKind": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "page",
+            "description": "The sign-in cookie."
+          },
+          {
+            "type": "string",
+            "const": "gateway_key",
+            "description": "The Gateway's own key."
+          },
+          {
+            "type": "string",
+            "const": "file",
+            "description": "A hand edit of `gateway.toml`."
+          }
+        ],
+        "description": "Who made a change, by kind."
+      },
+      "ConfigLogEntry": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When, in RFC 3339."
+          },
+          "action": {
+            "$ref": "#/components/schemas/ConfigLogAction",
+            "description": "What was done."
+          },
+          "by": {
+            "$ref": "#/components/schemas/ConfigLogBy",
+            "description": "Who did it."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after it (E-1.1)."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StagedChange"
+            },
+            "description": "The rows of the change set (E-1.15); empty for a hand edit."
+          }
+        },
+        "required": [
+          "at",
+          "action",
+          "by",
+          "revision",
+          "changes"
+        ],
+        "description": "One entry of the change log (E-1.19), for the OpenAPI document only:\nthe route answers the entries as the file holds them."
+      },
       "Cpu": {
         "type": "object",
         "properties": {
@@ -4702,6 +4926,20 @@
           "restart_required": {
             "type": "boolean",
             "description": "Whether a change would wait for the next start."
+          },
+          "secrets_missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The key settings staged without a value: `\"***\"` with no key on\nthis computer to keep."
+          },
+          "kept_from_disk": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The settings only a hand edit changes that the import gave\ndifferently, left as they are on disk."
           }
         },
         "required": [
@@ -5777,6 +6015,22 @@
         ],
         "description": "`POST /admin/load-model`'s answer (S-10.5)."
       },
+      "LogAnswer": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfigLogEntry"
+            },
+            "description": "The entries, newest first."
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "description": "`GET /admin/config-log`'s answer (E-1.19)."
+      },
       "ModelInfo": {
         "type": "object",
         "properties": {
@@ -6517,6 +6771,20 @@
           "revision": {
             "type": "string",
             "description": "The settings' revision after this write (E-1.1)."
+          },
+          "secrets_missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The key settings staged without a value: `\"***\"` with no key on\nthis computer to keep."
+          },
+          "kept_from_disk": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The settings only a hand edit changes that the import gave\ndifferently, left as they are on disk."
           }
         },
         "required": [

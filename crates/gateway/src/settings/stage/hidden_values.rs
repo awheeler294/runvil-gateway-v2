@@ -34,9 +34,23 @@ const NO_VALUE_HINT: &str = "Send the value itself, or leave the header out.";
 /// header's value, against `current` (the staged file, else the file on
 /// disk), and for a model's `env` value, against `disk` (the file on
 /// disk); the problems found.
+#[cfg(test)]
 pub(crate) fn keep(config: &mut Map<String, Value>, current: &Table, disk: &Table) -> Problems {
+    keep_as(config, current, disk, None)
+}
+
+/// The `"***"` values of headers and `env` worked out as the module says;
+/// for an import (E-1.21), with `missing` given, a header's `"***"` with
+/// no value to keep (none, or its connection's address changed) is no
+/// problem: the header is left out and named in `missing` (decision 412).
+pub(crate) fn keep_as(
+    config: &mut Map<String, Value>,
+    current: &Table,
+    disk: &Table,
+    missing: Option<&mut Vec<String>>,
+) -> Problems {
     let mut problems = Problems::default();
-    headers(config, current, &mut problems);
+    headers(config, current, &mut problems, missing);
     env(config, disk);
     problems
 }
@@ -90,7 +104,14 @@ fn starred(values: &Map<String, Value>) -> Vec<String> {
 }
 
 /// Each header's `"***"` in `config`, worked out against `current`.
-fn headers(config: &mut Map<String, Value>, current: &Table, problems: &mut Problems) {
+/// For an import (`missing` given), a header with no value to keep is
+/// named there instead of being a problem.
+fn headers(
+    config: &mut Map<String, Value>,
+    current: &Table,
+    problems: &mut Problems,
+    mut missing: Option<&mut Vec<String>>,
+) {
     for (index, named, entry, before) in entries(config, "endpoint", current) {
         let moved = before.is_some_and(|before| address(before) != entry.get("base_url").cloned());
         let had = table_of(before, "headers");
@@ -108,11 +129,12 @@ fn headers(config: &mut Map<String, Value>, current: &Table, problems: &mut Prob
                 }
                 _ => {
                     sent.remove(&name);
-                    if !moved {
+                    let setting = format!("endpoint.{named}.headers.{name}");
+                    if let Some(missing) = missing.as_deref_mut() {
+                        missing.push(setting);
+                    } else if !moved {
                         let place = Place::item("endpoint", index).then("headers").then(&name);
-                        let message = format!(
-                            "endpoint.{named}.headers.{name}: there is no saved value to keep"
-                        );
+                        let message = format!("{setting}: there is no saved value to keep");
                         problems.add(Problem::at(place, message).hinted(NO_VALUE_HINT));
                     }
                 }

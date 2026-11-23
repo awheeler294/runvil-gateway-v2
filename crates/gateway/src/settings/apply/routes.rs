@@ -19,10 +19,12 @@ use super::{Applied, Job, Refusal, Running, apply, effects, write};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::settings::change_log::Action;
 use crate::settings::lock::Late;
 use crate::settings::revision;
 use crate::settings::stage::Place;
+use crate::settings::stage::review::by::By;
 use crate::settings::stage::routes::{late, not_set_up, ok, server_error};
 
 /// How long an apply may take, waiting for another edit included: its
@@ -108,8 +110,10 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let Some(staging) = view.staging().cloned() else {
             return not_set_up();
         };
+        let parts = request.into_parts().0;
+        let caller = By::of(parts.extensions.get::<Credential>());
         // Only what the applier reviewed is applied (E-1.2, E-1.16).
-        let asked = match revision::asked(&request.into_parts().0, true) {
+        let asked = match revision::asked(&parts, true) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
         };
@@ -126,6 +130,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let work = move || {
             // Under the lock, so nothing is staged between the check and
             // the apply.
+            checked.notice_hand_edits();
             revision::check(asked.as_deref(), &checked.revision()).map_err(Err)?;
             let var = |name: &str| std::env::var(name).ok();
             let var_os = |name: &str| std::env::var_os(name);
@@ -164,6 +169,9 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             for name in removed {
                 let loads = Arc::clone(&services.loads);
                 drop(runtime.spawn(async move { loads.unload_removed(&name).await }));
+            }
+            if outcome.applied.applied {
+                checked.log_change(Action::Apply, &caller, &outcome.changes);
             }
             Ok((outcome.applied, checked.revision()))
         };

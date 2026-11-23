@@ -376,3 +376,86 @@ not yet reviewed.
 
 Tests: 3 inside added (the dotted label, the older record, the spaces),
 each seen failing first.
+
+## Done: 37a-d (milestone 14.3)
+
+Feature 37a, part 37a-d. Built 2026-11-23 (sprint 14) by a build helper;
+not yet reviewed. Decision 412 (the six choices of the plan) followed.
+
+- **What the Gateway now does.** Every staging write (imports included),
+  revert and apply is an entry in `<home>/.runvil/config-log.jsonl` (E-1.19):
+  `at`, `action`, `by` (`page` or `gateway_key`, via `admin_api`),
+  `revision` after it and the change set's rows (a stage: the whole change
+  set after it; a revert: what it dropped; an apply: what it applied). Keys
+  only as `"***"`, references as written, never a value. Dry runs, refused
+  writes and a revert or apply with nothing staged are not logged. The
+  newest 1,000 are kept (trimmed through the safe writer); a damaged line is
+  skipped; a log that cannot be written only warns. Each line keeps a
+  digest of `gateway.toml` (never answered): a hand edit is logged once as
+  `file_changed` (`by: {kind: file, name: null, via: null}`, no rows) at
+  start and on the configuration routes (`GET /admin/config` and
+  `config-dirty` only when no edit runs, so they never wait). With no entry
+  yet nothing is compared. `GET /admin/config-log?limit=` (1 to 1000,
+  default 100; else 400 with `error.errors`; an unreadable log 500
+  `config_log_error`), newest first, this computer only with the key or the
+  cookie. The test safeguard lists the file (R-41.3).
+- **Import (E-1.21).** `PUT /admin/config?import=true` (`true`/`false`
+  only) is a staging write: it needs the revision, can be a dry run, and a
+  new `${NAME}` reference is refused (decision 406). A key or header sent as
+  `"***"` with nothing here to keep is staged without a value and listed in
+  `secrets_missing`; settings only a hand edit changes, and a model's `env`,
+  that differ are kept from disk and listed in `kept_from_disk`. The answer
+  (and an import's dry run) adds both lists; other writes' answers do not.
+  The export is `GET /admin/config` as built: a key saved from the page
+  shows as `"***"` (decision 358, SPEC-QUESTIONS.md row 23), not absent as
+  E-1.21's text says.
+- **Splits (inside their areas).** `startup/places.rs`' file helpers to
+  `places/files.rs`; the revert's work to `stage/routes/revert.rs` (its
+  route stays signed up in `stage/routes.rs`); `stage.rs`' key sealing to
+  `stage/sealed.rs`.
+- **Tests.** Inside: 8 in `change_log-tests.rs` (7 seen failing against a
+  stub; "no entry yet" passed at once), 4 in `stage/import-tests.rs` (3 seen
+  failing; the reference refusal passed at once, already built), 1 in
+  `dry_run-tests.rs` (written with the code), 1 in `places-tests.rs` plus
+  the place counts there and in `safeguard-tests.rs` (seen failing).
+  Outside: 5 in `config/change_log.rs` (all seen failing), 4 in
+  `config/import.rs` (2 seen failing; the export and reference ones passed
+  at once). Changed: the route list in `http-tests.rs`;
+  `config/hidden_values.rs` now lets the change log hold `"***"` and checks
+  it for the markers.
+- **Files.** New `settings/change_log.rs`, `change_log/routes.rs`, their
+  tests, `examples/config_log.json`, `stage/import.rs`, `stage/sealed.rs`;
+  changed `settings.rs`, `view.rs`, `view/routes.rs`, `lock.rs`
+  (`try_hold`), `stage.rs`, `stage/routes.rs`, `stage/dry_run.rs`,
+  `stage/secrets.rs`, `stage/hidden_values.rs`, `stage/refusals.rs`,
+  `apply.rs`, `apply/routes.rs`, `startup/config_file.rs`,
+  `startup/places.rs`, `docs/openapi.json`, the page types,
+  `not-yet-built.txt` (E-1.21 gone; E-1.19 partly built; E-1.5, E-1.16
+  updated).
+- **Left.** Named keys' entries, `named_key` callers and the read scope
+  (27); `via: mcp` (39).
+
+### Review fixes (14.3)
+
+1. A hand edit before the first entry is logged: with no log yet, the
+   digest of `gateway.toml` at start is remembered (nothing written) and
+   compared with.
+2. On import, a key or header `"***"` dropped because its connection's
+   address differs here is listed in `secrets_missing` too.
+3. A log write that fails keeps the digest, so the next check does not
+   retry; each failure is warned of once (per digest; the log unreadable
+   once). A `gateway.toml` that cannot be read shows no change and is not
+   recorded, so one hand edit is never logged twice.
+4. The file is also held under 8 MiB (oldest entries go first); nothing
+   reads more than that (`change_log/file.rs`, split from
+   `change_log.rs`).
+5. `GET /admin/config-log` no longer waits for the edit lock: it notices
+   a hand edit only when no edit runs, as `GET /admin/config` and
+   `config-dirty` do.
+6. Settings kept from disk on import are left out of the reference check
+   (their values, references included, come from the file on disk).
+   Decision 412's export choice accepted (page-saved keys as `"***"`).
+
+Tests: 8 inside (4 change log, the route's no-wait, 2 import, seen
+failing first), 1 outside (a hand edit before any entry, written after the
+fix, its inside twin seen failing).

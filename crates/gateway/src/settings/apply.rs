@@ -91,6 +91,9 @@ pub(crate) struct Outcome {
     pub(crate) applied: Applied,
     /// The settings applied.
     pub(crate) settings: Option<Settings>,
+    /// The rows applied, as the review showed them (for the change log,
+    /// E-1.19); empty when nothing was applied or what runs is not known.
+    pub(crate) changes: Vec<review::rows::Change>,
 }
 
 /// `POST /admin/config-apply`'s outcome (S-2.9).
@@ -174,6 +177,7 @@ pub(crate) fn apply(
                 restart_required: false,
             },
             settings: None,
+            changes: Vec::new(),
         });
     };
     job.progress.set(Summary {
@@ -240,6 +244,7 @@ pub(crate) fn apply(
             restart_required,
         },
         settings: Some(settings),
+        changes: changes.unwrap_or_default(),
     })
 }
 

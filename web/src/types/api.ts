@@ -2,7 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { SettingEntry, StagedChange, Thinking, Variable } from "./api-2.ts";
+import type { SettingEntry, StagedChange, StagedVia, Thinking, Variable } from "./api-2.ts";
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
@@ -46,6 +46,28 @@ export interface ConfigDirty {
   files: string[];
   sections: string[];
   revision: string;
+}
+
+/** What an entry records (E-1.19's `action`). */
+export type ConfigLogAction = "stage" | "revert" | "apply" | "file_changed";
+
+/** Who made a change (E-1.19's `by`). */
+export interface ConfigLogBy {
+  kind: ConfigLogByKind;
+  name: string | null;
+  via: StagedVia | null;
+}
+
+/** Who made a change, by kind. */
+export type ConfigLogByKind = "page" | "gateway_key" | "file";
+
+/** One entry of the change log (E-1.19), for the OpenAPI document only: the route answers the entries as the file holds them. */
+export interface ConfigLogEntry {
+  at: string;
+  action: ConfigLogAction;
+  by: ConfigLogBy;
+  revision: string;
+  changes: StagedChange[];
 }
 
 /** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
@@ -95,6 +117,8 @@ export interface DryRunAnswer {
   revision: string;
   changes: StagedChange[];
   restart_required: boolean;
+  kept_from_disk?: string[];
+  secrets_missing?: string[];
 }
 
 /** `GET /admin/env`'s body (S-2.3). */
@@ -322,6 +346,11 @@ export interface LoadedModel {
   cpu_fallback: string | null;
 }
 
+/** `GET /admin/config-log`'s answer (E-1.19). */
+export interface LogAnswer {
+  entries: ConfigLogEntry[];
+}
+
 /** `GET /admin/model-info`'s answer for a local model (S-9.17). */
 export interface ModelInfo {
   model: string;
@@ -413,30 +442,6 @@ export interface PendingConfig {
 /** The saved profile selection (C-12.2). */
 export interface PendingProfile {
   active_profile: string | null;
-}
-
-/** `GET /admin/profiles`'s body (C-7.1). */
-export interface Profiles {
-  profiles: string[];
-}
-
-/** The summary: exactly the contract's two fields (C-7.4). */
-export interface ProgressSummary {
-  busy: boolean;
-  text: string;
-}
-
-/** The computer's memory: total, and available ("free"). */
-export interface Ram {
-  total_bytes: number;
-  free_bytes: number;
-}
-
-/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
-export interface RemovalPreview {
-  repo: string;
-  version: string | null;
-  freed_bytes: number;
 }
 
 export * from "./api-2.ts";

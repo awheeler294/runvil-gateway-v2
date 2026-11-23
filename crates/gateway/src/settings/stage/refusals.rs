@@ -16,7 +16,7 @@ use crate::settings::view::hf_cache;
 
 /// The value at `name` (`<section>.<key>`, with the section's own dots) in
 /// `object`.
-fn at<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a Value> {
+pub(super) fn at<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a Value> {
     let mut parts = name.split('.');
     let mut value = object.get(parts.next()?)?;
     for part in parts {

@@ -247,6 +247,9 @@ fn view_of(home: &Home) -> View {
         places: home.places.clone(),
         live: Arc::new(Live::new(settings)),
         secrets: home.secrets.clone(),
+        change_log: Arc::new(crate::settings::change_log::ChangeLog::new(
+            home.places.config_log(),
+        )),
     })
 }
 

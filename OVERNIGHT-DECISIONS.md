@@ -2510,3 +2510,17 @@ The owner is asleep; these are within the spec and easy to change later.
      model's `endpoints`, or the address of a connection it names, counts
      as moving its references. Messages put a variable's name back where
      its value would appear; guessing values through that is on LATER.md.
+412. **The change log (37a-d plan, accepted by the conductor):** a hand
+     edit's `by` is `{kind: "file", name: null, via: null}`; a stage entry
+     lists the whole change set after the write, a revert the rows it
+     dropped, an apply the rows it applied (nothing staged: nothing
+     logged); no log yet means nothing to compare at start; on import a
+     header `"***"` with no value here goes in `secrets_missing` and a
+     model's `env` in `kept_from_disk`; a damaged log line is skipped, an
+     unreadable log is 500; `GET /admin/config` and `config-dirty` check
+     for hand edits only when no edit is running.
+413. **An export shows a key saved from the page as `"***"`** (decision
+     358), not left out as E-1.21 says, so importing an export back keeps
+     the saved keys (14.3 review agrees). Added to SPEC-QUESTIONS.md row 23.
+     The change log's file is also capped at 8 MiB (oldest entries trimmed
+     first), besides E-1.19's 1,000 entries (conductor's choice).

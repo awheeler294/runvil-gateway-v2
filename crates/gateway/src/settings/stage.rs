@@ -42,14 +42,21 @@ pub(crate) mod dry_run;
 pub(crate) mod files;
 mod hf_cache;
 mod hidden_values;
+mod import;
 mod references;
 mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
+mod sealed;
 mod secrets;
 
 use checks::overlaps;
 pub(crate) use checks::star_keys;
+pub(crate) use import::Imported;
+use sealed::{Keys, keys_to_stage};
+
+/// Where the document sent is in the body: problems point under it (E-1.5).
+const DOCUMENT: &str = "/config";
 
 /// How to fix a document holding `active_profile` (E-1.5).
 const ACTIVE_PROFILE_HINT: &str = "Leave active_profile out of the document.";
@@ -134,15 +141,8 @@ pub(crate) struct Ready {
     pub(crate) future: Vec<Raw>,
     /// Who staged what, this write included (E-1.15).
     pub(crate) who: Who,
-}
-
-/// How the new keys of a staging write are held.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Keys {
-    /// Encrypted, to be written (S-2.13).
-    Sealed,
-    /// Stand-ins for a dry run: nothing encrypted, no key file made.
-    StandIn,
+    /// What an import left out or kept (E-1.21); empty for other writes.
+    pub(crate) imported: Imported,
 }
 
 /// Stages the edit in `body` (S-2.7) as the Gateway's own key would.
@@ -158,7 +158,23 @@ pub(crate) fn stage_as(
     body: &[u8],
     caller: &By,
 ) -> Result<Vec<PathBuf>, Refusal> {
-    let ready = ready(place, body, caller, Keys::Sealed)?;
+    write(place, &ready(place, body, caller, (Keys::Sealed, false))?)
+}
+
+/// Stages the import in `body` (E-1.21) for `caller`: the staged files
+/// written and what the import left out or kept, or the refusal; nothing
+/// is staged when refused.
+pub(crate) fn import_as(
+    place: &Place<'_>,
+    body: &[u8],
+    caller: &By,
+) -> Result<(Vec<PathBuf>, Imported), Refusal> {
+    let ready = ready(place, body, caller, (Keys::Sealed, true))?;
+    Ok((write(place, &ready)?, ready.imported))
+}
+
+/// Writes the staged files of `ready`, unless the request stopped waiting.
+fn write(place: &Place<'_>, ready: &Ready) -> Result<Vec<PathBuf>, Refusal> {
     // A request that stopped waiting stages nothing (decision 13).
     if place
         .deadline
@@ -177,21 +193,31 @@ pub(crate) fn stage_as(
 }
 
 /// The edit in `body` checked as staging it for `caller` would check it
-/// (a dry run, E-1.4), with nothing written: what would be staged, or the
-/// same refusal.
-pub(crate) fn try_stage(place: &Place<'_>, body: &[u8], caller: &By) -> Result<Ready, Refusal> {
-    ready(place, body, caller, Keys::StandIn)
+/// (a dry run, E-1.4), as an import (E-1.21) when `import`, with nothing
+/// written: what would be staged, or the same refusal.
+pub(crate) fn try_stage(
+    place: &Place<'_>,
+    body: &[u8],
+    caller: &By,
+    import: bool,
+) -> Result<Ready, Refusal> {
+    ready(place, body, caller, (Keys::StandIn, import))
 }
 
 /// Every check of staging the edit in `body` for `caller`, nothing
-/// written; new keys held as `how` says.
-fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready, Refusal> {
-    let sent = document_of(body)?;
+/// written; new keys held as `how` says, as an import when `import`.
+fn ready(
+    place: &Place<'_>,
+    body: &[u8],
+    caller: &By,
+    (how, import): (Keys, bool),
+) -> Result<Ready, Refusal> {
+    let mut sent = document_of(body)?;
     let path = place.settings_file;
     // Each problem points into the document as sent (E-1.5).
     let listed = |message: String, problems: &Problems| Refused {
         message,
-        errors: problems.listed(Some("/config")),
+        errors: problems.listed(Some(DOCUMENT)),
     };
     let rejected = |problems: Problems| {
         let message = SettingsError::Invalid {
@@ -212,6 +238,10 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
         return Err(rejected(problems));
     }
     let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
+    let mut imported = Imported::default();
+    if import {
+        imported.kept_from_disk = import::keep_from_disk(&mut sent, &disk);
+    }
     let applied = place.store.raw();
     let staged_keys = files::staged_edit(path, place.store)
         .ok()
@@ -220,7 +250,7 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
     let staged_text = files::read_next(path).ok().flatten();
     let staged_file: Option<Table> = staged_text.as_deref().and_then(|text| text.parse().ok());
     let mut wanted = sent.clone();
-    let mut plan = secrets::plan(
+    let mut plan = secrets::plan_as(
         &mut wanted,
         &secrets::Current {
             disk: &disk,
@@ -228,24 +258,21 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
             staged: staged_keys.as_deref(),
             staged_file: staged_file.as_ref(),
         },
+        import,
     );
     let current = staged_file.as_ref().unwrap_or(&disk);
+    let missing = import.then_some(&mut plan.missing);
+    let kept = hidden_values::keep_as(&mut wanted, current, &disk, missing);
+    plan.problems.extend(kept);
+    imported.secrets_missing = std::mem::take(&mut plan.missing);
+    // A setting kept from disk keeps the file's own reference (E-1.21).
+    let checked_refs = import::without(&sent, &imported.kept_from_disk);
     plan.problems
-        .extend(hidden_values::keep(&mut wanted, current, &disk));
-    plan.problems.extend(references::added(&sent, current));
+        .extend(references::added(&checked_refs, current));
     let text = document::merged(&disk_text, &wanted).map_err(Refusal::Unreadable)?;
     let staged: Table = text.parse().unwrap_or_default();
-    let hand = refusals::hand_edits(&sent, &disk, &staged);
-    if !hand.is_empty() {
-        // One problem for each setting (E-1.5).
-        let mut problems = Problems::default();
-        for (name, at) in &hand {
-            let problem = Problem::at(at.clone(), format!("{HAND_EDIT}: {name}"));
-            problems.add(problem.hinted(HAND_EDIT_HINT));
-        }
-        let names: Vec<&str> = hand.iter().map(|(name, _)| name.as_str()).collect();
-        let message = format!("{HAND_EDIT}: {}", names.join(", "));
-        return Err(Refusal::Rejected(listed(message, &problems)));
+    if let Some(refused) = hand_edited(&refusals::hand_edits(&sent, &disk, &staged)) {
+        return Err(Refusal::Rejected(refused));
     }
     if let Some(name) = refusals::cache_set_by(&sent, &disk, place.var) {
         return Err(one(
@@ -267,21 +294,12 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
     let keys = keys_to_stage(place.store, &plan.keys, &applied, how)?;
     let saved = applied.unwrap_or_default();
     let future = keys.clone().unwrap_or_else(|| saved.clone());
-    // Who staged what: the paths this write changes in the staged edit
-    // before it take the caller (E-1.15).
-    // A record written before this build keeps no one: its changes stay
-    // credited to no one until a write changes them.
-    let who = match &staged_file {
-        Some(before) => {
-            let earlier = staged_text
-                .as_deref()
-                .and_then(|text| files::who_for(path, text).ok().flatten())
-                .unwrap_or_else(Who::unknown);
-            let before = review::marked(before, staged_keys.as_deref().unwrap_or(&saved));
-            let after = review::marked(&staged, &future);
-            earlier.after(&by::changed(&before, &after), caller)
+    let who = match (&staged_file, staged_text.as_deref()) {
+        (Some(before), text) => {
+            let before = (before, staged_keys.as_deref().unwrap_or(&saved));
+            credited(path, (before, text), (&staged, &future), caller)
         }
-        None => Who::new(caller),
+        (None, _) => Who::new(caller),
     };
     Ok(Ready {
         text,
@@ -290,7 +308,47 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
         table: staged,
         future,
         who,
+        imported,
     })
+}
+
+/// The refusal of a write changing the settings only a hand edit changes,
+/// `hand` (S-2.11), one problem for each, pointing into the document as
+/// sent (E-1.5); `None` when there are none.
+fn hand_edited(hand: &[(String, Spot)]) -> Option<Refused> {
+    if hand.is_empty() {
+        return None;
+    }
+    let mut problems = Problems::default();
+    for (name, at) in hand {
+        let problem = Problem::at(at.clone(), format!("{HAND_EDIT}: {name}"));
+        problems.add(problem.hinted(HAND_EDIT_HINT));
+    }
+    let names: Vec<&str> = hand.iter().map(|(name, _)| name.as_str()).collect();
+    Some(Refused {
+        message: format!("{HAND_EDIT}: {}", names.join(", ")),
+        errors: problems.listed(Some(DOCUMENT)),
+    })
+}
+
+/// Who staged what after a write by `caller` that turns the staged edit
+/// `before` (its table and keys, and its text, whose record says who
+/// staged it so far) into `after` (its table and keys): the paths it
+/// changes take the caller (E-1.15). A record written before this build
+/// keeps no one: its changes stay credited to no one until a write
+/// changes them.
+fn credited(
+    path: &Path,
+    ((before, keys), text): ((&Table, &[Raw]), Option<&str>),
+    (after, future): (&Table, &[Raw]),
+    caller: &By,
+) -> Who {
+    let earlier = text
+        .and_then(|text| files::who_for(path, text).ok().flatten())
+        .unwrap_or_else(Who::unknown);
+    let before = review::marked(before, keys);
+    let after = review::marked(after, future);
+    earlier.after(&by::changed(&before, &after), caller)
 }
 
 /// S-2.9 step 1: the staged file `text` checked once more as a whole
@@ -400,54 +458,6 @@ fn checked(
     problems.rewrite(|message| expand::written_back(message, &used));
     problems.dedupe();
     (problems, settings)
-}
-
-/// The staged store for `keys`, new keys held as `how` says (encrypted,
-/// S-2.13); `None` when it is the store as applied (`applied`), so no
-/// staged store is written. A store that cannot be read is kept as it is:
-/// keys cannot be staged over it.
-fn keys_to_stage(
-    store: &Store,
-    keys: &[secrets::Key],
-    applied: &Result<Vec<Raw>, String>,
-    how: Keys,
-) -> Result<Option<Vec<Raw>>, Refusal> {
-    let unchanged = match applied {
-        Ok(applied) => {
-            keys.len() == applied.len()
-                && keys
-                    .iter()
-                    .zip(applied)
-                    .all(|(key, had)| matches!(key, secrets::Key::Kept(raw) if raw == had))
-        }
-        Err(_) => keys.is_empty(),
-    };
-    if unchanged {
-        return Ok(None);
-    }
-    if let Err(why) = applied {
-        return Err(Refusal::NotWritten(format!(
-            "{why}; it is kept as it is, so keys cannot be staged until it can be read"
-        )));
-    }
-    // A dry run makes no key file: a damaged one refuses it as sealing
-    // would.
-    let new = keys.iter().any(|key| matches!(key, secrets::Key::New(..)));
-    if let (Keys::StandIn, true, Some(why)) = (how, new, store.key_problem()) {
-        return Err(Refusal::NotWritten(why));
-    }
-    keys.iter()
-        .enumerate()
-        .map(|(index, key)| match (key, how) {
-            (secrets::Key::Kept(raw), _) => Ok(raw.clone()),
-            (secrets::Key::New(setting, typed), Keys::Sealed) => store.seal(setting, &typed.0),
-            (secrets::Key::New(setting, _), Keys::StandIn) => {
-                Ok(Raw::stand_in(setting, &format!("dry-run-{index}")))
-            }
-        })
-        .collect::<Result<Vec<_>, _>>()
-        .map(Some)
-        .map_err(Refusal::NotWritten)
 }
 
 #[cfg(test)]

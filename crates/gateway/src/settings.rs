@@ -51,6 +51,7 @@ use checked::checked_document;
 use problem::{Place, Problems};
 
 pub(crate) mod apply;
+pub(crate) mod change_log;
 mod checked;
 pub(crate) mod dot_env;
 mod expand;

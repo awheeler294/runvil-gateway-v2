@@ -6,3 +6,6 @@ on what's new. Newest last.
 - **5:02 AM, 14.1, feature 26: keys in extra headers and a model's settings are hidden.**
   Keys written in a connection's extra headers or a model's environment settings now show as
   "***" everywhere, like other keys. Nothing new to see on the page.
+- **6:04 AM, 14.2, feature 26: keys written as variables can only be added by hand.**
+  A program can no longer add a variable like ${OPENAI_API_KEY} to any setting or move one to a
+  new address, and messages never show a variable's value. Nothing new to see on the page.

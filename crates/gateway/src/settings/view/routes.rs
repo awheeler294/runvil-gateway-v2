@@ -138,7 +138,14 @@ pub(crate) fn config_answer(
 fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
-        let work = tokio::task::spawn_blocking(move || config_answer(&view, &|| {}));
+        // A hand edit is noticed only while no edit runs: this never waits.
+        let held = view.edits().try_hold();
+        let work = tokio::task::spawn_blocking(move || {
+            if let Some(_held) = held {
+                view.notice_hand_edits();
+            }
+            config_answer(&view, &|| {})
+        });
         let read = match tokio::time::timeout(DISK_WAIT, work).await {
             Ok(Ok(read)) => read,
             Ok(Err(error)) => {

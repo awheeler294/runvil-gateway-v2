@@ -1,0 +1,40 @@
+{
+  "entries": [
+    {
+      "at": "2026-11-23T14:05:09.120Z",
+      "action": "file_changed",
+      "by": {
+        "kind": "file",
+        "name": null,
+        "via": null
+      },
+      "revision": "9b1e4c7a2d3f5e6a8c0b1d2e3f4a5b6c",
+      "changes": []
+    },
+    {
+      "at": "2026-11-23T14:02:41.877Z",
+      "action": "apply",
+      "by": {
+        "kind": "page",
+        "name": null,
+        "via": "admin_api"
+      },
+      "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+      "changes": [
+        {
+          "path": "local.max_loaded_models",
+          "running": 1,
+          "pending": 2,
+          "applies": "next_load",
+          "staged_by": {
+            "kind": "page",
+            "name": null,
+            "via": "admin_api"
+          },
+          "restart_required": false,
+          "needs_secret": false
+        }
+      ]
+    }
+  ]
+}

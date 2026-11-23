@@ -88,6 +88,9 @@ pub(crate) struct Plan {
     pub(crate) problems: Problems,
     /// Whether new text was given for the Hugging Face token.
     pub(crate) new_hf_token: bool,
+    /// For an import, the settings whose `"***"` had no key to keep,
+    /// staged without one (E-1.21).
+    pub(crate) missing: Vec<String>,
 }
 
 /// One place a key may be in the document.
@@ -261,11 +264,22 @@ fn has_place(setting: &str) -> bool {
 /// The key `"***"` keeps in `slot`, with `keys` the current saved keys;
 /// the document is changed so the staged file keeps the current file's
 /// value as written, or gets none. A problem when there is none to keep.
-fn keep(slot: &mut Slot<'_>, keys: &[Raw], problems: &mut Problems) -> Option<Key> {
+/// For an import (`missing` given), none to keep is no problem: the setting
+/// is named in `missing` and staged without a key (E-1.21).
+fn keep(
+    slot: &mut Slot<'_>,
+    keys: &[Raw],
+    problems: &mut Problems,
+    missing: Option<&mut Vec<String>>,
+) -> Option<Key> {
     if slot.moved {
         // A new address: nothing is kept, and that is no problem; the key
-        // shows as missing until it is entered again.
+        // shows as missing until it is entered again; an import lists it
+        // (E-1.21: every key staged without a value).
         slot.parent.remove(slot.key);
+        if let Some(missing) = missing {
+            missing.push(slot.setting.clone());
+        }
         return None;
     }
     let saved = find(keys, &slot.setting).cloned().map(Key::Kept);
@@ -279,6 +293,10 @@ fn keep(slot: &mut Slot<'_>, keys: &[Raw], problems: &mut Problems) -> Option<Ke
     }
     slot.parent.remove(slot.key);
     if saved.is_none() || !slot.placed {
+        if let Some(missing) = missing {
+            missing.push(slot.setting.clone());
+            return None;
+        }
         problems.add(
             Problem::at(
                 slot.place.clone(),
@@ -313,7 +331,20 @@ fn drop_empty(config: &mut Map<String, Value>, disk: &Table) {
 /// changing it into what the staged file holds: a new key or a kept saved
 /// key leaves the file with no value; a kept file value is set back to the
 /// value as written, so the file's own value is kept.
+#[cfg(test)]
 pub(crate) fn plan(config: &mut Map<String, Value>, current: &Current<'_>) -> Plan {
+    plan_as(config, current, false)
+}
+
+/// The keys of a staged edit, worked out as the module says; for an import
+/// (E-1.21) when `import`: `"***"` with no key to
+/// keep is then no problem but a key staged without a value, named in
+/// [`Plan::missing`].
+pub(crate) fn plan_as(
+    config: &mut Map<String, Value>,
+    current: &Current<'_>,
+    import: bool,
+) -> Plan {
     let mut plan = Plan::default();
     // The current settings: the staged edit when one is staged.
     let file = current.staged_file.unwrap_or(current.disk);
@@ -336,7 +367,10 @@ pub(crate) fn plan(config: &mut Map<String, Value>, current: &Current<'_>) -> Pl
         };
         let sent = slot.parent.get(slot.key).cloned();
         let key = match sent {
-            Some(Value::String(text)) if text == STARS => keep(&mut slot, keys, &mut plan.problems),
+            Some(Value::String(text)) if text == STARS => {
+                let missing = import.then_some(&mut plan.missing);
+                keep(&mut slot, keys, &mut plan.problems, missing)
+            }
             Some(Value::String(text)) if is_reference(&text) => {
                 if slot.moved {
                     slot.parent.remove(slot.key);

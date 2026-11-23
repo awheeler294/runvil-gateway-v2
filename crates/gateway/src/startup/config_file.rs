@@ -387,7 +387,7 @@ pub(crate) fn view(
     // The places before any settings, for S-2.20's check of a staged edit.
     let mut bare = places.clone();
     bare.hf_cache = super::places::default_hf_cache(&places.home, &|name| std::env::var_os(name));
-    settings::view::View::new(&places.settings_file)
+    let view = settings::view::View::new(&places.settings_file)
         .with_report(report, report_places)
         .with_staging(settings::view::Staging {
             store: settings::store::Store::new(places.secrets_file(), places.key_file()),
@@ -395,7 +395,13 @@ pub(crate) fn view(
             places: bare,
             live: std::sync::Arc::new(settings::live::Live::new(settings.clone())),
             secrets: secrets.clone(),
-        })
+            change_log: std::sync::Arc::new(settings::change_log::ChangeLog::new(
+                places.config_log(),
+            )),
+        });
+    // A hand edit while the Gateway was stopped (E-1.19).
+    view.notice_hand_edits();
+    view
 }
 
 /// The installer's speech choice for the first-run file (C-3.11), logged.

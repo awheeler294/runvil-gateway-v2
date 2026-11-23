@@ -7,6 +7,7 @@ export interface Routes {
     | `/admin/caches/${string}`
     | "/admin/config"
     | "/admin/config-dirty"
+    | "/admin/config-log"
     | "/admin/config-pending"
     | "/admin/downloads"
     | "/admin/env"

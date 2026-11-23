@@ -85,6 +85,8 @@ pub(crate) struct Staging {
     pub(crate) live: Arc<crate::settings::live::Live>,
     /// The log's hidden values: keys applied join them (S-3.15).
     pub(crate) secrets: crate::log::Secrets,
+    /// The change log (E-1.19).
+    pub(crate) change_log: Arc<crate::settings::change_log::ChangeLog>,
 }
 
 impl View {
@@ -146,6 +148,37 @@ impl View {
     pub(crate) fn revision(&self) -> String {
         let store = self.staging.as_ref().map(|staging| &staging.store);
         revision::of(&self.start, &revision::files(&self.settings_file, store))
+    }
+
+    /// Logs a hand edit of the settings file when it differs from the
+    /// change log's newest entry (E-1.19). Called at start and, holding the
+    /// edit lock, by the configuration routes, so an apply's own write is
+    /// never taken for one.
+    pub(crate) fn notice_hand_edits(&self) {
+        if let Some(staging) = &self.staging {
+            staging
+                .change_log
+                .notice(&self.settings_file, &|| self.revision());
+        }
+    }
+
+    /// Logs `action` by `by` with the rows `changes`, at the revision now
+    /// (E-1.19); called holding the edit lock.
+    pub(crate) fn log_change(
+        &self,
+        action: crate::settings::change_log::Action,
+        by: &crate::settings::stage::review::by::By,
+        changes: &[crate::settings::stage::review::rows::Change],
+    ) {
+        if let Some(staging) = &self.staging {
+            let entry = crate::settings::change_log::Entry {
+                action,
+                by: crate::settings::change_log::Author::of(by),
+                revision: self.revision(),
+                changes,
+            };
+            staging.change_log.add(&self.settings_file, &entry);
+        }
     }
 
     /// The settings file.

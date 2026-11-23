@@ -166,8 +166,16 @@ fn s2_7_stars_sent_back_keep_header_and_env_values() {
     let staged = fs::read_to_string(next(&home)).unwrap();
     assert!(!staged.contains(HEADER), "{staged}");
     gateway.kill().unwrap();
-    // A literal "***" is never written; no value reaches the log.
+    // A literal "***" is never written into a settings file (the change
+    // log shows keys only as "***", E-1.19); no value reaches either log.
     for (path, bytes) in files(home.root()) {
+        if path
+            .file_name()
+            .is_some_and(|name| name == "config-log.jsonl")
+        {
+            no_marker(&String::from_utf8_lossy(&bytes));
+            continue;
+        }
         assert!(!holds(&bytes, "\"***\""), "\"***\" in {}", path.display());
     }
     let log = fs::read_to_string(log_path(&home)).unwrap_or_default();
