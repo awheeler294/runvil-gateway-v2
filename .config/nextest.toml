@@ -35,6 +35,13 @@ slow-timeout = { period = "120s", terminate-after = 15 }
 filter = "test(/a_client_that_stops_half_way_through_its_headers_is_cut_off$|quiet_longer_than_the_head_limit/)"
 slow-timeout = { period = "60s", terminate-after = 4 }
 
+[[profile.default.overrides]]
+# The chat template timing tests check S-11.20's 3-second limit; they run
+# with nothing else running, so a busy computer can't fail them
+# (KNOWN-PROBLEMS.md, sprint 13, 13.6's push).
+filter = "test(/template_check::.*in_time$/)"
+threads-required = "num-test-threads"
+
 [profile.real]
 default-filter = "test(/(^|::)real::/)"
 test-threads = 1

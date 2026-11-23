@@ -684,3 +684,18 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   leftover work never ends (and work still running when serving returns is
   stopped); the outside test of `POST /shutdown` checks the new log line.
   The real tray is checked by hand.
+
+## 2026-11-23 (sprint 13, 13.6's push): a timing test failed under load (fixed)
+
+- **Test:** `llama::template_check::limits::tests::s11_20_the_worst_admitted_template_fills_the_limit_in_time`
+  (added in 13.3). It checks that the worst chat template the limits let
+  through is checked within S-11.20's 3 seconds.
+- **What it printed:** `{{ ---------------------: 3.0101184s` (limit 3 s),
+  after 7.9 s in all, at test 1202 of 1830 in the pre-push run.
+- **What else was running:** the whole pre-push test run (nextest, all
+  threads); the 13.7 helper was only reading, no builds. Alone the test
+  takes about 1.4 s in a test build; the release build about 0.9 s (13.3
+  review).
+- **Fix:** the template timing tests (`template_check::…in_time`) now run
+  with nothing else running (`.config/nextest.toml`), keeping the 3 s
+  limit. Not rerun-and-ignored.
