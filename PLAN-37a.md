@@ -535,3 +535,77 @@ Tests: 4 inside added or changed for 1 and 2 (the not-text cases in
 `log-tests.rs`, `report-tests.rs` and `stage/environment-tests.rs`, the
 unquoted warning; an empty `RUST_LOG` now decides), all seen failing first;
 1 inside for 3 (`resources-tests.rs`), which passed at once (a test gap).
+
+## Done: 37a-f (milestone 14.5)
+
+Feature 37a, part 37a-f. Built 2026-11-23 (sprint 14) by a build helper;
+not yet reviewed. Decision 417 followed.
+
+- **What the Gateway now does.** `/admin/local-models` (E-1.8), this
+  computer only with the key or the cookie, through the same engine as the
+  settings sections (`settings/resources.rs`, `stage/routes/write.rs`):
+  revision (428, 412), `?dry_run=true`, every check, the hand-edit rule,
+  `${NAME}` only where already written, who staged it, the change log, and
+  refusals pointing into the entry sent (`/context`; a removal's at `""`).
+  - `GET` lists every entry in file order as it will be once applied
+    (`env` values `"***"`), each with `pending` (`added`, `changed`,
+    `removed` or null) against what runs; an entry the staged edit removes
+    comes last as `removed`. `?name=` answers one entry with `running` (as
+    in effect now, or null); a removed one can still be read; no such
+    entry 404 `local_model_not_found`. Revision in the body and `ETag`.
+  - `POST` (201; its dry run 200) adds an entry at the end; a name any
+    model entry (`[[local_model]]`, `[[model]]`, `[[stt_model]]`) already
+    has, exactly, is 409 `local_model_exists`; `?name=` on it is 400. A
+    model found on disk with no entry, named exactly, gets `context =
+    32768`, `cache_type_k`/`cache_type_v = "q8_0"` unless sent and its
+    `source` (`org/repo:QUANT` or its file) when none is (not an Ollama
+    tag). The disk lookup is the new `Library::on_disk` in
+    `library/target.rs`.
+  - `PUT` replaces one entry (a left-out `env` is kept), `PATCH` merges a
+    patch into it; a body `name` other than `?name=` is 400 (pointer
+    `/name`); a missing `?name=` 400; no such entry (a removed one too) 404.
+  - `DELETE` answers `{staged, revision, removed: {local_model, profiles,
+    aliases}}`: the name taken out of every profile's `models` and every
+    alias whose `model`, spaces trimmed, is exactly it; a list of entries
+    left empty goes from the file. Files are never deleted.
+  - 409 and 404 are decided under the edit lock, on the settings then.
+- **Tests.** Inside 7: `resources/local_models-tests.rs` 6 and one in
+  `library/target-tests.rs`, all seen failing first against stubs.
+  Outside 5 (`config/local_models.rs`), written with the routes. Changed:
+  the route list in `http-tests.rs`; `security.rs`' routes that change
+  something and `security/cross_site.rs`; conformance `docs.rs`' route
+  check now reads a path that serves every method (this one) instead of
+  expecting a 405.
+- **Files.** New `settings/resources/local_models.rs`,
+  `local_models/routes.rs` with `routes/answers.rs` and `routes/write.rs`
+  (split inside the area to stay under 500 lines), nine examples; changed
+  `resources.rs`, `stage/review.rs` (`rows_now`: rows from what runs to the
+  settings as they will be), `library/target.rs`, `docs/openapi.json`, the
+  page types, `not-yet-built.txt` (E-1.8 gone; E-1.1, E-1.2, E-1.4, E-1.5,
+  E-1.6 updated). `settings.rs` untouched.
+- **Left.** 37a-g (aliases, profiles); access by a key's scope (E-1.18,
+  27, on E-1.6's line).
+
+### Review fixes (14.5)
+
+1. Conformance `docs.rs`: on a path serving every method, each documented
+   write sent without the revision must answer 428
+   `config_revision_required` (before its body is read), so a write that
+   stops being routed fails the test.
+2. `POST`'s lookup of a model found on disk no longer takes an older list
+   or the settings' models when the disk scan fails or does not answer in
+   time: that is a failure (`library/target.rs`, `on_disk_in`), answered
+   500 with nothing staged.
+3. That 500 is `config_read_error` (E-1.6), no longer
+   `blocking_task_failed`.
+4. A `local_model` that is not a list (a hand-written `[local_model]`
+   table) is never replaced: `POST`, `PUT`, `PATCH` and `DELETE` refuse
+   with 422 `config_write_rejected` (the code of every failed check,
+   S-2.7), pointer `""` (the problem is in the file, not the body).
+   Decisions 1 to 5 of the 14.5 report accepted by the conductor.
+
+Tests: inside 3 (the outcome of a scan, the 500's code, the non-list
+refusal), outside 1 (a hand-written table after start), all seen failing
+first; the `docs.rs` change seen failing with `DELETE` routed to the read
+(then put back). A first timing-based version of the scan test passed or
+failed by timing, so it was replaced by the outcome test before use.

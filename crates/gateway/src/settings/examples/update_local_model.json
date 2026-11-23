@@ -1,0 +1,13 @@
+{
+  "staged": [
+    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+  ],
+  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+  "local_model": {
+    "name": "qwen3-4b",
+    "source": "Qwen/Qwen3-4B-GGUF:Q4_K_M",
+    "context": 32768,
+    "default_temperature": 0.7,
+    "pending": "changed"
+  }
+}

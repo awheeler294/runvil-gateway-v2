@@ -1,0 +1,27 @@
+{
+  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+  "local_models": [
+    {
+      "name": "qwen3-4b",
+      "source": "Qwen/Qwen3-4B-GGUF:Q4_K_M",
+      "context": 32768,
+      "cache_type_k": "q8_0",
+      "cache_type_v": "q8_0",
+      "default_temperature": 0.6,
+      "pending": "changed"
+    },
+    {
+      "name": "coder",
+      "source": "D:/models/coder-Q4_K_M.gguf",
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "***"
+      },
+      "pending": null
+    },
+    {
+      "name": "old-model",
+      "source": "acme/Old-GGUF:Q8_0",
+      "pending": "removed"
+    }
+  ]
+}

@@ -18,7 +18,8 @@
 //!   read whatever JSON `Content-Type` it has, or none.
 //! - Keys show only as `{status, hint}` (S-2.12), `"***"` or null.
 //!
-//! The settings sections are [`sections`] (E-1.7).
+//! The settings sections are [`sections`] (E-1.7), the local model
+//! entries [`local_models`] (E-1.8).
 
 use std::path::Path;
 
@@ -32,6 +33,7 @@ use crate::settings::store::Store;
 use crate::settings::view::config;
 use crate::settings::view::entries::SETTINGS;
 
+pub(crate) mod local_models;
 pub(crate) mod routes;
 pub(crate) mod sections;
 

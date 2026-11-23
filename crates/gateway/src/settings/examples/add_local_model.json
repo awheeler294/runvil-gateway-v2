@@ -1,0 +1,15 @@
+{
+  "staged": [
+    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+  ],
+  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+  "local_model": {
+    "name": "acme/Tiny-GGUF:Q4_K_M",
+    "default_temperature": 0.2,
+    "source": "acme/Tiny-GGUF:Q4_K_M",
+    "context": 32768,
+    "cache_type_k": "q8_0",
+    "cache_type_v": "q8_0",
+    "pending": "added"
+  }
+}

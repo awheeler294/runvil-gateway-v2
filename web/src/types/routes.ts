@@ -22,6 +22,7 @@ export interface Routes {
     | "/admin/llama/release-notes"
     | "/admin/llama/update"
     | "/admin/load-progress"
+    | "/admin/local-models"
     | "/admin/model-info"
     | "/admin/model-path"
     | "/admin/orphans"
@@ -48,6 +49,7 @@ export interface Routes {
     | "/admin/llama/install"
     | "/admin/llama/update"
     | "/admin/load-model"
+    | "/admin/local-models"
     | "/admin/reveal"
     | "/admin/switch-profile"
     | "/admin/unload-model"
@@ -55,11 +57,14 @@ export interface Routes {
     | "/v1/chat/completions";
   PUT:
     | "/admin/config"
+    | "/admin/local-models"
     | `/admin/settings/${string}`;
   PATCH:
+    | "/admin/local-models"
     | `/admin/settings/${string}`;
   DELETE:
-    | `/admin/downloads/${string}`;
+    | `/admin/downloads/${string}`
+    | "/admin/local-models";
 }
 
 /** A method the Gateway documents. */

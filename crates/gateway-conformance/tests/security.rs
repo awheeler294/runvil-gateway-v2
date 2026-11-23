@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 18] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 22] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -127,6 +127,22 @@ mod tests {
             "/admin/settings/local",
             Some(r#"{"max_loaded_models": 3}"#),
         ),
+        (
+            "POST",
+            "/admin/local-models",
+            Some(r#"{"name": "m", "source": "D:/m.gguf"}"#),
+        ),
+        (
+            "PUT",
+            "/admin/local-models?name=m",
+            Some(r#"{"source": "D:/m.gguf"}"#),
+        ),
+        (
+            "PATCH",
+            "/admin/local-models?name=m",
+            Some(r#"{"context": 4096}"#),
+        ),
+        ("DELETE", "/admin/local-models?name=m", None),
         ("POST", "/admin/config-revert", None),
         ("POST", "/admin/config-apply", None),
         ("POST", "/shutdown", None),

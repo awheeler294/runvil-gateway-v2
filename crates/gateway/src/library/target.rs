@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use super::disk::ollama::Tag;
 use super::hide::is_location;
 use super::known::Known;
+use super::shared::Outcome;
 use super::{FOUND_CONTEXT, Library, facts};
 use crate::settings::{FIRST_RUN_MEMORY_FORMAT, LocalModel, Written};
 
@@ -100,7 +101,59 @@ fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> Loc
     }
 }
 
+/// A model found on disk, as a new `[[local_model]]` entry made for it
+/// takes it (E-1.8, S-2.7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OnDisk {
+    /// The `source` its entry gets when none is sent: `org/repo:QUANT`
+    /// for a model from Hugging Face, else its first file's path; none
+    /// for an Ollama tag (its blobs are no source a settings file can
+    /// name), nor for a model whose files are not all on disk.
+    pub(crate) source: Option<String>,
+}
+
+/// What a scan of the disk that ended as `scanned` finds of the model
+/// found on disk named exactly `name` ([`Library::on_disk`]): a scan that
+/// failed or did not end in time is a failure, never an older list.
+pub(super) fn on_disk_in(
+    scanned: Outcome<Vec<Known>>,
+    name: &str,
+) -> Result<Option<OnDisk>, String> {
+    let known = match scanned {
+        Outcome::Done(list) => list,
+        Outcome::Failed(reason) => return Err(reason),
+        Outcome::TimedOut => return Err("the models folder did not answer in time".to_owned()),
+    };
+    Ok(known
+        .into_iter()
+        .find(|model| model.added_by != "config" && model.name == name)
+        .map(|model| OnDisk {
+            source: if model.ollama.is_some() {
+                None
+            } else {
+                model.repo.or_else(|| {
+                    let files = model.files?;
+                    Some(files.first()?.to_string_lossy().into_owned())
+                })
+            },
+        }))
+}
+
 impl Library {
+    /// The model found on disk (no `[[local_model]]` entry in effect) whose
+    /// name is exactly `name`, as a new entry made for it takes it (E-1.8,
+    /// decision 417): never by a location code, a public name or another
+    /// letter case. The disk is read first, waited for at most the
+    /// library's wait; why, when it cannot be read or not in time.
+    pub(crate) async fn on_disk(self: Arc<Self>, name: &str) -> Result<Option<OnDisk>, String> {
+        // Unlike a listing, an older list or the settings' models alone are
+        // never taken: a found model missed would be staged without its
+        // three defaults (14.5 review).
+        let library = Arc::clone(&self);
+        let scan = move || library.updated();
+        on_disk_in(self.scans.run((), self.wait, scan).await, name)
+    }
+
     /// `name` as a caller is shown it: a location is given to programs
     /// holding the key as its location code (S-3.9); `paths` says the
     /// caller may see paths (the sign-in cookie).

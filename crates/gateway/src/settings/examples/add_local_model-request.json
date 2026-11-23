@@ -1,0 +1,4 @@
+{
+  "name": "acme/Tiny-GGUF:Q4_K_M",
+  "default_temperature": 0.2
+}

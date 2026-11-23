@@ -3297,6 +3297,559 @@
         }
       }
     },
+    "/admin/local-models": {
+      "get": {
+        "operationId": "list_local_models",
+        "description": "Lists the local model entries ([[local_model]]) in file order, each as it will be once the staged edit is applied (env values as \"***\"), with pending: added, changed or removed against what runs now, or null. An entry the staged edit removes is listed last, as removed. Models found on disk without an entry are listed by list_library, not here. With ?name=, answers that one entry and running, the entry as in effect now (null when it does not run); no such entry is 404 local_model_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-4b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries, or the one named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelsRead"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "local_models": [
+                    {
+                      "name": "qwen3-4b",
+                      "source": "Qwen/Qwen3-4B-GGUF:Q4_K_M",
+                      "context": 32768,
+                      "cache_type_k": "q8_0",
+                      "cache_type_v": "q8_0",
+                      "default_temperature": 0.6,
+                      "pending": "changed"
+                    },
+                    {
+                      "name": "coder",
+                      "source": "D:/models/coder-Q4_K_M.gguf",
+                      "env": {
+                        "CUDA_VISIBLE_DEVICES": "***"
+                      },
+                      "pending": null
+                    },
+                    {
+                      "name": "old-model",
+                      "source": "acme/Old-GGUF:Q8_0",
+                      "pending": "removed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_local_model",
+        "description": "Stages a new local model entry, its name in the body (not ?name=), at the end of the list, on top of the staged edit when there is one. A name any model entry already has is 409 local_model_exists. For a model found on disk without an entry (named exactly as list_library names it) the entry also gets context 32768 and cache_type_k and cache_type_v q8_0 unless sent, and its source (org/repo:QUANT or its file) when none is sent. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelValues"
+              },
+              "example": {
+                "name": "acme/Tiny-GGUF:Q4_K_M",
+                "default_temperature": 0.2
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The entry is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelStaged"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "local_model": {
+                    "name": "acme/Tiny-GGUF:Q4_K_M",
+                    "default_temperature": 0.2,
+                    "source": "acme/Tiny-GGUF:Q4_K_M",
+                    "context": 32768,
+                    "cache_type_k": "q8_0",
+                    "cache_type_v": "q8_0",
+                    "pending": "added"
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A dry run: nothing is staged; what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunAnswer"
+                },
+                "example": {
+                  "dry_run": true,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "changes": [
+                    {
+                      "path": "local_model.acme/Tiny-GGUF:Q4_K_M",
+                      "running": null,
+                      "pending": {
+                        "name": "acme/Tiny-GGUF:Q4_K_M",
+                        "default_temperature": 0.2,
+                        "source": "acme/Tiny-GGUF:Q4_K_M",
+                        "context": 32768,
+                        "cache_type_k": "q8_0",
+                        "cache_type_v": "q8_0"
+                      },
+                      "applies": "apply",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
+                    }
+                  ],
+                  "restart_required": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_local_model",
+        "description": "Stages the local model entry ?name= names replaced whole, on top of the staged edit when there is one: a key left out returns to its default, except env, which only a hand edit changes and is kept. A name in the body must be the entry's own (400 otherwise: entries are not renamed); no such entry is 404 local_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few keys only, use update_local_model.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-4b"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelValues"
+              },
+              "example": {
+                "source": "Qwen/Qwen3-4B-GGUF:Q8_0",
+                "context": 16384
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "local_model": {
+                    "source": "Qwen/Qwen3-4B-GGUF:Q8_0",
+                    "context": 16384,
+                    "name": "qwen3-4b",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_local_model",
+        "description": "Stages a change to some keys of the local model entry ?name= names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null returns to its default. A name in the patch must be the entry's own (400 otherwise); no such entry is 404 local_model_not_found; env only a hand edit changes. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-4b"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalModelValues"
+              },
+              "example": {
+                "default_temperature": 0.7,
+                "gpu_layers": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "local_model": {
+                    "name": "qwen3-4b",
+                    "source": "Qwen/Qwen3-4B-GGUF:Q4_K_M",
+                    "context": 32768,
+                    "default_temperature": 0.7,
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_local_model",
+        "description": "Stages the removal of the local model entry ?name= names, on top of the staged edit when there is one, with its name from every profile's models and every alias pointing at it; anything else left broken is refused. It never deletes the model's files; a loaded model is unloaded at the apply once it answers nothing. No such entry is 404 local_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-4b"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is staged as removed, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalModelRemoveResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "removed": {
+                    "local_model": "coder",
+                    "profiles": [
+                      "work"
+                    ],
+                    "aliases": [
+                      "code"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/model-info": {
       "get": {
         "operationId": "get_model_info",
@@ -6345,6 +6898,220 @@
           "cpu_fallback"
         ],
         "description": "`POST /admin/load-model`'s answer (S-10.5)."
+      },
+      "LocalModel": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "local_model": {
+            "$ref": "#/components/schemas/LocalModelEntry",
+            "description": "The entry as it will be once applied."
+          },
+          "running": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The entry as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "local_model",
+          "running"
+        ],
+        "description": "One entry (E-1.8)."
+      },
+      "LocalModelEntry": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalModelPending"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it differs from what runs: added, changed, removed, or null\nwhen it runs as it is."
+          }
+        },
+        "required": [
+          "pending"
+        ],
+        "description": "One entry as the settings show it (`env` values as `\"***\"`, references\nas written), with how it differs from what runs."
+      },
+      "LocalModelPending": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "added",
+            "description": "Not running yet: added once applied."
+          },
+          {
+            "type": "string",
+            "const": "changed",
+            "description": "Running with other settings than it will have once applied."
+          },
+          {
+            "type": "string",
+            "const": "removed",
+            "description": "Running, and gone once applied."
+          }
+        ],
+        "description": "How an entry differs from what runs (E-1.6)."
+      },
+      "LocalModelRemoveResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/LocalModelRemovedStaged",
+            "description": "The removal is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A removal's answers, for the OpenAPI document only."
+      },
+      "LocalModelRemoved": {
+        "type": "object",
+        "properties": {
+          "local_model": {
+            "type": "string",
+            "description": "The entry's name."
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The profiles whose `models` named it."
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The aliases that pointed at it, removed."
+          }
+        },
+        "required": [
+          "local_model",
+          "profiles",
+          "aliases"
+        ],
+        "description": "What removing an entry removed with it (E-1.8)."
+      },
+      "LocalModelRemovedStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/LocalModelRemoved",
+            "description": "The entry removed, the profiles changed and the aliases removed."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A removal's answer (E-1.8)."
+      },
+      "LocalModelStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "local_model": {
+            "$ref": "#/components/schemas/LocalModelEntry",
+            "description": "The entry as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "local_model"
+        ],
+        "description": "A write's answer (E-1.6)."
+      },
+      "LocalModelValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "A [[local_model]] entry's keys, as get_config's config has them (name, source, load settings, sampling defaults, companions)."
+      },
+      "LocalModelWriteResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/LocalModelStaged",
+            "description": "The entry is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "LocalModels": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "local_models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalModelEntry"
+            },
+            "description": "The entries in file order, then those the staged edit removes."
+          }
+        },
+        "required": [
+          "revision",
+          "local_models"
+        ],
+        "description": "The list (E-1.8)."
+      },
+      "LocalModelsRead": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/LocalModels",
+            "description": "Every entry."
+          },
+          {
+            "$ref": "#/components/schemas/LocalModel",
+            "description": "The one `?name=` names."
+          }
+        ],
+        "description": "A read's answers."
       },
       "LogAnswer": {
         "type": "object",

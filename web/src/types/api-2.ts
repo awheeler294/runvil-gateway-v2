@@ -4,6 +4,62 @@
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
 
+/** `GET /admin/model-path`'s answer (S-19.30). */
+export interface ModelPath {
+  path: string;
+  folder: boolean;
+}
+
+/** One row of the version list (S-17.17), in its order. */
+export interface ModelVersion {
+  file: string;
+  quant: string;
+  size_bytes: number;
+  download_bytes: number;
+  downloaded: boolean;
+  partly_downloaded: boolean;
+  remaining_bytes: number | null;
+  unfinished_transport: string | null;
+  resumable: boolean;
+  has_update: boolean;
+  missing_helper_file: string | null;
+  missing_helper_bytes: number;
+}
+
+/** The version list (S-17.17). */
+export interface ModelVersions {
+  repo: string;
+  versions: ModelVersion[];
+  vision: boolean;
+  default_version: string | null;
+  from_disk: boolean;
+}
+
+/** What the job does. */
+export type Operation = "install" | "update" | "switch";
+
+/** `GET /admin/orphans`'s answer (S-19.27). */
+export interface Orphans {
+  orphans: Record<string, unknown>[];
+  total_bytes: number;
+}
+
+/** `GET /admin/config-pending`'s answer (S-2.8). */
+export interface PendingConfig {
+  pending: boolean;
+  config: Record<string, unknown> | null;
+  changes: StagedChange[];
+  restart_required: boolean;
+  profile: PendingProfile;
+  file_changed_since_staged: boolean;
+  revision: string;
+}
+
+/** The saved profile selection (C-12.2). */
+export interface PendingProfile {
+  active_profile: string | null;
+}
+
 /** `GET /admin/profiles`'s body (C-7.1). */
 export interface Profiles {
   profiles: string[];

@@ -2553,3 +2553,13 @@ The owner is asleep; these are within the spec and easy to change later.
      or location codes); aliases matched by exact name, spaces trimmed;
      `DELETE` removes only the name from profiles and aliases, and the
      normal checks refuse anything left broken.
+418. **Local model entries, the builder's choices and the 14.5 review:**
+     an entry's `pending` compares with what runs, so an unapplied hand
+     edit shows too; a list emptied by `DELETE` is dropped from the file,
+     while a profile keeps an empty `models`; on `POST` a null counts as
+     not sent for S-2.7's defaults; if the disk list can't be read on
+     `POST` (failed or timed out), the answer is 500 `config_read_error`
+     and nothing is staged; the 409 for a name used twice checks
+     `[[local_model]]`, `[[model]]` and `[[stt_model]]` names exactly; a
+     hand-written `local_model` that is not a list is refused, never
+     replaced. Two spec-side questions: SPEC-QUESTIONS.md rows 33 and 34.

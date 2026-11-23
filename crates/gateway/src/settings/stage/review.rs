@@ -181,6 +181,42 @@ pub(crate) fn rows_of(
     changes
 }
 
+/// The rows from what runs to the settings as they will be (E-1.6): the
+/// staged edit, else `gateway.toml` as it is now, so a hand edit not yet
+/// in effect shows too; with the running profile `running_profile`. Why,
+/// when a file cannot be read.
+pub(crate) fn rows_now(
+    view: &View,
+    staging: &Staging,
+    running_profile: Option<&str>,
+) -> Result<Vec<rows::Change>, String> {
+    let settings_file = view.settings_file();
+    let settings = view.report().settings(&|name| std::env::var_os(name));
+    let live = staging.live.get();
+    let review = Review {
+        settings_file,
+        store: &staging.store,
+        state_file: &staging.state_file,
+        running: live.written.table(),
+        settings: &settings,
+        running_profile,
+    };
+    files::drop_stale(settings_file, &staging.store)?;
+    let applied = staging.store.raw().unwrap_or_default();
+    let (table, staged_keys) = match staged_table(settings_file)? {
+        Some(staged) => {
+            let edit = files::staged_edit(settings_file, &staging.store)?;
+            (staged, edit.and_then(|(_, keys)| keys))
+        }
+        None => (
+            crate::settings::view::config::read_text(settings_file)?.1,
+            None,
+        ),
+    };
+    let future = staged_keys.as_deref().unwrap_or(&applied);
+    Ok(rows_of(&review, &applied, (&table, future), None))
+}
+
 /// The staged settings file's table, `None` when nothing is staged; why,
 /// when it cannot be read.
 fn staged_table(settings_file: &Path) -> Result<Option<Table>, String> {

@@ -2,7 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { SettingEntry, StagedChange, StagedVia, Thinking, Variable } from "./api-2.ts";
+import type { Operation, SettingEntry, StagedChange, StagedVia, Thinking, Variable } from "./api-2.ts";
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
@@ -346,6 +346,60 @@ export interface LoadedModel {
   cpu_fallback: string | null;
 }
 
+/** One entry (E-1.8). */
+export interface LocalModel {
+  revision: string;
+  local_model: LocalModelEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** One entry as the settings show it (`env` values as `"***"`, references as written), with how it differs from what runs. */
+export interface LocalModelEntry {
+  pending: LocalModelPending | null;
+}
+
+/** How an entry differs from what runs (E-1.6). */
+export type LocalModelPending = "added" | "changed" | "removed";
+
+/** A removal's answers, for the OpenAPI document only. */
+export type LocalModelRemoveResult = LocalModelRemovedStaged | DryRunAnswer;
+
+/** What removing an entry removed with it (E-1.8). */
+export interface LocalModelRemoved {
+  local_model: string;
+  profiles: string[];
+  aliases: string[];
+}
+
+/** A removal's answer (E-1.8). */
+export interface LocalModelRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: LocalModelRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface LocalModelStaged {
+  staged: string[];
+  revision: string;
+  local_model: LocalModelEntry;
+}
+
+/** A [[local_model]] entry's keys, as get_config's config has them (name, source, load settings, sampling defaults, companions). */
+export type LocalModelValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type LocalModelWriteResult = LocalModelStaged | DryRunAnswer;
+
+/** The list (E-1.8). */
+export interface LocalModels {
+  revision: string;
+  local_models: LocalModelEntry[];
+}
+
+/** A read's answers. */
+export type LocalModelsRead = LocalModels | LocalModel;
+
 /** `GET /admin/config-log`'s answer (E-1.19). */
 export interface LogAnswer {
   entries: ConfigLogEntry[];
@@ -386,62 +440,6 @@ export interface ModelListEntry {
   default_temperature?: number;
   max_output?: number;
   owned_by?: string | null;
-}
-
-/** `GET /admin/model-path`'s answer (S-19.30). */
-export interface ModelPath {
-  path: string;
-  folder: boolean;
-}
-
-/** One row of the version list (S-17.17), in its order. */
-export interface ModelVersion {
-  file: string;
-  quant: string;
-  size_bytes: number;
-  download_bytes: number;
-  downloaded: boolean;
-  partly_downloaded: boolean;
-  remaining_bytes: number | null;
-  unfinished_transport: string | null;
-  resumable: boolean;
-  has_update: boolean;
-  missing_helper_file: string | null;
-  missing_helper_bytes: number;
-}
-
-/** The version list (S-17.17). */
-export interface ModelVersions {
-  repo: string;
-  versions: ModelVersion[];
-  vision: boolean;
-  default_version: string | null;
-  from_disk: boolean;
-}
-
-/** What the job does. */
-export type Operation = "install" | "update" | "switch";
-
-/** `GET /admin/orphans`'s answer (S-19.27). */
-export interface Orphans {
-  orphans: Record<string, unknown>[];
-  total_bytes: number;
-}
-
-/** `GET /admin/config-pending`'s answer (S-2.8). */
-export interface PendingConfig {
-  pending: boolean;
-  config: Record<string, unknown> | null;
-  changes: StagedChange[];
-  restart_required: boolean;
-  profile: PendingProfile;
-  file_changed_since_staged: boolean;
-  revision: string;
-}
-
-/** The saved profile selection (C-12.2). */
-export interface PendingProfile {
-  active_profile: string | null;
 }
 
 export * from "./api-2.ts";

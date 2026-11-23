@@ -142,13 +142,30 @@ mod tests {
                 .keys()
                 .map(|method| method.to_ascii_uppercase())
                 .collect();
+            let path = filled(pattern);
             let other = METHODS
                 .iter()
-                .find(|method| !served.iter().any(|served| served == *method))
-                .unwrap();
+                .find(|method| !served.iter().any(|served| served == *method));
+            let Some(other) = other else {
+                // Every method is served (`/admin/local-models`, E-1.8):
+                // its read, which changes nothing, shows the path exists,
+                // and each write sent without the revision is refused with
+                // 428 before its body is read (E-1.2), staging nothing.
+                let answer = request(found.port, "GET", &path, &[&found.bearer()]).unwrap();
+                assert_eq!(answer.status, 200, "{pattern}: {}", answer.text());
+                for method in served.iter().filter(|method| *method != "GET") {
+                    let answer = request(found.port, method, &path, &[&found.bearer()]).unwrap();
+                    assert_eq!(answer.status, 428, "{method} {pattern}: {}", answer.text());
+                    assert_eq!(
+                        answer.json().unwrap()["error"]["code"],
+                        "config_revision_required",
+                        "{method} {pattern}"
+                    );
+                }
+                continue;
+            };
             // A path the Gateway serves with other methods gets 405, never
             // 404, so each documented route exists without being called.
-            let path = filled(pattern);
             let answer = request(found.port, other, &path, &[&found.bearer()]).unwrap();
             if answer.status == 404 {
                 // llama-server's own paths answer 404 to every other

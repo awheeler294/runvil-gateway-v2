@@ -249,6 +249,31 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/env", Access::ThisComputerKeyOrCookie),
         (
             "GET",
+            "/admin/local-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "POST",
+            "/admin/local-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PUT",
+            "/admin/local-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PATCH",
+            "/admin/local-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "DELETE",
+            "/admin/local-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "GET",
             "/admin/settings/{section}",
             Access::ThisComputerKeyOrCookie,
         ),

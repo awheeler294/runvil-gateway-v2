@@ -313,3 +313,84 @@ async fn s10_27_a_stale_list_never_loads_a_removed_entry_under_its_old_name() {
     library.set_local_models(Vec::new());
     assert!(target(&library, Some("m")).await.is_none());
 }
+
+#[tokio::test]
+async fn e1_8_s2_7_a_model_found_on_disk_is_named_exactly_with_the_source_a_new_entry_takes() {
+    use super::OnDisk;
+    use crate::library::disk::ollama::tests::pulled;
+    use crate::library::disk::others::OtherApps;
+    let scratch = Scratch::new("target-on-disk");
+    let models_dir = scratch.join("models");
+    download(
+        &models_dir,
+        ("acme", "Big-GGUF", "Q4_K_M"),
+        &[("Big-Q4_K_M.gguf", &qwen3().bytes())],
+        None,
+        true,
+    );
+    let hand_put = models_dir.join("Hand-Q8_0.gguf");
+    std::fs::write(&hand_put, b"GGUF").unwrap();
+    let hand_put = hand_put.to_string_lossy().into_owned();
+    let ollama = scratch.join("ollama");
+    pulled(
+        &ollama,
+        "registry.ollama.ai/library/tiny/latest",
+        &qwen3().bytes(),
+    );
+    let apps = OtherApps {
+        ollama: vec![ollama],
+        links: scratch.join("links"),
+        ..OtherApps::default()
+    };
+    let entries = vec![entry("mine", "D:/m/mine.gguf")];
+    let names = vec!["mine".to_owned()];
+    let library = Arc::new(
+        Library::new(models_dir.clone(), entries, Models::new(names, 0))
+            .unwrap()
+            .with_other_apps(apps),
+    );
+    let on_disk = |name: &str| {
+        let library = Arc::clone(&library);
+        let name = name.to_owned();
+        async move { library.on_disk(&name).await.unwrap() }
+    };
+    assert_eq!(
+        on_disk("acme/Big-GGUF:Q4_K_M").await,
+        Some(OnDisk {
+            source: Some("acme/Big-GGUF:Q4_K_M".to_owned())
+        })
+    );
+    assert_eq!(
+        on_disk(&hand_put).await,
+        Some(OnDisk {
+            source: Some(hand_put.clone())
+        })
+    );
+    // An Ollama model: found, but no source to fill in.
+    assert_eq!(
+        on_disk("ollama/tiny:latest").await,
+        Some(OnDisk { source: None })
+    );
+    // Only an exact name: not a settings entry, a location code, a public
+    // name or another letter case.
+    let code = library.shown(&hand_put, false);
+    for other in [
+        "mine",
+        code.as_str(),
+        "Hand-Q8_0",
+        "acme/big-gguf:Q4_K_M",
+        "nope",
+    ] {
+        assert_eq!(on_disk(other).await, None, "{other}");
+    }
+}
+
+#[test]
+fn e1_8_s2_7_a_disk_that_does_not_answer_in_time_fails_the_lookup() {
+    use super::on_disk_in;
+    use crate::library::shared::Outcome;
+    // Never an older list or the settings' models alone (14.5 review).
+    assert!(on_disk_in(Outcome::TimedOut, "acme/Late-GGUF:Q4_K_M").is_err());
+    assert!(on_disk_in(Outcome::Failed("stopped".to_owned()), "m").is_err());
+    assert_eq!(on_disk_in(Outcome::Done(Vec::new()), "m"), Ok(None));
+}

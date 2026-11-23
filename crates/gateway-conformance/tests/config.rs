@@ -31,7 +31,8 @@
 //! `config/sections.rs` (milestone 14.4, part 37a-e): the settings section
 //! routes and the rules every resource route shares (E-1.6, E-1.7). In
 //! `config/log_level.rs` (milestone 14.4): the log level as a setting
-//! (E-1.23).
+//! (E-1.23). In `config/local_models.rs` (milestone 14.5, part 37a-f):
+//! the local model entry routes (E-1.8).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -92,3 +93,7 @@ mod sections;
 #[cfg(test)]
 #[path = "config/log_level.rs"]
 mod log_level;
+
+#[cfg(test)]
+#[path = "config/local_models.rs"]
+mod local_models;
