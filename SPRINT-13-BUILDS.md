@@ -31,3 +31,6 @@ on what's new. Newest last.
 - **2:40 AM, 13.9, feature 37a part b: refusals point at the setting they are about.**
   When a settings change is refused, each problem now names the exact setting it concerns,
   ready for the page to highlight later. Nothing new on the page yet.
+- **3:23 AM, 13.10, feature 37a part c: trial runs for settings changes; the final build of sprint 13.**
+  A settings change can now be checked without saving it, and the review shows who staged
+  each change. Nothing new on the page.
