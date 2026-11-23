@@ -38,3 +38,6 @@ on what's new. Newest last.
 - **3:35 PM, 12.11, feature 23's part for old settings: a model given as a web link.**
   An old settings file's model given as an https link with a checksum now downloads,
   is checked against its checksum, and loads. "What old settings need" is complete.
+- **4:05 PM, 12.12, features 9 and 22: your small changes.** Release-note lines are
+  cut at 500 characters, a scan-folder message no longer repeats itself, and Ollama and
+  Hermes folders are capped at 2,000 entries each.

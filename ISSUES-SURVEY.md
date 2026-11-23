@@ -1,6 +1,8 @@
 # Old bugs checked against the new Gateway
 
-Written 2026-11-21 for the owner.
+Written 2026-11-21 for the owner. Checked again on 2026-11-22: see
+"Second check, 2026-11-22" at the end (8 new issues; 6 bugs from (b)
+below can now be tested, marked "now (a)").
 
 **What was read.** The GitHub issues, open and closed, of the public
 cppalliance repos runvil, runvil-docs, runvil-gateway, runvil-harness, the
@@ -105,7 +107,8 @@ Nothing in the Gateway was changed.
 
 - `runvil-gateway#2` — Starting without a home folder failed even for
   `--help` and the diagnostics report, which do not need one. Feature 6
-  (Tray, Launch at Login, installer and command line).
+  (Tray, Launch at Login, installer and command line). **Now (a), second
+  check.**
 - `runvil-gateway#20` — Opening the address the Gateway prints shows only
   "not found". The spec keeps this for the first release (S-20.44 is on
   its "later" list). Feature 42 (The spec's own "later" items).
@@ -119,7 +122,8 @@ Nothing in the Gateway was changed.
   was valid. Feature 25 (Hugging Face token, gated and private models).
 - `runvil-gateway#26` — Any program on the computer could read every saved
   provider key in plain text without the Gateway's key. Feature 26 (and 7,
-  Who may connect).
+  Who may connect). **Now (a), second check** (`/admin/env` itself still
+  feature 26).
 - `runvil-gateway#27` — The Profiles screen showed its heading twice and
   left a wide empty gap. Feature 35 (Settings, Secrets and Profiles screens).
 - `runvil-gateway#28` — The status line said "0 models" while the active
@@ -129,20 +133,23 @@ Nothing in the Gateway was changed.
   Feature 35 (and 32).
 - `runvil-gateway#30` — "Set Active" on a new, unapplied profile chose "No
   profile" instead, which then stuck after a restart. Feature 35 (and 5,
-  Profiles and switching them).
+  Profiles and switching them). **Now (a), second check** (the page's
+  button still feature 35).
 - `runvil-harness#12` — A local model never got several tool calls in one
   reply, because the Gateway never asked llama.cpp for that. Feature 17
   (Tool-call repair; S-7.21). Note: the spec says the Gateway does not
   send this setting to the model server, so this may need your answer.
+  **Now (a), second check** (settled by D-116).
 - `runvil-workshop#16` — Dictation stopped working while a model was
   downloading. Feature 32 (and 23, Downloads: the rest).
 - `runvil#72` — A settings file from an older version stopped the Gateway
   at start, and the reason was only in the log. Feature 4 (The contract's
-  file places and old settings files; C-12.3).
+  file places and old settings files; C-12.3). **Now (a), second check.**
 - `runvil#171` — On a fresh install a small model was started with a
   4,096-token context although it supports 32K, so Workshop refused it
   after download; Discover had shown it as a fit. Feature 13 (Graphics
-  cards, memory and fitting) and 36 (Local and Discover extras).
+  cards, memory and fitting) and 36 (Local and Discover extras). **Now
+  (a), second check** (the context part).
 
 ## (c) Not relevant (89)
 
@@ -282,3 +289,121 @@ Nothing in the Gateway was changed.
   files; our contract (C-12.3) asks old files to keep working. **The
   owner's answer (2026-11-21):** agreed, old settings files keep working,
   as C-12.3 says (feature 4).
+
+## Second check, 2026-11-22
+
+**What was read.** The same repos again, plus three that have only pull
+requests and no issues (runvil-classroom, runvil-cloud-providers,
+runvil-plugin-api): 123 issues in all, open and closed (pull requests left
+out). Read without signing in. Same rules as the first survey: only what
+each bug was; no pull request, commit, code or fix was opened, and no link
+was followed.
+
+**New since the first survey: 8**, all in (c) below: runvil-harness#63 to
+#69 (the Harness's script engine) and runvil-workshop#35 (Workshop's build
+tool). No Gateway issue was filed, changed or closed since 2026-11-21.
+
+**Skipped: 5**, the same Unsloth Studio issues as before.
+
+**Kept: 21**, the same as before: now 13 in (a), 8 in (b). The other 97
+(89 + the 8 new) are in (c).
+
+### (a) Testable now against the built Gateway (13)
+
+The 7 from the first survey keep their tests (above). Six more can now be
+tested from outside, because features 4, 5, 6, 7 and the D-116 change were
+built since:
+
+- `runvil-gateway#2` — With no home folder, even `--help` and the
+  diagnostics report failed. **S-1.27, C-3.6.** Already caught by
+  `s1_27_c3_6_help_version_and_diagnostics_work_without_a_home_folder`
+  (the Gateway started with `USERPROFILE` and `HOME` left out). Nothing to
+  add.
+- `runvil-gateway#26` — Any program could read every saved provider key
+  without the Gateway's key. **S-3.6, S-3.2.** Already caught by
+  `s3_6_s3_2_no_route_shows_a_secret_without_the_key` (every documented
+  route asked without a key). `GET /admin/env` itself is not built yet
+  (feature 26); it joins that test when it is.
+- `runvil-gateway#30` — "Set Active" on a profile not yet in effect chose
+  "No profile", which stuck after a restart. **C-7.3, C-12.2.** Already
+  caught by
+  `c7_3_c12_2_a_profile_added_after_the_start_is_refused_and_the_selection_kept`
+  and
+  `c7_3_c12_2_an_undefined_or_malformed_name_changes_nothing_across_a_restart`.
+  The page's button waits for feature 35.
+- `runvil#72` — An older settings file stopped the Gateway at start, and
+  the reason showed only on the command line. **S-2.5, C-12.3, C-12.5.**
+  Files of the existing Gateway (`config-version = 0`) keep working:
+  already caught by `c12_3_s2_32_s2_3_s2_5_an_old_gateway_toml_keeps_working`.
+  The documents differ from the issue's wish to accept every older
+  version: S-2.5 refuses a file whose `config-version` is missing or not 0,
+  with the reason in the log; the documents win. Proposed:
+  `s2_5_c12_5_a_settings_file_with_another_config_version_is_refused_and_the_log_says_why`
+  — a temporary home's `gateway.toml` begins `config-version = 2` (then
+  has none); the Gateway stops, writes no `gateway.json`, and the log and
+  standard output name `config-version`. (Only an inside test checks this
+  today.)
+- `runvil#171` — On a fresh install a small model that supports 32K was
+  started with 4,096 tokens, so Workshop refused it. **C-5.3, S-11.4,
+  S-12.37, S-1.2.** Already caught by
+  `c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit_and_a_note`
+  and
+  `s1_2_s11_4_c5_1_the_first_run_model_is_listed_with_the_context_workshops_chat_agent_needs`;
+  these only need the issue's address added in a comment (R-93). The rest
+  of the issue is Workshop's or waits (see the question below; feature 13
+  for fitting).
+- `runvil-harness#12` — A local model never got several tool calls in one
+  reply, because the Gateway never asked llama.cpp for that. **S-5.13
+  (D-116).** The issue asked for this only where the model's sheet allows
+  it; D-116 says: the caller's choice, else several. The documents win.
+  `c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_unchanged`
+  already checks the default `true` for one streamed chat. Proposed:
+  `s5_13_a_chat_with_tools_asks_the_model_server_for_several_calls_unless_the_caller_says_no`
+  — the fake model server records what it gets: tools and nothing said →
+  `parallel_tool_calls: true`; the caller's `false` → `false`; no tools →
+  no such field. (Enforcing one call, S-7.21, is feature 17.)
+
+One left-over part of a first-survey bug can now be tested too:
+
+- `runvil-gateway#10`, a `${VAR}` key that turns out empty (S-2.3 is
+  built now). **S-2.5, S-2.3.** Proposed:
+  `s2_5_s2_3_an_api_key_whose_variable_is_empty_is_refused_as_server_api_key_must_not_be_empty`
+  — `gateway.toml` has `api_key = "${EMPTY_KEY}"`, the `.env` beside it
+  `EMPTY_KEY=`; the Gateway stops and the log says
+  `server.api_key must not be empty`. (A file with no key at all still
+  waits: S-2.15 makes a key there, feature 26.)
+
+Results (passes or fails) come in the next milestone, when these tests are
+written and run.
+
+### (b) Still waiting (8)
+
+- Feature 35 (Settings, Secrets and Profiles screens): `runvil-gateway#27`,
+  `#28`, `#29` (also 32).
+- Feature 32 (Dictation): `runvil-gateway#21`, `runvil-workshop#16`.
+- Feature 26 (Settings: staging, applying and saved keys):
+  `runvil-gateway#24`.
+- Feature 25 (Hugging Face token): `runvil-gateway#25`.
+- Feature 42 (the spec's "later" items): `runvil-gateway#20`; the
+  documents keep "not found" at the bare address for the first release.
+
+Parts of (a) bugs that still wait: `GET /admin/env` (`runvil-gateway#26`,
+feature 26); a file with no key (`#10`, feature 26); a chat waiting for a
+load already running (`runvil-workshop#17`, feature 11); the other model
+routes and online providers (`runvil#64`, `runvil#70`, features 14, 15 and
+29); enforcing one tool call (`runvil-harness#12`, feature 17).
+
+### (c) New and not relevant (8)
+
+- `runvil-harness#63` to `#69` **(new, 2026-11-22)** — Seven bugs in the
+  Harness's script engine (list order, memory limits, error text, a tool
+  schema, a slow loop). Harness only. Counted as 7.
+- `runvil-workshop#35` **(new, 2026-11-22)** — Workshop's build tool looks
+  in the wrong build folder. Build only.
+
+### Points for you (second check)
+
+- `runvil#171`: the documents show a model's own context in Discover
+  ("<n>k context") and give a plain note only after loading when it is
+  under Workshop's 32,768 (D-122). Should Discover also flag such a model
+  before download? Nothing is built for it until you say.
