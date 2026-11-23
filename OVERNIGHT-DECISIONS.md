@@ -2542,3 +2542,14 @@ The owner is asleep; these are within the spec and easy to change later.
      chain, so the worst admitted template neared S-11.20's 3 seconds in a
      test build (KNOWN-PROBLEMS.md, 14.4's push). Real templates use about
      20. The 3-second limit is unchanged.
+417. **Local model entries (37a-f plan, accepted by the conductor):** an
+     entry removed by a staged edit is listed last with `pending:
+     "removed"` and can still be read by name (writes to it: 404); a `name`
+     in the body that differs from `?name=` is 400 (no renaming), as is
+     `?name=` on a `POST`; a `PUT` that leaves out `env` keeps it (hand-edit
+     only); a model counts as found on disk only on an exact name match and
+     then gets S-2.7's three defaults unless sent, a missing `source`
+     filled with `org/repo:QUANT` or the file's path (not for Ollama models
+     or location codes); aliases matched by exact name, spaces trimmed;
+     `DELETE` removes only the name from profiles and aliases, and the
+     normal checks refuse anything left broken.

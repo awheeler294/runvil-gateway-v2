@@ -12,3 +12,6 @@ on what's new. Newest last.
 - **7:08 AM, 14.3, feature 37a part d: a log of every settings change, and export and import.**
   The Gateway now records each settings change, who made it and any hand edit, keeping keys
   hidden; all settings can be exported and imported. Nothing new to see on the page.
+- **8:20 AM, 14.4, feature 37a part e: each settings section can be read and changed on its own, and the log level is a setting.**
+  Programs can now change one part of the settings at a time with every safety check; the log's
+  detail level changes without a restart. Also a chat template timing fix. Nothing new on the page.

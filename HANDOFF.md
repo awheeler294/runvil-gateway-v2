@@ -1,83 +1,88 @@
-# Handoff: end of sprint 13 (night of 2026-11-22 to 23)
+# Handoff: sprint 14, mid-day (2026-11-23, 8:20 AM)
 
 Read CLAUDE.md first. The order of work is
 [ROADMAP-ORDER.md](ROADMAP-ORDER.md). Build notes per milestone:
-[SPRINT-13-BUILDS.md](SPRINT-13-BUILDS.md).
+[SPRINT-14-BUILDS.md](SPRINT-14-BUILDS.md). This session passed half its
+context, so it hands over; the owner asked for a fresh session to carry on.
 
-## Sprint 13: milestones, all pushed with every check passing
+## The owner's orders for sprint 14 (still in force)
 
-- 13.1, feature 26: the start-up read of the settings file gets the drive
-  rules (no network, device, no-device drive or other app's private
-  folder) and the 1 MiB cap (decisions 366, 367).
-- 13.2, feature 26 part b, second half: `GET /admin/config`, keys as `"***"`
-  (368 to 371).
-- 13.3, feature 26 part c: checks on extra options, `env` and chat
-  templates; the template check reads minijinja's own tokens with limits
-  against hostile templates (372 to 375).
-- 13.4, feature 26 part d: staging, review and revert (376 to 379).
-- 13.5, feature 26 part e: applying, writing the files, crash recovery
-  (380 to 383).
-- 13.6, feature 26 part f: settings take effect after an apply (384 to
-  387). Feature 26 is finished behind the scenes; its page part is 34a's
-  "changes not applied" bar (sketch first).
-- 13.7, feature 3: the owner's sprint 10 answers 161 to 163 (388, 389).
-- 13.8, feature 37a part a: revisions and revision checks (390 to 392).
-- 13.9, feature 37a part b: refusals list each problem, E-1.5 (393 to 395).
-- 13.10, feature 37a part c: dry runs, the change set, E-1.3's 409 (396).
+- Runs until 7 PM; don't start a new milestone after 5:30 PM.
+- Conductor; helpers one at a time; helpers never start their own.
+  Milestones 14.1, 14.2, … (14.5 is next), each naming its feature.
+- Every milestone: the usual routine (test-first build, a fresh reviewer,
+  fixes, commit, push), plus a fresh release build with a two-line note in
+  SPRINT-14-BUILDS.md.
+- Order: carry on through the online models group in ROADMAP-ORDER.md's
+  order: 37a-f, 37a-g, 25, 38b, 29a-1 (OpenAI-style), 34a (the Remote page,
+  with the approved "changes not applied" bar), 29a-2 (Anthropic), 29a-3
+  (Gemini), 31. Each 29a part and 34a ends with a build the owner can try.
+- Page parts not in the owner's mock: write the sketch, build behind the
+  scenes, keep going; tell the owner when a sketch is ready (the owner
+  reviews today). The full list is `sketches/MISSING-FROM-MOCK.md`; the
+  owner said "don't sketch anything yet" except the bar (approved).
+- If this session passes 50% of its context: write HANDOFF.md, commit,
+  push, and start a fresh session from it (the owner approves).
+- By 7 PM: the final release build, a short summary with milestone
+  numbers, a short checklist for the owner (no command line or typed web
+  addresses), and the "Waiting for you" list.
 
-Decisions 366 to 396 in OVERNIGHT-DECISIONS.md. KNOWN-PROBLEMS.md has one
-new entry: a template timing test failed once under a busy push run; the
-timing tests now run alone (fixed, not just rerun).
+## Sprint 14 so far: all pushed with every check passing
 
-## Next (sprint 14)
+- 14.1, feature 26: keys in endpoint headers and a model's `env` show as
+  `"***"`; `"***"` sent back keeps the value (decisions 397, 402).
+- 14.2, feature 26: `${NAME}` references may be added to any setting only
+  by hand edit; messages never show a variable's value (398, 406, 407, 411).
+- 14.3, feature 37a part d: the change log, export and import (412, 413).
+- 14.4, feature 37a part e: settings sections and the log level (414,
+  415), plus the chat-template timing fix (416; KNOWN-PROBLEMS.md).
+- Also: the owner's answers (397 to 401, 404 to 410), spec questions 24 to
+  32, 29a split by provider and 34a moved after 29a-1 (400, 401), the bar
+  sketch approved (405), three later-list items.
 
-1. Feature 37a's remaining parts in PLAN-37a.md's order: 37a-d (change
-   log, export and import), 37a-e (shared rules, settings sections, log
-   level), 37a-f (local model entries), 37a-g (aliases and profiles). Each
-   is a milestone.
-2. Then the rest of "online models" in ROADMAP-ORDER.md's order: 25, 38b,
-   29a, 34a with the "changes not applied" bar (sketch first, owner's OK),
-   the model-folders screen right after that bar (sketch approved), 31.
-3. Then "Windows swap installer": propose the details in plain language
-   and wait for the owner's OK before building.
+## Next: 14.5, feature 37a part f (local model entries, E-1.8)
 
-## Notes for whoever builds next
-
-- `settings.rs` is at 499 lines: split inside its area before adding.
-- `web/src/types/` is generated in several files now (`api.ts`,
-  `api-2.ts`, `operations.ts`); the generator splits on its own.
-- minijinja is pinned at =3.1.0 with `unstable_machinery` (exempt from
-  semver): any upgrade needs the template tests and a fresh review.
-- Staged files beside `gateway.toml`: `gateway.toml.next`,
-  `gateway.toml.next.base` (the record: per staged edit the staged-file,
-  settings-file and staged-keys digests, plus who staged what),
-  `gateway.secrets.toml.next`, and `gateway.secrets.toml.previous` during an
-  apply. Every stop point is tested; keep it that way.
+A helper read and planned it; its plan is accepted as decision 417 (start a
+fresh build helper with PLAN-37a.md's 37a-f, decisions 390 to 417, and that
+plan): new `settings/resources/local_models.rs` and
+`local_models/routes.rs` reusing 37a-e's engine (`settings/resources.rs`,
+`stage/routes/write.rs`); a small lookup in `library/target.rs`; 409/404
+from inside the edit lock; DELETE answers `removed` with profiles changed
+and aliases removed. Then 37a-g (aliases and profiles), then 25.
 
 ## How the conductor works (keep doing this)
 
-- One rules file for all helpers (build and review), given by path in
-  each brief; helpers report in under ~250 words. Briefs: the plan part
-  and spec IDs, decisions to read, special checks. A fresh reviewer per
-  milestone; security-heavy fixes go back to the same reviewer for a
-  re-check (13.3, 13.4, 13.5, 13.6 each needed one or two).
-- Helpers sometimes write tests with the code instead of first: ask them
-  to "see each test fail first".
-- The pre-push hook tests the WORKING FOLDER: start the next helper with
-  "read and plan only until you receive 'push done'", push, make the
-  release build, then send "push done" with answers to its proposals.
-- `git push > <scratch>/push-<milestone>.log 2>&1` (6 to 12 minutes; run
-  it in the background if it may pass 10). Then `cargo build --release
-  --locked -p gateway --bin runvil-gateway` and a two-line note in the
-  sprint's builds file.
-- Owner-facing words: milestones numbered per sprint, each naming its
-  feature; never "batch"; every status ends with "Waiting for you".
+- Helper rules: copy
+  `C:\Users\CLEANR~1\AppData\Local\Temp\claude\c46694063da6ac9d\4a31c5ca-839e-44fb-8563-70cea20e08d5\scratchpad\helper-rules.md`
+  into your own scratchpad and give its path in each brief (build, review
+  and sketch helpers). Briefs: the plan part, spec IDs, decisions to read,
+  what must hold (revision, dry runs, refusal lists, "***", `${NAME}` only
+  by hand edit, change log), special checks.
+- A fresh reviewer per milestone; security-heavy fixes go back to the same
+  reviewer for a re-check (14.2 needed two). Fixes go back to the builder.
+- While a push runs, the next build helper is told "read and plan only
+  until you receive 'push done'"; accept or answer its plan, record its
+  proposed decisions, then send "push done".
+- `git push > <scratch>/push-<milestone>.log 2>&1` in the background (7 to
+  12 minutes). Then `cargo build --release --locked -p gateway --bin
+  runvil-gateway` and the two-line note.
+- A test that fails once: record it in KNOWN-PROBLEMS.md and fix the cause
+  (as 14.4's push did), never just rerun.
 - Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd or the
   release exe. Python is not installed; use node with a heredoc.
 
+## Notes for whoever builds next
+
+- `settings.rs` is near 500 lines (its `checked_document` moved to
+  `settings/checked.rs` in 14.2); split inside the area before adding.
+- 37a-e's engine (`settings/resources.rs`) is the shared path for every
+  resource route: reuse it so all checks and the change log apply.
+- minijinja stays pinned at =3.1.0 with `unstable_machinery`; template
+  limits now 500 operators and 200 arithmetic operators per tag.
+
 ## Waiting for the owner
 
-- 12.10's hand try of the tray fix (steps in SPRINT-12-BUILDS.md).
-- Spec-side questions raised tonight, each with a recommendation in
-  OVERNIGHT-DECISIONS.md: 369, 371, 373, 378, 381 and 382 (S-2.9), 387.
-- SPEC-QUESTIONS.md rows 1, 2, 5, 9 to 23 are open for the spec side.
+- Nothing waiting at handoff time. Still open from before: 12.10's hand
+  try of the tray fix (steps in SPRINT-12-BUILDS.md); the Stop button
+  sketch (the owner reviews it when feature 35 starts); spec-side rows in
+  SPEC-QUESTIONS.md.
