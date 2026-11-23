@@ -107,9 +107,16 @@ pub(crate) fn client() -> Result<Client, String> {
     client_with(CONNECT_TIMEOUT, READ_TIMEOUT)
 }
 
-/// An HTTP client with these limits.
+/// An HTTP client with these limits. It never asks for a compressed answer
+/// nor unpacks one, whatever reqwest's features the workspace turns on, so
+/// files, sizes and relayed answers stay as Hugging Face sent them and
+/// only the headers the spec lists are sent (S-17.11).
 pub(crate) fn client_with(connect: Duration, read: Duration) -> Result<Client, String> {
     outside_client()
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .no_zstd()
         .connect_timeout(connect)
         .read_timeout(read)
         .redirect(Policy::none())

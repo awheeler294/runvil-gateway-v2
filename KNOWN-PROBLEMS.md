@@ -771,3 +771,16 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   stand-in could take the same port. Those tests now use port 9 (the
   "discard" port, unused on this laptop); three more runs passed. Not
   rerun-and-ignored.
+
+## 2026-11-23 (sprint 14, 14.9's push): a relay test failed only with all features on
+
+- **Test:** `hf::relay::routes::tests::s17_11_the_request_keeps_method_path_and_query_with_only_accept_and_user_agent`.
+- **What it printed:** headers sent `["accept", "accept-encoding", "host",
+  "user-agent"]`, expected `["accept", "host", "user-agent"]`
+  (`routes-tests.rs:311`).
+- **What else was running:** nothing (the pre-push run alone). Not flaky:
+  with `--all-features` the HTTP client adds `Accept-Encoding` by itself;
+  the helpers' runs were without `--all-features`, so they missed it.
+- **Fix:** the relay's client never adds `Accept-Encoding` or decompresses,
+  whatever features are on; helpers now run nextest with `--all-features`,
+  as the push does. Not rerun-and-ignored.
