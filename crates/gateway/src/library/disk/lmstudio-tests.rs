@@ -138,3 +138,26 @@ fn s19_10_at_most_2000_entries_and_never_into_links_or_protected_folders() {
     }
     assert!(files(&root).is_empty(), "past the 2,000 entries");
 }
+
+#[test]
+fn s19_10_at_most_2000_entries_looked_at_in_each_folder_on_its_own() {
+    // Decision 358 (the owner's answer): the cap is per folder, as for
+    // Ollama and Hermes (decision 346), so a big LM Studio folder never
+    // quietly loses models.
+    let scratch = Scratch::new("lmstudio-entries-each");
+    let root = scratch.join("models");
+    let first = write(&root, "a/m/A.gguf", b"a");
+    let second = write(&root, "b/m/B.gguf", b"b");
+    for folder in ["a/m", "b/m"] {
+        for at in 0..1_500 {
+            write(&root, &format!("{folder}/0pad-{at:04}.txt"), b"");
+        }
+    }
+    assert_eq!(files(&root), [first.clone(), second]);
+    // One folder holding more than 2,000 entries: the ones past the first
+    // 2,000 in name order are never looked at.
+    for at in 1_500..ENTRIES {
+        write(&root, &format!("a/m/0pad-{at:04}.txt"), b"");
+    }
+    assert!(!files(&root).contains(&first), "past the 2,000 entries");
+}

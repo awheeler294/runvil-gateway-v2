@@ -182,7 +182,7 @@ pub(super) fn services(
         manage.shared_source(),
     );
     let loader = loader(places, settings, progress, (&models, &jobs, fallback));
-    let token = hf_token(settings.hf_token.as_deref(), secrets);
+    let token = hf_token(settings, secrets);
     let downloads = Arc::new(crate::downloads::Downloads::new(
         jobs,
         crate::downloads::run::Work {
@@ -306,14 +306,16 @@ pub(super) fn hf_area(
 }
 
 /// The Gateway's own Hugging Face token (S-2.2, S-18.13): `[hf] token`
-/// from the settings file, else `HF_TOKEN` when set and not blank. It is
-/// hidden from the log.
-fn hf_token(setting: Option<&str>, secrets: &Secrets) -> Option<String> {
-    let token = setting
-        .map(str::to_owned)
-        .or_else(|| std::env::var("HF_TOKEN").ok())
-        .map(|token| token.trim().to_owned())
-        .filter(|token| !token.is_empty())?;
+/// from the settings file, else `HF_TOKEN` when set and not blank, else the
+/// token saved from the Settings page ([`crate::settings::store::hf_token`]).
+/// It is hidden from the log.
+fn hf_token(settings: &settings::Settings, secrets: &Secrets) -> Option<String> {
+    let variable = std::env::var("HF_TOKEN").ok();
+    let token = crate::settings::store::hf_token(
+        settings.hf_token.as_deref(),
+        variable.as_deref(),
+        &settings.saved,
+    )?;
     secrets.hide(&token);
     Some(token)
 }

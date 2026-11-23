@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use super::super::{Settings, SettingsError, parse_with};
+use super::super::{Settings, SettingsError, parse_with, unsaved_key};
 
 /// A valid pin.
 const PIN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -13,7 +13,13 @@ fn read(entry: &str) -> Result<Settings, SettingsError> {
     let text = format!(
         "config-version = 0\n[server]\napi_key = \"k\"\n[[local_model]]\nname = \"m\"\n{entry}"
     );
-    parse_with(Path::new("s.toml"), &text, &|_| None, Vec::new())
+    parse_with(
+        Path::new("s.toml"),
+        &text,
+        &|_| None,
+        Vec::new(),
+        &mut unsaved_key,
+    )
 }
 
 /// The problems of the entry `entry`.

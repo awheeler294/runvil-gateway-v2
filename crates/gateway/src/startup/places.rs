@@ -326,6 +326,23 @@ impl Places {
         self.settings_file.with_file_name(name)
     }
 
+    /// `<stem>.secrets.toml` beside the settings file, the keys saved from
+    /// the Settings page (S-2.1, S-2.13).
+    pub(crate) fn secrets_file(&self) -> PathBuf {
+        let mut name = self
+            .settings_file
+            .file_stem()
+            .map_or_else(OsString::new, OsString::from);
+        name.push(".secrets.toml");
+        self.settings_file.with_file_name(name)
+    }
+
+    /// `<home>/.runvil/secret.key`, the key that encrypts the saved keys
+    /// (S-2.13, S-2.16).
+    pub(crate) fn key_file(&self) -> PathBuf {
+        self.state_dir.join(crate::settings::store::key_file::NAME)
+    }
+
     /// `llama.cpp.<purpose>`, one of the llama.cpp install's three working
     /// folders beside it (S-13.2): `download`, `staging` or `rollback`.
     pub(crate) fn llama_work_dir(&self, purpose: &str) -> PathBuf {
@@ -383,6 +400,8 @@ impl Places {
             place("logs folder", &self.logs_dir),
             place("log file", &self.log_file),
             place("settings file", &self.settings_file),
+            place("saved keys file", &self.secrets_file()),
+            place("secret key file", &self.key_file()),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),

@@ -11,7 +11,7 @@
 //! While serving, [`Selection`] answers the profile routes: the defined
 //! names in the file's order, the running profile, and the switch, which
 //! saves the selection (written whole to a temporary file, then renamed
-//! over the old one, S-2.33) or deletes the file for "no profile", and
+//! over the old one, [`super::safe_write`], S-2.33) or deletes the file for "no profile", and
 //! loads or unloads nothing (S-10.26).
 
 use std::fmt::Write as _;
@@ -22,7 +22,7 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Deserialize;
 
-use super::first_run::write_synced;
+use super::safe_write;
 
 /// The variable that chooses the profile for one run (C-12.2).
 pub(crate) const VARIABLE: &str = "RUNVIL_PROFILE";
@@ -184,7 +184,7 @@ fn name_fault(name: &str) -> Option<&'static str> {
 }
 
 /// `text` as a TOML basic string, quotes included.
-fn toml_string(text: &str) -> String {
+pub(crate) fn toml_string(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
     quoted.push('"');
     for c in text.chars() {
@@ -229,25 +229,18 @@ pub(crate) struct Selection {
     names: Vec<String>,
     running: Option<String>,
     state_file: PathBuf,
-    temp: PathBuf,
     /// Held while the file is written, so switches are saved one at a time.
     writing: Mutex<()>,
 }
 
 impl Selection {
     /// The profiles `defined`, with `running` chosen at start, saved in
-    /// `state_file` by way of the temporary file `temp` beside it.
-    pub(crate) fn new(
-        defined: &[Profile],
-        running: Option<String>,
-        state_file: PathBuf,
-        temp: PathBuf,
-    ) -> Self {
+    /// `state_file` (written safely, S-2.33).
+    pub(crate) fn new(defined: &[Profile], running: Option<String>, state_file: PathBuf) -> Self {
         Self {
             names: defined.iter().map(|profile| profile.name.clone()).collect(),
             running,
             state_file,
-            temp,
             writing: Mutex::new(()),
         }
     }
@@ -303,12 +296,7 @@ impl Selection {
             };
         };
         let text = format!("active_profile = {}\n", toml_string(name));
-        let written = write_synced(&self.temp, text.as_bytes())
-            .and_then(|()| fs::rename(&self.temp, &self.state_file));
-        if written.is_err() {
-            let _ = fs::remove_file(&self.temp);
-        }
-        written
+        safe_write::replace(&self.state_file, text.as_bytes())
     }
 }
 

@@ -88,6 +88,12 @@ hmac = { version = "0.13.0", default-features = false }
 # is cut off after 120 seconds (hyper's header limit needs hyper-util's
 # timer, which axum::serve does not set).
 hyper = { version = "1.12.0", default-features = false, features = ["server", "http1"] }
+# ISC AND (Apache-2.0 OR ISC); its aws-lc-sys build adds Apache-2.0, MIT,
+# BSD-3-Clause and MIT-0 parts. Encrypts the keys saved from the Settings
+# page with AES-256-GCM (S-2.13; the owner's answer, OVERNIGHT-DECISIONS.md
+# 358). Already in the tree through rustls (the https library) at this
+# version and build; made direct, nothing new enters the tree.
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server", "service", "http1"] }
 # MIT OR Apache-2.0. The Windows job object that ends model servers with the
 # Gateway (S-1.22), and starting them with no console window (S-1.7)
@@ -102,7 +108,12 @@ hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"
 # `Win32_Graphics_Gdi` lists the display adapters' names with
 # `EnumDisplayDevicesW` before a llama.cpp build is chosen (S-13.5;
 # OVERNIGHT-DECISIONS.md 167).
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# The Gateway's own `secret.key` is made locked to the account running it
+# (`CreateFileW` with its own access list; S-2.13, the owner's answer,
+# OVERNIGHT-DECISIONS.md 358), never a Windows setting;
+# `Win32_Security_Authorization` lets the tests read that list back
+# (`GetSecurityInfo`).
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 # MIT OR Apache-2.0. The tray icon and its menu on Windows (C-3.9; spec
 # R-7, REQUIREMENTS.md: `tray-icon` with `muda`). Its menu library, muda
 # (Apache-2.0 OR MIT), comes with it as `tray_icon::menu`. No default

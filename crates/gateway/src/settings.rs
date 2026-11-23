@@ -2,14 +2,17 @@
 //! ([`crate::startup::config_file`]), in the format of SPEC section 2.
 //!
 //! On first run `<home>/.runvil/gateway.toml` is written with a fresh random
-//! key (S-2.15: kept in plain text until stage 2 adds encrypted keys), the
+//! key (C-12.1), the
 //! listen address `127.0.0.1:0`, `trust_loopback = true` and the profile
 //! `default` (C-12.1), selected in `gateway.state.toml` beside it, which loads the MVP's
 //! model [`FIRST_RUN_MODEL`] at a [`FIRST_RUN_CONTEXT`]-token context with its
 //! conversation memory at 8 bits ([`FIRST_RUN_MEMORY_FORMAT`]; PLAN.md,
 //! first-run settings), and the recommended speech models unless the
 //! installer declined them (C-3.11, S-23.3; [`first_run`]). An existing
-//! file is never overwritten.
+//! file is never overwritten. A file with no `[server] api_key` at all gets
+//! the Gateway's own key, saved encrypted ([`own_key()`], S-2.15; the saved
+//! keys: [`store`], S-2.13). Settings files are written safely
+//! ([`safe_write`], S-2.33).
 //!
 //! Reading a file: its `${NAME}` references are resolved ([`expand`],
 //! S-2.3, with the `.env` beside it loaded first, [`dot_env`]); every
@@ -52,24 +55,31 @@ mod folders;
 mod keys;
 mod model;
 mod model_paths;
+mod network;
+mod own_key;
 mod pins;
 pub(crate) mod profiles;
 pub(crate) mod protected;
 mod routes;
 mod rules;
+pub(crate) mod safe_write;
 pub(crate) mod scan_dirs;
 mod schema;
 mod server;
+pub(crate) mod store;
 mod timeouts;
 mod values;
 
 pub(crate) use first_run::Speech;
 #[cfg(test)]
 pub(crate) use first_run::first_run_text;
-pub(crate) use first_run::{create_new, first_run_state_text, new_key};
+pub(crate) use first_run::{first_run_state_text, new_key};
 pub(crate) use folders::Folders;
 pub(crate) use model::{GpuLayers, LocalModel, Written};
 pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now};
+pub(crate) use network::{is_network_path, network_path_problem};
+pub(crate) use own_key::{own_key, unsaved_key};
+pub(crate) use safe_write::create_new;
 
 /// `[server] max_request_mb` when left out (S-2.29).
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
@@ -165,7 +175,14 @@ pub(crate) struct Settings {
     /// One line for each key set that is accepted with no effect (S-2.5),
     /// for the log at start-up.
     pub(crate) notes: Vec<String>,
+    /// The keys saved from the Settings page as read at start-up (S-2.13),
+    /// with those that must be entered again (S-2.14), kept for the page.
+    pub(crate) saved: store::Saved,
 }
+
+/// Gives the Gateway's own key when the settings file has none (S-2.15);
+/// asked only once the file passes every check.
+pub(crate) type OwnKey<'a> = &'a mut dyn FnMut() -> Result<ApiKey, SettingsError>;
 
 impl Settings {
     /// The `[[local_model]]` entries the profile `profile` names, in order
@@ -272,13 +289,15 @@ struct Local {
 /// `earlier` are problems found before the file was read (its `.env`
 /// file's, S-2.3), reported with the file's own.
 /// `speech` gives the installer's speech choice (C-3.11); it is asked only
-/// when the first-run file is written.
+/// when the first-run file is written. `own_key` gives the key when the
+/// file has none (S-2.15).
 pub(crate) fn load_or_create(
     path: &Path,
     temp: &Path,
     may_create: bool,
     earlier: &[String],
     speech: &dyn Fn() -> Speech,
+    own_key: OwnKey<'_>,
 ) -> Result<(Settings, bool), SettingsError> {
     // A drive letter with no device now (a network drive not connected) is
     // never touched: the file is not there.
@@ -298,7 +317,8 @@ pub(crate) fn load_or_create(
         source,
     })?;
     let var = |name: &str| std::env::var(name).ok();
-    Ok((parse_with(path, &text, &var, earlier.to_vec())?, created))
+    let settings = parse_with(path, &text, &var, earlier.to_vec(), own_key)?;
+    Ok((settings, created))
 }
 
 /// `message` with every value written for an `api_key` or a `token` (the
@@ -332,25 +352,29 @@ fn hide_written_keys(message: &str, text: &str) -> String {
 }
 
 /// Reads and checks the settings in `text`, read from `path`, with `${NAME}`
-/// references resolved from the process's environment.
+/// references resolved from the process's environment, and a new key that
+/// is never saved when the file has none.
 #[cfg(test)]
 pub(crate) fn parse(path: &Path, text: &str) -> Result<Settings, SettingsError> {
-    parse_with(path, text, &|name| std::env::var(name).ok(), Vec::new())
+    let var = |name: &str| std::env::var(name).ok();
+    parse_with(path, text, &var, Vec::new(), &mut unsaved_key)
 }
 
 /// Reads and checks the settings in `text`, read from `path`, with
 /// `${NAME}` references resolved through `var`; `problems` holds those
 /// found before (S-2.3's `.env` lines), reported with the file's own.
+/// With no `[server] api_key` at all, the key is `own_key`'s (S-2.15).
 pub(crate) fn parse_with(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
     mut problems: Vec<String>,
+    own_key: OwnKey<'_>,
 ) -> Result<Settings, SettingsError> {
     let mut notes = Vec::new();
     let (document, key_written) = checked_document(path, text, var, &mut problems, &mut notes)?;
     model_paths::check(&document.local_model, &mut problems, &mut notes);
-    let server = document.server.checked(key_written, &mut problems);
+    let server = document.server.checked(&mut problems);
     let llama_server_path = document
         .local
         .llama_server_path
@@ -383,7 +407,12 @@ pub(crate) fn parse_with(
     // A problem two checks both find is said once.
     let mut seen = BTreeSet::new();
     problems.retain(|problem| seen.insert(problem.clone()));
-    match (server.bind, server.api_key) {
+    let api_key = match server.api_key {
+        Some(key) => Some(key),
+        None if !key_written && problems.is_empty() => Some(own_key()?),
+        None => None,
+    };
+    match (server.bind, api_key) {
         (Some(bind), Some(api_key)) if problems.is_empty() => Ok(Settings {
             bind,
             api_key,
@@ -403,6 +432,7 @@ pub(crate) fn parse_with(
             embedding_model: document.local.embedding_model,
             request_limit: server.request_limit,
             notes,
+            saved: store::Saved::default(),
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
@@ -449,30 +479,6 @@ fn checked_document(
         .try_into()
         .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;
     Ok((document, key_written))
-}
-
-/// Whether the path written `text` names another computer or a device
-/// (S-2.18): on Windows, after surrounding spaces, two `\` or `/` in any
-/// mix, or `\??\`; or a drive letter that Windows' own table of drives
-/// says is another computer's, such as a mapped network drive
-/// ([`crate::library::browse::drives`]). Judged from the text and that
-/// table alone, so nothing is contacted.
-pub(crate) fn is_network_path(text: &str) -> bool {
-    let text = text.trim();
-    cfg!(windows)
-        && (text.starts_with(r"\??\")
-            || text
-                .get(..2)
-                .is_some_and(|start| start.chars().all(|c| c == '\\' || c == '/'))
-            || crate::library::browse::drives::on_another_computer(Path::new(text)))
-}
-
-/// S-2.18's refusal of the network or device path `path` named by `setting`.
-pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
-    format!(
-        "{setting} ({}) is a network or device path; only files and folders on this computer's drives may be named (Windows would contact the computer it names)",
-        path.display()
-    )
 }
 
 #[cfg(test)]

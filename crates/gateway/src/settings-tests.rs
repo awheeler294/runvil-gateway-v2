@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{SettingsError, Speech, first_run_text, load_or_create, new_key, parse};
+use super::{SettingsError, Speech, first_run_text, load_or_create, new_key, parse, unsaved_key};
 
 /// A folder for one test inside the temporary folder, removed at the end.
 struct Scratch(PathBuf);
@@ -70,6 +70,7 @@ fn first_run_writes_the_file_and_later_runs_keep_it() {
         true,
         &[],
         &|| Speech::Included,
+        &mut unsaved_key,
     )
     .unwrap();
     assert!(created);
@@ -81,6 +82,7 @@ fn first_run_writes_the_file_and_later_runs_keep_it() {
         true,
         &[],
         &|| Speech::Included,
+        &mut unsaved_key,
     )
     .unwrap();
     assert!(!created);
@@ -100,6 +102,7 @@ fn an_existing_file_is_used_and_never_replaced() {
         true,
         &[],
         &|| Speech::Included,
+        &mut unsaved_key,
     )
     .unwrap();
     assert!(!created);
@@ -126,7 +129,6 @@ fn every_problem_is_reported_with_the_file() {
     );
     assert!(text.contains("server.bind"), "{text}");
     assert!(text.contains("server.api_key must not be empty"), "{text}");
-    assert!(problems("config-version = 0\n[server]\n").contains("server.api_key is missing"));
     assert!(problems("config-version = 0\n[server]\napi_key = \"a\\nb\"\n").contains("line break"));
 }
 
@@ -194,8 +196,15 @@ fn a_leftover_half_written_first_run_file_does_not_break_the_first_run() {
     let path = folder.join("settings.toml");
     let temp = folder.join("settings.toml.4242.rv-tmp");
     fs::write(&temp, "config-version = 0\n[server]\napi_k").unwrap();
-    let (settings, created) =
-        load_or_create(&path, &temp, true, &[], &|| Speech::Included).unwrap();
+    let (settings, created) = load_or_create(
+        &path,
+        &temp,
+        true,
+        &[],
+        &|| Speech::Included,
+        &mut unsaved_key,
+    )
+    .unwrap();
     assert!(created);
     assert_eq!(settings.api_key.as_str().len(), 64);
     assert!(!temp.exists(), "the new file was left behind");
@@ -461,6 +470,7 @@ fn s2_18_a_settings_file_on_a_letter_with_no_device_is_never_touched() {
         true,
         &[],
         &|| Speech::Included,
+        &mut unsaved_key,
     );
     // Answered from the table: not created, not read.
     match refused {

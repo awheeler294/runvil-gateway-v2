@@ -1,14 +1,15 @@
 //! The first-run files (C-12.1): `gateway.toml` with a fresh key, and the
 //! profile selection beside it, each written so it is never seen half
-//! written and never replaces a file that is there.
+//! written and never replaces a file that is there
+//! ([`super::safe_write::create_new`], S-2.33).
 
 use std::fmt::Write as _;
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write as _};
+use std::fs;
 use std::path::Path;
 
 use rand::TryRng as _;
 
+use super::safe_write::create_new;
 use super::{
     DEFAULT_BIND, FIRST_RUN_CONTEXT, FIRST_RUN_MEMORY_FORMAT, FIRST_RUN_MODEL, PROFILE,
     SettingsError,
@@ -31,41 +32,16 @@ pub(super) fn create_first_run(
         })?;
     }
     let text = first_run_text(&new_key()?, speech());
-    create_new(path, temp, &text).map_err(|source| SettingsError::Write {
+    create_new(path, temp, text.as_bytes()).map_err(|source| SettingsError::Write {
         path: path.to_path_buf(),
         source,
     })
-}
-
-/// Writes `text` as the new file `path` so it is never seen half written
-/// and never replaces one that exists, by way of `temp` (any leftover there
-/// is replaced; it is removed either way). Says whether it was written
-/// (`false`: a file was there first).
-pub(crate) fn create_new(path: &Path, temp: &Path, text: &str) -> io::Result<bool> {
-    let written = write_synced(temp, text.as_bytes()).and_then(|()| fs::hard_link(temp, path));
-    let _ = fs::remove_file(temp);
-    match written {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
-        Err(error) => Err(error),
-    }
 }
 
 /// The first-run saved profile selection (C-12.1, C-12.2): the profile
 /// [`PROFILE`].
 pub(crate) fn first_run_state_text() -> String {
     format!("active_profile = \"{PROFILE}\"\n")
-}
-
-/// Writes `bytes` to `path`, replacing any file there, and syncs.
-pub(super) fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
 }
 
 /// A fresh key: 64 lower-case hexadecimal characters from 32 random bytes

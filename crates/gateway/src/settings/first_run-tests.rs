@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::{RECOMMENDED_SPEECH_MODELS, Speech, default_profile_models, first_run_text};
 use crate::llama::scratch::Scratch;
-use crate::settings::{FIRST_RUN_MODEL, load_or_create, parse};
+use crate::settings::{FIRST_RUN_MODEL, load_or_create, parse, unsaved_key};
 
 const KEY: &str = "abababababababababababababababababababababababababababababababab";
 
@@ -108,16 +108,18 @@ fn c3_11_the_installers_choice_is_read_only_when_the_first_run_file_is_written()
         asked.set(asked.get() + 1);
         Speech::Declined
     };
-    let (settings, created) = load_or_create(&path, &temp, true, &[], &declined).unwrap();
+    let (settings, created) =
+        load_or_create(&path, &temp, true, &[], &declined, &mut unsaved_key).unwrap();
     assert!(created);
     assert_eq!(asked.get(), 1);
     assert!(!fs::read_to_string(&path).unwrap().contains("stt_model"));
     assert_eq!(settings.profiles.len(), 1);
     // A later start, and a file that is not the default one, never ask.
-    let (_, created) = load_or_create(&path, &temp, true, &[], &declined).unwrap();
+    let (_, created) =
+        load_or_create(&path, &temp, true, &[], &declined, &mut unsaved_key).unwrap();
     assert!(!created);
     let other = scratch.join("other.toml");
-    assert!(load_or_create(&other, &temp, false, &[], &declined).is_err());
+    assert!(load_or_create(&other, &temp, false, &[], &declined, &mut unsaved_key).is_err());
     assert_eq!(asked.get(), 1);
 }
 
@@ -126,8 +128,15 @@ fn c3_11_c12_1_an_included_choice_writes_the_speech_models() {
     let scratch = Scratch::new("c3_11_included");
     let path = scratch.join("gateway.toml");
     let temp = scratch.join("gateway.toml.1.rv-tmp");
-    let (settings, created) =
-        load_or_create(&path, &temp, true, &[], &|| Speech::Included).unwrap();
+    let (settings, created) = load_or_create(
+        &path,
+        &temp,
+        true,
+        &[],
+        &|| Speech::Included,
+        &mut unsaved_key,
+    )
+    .unwrap();
     assert!(created);
     assert_eq!(
         settings.profiles[0].models,

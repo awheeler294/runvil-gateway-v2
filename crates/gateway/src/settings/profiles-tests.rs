@@ -34,12 +34,7 @@ impl Folder {
     }
 
     fn selection(&self, names: &[&str], running: Option<&str>) -> Selection {
-        Selection::new(
-            &defined(names),
-            running.map(str::to_owned),
-            self.state(),
-            self.0.join("gateway.state.toml.1.rv-tmp"),
-        )
+        Selection::new(&defined(names), running.map(str::to_owned), self.state())
     }
 }
 

@@ -7,8 +7,9 @@
 //! folder), `~/.lmstudio/models` and `~/.cache/lm-studio/models`.
 //! In each, the GGUF files directly in it, directly in each folder in it
 //! and directly in each folder inside those (LM Studio's `publisher/model`
-//! layout) are found ([`models`]), at most [`ENTRIES`] entries looked at,
-//! with S-19.9's rules for each folder ([`super::folder`]): a folder's own
+//! layout) are found ([`models`]), at most [`ENTRIES`] entries looked at
+//! in each folder on its own (OVERNIGHT-DECISIONS.md 358, as for Ollama and
+//! Hermes, 346), with S-19.9's rules for each folder ([`super::folder`]): a folder's own
 //! files first, then each folder in name order. Each is a model named by
 //! its file's full path (S-9.8).
 //!
@@ -24,7 +25,8 @@ use super::folder::{FolderModel, Kind, entries, files, models as picked};
 use super::links::{json_object, read_judged};
 use crate::settings::protected::never_walked;
 
-/// The most entries looked at in one LM Studio folder, counted together.
+/// The most entries looked at in each folder of an LM Studio folder, each
+/// folder on its own (OVERNIGHT-DECISIONS.md 358).
 pub(crate) const ENTRIES: usize = 2_000;
 
 /// The most bytes of LM Studio's settings file read.
@@ -67,22 +69,17 @@ fn safeguard_passes(_folder: &Path) -> bool {
 /// The models in the LM Studio folder `folder`, in S-19.10's order, never
 /// entering the Gateway's own link folder `links`.
 pub(crate) fn models(folder: &Path, links: &Path) -> Vec<FolderModel> {
-    let mut budget = ENTRIES;
     let mut found = Vec::new();
-    walk(folder, links, 0, &mut budget, &mut found);
+    walk(folder, links, 0, &mut found);
     found
 }
 
 /// The models in `folder`, `depth` folders below an LM Studio folder, and
-/// in its folders down to two below, into `found`.
-fn walk(
-    folder: &Path,
-    links: &Path,
-    depth: usize,
-    budget: &mut usize,
-    found: &mut Vec<FolderModel>,
-) {
-    let listed = entries(folder, budget);
+/// in its folders down to two below, into `found`; at most [`ENTRIES`]
+/// entries looked at in each folder.
+fn walk(folder: &Path, links: &Path, depth: usize, found: &mut Vec<FolderModel>) {
+    let mut budget = ENTRIES;
+    let listed = entries(folder, &mut budget);
     found.extend(picked(folder, &files(&listed), usize::MAX));
     if depth >= 2 {
         return;
@@ -90,7 +87,7 @@ fn walk(
     for (name, kind) in &listed {
         let inner = folder.join(name);
         if *kind == Kind::Folder && !never_walked(&inner, links) {
-            walk(&inner, links, depth + 1, budget, found);
+            walk(&inner, links, depth + 1, found);
         }
     }
 }

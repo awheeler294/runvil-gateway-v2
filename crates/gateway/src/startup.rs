@@ -337,7 +337,7 @@ async fn serving(
     let registry = registry::for_this_run();
     let (settings, places) = &config_file::read_settings(places, secrets, registry.as_ref(), pid)?;
     // S-1.1 step 4: the profile is chosen (C-12.2).
-    let (profiles, start_up_models) = config_file::selection(settings, places, profile, pid)?;
+    let (profiles, start_up_models) = config_file::selection(settings, places, profile)?;
     let listener = TcpListener::bind(settings.bind)
         .await
         .map_err(|source| StartError::Bind {

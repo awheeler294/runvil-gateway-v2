@@ -13,6 +13,7 @@ name = "runvil-gateway"
 path = "src/main.rs"
 
 [dependencies]
+aws-lc-rs.workspace = true
 axum.workspace = true
 clap.workspace = true
 dirs.workspace = true

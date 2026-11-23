@@ -125,8 +125,11 @@ fn chosen(path: PathBuf, how: How) -> Chosen {
 
 /// Reads the settings file (writing the first-run files when it is the
 /// default one and missing, C-12.1), with the problems of the `.env` file
-/// beside it (S-2.3; `main` loaded its variables already), hides its key
-/// from the log, logs each key accepted with no effect (S-2.5), and gives
+/// beside it (S-2.3; `main` loaded its variables already) and the keys
+/// saved from the Settings page (S-2.13; a warning for each that must be
+/// entered again, S-2.14), uses the Gateway's own key when the file has
+/// none (S-2.15), hides every key from the log (S-3.15), logs each key
+/// accepted with no effect (S-2.5), and gives
 /// the places with the folders the settings place (S-2.16), which test
 /// builds check first (R-41). The first-run file holds the speech models
 /// unless the installer declined them, read from `registry` only then
@@ -141,13 +144,23 @@ pub(crate) fn read_settings(
     let is_default = *path == places.state_dir.join(FILE_NAME);
     tracing::info!("using the settings file {}", path.display());
     let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
-    let (settings, created) = settings::load_or_create(
+    // The saved keys (S-2.13), hidden from the log as soon as read (S-3.15);
+    // those that must be entered again are named (S-2.14).
+    let store = settings::store::Store::new(places.secrets_file(), places.key_file());
+    let saved = store.read();
+    saved.hide(secrets);
+    for warning in saved.warnings() {
+        tracing::warn!("{warning}");
+    }
+    let (mut settings, created) = settings::load_or_create(
         path,
         &Places::first_run_temp(path, pid),
         is_default,
         &dot_env.problems,
         &|| first_run_speech(registry),
+        &mut || settings::own_key(&store, &saved),
     )?;
+    settings.saved = saved;
     secrets.hide(settings.api_key.as_str());
     for note in &settings.notes {
         tracing::info!("{note}");
@@ -196,11 +209,17 @@ pub(crate) fn places_without_serving(places: &Places) -> Result<Places, String> 
     } else {
         let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
         let temp = Places::first_run_temp(path, std::process::id());
-        let (settings, _) =
-            settings::load_or_create(path, &temp, false, &dot_env.problems, &|| {
-                settings::Speech::Included
-            })
-            .map_err(|error| error.to_string())?;
+        // Nothing is written: a file with no key gets one that is never
+        // saved, as this run does not serve.
+        let (settings, _) = settings::load_or_create(
+            path,
+            &temp,
+            false,
+            &dot_env.problems,
+            &|| settings::Speech::Included,
+            &mut settings::unsaved_key,
+        )
+        .map_err(|error| error.to_string())?;
         let settings_folder = path.parent().unwrap_or_else(|| Path::new(""));
         places
             .clone()
@@ -259,13 +278,11 @@ pub(crate) fn selection(
     settings: &settings::Settings,
     places: &Places,
     flag: Option<&str>,
-    pid: u32,
 ) -> Result<(Arc<Selection>, Vec<String>), StartError> {
     let running = choose_profile(settings, places, flag).map_err(StartError::Profile)?;
     let start_up_models = settings.start_up_models(running.as_deref());
     let state_file = places.state_file();
-    let temp = Places::first_run_temp(&state_file, pid);
-    let selection = Selection::new(&settings.profiles, running, state_file, temp);
+    let selection = Selection::new(&settings.profiles, running, state_file);
     Ok((Arc::new(selection), start_up_models))
 }
 
@@ -287,7 +304,7 @@ fn first_run_speech(registry: &dyn Registry) -> settings::Speech {
 fn first_run_state(places: &Places, pid: u32) {
     let path = places.state_file();
     let text = settings::first_run_state_text();
-    match settings::create_new(&path, &Places::first_run_temp(&path, pid), &text) {
+    match settings::create_new(&path, &Places::first_run_temp(&path, pid), text.as_bytes()) {
         Ok(true) => tracing::info!("wrote the first-run profile selection {}", path.display()),
         Ok(false) => {}
         Err(error) => tracing::warn!("cannot write {}: {error}", path.display()),

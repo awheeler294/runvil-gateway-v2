@@ -241,3 +241,8 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the
 
 - Discover could warn before a download when a model's own context is under
   Workshop's 32,768 tokens (runvil#171; the owner, 2026-11-22: later, not now).
+
+- Saved keys and the secret key are not wiped from memory after use (would
+  need a new library such as zeroize; 12.16 review).
+- The log hides a saved key by its exact text, so a very short key ("test")
+  also blanks matching words; it never leaks a key (12.16 review).

@@ -37,9 +37,10 @@ pub(super) struct Checked {
 }
 
 impl Server {
-    /// Every value, defaulted and checked; `key_written` says whether
-    /// `api_key` was written at all. Each problem is added to `problems`.
-    pub(super) fn checked(self, key_written: bool, problems: &mut Vec<String>) -> Checked {
+    /// Every value, defaulted and checked. Each problem is added to
+    /// `problems`. A key not written at all is no problem: the Gateway then
+    /// uses its own (S-2.15).
+    pub(super) fn checked(self, problems: &mut Vec<String>) -> Checked {
         let bind_text = self.bind.as_deref().unwrap_or(DEFAULT_BIND);
         let bind = bind_text.trim().parse::<SocketAddr>().ok();
         if bind.is_none() {
@@ -48,12 +49,7 @@ impl Server {
             ));
         }
         let api_key = match self.api_key {
-            None => {
-                if !key_written {
-                    problems.push("server.api_key is missing".to_owned());
-                }
-                None
-            }
+            None => None,
             Some(key) if key.is_empty() => {
                 problems.push("server.api_key must not be empty".to_owned());
                 None

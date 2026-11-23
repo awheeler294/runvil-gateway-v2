@@ -105,7 +105,9 @@ comment (R-93). No new fake programs are needed: the fake llama-server
   **Outside:** `s2_6_config_is_the_file_on_disk_with_literal_secrets_as_stars` (a `${VAR}` as written; a hand edit after start shows in `config`, not in `value`), `s2_6_secret_settings_have_status_and_hint_never_value`, `s2_11_s11_24_hand_edit_only_settings_are_not_changeable`, `s2_17_the_hf_cache_report_and_set_by`, `s19_18_scan_folders_in_settings`, `s2_3_admin_env_lists_names_never_values`, `s2_3_put_admin_env_is_405`, `s2_6_a_vanished_file_is_config_read_error`; the existing `s3_6_s3_2_no_route_shows_a_secret_without_the_key` gains the new routes (runvil-gateway#26).
 
 ### 26c. Checks on staged extra options, `env` and chat templates (problem 2)
-- **IDs:** S-11.15, S-11.16 (staged lists), S-11.18 (its checks), S-11.20,
+- **IDs:** S-11.15, S-11.16 (staged lists, and the start-up check of
+  hand-written lists: the owner, 2026-11-22, decision 359), S-11.18 (its
+  checks), S-11.20,
   S-11.21 (the staging case), S-11.24, S-2.4's line for them.
 - **Files:** new `llama/extra_args.rs` (the five steps in order; first
   problem only), `llama/extra_args/managed.rs` (the managed list),
@@ -273,3 +275,52 @@ calls. All splits stay inside their areas.
 After 26, `not-yet-built.txt` keeps "partly built" lines for what is left
 of S-2.9, S-2.12, S-2.28, S-2.33, S-3.15, S-9.7, S-10.7, S-10.9, S-11.16,
 S-11.18, S-11.21, C-8.2 and C-8.5 (each naming what is left).
+
+## Done: 26a (milestone 12.16)
+
+Built 2026-11-22 (sprint 12) by a build helper; not yet reviewed.
+
+- **Safe writes (S-2.33):** one shared writer, `settings/safe_write.rs`:
+  the whole file goes to a temporary file beside it, is synced, then
+  renamed over the old one; a failure leaves the old file and no temporary
+  file. Where a rename cannot replace a file, the old one is moved aside
+  and put back if the new one cannot go in (tested with a stand-in rename;
+  Windows' own rename replaces). The profile selection, the first-run files
+  and the saved keys now all go through it.
+- **Saved keys (S-2.13, S-2.14):** `gateway.secrets.toml` beside the
+  settings file, one `[[key]]` per key (setting, version 1, nonce, sealed
+  value, saved time), AES-256-GCM through `aws-lc-rs` with the setting's
+  name bound in. `secret.key` (64 hex) is made on the first save, never
+  replaced, and locked to the owner's account (mode 0600 on Linux and
+  macOS; on Windows the file's own access list, decision 358). A damaged
+  key file is kept and nothing is saved with it. A key that cannot be read
+  must be entered again: a warning names it in plain words, and the list is
+  kept for the page. Saved keys are hidden from the log as soon as read.
+- **The Gateway's own key (S-2.15):** a settings file with no
+  `[server] api_key` now starts: the Gateway makes a 64-hex key, saves it
+  encrypted, logs that it did (never the key) and uses it again at the next
+  start. A key written in the file wins. An own key that can no longer be
+  read is made anew and saved, with a warning; when it cannot be saved
+  (damaged key file), it is used for that run only, with a warning.
+- **Hugging Face token (S-2.2):** the file's, then `HF_TOKEN`, then a token
+  saved from the page.
+- **LM Studio (decision 358):** at most 2,000 entries looked at in each
+  folder on its own, like Ollama and Hermes.
+- **Files:** new `settings/safe_write.rs`, `settings/store.rs`,
+  `settings/store/` (`cipher.rs`, `entries.rs`, `key_file.rs`,
+  `owner_only.rs`, `owner_only/windows.rs`), `settings/own_key.rs`,
+  `settings/network.rs` (moved out of `settings.rs` for the 500-line
+  limit); changed `settings.rs`, `server.rs`, `first_run.rs`,
+  `profiles.rs`, `startup/config_file.rs`, `places.rs`, `services.rs`,
+  `library/disk/lmstudio.rs`. Outside tests: `gateway-conformance/tests/
+  config.rs` and `config/saved_keys.rs`.
+- **Left for later parts:** staging and applying keys (26d, 26e), the
+  `reenter` status on the routes (26b), the page's list of keys to enter
+  again (34a, 35).
+- **After review (hardening):** `secret.key` and the saved keys' file are
+  now made locked to the owner from the moment they exist (on Windows,
+  `CreateFileW` with their own access list, shared with no one while being
+  written). The safe writer's temporary names are random, a file or link
+  planted at that name makes the write fail rather than be followed, the
+  Windows rename is `MoveFileExW` with write-through, and on Linux and
+  macOS the folder is synced after the rename.

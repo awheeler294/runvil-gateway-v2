@@ -31,7 +31,7 @@ S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
 S-2.1
-S-2.2
+S-2.2  partly built: each setting's `source` reported by `GET /admin/config` (S-2.6, feature 26b); the order for secrets is used for the Gateway's key and the Hugging Face token (file, then `HF_TOKEN`, then the saved key), and a staged token while `HF_TOKEN` decides (S-2.7) comes with staging
 S-2.3  partly built: `GET /admin/env` and its answer (with `env_file_error`), and `PUT /admin/env`'s 405
 S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; the checks of `chat_template` (S-11.18) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
 S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
@@ -42,10 +42,9 @@ S-2.9
 S-2.10
 S-2.11
 S-2.12
-S-2.13
-S-2.14
-S-2.15  partly built: a settings file with no `[server] api_key` is refused (`server.api_key is missing`); generating a key then, saving it encrypted (S-2.13), the log line saying so, and keeping it across restarts are stage 2. The first-run key is kept in plain text in gateway.toml until then
-S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (secret.key, hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
+S-2.13  partly built: the store, the key file and the Gateway's own saved key are built; keys sent in a staged edit (`gateway.secrets.toml.next`, S-2.7), moved into the store by an apply that also removes the setting's value from `gateway.toml` and an endpoint's key with the endpoint, the store read again after each apply, and the apply's 500 `config_write_error` while the key file is damaged (S-2.9) come with feature 26 (26d, 26e)
+S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, and the list is kept for the page; `status: "reenter"` on the routes (S-2.6, S-2.12, S-16; feature 26b) and entering a key again by staging and applying it (S-2.7, S-2.9) are not built
+S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file` and the folder browser are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters, `extra_args`, download folders and the settings file's own path
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves), `[hf] cache_dir` and `chat_template_file` (its links judged before each load), not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
@@ -61,7 +60,7 @@ S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, of
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
 S-2.32  partly built: keeping the keys with no effect when an apply writes the file (S-2.9); the keys with an effect have it only as their sections are built
-S-2.33  partly built: only `gateway.state.toml` is saved by renaming a whole new file over the old one (the first-run files are linked into place and never replace one); keeping the old file under a backup name and putting it back when a rename cannot replace it (OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` (S-2.9), `gateway.secrets.toml` (S-2.13), the staged files (S-2.7) and the named-key file (S-3.16) come with their features
+S-2.33  partly built: the shared safe writer is built and used for `gateway.state.toml`, `gateway.secrets.toml` (the Gateway's own key, S-2.15) and the first-run files (linked into place, never replacing one), with the backup kept and put back where a rename cannot replace a file (tested through a stand-in rename, OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` and the store's `.previous` copy (S-2.9), the staged files (S-2.7) and the named-key file (S-3.16) come with their features
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
 S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, web search, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
@@ -73,7 +72,7 @@ S-3.8  partly built: the load route's download (the sign-in cookie gets the Gate
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
-S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys, a Hugging Face token saved from the page and the `.env` values (none exists yet); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`
+S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys and the `.env` values (none exists yet; keys saved from the page are hidden as soon as read); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16
 S-3.17
 S-3.18  partly built: no website other than the Gateway's own address is let through yet, since the allow-list (S-3.19, `[server] cors_origins` is read and checked but has no effect) and the public address (S-3.21) are not built; the refusal names no allow-list until S-3.19 is built (D-124)

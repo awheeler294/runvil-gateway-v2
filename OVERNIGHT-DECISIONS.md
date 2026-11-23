@@ -2195,3 +2195,19 @@ The owner is away; these are within the spec and easy to change later.
        the later list.
      - LM Studio's 2,000-entry limit becomes per folder, like Ollama and
        Hermes.
+359. **The start-up half of S-11.16 is built with feature 26, in part 26c**
+     (the owner, 2026-11-22): a hand-written `extra_args` list gets step 6 of
+     S-11.15 at start-up (no file options on other computers or in other
+     apps' private folders), so llama.cpp is never handed such a path.
+
+## Sprint 12, milestone 12.16 (feature 26, part 26a)
+
+360. **A damaged `secret.key` is kept, as S-2.13 says** (confirmed by the
+     owner, 2026-11-22, replacing decision 358's "make a new one"); the Gateway's own key
+     then works for that run only, with a warning that names which saved
+     keys can't be read.
+361. **A `gateway.secrets.toml` that isn't valid TOML is kept as it is, with
+     a warning, and nothing is saved over it**; upper-case hex in
+     `secret.key` counts as damaged; the install command never saves a key.
+362. **The Hugging Face token is looked for in the settings file, then
+     `HF_TOKEN`, then the saved token.**

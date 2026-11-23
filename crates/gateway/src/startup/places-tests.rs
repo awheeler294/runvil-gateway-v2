@@ -34,6 +34,8 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
     assert_eq!(found.log_file, runvil.join("logs").join("gateway.log"));
     assert_eq!(found.settings_file, runvil.join("gateway.toml"));
     assert_eq!(found.state_file(), runvil.join("gateway.state.toml"));
+    assert_eq!(found.secrets_file(), runvil.join("gateway.secrets.toml"));
+    assert_eq!(found.key_file(), runvil.join("secret.key"));
     assert_eq!(found.llama_dir, runvil.join("llama.cpp"));
     assert_eq!(found.models_dir, runvil.join("models"));
     assert_eq!(found.runtime_dir, runvil.join("runtime"));
@@ -47,8 +49,8 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 13, LM Studio's 3, Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 19);
+    // The program's 15, LM Studio's 3, Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 21);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -56,6 +58,8 @@ fn every_place_is_listed() {
         &found.models_dir,
         &found.llama_dir,
         &found.settings_file,
+        &found.secrets_file(),
+        &found.key_file(),
         &found.runtime_dir,
         &found.launch_lock,
         &found.others.lm_studio_settings,

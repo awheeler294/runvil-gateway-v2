@@ -55,7 +55,6 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             &[],
             None,
             std::path::PathBuf::new(),
-            std::path::PathBuf::new(),
         )),
     }
 }

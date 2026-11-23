@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use super::{Settings, SettingsError, parse_with};
+use super::{Settings, SettingsError, parse_with, unsaved_key};
 
 /// The smallest valid file.
 const MINIMAL: &str = "config-version = 0\n[server]\napi_key = \"k\"\n";
@@ -15,7 +15,13 @@ fn read(text: &str) -> Result<Settings, SettingsError> {
         "EMPTY" => Some(String::new()),
         _ => None,
     };
-    parse_with(Path::new("s.toml"), text, &var, Vec::new())
+    parse_with(
+        Path::new("s.toml"),
+        text,
+        &var,
+        Vec::new(),
+        &mut unsaved_key,
+    )
 }
 
 /// The problems of `text`, after [`MINIMAL`].
@@ -193,9 +199,15 @@ fn s2_3_dot_env_lines_are_read_and_bad_ones_named() {
         ]
     );
     let earlier = vec![".env (.env) line 6: expected NAME=value".to_owned()];
-    let error = parse_with(Path::new("s.toml"), MINIMAL, &|_| None, earlier)
-        .unwrap_err()
-        .to_string();
+    let error = parse_with(
+        Path::new("s.toml"),
+        MINIMAL,
+        &|_| None,
+        earlier,
+        &mut unsaved_key,
+    )
+    .unwrap_err()
+    .to_string();
     assert!(
         error.contains("1 problem(s): .env (.env) line 6"),
         "{error}"
