@@ -197,7 +197,7 @@ pub(crate) struct RevertAnswer {
 }
 
 /// The paths as text.
-fn texts(paths: Vec<PathBuf>) -> Vec<String> {
+pub(crate) fn texts(paths: Vec<PathBuf>) -> Vec<String> {
     paths
         .into_iter()
         .map(|path| path.display().to_string())
@@ -205,7 +205,7 @@ fn texts(paths: Vec<PathBuf>) -> Vec<String> {
 }
 
 /// `value` as a 200 JSON answer.
-fn ok(value: &impl Serialize) -> Response {
+pub(crate) fn ok(value: &impl Serialize) -> Response {
     json(
         StatusCode::OK,
         serde_json::to_vec(value).unwrap_or_default(),
@@ -213,7 +213,11 @@ fn ok(value: &impl Serialize) -> Response {
 }
 
 /// A 500 with `code`, for the log `reason` and the answer `message`.
-fn server_error(code: &'static str, reason: &str, message: impl Into<String>) -> Response {
+pub(crate) fn server_error(
+    code: &'static str,
+    reason: &str,
+    message: impl Into<String>,
+) -> Response {
     tracing::error!("{reason}");
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -226,7 +230,7 @@ fn server_error(code: &'static str, reason: &str, message: impl Into<String>) ->
 
 /// 500 `blocking_task_failed` for `what`, which gave no answer (decision
 /// 13).
-fn late(what: &str, late: &Late) -> Response {
+pub(crate) fn late(what: &str, late: &Late) -> Response {
     let reason = match late {
         Late::TimedOut => "it did not finish in time".to_owned(),
         Late::Stopped(why) => format!("the disk work stopped: {why}"),
@@ -237,7 +241,7 @@ fn late(what: &str, late: &Late) -> Response {
 
 /// 500 for the edit routes when the Gateway was set up without staging
 /// (only in tests of other routes).
-fn not_set_up() -> Response {
+pub(crate) fn not_set_up() -> Response {
     server_error(
         "config_write_error",
         "the settings routes were set up without the staged files",
@@ -388,6 +392,8 @@ fn post_revert(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
             return not_set_up();
         };
         let settings_file = view.settings_file().to_path_buf();
+        // A revert during an apply cancels the apply first (S-2.9).
+        view.edits().cancel_applies();
         let deadline = Instant::now() + DISK_WAIT;
         let work = move || {
             if Instant::now() >= deadline {

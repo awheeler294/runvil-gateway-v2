@@ -35,7 +35,7 @@ pub(crate) mod files;
 mod hf_cache;
 mod refusals;
 pub(crate) mod review;
-mod routes;
+pub(crate) mod routes;
 mod secrets;
 
 /// S-2.5's problem with a document holding `active_profile`.
@@ -160,7 +160,30 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
     {
         return Err(Refusal::Late);
     }
-    files::write(path, place.store, &text, keys.as_deref()).map_err(Refusal::NotWritten)
+    files::write(path, place.store, (&text, &disk_text), keys.as_deref())
+        .map_err(Refusal::NotWritten)
+}
+
+/// S-2.9 step 1: the staged file `text` checked once more as a whole
+/// against the file on disk now, `disk`: every check a load makes, as
+/// staging makes them, and no `"***"` written as a key (S-2.7). (A file
+/// edited by hand since staging is refused before this, so the settings
+/// only a hand edit changes are as staging checked them.) The refusal,
+/// `Rejected` with S-2.7's message, or nothing.
+pub(crate) fn recheck(place: &Place<'_>, text: &str, disk: &Table) -> Result<(), Refusal> {
+    let staged: Table = text.parse().unwrap_or_default();
+    let mut problems = checked(place, text, (disk, &staged), Vec::new());
+    problems.extend(star_keys(&staged));
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(Refusal::Rejected(
+        SettingsError::Invalid {
+            path: place.settings_file.to_path_buf(),
+            problems,
+        }
+        .to_string(),
+    ))
 }
 
 /// The text written at `[hf] cache_dir` in `table`.

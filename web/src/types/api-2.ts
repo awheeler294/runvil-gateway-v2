@@ -4,6 +4,16 @@
 
 import type { Applies, Card, Cpu, Disk, ProgressSummary, Ram } from "./api.ts";
 
+/** `POST /admin/reveal`'s answer (S-19.31). */
+export interface Revealed {
+  path: string;
+}
+
+/** `POST /admin/config-revert`'s answer (S-2.10). */
+export interface RevertAnswer {
+  reverted: string[];
+}
+
 /** A secret's state (S-2.12). */
 export type SecretStatus = "set" | "missing" | "reenter";
 

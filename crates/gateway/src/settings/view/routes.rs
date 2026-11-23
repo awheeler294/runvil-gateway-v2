@@ -105,7 +105,16 @@ fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let work = tokio::task::spawn_blocking(move || {
-            let file = config::read(view.settings_file(), view.report().saved());
+            // The saved keys as they are on disk now, so a key an apply
+            // saved or removed shows as it is (S-2.6).
+            let saved = view
+                .staging()
+                .and_then(|staging| staging.store.raw().ok())
+                .map_or_else(
+                    || view.report().saved().to_vec(),
+                    |keys| keys.iter().map(|raw| raw.setting().to_owned()).collect(),
+                );
+            let file = config::read(view.settings_file(), &saved);
             let settings = view.report().settings(&|name| std::env::var_os(name));
             file.map(|config| ConfigAnswer { config, settings })
                 .map_err(|reason| (view.settings_file().to_path_buf(), reason))

@@ -13,3 +13,6 @@ on what's new. Newest last.
 - **9:03 PM, 13.3, feature 26 part c: checks on a model's extra options and chat template.**
   At start the Gateway now refuses hand-written model options that point at another computer
   or another app's folder, and chat templates that are too large; nothing new on the page.
+- **10:09 PM, 13.4, feature 26 part d: settings changes can be staged, reviewed and undone.**
+  Behind the scenes, a settings change can now be prepared, looked over and dropped before it
+  takes effect, keeping your comments; saving it comes next. Nothing new on the page.

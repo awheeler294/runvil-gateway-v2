@@ -2318,3 +2318,31 @@ The owner is asleep; these are within the spec and easy to change later.
      or doesn't pair, an applied key is kept only when the applied file's
      address also matches. An unchanged document sent back is staged as
      S-2.7 says (pending with no rows).
+
+## Sprint 13, milestone 13.5 (feature 26, part 26e: applying, writing the files)
+
+380. **Applying, until 26f:** the answer says `reloaded: false` and
+     `restart_required: true` whenever something changed; the apply route
+     is marked destructive in the API docs (it can remove saved keys); a
+     missing key file doesn't block an apply (those keys then read "must
+     be entered again", S-2.14); a revert during an apply cancels it
+     before anything is written (503 `apply_cancelled`).
+381. **Finishing an interrupted apply at start-up compares the saved keys
+     too, not only `gateway.toml`** (S-2.9 compares the file only): a
+     key-only edit leaves `gateway.toml` unchanged, so the literal rule
+     would drop a staged key after a plain restart. A staged edit that
+     changes nothing is cleared at the next start. The "undid an apply"
+     log line appears only when `.previous` was found.
+382. **An apply is refused if `gateway.toml` was edited by hand after the
+     change was staged** (13.5 review: applying would otherwise overwrite
+     the hand edit and its comments; E-1.22, S-2.1, S-2.7): the message
+     says to revert and stage again. Easy to replace later by applying on
+     top of the current file. Any file the apply or start-up recovery needs
+     but can't read changes nothing (500 or a warning); a leftover
+     `.previous` is never deleted blindly. **For the owner:** decision 381
+     departs from S-2.9's wording; recommendation: ask the spec side to
+     amend S-2.9.
+383. **A staged edit carries a record of which `gateway.toml` it came
+     from, in `gateway.toml.next.base`** (a file S-2.1's table doesn't
+     list), written and deleted with the staged file. Edits staged before
+     this build must be staged again before they can be applied.

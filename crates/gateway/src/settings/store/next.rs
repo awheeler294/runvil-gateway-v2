@@ -113,4 +113,53 @@ impl Store {
     pub(crate) fn restore_next(&self, bytes: &[u8]) -> io::Result<()> {
         safe_write::replace_private(&self.next_file(), bytes)
     }
+
+    /// `gateway.secrets.toml.previous`, the store as it was, kept only
+    /// while an apply is writing (S-2.9 a).
+    pub(crate) fn previous_file(&self) -> PathBuf {
+        let mut name = self
+            .file
+            .file_name()
+            .map_or_else(OsString::new, OsString::from);
+        name.push(".previous");
+        self.file.with_file_name(name)
+    }
+
+    /// The store's bytes as they are, or the text of a store with no keys
+    /// when there is none: what `.previous` keeps.
+    pub(crate) fn bytes_or_empty(&self) -> io::Result<Vec<u8>> {
+        match fs::read(&self.file) {
+            Ok(bytes) => Ok(bytes),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                Ok(entries::render(&[]).into_bytes())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Writes `keys` as the whole store, readable by its owner only.
+    pub(crate) fn write_all(&self, keys: &[Raw]) -> io::Result<()> {
+        let entries: Vec<Entry> = keys.iter().map(|raw| raw.0.clone()).collect();
+        safe_write::replace_private(&self.file, entries::render(&entries).as_bytes())
+    }
+
+    /// Writes `bytes` as the whole store at `path` (the store or its
+    /// `.previous` copy), readable by its owner only.
+    pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
+        safe_write::replace_private(path, bytes)
+    }
+
+    /// Why keys cannot be saved with the key file now: it is damaged
+    /// (S-2.13's message) or cannot be read. `None` when it can be used or
+    /// is missing (keys saved then read as "must be entered again", S-2.14).
+    pub(crate) fn key_problem(&self) -> Option<String> {
+        match super::key_file::read(&self.key_file) {
+            super::key_file::KeyFile::Damaged => Some(super::key_file::damaged(&self.key_file)),
+            super::key_file::KeyFile::Unreadable(why) => Some(format!(
+                "the key file {} cannot be read: {why}",
+                self.key_file.display()
+            )),
+            _ => None,
+        }
+    }
 }

@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 15] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 16] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -118,6 +118,7 @@ mod tests {
             Some(r#"{"config": {"config-version": 0, "local": {"max_loaded_models": 3}}}"#),
         ),
         ("POST", "/admin/config-revert", None),
+        ("POST", "/admin/config-apply", None),
         ("POST", "/shutdown", None),
     ];
 

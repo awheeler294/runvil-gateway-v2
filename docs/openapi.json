@@ -982,6 +982,57 @@
         }
       }
     },
+    "/admin/config-apply": {
+      "post": {
+        "operationId": "apply_staged_config",
+        "description": "Writes the staged edit into the settings file and the saved keys, after checking it once more against the file on disk now. The owner's comments and layout stay wherever the edit changes nothing. With nothing staged it changes nothing and answers applied false. An edit that no longer passes a check stays staged, as it does when writing fails, and the changes take effect at the next start. To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "at_once",
+        "x-restart": true,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staged edit is applied, or nothing was staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyAnswer"
+                },
+                "example": {
+                  "applied": true,
+                  "reloaded": false,
+                  "restart_required": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/config-dirty": {
       "get": {
         "operationId": "config_dirty",
@@ -4174,6 +4225,29 @@
           }
         ],
         "description": "When a change takes effect (S-2.6)."
+      },
+      "ApplyAnswer": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False when nothing was staged (then nothing happened)."
+          },
+          "reloaded": {
+            "type": "boolean",
+            "description": "Whether any change took effect at once."
+          },
+          "restart_required": {
+            "type": "boolean",
+            "description": "Whether a change takes effect only at the next start."
+          }
+        },
+        "required": [
+          "applied",
+          "reloaded",
+          "restart_required"
+        ],
+        "description": "`POST /admin/config-apply`'s answer (S-2.9)."
       },
       "CancelledDownload": {
         "type": "object",

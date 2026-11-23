@@ -12,7 +12,10 @@
 //! model's hand-written `extra_args` get only the file-path check at
 //! start-up (S-11.16), and `chat_template`'s own checks (S-11.18). In
 //! `config/staging.rs` (part 26d): staging an edit, its refusals, the
-//! review and the revert (S-2.7, S-2.8, S-2.10).
+//! review and the revert (S-2.7, S-2.8, S-2.10). In `config/apply.rs`
+//! (part 26e): applying writes the files, keeps the owner's layout and
+//! saves keys encrypted, and an apply cut short is finished or undone at
+//! the next start (S-2.9, S-2.13).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -33,3 +36,7 @@ mod view;
 #[cfg(test)]
 #[path = "config/staging.rs"]
 mod staging;
+
+#[cfg(test)]
+#[path = "config/apply.rs"]
+mod apply;

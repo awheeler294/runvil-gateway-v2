@@ -16,10 +16,10 @@ use gateway_conformance::{GatewayCommand, NO_HF, RunningGateway, TestHome};
 use serde_json::{Value, json};
 
 /// The Gateway's key, written in the file.
-const KEY: &str = "staging-test-key-0123456789";
+pub(super) const KEY: &str = "staging-test-key-0123456789";
 
 /// The settings file of every test here, with `more` after it.
-fn file(more: &str) -> String {
+pub(super) fn file(more: &str) -> String {
     format!(
         "# The owner's comment.\nconfig-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"{KEY}\"\n\n\
          [local]\nmax_loaded_models = 1 # one at a time\n\n[hf]\nbase_url = \"{NO_HF}\"\n{more}"
@@ -27,7 +27,7 @@ fn file(more: &str) -> String {
 }
 
 /// A new home for `test` with the settings file `written`.
-fn home_with(test: &str, written: &str) -> TestHome {
+pub(super) fn home_with(test: &str, written: &str) -> TestHome {
     let home = TestHome::new(test).unwrap();
     let settings = settings_path(&home);
     fs::create_dir_all(settings.parent().unwrap()).unwrap();
@@ -36,14 +36,14 @@ fn home_with(test: &str, written: &str) -> TestHome {
 }
 
 /// A Gateway in a new home for `test` with the settings file `written`.
-fn start(test: &str, written: &str) -> (TestHome, RunningGateway, Discovery) {
+pub(super) fn start(test: &str, written: &str) -> (TestHome, RunningGateway, Discovery) {
     let home = home_with(test, written);
     let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
     (home, gateway, found)
 }
 
 /// `method path` with the key and, when given, a JSON `body`.
-fn send(found: &Discovery, method: &str, path: &str, body: Option<&str>) -> RawResponse {
+pub(super) fn send(found: &Discovery, method: &str, path: &str, body: Option<&str>) -> RawResponse {
     let port = found.port;
     let mut text = format!(
         "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n{}\r\n",
@@ -62,25 +62,25 @@ fn send(found: &Discovery, method: &str, path: &str, body: Option<&str>) -> RawR
 }
 
 /// `PUT /admin/config` with `config`.
-fn stage(found: &Discovery, config: &Value) -> RawResponse {
+pub(super) fn stage(found: &Discovery, config: &Value) -> RawResponse {
     let body = json!({"config": config}).to_string();
     send(found, "PUT", "/admin/config", Some(&body))
 }
 
 /// `GET path` with the key, as JSON.
-fn get(found: &Discovery, path: &str) -> Value {
+pub(super) fn get(found: &Discovery, path: &str) -> Value {
     let answer = request(found.port, "GET", path, &[&found.bearer()]).unwrap();
     assert_eq!(answer.status, 200, "{path}: {}", answer.text());
     answer.json().unwrap()
 }
 
 /// The settings file's `config`, as `GET /admin/config` shows it.
-fn config(found: &Discovery) -> Value {
+pub(super) fn config(found: &Discovery) -> Value {
     get(found, "/admin/config")["config"].clone()
 }
 
 /// The error envelope's status, code and message of `answer`.
-fn refusal(answer: &RawResponse) -> (u16, String, String) {
+pub(super) fn refusal(answer: &RawResponse) -> (u16, String, String) {
     let body = answer.json().unwrap();
     (
         answer.status,
@@ -96,22 +96,22 @@ fn refusal(answer: &RawResponse) -> (u16, String, String) {
 }
 
 /// `gateway.toml.next` beside the settings file of `home`.
-fn next(home: &TestHome) -> PathBuf {
+pub(super) fn next(home: &TestHome) -> PathBuf {
     settings_path(home).with_file_name("gateway.toml.next")
 }
 
 /// `gateway.secrets.toml.next` beside the settings file of `home`.
-fn next_keys(home: &TestHome) -> PathBuf {
+pub(super) fn next_keys(home: &TestHome) -> PathBuf {
     settings_path(home).with_file_name("gateway.secrets.toml.next")
 }
 
 /// Whether anything is staged, as `GET /admin/config-dirty` says.
-fn dirty(found: &Discovery) -> bool {
+pub(super) fn dirty(found: &Discovery) -> bool {
     get(found, "/admin/config-dirty")["dirty"] == true
 }
 
 /// Every file under `folder`, with its bytes.
-fn files(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+pub(super) fn files(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).unwrap().flatten() {
         let path = entry.path();
@@ -125,13 +125,13 @@ fn files(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 }
 
 /// Whether `bytes` hold `text`.
-fn holds(bytes: &[u8], text: &str) -> bool {
+pub(super) fn holds(bytes: &[u8], text: &str) -> bool {
     bytes
         .windows(text.len())
         .any(|window| window == text.as_bytes())
 }
 
-fn finish(home: TestHome, gateway: RunningGateway) {
+pub(super) fn finish(home: TestHome, gateway: RunningGateway) {
     gateway.kill().unwrap();
     home.remove().unwrap();
 }

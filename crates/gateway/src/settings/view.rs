@@ -58,12 +58,13 @@ pub(crate) struct View {
     /// What staging an edit needs (S-2.7); `None` only in tests of other
     /// routes.
     staging: Option<Staging>,
-    /// Staging, reviewing and reverting run one at a time (S-2.9).
+    /// Staging, reviewing, reverting and applying run one at a time
+    /// (S-2.9).
     edits: Edits,
 }
 
-/// What staging, reviewing and reverting an edit read besides the
-/// settings file (S-2.7, S-2.8, S-2.10).
+/// What staging, reviewing, reverting and applying an edit read besides
+/// the settings file (S-2.7 to S-2.10).
 #[derive(Debug, Clone)]
 pub(crate) struct Staging {
     /// The saved keys.
@@ -75,6 +76,8 @@ pub(crate) struct Staging {
     pub(crate) places: Places,
     /// The settings file as written at start-up: what runs.
     pub(crate) written: Written,
+    /// The log's hidden values: keys applied join them (S-3.15).
+    pub(crate) secrets: crate::log::Secrets,
 }
 
 impl View {
@@ -89,7 +92,8 @@ impl View {
         }
     }
 
-    /// This view, able to stage, review and revert edits with `staging`.
+    /// This view, able to stage, review, revert and apply edits with
+    /// `staging`.
     #[must_use]
     pub(crate) fn with_staging(mut self, staging: Staging) -> Self {
         self.staging = Some(staging);

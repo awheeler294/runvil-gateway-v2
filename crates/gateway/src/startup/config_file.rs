@@ -205,10 +205,13 @@ pub(crate) fn read_settings(
     tracing::info!("using the settings file {}", path.display());
     // S-2.18 and S-2.19, before the `.env` and the saved keys beside it are read.
     settings::settings_file_place(path)?;
+    let store = settings::store::Store::new(places.secrets_file(), places.key_file());
+    // An apply cut short by a stop is finished or undone before the file
+    // is read (S-2.9, S-1.1 step 4).
+    settings::apply::recover::at_start(path, &store);
     let dot_env = settings::dot_env::read(&settings::dot_env::beside(path));
     // The saved keys (S-2.13), hidden from the log as soon as read (S-3.15);
     // those that must be entered again are named (S-2.14).
-    let store = settings::store::Store::new(places.secrets_file(), places.key_file());
     // Keys staged without their staged settings file (a stop between the
     // two writes, S-2.7) are stale.
     if let Err(why) = settings::stage::files::drop_stale(path, &store) {
@@ -360,11 +363,13 @@ pub(crate) fn selection(
 
 /// What the settings routes read (S-2.3, S-2.6): the settings file, and
 /// the settings in effect as `settings` and `places` give them at start-up,
-/// with the scan folders in use `scan_dirs` (as the library has them).
+/// with the scan folders in use `scan_dirs` (as the library has them);
+/// keys an apply saves join `secrets` (S-3.15).
 pub(crate) fn view(
     settings: &settings::Settings,
     places: &Places,
     scan_dirs: &[crate::library::disk::scan::ScanDir],
+    secrets: &Secrets,
 ) -> settings::view::View {
     let var = |name: &str| std::env::var(name).ok();
     let report = settings::view::Report::at_start(&settings::view::report::Start {
@@ -388,6 +393,7 @@ pub(crate) fn view(
             state_file: places.state_file(),
             places: bare,
             written: settings.written.clone(),
+            secrets: secrets.clone(),
         })
 }
 

@@ -712,3 +712,107 @@ Tests: 10 inside and 1 outside added (and one inside test tightened), each seen 
    following S-2.7; an earlier staged edit is replaced, not deleted.
 
 Tests: 2 inside added and 1 changed, each seen failing first.
+
+## Done: 26e (milestone 13.5)
+
+Feature 26, part 26e. Built 2026-11-22 (sprint 13) by a build helper; not
+yet reviewed.
+
+- **What the Gateway now does: `POST /admin/config-apply` (S-2.9).** This
+  computer only, with the key or the sign-in cookie; the cross-site check
+  covers it. It writes the staged edit:
+  1. It checks the staged file once more against `gateway.toml` as it is
+     now: every check a load makes, the 1 MiB limit (decision 366), no
+     `"***"` written as a key (decision 377), and no hand-edit-only setting
+     (S-2.11, a model's `env`) that differs from the disk, so a hand edit
+     made since staging is never undone. A refusal is 422
+     `config_write_rejected` and the edit stays staged. With keys staged,
+     a damaged or unreadable `secret.key` or a store that can't be read is
+     500 `config_write_error` (S-2.13's words for the damaged key file).
+  2. Just before writing, a revert asked for meanwhile cancels it (503
+     `apply_cancelled`, nothing written: the stopping point; the cancel
+     route is feature 18's), and a request past its 60-second limit writes
+     nothing.
+  3. Writing: (a) with keys staged, the store as it is goes to
+     `gateway.secrets.toml.previous` (a store with no keys when there was
+     none), then the staged store replaces `gateway.secrets.toml`, keeping
+     the Gateway's own key as it is now; (b) `gateway.toml` is replaced by
+     the staged file byte for byte (comments, layout, spellings: E-1.22);
+     (c) the staged keys, the staged file, then `.previous` are deleted.
+     All through the safe writer (S-2.33). A failure in a or b puts back
+     what it replaced and keeps the edit staged; a failure in c is only
+     logged.
+  Then the saved keys are read again and hidden from the log. The progress
+  summary says `applying settings` while it runs (C-7.4, S-10.23).
+  `GET /admin/config` now shows saved keys from the store on disk, so a key
+  an apply saved or removed shows at once.
+- **An apply cut short by a stop** is dealt with at the next start, before
+  the settings file is read (`settings/apply/recover.rs`): finished (`finished
+  an apply that was interrupted`), undone with the store put back from
+  `.previous` (`undid an apply that was interrupted; the edit is still
+  staged`), or a lone `.previous` deleted. Every stop point was simulated
+  inside (a test hook stops the apply before each write, with no clean-up,
+  then the start-up step runs): the two files always end up both old with
+  the edit still staged, or both new.
+- **Departure from S-2.9's literal words (proposed decision, for the
+  review):** S-2.9 says the start finishes an apply whenever `gateway.toml`
+  matches `gateway.toml.next`. An edit that changes only keys (a typed key:
+  the file gets no value) leaves `gateway.toml` unchanged, so it always
+  matches: a plain restart with such an edit staged would "finish" it and
+  delete the staged key unapplied. So when keys are staged, the apply
+  counts as past step b only when the store already holds the staged keys
+  too (step a comes first; the Gateway's own key left out of the
+  comparison). `.previous` is put back only when step a had finished.
+- **Other decisions (accepted by the conductor):** until 26f an apply that
+  changed something answers `reloaded: false`, `restart_required: true`;
+  the "undid" line is logged only when `.previous` was found; an edit that
+  changes nothing at all is finished (cleared) at the next start, as it
+  can't be told from an apply stopped after step b; a missing key file
+  doesn't block an apply (those keys then read "enter again", S-2.14); the
+  route is marked destructive (it can remove saved keys).
+- **Tests:** 24 inside (`settings/apply-tests.rs`, `apply/write-tests.rs`,
+  `apply/recover-tests.rs`, one in `lock.rs`, one in `stage/refusals.rs`;
+  the write and recovery ones seen failing first against stubs) and 8
+  outside (`gateway-conformance/tests/config/apply.rs`). Progress text and
+  an edit staged during an apply are inside tests (no debug hold point).
+- **Files:** new `settings/apply.rs`, `settings/apply/` (`write.rs`,
+  `recover.rs`, `routes.rs`, `test_home.rs` and tests),
+  `settings/examples/apply_staged_config.json`,
+  `tests/config/apply.rs`. Changed: `settings.rs` (one line), `lock.rs`
+  (the cancel counter), `stage.rs` (`recheck`), `stage/refusals.rs`,
+  `stage/routes.rs` (helpers shared; a revert cancels an apply),
+  `store/next.rs`, `view.rs`, `view/routes.rs`, `startup.rs`,
+  `startup/config_file.rs`, `startup/places.rs` (`.previous` checked by
+  the safeguard) and its tests, `http-tests.rs`, `tests/security.rs`,
+  `tests/config.rs`, `tests/config/staging.rs` (helpers shared),
+  `docs/openapi.json`, the page types, `not-yet-built.txt` (S-2.1, S-2.5,
+  S-10.23 and E-1.22 off; S-2.9, S-2.13, S-2.32, S-2.33 narrowed).
+- **Left:** 26f (step 2's listener, step 4: changes taking effect at once,
+  `reloaded` and `restart_required` per change, keys used without a
+  restart); `POST /admin/queue/cancel` (feature 18). A hand edit of other
+  settings made after staging is still replaced by the apply (only
+  hand-edit-only settings are protected); E-1.2's revisions (37a) cover it.
+
+### Review fixes (13.5)
+
+1. A staged settings file or staged keys file that cannot be read is
+   500 `pending_config_error` at apply, and nothing is deleted or written
+   (the stale-keys clean-up no longer takes an unreadable file for stale,
+   at apply, in the review or at start).
+2. The start-up recovery changes nothing, with a warning, when a file it
+   needs cannot be read (`gateway.toml`, the staged keys, the store).
+3. A `gateway.secrets.toml.previous` found when an apply starts is dealt
+   with as the next start would; while it is still there the apply is
+   refused (500) and it is kept: it is never written over.
+4. The conductor's decision: staging records which `gateway.toml` the edit
+   was made from, in `gateway.toml.next.base` (a digest of each file,
+   written with the staged file, deleted with it; the safeguard checks
+   its place). If `gateway.toml` changed since staging (any hand edit),
+   the apply is 422 `config_changed_since_staging`: revert, then stage
+   again. Staging again refreshes it. This replaces the narrower
+   hand-edit-only refusal. The revert deletes the record without listing
+   it.
+5. Writing must begin 5 seconds before the request's 60-second limit.
+
+Tests: 5 inside added (each seen failing first) and 1 outside added, 1
+outside changed (an edit that no longer passes now uses a `.env` value).

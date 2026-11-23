@@ -37,6 +37,7 @@ export interface Routes {
     | "/v1/models";
   POST:
     | "/admin/caches/clear"
+    | "/admin/config-apply"
     | "/admin/config-revert"
     | "/admin/downloads"
     | "/admin/library/remove"

@@ -30,14 +30,12 @@ S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
-S-2.1  partly built: an apply writing `gateway.toml` (S-2.9, part 26e); a new section is already placed in this order in a staged file (part 26d)
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
-S-2.5  partly built: keeping the keys with no effect when an apply writes the file (S-2.9; a staged file keeps them)
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`, and the values in effect after an apply (S-2.9, feature 26f)
 S-2.7  partly built: `force` is not read (choosing the embedding model, S-15.39, is not built); the page's new entry for a model found on disk (S-20.30) comes with the page
-S-2.9  partly built: only the lock that makes staging and reverting wait for each other, and a staged file that keeps comments and layout (part 26d); applying itself (parts 26e, 26f)
+S-2.9  partly built: steps 1 and 3 (checks, writing, an interrupted apply finished or undone at start) and the stop by a revert are built (part 26e); step 2 and step 4 (the home-network listener, changes taking effect at once, `reloaded` and `restart_required` worked out per change: part 26f) and `POST /admin/queue/cancel` stopping an apply (feature 18)
 S-2.12  partly built: `status` and `hint` on the endpoint list (S-16) and the Hugging Face token route (S-17.8) come with those routes (the hint itself, `GET /admin/env`'s, `GET /admin/config`'s and the review's `"***"` are built)
-S-2.13  partly built: the store, the key file, the Gateway's own saved key and keys sent in a staged edit (`gateway.secrets.toml.next`) are built; moving them into the store by an apply that also removes the setting's value from `gateway.toml` and an endpoint's key with the endpoint, the store read again after each apply, and the apply's 500 `config_write_error` while the key file is damaged (S-2.9, part 26e)
+S-2.13  partly built: the store, the key file, the Gateway's own saved key, keys staged (`gateway.secrets.toml.next`) and moved into the store by an apply are built; keys an apply saved used without a restart (part 26f)
 S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, `GET /admin/config` shows them as `status: "reenter"`, and a staged edit keeps them or stages a new key; `reenter` on the endpoint list (S-16) and the apply that makes a new key take effect (S-2.9) are not built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f)
@@ -54,8 +52,8 @@ S-2.27  partly built: the sections are read and checked; connections and online 
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
-S-2.32  partly built: keeping the keys with no effect when an apply writes the file (S-2.9); the keys with an effect have it only as their sections are built
-S-2.33  partly built: the shared safe writer is built and used for `gateway.state.toml`, `gateway.secrets.toml` (the Gateway's own key, S-2.15), the first-run files (linked into place, never replacing one) and the staged files (S-2.7), with the backup kept and put back where a rename cannot replace a file (tested through a stand-in rename, OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` and the store's `.previous` copy (S-2.9) and the named-key file (S-3.16) come with their features
+S-2.32  partly built: the keys with an effect have it only as their sections are built
+S-2.33  partly built: the shared safe writer is built and used for every settings file but the named-key file (S-3.16), which comes with its feature
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
 S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, web search, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
@@ -246,7 +244,6 @@ S-10.19
 S-10.20
 S-10.21
 S-10.22  partly built: forgiving names (S-9.13, S-9.14) and online models (`model_not_local`); the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
-S-10.23  partly built: applying settings (S-2.9)
 S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `version`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
 S-10.27
@@ -730,7 +727,6 @@ E-1.18
 E-1.19
 E-1.20
 E-1.21
-E-1.22  partly built: a staged file keeps comments, order and spellings (part 26d); the apply that writes it as `gateway.toml` (S-2.9, part 26e)
 E-1.23
 E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet); the structured error list (E-1.5)
 E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet

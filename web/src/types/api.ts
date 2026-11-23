@@ -7,6 +7,13 @@ import type { SettingEntry, StagedChange, Thinking, Variable } from "./api-2.ts"
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
 
+/** `POST /admin/config-apply`'s answer (S-2.9). */
+export interface ApplyAnswer {
+  applied: boolean;
+  reloaded: boolean;
+  restart_required: boolean;
+}
+
 /** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
 export interface CancelledDownload {
   cancelled: boolean;
@@ -431,16 +438,6 @@ export interface RemovedModel {
 export interface RevealRequest {
   model?: string | null;
   path?: string | null;
-}
-
-/** `POST /admin/reveal`'s answer (S-19.31). */
-export interface Revealed {
-  path: string;
-}
-
-/** `POST /admin/config-revert`'s answer (S-2.10). */
-export interface RevertAnswer {
-  reverted: string[];
 }
 
 export * from "./api-2.ts";

@@ -1,17 +1,29 @@
-//! Staging, reviewing and reverting a settings edit happen one at a time
-//! (S-2.9; applying joins them with part 26e): each runs its disk work on
-//! a blocking task while holding [`Edits`]. A caller stops waiting after
-//! its time limit (decision 13), but the work it started keeps the lock
-//! until it ends, so a later call never sees it half done.
+//! Staging, reviewing, reverting and applying a settings edit happen one
+//! at a time (S-2.9): each runs its disk work on a blocking task while
+//! holding [`Edits`]. A caller stops waiting after its time limit (decision
+//! 13), but the work it started keeps the lock until it ends, so a later
+//! call never sees it half done.
+//!
+//! A revert asked for while an apply waits or runs cancels the apply
+//! before it writes anything (S-2.9; the cancel route itself is feature
+//! 18's, OVERNIGHT-DECISIONS.md 358): the apply takes a [`Edits::ticket`]
+//! when it is asked for and, just before writing, gives up when a cancel
+//! came since ([`Edits::cancelled_since`]).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use tokio::sync::Mutex;
 
 /// The one lock of the settings edits.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Edits(Arc<Mutex<()>>);
+pub(crate) struct Edits {
+    /// Held by the edit running.
+    lock: Arc<Mutex<()>>,
+    /// How many cancels were asked for so far.
+    cancels: Arc<AtomicU64>,
+}
 
 /// Why an edit's work gave no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +44,7 @@ impl Edits {
         T: Send + 'static,
         F: FnOnce() -> T + Send + 'static,
     {
-        let lock = Arc::clone(&self.0);
+        let lock = Arc::clone(&self.lock);
         let ran = tokio::time::timeout(wait, async move {
             let guard = lock.lock_owned().await;
             tokio::task::spawn_blocking(move || {
@@ -47,6 +59,21 @@ impl Edits {
             Ok(Err(error)) => Err(Late::Stopped(error.to_string())),
             Err(_) => Err(Late::TimedOut),
         }
+    }
+
+    /// A mark of the cancels so far, taken when an apply is asked for.
+    pub(crate) fn ticket(&self) -> u64 {
+        self.cancels.load(Ordering::SeqCst)
+    }
+
+    /// Cancels every apply asked for before now that has not begun writing.
+    pub(crate) fn cancel_applies(&self) {
+        self.cancels.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// Whether a cancel was asked for since `ticket` was taken.
+    pub(crate) fn cancelled_since(&self, ticket: u64) -> bool {
+        self.ticket() != ticket
     }
 }
 
@@ -88,5 +115,15 @@ mod tests {
             })
         };
         assert_eq!(third.await, Ok(0));
+    }
+
+    #[test]
+    fn s2_9_a_cancel_counts_only_for_applies_asked_for_before_it() {
+        let edits = Edits::default();
+        let before = edits.ticket();
+        assert!(!edits.cancelled_since(before));
+        edits.clone().cancel_applies();
+        assert!(edits.cancelled_since(before));
+        assert!(!edits.cancelled_since(edits.ticket()));
     }
 }

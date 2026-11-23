@@ -48,6 +48,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+pub(crate) mod apply;
 pub(crate) mod dot_env;
 mod expand;
 mod first_run;

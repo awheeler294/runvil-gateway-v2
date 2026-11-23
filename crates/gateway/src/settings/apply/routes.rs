@@ -1,0 +1,188 @@
+//! `POST /admin/config-apply` (S-2.9, part 26e). This computer only, with
+//! the key or the sign-in cookie (C-10.4); the cross-site check covers it
+//! (S-3.18). It takes no body. It runs one at a time with staging,
+//! reviewing and reverting, within its time limit (decision 13); past it,
+//! nothing is written.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::Response;
+use futures_util::future::BoxFuture;
+use linkme::distributed_slice;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::{Applied, Job, Refusal, apply, write};
+use crate::http::Gate;
+use crate::http::error::{ApiError, ErrorType};
+use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
+use crate::http::registry::{Access, ROUTES, Route};
+use crate::settings::lock::Late;
+use crate::settings::stage::Place;
+use crate::settings::stage::routes::{late, not_set_up, ok, server_error};
+
+/// How long an apply may take, waiting for another edit included: its
+/// checks parse every chat template the edit changes (S-11.20).
+pub(crate) const APPLY_WAIT: Duration = Duration::from_secs(60);
+
+/// How long before the request gives up an apply must have begun writing,
+/// so a write never follows a "did not finish in time" answer.
+const WRITE_MARGIN: Duration = Duration::from_secs(5);
+
+/// When an apply asked for at `asked` must have begun writing.
+pub(crate) fn write_deadline(asked: Instant) -> Instant {
+    asked + APPLY_WAIT.saturating_sub(WRITE_MARGIN)
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static APPLY: Route = Route {
+    method: "POST",
+    pattern: "/admin/config-apply",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: post_apply,
+    doc: Operation {
+        id: "apply_staged_config",
+        description: "Writes the staged edit into the settings file and the saved keys, after checking it once more against the file on disk now. \
+            The owner's comments and layout stay wherever the edit changes nothing. With nothing staged it changes nothing and answers applied false. \
+            An edit that no longer passes a check stays staged, as it does when writing fails, and the changes take effect at the next start. \
+            To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
+        tag: Tag::Settings,
+        marks: Marks {
+            applies: Applies::AtOnce,
+            restart: true,
+            destructive: true,
+        },
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The staged edit is applied, or nothing was staged.",
+            content: Content::Json {
+                schema: schema::<ApplyAnswer>,
+                example: include_str!("../examples/apply_staged_config.json"),
+            },
+        }],
+    },
+};
+
+/// `POST /admin/config-apply`'s answer (S-2.9).
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct ApplyAnswer {
+    /// False when nothing was staged (then nothing happened).
+    applied: bool,
+    /// Whether any change took effect at once.
+    reloaded: bool,
+    /// Whether a change takes effect only at the next start.
+    restart_required: bool,
+}
+
+impl From<Applied> for ApplyAnswer {
+    fn from(applied: Applied) -> Self {
+        Self {
+            applied: applied.applied,
+            reloaded: applied.reloaded,
+            restart_required: applied.restart_required,
+        }
+    }
+}
+
+/// `POST /admin/config-apply` (S-2.9).
+fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let view = Arc::clone(&gate.view);
+        let Some(staging) = view.staging().cloned() else {
+            return not_set_up();
+        };
+        let settings_file = view.settings_file().to_path_buf();
+        let progress = gate.progress.clone();
+        let edits = view.edits().clone();
+        // A revert asked for from here on cancels this apply (S-2.9).
+        let ticket = edits.ticket();
+        let deadline = write_deadline(Instant::now());
+        let work = move || {
+            let var = |name: &str| std::env::var(name).ok();
+            let var_os = |name: &str| std::env::var_os(name);
+            let cancelled = || edits.cancelled_since(ticket);
+            apply(
+                &Job {
+                    place: Place {
+                        settings_file: &settings_file,
+                        store: &staging.store,
+                        places: &staging.places,
+                        var: &var,
+                        var_os: &var_os,
+                        deadline: Some(deadline),
+                    },
+                    progress: &progress,
+                    secrets: &staging.secrets,
+                    cancelled: &cancelled,
+                },
+                &write::go,
+            )
+        };
+        match view.edits().run(APPLY_WAIT, work).await {
+            Ok(Ok(applied)) => {
+                if applied.applied {
+                    tracing::info!(
+                        "applied the staged settings edit; it takes effect at the next start"
+                    );
+                }
+                ok(&ApplyAnswer::from(applied))
+            }
+            Ok(Err(refusal)) => refused(refusal),
+            Err(why) => late("applying the settings edit", &why),
+        }
+    })
+}
+
+/// The answer for `refusal` (S-2.9): in each case nothing was written and
+/// the edit stays staged.
+fn refused(refusal: Refusal) -> Response {
+    match refusal {
+        Refusal::Rejected(message) => ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorType::InvalidRequest,
+            "config_write_rejected",
+            message,
+        )
+        .into_response(),
+        Refusal::Unreadable(reason) => server_error(
+            "config_read_error",
+            &format!("the settings file cannot be read for applying: {reason}"),
+            "the settings file cannot be read; the Gateway's log says why",
+        ),
+        Refusal::Pending(reason) => server_error(
+            "pending_config_error",
+            &reason,
+            "a staged settings file cannot be read; the Gateway's log says why",
+        ),
+        Refusal::NotWritten(reason) => server_error(
+            "config_write_error",
+            &reason,
+            format!("the settings were not changed: {reason}"),
+        ),
+        Refusal::Changed(message) => ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorType::InvalidRequest,
+            "config_changed_since_staging",
+            message,
+        )
+        .into_response(),
+        Refusal::Cancelled => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            ErrorType::Server,
+            "apply_cancelled",
+            "the apply was cancelled before anything was written; the edit is still staged",
+        )
+        .into_response(),
+        Refusal::Late => late("applying the settings edit", &Late::TimedOut),
+    }
+}

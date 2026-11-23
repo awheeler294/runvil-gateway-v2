@@ -355,7 +355,7 @@ async fn serving(
     let progress = Progress::new();
     let (models, system, library, loader, loads, token, downloads, manage) =
         services(places, settings, secrets, &progress, &start_up_models)?;
-    let view = Arc::new(config_file::view(settings, places, library.scan_dirs()));
+    let view = config_file::view(settings, places, library.scan_dirs(), secrets);
     let gate = Arc::new(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
@@ -379,7 +379,7 @@ async fn serving(
         llama: Arc::clone(&manage),
         downloads: Arc::clone(&downloads),
         profiles: Arc::clone(&profiles),
-        view,
+        view: Arc::new(view),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

@@ -142,8 +142,13 @@ pub(crate) struct Placed {
 
 /// `path` with `.next` added to its name: a staged edit's file (S-2.1).
 fn with_next(path: &Path) -> PathBuf {
+    with_ending(path, ".next")
+}
+
+/// `path` with `ending` added to its name.
+fn with_ending(path: &Path, ending: &str) -> PathBuf {
     let mut name = path.file_name().map_or_else(OsString::new, OsString::from);
-    name.push(".next");
+    name.push(ending);
     path.with_file_name(name)
 }
 
@@ -435,6 +440,14 @@ impl Places {
             place("secret key file", &self.key_file()),
             place("staged settings file", &with_next(&self.settings_file)),
             place("staged saved keys file", &with_next(&self.secrets_file())),
+            place(
+                "staged edit's record of the settings file",
+                &with_ending(&self.settings_file, ".next.base"),
+            ),
+            place(
+                "saved keys kept while applying",
+                &with_ending(&self.secrets_file(), ".previous"),
+            ),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
