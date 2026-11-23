@@ -14,7 +14,8 @@
 //! S-2.17); and when the whole result fails a check a load would make
 //! (S-2.4, S-2.5, S-2.17 to S-2.20), every problem in one answer, with
 //! `${NAME}` resolved against the environment and `.env` as they are now.
-//! A refusal stages nothing. Keys are handled as [`secrets`] says; the
+//! A refusal stages nothing. Keys are handled as [`secrets`] says, the
+//! values of headers and of a model's `env` as [`hidden_values`] says; the
 //! staged file is the file on disk edited as [`document`] says. Who staged
 //! what is kept with the staged edit ([`review::by`], E-1.15). A dry run
 //! (`?dry_run=true`, E-1.4, [`dry_run`]) makes every check and writes
@@ -39,6 +40,7 @@ mod document;
 pub(crate) mod dry_run;
 pub(crate) mod files;
 mod hf_cache;
+mod hidden_values;
 mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
@@ -216,7 +218,7 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
     let staged_text = files::read_next(path).ok().flatten();
     let staged_file: Option<Table> = staged_text.as_deref().and_then(|text| text.parse().ok());
     let mut wanted = sent.clone();
-    let plan = secrets::plan(
+    let mut plan = secrets::plan(
         &mut wanted,
         &secrets::Current {
             disk: &disk,
@@ -225,6 +227,9 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
             staged_file: staged_file.as_ref(),
         },
     );
+    let current = staged_file.as_ref().unwrap_or(&disk);
+    plan.problems
+        .extend(hidden_values::keep(&mut wanted, current, &disk));
     let text = document::merged(&disk_text, &wanted).map_err(Refusal::Unreadable)?;
     let staged: Table = text.parse().unwrap_or_default();
     let hand = refusals::hand_edits(&sent, &disk, &staged);

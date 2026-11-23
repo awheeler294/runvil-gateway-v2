@@ -13,7 +13,7 @@
 use serde_json::{Map, Value as Json};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
-use crate::settings::view::config;
+use crate::settings::view::config::{self, Values};
 
 /// The top-level sections in the order S-2.1 gives for a section an apply
 /// adds.
@@ -87,17 +87,19 @@ fn plain_value(value: &Value) -> toml::Value {
     }
 }
 
-/// `item`, the value of `key`, as `GET /admin/config` shows it.
+/// `item`, the value of `key`, as `GET /admin/config` shows it, but for
+/// the values of `headers` and `env`, compared as written: a `"***"`
+/// sent for one of them is worked out before (`hidden_values`).
 fn shown(key: &str, item: &Item) -> Option<Json> {
     let mut one = toml::Table::new();
     one.insert(key.to_owned(), plain(item)?);
-    config::object(&one, &|text| text.to_owned()).remove(key)
+    config::object_as(&one, &|text| text.to_owned(), Values::Written).remove(key)
 }
 
 /// `item` as JSON with its keys as written (not hidden), for comparing with
 /// a kept key the document carries as written.
 fn written(item: &Item) -> Option<Json> {
-    plain(item).map(|value| config::json(&value, &|text| text.to_owned()))
+    plain(item).map(|value| config::json_as(&value, &|text| text.to_owned(), Values::Written))
 }
 
 /// Changes `table` into `wanted`: keys not wanted (or `null`) are removed,

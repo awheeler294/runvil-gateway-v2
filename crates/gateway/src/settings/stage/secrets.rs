@@ -111,7 +111,7 @@ struct Slot<'a> {
 }
 
 /// The address (`base_url`) of `entry` as JSON.
-fn address(entry: &Table) -> Option<Value> {
+pub(super) fn address(entry: &Table) -> Option<Value> {
     entry
         .get("base_url")
         .map(|value| json(value, &|t| t.to_owned()))
@@ -119,7 +119,7 @@ fn address(entry: &Table) -> Option<Value> {
 
 /// The entries of the array of tables `name` in `table`, each with its
 /// label (as `GET /admin/config` names them).
-fn labelled<'a>(table: &'a Table, name: &str) -> Vec<(String, &'a Table)> {
+pub(super) fn labelled<'a>(table: &'a Table, name: &str) -> Vec<(String, &'a Table)> {
     table
         .get(name)
         .and_then(Toml::as_array)

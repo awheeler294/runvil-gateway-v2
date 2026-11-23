@@ -259,7 +259,29 @@ fn s2_11_s11_24_hand_edit_only_settings_are_not_changeable() {
     assert!(settings["local.max_loaded_models"].changeable);
     assert_eq!(
         shown(&settings["local_model.m.env"]),
-        json!({"value": {"LLAMA_ARG_PORT": "9", "KEY": "${K}"}, "default": {}, "source": "file", "applies": "next_start", "changeable": false})
+        json!({"value": {"LLAMA_ARG_PORT": "***", "KEY": "${K}"}, "default": {}, "source": "file", "applies": "next_start", "changeable": false})
     );
     assert!(!settings.contains_key("local_model.plain.env"));
+}
+
+#[test]
+fn s2_6_settings_show_a_model_env_value_as_stars() {
+    // OVERNIGHT-DECISIONS.md 397: an `env` value is a key; its name stays.
+    let settings = report(
+        "config-version = 0\n[[local_model]]\nname = \"m\"\nsource = \"a/b:Q4\"\n\
+         env = { SECRET_VAR = \"sk-env-literal-secret-1\", BLANK = \"\", REF = \"${K}\" }\n",
+        &[("K", "from-env-secret")],
+        &Saved::default(),
+        &[],
+    );
+    let entry = shown(&settings["local_model.m.env"]);
+    assert_eq!(
+        entry["value"],
+        json!({"SECRET_VAR": "***", "BLANK": "", "REF": "${K}"})
+    );
+    let text = entry.to_string();
+    assert!(
+        !text.contains("literal-secret") && !text.contains("from-env"),
+        "{text}"
+    );
 }

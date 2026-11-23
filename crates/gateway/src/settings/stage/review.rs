@@ -16,7 +16,7 @@ use toml::Table;
 use super::files;
 use crate::settings::profiles::{self, Saved as SavedProfile};
 use crate::settings::store::{Raw, Store};
-use crate::settings::view::config::{add_saved_as, object};
+use crate::settings::view::config::{Values, add_saved_as, object_as};
 use crate::settings::view::entries::Entry;
 use crate::settings::view::secrets::STARS;
 use crate::settings::view::{Staging, View};
@@ -135,10 +135,15 @@ pub(crate) struct Review<'a> {
     pub(crate) running_profile: Option<&'a str>,
 }
 
-/// `table` as `GET /admin/config` shows it, with each key of `keys` shown
-/// where the file has none as `"***"` followed by `mark`'s text for it.
-fn shown(table: &Table, keys: &[Raw], mark: &dyn Fn(&Raw) -> String) -> Map<String, Value> {
-    let mut json = object(table, &|text| text.to_owned());
+/// A table as `GET /admin/config` shows it (`json`, its header and `env`
+/// values as `values` gives them), with each key of `keys` shown where
+/// the file has none as `"***"` followed by `mark`'s text for it.
+fn shown(
+    (table, values): (&Table, Values),
+    keys: &[Raw],
+    mark: &dyn Fn(&Raw) -> String,
+) -> Map<String, Value> {
+    let mut json = object_as(table, &|text| text.to_owned(), values);
     let saved: Vec<(String, String)> = keys
         .iter()
         .map(|raw| (raw.setting().to_owned(), format!("{STARS}{}", mark(raw))))
@@ -148,9 +153,10 @@ fn shown(table: &Table, keys: &[Raw], mark: &dyn Fn(&Raw) -> String) -> Map<Stri
 }
 
 /// `table` as `GET /admin/config` shows it, with `keys` marked so two
-/// saves of a key differ: what the rows compare.
+/// saves of a key differ, and header and `env` values as written (the
+/// rows hide them): what the rows compare.
 pub(crate) fn marked(table: &Table, keys: &[Raw]) -> Map<String, Value> {
-    shown(table, keys, &Raw::mark)
+    shown((table, Values::Written), keys, &Raw::mark)
 }
 
 /// The rows of the staged file `staged` with the keys `future` against
@@ -214,7 +220,7 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
     let (text, staged_keys) = files::staged_edit(review.settings_file, review.store)?
         .map_or((None, None), |(text, keys)| (Some(text), keys));
     let future = staged_keys.as_deref().unwrap_or(&applied);
-    let config = shown(&staged, future, &|_| String::new());
+    let config = shown((&staged, Values::Hidden), future, &|_| String::new());
     let (who, file_changed_since_staged) = match &text {
         Some(text) => (
             files::who_for(review.settings_file, text)?,

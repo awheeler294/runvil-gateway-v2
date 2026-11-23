@@ -1,7 +1,8 @@
 //! `GET /admin/config`'s `config` (S-2.6): `gateway.toml` as it is on disk
 //! now, as JSON in TOML's shape (sections as objects, arrays of tables as
 //! arrays). A secret written as text shows as `"***"`, one `${NAME}`
-//! reference as written (S-2.12). A key saved from the Settings page shows
+//! reference as written (S-2.12); so do the values of `[[endpoint]]
+//! headers` and of a model's `env` (OVERNIGHT-DECISIONS.md 397). A key saved from the Settings page shows
 //! as `"***"` where the file has none, so a program that reads the settings
 //! and stages them back keeps it (OVERNIGHT-DECISIONS.md 358); the
 //! Gateway's own generated key is never staged (S-2.11), so it is left out.
@@ -52,27 +53,77 @@ pub(crate) fn read_text(settings_file: &Path) -> Result<(String, Table), String>
     Ok((text, table))
 }
 
+/// How the values of `[[endpoint]] headers` and a model's `env` are
+/// given (OVERNIGHT-DECISIONS.md 397).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Values {
+    /// As keys are shown ([`shown`]): what every answer gives.
+    Hidden,
+    /// As written, for comparing two files (the review's rows hide them,
+    /// a staged edit's `"***"` are worked out before).
+    Written,
+}
+
+/// Whether `key` holds a table whose values are keys: `[[endpoint]]
+/// headers` and a model's `env` (OVERNIGHT-DECISIONS.md 397), wherever
+/// they are, as with `api_key` and `token`.
+pub(crate) fn holds_keys(key: &str) -> bool {
+    matches!(key, "headers" | "env")
+}
+
 /// `table` as a JSON object, its texts shown through `text`. Every value
-/// of a key named `api_key` or `token`, wherever it is, is shown as a
-/// secret ([`shown`]), so even a file changed by hand into another shape
-/// never shows a key.
+/// of a key named `api_key` or `token`, and of a table named `headers`
+/// or `env`, wherever it is, is shown as a secret ([`shown`]), so even a
+/// file changed by hand into another shape never shows a key.
 pub(crate) fn object(table: &Table, text: &dyn Fn(&str) -> String) -> Map<String, Value> {
+    object_as(table, text, Values::Hidden)
+}
+
+/// [`object`], with the values of `headers` and `env` given as `values`
+/// says.
+pub(crate) fn object_as(
+    table: &Table,
+    text: &dyn Fn(&str) -> String,
+    values: Values,
+) -> Map<String, Value> {
     table
         .iter()
         .map(|(key, value)| {
             let shown = if matches!(key.as_str(), "api_key" | "token") {
                 shown(value)
+            } else if values == Values::Hidden && holds_keys(key) {
+                hidden(value)
             } else {
-                json(value, text)
+                json_as(value, text, values)
             };
             (key.clone(), shown)
         })
         .collect()
 }
 
+/// A table of keys (`headers`, `env`) as shown: each value as a secret
+/// ([`shown`]), its names as written; anything but a table as a secret.
+pub(crate) fn hidden(value: &Toml) -> Value {
+    match value {
+        Toml::Table(table) => Value::Object(
+            table
+                .iter()
+                .map(|(name, value)| (name.clone(), shown(value)))
+                .collect(),
+        ),
+        other => shown(other),
+    }
+}
+
 /// `value` as JSON, its texts shown through `text`. A number JSON cannot
 /// hold (not finite) is given as text.
 pub(crate) fn json(value: &Toml, text: &dyn Fn(&str) -> String) -> Value {
+    json_as(value, text, Values::Hidden)
+}
+
+/// [`json`], with the values of `headers` and `env` given as `values`
+/// says.
+pub(crate) fn json_as(value: &Toml, text: &dyn Fn(&str) -> String, values: Values) -> Value {
     match value {
         Toml::String(written) => Value::String(text(written)),
         Toml::Integer(number) => Value::from(*number),
@@ -80,8 +131,13 @@ pub(crate) fn json(value: &Toml, text: &dyn Fn(&str) -> String) -> Value {
             .map_or_else(|| Value::String(number.to_string()), Value::Number),
         Toml::Boolean(switch) => Value::Bool(*switch),
         Toml::Datetime(when) => Value::String(when.to_string()),
-        Toml::Array(items) => Value::Array(items.iter().map(|item| json(item, text)).collect()),
-        Toml::Table(table) => Value::Object(object(table, text)),
+        Toml::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| json_as(item, text, values))
+                .collect(),
+        ),
+        Toml::Table(table) => Value::Object(object_as(table, text, values)),
     }
 }
 

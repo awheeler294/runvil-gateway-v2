@@ -178,6 +178,61 @@ fn s2_8_secret_rows_show_only_stars_or_null() {
 }
 
 #[test]
+fn s2_8_header_and_env_rows_show_their_values_only_as_stars() {
+    // OVERNIGHT-DECISIONS.md 397: rows compare the values as written, so a
+    // changed header shows, but show them only as "***" or null.
+    let running = object(&json!({
+        "endpoint": [{"id": "e", "headers": {"X-Key": "old-header-secret", "X-Same": "same-secret"}}],
+        "local_model": [{"name": "m", "env": {"VAR": "old-env-secret"}}],
+    }));
+    let pending = object(&json!({
+        "endpoint": [
+            {"id": "e", "headers": {"X-Key": "new-header-secret", "X-Same": "same-secret", "X-Blank": ""}},
+            {"id": "added", "headers": {"X-Other": "added-secret"}}
+        ],
+        "local_model": [{"name": "m", "env": {"VAR": "new-env-secret"}}],
+    }));
+    let settings = BTreeMap::new();
+    let context = Context {
+        settings: &settings,
+        running_profile: None,
+    };
+    let rows = changes(&running, &pending, &context);
+    // A table of keys' own row is a key's row: `"secret": true` (14.1
+    // review).
+    let keys = |path: &str, values: (Value, Value), applies: Applies| {
+        Change::new(path, values, applies, true)
+    };
+    assert_eq!(
+        rows,
+        [
+            keys(
+                "endpoint.e.headers",
+                (
+                    json!({"X-Key": "***", "X-Same": "***"}),
+                    json!({"X-Key": "***", "X-Same": "***", "X-Blank": null})
+                ),
+                Applies::Apply
+            ),
+            change(
+                "endpoint.added",
+                Value::Null,
+                json!({"id": "added", "headers": {"X-Other": "***"}}),
+                Applies::Apply
+            ),
+            keys(
+                "local_model.m.env",
+                (json!({"VAR": "***"}), json!({"VAR": "***"})),
+                Applies::NextStart
+            ),
+        ]
+    );
+    let text = serde_json::to_string(&rows).unwrap();
+    assert!(text.contains(r#""path":"endpoint.e.headers","running":{"X-Key":"***","X-Same":"***"},"pending":{"X-Key":"***","X-Same":"***","X-Blank":null},"applies":"apply","secret":true"#), "{text}");
+    assert!(!text.contains("-secret"), "{text}");
+}
+
+#[test]
 fn s2_26_s11_1_which_model_keys_are_load_settings() {
     let running = json!({"local_model": [{
         "name": "m", "source": "a.gguf", "context": 1, "default_top_p": 0.5,

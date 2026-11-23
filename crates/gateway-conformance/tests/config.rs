@@ -20,7 +20,9 @@
 //! (E-1.1, E-1.2). In `config/errors.rs` (part 37a-b): the structured list
 //! of a refused settings write (E-1.5). In `config/change_set.rs` (part
 //! 37a-c): dry runs, who staged each change and the apply after a hand
-//! edit (E-1.4, E-1.15, E-1.3).
+//! edit (E-1.4, E-1.15, E-1.3). In `config/hidden_values.rs` (milestone
+//! 14.1): header and `env` values show only as `"***"`, and `"***"` sent
+//! back keeps them (S-2.6, S-2.7; OVERNIGHT-DECISIONS.md 397).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -57,3 +59,7 @@ mod errors;
 #[cfg(test)]
 #[path = "config/change_set.rs"]
 mod change_set;
+
+#[cfg(test)]
+#[path = "config/hidden_values.rs"]
+mod hidden_values;

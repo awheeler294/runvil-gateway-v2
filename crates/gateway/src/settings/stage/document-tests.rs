@@ -32,9 +32,12 @@ name = \"b\"
 source = \"C:/models/b.gguf\"
 ";
 
-/// The file as `GET /admin/config` shows it.
+/// The file as `GET /admin/config` shows it, once its header and `env`
+/// values sent back as `"***"` are worked out (`hidden_values`), as the
+/// document reaches [`merged`].
 fn shown(text: &str) -> serde_json::Map<String, Value> {
-    config::object(&text.parse().unwrap(), &|text| text.to_owned())
+    let table = text.parse().unwrap();
+    config::object_as(&table, &|text| text.to_owned(), config::Values::Written)
 }
 
 #[test]

@@ -105,11 +105,27 @@ issue's address) so pushes still pass, until you decide what to do.
 2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
 3. 25 Hugging Face token, gated and private models: medium, 2
 4. 38b Docs made from the code, second part: small to medium, 1 to 2
-5. 29a Online providers, the core: large, 4 to 5, with the pieces of 10,
-   11 and 15 it needs (problem 5)
+5. 29a-1 Online providers, OpenAI-style (OpenAI and the many providers
+   that use the same style), with what every provider type shares:
+   connections, online models, the cloud sheet, the `model_not_local`
+   answers and the three request checks of problem 5. Ends with a build you
+   can try. 29a in all: large, 4 to 5, with the pieces of 10, 11 and 15 it
+   needs (problem 5); built one provider type at a time (your order,
+   2026-11-23).
 6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
-   bar (problem 3; the bar is not in your mock, so a sketch first)
-7. 31 Web search: small to medium, 1
+   bar (problem 3; the bar is not in your mock, so a sketch first). Moved
+   right after 29a-1 (your order, 2026-11-23) so you add providers through
+   the page, not by editing the settings file. The bar's sketch is written
+   early in sprint 14, so your OK is in hand before 34a starts; any other
+   part of the page not in your mock gets its own sketch the same way. The
+   model-folders screen follows the bar (sketch approved). Until 29a-2 and
+   29a-3, the page offers only OpenAI-style providers; each later part
+   adds its provider type to the page. Ends with a build you can try.
+7. 29a-2 Online providers, Anthropic, with its translation. Ends with a
+   build you can try.
+8. 29a-3 Online providers, Gemini, with its translation. Ends with a build
+   you can try.
+9. 31 Web search: small to medium, 1
 
 **6. Windows swap installer** (2 to 3 sessions; your step, 2026-11-22;
 Windows only for now)
@@ -268,6 +284,7 @@ order still puts "everything else" items ahead of contract items in places.
 - **37a** (online models, after 26): revisions, dry runs, structured errors, the shared rules, settings sections, local model entries, aliases, profiles, the change set and apply, the change log, export and import, comments kept, the log level setting (E-1.1 to E-1.8, E-1.11, E-1.12, E-1.15, E-1.16, E-1.19, E-1.21, E-1.22, part of E-1.23).
   The rest goes with the feature that makes the thing it manages: online models, connections, secrets and the cloud sheet's address (E-1.9, E-1.10, E-1.14, rest of E-1.23) with 29; speech models (E-1.13) with 32; scoped keys (E-1.17, E-1.18) with 27; capabilities (E-1.20) and the agent-related fields of E-1.15 and E-1.16 with 39.
 - **29a** (online models): connections, online models, chat completions to OpenAI-style, Anthropic and Gemini providers with translation, and the cloud sheet.
+  Built in three parts, one provider type each, every part ending with a release build the owner can try (the owner, 2026-11-23): **29a-1** OpenAI-style, with everything the provider types share (connections, online models, the cloud sheet, `model_not_local`, problem 5's checks); **29a-2** Anthropic, with its translation; **29a-3** Gemini, with its translation. A part may take more than one milestone; the build to try comes at the end of each part. 34a (the Remote page) comes between 29a-1 and 29a-2 (the owner, 2026-11-23).
   The online side of other routes goes with the feature that builds each route: old-style completions, Responses and Anthropic Messages (S-16.4's other rows, S-16.14) with 14; request ids and cancelling for online requests (part of S-16.10) with 18; embeddings and rerank (S-16.5) with 21.
   *Alternative:* move 14 and 18 into the online group before 29 and keep 29 whole. That adds 6 to 8 sessions to the online group.
 - **34a** (online models): the Remote page without S-20.43. **34b** (S-20.43) with 30.

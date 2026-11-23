@@ -8,7 +8,9 @@
 //! `running` is the value in effect (null for something added), `pending`
 //! the staged one (null for something removed). A key's row has
 //! `"secret": true` and shows its values only as `"***"` or null; a key
-//! inside a whole entry shows as `"***"` too.
+//! inside a whole entry shows as `"***"` too, and so does each value of
+//! `[[endpoint]] headers` and of a model's `env` (OVERNIGHT-DECISIONS.md
+//! 397), compared as written so a changed one still has its row.
 
 use std::collections::BTreeMap;
 
@@ -17,7 +19,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::by::By;
-use crate::settings::view::config::label;
+use crate::settings::view::config::{holds_keys, label};
 use crate::settings::view::entries::{Applies, Entry, SETTINGS, any_json};
 use crate::settings::view::secrets::STARS;
 
@@ -125,6 +127,20 @@ fn key_shown(value: Option<&Value>) -> Value {
     }
 }
 
+/// A table of keys (`headers`, `env`) as a row shows it: each value
+/// `"***"` or null, its names as written (OVERNIGHT-DECISIONS.md 397).
+fn keys_shown(value: &Value) -> Value {
+    match value {
+        Value::Object(object) => Value::Object(
+            object
+                .iter()
+                .map(|(name, item)| (name.clone(), key_shown(Some(item))))
+                .collect(),
+        ),
+        other => key_shown(Some(other)),
+    }
+}
+
 /// `value` with every key in it shown as `"***"` (or null).
 fn scrubbed(value: &Value) -> Value {
     match value {
@@ -134,6 +150,8 @@ fn scrubbed(value: &Value) -> Value {
                 .map(|(key, item)| {
                     let shown = if is_key(key) {
                         key_shown(Some(item))
+                    } else if holds_keys(key) {
+                        keys_shown(item)
                     } else {
                         scrubbed(item)
                     };
@@ -269,12 +287,15 @@ fn section(
             .get(&name)
             .and_then(|entry| entry.value.as_ref());
         let running = in_effect.or(had);
+        // A value in a table of keys, or such a table hand-written as
+        // something else, is a key too.
+        let secret = is_key(key) || segments.iter().any(|piece| holds_keys(piece));
         row(
             rows,
             segments,
             (running, has),
             section_applies(&name),
-            is_key(key),
+            secret,
         );
     }
 }
@@ -320,6 +341,13 @@ fn entries(
             }
             let applies = entry_applies(name, named, Some(key), context);
             let path = owned(&[name, named, key]);
+            if holds_keys(key) {
+                // A key's row: each value "***" or null, names kept.
+                let shown = |value: Option<&Value>| value.map_or(Value::Null, keys_shown);
+                let values = (shown(had.get(key)), shown(has.get(key)));
+                rows.push(Change::at(path, values, applies, true));
+                continue;
+            }
             let values = (had.get(key), has.get(key));
             row(rows, path, values, applies, is_key(key));
         }
@@ -361,7 +389,7 @@ pub(crate) fn changes(
                 vec![key.clone()],
                 (had, has),
                 section_applies(key),
-                false,
+                holds_keys(key),
             );
         }
     }

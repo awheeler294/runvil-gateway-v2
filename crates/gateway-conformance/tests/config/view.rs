@@ -173,7 +173,8 @@ fn s2_11_s11_24_hand_edit_only_settings_are_not_changeable() {
     assert_eq!(settings["local.model_storage_dir"]["applies"], "next_start");
     assert_eq!(
         settings["local_model.envmodel.env"],
-        json!({"value": {"LLAMA_ARG_THREADS": "4"}, "default": {}, "source": "file", "applies": "next_start", "changeable": false})
+        // Its values show as keys do (OVERNIGHT-DECISIONS.md 397).
+        json!({"value": {"LLAMA_ARG_THREADS": "***"}, "default": {}, "source": "file", "applies": "next_start", "changeable": false})
     );
     // Keys accepted with no effect have no entry (S-2.32).
     assert_eq!(settings.get("local.llama_backend"), None);

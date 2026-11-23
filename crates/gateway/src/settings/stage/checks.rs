@@ -70,16 +70,17 @@ pub(super) fn overlaps(
 
 /// A problem for each key in the staged file `staged` written as `"***"`,
 /// which stands for a key and is never one (S-2.7): it would otherwise be
-/// sent to a provider as the key.
+/// sent to a provider as the key. The values of `headers` and `env` are
+/// keys too (OVERNIGHT-DECISIONS.md 397).
 pub(crate) fn star_keys(staged: &Table) -> Problems {
     let mut found = Problems::default();
-    stars_in(staged, ("", &Spot::whole()), &mut found);
+    stars_in(staged, ("", &Spot::whole(), false), &mut found);
     found
 }
 
 /// [`star_keys`] for `table`, at `path` (named so in messages) and
-/// `spot`.
-fn stars_in(table: &Table, (path, spot): (&str, &Spot), found: &mut Problems) {
+/// `spot`; every value in it is a key when `all`.
+fn stars_in(table: &Table, (path, spot, all): (&str, &Spot, bool), found: &mut Problems) {
     for (key, value) in table {
         let here = if path.is_empty() {
             key.clone()
@@ -89,13 +90,15 @@ fn stars_in(table: &Table, (path, spot): (&str, &Spot), found: &mut Problems) {
         let at = spot.clone().then(key);
         match value {
             toml::Value::String(text)
-                if text == STARS && matches!(key.as_str(), "api_key" | "token") =>
+                if text == STARS && (all || matches!(key.as_str(), "api_key" | "token")) =>
             {
                 found.at(at, format!(
                     "{here}: \"***\" stands for a key and is never written as one; send the key itself, or \"***\" only where a key is kept"
                 ));
             }
-            toml::Value::Table(inner) => stars_in(inner, (&here, &at), found),
+            toml::Value::Table(inner) => {
+                stars_in(inner, (&here, &at, config::holds_keys(key)), found);
+            }
             toml::Value::Array(items) => {
                 for (index, item) in items.iter().enumerate() {
                     if let Some(inner) = item.as_table() {
@@ -105,7 +108,7 @@ fn stars_in(table: &Table, (path, spot): (&str, &Spot), found: &mut Problems) {
                             index,
                         );
                         let entry = format!("{here}.{named}");
-                        stars_in(inner, (&entry, &at.clone().at(index)), found);
+                        stars_in(inner, (&entry, &at.clone().at(index), false), found);
                     }
                 }
             }

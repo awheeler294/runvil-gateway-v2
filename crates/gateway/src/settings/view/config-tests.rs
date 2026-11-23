@@ -63,6 +63,42 @@ fn s2_6_a_key_hand_written_in_another_shape_is_still_hidden() {
 }
 
 #[test]
+fn s2_6_config_hides_endpoint_header_and_model_env_values() {
+    // OVERNIGHT-DECISIONS.md 397: the values of `[[endpoint]] headers` and
+    // of a model's `env` are keys too; their names stay visible.
+    let scratch = file(
+        "headers-env",
+        &format!(
+            "config-version = 0\n\
+             [[endpoint]]\nid = \"custom\"\nbase_url = \"https://x.example/v1\"\n\
+             headers = {{ X-Api-Key = \"{LITERAL}\", X-Ref = \"${{HEADER_KEY}}\", X-Blank = \"\" }}\n\
+             [[local_model]]\nname = \"m\"\nsource = \"a/b:Q4\"\n\
+             [local_model.env]\nSECRET_VAR = \"{LITERAL}\"\nREF_VAR = \"${{ENV_KEY}}\"\n"
+        ),
+    );
+    let config = read(&scratch.join("gateway.toml"), &[]).unwrap();
+    let text = serde_json::to_string(&config).unwrap();
+    assert!(!text.contains("literal-secret"), "{text}");
+    assert_eq!(
+        config["endpoint"],
+        json!([{"id": "custom", "base_url": "https://x.example/v1",
+            "headers": {"X-Api-Key": "***", "X-Ref": "${HEADER_KEY}", "X-Blank": ""}}])
+    );
+    assert_eq!(
+        config["local_model"],
+        json!([{"name": "m", "source": "a/b:Q4",
+            "env": {"SECRET_VAR": "***", "REF_VAR": "${ENV_KEY}"}}])
+    );
+    // A hand edit into another shape still hides it.
+    let scratch = file(
+        "headers-shape",
+        &format!("config-version = 0\n[[endpoint]]\nid = \"e\"\nheaders = \"{LITERAL}\"\n"),
+    );
+    let config = read(&scratch.join("gateway.toml"), &[]).unwrap();
+    assert_eq!(config["endpoint"][0]["headers"], "***");
+}
+
+#[test]
 fn s2_6_saved_keys_show_as_stars_where_the_file_has_none() {
     let scratch = file(
         "saved",

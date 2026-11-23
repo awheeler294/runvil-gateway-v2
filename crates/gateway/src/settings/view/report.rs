@@ -13,7 +13,7 @@ use std::path::Path;
 use serde_json::Value;
 use toml::{Table, Value as Toml};
 
-use super::config::{json, label};
+use super::config::{hidden, json, label};
 use super::entries::{Applies, Builtin, Entry, SETTINGS, Setting, Source};
 use super::hf_cache::{self, text};
 use super::secrets::{Status, hint};
@@ -348,8 +348,9 @@ fn per_entry(start: &Start<'_>) -> Vec<(String, Entry)> {
     }
     for (named, table) in tables("local_model") {
         if let Some(env) = table.get("env") {
+            // Its values are keys (OVERNIGHT-DECISIONS.md 397).
             let entry = Entry {
-                value: Some(in_effect(env)),
+                value: Some(hidden(env)),
                 default: Value::Object(serde_json::Map::new()),
                 source: Source::File,
                 applies: Applies::NextStart,

@@ -2432,3 +2432,44 @@ The owner is asleep; these are within the spec and easy to change later.
      for edits staged before this build; `?dry_run=` accepts only `true`
      or `false` (else 400); `file_changed_since_staged` is true when
      `gateway.toml` can't be read; a dry run never creates `secret.key`.
+
+## Sprint 14, the owner's answers to sprint 13's list (2026-11-23)
+
+397. **Keys in `[[endpoint]] headers` and a model's `env` show as `"***"`
+     in `GET /admin/config`, the same as other keys** (the owner, answering
+     369). Built in milestone 14.1. Also SPEC-QUESTIONS.md row 24.
+398. **A `${NAME}` reference used as a key is allowed only in a hand edit
+     of the settings file** (the owner, answering 378): a staged write may
+     not add one or move one to a new place. Built in milestone 14.2. Also
+     SPEC-QUESTIONS.md row 27.
+399. **Decisions 371, 373, 381, 382 and 387 stay as built** (the owner);
+     each goes to the spec side to confirm (SPEC-QUESTIONS.md rows 25, 26,
+     28, 29 and 30).
+400. **Feature 29a is built one provider type at a time, each part ending
+     with a build the owner can try** (the owner, 2026-11-23): 29a-1
+     OpenAI-style (with what every type shares), then 29a-2 Anthropic, then
+     29a-3 Gemini. ROADMAP-ORDER.md updated.
+401. **The Remote page (34a) comes right after 29a-1, before Anthropic and
+     Gemini** (the owner, 2026-11-23), so providers are added through the
+     page. The "changes not applied" bar's sketch is written early in
+     sprint 14 for the owner's OK. Until 29a-2 and 29a-3 the page offers
+     only OpenAI-style providers (conductor's choice: no choices that don't
+     work yet). ROADMAP-ORDER.md updated.
+
+## Sprint 14, milestone 14.1 (feature 26: keys in headers and env hidden)
+
+402. **A header sent back as `"***"` for a connection whose address changed
+     is dropped without a problem** (as `api_key`, decision 377); a 422
+     problem only when nothing can be kept. **An `env` value's `"***"` is
+     matched against the file on disk** (the file the `env` rule compares
+     with), so a round trip counts as unchanged. Review rows show header and
+     `env` values as `"***"` (a blank one as null) and are marked `secret`
+     (S-2.8; 14.1 review).
+403. **For the owner (14.1 review):** a new header value sent from the
+     page or a program is written into `gateway.toml` as plain text, while
+     a new `api_key` is saved encrypted (S-2.13 lists only `api_key`, the
+     web-search key and the Hugging Face token). And the model server's own
+     output (its log file, and the last lines quoted when a load fails) is
+     never checked for keys; an `env` value would show if llama-server
+     echoed it. Recommendation: send both to the spec side; build nothing
+     now.
