@@ -247,7 +247,7 @@ const LOCAL_MODEL: &[Key] = &[
     Key::new("ctx_checkpoints", Load(0, 256)),
     Key::new("cache_ram", Load(-1, 1_048_576)),
     Key::new("memory_mapping", Custom(values::memory_mapping)),
-    Key::new("chat_template", Text),
+    Key::new("chat_template", Custom(values::chat_template)),
     Key::new("chat_template_file", Text).said("{at}: `{key}` must be a string"),
     Key::new("n_predict", Load(-1, MAX)),
     Key::new("extra_args", TextList),

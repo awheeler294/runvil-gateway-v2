@@ -2263,3 +2263,30 @@ The owner is asleep; these are within the spec and easy to change later.
      `HF_HOME` or `HF_HUB_CACHE` do appear in `settings` (S-2.17 asks for
      them; S-2.12 calls `.env` values secret). Recommendation: paths are
      fine to show; ask the spec side to say so.
+
+## Sprint 13, milestone 13.3 (feature 26, part 26c: checks on extra options, `env` and chat templates)
+
+372. **Checks on a model's extra options:** the 256-item and size limits
+     count the items' UTF-8 bytes added together; option names in
+     messages are shown as read (`_` read as `-`, `-np4` as `-np`); a part
+     of a `-ts` value that isn't a number gets "`tensor_split` must be a
+     list of numbers"; removing a whole model entry that has an `env` is
+     allowed.
+373. **The item right after a file option is always checked as its
+     value in S-11.15 step 6, even when it starts with `-`** (as llama.cpp
+     reads it), so a path hidden as `-a.gguf,\server\share\b.gguf` is
+     still caught (13.3 review). Only step 6 reads it this way. **For the
+     owner:** recommendation: tell the spec side so S-11.15 says it too.
+374. **A chat template is checked for over-long chains before it is
+     parsed** (13.3 review found small hostile templates that crash or stall
+     the parser): too long a chain of operators, filters or `elif`s in one
+     tag is refused with S-11.20's kind of message; limits set well above
+     any real template. An empty `env` table counts as no `env`; a `break`
+     or `continue` outside a loop is not caught (S-11.20).
+375. **The template check reads minijinja's own token stream** (its
+     `unstable_machinery` feature, same pinned 3.1.0, no new libraries)
+     instead of a hand scanner, after the 13.3 re-checks found two ways
+     past the scanner. Limits per tag: 500 operators, 4,000 tokens; at most
+     256 `elif` branches open at once across all unclosed `if` (and
+     `generation`) blocks. Any minijinja upgrade needs these tests and a
+     fresh review.

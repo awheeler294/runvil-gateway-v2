@@ -23,6 +23,7 @@ hmac.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 linkme.workspace = true
+minijinja.workspace = true
 # Downloads the llama.cpp build from GitHub (S-13) and talks to Hugging
 # Face; https through rustls with the operating system's trust store
 # (rustls-platform-verifier), and `system-proxy` (spec R-7): Windows'

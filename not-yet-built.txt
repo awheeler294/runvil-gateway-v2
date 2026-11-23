@@ -32,7 +32,7 @@ S-1.24  partly built: the `gateway_stopping` error event for a stream still open
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
 S-2.1
 S-2.2  partly built: refusing a staged token while `HF_TOKEN` decides (S-2.7) comes with staging (feature 26d); `source` in `GET /admin/config` is built
-S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; the checks of `chat_template` (S-11.18) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
+S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`, and the values in effect after an apply (S-2.9, feature 26f)
 S-2.7
@@ -45,8 +45,8 @@ S-2.13  partly built: the store, the key file and the Gateway's own saved key ar
 S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, and `GET /admin/config` shows them as `status: "reenter"`; `reenter` on the endpoint list (S-16) and entering a key again by staging and applying it (S-2.7, S-2.9) are not built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17  partly built: the checks on a staged value (S-2.7, feature 26d) and the earlier locations in `hf-cache-history.toml` (feature 26f); the report in `GET /admin/config` is built
-S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters, `extra_args` and download folders
-S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
+S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the file options of `extra_args` (S-11.15 step 6), the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters and download folders
+S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19); staged edits (feature 26)
 S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
@@ -260,7 +260,7 @@ S-10.30
 S-10.31
 S-10.32  partly built: a staged edit naming more local models than the limit (S-2.4, S-2.9)
 S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_predict` and `chat_template_file` reach the model server; the others (`n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `chat_template`, `extra_args`, `env` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
-S-11.2  partly built: every load setting in S-11.1 is checked at start-up except `chat_template` (S-11.18) and `extra_args` (S-11.15, S-11.16); staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
+S-11.2  partly built: staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
 S-11.3  partly built: the model's `extra_args` last and winning (the MVP has no `extra_args`); the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line counting as the same (S-10.7)
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); `-c` or `--ctx-size` in `extra_args`; models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). A download whose header cannot be read loads with the model server's own size, not 32,768 (a question for the owner, SPEC-UPDATE-2026-11-21.md section 1); the not-fitting messages of S-12.36 and S-12.38 come with fitting
 S-11.5  partly built: the model taking that many requests at once and the number the model server reports being used (S-8's queue); refusing `-np`, `--parallel` and `--n-parallel` in a checked `extra_args` list (S-11.15)
@@ -273,16 +273,16 @@ S-11.11  partly built: the `extra_args` exceptions (`--metrics` or `--no-metrics
 S-11.12
 S-11.13  partly built: the fallback for the options of S-11.9, S-11.10 and S-11.12 (no such settings in the MVP); feeding `GET /admin/llama/options` (S-11.14)
 S-11.14
-S-11.15
-S-11.16
+S-11.15  partly built: the checks are built (part 26c) but no list reaches them until staging (part 26d) checks a staged list
+S-11.16  partly built: the start-up half (step 6 only, for hand-written lists) is built; the staged half compares with the file on disk but is called only once staging exists (part 26d)
 S-11.17
-S-11.18
+S-11.18  partly built: only the checks (blank is not set; not text; the size limit); writing the template file at launch, `reload_required` and deleting the file when the model stops (feature 12)
 S-11.19  partly built: giving way to `--chat-template` or `--chat-template-file` in `extra_args` and to `chat_template` (S-11.18), neither read yet; taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
-S-11.20
-S-11.21
+S-11.20  partly built: the check is built (part 26c) but nothing calls it yet: staging (part 26d), the check route (S-11.22) and the check before each load (S-11.21, feature 12)
+S-11.21  partly built: a hand-written template does not stop start-up; the staging case is built as a function that staging calls (part 26d); the load route's case and the check before every load (feature 12)
 S-11.22
 S-11.23
-S-11.24  partly built: refusing a staged change to a model's `env` (S-2.7, feature 26d); `GET /admin/config` shows it with `changeable: false`
+S-11.24  partly built: refusing a staged change to a model's `env` (S-2.7): which entries changed is found (part 26c), staging refuses them (part 26d); `GET /admin/config` shows it with `changeable: false`
 S-11.25  partly built: leaving `--flash-attn off` out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`)
 S-11.26
 S-12.2

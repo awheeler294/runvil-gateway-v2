@@ -8,11 +8,17 @@
 //! (part 26b): `GET /admin/env` lists variables by name, never values,
 //! and `PUT /admin/env` is 405 (S-2.3). In `config/view.rs` (part 26b):
 //! `GET /admin/config` answers the file with secrets as `"***"` and every
-//! setting's entry (S-2.6).
+//! setting's entry (S-2.6). In `config/model_checks.rs` (part 26c): a
+//! model's hand-written `extra_args` get only the file-path check at
+//! start-up (S-11.16), and `chat_template`'s own checks (S-11.18).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
 mod saved_keys;
+
+#[cfg(test)]
+#[path = "config/model_checks.rs"]
+mod model_checks;
 
 #[cfg(test)]
 #[path = "config/env.rs"]

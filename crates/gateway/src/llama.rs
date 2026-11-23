@@ -22,11 +22,16 @@
 //! remembered choice ([`remember`]) and the large-download rule ([`size`]).
 //! When the Gateway's own automatic Vulkan build crashes hard while a model
 //! server starts, the start is replayed on the processor ([`fallback`]).
+//!
+//! The checks of a model's extra options ([`extra_args`], S-11.15) and of a
+//! chat template given as text ([`template_check`], S-11.20) are plain
+//! functions; [`crate::settings`] says when each applies.
 
 mod automatic;
 pub(crate) mod children;
 pub(crate) mod choose;
 pub(crate) mod command;
+pub(crate) mod extra_args;
 pub(crate) mod fallback;
 pub(crate) mod fetch;
 pub(crate) mod find;
@@ -54,6 +59,7 @@ pub(crate) mod scratch;
 pub(crate) mod server;
 pub(crate) mod size;
 pub(crate) mod template;
+pub(crate) mod template_check;
 pub(crate) mod unpack;
 
 use std::ffi::OsString;

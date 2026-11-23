@@ -514,3 +514,101 @@ yet reviewed.
 3. 26d's notes now say that a `reenter` key shown as `"***"` must not be
    refused as "no saved key to keep".
 4. `web/src/types/api.ts` is unchanged by the fixes (497 lines); no split.
+
+## Done: 26c (milestone 13.3)
+
+Feature 26, part 26c. Built 2026-11-22 (sprint 13) by a build helper; not
+yet reviewed.
+
+- **What the Gateway now does at start-up.** A model's `extra_args`
+  written by hand in `gateway.toml` get only S-11.15's step 6 (S-11.16,
+  decision 359): a file option (`--lora`, `-mm`, `--chat-template-file`
+  and the rest of S-11.15's list) whose value, or any `,`-separated part
+  of it, names another computer, a device or another app's private folder
+  stops the start with `local_model "<name>": llama-server flag '<option>'
+  names ...`, the `--option=value` form included. Options the Gateway
+  manages may stay in a hand-written list. `chat_template` gets S-11.18's
+  checks: not text, and over 524,288 bytes (blank means not set). A
+  hand-written template that cannot be used never stops start-up
+  (S-11.21). Everything is judged from the text; nothing is contacted.
+- **Ready for staging (26d), plain functions:** `llama/extra_args.rs`
+  `check` (all six steps of S-11.15, first problem only) and
+  `check_files` (step 6 alone); `llama/template_check.rs` `check`
+  (S-11.20, through `minijinja` 3.1.0, Apache-2.0, no other libraries;
+  20,000 tags of the largest size take well under a second);
+  `settings/model_edits.rs` `check(document, on_disk, problems)` (a list
+  added or changed against the file on disk gets every check, others
+  step 6; a template added or changed is checked, `local_model "<name>":
+  Chat template can't be used: Line <n>: ...`) and `env_changes` (the
+  `local_model.<name>.env` settings a staged edit adds, changes or
+  removes, S-11.24). Start-up calls `check` with no disk copy.
+- **For 26d:** call `model_edits::check` with the file on disk and run it
+  on a blocking task (the template check is CPU work); `parse_with`
+  already runs step 6 on every list, so a changed list can report the
+  same path problem twice: say it once. Add `env_changes` to S-2.11's
+  refused settings.
+- **Decisions (accepted by the conductor):** the size limit counts the
+  items' UTF-8 bytes added together; option names in messages are as read
+  (`_` as `-`, `-np4` as `-np`); a `-ts` part that is not a number gets
+  "`tensor_split` must be a list of numbers"; removing a whole entry takes
+  its `env` with it. Also: an empty `env` table counts as none; a `break`
+  or `continue` outside a loop is not caught (S-11.20), by parsing again
+  inside a loop of its own.
+- **Tests:** 26 inside (`llama/extra_args-tests.rs`,
+  `llama/template_check-tests.rs`, `settings/model_edits-tests.rs`) and 4
+  outside (`gateway-conformance/tests/config/model_checks.rs`).
+- **Files:** new `llama/extra_args.rs`, `llama/extra_args/` (`managed.rs`,
+  `quote.rs`, `values.rs`), `llama/template_check.rs`,
+  `settings/model_edits.rs`, their tests, `tests/config/model_checks.rs`;
+  changed `Cargo.toml`, `crates/gateway/Cargo.toml`, `Cargo.lock`,
+  `llama.rs`, `settings.rs` (one call), `settings/keys.rs`,
+  `settings/values.rs` (S-6.18's messages shared with step 5),
+  `tests/config.rs`, `not-yet-built.txt`.
+- **Left:** hooking the staged checks into `PUT /admin/config` (26d);
+  using `extra_args`, `env` and `chat_template` at launch, the check
+  route (S-11.22) and the check before each load (S-11.21), all feature 12.
+
+### Review fixes (13.3)
+
+1. Hostile templates (long operator, filter, attribute or subscript chains,
+   thousands of `elif`) could overflow the stack or parse for seconds. A
+   cheap scan, before any parse, now refuses a tag with more than 500
+   operators, filters, attributes and subscripts and an `if` with more
+   than 256 `elif` branches (`Line <n>: syntax error: this tag is too
+   complex to check ...`, `... this if has more than 256 elif branches`);
+   the parse runs on a thread of its own with a 64 MiB stack (8 MiB is
+   enough for the worst admitted). Real chat templates use a few dozen at
+   most; the worst admitted template filling 524,288 bytes takes about
+   1.4 s in a debug build. New file `llama/template_check/limits.rs` and
+   its tests. Release test builds don't compile in this repo (test seams),
+   so the timings were measured in debug, the slower case.
+2. A staged template over 524,288 bytes is no longer parsed (S-11.18
+   already refuses it).
+3. Step 6 reads the item right after a file option as its value even when
+   it starts with `-`, as llama.cpp does (the conductor's decision); only
+   step 6 changed.
+4. Tests for `\\?\`, `\\.\`, `\??\`, mixed slashes and a mapped drive
+   written `Z:foo` (stand-in drive table).
+
+### Re-review fixes (13.3)
+
+- The hand-made scanner split templates differently from minijinja (a
+  nested map's `}}`, a `"` inside a raw block) and could be bypassed. The
+  limits, the generation block and the unsupported-statement check now
+  read minijinja's own token stream (its `unstable_machinery` feature:
+  the same library, nothing new in Cargo.lock, `cargo deny` passes), so
+  tags, strings, comments, nested brackets and raw blocks are split
+  exactly as the parser splits them. A raw block is known by the
+  `{% raw %}` tag no token covers. Limits: 500 operators and 4,000 tokens
+  per tag, and 256 `elif` branches open at once (the `elif`s of every
+  `if` not yet closed, so nested `if`s cannot multiply them). The hand
+  scanner is gone. A generation block opens and closes like an `if` in
+  the `elif` count too. `unstable_machinery` is exempt from semver: any
+  minijinja upgrade needs these tests and a fresh review.
+
+### Left for later (13.3 review)
+
+- Feature 12: the file paths in `extra_args` get no check just before each
+  load like `chat_template_file`'s (`model_paths::refused_now`: a drive
+  mapped or disconnected since start-up, links on the way). Add it when
+  `extra_args` reach the model server.

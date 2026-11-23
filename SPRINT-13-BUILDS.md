@@ -7,3 +7,6 @@ on what's new. Newest last.
 - **7:19 PM, 13.1, feature 26: the drive check when the settings file is read at start.**
   The Gateway never reads its settings file from another computer, a device or another
   app's private folder, nor one over 1 MB. Nothing new to see on the page.
+- **8:02 PM, 13.2, feature 26 part b (second half): the settings view, behind the scenes.**
+  The Gateway can now show all its settings with where each comes from and when a change
+  takes effect; every key shows as "***". The Settings page uses it in a later part.

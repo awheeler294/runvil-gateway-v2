@@ -31,7 +31,8 @@
 //! [`pins`]), `context`, `thinking` (S-6.21),
 //! `cache_type_k` and `cache_type_v` (S-11.8), `parallel`, `gpu_layers`,
 //! `flash_attention` and `n_predict` (S-11.5, S-11.6, S-10.29, S-11.25),
-//! `chat_template_file` (S-11.19, [`model_paths`]), and `kind`, `description`, `parallel_tool_calls`, `max_output` and
+//! `chat_template_file` (S-11.19, [`model_paths`]); `extra_args` and
+//! `chat_template` as far as [`model_edits`] checks them; and `kind`, `description`, `parallel_tool_calls`, `max_output` and
 //! `default_temperature` for the model list (S-9.2) ([`model`]),
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
@@ -54,6 +55,7 @@ mod folders;
 mod hide;
 mod keys;
 mod model;
+mod model_edits;
 mod model_paths;
 mod network;
 mod own_key;
@@ -81,6 +83,7 @@ pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now};
 pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};
 pub(crate) use own_key::{own_key, unsaved_key};
 pub(crate) use safe_write::create_new;
+pub(crate) use values::budget_problem;
 
 /// `[server] max_request_mb` when left out (S-2.29).
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
@@ -455,6 +458,7 @@ fn checked_document(
         .is_some_and(|server| server.contains_key("api_key"));
     schema::check(&mut table, problems, notes);
     rules::check(&table, problems);
+    model_edits::check(&table, None, problems);
     let document = toml::Value::Table(table)
         .try_into()
         .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;

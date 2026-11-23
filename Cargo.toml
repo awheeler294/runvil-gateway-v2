@@ -33,6 +33,17 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "serde"
 # since its rules decide what a user's `.env` means. No features (`cli`
 # would bring a command-line program); no libraries of its own.
 dotenvy = { version = "=0.15.7", default-features = false }
+# Apache-2.0. Checks a chat template given as text (S-11.20; the owner's
+# answer, OVERNIGHT-DECISIONS.md 358): parsing only, nothing is rendered.
+# Pinned exactly, since its parser's wording is the check's message. No
+# default features; `loop_controls`, `macros` and `multi_template` make its
+# parser know every statement S-11.20 names; `unstable_machinery` gives its
+# own tokenizer, so the check's limits split a template exactly as its
+# parser does (the pin keeps that API from changing). That feature is exempt
+# from semver: any minijinja upgrade must pass the template check's tests
+# (crates/gateway/src/llama/template_check*) and get a fresh review. No
+# libraries of its own.
+minijinja = { version = "=3.1.0", default-features = false, features = ["loop_controls", "macros", "multi_template", "unstable_machinery"] }
 # MIT OR Apache-2.0. The Gateway's command line (PLAN.md list; spec R-7:
 # `clap` 4 with `derive`); no colors or suggestions. `derive` brings its
 # macro crate clap_derive and heck (both MIT OR Apache-2.0).
