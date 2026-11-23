@@ -46,6 +46,9 @@ fn gguf(architecture: &str, context: u32) -> Vec<u8> {
 
 #[test]
 fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit_and_a_note() {
+    // Old bug https://github.com/cppalliance/runvil/issues/171: a small
+    // model that supports 32K was started with 4,096 tokens, so Workshop
+    // refused it.
     let setup = setup(
         "c5_3_a_download_loads_with_32768_tokens",
         1_000,

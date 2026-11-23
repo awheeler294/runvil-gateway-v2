@@ -66,6 +66,8 @@ mod tests {
 
     #[test]
     fn c3_2_c12_5_a_detached_launch_that_fails_says_why_in_the_log() {
+        // Old bug https://github.com/cppalliance/runvil-gateway/issues/10:
+        // an empty key must be refused naming `server.api_key` (S-2.5).
         let home =
             TestHome::new("c3_2_c12_5_a_detached_launch_that_fails_says_why_in_the_log").unwrap();
         let path = settings_path(&home);

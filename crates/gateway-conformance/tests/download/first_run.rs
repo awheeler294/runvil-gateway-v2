@@ -118,6 +118,9 @@ fn wait_for_entry(home: &TestHome, found: &Discovery) -> Value {
 
 #[test]
 fn s1_2_s11_4_c5_1_the_first_run_model_is_listed_with_the_context_workshops_chat_agent_needs() {
+    // Old bug https://github.com/cppalliance/runvil/issues/171: on a fresh
+    // install the first model was started with 4,096 tokens, so Workshop
+    // refused it.
     let setup = hf_setup("s1_2_first_run_model_context", 1000);
     let home = &setup.home;
     let (written, _) = first_run(home, &setup.hf.url());

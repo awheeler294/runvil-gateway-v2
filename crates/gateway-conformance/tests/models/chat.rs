@@ -93,6 +93,8 @@ fn joined(blocks: &[String], field: &str) -> String {
 
 #[test]
 fn c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_unchanged() {
+    // Old bug https://github.com/cppalliance/runvil-harness/issues/12 (the
+    // default `parallel_tool_calls: true` below; D-116).
     let reply = Reply {
         content: "Hello there friend.".to_owned(),
         ..Reply::default()
@@ -163,6 +165,55 @@ fn c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_
         Some(format!("Bearer {key}").as_str())
     );
     assert!(!text.contains(&found.api_key));
+    finish(setup, gateway);
+}
+
+#[test]
+fn s5_13_a_chat_with_tools_asks_the_model_server_for_several_calls_unless_the_caller_says_no() {
+    // Old bug https://github.com/cppalliance/runvil-harness/issues/12: a
+    // local model never got several tool calls in one reply, because the
+    // model server was never asked for them. S-5.13 (D-116): with `tools`,
+    // the caller's `true` or `false`, else `true`; without `tools`, no such
+    // field. (Keeping one call in the reply, S-7.21, is feature 17.)
+    let (setup, gateway, found) = ready_model("asks_for_several_calls", Reply::default(), "");
+    let tools = json!([{"type": "function", "function": {
+        "name": "weather",
+        "parameters": {"type": "object", "properties": {}},
+    }}]);
+    let cases = [
+        (json!({"tools": tools}), Some(json!(true))),
+        (
+            json!({"tools": tools, "parallel_tool_calls": false}),
+            Some(json!(false)),
+        ),
+        (
+            json!({"tools": tools, "parallel_tool_calls": true}),
+            Some(json!(true)),
+        ),
+        // Neither `true` nor `false`: several (S-5.13, "else `true`").
+        (
+            json!({"tools": tools, "parallel_tool_calls": null}),
+            Some(json!(true)),
+        ),
+        (json!({}), None),
+        (json!({"parallel_tool_calls": true}), None),
+    ];
+    for (index, (fields, expected)) in cases.iter().enumerate() {
+        let blocks = blocks(&mut open(&found, &chat(fields)));
+        assert_eq!(
+            blocks.last().map(String::as_str),
+            Some("data: [DONE]"),
+            "{fields}"
+        );
+        let recorded = chats(&setup);
+        assert_eq!(recorded.len(), index + 1, "{fields}");
+        let received = recorded[index].json().unwrap();
+        assert_eq!(
+            received.get("parallel_tool_calls"),
+            expected.as_ref(),
+            "{fields}: {received}"
+        );
+    }
     finish(setup, gateway);
 }
 

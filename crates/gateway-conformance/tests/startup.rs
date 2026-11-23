@@ -41,6 +41,8 @@ mod tests {
 
     #[test]
     fn c12_5_s1_1_a_broken_settings_file_is_logged_and_nothing_is_published() {
+        // Old bug https://github.com/cppalliance/runvil-gateway/issues/10:
+        // an empty key must be refused naming `server.api_key` (S-2.5).
         let home =
             TestHome::new("c12_5_s1_1_a_broken_settings_file_is_logged_and_nothing_is_published")
                 .unwrap();

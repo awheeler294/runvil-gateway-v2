@@ -123,4 +123,67 @@ mod tests {
         }
         home.remove().unwrap();
     }
+
+    /// Old bug https://github.com/cppalliance/runvil/issues/72: an older
+    /// settings file stopped the Gateway at start, the reason only on the
+    /// command line. The existing Gateway's files (`config-version = 0`)
+    /// keep working (the test above); the documents refuse any other
+    /// version, or none (S-2.5), with the reason in the log (C-12.5).
+    #[test]
+    fn s2_5_c12_5_a_settings_file_with_another_config_version_is_refused_and_the_log_says_why() {
+        for (case, top) in [("other", "config-version = 2\n"), ("none", "")] {
+            let home = TestHome::new(&format!(
+                "s2_5_c12_5_a_settings_file_with_another_config_version_{case}"
+            ))
+            .unwrap();
+            write(
+                &home,
+                &format!("{top}[server]\napi_key = \"0123456789abcdef\"\n"),
+                "",
+            );
+            let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+            assert!(!finished.status.success(), "{case}");
+            assert!(!discovery_path(&home).exists(), "{case}");
+            let log = log(&home);
+            let line = log
+                .lines()
+                .find(|line| line.contains("config-version"))
+                .unwrap_or_else(|| panic!("{case}: no config-version in:\n{log}"));
+            assert!(line.contains("gateway.toml"), "{case}: {line}");
+            assert!(
+                finished.stdout.contains("config-version"),
+                "{case}: {}",
+                finished.stdout
+            );
+            home.remove().unwrap();
+        }
+    }
+
+    /// The part of old bug
+    /// https://github.com/cppalliance/runvil-gateway/issues/10 left from the
+    /// first check: a key given as `${NAME}` that turns out empty is refused
+    /// with the setting's real name (S-2.5, S-2.3).
+    #[test]
+    fn s2_5_s2_3_an_api_key_whose_variable_is_empty_is_refused_as_server_api_key_must_not_be_empty()
+    {
+        let home =
+            TestHome::new("s2_5_s2_3_an_api_key_whose_variable_is_empty_is_refused").unwrap();
+        write(
+            &home,
+            "config-version = 0\n[server]\napi_key = \"${GATEWAY_TEST_EMPTY_KEY}\"\n",
+            "GATEWAY_TEST_EMPTY_KEY=\n",
+        );
+        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+        assert!(!finished.status.success());
+        assert!(!discovery_path(&home).exists());
+        let log = log(&home);
+        assert!(log.contains("server.api_key must not be empty"), "{log}");
+        assert!(log.contains("gateway.toml"), "{log}");
+        assert!(
+            finished.stdout.contains("server.api_key must not be empty"),
+            "{}",
+            finished.stdout
+        );
+        home.remove().unwrap();
+    }
 }

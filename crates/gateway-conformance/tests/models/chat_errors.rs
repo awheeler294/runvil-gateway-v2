@@ -33,6 +33,8 @@ fn refused(
 
 #[test]
 fn c4_3_c4_4_s4_18_c11_2_the_model_servers_own_errors_keep_their_status_and_message() {
+    // Old bug https://github.com/cppalliance/runvil/issues/64 (streamed
+    // chats): the model server's own status and message are passed on.
     let error = |status, kind, message| Start {
         reply: Reply {
             error: Some(BackendError::new(status, kind, message)),
