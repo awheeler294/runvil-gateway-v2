@@ -48,6 +48,7 @@ static APPLY: Route = Route {
     pattern: "/admin/config-apply",
     access: Access::ThisComputerKeyOrCookie,
     handler: post_apply,
+    lists_problems: true,
     doc: Operation {
         id: "apply_staged_config",
         description: "Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. \
@@ -110,7 +111,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         // Only what the applier reviewed is applied (E-1.2, E-1.16).
         let asked = match revision::asked(&request.into_parts().0, true) {
             Ok(asked) => asked,
-            Err(error) => return error.into_response(),
+            Err(error) => return error.structured().into_response(),
         };
         let settings_file = view.settings_file().to_path_buf();
         let progress = gate.progress.clone();
@@ -177,7 +178,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 }
                 ok(&ApplyAnswer::new(applied, revision))
             }
-            Ok(Err(Err(error))) => error.into_response(),
+            Ok(Err(Err(error))) => error.structured().into_response(),
             Ok(Err(Ok(refusal))) => refused(refusal),
             Err(why) => late("applying the settings edit", &why),
         }
@@ -185,15 +186,16 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
 }
 
 /// The answer for `refusal` (S-2.9): in each case nothing was written and
-/// the edit stays staged.
+/// the edit stays staged. A 4xx lists its problems (E-1.5).
 fn refused(refusal: Refusal) -> Response {
     match refusal {
-        Refusal::Rejected(message) => ApiError::new(
+        Refusal::Rejected(refused) => ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorType::InvalidRequest,
             "config_write_rejected",
-            message,
+            refused.message,
         )
+        .with_errors(refused.errors)
         .into_response(),
         Refusal::Unreadable(reason) => server_error(
             "config_read_error",
@@ -212,6 +214,7 @@ fn refused(refusal: Refusal) -> Response {
             "config_changed_since_staging",
             message,
         )
+        .structured()
         .into_response(),
         Refusal::Cancelled => ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,

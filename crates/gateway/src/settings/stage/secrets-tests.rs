@@ -121,7 +121,7 @@ fn s2_7_stars_with_no_saved_key_is_a_problem() {
         None,
     );
     assert_eq!(
-        plan.problems,
+        plan.problems.messages(),
         [
             "tools.web_search.api_key: there is no saved key to keep",
             "endpoint.new.api_key: there is no saved key to keep"
@@ -324,14 +324,14 @@ fn s2_7_stars_for_a_connection_with_no_current_entry_is_a_problem() {
         json!({"endpoint": [{"id": "x", "base_url": "https://any.example/v1", "api_key": "***"}]});
     let (plan, _) = planned(sent.clone(), "", std::slice::from_ref(&orphan), None, None);
     assert_eq!(
-        plan.problems,
+        plan.problems.messages(),
         ["endpoint.x.api_key: there is no saved key to keep"]
     );
     assert!(plan.keys.is_empty());
     // Nor when an edit is staged that has no such connection.
     let (plan, _) = planned(sent, "", std::slice::from_ref(&orphan), None, Some(""));
     assert_eq!(
-        plan.problems,
+        plan.problems.messages(),
         ["endpoint.x.api_key: there is no saved key to keep"]
     );
 }
@@ -389,7 +389,7 @@ base_url = \"https://evil.example\"
     let (plan, _) = planned(evil, disk, &applied, None, Some(staged));
     assert!(plan.keys.is_empty(), "{plan:?}");
     assert_eq!(
-        plan.problems,
+        plan.problems.messages(),
         ["endpoint.a.api_key: there is no saved key to keep"]
     );
     // At the applied address, with a staged file that keeps it, it is kept.

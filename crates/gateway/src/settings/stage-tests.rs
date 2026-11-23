@@ -11,15 +11,15 @@ use crate::settings::store::Store;
 use crate::startup::places::{HOME_VARIABLE, Places};
 
 /// A test's own home, with a settings file in `<home>/.runvil`.
-struct Home {
-    scratch: Scratch,
+pub(super) struct Home {
+    pub(super) scratch: Scratch,
     settings_file: PathBuf,
     store: Store,
     places: Places,
 }
 
 impl Home {
-    fn new(test: &str, written: &str) -> Self {
+    pub(super) fn new(test: &str, written: &str) -> Self {
         let scratch = Scratch::new(&format!("stage-{test}"));
         let state = scratch.join(".runvil");
         fs::create_dir(&state).unwrap();
@@ -38,7 +38,11 @@ impl Home {
     }
 
     /// Stages `config` with the environment `vars`.
-    fn stage_with(&self, config: &Value, vars: &[(&str, &str)]) -> Result<Vec<PathBuf>, Refusal> {
+    pub(super) fn stage_with(
+        &self,
+        config: &Value,
+        vars: &[(&str, &str)],
+    ) -> Result<Vec<PathBuf>, Refusal> {
         let var = |name: &str| {
             vars.iter()
                 .find(|(found, _)| *found == name)
@@ -59,11 +63,11 @@ impl Home {
         )
     }
 
-    fn stage(&self, config: &Value) -> Result<Vec<PathBuf>, Refusal> {
+    pub(super) fn stage(&self, config: &Value) -> Result<Vec<PathBuf>, Refusal> {
         self.stage_with(config, &[])
     }
 
-    fn next(&self) -> PathBuf {
+    pub(super) fn next(&self) -> PathBuf {
         files::next_file(&self.settings_file)
     }
 
@@ -73,11 +77,11 @@ impl Home {
 }
 
 /// A file with a key and the Hugging Face address that is never reached.
-const BASE: &str = "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"stage-test-key-0123\"\n\n[local]\nmax_loaded_models = 1\n";
+pub(super) const BASE: &str = "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"stage-test-key-0123\"\n\n[local]\nmax_loaded_models = 1\n";
 
 /// [`BASE`] as `GET /admin/config` shows it, with `local.max_loaded_models`
 /// set to `count`.
-fn base(count: u32) -> Value {
+pub(super) fn base(count: u32) -> Value {
     json!({
         "config-version": 0,
         "server": {"bind": "127.0.0.1:0", "api_key": "***"},
@@ -85,9 +89,17 @@ fn base(count: u32) -> Value {
     })
 }
 
+/// The message of a 422 `set_by_environment`.
+fn by_environment(refusal: Result<Vec<PathBuf>, Refusal>) -> String {
+    match refusal {
+        Err(Refusal::SetByEnvironment(refused)) => refused.message,
+        other => panic!("not set by the environment: {other:?}"),
+    }
+}
+
 fn rejected(refusal: Result<Vec<PathBuf>, Refusal>) -> String {
     match refusal {
-        Err(Refusal::Rejected(message)) => message,
+        Err(Refusal::Rejected(refused)) => refused.message,
         other => panic!("not rejected: {other:?}"),
     }
 }
@@ -168,18 +180,13 @@ fn s2_7_refusals_come_in_the_spec_order() {
     );
     config["server"]["bind"] = json!("127.0.0.1:0");
     assert_eq!(
-        home.stage_with(&config, &env),
-        Err(Refusal::SetByEnvironment(
-            "The Hugging Face cache location is set by the environment variable HF_HOME."
-                .to_owned()
-        ))
+        by_environment(home.stage_with(&config, &env)),
+        "The Hugging Face cache location is set by the environment variable HF_HOME."
     );
     config["hf"].as_object_mut().unwrap().remove("cache_dir");
     assert_eq!(
-        home.stage_with(&config, &env),
-        Err(Refusal::SetByEnvironment(
-            "The Hugging Face token is set by the environment variable HF_TOKEN.".to_owned()
-        ))
+        by_environment(home.stage_with(&config, &env)),
+        "The Hugging Face token is set by the environment variable HF_TOKEN."
     );
     config["hf"].as_object_mut().unwrap().remove("token");
     let message = rejected(home.stage_with(&config, &env));
@@ -471,7 +478,7 @@ api_key = \"real\"
     .parse()
     .unwrap();
     assert_eq!(
-        star_keys(&staged),
+        star_keys(&staged).messages(),
         [
             "endpoint.e.api_key: \"***\" stands for a key and is never written as one; send the key itself, or \"***\" only where a key is kept",
             "hf.token: \"***\" stands for a key and is never written as one; send the key itself, or \"***\" only where a key is kept",

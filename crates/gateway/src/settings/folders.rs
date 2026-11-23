@@ -14,6 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::problem::{Place, Problems};
 use super::protected::{self, folded};
 use crate::startup::places::Placed;
 
@@ -43,12 +44,13 @@ impl Folders {
         model_storage_dir: Option<String>,
         hf_cache: Option<String>,
         scan_dirs: Option<&toml::Value>,
-        problems: &mut Vec<String>,
+        problems: &mut Problems,
     ) -> Self {
         let mut check = |setting: &str, value: Option<String>| {
             let value = value.filter(|text| !text.trim().is_empty())?;
+            let mut add = |problem: String| problems.at(Place::setting(setting), problem);
             if super::is_network_path(&value) {
-                problems.push(super::network_path_problem(setting, Path::new(&value)));
+                add(super::network_path_problem(setting, Path::new(&value)));
             } else if setting != HF_CACHE
                 && crate::library::browse::drives::without_device(Path::new(value.trim()))
             {
@@ -56,11 +58,11 @@ impl Folders {
                 // with no device now (a network drive not connected) it
                 // would have to touch it, so start-up stops (the cache is
                 // only read, and never is there).
-                problems.push(format!("{setting} ({value}): Path does not exist"));
+                add(format!("{setting} ({value}): Path does not exist"));
             } else if setting == HF_CACHE && !is_absolute(&value) {
-                problems.push(format!("{setting} ({value}) must be an absolute path"));
+                add(format!("{setting} ({value}) must be an absolute path"));
             } else if protected::is_private(Path::new(value.trim())) {
-                problems.push(protected::private_problem(setting, &value));
+                add(protected::private_problem(setting, &value));
             }
             Some(value)
         };
@@ -141,7 +143,7 @@ mod tests {
     fn problems(sections: &str) -> Vec<String> {
         let text = format!("config-version = 0\n[server]\napi_key = \"k\"\n{sections}");
         match crate::settings::parse(Path::new("s.toml"), &text) {
-            Err(SettingsError::Invalid { problems, .. }) => problems,
+            Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
             other => panic!("expected problems, got {other:?}"),
         }
     }
@@ -188,7 +190,7 @@ mod tests {
 
     #[test]
     fn s2_16_tilde_is_the_home_folder_and_blank_is_left_out() {
-        let mut problems = Vec::new();
+        let mut problems = crate::settings::problem::Problems::default();
         let folders = Folders::checked(
             Some("~/cache".to_owned()),
             Some("  ".to_owned()),
@@ -207,7 +209,7 @@ mod tests {
 
     #[test]
     fn s2_16_a_relative_folder_is_read_from_the_settings_file_s_folder() {
-        let mut problems = Vec::new();
+        let mut problems = crate::settings::problem::Problems::default();
         let folders = Folders::checked(
             Some("cache".to_owned()),
             Some("../models".to_owned()),
@@ -228,15 +230,18 @@ mod tests {
 
     #[test]
     fn s2_16_a_relative_hugging_face_cache_is_a_problem() {
-        let mut problems = Vec::new();
+        let mut problems = crate::settings::problem::Problems::default();
         Folders::checked(None, None, Some("hub".to_owned()), None, &mut problems);
-        assert_eq!(problems, ["hf.cache_dir (hub) must be an absolute path"]);
+        assert_eq!(
+            problems.messages(),
+            ["hf.cache_dir (hub) must be an absolute path"]
+        );
     }
 
     #[cfg(windows)]
     #[test]
     fn s2_18_network_folders_are_problems() {
-        let mut problems = Vec::new();
+        let mut problems = crate::settings::problem::Problems::default();
         Folders::checked(
             None,
             Some(r"\\server\share".to_owned()),
@@ -245,6 +250,7 @@ mod tests {
             &mut problems,
         );
         assert_eq!(problems.len(), 2, "{problems:?}");
+        let problems = problems.messages();
         assert!(
             problems[0].starts_with(
                 r"local.model_storage_dir (\\server\share) is a network or device path"

@@ -32,6 +32,7 @@ static SUGGESTED: Route = Route {
     pattern: "/admin/folders/suggested",
     access: Access::ThisComputerKeyOrCookie,
     handler: suggested,
+    lists_problems: false,
     doc: Operation {
         id: "suggest_folders",
         description: "Suggests folders other apps keep models in, for choosing scan folders: LM Studio's folders, then Ollama's, each only when it holds a downloaded model. \
@@ -64,6 +65,7 @@ static BROWSE: Route = Route {
     pattern: "/admin/folders",
     access: Access::ThisComputerKeyOrCookie,
     handler: browse,
+    lists_problems: false,
     doc: Operation {
         id: "browse_folders",
         description: "Lists a folder's subfolders, inside allowed places only (the home folder, this computer's fixed drives, the Hugging Face caches, scan folders and other apps' model folders), so a scan folder can be picked by browsing. \

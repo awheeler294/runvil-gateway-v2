@@ -2412,3 +2412,18 @@ The owner is asleep; these are within the spec and easy to change later.
      between them makes the next save a 412. An `If-Match` list matches
      when any strong tag in it matches; an empty one counts as missing
      (428).
+393. **Refusals list each problem (37a-b, E-1.5):** `error.errors` is
+     added beside the existing fields; apply's problems all get pointer
+     `""` (it takes no body); hints only on `"***"` with no saved key, a
+     hand-edit-only setting, `set_by_environment` and `active_profile`;
+     a hand-edit refusal lists one item per setting; the shared 401, 403
+     and unknown-route 404/405 answers keep the plain shape.
+394. **401 and 403 answers on the settings routes also list their problem
+     in `error.errors`** (E-1.5 says "the other 4xx answers of section
+     1"; replaces that part of decision 393); other routes' shared answers
+     stay plain. With two entries of the same name, a problem points at
+     the entry it is about (by its place in the list sent), and "used more
+     than once" points at the repeat (13.9 review).
+395. **Left as it is:** a `tools.web_search.default_freshness` value
+     taken from `.env` can appear in a refusal's message (it is not a key;
+     S-2.12 calls all `.env` values secret). Easy to hide later if wanted.

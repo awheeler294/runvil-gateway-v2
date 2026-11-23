@@ -17,9 +17,10 @@ fn document(entries: &str) -> Table {
 /// The problems of `staged` compared with `on_disk` (`None`: start-up).
 fn problems(staged: &str, on_disk: Option<&str>) -> Vec<String> {
     let on_disk = on_disk.map(document);
-    let mut found = Vec::new();
-    check(&document(staged), on_disk.as_ref(), &mut found);
-    found
+    let mut found = crate::settings::problem::Problems::default();
+    let kept = crate::settings::problem::Kept::default();
+    check(&document(staged), on_disk.as_ref(), &kept, &mut found);
+    found.messages()
 }
 
 /// A file with one entry `m`, written `lines` after its name and source.
@@ -34,7 +35,7 @@ fn file(lines: &str) -> String {
 fn start_up(lines: &str) -> Vec<String> {
     match parse(Path::new("s.toml"), &file(lines)) {
         Ok(_) => Vec::new(),
-        Err(SettingsError::Invalid { problems, .. }) => problems,
+        Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
         Err(other) => panic!("{other:?}"),
     }
 }
@@ -183,7 +184,12 @@ fn s11_18_blank_is_not_set_and_the_size_limit() {
 fn s11_24_a_changed_env_is_refused_a_new_entry_may_have_none() {
     let env = "env = { A = \"1\" }\n";
     let disk = document(&format!("{}{}", entry("m", env), entry("k", "")));
-    let changes = |staged: &str| env_changes(&document(staged), &disk);
+    let changes = |staged: &str| -> Vec<String> {
+        env_changes(&document(staged), &disk)
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
+    };
     // Unchanged.
     assert!(changes(&format!("{}{}", entry("m", env), entry("k", ""))).is_empty());
     // Changed, removed, added.
@@ -193,15 +199,15 @@ fn s11_24_a_changed_env_is_refused_a_new_entry_may_have_none() {
             entry("m", "env = { A = \"2\" }\n"),
             entry("k", env)
         )),
-        ["local_model.m.env", "local_model.k.env"]
+        ["m", "k"]
     );
-    assert_eq!(changes(&entry("m", "")), ["local_model.m.env"]);
+    assert_eq!(changes(&entry("m", "")), ["m"]);
     // A new entry may have none (an empty table is none).
     assert!(changes(&format!("{}{}", entry("m", env), entry("n", ""))).is_empty());
     assert!(changes(&format!("{}{}", entry("m", env), entry("n", "env = {}\n"))).is_empty());
     assert_eq!(
         changes(&format!("{}{}", entry("m", env), entry("n", env))),
-        ["local_model.n.env"]
+        ["n"]
     );
     // A whole entry removed takes its `env` with it.
     assert!(changes(&entry("k", "")).is_empty());

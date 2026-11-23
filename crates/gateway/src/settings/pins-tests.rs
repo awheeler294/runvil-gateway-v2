@@ -25,7 +25,7 @@ fn read(entry: &str) -> Result<Settings, SettingsError> {
 /// The problems of the entry `entry`.
 fn problems(entry: &str) -> Vec<String> {
     match read(entry) {
-        Err(SettingsError::Invalid { problems, .. }) => problems,
+        Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
         other => panic!("expected problems, got {other:?}"),
     }
 }

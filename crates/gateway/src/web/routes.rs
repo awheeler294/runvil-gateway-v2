@@ -24,6 +24,7 @@ static CONFIG: Route = Route {
     pattern: "/config",
     access: Access::ThisComputerNoKey,
     handler: config,
+    lists_problems: false,
     doc: Operation {
         id: "open_settings_page",
         description: "Sends a browser on to the Settings page at `/config/` with 302. \
@@ -52,6 +53,7 @@ static PAGE: Route = Route {
     pattern: "/config/",
     access: Access::ThisComputerNoKey,
     handler: page,
+    lists_problems: false,
     doc: Operation {
         id: "get_settings_page",
         description: "Gives the Settings page's HTML, which runs in a browser or in Workshop's panel. \
@@ -83,6 +85,7 @@ static PAGE_FILE: Route = Route {
     pattern: "/config/{*rest}",
     access: Access::ThisComputerNoKey,
     handler: page_file,
+    lists_problems: false,
     doc: Operation {
         id: "get_settings_page_file",
         description: "Gives one of the Settings page's own files, such as its script, styles or icons, or 404 for a file it does not have. \

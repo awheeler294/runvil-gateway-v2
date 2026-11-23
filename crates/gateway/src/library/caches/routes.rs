@@ -37,6 +37,7 @@ static SIZES: Route = Route {
     pattern: "/admin/caches",
     access: Access::ThisComputerKeyOrCookie,
     handler: sizes,
+    lists_problems: false,
     doc: Operation {
         id: "list_caches",
         description: "Lists the caches on this computer with their sizes: other programs' caches, the Hugging Face caches and the Gateway's own folders, then the free space on the drive of the Gateway's folder. \
@@ -75,6 +76,7 @@ static ENTRIES: Route = Route {
     pattern: "/admin/caches/{key}",
     access: Access::ThisComputerKeyOrCookie,
     handler: entries,
+    lists_problems: false,
     doc: Operation {
         id: "list_cache_entries",
         description: "Lists what is directly in one Hugging Face cache (`hf_xet`, `hf_assets`, `hf_datasets` or `hf_hub`), largest first, a folder's size being everything below it. \
@@ -107,6 +109,7 @@ static CLEAR: Route = Route {
     pattern: "/admin/caches/clear",
     access: Access::ThisComputerKeyOrCookie,
     handler: clear,
+    lists_problems: false,
     doc: Operation {
         id: "clear_caches",
         description: "Empties the Gateway's own caches named in `keys`; this cannot be undone. \

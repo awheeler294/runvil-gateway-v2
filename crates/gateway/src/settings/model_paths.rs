@@ -96,16 +96,27 @@ fn refused_by_text(name: &str, path: &str) -> Option<String> {
 }
 
 /// Adds S-2.4's problems of the entries `models`' template files, and
-/// S-2.5's note for each `builtin:` one.
-pub(super) fn check(models: &[LocalModel], problems: &mut Vec<String>, notes: &mut Vec<String>) {
-    for model in models {
+/// S-2.5's note for each `builtin:` one; `kept` gives where each of
+/// `models` was in the list as sent.
+pub(super) fn check(
+    models: &[LocalModel],
+    kept: &super::problem::Kept,
+    problems: &mut super::problem::Problems,
+    notes: &mut Vec<String>,
+) {
+    for (index, model) in models.iter().enumerate() {
         match model.template_file() {
             TemplateFile::NotSet => {}
             TemplateFile::Builtin => notes.push(format!(
                 "local_model \"{}\".chat_template_file is accepted but has no effect in this Gateway",
                 model.name
             )),
-            TemplateFile::Path(path) => problems.extend(refused_by_text(&model.name, path)),
+            TemplateFile::Path(path) => {
+                if let Some(problem) = refused_by_text(&model.name, path) {
+                    let at = kept.item("local_model", index);
+                    problems.at(at.then("chat_template_file"), problem);
+                }
+            }
         }
     }
 }

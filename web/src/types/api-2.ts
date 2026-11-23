@@ -4,6 +4,12 @@
 
 import type { Applies, Card, Cpu, Disk, ProgressSummary, Ram } from "./api.ts";
 
+/** `POST /admin/library/remove`'s answer (S-19.24). */
+export interface RemovedModel {
+  removed: string;
+  freed_bytes: number;
+}
+
 /** What to show in the file manager (S-19.31). */
 export interface RevealRequest {
   model?: string | null;

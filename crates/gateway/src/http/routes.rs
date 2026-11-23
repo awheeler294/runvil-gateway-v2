@@ -25,6 +25,7 @@ static HEALTH: Route = Route {
     pattern: "/health",
     access: Access::Open,
     handler: health,
+    lists_problems: false,
     doc: Operation {
         id: "check_health",
         description: "Says the Gateway is running and answering, with no key needed. \

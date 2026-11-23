@@ -7,7 +7,6 @@
 //! one at a time, each within its time limit (decision 13); the dirty
 //! check reads only and may be polled.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -19,16 +18,21 @@ use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+mod answers;
+
+pub(crate) use answers::{late, not_set_up, ok, pending_error, server_error, texts};
+
 use super::review::{self, Dirty, Pending};
 use super::{Place, Refusal, files, stage};
 use crate::http::Gate;
 use crate::http::body::read_json;
-use crate::http::error::{ApiError, ErrorType, json};
+use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::lock::Late;
+use crate::settings::problem::Refused;
 use crate::settings::revision;
 
 /// How long staging may take, waiting for another edit included: its
@@ -48,6 +52,7 @@ static STAGE: Route = Route {
     pattern: "/admin/config",
     access: Access::ThisComputerKeyOrCookie,
     handler: put_config,
+    lists_problems: true,
     doc: Operation {
         id: "stage_config",
         description: "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. \
@@ -87,6 +92,7 @@ static PENDING: Route = Route {
     pattern: "/admin/config-pending",
     access: Access::ThisComputerKeyOrCookie,
     handler: get_pending,
+    lists_problems: true,
     doc: Operation {
         id: "review_staged_config",
         description: "Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. \
@@ -117,6 +123,7 @@ static DIRTY: Route = Route {
     pattern: "/admin/config-dirty",
     access: Access::ThisComputerKeyOrCookie,
     handler: get_dirty,
+    lists_problems: true,
     doc: Operation {
         id: "config_dirty",
         description: "Says whether an edit is staged, which settings files it would change and which top-level sections differ. \
@@ -147,6 +154,7 @@ static REVERT: Route = Route {
     pattern: "/admin/config-revert",
     access: Access::ThisComputerKeyOrCookie,
     handler: post_revert,
+    lists_problems: true,
     doc: Operation {
         id: "revert_staged_config",
         description: "Discards the staged edit by deleting its files. The settings file, the saved keys and the profile selection are untouched, and nothing running changes. \
@@ -202,59 +210,6 @@ pub(crate) struct RevertAnswer {
     revision: String,
 }
 
-/// The paths as text.
-pub(crate) fn texts(paths: Vec<PathBuf>) -> Vec<String> {
-    paths
-        .into_iter()
-        .map(|path| path.display().to_string())
-        .collect()
-}
-
-/// `value` as a 200 JSON answer.
-pub(crate) fn ok(value: &impl Serialize) -> Response {
-    json(
-        StatusCode::OK,
-        serde_json::to_vec(value).unwrap_or_default(),
-    )
-}
-
-/// A 500 with `code`, for the log `reason` and the answer `message`.
-pub(crate) fn server_error(
-    code: &'static str,
-    reason: &str,
-    message: impl Into<String>,
-) -> Response {
-    tracing::error!("{reason}");
-    ApiError::new(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        ErrorType::Server,
-        code,
-        message,
-    )
-    .into_response()
-}
-
-/// 500 `blocking_task_failed` for `what`, which gave no answer (decision
-/// 13).
-pub(crate) fn late(what: &str, late: &Late) -> Response {
-    let reason = match late {
-        Late::TimedOut => "it did not finish in time".to_owned(),
-        Late::Stopped(why) => format!("the disk work stopped: {why}"),
-    };
-    let message = format!("{what} failed: {reason}");
-    server_error("blocking_task_failed", &message, message.clone())
-}
-
-/// 500 for the edit routes when the Gateway was set up without staging
-/// (only in tests of other routes).
-pub(crate) fn not_set_up() -> Response {
-    server_error(
-        "config_write_error",
-        "the settings routes were set up without the staged files",
-        "settings cannot be staged in this run",
-    )
-}
-
 /// `PUT /admin/config` (S-2.7).
 fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
@@ -262,11 +217,11 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         // A write names the revision it was made from (E-1.2).
         let asked = match revision::asked(&parts, true) {
             Ok(asked) => asked,
-            Err(error) => return error.into_response(),
+            Err(error) => return error.structured().into_response(),
         };
         let body = match read_json(&parts, body).await {
             Ok(body) => body,
-            Err(error) => return error.into_response(),
+            Err(error) => return error.structured().into_response(),
         };
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
@@ -308,27 +263,28 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 })
             }
             Ok(Ok((Err(refusal), _))) => refused(refusal),
-            Ok(Err(error)) => error.into_response(),
+            Ok(Err(error)) => error.structured().into_response(),
             Err(why) => late("staging the settings edit", &why),
         }
     })
 }
 
-/// The answer for `refusal` (S-2.7).
+/// The answer for `refusal` (S-2.7); a 4xx lists its problems (E-1.5).
 fn refused(refusal: Refusal) -> Response {
-    let unprocessable = |code: &'static str, message: String| {
+    let unprocessable = |code: &'static str, refused: Refused| {
         ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorType::InvalidRequest,
             code,
-            message,
+            refused.message,
         )
+        .with_errors(refused.errors)
         .into_response()
     };
     match refusal {
-        Refusal::Malformed(message) => ApiError::malformed(message).into_response(),
-        Refusal::Rejected(message) => unprocessable("config_write_rejected", message),
-        Refusal::SetByEnvironment(message) => unprocessable("set_by_environment", message),
+        Refusal::Malformed(message) => ApiError::malformed(message).structured().into_response(),
+        Refusal::Rejected(refused) => unprocessable("config_write_rejected", refused),
+        Refusal::SetByEnvironment(refused) => unprocessable("set_by_environment", refused),
         Refusal::Unreadable(reason) => server_error(
             "config_read_error",
             &format!("the settings file cannot be read for staging: {reason}"),
@@ -366,18 +322,6 @@ fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// 500 `pending_config_error` (S-2.8): an incomplete staged edit says so
-/// (revert and stage again); a file that cannot be read is named only in
-/// the log.
-pub(crate) fn pending_error(reason: &str) -> Response {
-    let shown = if reason == files::INCOMPLETE {
-        files::INCOMPLETE
-    } else {
-        "a staged settings file cannot be read; the Gateway's log says why"
-    };
-    server_error("pending_config_error", reason, shown)
-}
-
 /// `GET /admin/config-dirty` (S-2.8): reads only, without waiting for an
 /// edit running.
 fn get_dirty(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
@@ -409,7 +353,7 @@ fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response
         // A revert needs no revision, but one sent is checked (E-1.2).
         let asked = match revision::asked(&request.into_parts().0, false) {
             Ok(asked) => asked,
-            Err(error) => return error.into_response(),
+            Err(error) => return error.structured().into_response(),
         };
         let deadline = Instant::now() + DISK_WAIT;
         // A stale revision cancels no apply either: it is checked before
@@ -443,7 +387,7 @@ fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response
                     revision,
                 })
             }
-            Ok(Err(Err(error))) => error.into_response(),
+            Ok(Err(Err(error))) => error.structured().into_response(),
             Ok(Err(Ok(reason))) => server_error("config_write_error", &reason, reason.clone()),
             Err(why) => late("reverting the staged edit", &why),
         }
@@ -463,7 +407,7 @@ async fn stale_now(view: &Arc<crate::settings::view::View>, asked: &[String]) ->
     match now {
         Ok(Ok(now)) => revision::check(Some(asked), &now)
             .err()
-            .map(ApiError::into_response),
+            .map(|error| error.structured().into_response()),
         Ok(Err(error)) => Some(late(
             "reverting the staged edit",
             &Late::Stopped(error.to_string()),

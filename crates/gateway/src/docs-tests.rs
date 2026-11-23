@@ -117,6 +117,21 @@ fn e2_1_the_error_envelope_is_described() {
 }
 
 #[test]
+fn e2_1_e1_5_the_structured_list_of_problems_is_described() {
+    let made = made();
+    let detail = &made["components"]["schemas"]["ErrorDetail"];
+    assert_eq!(
+        detail["properties"]["errors"]["items"]["$ref"],
+        "#/components/schemas/ErrorProblem"
+    );
+    let problem = &made["components"]["schemas"]["ErrorProblem"];
+    assert_eq!(
+        problem["required"],
+        serde_json::json!(["pointer", "message", "hint"])
+    );
+}
+
+#[test]
 fn e2_1_the_key_in_the_sign_in_link_is_marked_write_only() {
     let made = made();
     let parameters = made["paths"]["/auth"]["get"]["parameters"]

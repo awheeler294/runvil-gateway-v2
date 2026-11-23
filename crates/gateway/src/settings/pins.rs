@@ -14,37 +14,44 @@
 
 use toml::{Table, Value};
 
+use super::problem::{Kept, Place, Problems};
 use crate::download::link::is_link;
 
 /// The tables inside an entry that may hold a `source` and a pin.
 const TABLES: [&str; 2] = ["multimodal_projector", "speculative"];
 
-/// Adds a problem to `problems` for each pin rule `document` breaks.
-pub(super) fn check(document: &Table, problems: &mut Vec<String>) {
+/// Adds a problem to `problems` for each pin rule `document` breaks, each
+/// entry named at its place as sent (`kept`).
+pub(super) fn check(document: &Table, kept: &Kept, problems: &mut Problems) {
     let entries = document
         .get("local_model")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(Value::as_table);
-    for entry in entries {
+        .enumerate()
+        .filter_map(|(index, entry)| Some((index, entry.as_table()?)));
+    for (index, entry) in entries {
         let name = entry
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or_default();
         let prefix = format!("local_model \"{name}\": ");
-        table(entry, &prefix, problems);
+        let at: Place = kept.item("local_model", index);
+        table(entry, (&prefix, &at), problems);
         for inner in TABLES {
             if let Some(found) = entry.get(inner).and_then(Value::as_table) {
-                table(found, &format!("{prefix}{inner}: "), problems);
+                let place = at.clone().then(inner);
+                table(found, (&format!("{prefix}{inner}: "), &place), problems);
             }
         }
     }
 }
 
-/// The problems of the `source` and `sha256` of `table`, each after
-/// `prefix`.
-fn table(table: &Table, prefix: &str, problems: &mut Vec<String>) {
+/// The problems of the `source` and `sha256` of `table` (found at
+/// `place`), each after `prefix`.
+fn table(table: &Table, (prefix, place): (&str, &Place), problems: &mut Problems) {
+    let source_at = || place.clone().then("source");
+    let pin_at = || place.clone().then("sha256");
     let source = table.get("source").and_then(Value::as_str);
     let pin = table.get("sha256").and_then(Value::as_str);
     if let Some(source) = source {
@@ -52,19 +59,25 @@ fn table(table: &Table, prefix: &str, problems: &mut Vec<String>) {
             .get(..8)
             .is_some_and(|head| head.eq_ignore_ascii_case("https://"));
         if is_link(source) && !https {
-            problems.push(format!(
+            problems.at(source_at(), format!(
                 "{prefix}{source} is plain http; only https links with a sha256 pin may be downloaded"
             ));
         } else if https && pin.is_none() {
-            problems.push(format!("{prefix}an https source needs a sha256 pin"));
+            problems.at(
+                source_at(),
+                format!("{prefix}an https source needs a sha256 pin"),
+            );
         }
     }
     if let Some(pin) = pin {
         if pin.len() != 64 || !pin.chars().all(|c| c.is_ascii_hexdigit()) {
-            problems.push(format!("{prefix}sha256 must be 64 hexadecimal digits"));
+            problems.at(
+                pin_at(),
+                format!("{prefix}sha256 must be 64 hexadecimal digits"),
+            );
         }
         if source.is_some_and(is_repo) {
-            problems.push(format!(
+            problems.at(pin_at(), format!(
                 "{prefix}sha256 pins a link or a file; an org/repo:QUANT source is checked against Hugging Face's own checksums"
             ));
         }

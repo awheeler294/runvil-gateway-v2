@@ -22,6 +22,7 @@ fn routes(list: &[(&'static str, &'static str)]) -> &'static [Route] {
             pattern,
             access: Access::KeyOrCookie,
             handler: nothing,
+            lists_problems: false,
             doc: super::operation::FOR_TESTS,
         })
         .collect();

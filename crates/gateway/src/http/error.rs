@@ -39,6 +39,32 @@ pub(crate) struct ApiError {
     /// The configuration's current revision, on a refusal for a stale one
     /// (E-1.2).
     revision: Option<String>,
+    /// Every problem found, on an admin route's refusal (E-1.5).
+    errors: Option<Vec<ErrorItem>>,
+}
+
+/// One problem of an admin route's refusal (E-1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "ErrorProblem")]
+pub(crate) struct ErrorItem {
+    /// Where the problem is: a JSON Pointer (RFC 6901) into the request
+    /// body as sent, or empty when it is about the request as a whole.
+    pub(crate) pointer: String,
+    /// The problem's own message.
+    pub(crate) message: String,
+    /// One sentence on how to fix it, or null.
+    pub(crate) hint: Option<String>,
+}
+
+impl ErrorItem {
+    /// A problem at `pointer` with `message` and `hint`.
+    pub(crate) fn new(pointer: String, message: String, hint: Option<&str>) -> Self {
+        Self {
+            pointer,
+            message,
+            hint: hint.map(str::to_owned),
+        }
+    }
 }
 
 /// The envelope's inner object, in the contract's order.
@@ -59,6 +85,10 @@ struct Inner<'a> {
     /// (E-1.2).
     #[serde(skip_serializing_if = "Option::is_none")]
     revision: Option<&'a str>,
+    /// On the admin routes' refusals: every problem found, each with where
+    /// it is in the request body as sent (E-1.5). `message` joins theirs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    errors: Option<&'a [ErrorItem]>,
 }
 
 /// The error envelope every refusal and failure is answered with (C-11.1).
@@ -90,6 +120,7 @@ impl ApiError {
             retry_after: false,
             param: None,
             revision: None,
+            errors: None,
         }
     }
 
@@ -103,6 +134,26 @@ impl ApiError {
     /// (E-1.2).
     pub(crate) fn with_revision(mut self, revision: String) -> Self {
         self.revision = Some(revision);
+        self
+    }
+
+    /// The same failure, listing `errors` (E-1.5).
+    pub(crate) fn with_errors(mut self, errors: Vec<ErrorItem>) -> Self {
+        self.errors = Some(errors);
+        self
+    }
+
+    /// The same failure with its list of problems (E-1.5): when it has
+    /// none, one about the request as a whole (pointer `""`) with its own
+    /// message.
+    pub(crate) fn structured(mut self) -> Self {
+        if self.errors.is_none() {
+            self.errors = Some(vec![ErrorItem::new(
+                String::new(),
+                self.message.clone(),
+                None,
+            )]);
+        }
         self
     }
 
@@ -136,6 +187,12 @@ impl ApiError {
             }
             if let Some(revision) = &self.revision {
                 fields.insert("revision".to_owned(), revision.as_str().into());
+            }
+            if let Some(errors) = &self.errors {
+                fields.insert(
+                    "errors".to_owned(),
+                    serde_json::to_value(errors).unwrap_or_default(),
+                );
             }
         }
         object
@@ -224,6 +281,7 @@ impl ApiError {
                 code: self.code,
                 param: self.param,
                 revision: self.revision.as_deref(),
+                errors: self.errors.as_deref(),
             },
         };
         let body = serde_json::to_vec(&envelope).unwrap_or_default();
@@ -250,6 +308,10 @@ pub(crate) fn method_not_allowed(method: &str, path: &str, allowed: &[&str]) -> 
     }
     response
 }
+
+#[cfg(test)]
+#[path = "error-tests.rs"]
+mod tests;
 
 /// A JSON answer with `status` and `body`.
 pub(crate) fn json(status: StatusCode, body: Vec<u8>) -> Response {

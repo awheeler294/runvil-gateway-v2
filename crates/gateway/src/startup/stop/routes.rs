@@ -25,6 +25,7 @@ static SHUTDOWN: Route = Route {
     pattern: "/shutdown",
     access: Access::ThisComputerKeyOrCookie,
     handler: shutdown,
+    lists_problems: false,
     doc: Operation {
         id: "shut_down_gateway",
         description: "Stops the Gateway: it answers 202 at once, then stops every model server it started and exits. \

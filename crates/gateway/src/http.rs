@@ -132,13 +132,23 @@ fn checked(
     if this_computer_only && !here {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
-    trust::origin(request.headers()).map_err(|error| Box::new(error.into_response()))?;
+    // A route that lists its problems lists the request as a whole in its
+    // key and cross-site refusals too (E-1.5).
+    let refused = |error: ApiError| {
+        let error = if route.lists_problems {
+            error.structured()
+        } else {
+            error
+        };
+        Box::new(error.into_response())
+    };
+    trust::origin(request.headers()).map_err(refused)?;
     let admitted = match route.access {
         Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => key_or_cookie(gate, request, here),
         Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => no_key(gate, request, here),
     };
-    let credential = admitted.map_err(|error| Box::new(error.into_response()))?;
+    let credential = admitted.map_err(refused)?;
     Ok((route, params, credential))
 }
 

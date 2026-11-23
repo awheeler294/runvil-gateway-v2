@@ -17,7 +17,8 @@
 //! saves keys encrypted, and an apply cut short is finished or undone at
 //! the next start (S-2.9, S-2.13). In `config/revisions.rs` (feature 37a,
 //! part 37a-a): the settings' revision and the revision checks on writes
-//! (E-1.1, E-1.2).
+//! (E-1.1, E-1.2). In `config/errors.rs` (part 37a-b): the structured list
+//! of a refused settings write (E-1.5).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -46,3 +47,7 @@ mod apply;
 #[cfg(test)]
 #[path = "config/revisions.rs"]
 mod revisions;
+
+#[cfg(test)]
+#[path = "config/errors.rs"]
+mod errors;

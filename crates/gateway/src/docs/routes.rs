@@ -25,6 +25,7 @@ static OPENAPI: Route = Route {
     pattern: "/openapi.json",
     access: Access::KeyOrCookie,
     handler: openapi,
+    lists_problems: false,
     doc: Operation {
         id: "get_openapi_document",
         description: "Gives this OpenAPI 3.1 document: every route the Gateway serves, with its parameters, request body, answers, error envelope, sign-in methods and marks. \

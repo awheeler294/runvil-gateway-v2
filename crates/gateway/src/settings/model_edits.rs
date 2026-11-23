@@ -23,25 +23,29 @@
 
 use toml::{Table, Value};
 
+use super::problem::{Kept, Problems};
 use crate::llama::{extra_args, template_check};
 
 /// The `[[local_model]]` entries of `document` that have a name, each with
-/// it.
-fn entries(document: &Table) -> impl Iterator<Item = (&str, &Table)> {
+/// its place in the list and its name.
+fn entries(document: &Table) -> impl Iterator<Item = (usize, &str, &Table)> {
     document
         .get("local_model")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(Value::as_table)
-        .filter_map(|entry| Some((entry.get("name")?.as_str()?, entry)))
+        .enumerate()
+        .filter_map(|(index, entry)| {
+            let entry = entry.as_table()?;
+            Some((index, entry.get("name")?.as_str()?, entry))
+        })
 }
 
 /// The first entry named `name` in `document`.
 fn named<'a>(document: &'a Table, name: &str) -> Option<&'a Table> {
     entries(document)
-        .find(|(found, _)| *found == name)
-        .map(|(_, entry)| entry)
+        .find(|(_, found, _)| *found == name)
+        .map(|(_, _, entry)| entry)
 }
 
 /// Whether the staged `entry`'s `key` differs from the entry of the same
@@ -51,9 +55,16 @@ fn changed(entry: &Table, on_disk: Option<&Table>, key: &str) -> bool {
 }
 
 /// Adds S-2.4's problems of the `extra_args` and `chat_template` of the
-/// entries of `document`, compared with `on_disk` (`None` at start-up).
-pub(super) fn check(document: &Table, on_disk: Option<&Table>, problems: &mut Vec<String>) {
-    for (name, entry) in entries(document) {
+/// entries of `document`, compared with `on_disk` (`None` at start-up),
+/// each entry named at its place as sent (`kept`).
+pub(super) fn check(
+    document: &Table,
+    on_disk: Option<&Table>,
+    kept: &Kept,
+    problems: &mut Problems,
+) {
+    for (index, name, entry) in entries(document) {
+        let at = |key: &str| kept.item("local_model", index).then(key);
         let disk_entry = on_disk.map(|disk| named(disk, name));
         if let Some(list) = text_list(entry.get("extra_args")) {
             let checked = match disk_entry {
@@ -61,7 +72,10 @@ pub(super) fn check(document: &Table, on_disk: Option<&Table>, problems: &mut Ve
                 _ => extra_args::check_files(&list),
             };
             if let Err(problem) = checked {
-                problems.push(format!("local_model \"{name}\": {problem}"));
+                problems.at(
+                    at("extra_args"),
+                    format!("local_model \"{name}\": {problem}"),
+                );
             }
         }
         if let Some(disk) = disk_entry
@@ -69,9 +83,10 @@ pub(super) fn check(document: &Table, on_disk: Option<&Table>, problems: &mut Ve
             && let Some(template) = set_template(entry.get("chat_template"))
             && let Err(problem) = template_check::check(template)
         {
-            problems.push(format!(
-                "local_model \"{name}\": Chat template can't be used: {problem}"
-            ));
+            problems.at(
+                at("chat_template"),
+                format!("local_model \"{name}\": Chat template can't be used: {problem}"),
+            );
         }
     }
 }
@@ -100,13 +115,13 @@ fn env_of(entry: Option<&Table>) -> Option<&Value> {
         .filter(|env| env.as_table().is_none_or(|table| !table.is_empty()))
 }
 
-/// The settings `local_model.<name>.env` whose `env` the staged `document`
-/// adds, changes or removes, compared with `on_disk` (S-11.24), in the
-/// staged entries' order.
-pub(crate) fn env_changes(document: &Table, on_disk: &Table) -> Vec<String> {
+/// The place in the list and name of each model whose `env` the staged
+/// `document` adds, changes or removes, compared with `on_disk` (S-11.24),
+/// in the staged entries' order: each setting `local_model.<name>.env`.
+pub(crate) fn env_changes(document: &Table, on_disk: &Table) -> Vec<(usize, String)> {
     entries(document)
-        .filter(|(name, entry)| env_of(Some(entry)) != env_of(named(on_disk, name)))
-        .map(|(name, _)| format!("local_model.{name}.env"))
+        .filter(|(_, name, entry)| env_of(Some(entry)) != env_of(named(on_disk, name)))
+        .map(|(index, name, _)| (index, name.to_owned()))
         .collect()
 }
 

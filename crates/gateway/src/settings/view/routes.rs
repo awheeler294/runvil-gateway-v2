@@ -39,6 +39,7 @@ static ENV: Route = Route {
     pattern: "/admin/env",
     access: Access::ThisComputerKeyOrCookie,
     handler: list_env,
+    lists_problems: false,
     doc: Operation {
         id: "list_env_variables",
         description: "Lists, by name only, every variable in the .env file beside the settings file and every variable a ${NAME} in the settings file names: whether each has a value now, a short hint of it, and the settings that use it. \
@@ -70,6 +71,7 @@ static CONFIG: Route = Route {
     pattern: "/admin/config",
     access: Access::ThisComputerKeyOrCookie,
     handler: get_config,
+    lists_problems: true,
     doc: Operation {
         id: "get_config",
         description: "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. \

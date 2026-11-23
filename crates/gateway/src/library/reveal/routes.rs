@@ -37,6 +37,7 @@ static MODEL_PATH: Route = Route {
     pattern: "/admin/model-path",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_path,
+    lists_problems: false,
     doc: Operation {
         id: "get_model_path",
         description: "Gives where a repo, or one version of it, sits on this computer: the repo's folder in the models folder, else its newest snapshot in the Hugging Face cache, or a version's first file. \
@@ -75,6 +76,7 @@ static REVEAL: Route = Route {
     pattern: "/admin/reveal",
     access: Access::ThisComputerKeyOrCookie,
     handler: reveal,
+    lists_problems: false,
     doc: Operation {
         id: "reveal_model",
         description: "Opens this computer's file manager at a local model's file, shown selected, or at its folder: by repo or version, or by the file a listed model outside the Hugging Face cache runs from. \

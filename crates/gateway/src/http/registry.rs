@@ -82,6 +82,10 @@ pub(crate) struct Route {
     pub(crate) access: Access,
     /// The code that answers it.
     pub(crate) handler: Handler,
+    /// Whether every 4xx it answers, the key and cross-site refusals
+    /// included, lists its problems (E-1.5): the routes of
+    /// ENHANCEMENTS.md section 1. Others keep the contract's envelope alone.
+    pub(crate) lists_problems: bool,
     /// Its description in the OpenAPI document (E-2.1, E-2.2).
     pub(crate) doc: Operation,
 }

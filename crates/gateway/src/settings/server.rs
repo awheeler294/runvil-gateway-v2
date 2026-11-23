@@ -7,6 +7,7 @@ use std::net::SocketAddr;
 
 use serde::Deserialize;
 
+use super::problem::{Place, Problems};
 use super::{ApiKey, DEFAULT_BIND, DEFAULT_MAX_REQUEST_MB};
 
 /// `[server] lan_port` when left out (S-2.28).
@@ -40,22 +41,23 @@ impl Server {
     /// Every value, defaulted and checked. Each problem is added to
     /// `problems`. A key not written at all is no problem: the Gateway then
     /// uses its own (S-2.15).
-    pub(super) fn checked(self, problems: &mut Vec<String>) -> Checked {
+    pub(super) fn checked(self, problems: &mut Problems) -> Checked {
         let bind_text = self.bind.as_deref().unwrap_or(DEFAULT_BIND);
         let bind = bind_text.trim().parse::<SocketAddr>().ok();
         if bind.is_none() {
-            problems.push(format!(
+            problems.at(Place::key(&["server", "bind"]), format!(
                 "server.bind: expected an address and port such as {DEFAULT_BIND}, found {bind_text:?}"
             ));
         }
+        let key_at = || Place::key(&["server", "api_key"]);
         let api_key = match self.api_key {
             None => None,
             Some(key) if key.is_empty() => {
-                problems.push("server.api_key must not be empty".to_owned());
+                problems.at(key_at(), "server.api_key must not be empty");
                 None
             }
             Some(key) if key.contains(['\r', '\n']) => {
-                problems.push("server.api_key must not hold a line break".to_owned());
+                problems.at(key_at(), "server.api_key must not hold a line break");
                 None
             }
             Some(key) => Some(ApiKey(key)),

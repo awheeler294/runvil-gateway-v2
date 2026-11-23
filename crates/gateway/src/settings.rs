@@ -40,13 +40,14 @@
 //! one chosen at start loads its models ([`profiles`]). The other keys are read
 //! and checked, and used as their features are built.
 
-use std::collections::BTreeSet;
 use std::fmt;
 use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+
+use problem::{Place, Problems};
 
 pub(crate) mod apply;
 pub(crate) mod dot_env;
@@ -63,6 +64,7 @@ mod model_paths;
 mod network;
 mod own_key;
 mod pins;
+pub(crate) mod problem;
 pub(crate) mod profiles;
 pub(crate) mod protected;
 pub(crate) mod revision;
@@ -254,12 +256,12 @@ pub(crate) enum SettingsError {
     #[error("{0}")]
     Refused(String),
     /// The file breaks the checks (S-2.4's message form).
-    #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.join("; "))]
+    #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.joined())]
     Invalid {
         /// The file.
         path: PathBuf,
-        /// Every problem found.
-        problems: Vec<String>,
+        /// Every problem found, each where it is (E-1.5).
+        problems: Problems,
     },
 }
 
@@ -366,27 +368,30 @@ pub(crate) fn parse_against(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
-    mut problems: Vec<String>,
+    problems: Vec<String>,
     own_key: OwnKey<'_>,
     on_disk: Option<&toml::Table>,
 ) -> Result<Settings, SettingsError> {
-    let mut notes = Vec::new();
+    let (mut problems, mut notes) = (Problems::from(problems), Vec::new());
     let (document, key_written, written) =
         checked_document(path, text, var, (&mut problems, &mut notes), on_disk)?;
-    model_paths::check(&document.local_model, &mut problems, &mut notes);
     let server = document.server.checked(&mut problems);
     let llama_server_path = document
         .local
         .llama_server_path
         .filter(|path| !path.trim().is_empty());
     if let Some(path) = &llama_server_path {
+        let at = Place::key(&["local", "llama_server_path"]);
         if is_network_path(path) {
-            problems.push(network_path_problem(
-                "local.llama_server_path",
-                Path::new(path),
-            ));
+            problems.at(
+                at,
+                network_path_problem("local.llama_server_path", Path::new(path)),
+            );
         } else if protected::is_private(Path::new(path.trim())) {
-            problems.push(protected::private_problem("local.llama_server_path", path));
+            problems.at(
+                at,
+                protected::private_problem("local.llama_server_path", path),
+            );
         }
     }
     let hf_base_url = document
@@ -405,8 +410,7 @@ pub(crate) fn parse_against(
     );
     let timeouts = document.timeouts.checked(&mut problems);
     // A problem two checks both find is said once.
-    let mut seen = BTreeSet::new();
-    problems.retain(|problem| seen.insert(problem.clone()));
+    problems.dedupe();
     let api_key = match server.api_key {
         Some(key) => Some(key),
         None if !key_written && problems.is_empty() => Some(own_key()?),
@@ -444,14 +448,14 @@ pub(crate) fn parse_against(
 
 /// The document in `text`, read from `path`, once its references are
 /// resolved through `var` and every key is checked ([`schema`], [`rules`],
-/// [`model_edits`] against `on_disk`), adding to the problems and notes;
+/// [`model_edits`] against `on_disk`, [`model_paths`]), adding to the problems and notes;
 /// also whether `[server] api_key` was written at all, and the file as
 /// written.
 fn checked_document(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
-    (problems, notes): (&mut Vec<String>, &mut Vec<String>),
+    (problems, notes): (&mut Problems, &mut Vec<String>),
     on_disk: Option<&toml::Table>,
 ) -> Result<(Document, bool, view::Written), SettingsError> {
     let syntax = |message: String, span: Option<std::ops::Range<usize>>| {
@@ -476,12 +480,13 @@ fn checked_document(
         .get("server")
         .and_then(toml::Value::as_table)
         .is_some_and(|server| server.contains_key("api_key"));
-    schema::check(&mut table, problems, notes);
-    rules::check(&table, problems);
-    model_edits::check(&table, on_disk, problems);
-    let document = toml::Value::Table(table)
+    let kept = schema::check(&mut table, problems, notes);
+    rules::check(&table, &kept, problems);
+    model_edits::check(&table, on_disk, &kept, problems);
+    let document: Document = toml::Value::Table(table)
         .try_into()
         .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;
+    model_paths::check(&document.local_model, &kept, problems, notes);
     Ok((document, key_written, written))
 }
 

@@ -89,6 +89,7 @@ static SEARCH: Route = Route {
     pattern: "/admin/hf/search",
     access: Access::ThisComputerKeyOrCookie,
     handler: hf_search,
+    lists_problems: false,
     doc: Operation {
         id: "search_hugging_face",
         description: "Searches Hugging Face's models and passes back its answer, a JSON list of models in Hugging Face's own shape. \
@@ -121,6 +122,7 @@ static MODEL: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_page,
+    lists_problems: false,
     doc: Operation {
         id: "get_hugging_face_model",
         description: "Gives a Hugging Face repo's model page, with its files' sizes, in Hugging Face's own shape, passed back. \
@@ -152,6 +154,7 @@ static VERSIONS: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}/versions",
     access: Access::ThisComputerKeyOrCookie,
     handler: version_list,
+    lists_problems: false,
     doc: Operation {
         id: "list_model_versions",
         description: "Lists the versions of a Hugging Face repo the Gateway can download, one per quantization, with their sizes and what is already on this computer. \
@@ -183,6 +186,7 @@ static README: Route = Route {
     pattern: "/admin/hf/model/{owner}/{name}/readme",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_card,
+    lists_problems: false,
     doc: Operation {
         id: "get_model_readme",
         description: "Gives a Hugging Face repo's model card, its README, as Markdown cut at 1 MiB. \

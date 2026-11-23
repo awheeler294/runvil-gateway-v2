@@ -33,7 +33,10 @@ const CREDENTIAL: &str = "Credential or configuration directories are not allowe
 
 /// [`with_subfolders`] without the switches, for the tests.
 #[cfg(test)]
-pub(super) fn checked(value: Option<&toml::Value>, problems: &mut Vec<String>) -> Vec<String> {
+pub(super) fn checked(
+    value: Option<&toml::Value>,
+    problems: &mut super::problem::Problems,
+) -> Vec<String> {
     with_subfolders(value, problems)
         .into_iter()
         .map(|(text, _)| text)
@@ -46,13 +49,13 @@ pub(super) fn checked(value: Option<&toml::Value>, problems: &mut Vec<String>) -
 /// unless a table says `subfolders = true`).
 pub(super) fn with_subfolders(
     value: Option<&toml::Value>,
-    problems: &mut Vec<String>,
+    problems: &mut super::problem::Problems,
 ) -> Vec<(String, bool)> {
     let items = value
         .and_then(toml::Value::as_array)
         .map_or(&[][..], Vec::as_slice);
     let mut folders = Vec::new();
-    for item in items {
+    for (index, item) in items.iter().enumerate() {
         let (text, subfolders) = match item {
             toml::Value::Table(table) => (
                 table.get("path").and_then(toml::Value::as_str),
@@ -67,7 +70,10 @@ pub(super) fn with_subfolders(
             continue;
         };
         match text_refusal(text) {
-            Some(message) => problems.push(format!("{SETTING} ({text}): {message}")),
+            Some(message) => problems.at(
+                super::problem::Place::setting(SETTING).at(index),
+                format!("{SETTING} ({text}): {message}"),
+            ),
             None => folders.push((text.to_owned(), subfolders)),
         }
     }

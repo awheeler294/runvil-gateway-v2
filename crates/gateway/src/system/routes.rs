@@ -26,6 +26,7 @@ static SYSTEM: Route = Route {
     pattern: "/admin/system",
     access: Access::ThisComputerKeyOrCookie,
     handler: system,
+    lists_problems: false,
     doc: Operation {
         id: "get_system_report",
         description: "Reports this computer: processor cores, memory, the models folder's drive and its free space, and the graphics cards the model server can use. \

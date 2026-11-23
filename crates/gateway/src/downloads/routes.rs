@@ -37,6 +37,7 @@ static START: Route = Route {
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
     handler: start_download,
+    lists_problems: false,
     doc: Operation {
         id: "start_download",
         description: "Starts downloading a model from Hugging Face into the models folder, named as `owner/repo:QUANT` in `source`. \
@@ -82,6 +83,7 @@ static LIST: Route = Route {
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
     handler: list_downloads,
+    lists_problems: false,
     doc: Operation {
         id: "list_downloads",
         description: "Lists the running downloads and the 50 newest finished ones since the Gateway started, then a row for each model load fetching files, each with its progress. \
@@ -114,6 +116,7 @@ static CANCEL: Route = Route {
     pattern: "/admin/downloads/{id}",
     access: Access::ThisComputerKeyOrCookie,
     handler: cancel_download,
+    lists_problems: false,
     doc: Operation {
         id: "cancel_download",
         description: "Cancels the download with this `id`, as list_downloads gives it, at once; it ends `cancelled` and adds no model. \

@@ -261,7 +261,7 @@ fn overlaps(places: &Places, path: &Path) -> Result<(), settings::SettingsError>
     } else {
         Err(settings::SettingsError::Invalid {
             path: path.to_path_buf(),
-            problems,
+            problems: problems.into(),
         })
     }
 }

@@ -4,6 +4,8 @@
 
 use serde::Deserialize;
 
+use super::problem::{Place, Problems};
+
 /// `[timeouts] load_stall_seconds` when left out (S-2.22).
 pub(crate) const DEFAULT_LOAD_STALL_SECONDS: u64 = 600;
 
@@ -47,7 +49,7 @@ pub(super) struct Checked {
 impl Timeouts {
     /// Every value, defaulted and checked; each problem is added to
     /// `problems` (S-2.4).
-    pub(super) fn checked(&self, problems: &mut Vec<String>) -> Checked {
+    pub(super) fn checked(&self, problems: &mut Problems) -> Checked {
         let mut get = |key, value, default| at_least_one(key, value, default, problems);
         let load_stall = get(
             "load_stall_seconds",
@@ -73,8 +75,9 @@ impl Timeouts {
             None => DEFAULT_FIRST_TOKEN_SECONDS,
             Some(Ok(value)) => value,
             Some(Err(_)) => {
-                problems.push(
-                    "timeouts.first_token_seconds: expected a whole number, 0 or more".to_owned(),
+                problems.at(
+                    Place::key(&["timeouts", "first_token_seconds"]),
+                    "timeouts.first_token_seconds: expected a whole number, 0 or more",
                 );
                 DEFAULT_FIRST_TOKEN_SECONDS
             }
@@ -91,12 +94,15 @@ impl Timeouts {
 
 /// `[timeouts] <key>`: `value`, or `default` when left out; a value below 1
 /// is a problem (S-2.4) and gives `default`.
-fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Vec<String>) -> u64 {
+fn at_least_one(key: &str, value: Option<i64>, default: u64, problems: &mut Problems) -> u64 {
     match value.map(u64::try_from) {
         None => default,
         Some(Ok(value)) if value >= 1 => value,
         Some(_) => {
-            problems.push(format!("timeouts.{key} must be at least 1"));
+            problems.at(
+                Place::key(&["timeouts", key]),
+                format!("timeouts.{key} must be at least 1"),
+            );
             default
         }
     }

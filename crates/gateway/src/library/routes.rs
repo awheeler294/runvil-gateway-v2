@@ -31,6 +31,7 @@ static LIBRARY: Route = Route {
     pattern: "/admin/library",
     access: Access::ThisComputerKeyOrCookie,
     handler: library,
+    lists_problems: false,
     doc: Operation {
         id: "list_library",
         description: "Lists every model on this computer that the Gateway knows, read from the disk now: models named in the settings, downloads, GGUF files put into the models folder by hand (named by their path; removable like downloads), the models in the Hugging Face cache and in the default cache when another is set, and the models of LM Studio, Ollama (named ollama/<repo>:<tag>) and Hermes (named by their path), and the models in scan folders ([local] scan_dirs and --scan-dir, named by their path), these last only read and never removed, and whether each is loaded. Helper models other features download are left out. \
@@ -63,6 +64,7 @@ static MODEL_INFO: Route = Route {
     pattern: "/admin/model-info",
     access: Access::ThisComputerKeyOrCookie,
     handler: model_info,
+    lists_problems: false,
     doc: Operation {
         id: "get_model_info",
         description: "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. \
@@ -149,6 +151,7 @@ static ORPHANS: Route = Route {
     pattern: "/admin/orphans",
     access: Access::ThisComputerKeyOrCookie,
     handler: orphans,
+    lists_problems: false,
     doc: Operation {
         id: "list_orphans",
         description: "Lists the unused companion files (shared parts of image and video models) a free-up-space screen would offer. \

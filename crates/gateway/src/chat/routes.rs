@@ -25,6 +25,7 @@ static COMPLETIONS: Route = Route {
     pattern: "/v1/chat/completions",
     access: Access::KeyOrLoopbackTrust,
     handler: completions,
+    lists_problems: false,
     doc: Operation {
         id: "create_chat_completion",
         description: "Sends a chat to a local model in OpenAI's chat completions shape and gives its reply, whole or, with `stream` true, as server-sent events. \

@@ -710,7 +710,7 @@ E-1.1  partly built: the revision on the reads of /admin/endpoints and /admin/hf
 E-1.2  partly built: the checks on the endpoint routes and the Hugging Face token route (features 29 and 25) and on the resource routes E-1.7 to E-1.14 (37a-e to 37a-g, 29, 32); a dry run needing none (E-1.4, 37a-c)
 E-1.3
 E-1.4
-E-1.5
+E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview) and on routes not built yet (the endpoint routes, 29; the Hugging Face token routes, 25; E-1.6 to E-1.14, 37a-e to 37a-g, 29, 32; the change log and keys, 37a-d, 27)
 E-1.6
 E-1.7
 E-1.8
@@ -728,7 +728,7 @@ E-1.19
 E-1.20
 E-1.21
 E-1.23
-E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet); the structured error list (E-1.5)
+E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet)
 E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet
 E-2.3
 E-2.4

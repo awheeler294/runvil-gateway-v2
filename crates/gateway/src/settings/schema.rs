@@ -12,6 +12,7 @@
 use toml::{Table, Value};
 
 use super::keys;
+use super::problem::{Kept, Place, Problems};
 
 /// What a key's value must be.
 #[derive(Debug, Clone, Copy)]
@@ -104,39 +105,48 @@ pub(super) enum Shape {
 pub(super) const VERSION: &str = "config-version";
 
 /// Checks `document`, removing what is wrong, adding a problem for each
-/// and a note for each key accepted with no effect.
-pub(super) fn check(document: &mut Table, problems: &mut Vec<String>, notes: &mut Vec<String>) {
+/// and a note for each key accepted with no effect; also where each entry
+/// kept was in its list as sent.
+pub(super) fn check(
+    document: &mut Table,
+    problems: &mut Problems,
+    notes: &mut Vec<String>,
+) -> Kept {
+    let mut kept = Kept::default();
+    let version = Place::key(&[VERSION]);
     match document.get(VERSION) {
-        None => problems.push(format!("{VERSION} is missing (it must be 0)")),
+        None => problems.at(version, format!("{VERSION} is missing (it must be 0)")),
         Some(Value::Integer(0)) => {}
-        Some(_) => problems.push(format!("{VERSION} must be 0")),
+        Some(_) => problems.at(version, format!("{VERSION} must be 0")),
     }
     let names: Vec<String> = document.keys().cloned().collect();
     for name in names.into_iter().filter(|name| name != VERSION) {
         let shape = keys::shape(&name);
+        let at = Place::key(&[&name]);
         let fits = match (shape, document.get_mut(&name)) {
             (Some(Shape::Section(keys)), Some(Value::Table(table))) => {
-                walk(table, keys, &name, "", problems, notes);
+                walk(table, keys, (&name, &at), "", (problems, notes));
                 true
             }
             (Some(Shape::Section(_)), _) => {
-                problems.push(format!("{name}: a table, written [{name}]"));
+                problems.at(at, format!("{name}: a table, written [{name}]"));
                 false
             }
             (Some(Shape::Entries { .. }), Some(Value::Array(entries))) => {
                 if let Some(shape) = shape {
-                    walk_entries(&name, shape, entries, problems, notes);
+                    walk_entries((&name, shape), entries, &mut kept, (problems, notes));
                 }
                 true
             }
             (Some(Shape::Entries { .. }), _) => {
-                problems.push(format!(
-                    "{name}: a list of entries, each written [[{name}]]"
-                ));
+                problems.at(
+                    at,
+                    format!("{name}: a list of entries, each written [[{name}]]"),
+                );
                 false
             }
             (None, _) => {
-                problems.push(format!("unknown section [{name}]"));
+                problems.at(at, format!("unknown section [{name}]"));
                 false
             }
         };
@@ -144,16 +154,17 @@ pub(super) fn check(document: &mut Table, problems: &mut Vec<String>, notes: &mu
             document.remove(&name);
         }
     }
+    kept
 }
 
 /// Checks each entry of the list `name`, keeping only the entries that
-/// are tables holding every key they must have.
+/// are tables holding every key they must have, noting in `places` where
+/// each kept one was.
 fn walk_entries(
-    name: &str,
-    shape: Shape,
+    (name, shape): (&str, Shape),
     entries: &mut Vec<Value>,
-    problems: &mut Vec<String>,
-    notes: &mut Vec<String>,
+    places: &mut Kept,
+    (problems, notes): (&mut Problems, &mut Vec<String>),
 ) {
     let Shape::Entries {
         keys,
@@ -165,39 +176,40 @@ fn walk_entries(
     };
     let mut kept = Vec::new();
     for (index, entry) in std::mem::take(entries).into_iter().enumerate() {
+        let place = Place::item(name, index);
         let Value::Table(mut table) = entry else {
-            problems.push(format!("{name} #{}: a table", index + 1));
+            problems.at(place, format!("{name} #{}: a table", index + 1));
             continue;
         };
         let at = match table.get(label) {
             Some(Value::String(text)) => format!("{name} \"{text}\""),
             _ => format!("{name} #{}", index + 1),
         };
-        walk(&mut table, keys, &at, "", problems, notes);
+        walk(&mut table, keys, (&at, &place), "", (problems, notes));
         let missing: Vec<&str> = required
             .iter()
             .copied()
             .filter(|key| !table.contains_key(*key))
             .collect();
         for key in &missing {
-            problems.push(format!("{at}: {key} is missing"));
+            problems.at(place.clone().then(key), format!("{at}: {key} is missing"));
         }
         if missing.is_empty() {
+            places.keep(name, index);
             kept.push(Value::Table(table));
         }
     }
     *entries = kept;
 }
 
-/// Checks the keys of `table` (in the section or entry `at`, under the
-/// key path `prefix`) against `keys`.
+/// Checks the keys of `table` (in the section or entry `at`, found at
+/// `place`, under the key path `prefix`) against `keys`.
 fn walk(
     table: &mut Table,
     keys: &[Key],
-    at: &str,
+    (at, place): (&str, &Place),
     prefix: &str,
-    problems: &mut Vec<String>,
-    notes: &mut Vec<String>,
+    (problems, notes): (&mut Problems, &mut Vec<String>),
 ) {
     let names: Vec<String> = table.keys().cloned().collect();
     for name in names {
@@ -207,8 +219,9 @@ fn walk(
             format!("{prefix}.{name}")
         };
         let fill = |message: &str| message.replace("{at}", at).replace("{key}", &shown);
+        let here = place.clone().then(&name);
         let Some(key) = keys.iter().find(|key| key.name == name) else {
-            problems.push(format!("unknown setting {at}.{shown}"));
+            problems.at(here, format!("unknown setting {at}.{shown}"));
             table.remove(&name);
             continue;
         };
@@ -217,18 +230,18 @@ fn walk(
         };
         let fault = match (key.rule, value) {
             (Rule::Table(inner), Value::Table(inner_table)) => {
-                walk(inner_table, inner, at, &shown, problems, notes);
+                walk(inner_table, inner, (at, &here), &shown, (problems, notes));
                 None
             }
             (rule, value) => fault(rule, value),
         };
         match fault {
             Some(Fault::Kind(message)) => {
-                problems.push(fill(key.message.unwrap_or(&message)));
+                problems.at(here, fill(key.message.unwrap_or(&message)));
                 table.remove(&name);
             }
             Some(Fault::Own(message)) => {
-                problems.push(fill(&message));
+                problems.at(here, fill(&message));
                 table.remove(&name);
             }
             None if !key.used => {

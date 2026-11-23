@@ -109,8 +109,9 @@ pub(crate) struct Applied {
 /// staged edit stays.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// 422 `config_write_rejected`, with the message.
-    Rejected(String),
+    /// 422 `config_write_rejected`, with the message and the list
+    /// (E-1.5).
+    Rejected(crate::settings::problem::Refused),
     /// 500 `config_read_error`: the settings file cannot be read; why.
     Unreadable(String),
     /// 500 `pending_config_error`: a staged file cannot be read; why.
@@ -187,7 +188,7 @@ pub(crate) fn apply(
         )));
     }
     let mut settings = stage::recheck(place, &text, &disk).map_err(|refusal| match refusal {
-        stage::Refusal::Rejected(message) => Refusal::Rejected(message),
+        stage::Refusal::Rejected(refused) => Refusal::Rejected(refused),
         other => Refusal::NotWritten(format!("{other:?}")),
     })?;
     if keys.is_some() {

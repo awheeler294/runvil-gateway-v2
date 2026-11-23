@@ -4700,6 +4700,16 @@
               "null"
             ],
             "description": "The configuration's current revision, when a write named another\n(E-1.2)."
+          },
+          "errors": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ErrorProblem"
+            },
+            "description": "On the admin routes' refusals: every problem found, each with where\nit is in the request body as sent (E-1.5). `message` joins theirs."
           }
         },
         "required": [
@@ -4721,6 +4731,32 @@
           "error"
         ],
         "description": "The error envelope every refusal and failure is answered with (C-11.1)."
+      },
+      "ErrorProblem": {
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "type": "string",
+            "description": "Where the problem is: a JSON Pointer (RFC 6901) into the request\nbody as sent, or empty when it is about the request as a whole."
+          },
+          "message": {
+            "type": "string",
+            "description": "The problem's own message."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One sentence on how to fix it, or null."
+          }
+        },
+        "required": [
+          "pointer",
+          "message",
+          "hint"
+        ],
+        "description": "One problem of an admin route's refusal (E-1.5)."
       },
       "ErrorType": {
         "oneOf": [

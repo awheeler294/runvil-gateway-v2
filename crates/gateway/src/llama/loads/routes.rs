@@ -38,6 +38,7 @@ static LOAD_MODEL: Route = Route {
     pattern: "/admin/load-model",
     access: Access::KeyOrCookie,
     handler: load_model,
+    lists_problems: false,
     doc: Operation {
         id: "load_model",
         description: "Loads a local model so it can answer chats, and answers once it is ready. \
@@ -73,6 +74,7 @@ static UNLOAD_MODEL: Route = Route {
     pattern: "/admin/unload-model",
     access: Access::KeyOrCookie,
     handler: unload_model,
+    lists_problems: false,
     doc: Operation {
         id: "unload_model",
         description: "Unloads a local model, or cancels its load in progress, stopping its model server and freeing its memory; its files stay on the disk. \
@@ -108,6 +110,7 @@ static LOAD_PROGRESS: Route = Route {
     pattern: "/admin/load-progress",
     access: Access::KeyOrCookie,
     handler: load_progress,
+    lists_problems: false,
     doc: Operation {
         id: "get_load_progress",
         description: "Reports one local model's load progress, for polling while load_model runs: its phase, the bytes loaded and the share done. \

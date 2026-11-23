@@ -259,3 +259,65 @@ not yet reviewed.
 Tests: 5 inside added (the three read-order tests seen failing first
 with the old order; the list and empty-revision tests written with the
 code), 1 outside added, 1 outside changed; the write-counter test removed.
+
+## Done: 37a-b (milestone 13.9)
+
+Feature 37a, part 37a-b. Built 2026-11-23 (sprint 13) by a build helper;
+not yet reviewed.
+
+- **What the Gateway now does.** A refused settings write lists every
+  problem in `error.errors` (E-1.5): `{pointer, message, hint}`, beside the
+  contract's `message`, `type` and `code` (C-11.1; nothing removed or
+  renamed; Workshop reads only `error.message`). The pointer is a JSON
+  Pointer into the body as sent (`/config/local/max_queue`, entries by
+  their place in the list sent, `~` and `/` escaped); `""` for the
+  request as a whole and for every problem of an apply (it sends no
+  body). `error.message` stays S-2.4's joined message of the same
+  problems. Every 4xx of `PUT /admin/config`, `config-apply` and
+  `config-revert` carries the list: 400, 413, 415, 408, 428, 412, 422 (with
+  one item per problem; a hand-edit refusal one per setting) and
+  `config_changed_since_staging`. Hints only on `"***"` with no saved key,
+  hand-edit-only settings, `set_by_environment` and `active_profile`;
+  others null. The shared 401/403 and unknown-path 404/405 keep the
+  plain envelope (the conductor's OK).
+- **How.** New `settings/problem.rs`: `Place`, `Problem`, `Problems`
+  (replaces `Vec<String>` in the checks), `Refused`. Every check names the
+  place of its problem: `schema`, `rules`, `pins`, `model_edits`,
+  `model_paths`, `server`, `timeouts`, `folders`, `scan_dirs`, `expand`,
+  the staged keys, `star_keys`, the hand-edit and environment refusals.
+  A problem said twice is kept once, with the place a copy has.
+- **Split.** `stage/routes.rs`' shared answers moved to
+  `stage/routes/answers.rs` (re-exported; imports unchanged).
+- **Tests.** 9 inside (`problem-tests.rs`, `http/error-tests.rs`,
+  `stage/errors-tests.rs`, one in `apply-tests.rs`, one docs test), 5
+  outside (`gateway-conformance/tests/config/errors.rs`), written with
+  the code (not seen failing first). Existing tests adjusted to the new
+  types only.
+- **Files.** Also `settings.rs` (499 lines), `http/error.rs`, `stage.rs`,
+  `stage/secrets.rs`, `stage/refusals.rs`, `stage/routes.rs`, `apply.rs`,
+  `apply/routes.rs`, `startup/config_file.rs`, `docs/openapi.json`, the
+  page types (`ErrorProblem`), `not-yet-built.txt` (E-1.5 partly built;
+  E-2.1 no longer waits on the list).
+- **Left.** The list on routes not built yet (37a-c to 37a-g, 27, 29, 32)
+  uses the same `Problems` and `ApiError::structured`.
+
+### Review fixes (13.9)
+
+1. Entries are named by their place as sent, never by name: the schema
+   check notes where each kept entry was (`Kept`), and every later check
+   maps its place back, so duplicates and entries after a dropped one
+   point at the right entry; "used more than once" points at the repeat.
+   Name lookup (and its trimmed match) is gone.
+2. An endpoint with an empty id points at its own `id`; an S-2.20
+   overlap at the `[local]` folder sent, else `hf.cache_dir`; `.env` line
+   problems name no setting, so they stay `""`.
+3. 401 and 403 on the settings routes list the request as a whole: a
+   route signs up `lists_problems` (true on the six settings routes), and
+   the gate adds the list to its key and cross-site refusals there.
+   `security/cross_site.rs` now expects that list on those routes.
+4. `not-yet-built.txt` names the built admin routes without the list.
+
+Tests: 4 inside and 1 outside added (duplicates and a dropped entry, the
+overlap and the 401/403 list seen failing first; stars as a key, the
+`env` pointer and "no Gateway key or `.env` value in a refusal" passed at
+once, the code already giving them), the pointer test rewritten.

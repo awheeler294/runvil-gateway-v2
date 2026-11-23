@@ -99,6 +99,7 @@ export interface ErrorDetail {
   message: string;
   type: ErrorType;
   code: string;
+  errors?: ErrorProblem[] | null;
   param?: string | null;
   revision?: string | null;
 }
@@ -106,6 +107,13 @@ export interface ErrorDetail {
 /** The error envelope every refusal and failure is answered with (C-11.1). */
 export interface ErrorEnvelope {
   error: ErrorDetail;
+}
+
+/** One problem of an admin route's refusal (E-1.5). */
+export interface ErrorProblem {
+  pointer: string;
+  message: string;
+  hint: string | null;
 }
 
 /** The error types of the envelope (C-11.1). */
@@ -431,12 +439,6 @@ export interface RemovePreviewRequest {
 /** The model to remove (S-19.24). */
 export interface RemoveRequest {
   model: string;
-}
-
-/** `POST /admin/library/remove`'s answer (S-19.24). */
-export interface RemovedModel {
-  removed: string;
-  freed_bytes: number;
 }
 
 export * from "./api-2.ts";

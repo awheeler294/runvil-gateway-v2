@@ -41,6 +41,7 @@ static LLAMA_UPDATE: Route = Route {
     pattern: "/admin/llama/update",
     access: Access::ThisComputerKeyOrCookie,
     handler: update,
+    lists_problems: false,
     doc: Operation {
         id: "get_llama_update",
         description: "Reports whether the Gateway's own llama.cpp install is out of date: the installed release and build, the latest official release, whether it is newer, how old the install is and the download size of an update, with the llama.cpp job (an install, update or switch) and its progress. \
@@ -79,6 +80,7 @@ static LLAMA_BACKEND: Route = Route {
     pattern: "/admin/llama/backend",
     access: Access::ThisComputerKeyOrCookie,
     handler: backend,
+    lists_problems: false,
     doc: Operation {
         id: "get_llama_backend",
         description: "Lists the llama.cpp builds this computer can use: one option per backend (cpu, cuda, rocm, vulkan, metal), each saying whether the latest official release has a build of it for this computer, its file and download size, or why not. \
@@ -112,6 +114,7 @@ static LLAMA_INSTALL: Route = Route {
     pattern: "/admin/llama/install",
     access: Access::ThisComputerKeyOrCookie,
     handler: install,
+    lists_problems: false,
     doc: Operation {
         id: "install_llama_cpp",
         description: "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder and uses it from then on, when the Gateway has no install of its own (its llama-server is found on PATH, or none is found). \
@@ -216,6 +219,7 @@ static LLAMA_UPDATE_RUN: Route = Route {
     pattern: "/admin/llama/update",
     access: Access::ThisComputerKeyOrCookie,
     handler: run_update,
+    lists_problems: false,
     doc: Operation {
         id: "update_llama_cpp",
         description: "Installs the latest official llama.cpp release into the Gateway's own llama.cpp folder while the Gateway runs, and uses it from then on. \
@@ -252,6 +256,7 @@ static LLAMA_SWITCH: Route = Route {
     pattern: "/admin/llama/backend",
     access: Access::ThisComputerKeyOrCookie,
     handler: run_switch,
+    lists_problems: false,
     doc: Operation {
         id: "switch_llama_backend",
         description: "Switches the Gateway's own llama.cpp to another build of the installed release (for example from the Vulkan build to the processor-only one, or back with `auto`), and remembers the choice. \
@@ -287,6 +292,7 @@ static LLAMA_RELEASE_NOTES: Route = Route {
     pattern: "/admin/llama/release-notes",
     access: Access::ThisComputerKeyOrCookie,
     handler: release_notes,
+    lists_problems: false,
     doc: Operation {
         id: "get_llama_release_notes",
         description: "Shows what the newest official llama.cpp release changes over the Gateway's own install, before updating: one change per build release published after the installed one, newest first, at most 50 (`total_changes` counts them all), each with its first line of notes as plain text and its GitHub links. \

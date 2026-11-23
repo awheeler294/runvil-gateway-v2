@@ -16,7 +16,7 @@ use crate::settings::store::HF_TOKEN;
 /// The message of a 422 refusal.
 fn rejected(refused: Result<Applied, Refusal>) -> String {
     match refused {
-        Err(Refusal::Rejected(message)) => message,
+        Err(Refusal::Rejected(refused)) => refused.message,
         other => panic!("not rejected: {other:?}"),
     }
 }
@@ -153,6 +153,23 @@ fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
     let message = rejected(home.apply());
     assert!(message.contains("APPLY_TEST_TOKEN"), "{message}");
     assert_eq!(home.files(), before);
+    drop(home.scratch);
+}
+
+#[test]
+fn e1_5_an_apply_refusal_lists_its_problems_with_empty_pointers() {
+    let home = Home::new("e1_5_apply", BASE);
+    let mut config = base(1);
+    config["hf"] = json!({"token": "${APPLY_TEST_TOKEN}"});
+    home.stage_with(&config, &[("APPLY_TEST_TOKEN", "hf_from_the_variable")]);
+    // The apply sends no body: every pointer is "" (decision 391).
+    let Err(Refusal::Rejected(refused)) = home.apply() else {
+        panic!("not rejected");
+    };
+    assert_eq!(refused.errors.len(), 1, "{refused:?}");
+    assert_eq!(refused.errors[0].pointer, "");
+    assert!(refused.errors[0].message.contains("APPLY_TEST_TOKEN"));
+    assert!(refused.message.ends_with(&refused.errors[0].message));
     drop(home.scratch);
 }
 

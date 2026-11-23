@@ -34,12 +34,16 @@ use std::sync::OnceLock;
 use serde_json::{Map, Value};
 use toml::{Table, Value as Toml};
 
+use crate::settings::problem::{Place, Problem, Problems};
 use crate::settings::store::{HF_TOKEN, OWN_KEY, Raw};
 use crate::settings::view::config::{json, label};
 use crate::settings::view::secrets::{STARS, is_reference};
 
 /// The setting of the web search's key (S-23.8).
 const SEARCH_KEY: &str = "tools.web_search.api_key";
+
+/// How to fix `"***"` with no key to keep (E-1.5).
+const NO_KEY_HINT: &str = "Send the key itself, or leave the setting out to have none.";
 
 /// A key of the staged store.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,7 +83,7 @@ pub(crate) struct Plan {
     /// The staged store, in order.
     pub(crate) keys: Vec<Key>,
     /// The problems found (`"***"` with no key to keep).
-    pub(crate) problems: Vec<String>,
+    pub(crate) problems: Problems,
     /// Whether new text was given for the Hugging Face token.
     pub(crate) new_hf_token: bool,
 }
@@ -88,6 +92,8 @@ pub(crate) struct Plan {
 struct Slot<'a> {
     /// Its setting.
     setting: String,
+    /// Where it is in the document sent (E-1.5).
+    place: Place,
     /// The object holding it, sent.
     parent: &'a mut Map<String, Value>,
     /// The key's name there.
@@ -141,7 +147,7 @@ fn table_at<'a>(table: &'a Table, path: &[&str]) -> Option<&'a Table> {
 /// The slot for `key` in `parent`, whose current entry is `entry` and
 /// entry on disk `on_disk` (with an address to compare when `addressed`).
 fn slot<'a>(
-    setting: String,
+    (setting, place): (String, Place),
     parent: &'a mut Map<String, Value>,
     key: &'static str,
     (entry, on_disk): (Option<&'a Table>, Option<&Table>),
@@ -150,6 +156,7 @@ fn slot<'a>(
     let sent = parent.get("base_url").cloned();
     Slot {
         setting,
+        place,
         current: entry.and_then(|entry| entry.get(key)),
         placed: entry.is_some(),
         moved: addressed && entry.is_some_and(|entry| address(entry) != sent),
@@ -189,7 +196,7 @@ fn slots<'a>(
         // The token has no address: its place is always there.
         let entry = table_at(current, &["hf"]).unwrap_or_else(|| no_table());
         found.push(slot(
-            HF_TOKEN.to_owned(),
+            (HF_TOKEN.to_owned(), Place::key(&["hf", "token"])),
             parent,
             "token",
             (Some(entry), None),
@@ -203,7 +210,8 @@ fn slots<'a>(
         let entry = table_at(current, &["tools", "web_search"]);
         let on_disk = table_at(disk, &["tools", "web_search"]);
         let place = (entry, on_disk);
-        found.push(slot(SEARCH_KEY.to_owned(), parent, "api_key", place, true));
+        let named = (SEARCH_KEY.to_owned(), Place::setting(SEARCH_KEY));
+        found.push(slot(named, parent, "api_key", place, true));
     }
     let entries = labelled(current, "endpoint");
     let on_disk = labelled(disk, "endpoint");
@@ -224,7 +232,10 @@ fn slots<'a>(
             .iter()
             .find(|(had, _)| *had == named)
             .map(|(_, entry)| *entry);
-        let setting = format!("endpoint.{named}.api_key");
+        let setting = (
+            format!("endpoint.{named}.api_key"),
+            Place::item("endpoint", index).then("api_key"),
+        );
         found.push(slot(setting, parent, "api_key", (entry, disk_entry), true));
     }
     found
@@ -248,7 +259,7 @@ fn has_place(setting: &str) -> bool {
 /// The key `"***"` keeps in `slot`, with `keys` the current saved keys;
 /// the document is changed so the staged file keeps the current file's
 /// value as written, or gets none. A problem when there is none to keep.
-fn keep(slot: &mut Slot<'_>, keys: &[Raw], problems: &mut Vec<String>) -> Option<Key> {
+fn keep(slot: &mut Slot<'_>, keys: &[Raw], problems: &mut Problems) -> Option<Key> {
     if slot.moved {
         // A new address: nothing is kept, and that is no problem; the key
         // shows as missing until it is entered again.
@@ -266,7 +277,13 @@ fn keep(slot: &mut Slot<'_>, keys: &[Raw], problems: &mut Vec<String>) -> Option
     }
     slot.parent.remove(slot.key);
     if saved.is_none() || !slot.placed {
-        problems.push(format!("{}: there is no saved key to keep", slot.setting));
+        problems.add(
+            Problem::at(
+                slot.place.clone(),
+                format!("{}: there is no saved key to keep", slot.setting),
+            )
+            .hinted(NO_KEY_HINT),
+        );
         return None;
     }
     saved

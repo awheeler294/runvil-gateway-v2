@@ -27,7 +27,7 @@ fn read(text: &str) -> Result<Settings, SettingsError> {
 /// The problems of `text`, after [`MINIMAL`].
 fn problems(text: &str) -> Vec<String> {
     match read(&format!("{MINIMAL}{text}")) {
-        Err(SettingsError::Invalid { problems, .. }) => problems,
+        Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
         other => panic!("expected problems, got {other:?}"),
     }
 }

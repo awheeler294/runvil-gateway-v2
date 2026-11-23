@@ -324,6 +324,7 @@ static NAMED: [Route; 1] = [Route {
     pattern: "/things/{owner}/{*rest}",
     access: Access::Open,
     handler: echo,
+    lists_problems: false,
     doc: crate::http::registry::operation::FOR_TESTS,
 }];
 

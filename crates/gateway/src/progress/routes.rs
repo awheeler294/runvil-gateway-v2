@@ -30,6 +30,7 @@ static STATUS: Route = Route {
     pattern: "/admin/status",
     access: Access::KeyOrCookie,
     handler: status,
+    lists_problems: false,
     doc: Operation {
         id: "get_status",
         description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. \
@@ -61,6 +62,7 @@ static PROGRESS: Route = Route {
     pattern: "/admin/progress",
     access: Access::KeyOrCookie,
     handler: progress,
+    lists_problems: false,
     doc: Operation {
         id: "stream_progress",
         description: "Opens a stream of server-sent events, each a progress summary (`busy` and `text`): one at once, then one each time it changes, with a heartbeat comment after each quiet spell. \

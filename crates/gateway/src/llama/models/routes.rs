@@ -24,6 +24,7 @@ static MODELS: Route = Route {
     pattern: "/v1/models",
     access: Access::KeyOrLoopbackTrust,
     handler: models,
+    lists_problems: false,
     doc: Operation {
         id: "list_models",
         description: "Lists the local models that can answer now, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. \

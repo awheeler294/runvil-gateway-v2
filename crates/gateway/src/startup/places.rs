@@ -307,6 +307,18 @@ impl Places {
     /// cache is refused by S-2.18 or S-2.19 (the system's variables read
     /// through `var`), which is then never read.
     pub(crate) fn overlaps(&self, var: &dyn Fn(&str) -> Option<OsString>) -> Vec<String> {
+        self.overlapping(var)
+            .into_iter()
+            .map(|(_, problem)| problem)
+            .collect()
+    }
+
+    /// [`Places::overlaps`], each problem with the `[local]` key of the
+    /// folder that overlaps the cache (E-1.5).
+    pub(crate) fn overlapping(
+        &self,
+        var: &dyn Fn(&str) -> Option<OsString>,
+    ) -> Vec<(&'static str, String)> {
         if !crate::library::disk::hf_cache::readable(&self.hf_cache, var) {
             return Vec::new();
         }
@@ -321,11 +333,12 @@ impl Places {
             folder.starts_with(&cache) || cache.starts_with(&folder)
         })
         .map(|(key, folder)| {
-            format!(
+            let problem = format!(
                 "local.{key} ({}) and the Hugging Face cache ({}) overlap; the Gateway deletes files in its own folders, so they must be separate folders",
                 folder.display(),
                 self.hf_cache.display()
-            )
+            );
+            (key, problem)
         })
         .collect()
     }

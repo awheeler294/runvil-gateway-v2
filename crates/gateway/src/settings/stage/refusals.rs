@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use toml::Table;
 
 use crate::settings::model_edits;
+use crate::settings::problem::Place;
 use crate::settings::view::config;
 use crate::settings::view::entries::SETTINGS;
 use crate::settings::view::hf_cache;
@@ -25,18 +26,29 @@ fn at<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a Value> {
 }
 
 /// The settings `sent` (the document sent) changes that only a hand edit
-/// may change: those of S-2.11 compared with `disk` as `GET /admin/config`
-/// shows it, then each model's `env` the staged file `staged` adds,
-/// changes or removes (S-11.24).
-pub(crate) fn hand_edits(sent: &Map<String, Value>, disk: &Table, staged: &Table) -> Vec<String> {
+/// may change, each with where it is (E-1.5): those of S-2.11 compared with
+/// `disk` as `GET /admin/config` shows it, then each model's `env` the
+/// staged file `staged` adds, changes or removes (S-11.24).
+pub(crate) fn hand_edits(
+    sent: &Map<String, Value>,
+    disk: &Table,
+    staged: &Table,
+) -> Vec<(String, Place)> {
     let shown = config::object(disk, &|text| text.to_owned());
-    let mut names: Vec<String> = SETTINGS
+    let mut names: Vec<(String, Place)> = SETTINGS
         .iter()
         .filter(|setting| setting.hand_edit)
         .filter(|setting| at(sent, setting.name) != at(&shown, setting.name))
-        .map(|setting| setting.name.to_owned())
+        .map(|setting| (setting.name.to_owned(), Place::setting(setting.name)))
         .collect();
-    names.extend(model_edits::env_changes(staged, disk));
+    names.extend(
+        model_edits::env_changes(staged, disk)
+            .into_iter()
+            .map(|(index, name)| {
+                let place = Place::item("local_model", index).then("env");
+                (format!("local_model.{name}.env"), place)
+            }),
+    );
     names
 }
 
@@ -95,12 +107,16 @@ mod tests {
         );
         // Left as on disk (the key as `GET /admin/config` shows it).
         let same = object(&json!({"server": {"bind": "127.0.0.1:0", "api_key": "***"}}));
-        assert_eq!(hand_edits(&same, &disk, &disk), Vec::<String>::new());
+        assert!(hand_edits(&same, &disk, &disk).is_empty());
         let changed = object(&json!({"server": {"bind": "0.0.0.0:1", "api_key": "other",
             "trust_loopback": false}, "hf": {"base_url": "https://x.example"}}));
         let staged = table("[[local_model]]\nname = \"m\"\nsource = \"a\"\n");
+        let names: Vec<String> = hand_edits(&changed, &disk, &staged)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
         assert_eq!(
-            hand_edits(&changed, &disk, &staged),
+            names,
             [
                 "server.bind",
                 "server.api_key",

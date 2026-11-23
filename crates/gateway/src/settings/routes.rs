@@ -33,6 +33,7 @@ static PROFILES: Route = Route {
     pattern: "/admin/profiles",
     access: Access::KeyOrCookie,
     handler: profiles,
+    lists_problems: false,
     doc: Operation {
         id: "list_profiles",
         description: "Lists the names of the profiles the settings file defines, in the file's order. \
@@ -65,6 +66,7 @@ static SWITCH: Route = Route {
     pattern: "/admin/switch-profile",
     access: Access::KeyOrCookie,
     handler: switch,
+    lists_problems: false,
     doc: Operation {
         id: "switch_profile",
         description: "Saves which profile the Gateway starts with next time, or no profile when the name is null. \

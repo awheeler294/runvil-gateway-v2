@@ -6,38 +6,43 @@
 
 use toml::{Table, Value};
 
+use super::problem::{Place, Problems};
+
 /// Resolves every reference in `document`'s text values through `var`,
 /// adding a problem for each one that cannot be.
 pub(super) fn expand(
     document: &mut Table,
     var: &dyn Fn(&str) -> Option<String>,
-    problems: &mut Vec<String>,
+    problems: &mut Problems,
 ) {
     for (key, value) in document.iter_mut() {
-        expand_value(value, key, var, problems);
+        expand_value(value, (key, &Place::key(&[key])), var, problems);
     }
 }
 
-/// [`expand`] for one value, found at `at`.
+/// [`expand`] for one value, found at `at` (named so in messages) and
+/// `place`.
 fn expand_value(
     value: &mut Value,
-    at: &str,
+    (at, place): (&str, &Place),
     var: &dyn Fn(&str) -> Option<String>,
-    problems: &mut Vec<String>,
+    problems: &mut Problems,
 ) {
     match value {
         Value::String(text) => match resolve(text, var) {
             Ok(resolved) => *text = resolved,
-            Err(problem) => problems.push(format!("{problem} (in {at})")),
+            Err(problem) => problems.at(place.clone(), format!("{problem} (in {at})")),
         },
         Value::Array(items) => {
             for (index, item) in items.iter_mut().enumerate() {
-                expand_value(item, &format!("{at}[{}]", index + 1), var, problems);
+                let named = format!("{at}[{}]", index + 1);
+                expand_value(item, (&named, &place.clone().at(index)), var, problems);
             }
         }
         Value::Table(table) => {
             for (key, item) in table.iter_mut() {
-                expand_value(item, &format!("{at}.{key}"), var, problems);
+                let named = format!("{at}.{key}");
+                expand_value(item, (&named, &place.clone().then(key)), var, problems);
             }
         }
         _ => {}

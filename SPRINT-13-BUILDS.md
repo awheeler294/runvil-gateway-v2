@@ -25,3 +25,6 @@ on what's new. Newest last.
 - **12:48 AM, 13.7, feature 3: your three answers from sprint 10.**
   A "#" link inside a model card now jumps within the card instead of opening Local; a model
   whose header can't be read loads with 32,768 tokens; this computer's addresses skip any proxy.
+- **1:40 AM, 13.8, feature 37a part a: settings carry a revision number.**
+  Two programs changing settings at once can no longer overwrite each other unknowingly: a
+  change made from an out-of-date copy is refused. Nothing new on the page.

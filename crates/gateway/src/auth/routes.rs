@@ -28,6 +28,7 @@ static AUTH: Route = Route {
     pattern: "/auth",
     access: Access::ThisComputerRouteChecks,
     handler: auth,
+    lists_problems: false,
     doc: Operation {
         id: "sign_in_browser",
         description: "Signs a browser on this computer in to the Settings page: with the Gateway's key in the query it answers 302 to the page and sets the sign-in cookie. \

@@ -25,7 +25,7 @@ fn entry(lines: &str) -> LocalModel {
 /// The problems of [`file`]`(lines)`, which must be refused.
 fn problems(lines: &str) -> Vec<String> {
     match parse(Path::new("s.toml"), &file(lines)) {
-        Err(SettingsError::Invalid { problems, .. }) => problems,
+        Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
         other => panic!("not refused: {other:?}"),
     }
 }

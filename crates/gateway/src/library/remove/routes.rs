@@ -43,6 +43,7 @@ static REMOVE: Route = Route {
     pattern: "/admin/library/remove",
     access: Access::ThisComputerKeyOrCookie,
     handler: remove,
+    lists_problems: false,
     doc: Operation {
         id: "remove_model_files",
         description: "Deletes a local model's files from the disk and forgets the model; this cannot be undone. \
@@ -80,6 +81,7 @@ static PREVIEW: Route = Route {
     pattern: "/admin/library/remove-preview",
     access: Access::ThisComputerKeyOrCookie,
     handler: preview,
+    lists_problems: false,
     doc: Operation {
         id: "preview_model_removal",
         description: "Says how many bytes removing a downloaded repo, or one version of it, would free on the disk. \

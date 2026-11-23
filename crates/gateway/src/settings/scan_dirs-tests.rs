@@ -11,9 +11,9 @@ fn value(list: &str) -> Option<toml::Value> {
 
 /// The folders kept from `list`, and the problems found.
 fn check(list: &str) -> (Vec<String>, Vec<String>) {
-    let mut problems = Vec::new();
+    let mut problems = crate::settings::problem::Problems::default();
     let folders = checked(value(list).as_ref(), &mut problems);
-    (folders, problems)
+    (folders, problems.messages())
 }
 
 /// An absolute path on this system, from a drive-less one.
@@ -83,7 +83,7 @@ fn s2_18_a_folder_on_a_mapped_network_drive_is_a_network_folder() {
         ]
     );
     assert!(folders.is_empty());
-    let mut problems = Vec::new();
+    let mut problems = crate::settings::problem::Problems::default();
     Folders::checked(
         Some(r"Z:\cache".to_owned()),
         Some(r"Z:\models".to_owned()),
@@ -94,7 +94,7 @@ fn s2_18_a_folder_on_a_mapped_network_drive_is_a_network_folder() {
     let network =
         |setting: &str, path: &str| crate::settings::network_path_problem(setting, Path::new(path));
     assert_eq!(
-        problems,
+        problems.messages(),
         [
             network("local.cache_dir", r"Z:\cache"),
             network("local.model_storage_dir", r"Z:\models"),
@@ -113,7 +113,7 @@ fn s2_18_folders_on_a_letter_with_no_device_are_answered_by_text() {
     let letter = fake.no_device_letter();
     let _stand_in = StandIn::put(std::sync::Arc::new(fake));
     let at = |rest: &str| format!(r"{letter}:\{rest}");
-    let mut problems = Vec::new();
+    let mut problems = crate::settings::problem::Problems::default();
     Folders::checked(
         Some(at("cache")),
         Some(at("models")),
@@ -124,7 +124,7 @@ fn s2_18_folders_on_a_letter_with_no_device_are_answered_by_text() {
     // The Gateway would write into these two: start-up stops. The cache is
     // only read, so it is kept and never read.
     assert_eq!(
-        problems,
+        problems.messages(),
         [
             format!("local.cache_dir ({}): Path does not exist", at("cache")),
             format!(

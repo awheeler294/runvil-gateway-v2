@@ -60,10 +60,28 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                 assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
                 assert_eq!(answer.header("content-type"), Some("application/json"));
                 assert_eq!(answer.header("set-cookie"), None);
+                let message = format!("Requests from {origin} are not allowed.");
+                let mut found_body = answer.json().unwrap();
+                // The settings routes also list the request as a whole
+                // (E-1.5); nothing else differs.
+                let listed = found_body["error"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("errors");
+                let settings_route = path
+                    .split('?')
+                    .next()
+                    .is_some_and(|bare| bare.starts_with("/admin/config"));
                 assert_eq!(
-                    answer.json().unwrap(),
+                    listed,
+                    settings_route
+                        .then(|| json!([{"pointer": "", "message": message, "hint": null}])),
+                    "{method} {path} {headers:?}"
+                );
+                assert_eq!(
+                    found_body,
                     json!({"error": {
-                        "message": format!("Requests from {origin} are not allowed."),
+                        "message": message,
                         "type": "authentication_error",
                         "code": "origin_not_allowed",
                     }}),
