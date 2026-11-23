@@ -53,16 +53,21 @@ pub(crate) enum GetError {
 }
 
 /// Whether `url` is an `http` or `https` address on this computer:
-/// `localhost` or a loopback address.
+/// `localhost` or a name ending `.localhost` (any letter case, one closing
+/// `.` allowed), as the page's rule reads them (`web/src/core/card.ts`), or
+/// a loopback address (an IPv4 one written as IPv6 too). A name that only
+/// looks up to a loopback address is not one.
 pub(crate) fn on_loopback(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
         && url.host_str().is_some_and(|host| {
-            host.eq_ignore_ascii_case("localhost")
+            let name = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+            name == "localhost"
+                || (name.ends_with(".localhost") && !name.ends_with("..localhost"))
                 || host
                     .trim_start_matches('[')
                     .trim_end_matches(']')
                     .parse::<std::net::IpAddr>()
-                    .is_ok_and(|ip| ip.is_loopback())
+                    .is_ok_and(|ip| ip.to_canonical().is_loopback())
         })
 }
 

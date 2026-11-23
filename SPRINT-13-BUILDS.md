@@ -19,3 +19,6 @@ on what's new. Newest last.
 - **10:58 PM, 13.5, feature 26 part e: a staged settings change can be saved.**
   Saving writes the settings and keys safely, even if the Gateway stops partway, and won't
   overwrite a hand edit made since; most changes still need a restart until part f.
+- **12:13 AM, 13.6, feature 26 part f: saved settings take effect without a restart where they can.**
+  Feature 26 is now finished behind the scenes: a new model entry can be loaded at once, and
+  a removed one stops taking chats. The Settings page's part needs a sketch first.

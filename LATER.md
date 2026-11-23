@@ -213,13 +213,16 @@ The spec is silent; decide later:
 
 ## Proxies (sprint 9, 10.3)
 
-The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the owner (2026-11-21):** this computer's addresses never go through a proxy; to build next sprint (HANDOFF.md).
+The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 
-- a release build sends requests for a Hugging Face address on this
-  computer (`[hf] base_url` = `http://127.0.0.1:...`, a local mirror)
-  through a proxy set in the environment or Windows' Internet settings
-  unless their exceptions list it; always going direct for this computer's
-  addresses would avoid that.
+- **Built (milestone 13.7, the owner's answer of 2026-11-21, OVERNIGHT-DECISIONS.md 163):**
+  this computer's addresses (a local mirror in `[hf] base_url`) always go
+  direct, even when the environment or Windows' Internet settings name a
+  proxy.
+- a name that only looks up to a loopback address (through DNS or the
+  hosts file) still goes through a configured proxy: only `localhost`,
+  names ending `.localhost` and loopback addresses written out go direct
+  (the conductor's choice in the 13.7 review).
 - `tower` (spec R-7, "for middleware") is added when something built needs
   middleware (OVERNIGHT-DECISIONS.md 142).
 

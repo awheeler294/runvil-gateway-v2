@@ -112,6 +112,13 @@ hyper = { version = "1.12.0", default-features = false, features = ["server", "h
 # version and build; made direct, nothing new enters the tree.
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server", "service", "http1"] }
+# MIT OR Apache-2.0, no libraries of its own. Already in the tree through
+# hyper-util's proxy reading (reqwest's `system-proxy`); made direct, nothing
+# new enters the tree. Reads a proxy's user and password back from the
+# `Basic` value hyper-util gives, so this computer's addresses can go direct
+# while every other request keeps the computer's proxy (OVERNIGHT-DECISIONS.md
+# 163).
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 # MIT OR Apache-2.0. The Windows job object that ends model servers with the
 # Gateway (S-1.22), and starting them with no console window (S-1.7)
 # (PLAN.md list). Already in the tree through tokio and others.

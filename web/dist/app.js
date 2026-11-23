@@ -6529,8 +6529,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const url = resolved(page);
     return url !== null && url.origin !== "null" ? url : new URL(BASE);
   }
+  function readAddress(href) {
+    return href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+  }
   function anchorInText(href) {
-    const read2 = href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+    const read2 = readAddress(href);
     return read2.startsWith("#") && read2.length > 1 && read2[1] !== "/";
   }
   function linkAllowed(href, page = BASE) {
@@ -6618,12 +6621,55 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return wrapped;
   }
 
+  // src/core/card-anchors.ts
+  function headingName(text8) {
+    return text8.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+  }
+  function headingNames(card2) {
+    const names = /* @__PURE__ */ new Map();
+    for (const heading of Array.from(card2.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+      const base = headingName(heading.textContent ?? "");
+      let name = base;
+      for (let repeat2 = 1; names.has(name); repeat2 += 1) {
+        name = `${base}-${repeat2}`;
+      }
+      names.set(name, heading);
+    }
+    return names;
+  }
+  function anchorTarget(card2, href) {
+    if (!anchorInText(href)) {
+      return null;
+    }
+    const fragment = readAddress(href).slice(1);
+    let name = fragment;
+    try {
+      name = decodeURIComponent(fragment);
+    } catch {
+    }
+    const names = headingNames(card2);
+    return names.get(name) ?? names.get(name.toLowerCase()) ?? null;
+  }
+  function followAnchors(body) {
+    body.addEventListener("click", (event) => {
+      const clicked = event.target;
+      const link = clicked?.closest?.("a[href]");
+      const href = link?.getAttribute("href");
+      if (link == null || href == null || !body.contains(link) || !anchorInText(href)) {
+        return;
+      }
+      event.preventDefault();
+      anchorTarget(body, href)?.scrollIntoView({ block: "start" });
+    });
+  }
+
   // src/screens/discover/draw-card.ts
   function drawCard() {
     const part = element("section", "rv-card-part");
     part.hidden = true;
     const title = element("h3", "rv-q-title rv-card-title", "README");
     const body = element("div", "rv-card");
+    followAnchors(body);
     part.append(title, body);
     let shown2 = null;
     let cleaner;

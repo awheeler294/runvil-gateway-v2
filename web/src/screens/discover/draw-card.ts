@@ -1,10 +1,12 @@
 // Draws the selected repo's "README" (S-20.16): its model card, cleaned
 // (core/card.ts, S-3.14) before it is put on the page, with "Scroll sideways
-// for more" above each table or code block too wide for the panel. A card
+// for more" above each table or code block too wide for the panel, and its
+// anchors scrolling to their headings inside it (card-anchors.ts). A card
 // still asked, missing (404), failed or that cannot be cleaned is left out.
 // The card is drawn again only when its text changes; the stop ends the
 // watch on the wide blocks' sizes.
 
+import { followAnchors } from "../../core/card-anchors.ts";
 import { type Cleaner, cleanCard, makeCleaner, wrapWide } from "../../core/card.ts";
 import { element } from "../../core/frame.ts";
 import type { Stop } from "../../core/store.ts";
@@ -23,6 +25,7 @@ export function drawCard(): CardPart {
   part.hidden = true;
   const title = element("h3", "rv-q-title rv-card-title", "README");
   const body = element("div", "rv-card");
+  followAnchors(body);
   part.append(title, body);
   let shown: string | null = null;
   let cleaner: Cleaner | null | undefined;

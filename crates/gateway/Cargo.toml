@@ -15,13 +15,17 @@ path = "src/main.rs"
 [dependencies]
 aws-lc-rs.workspace = true
 axum.workspace = true
+base64.workspace = true
 clap.workspace = true
 dirs.workspace = true
 dotenvy.workspace = true
 futures-util.workspace = true
 hmac.workspace = true
 hyper.workspace = true
-hyper-util.workspace = true
+# `client-proxy` and `client-proxy-system`: the computer's proxy settings,
+# read as reqwest's `system-proxy` reads them (already on through it), so
+# this computer's addresses can go direct (OVERNIGHT-DECISIONS.md 163).
+hyper-util = { workspace = true, features = ["client-proxy", "client-proxy-system"] }
 linkme.workspace = true
 minijinja.workspace = true
 # Downloads the llama.cpp build from GitHub (S-13) and talks to Hugging

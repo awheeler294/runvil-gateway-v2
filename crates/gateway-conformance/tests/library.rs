@@ -229,6 +229,8 @@ mod tests {
             "a file that is not GGUF leaves the values unknown: {junk}"
         );
         assert_eq!(junk["native_context"], json!(null));
+        // An unreadable header loads with 32,768 (S-11.4; OVERNIGHT-DECISIONS.md 162).
+        assert_eq!(junk["load_settings"]["context"], json!(32_768));
         assert_eq!(junk["vision"], json!(false));
 
         let (status, qwen) = get(

@@ -70,14 +70,22 @@ pub(crate) enum Named {
     NotOne,
 }
 
+/// The context a model found on disk loads with (S-11.4): 32,768 tokens,
+/// or its own maximum `native` from its header when that is smaller; a
+/// header that cannot be read, or gives no maximum, means 32,768 (the
+/// owner's answer, OVERNIGHT-DECISIONS.md 162).
+pub(crate) fn found_context(native: Option<u64>) -> u64 {
+    native
+        .filter(|native| *native > 0)
+        .map_or(FOUND_CONTEXT, |native| native.min(FOUND_CONTEXT))
+}
+
 /// The entry a model found on disk named `name` loads with (S-19.4): its
 /// `source` is its file `file` (its name when it has none on disk), its
 /// header giving `native` tokens at most. Its other keys are left out, so
 /// the model list shows the defaults (S-9.2: `chat`, `""`).
 fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> LocalModel {
-    // An unknown maximum sets nothing: the model server uses its own, so
-    // the model is never given more than it has (OVERNIGHT-DECISIONS.md).
-    let context = native.map(|native| native.min(FOUND_CONTEXT));
+    let context = found_context(native);
     let eight_bits = || Some(Written::Text(FIRST_RUN_MEMORY_FORMAT.to_owned()));
     LocalModel {
         name: name.to_owned(),
@@ -85,9 +93,7 @@ fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> Loc
             || name.to_owned(),
             |file| file.to_string_lossy().into_owned(),
         ),
-        context: context
-            .and_then(|context| u32::try_from(context).ok())
-            .filter(|context| *context > 0),
+        context: u32::try_from(context).ok(),
         cache_type_k: eight_bits(),
         cache_type_v: eight_bits(),
         ..LocalModel::default()

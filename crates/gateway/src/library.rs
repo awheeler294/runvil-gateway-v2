@@ -438,7 +438,7 @@ impl Library {
         let native_context = facts::native_context(header);
         let context = match known.added_by {
             "config" => known.context.map(u64::from),
-            _ => native_context.map(|native| native.min(FOUND_CONTEXT)),
+            _ => Some(target::found_context(native_context)),
         };
         Details {
             model: given,

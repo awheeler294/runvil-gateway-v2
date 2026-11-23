@@ -7,7 +7,8 @@
 // `style`, `class`, `id` and `data-` attribute are dropped. DOMPurify parses
 // in an inert document of its own and gives back the cleaned nodes, never
 // HTML text to parse again. Links keep their address only when it is an
-// anchor within the text, or leads to
+// anchor within the text (a click scrolls to its heading in the card,
+// card-anchors.ts), or leads to
 // `http:`, `https:` or `mailto:` outside the Gateway's own pages (a link to
 // one of those, relative or on the page's origin, shows as plain text:
 // DECISIONS.md D-113 and the owner's answer, OVERNIGHT-DECISIONS.md 69 b);
@@ -105,14 +106,20 @@ function pageAddress(page: string): URL {
   return url !== null && url.origin !== "null" ? url : new URL(BASE);
 }
 
+/** `href` read as the browser reads it: tabs and line breaks dropped, spaces at either end ignored. */
+export function readAddress(href: string): string {
+  return href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+}
+
 /**
  * Whether `href` is an anchor within the text itself (S-3.14, DECISIONS.md
- * D-113): `#` and a name, read as the browser reads it (tabs and line
- * breaks dropped, spaces at either end ignored), but not one of the page's
- * screen addresses, `#/...` (S-20.7), and not a bare `#`.
+ * D-113): `#` and a name, read as the browser reads it ([`readAddress`]),
+ * but not one of the page's screen addresses, `#/...` (S-20.7), and not a
+ * bare `#`. A click on one scrolls to its heading in the card
+ * (card-anchors.ts).
  */
 export function anchorInText(href: string): boolean {
-  const read = href.replace(/[\t\n\r]/g, "").replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
+  const read = readAddress(href);
   return read.startsWith("#") && read.length > 1 && read[1] !== "/";
 }
 

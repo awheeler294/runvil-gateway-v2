@@ -7,6 +7,7 @@
 //! token only to `api.github.com` itself, over https on port 443, and never
 //! with a file download.
 
+pub(crate) mod proxy;
 pub(crate) mod releases;
 
 use std::time::{Duration, SystemTime};
@@ -213,18 +214,19 @@ pub(crate) fn user_agent() -> String {
 }
 
 /// The start of every client for places off this computer (GitHub, Hugging
-/// Face). A release build follows the computer's proxy settings, through
-/// reqwest's `system-proxy` (spec R-7): the `HTTPS_PROXY`, `HTTP_PROXY`,
-/// `ALL_PROXY` and `NO_PROXY` variables, else Windows' Internet settings.
-/// Test builds (any build with debug assertions, R-41) use no proxy, so a
-/// test never reads the computer's proxy settings (spec R-42;
-/// OVERNIGHT-DECISIONS.md 143).
+/// Face). A release build follows the computer's proxy settings, read as
+/// reqwest's `system-proxy` reads them (spec R-7): the `HTTPS_PROXY`,
+/// `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` variables, else Windows'
+/// Internet settings; this computer's own addresses always go direct
+/// ([`proxy`], OVERNIGHT-DECISIONS.md 163). Test builds (any build with
+/// debug assertions, R-41) use no proxy, so a test never reads the
+/// computer's proxy settings (spec R-42; OVERNIGHT-DECISIONS.md 143).
 pub(crate) fn outside_client() -> reqwest::ClientBuilder {
     let builder = Client::builder();
     if cfg!(debug_assertions) {
         builder.no_proxy()
     } else {
-        builder
+        proxy::through(builder, proxy::computer())
     }
 }
 

@@ -2379,3 +2379,16 @@ The owner is asleep; these are within the spec and easy to change later.
      dirty check answer, so Revert stays offered. **For the owner:**
      recommendation: ask the spec side to move `source` into the load
      settings in S-11.1.
+
+## Sprint 13, milestone 13.7 (feature 3: the owner's answers 161 to 163)
+
+388. **Card heading names follow GitHub's rule** (lower case, punctuation
+     dropped, spaces to `-`, repeats get `-1`, `-2`), kept in the page's
+     memory only; a link to a name with no heading does nothing. A header
+     read that times out also loads with 32,768 tokens; model-info shows
+     the same.
+389. **What counts as this computer for the proxy rule:** `localhost`,
+     `localhost.`, any `*.localhost` name, 127.x in any spelling, `[::1]`
+     and an IPv4 loopback written as IPv6. Names that point here only
+     through DNS or the hosts file still follow the proxy (LATER.md).
+     The proxy's user and password are kept exactly, `%` included.

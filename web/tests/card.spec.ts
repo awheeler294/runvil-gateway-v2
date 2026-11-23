@@ -4,7 +4,9 @@
 // nothing (no script, no event handler, no `javascript:` or `data:`
 // address, no frame, form, style or SVG survives); outside links open in a
 // new tab without telling the site where they came from, anchors within the
-// text stay links (D-113), and links to the page's
+// text stay links (D-113) that scroll to their heading inside the card,
+// the page's address unchanged (OVERNIGHT-DECISIONS.md 161), and links to
+// the page's
 // own pages show as plain text; `https:` pictures load,
 // others lose their address; wide tables and code scroll sideways with
 // "Scroll sideways for more"; a repo without a card (404) or whose card
@@ -69,6 +71,13 @@ const HOSTILE_CARD = [
   "```",
   "short",
   "```",
+  "",
+  // Room enough that the "Usage" heading the `#usage` link leads to is
+  // further down the card.
+  ...Array.from({ length: 40 }, (_, at) => `Filler line ${at + 1}.\n`),
+  "## Usage",
+  "",
+  "How to use it.",
 ].join("\n");
 
 /** The fake Gateway's state and the calls the page made. */
@@ -202,6 +211,14 @@ async function cardIsCleaned(page: Page, open: Open): Promise<void> {
   await expect(card.locator(".rv-card-hint").nth(1)).toBeHidden();
   await expect(wide.first().locator("table")).toHaveCount(1);
   await expect(wide.nth(1).locator("pre")).toHaveCount(1);
+
+  // An anchor scrolls to its heading inside the card, and the page's
+  // address stays as it was (the owner's answer, OVERNIGHT-DECISIONS.md 161).
+  const address = opened.frame().url();
+  await card.locator("a[href]", { hasText: /^own$/ }).click();
+  await expect(card.locator("h2", { hasText: "Usage" })).toBeInViewport();
+  expect(opened.frame().url(), "the page's address is unchanged").toBe(address);
+  await expect(root.locator(".rv-disc-details"), "still on Discover").toBeVisible();
 
   // No card (404), or a failed one: no "README" at all.
   await rows(root).nth(1).locator(".rv-disc-pick").click();

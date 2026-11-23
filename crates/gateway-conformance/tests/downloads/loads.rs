@@ -58,6 +58,9 @@ fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit
     let root = hf_root(&setup.home);
     let big = "acme/Big-GGUF:Q8_0";
     let small = "acme/Small-GGUF:Q8_0";
+    // A header that cannot be read loads with 32,768 too, not the model
+    // server's own size (OVERNIGHT-DECISIONS.md 162).
+    let junk = "acme/Junk-GGUF:Q8_0";
     hf::add_file(
         &root,
         "acme/Big-GGUF",
@@ -72,9 +75,10 @@ fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit
         &gguf("qwen3", 8192),
     )
     .unwrap();
+    hf::add_file(&root, "acme/Junk-GGUF", "Junk-Q8_0.gguf", b"not a header").unwrap();
     let found = &setup.found;
     let key = found.bearer();
-    for (id, source) in [(1, big), (2, small)] {
+    for (id, source) in [(1, big), (2, small), (3, junk)] {
         let answer = start(found, &[&key], &json!({"source": source}));
         assert_eq!(answer.status, 202, "{}", answer.text());
         let done = wait_for(found, id, |row| row["status"] != json!("running"));
@@ -82,7 +86,11 @@ fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit
     }
     let note = "This model's own limit is 8,192 tokens, below the 32,768 that Workshop's chat \
                 needs, so Workshop's chat may not accept it.";
-    for (name, context, warning) in [(big, 32_768, Value::Null), (small, 8192, json!(note))] {
+    for (name, context, warning) in [
+        (big, 32_768, Value::Null),
+        (small, 8192, json!(note)),
+        (junk, 32_768, Value::Null),
+    ] {
         let body = json!({"model": name}).to_string();
         let answer = post(found.port, "/admin/load-model", &[&key], &body).unwrap();
         assert_eq!(answer.status, 200, "{}", answer.text());
@@ -112,7 +120,7 @@ fn c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit
         .filter(|run| run.start.is_some())
         .map(|run| run.args.ctx_size)
         .collect();
-    assert_eq!(sizes, [Some(32_768), Some(8192)]);
+    assert_eq!(sizes, [Some(32_768), Some(8192), Some(32_768)]);
     finish(setup);
 }
 

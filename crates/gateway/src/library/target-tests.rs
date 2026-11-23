@@ -54,13 +54,6 @@ async fn s11_4_s10_5_a_download_loads_with_32768_tokens_or_its_own_smaller_maxim
         None,
         true,
     );
-    download(
-        &models_dir,
-        ("acme", "Junk-GGUF", "Q8_0"),
-        &[("Junk-Q8_0.gguf", b"not a header")],
-        None,
-        true,
-    );
     let library = library(&models_dir, Vec::new());
     let eight_bits = Some(Written::Text("q8_0".to_owned()));
 
@@ -84,12 +77,6 @@ async fn s11_4_s10_5_a_download_loads_with_32768_tokens_or_its_own_smaller_maxim
     // Below 32,768: the note of S-11.4 (D-122) goes with the load.
     assert_eq!(small.own_limit, Some(8192));
     assert_eq!(big.own_limit, None);
-    let junk = target(&library, Some("acme/Junk-GGUF:Q8_0")).await.unwrap();
-    assert_eq!(
-        junk.model.context, None,
-        "an unknown maximum: the model server's own (OVERNIGHT-DECISIONS.md)"
-    );
-    assert_eq!(junk.own_limit, None);
     assert!(
         target(&library, Some("acme/None-GGUF:Q8_0"))
             .await
@@ -99,6 +86,42 @@ async fn s11_4_s10_5_a_download_loads_with_32768_tokens_or_its_own_smaller_maxim
         Arc::clone(&library).target(None).await.unwrap(),
         Named::NotOne
     ));
+}
+
+/// A model found on disk whose header cannot be read loads with 32,768
+/// tokens, as S-11.4 reads, not the model server's own size, and with no
+/// note (the owner's answer, OVERNIGHT-DECISIONS.md 162).
+#[tokio::test]
+async fn s11_4_a_found_model_whose_header_cannot_be_read_loads_with_32768_tokens() {
+    let scratch = Scratch::new("target-unreadable");
+    let models_dir = scratch.join("models");
+    download(
+        &models_dir,
+        ("acme", "Junk-GGUF", "Q8_0"),
+        &[("Junk-Q8_0.gguf", b"not a header")],
+        None,
+        true,
+    );
+    let zero = Builder::new()
+        .string("general.architecture", "qwen3")
+        .u32("qwen3.context_length", 0)
+        .bytes();
+    download(
+        &models_dir,
+        ("acme", "Zero-GGUF", "Q8_0"),
+        &[("Zero-Q8_0.gguf", &zero)],
+        None,
+        true,
+    );
+    let library = library(&models_dir, Vec::new());
+    let eight_bits = Some(Written::Text("q8_0".to_owned()));
+    for name in ["acme/Junk-GGUF:Q8_0", "acme/Zero-GGUF:Q8_0"] {
+        let found = target(&library, Some(name)).await.unwrap();
+        assert_eq!(found.model.context, Some(32_768), "{name}");
+        assert_eq!(found.model.cache_type_k, eight_bits, "{name}");
+        assert_eq!(found.model.cache_type_v, eight_bits, "{name}");
+        assert_eq!(found.own_limit, None, "{name}: no note");
+    }
 }
 
 #[tokio::test]
