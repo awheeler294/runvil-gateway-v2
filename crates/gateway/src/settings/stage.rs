@@ -1,0 +1,356 @@
+//! Staging a settings edit (feature 26, part 26d): `PUT /admin/config`
+//! (S-2.7) checks an edited configuration and keeps it as a staged edit,
+//! `gateway.toml.next` and, when keys change, `gateway.secrets.toml.next`
+//! ([`files`]); nothing takes effect until it is applied (S-2.9, part
+//! 26e). The review (`GET /admin/config-pending`, `GET /admin/config-dirty`,
+//! S-2.8, [`review`]) and the revert (`POST /admin/config-revert`, S-2.10)
+//! read and delete those files. The routes are in `stage/routes.rs`; the
+//! three run one at a time ([`super::lock`]).
+//!
+//! A staged edit is refused, in S-2.7's order, when the document holds
+//! `active_profile` (S-2.5); when it changes a setting only a hand edit
+//! changes (S-2.11, S-11.24, [`refusals`]); when it gives `[hf] cache_dir`
+//! or a new `[hf] token` while an environment variable decides it (S-2.2,
+//! S-2.17); and when the whole result fails a check a load would make
+//! (S-2.4, S-2.5, S-2.17 to S-2.20), every problem in one answer, with
+//! `${NAME}` resolved against the environment and `.env` as they are now.
+//! A refusal stages nothing. Keys are handled as [`secrets`] says; the
+//! staged file is the file on disk edited as [`document`] says.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+use toml::Table;
+
+use super::network::READ_CAP;
+use super::store::{Raw, Store};
+use super::view::config;
+use super::view::secrets::STARS;
+use super::{Folders, SettingsError, dot_env, expand, parse_against, unsaved_key};
+use crate::startup::places::Places;
+
+mod document;
+pub(crate) mod files;
+mod hf_cache;
+mod refusals;
+pub(crate) mod review;
+mod routes;
+mod secrets;
+
+/// S-2.5's problem with a document holding `active_profile`.
+const ACTIVE_PROFILE: &str =
+    "active_profile is not a setting: the profile is chosen with POST /admin/switch-profile";
+
+/// What staging reads besides the document sent.
+pub(crate) struct Place<'a> {
+    /// The settings file; `.env` is beside it.
+    pub(crate) settings_file: &'a Path,
+    /// The saved keys.
+    pub(crate) store: &'a Store,
+    /// The places as the environment gives them (the Hugging Face cache's
+    /// included), before any settings: for S-2.20's overlap check.
+    pub(crate) places: &'a Places,
+    /// The environment.
+    pub(crate) var: &'a dyn Fn(&str) -> Option<String>,
+    /// The environment, for paths.
+    pub(crate) var_os: &'a dyn Fn(&str) -> Option<OsString>,
+    /// When the request stops waiting: past it, nothing is staged.
+    pub(crate) deadline: Option<std::time::Instant>,
+}
+
+/// Why an edit was not staged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// 400 `malformed_request`: the body is not a document.
+    Malformed(String),
+    /// 422 `config_write_rejected`, with the message.
+    Rejected(String),
+    /// 422 `set_by_environment`, with the message.
+    SetByEnvironment(String),
+    /// 500 `config_read_error`: the settings file cannot be read; why,
+    /// for the log.
+    Unreadable(String),
+    /// 500 `config_write_error`: a staged file cannot be written; why.
+    NotWritten(String),
+    /// The request's time limit passed before anything was written.
+    Late,
+}
+
+/// The `config` object of the request body `body` (S-2.7).
+fn document_of(body: &[u8]) -> Result<Map<String, Value>, Refusal> {
+    let value: Value = serde_json::from_slice(body)
+        .map_err(|error| Refusal::Malformed(format!("the body is not JSON: {error}")))?;
+    let Value::Object(mut body) = value else {
+        return Err(Refusal::Malformed(
+            "the body must be a JSON object with a `config` object".to_owned(),
+        ));
+    };
+    match body.remove("config") {
+        Some(Value::Object(config)) => Ok(config),
+        _ => Err(Refusal::Malformed(
+            "the body has no `config` object: send the whole configuration, as GET /admin/config gives it".to_owned(),
+        )),
+    }
+}
+
+/// Stages the edit in `body` (S-2.7): the staged files written, or the
+/// refusal; nothing is staged when refused.
+pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refusal> {
+    let sent = document_of(body)?;
+    let path = place.settings_file;
+    let rejected = |problems: Vec<String>| {
+        Refusal::Rejected(
+            SettingsError::Invalid {
+                path: path.to_path_buf(),
+                problems,
+            }
+            .to_string(),
+        )
+    };
+    if sent.contains_key("active_profile") {
+        return Err(rejected(vec![ACTIVE_PROFILE.to_owned()]));
+    }
+    let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
+    let applied = place.store.raw();
+    let staged_keys = files::staged_keys(path, place.store).ok().flatten();
+    let staged_file: Option<Table> = files::read_next(path)
+        .ok()
+        .flatten()
+        .and_then(|text| text.parse().ok());
+    let mut wanted = sent.clone();
+    let plan = secrets::plan(
+        &mut wanted,
+        &secrets::Current {
+            disk: &disk,
+            applied: applied.as_deref().unwrap_or_default(),
+            staged: staged_keys.as_deref(),
+            staged_file: staged_file.as_ref(),
+        },
+    );
+    let text = document::merged(&disk_text, &wanted).map_err(Refusal::Unreadable)?;
+    let staged: Table = text.parse().unwrap_or_default();
+    let hand = refusals::hand_edits(&sent, &disk, &staged);
+    if !hand.is_empty() {
+        return Err(Refusal::Rejected(format!(
+            "these settings can only be changed by editing gateway.toml: {}",
+            hand.join(", ")
+        )));
+    }
+    if let Some(name) = refusals::cache_set_by(&sent, &disk, place.var) {
+        return Err(Refusal::SetByEnvironment(format!(
+            "The Hugging Face cache location is set by the environment variable {name}."
+        )));
+    }
+    if plan.new_hf_token && refusals::token_set_by(&disk, place.var) {
+        return Err(Refusal::SetByEnvironment(
+            "The Hugging Face token is set by the environment variable HF_TOKEN.".to_owned(),
+        ));
+    }
+    let mut problems = checked(place, &text, (&disk, &staged), plan.problems);
+    problems.extend(star_keys(&staged));
+    if !problems.is_empty() {
+        return Err(rejected(problems));
+    }
+    let keys = keys_to_stage(place.store, &plan.keys, &applied)?;
+    // A request that stopped waiting stages nothing (decision 13).
+    if place
+        .deadline
+        .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+    {
+        return Err(Refusal::Late);
+    }
+    files::write(path, place.store, &text, keys.as_deref()).map_err(Refusal::NotWritten)
+}
+
+/// The text written at `[hf] cache_dir` in `table`.
+fn cache_text(table: &Table) -> Option<&toml::Value> {
+    table.get("hf")?.as_table()?.get("cache_dir")
+}
+
+/// Every problem of the staged file `text` (S-2.4), checked as a load
+/// would check it, with the file on disk `disk` to compare models with
+/// (S-11.16, S-11.21), S-2.17's checks when the edit changes the cache
+/// (the table `staged`), S-2.20's overlaps, and `more` (the keys'). A
+/// problem found twice is said once.
+fn checked(
+    place: &Place<'_>,
+    text: &str,
+    (disk, staged): (&Table, &Table),
+    more: Vec<String>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    if text.len() > READ_CAP {
+        problems.push(
+            "the settings file would be larger than 1 MiB, which the Gateway cannot read"
+                .to_owned(),
+        );
+    }
+    let dot_env = dot_env::read(&dot_env::beside(place.settings_file));
+    let values = dot_env.values;
+    let var = |name: &str| {
+        (place.var)(name).or_else(|| {
+            values
+                .iter()
+                .find(|(found, _)| found == name)
+                .map(|(_, value)| value.clone())
+        })
+    };
+    let mut on_disk = disk.clone();
+    expand::expand(&mut on_disk, &var, &mut Vec::new());
+    let cache = cache_text(staged).filter(|value| cache_text(disk) != Some(*value));
+    let cache_problem = cache.map(|value| {
+        value
+            .as_str()
+            .and_then(|text| hf_cache::problem(text, &place.places.home, place.var_os))
+    });
+    let parsed = parse_against(
+        place.settings_file,
+        text,
+        &var,
+        dot_env.problems,
+        &mut unsaved_key,
+        Some(&on_disk),
+    );
+    match parsed {
+        Ok(_) => {}
+        Err(SettingsError::Invalid {
+            problems: found, ..
+        }) => problems.extend(found),
+        Err(other) => problems.push(other.to_string()),
+    }
+    // S-2.20, judged from the staged folders whatever else is wrong; after
+    // a failed check of S-2.17 on the cache, its first problem is said.
+    if !matches!(cache_problem, Some(Some(_))) {
+        problems.extend(overlaps(place, staged, &var));
+    }
+    if let Some(found) = cache_problem {
+        // S-2.17's own checks take the place of the start-up ones.
+        problems.retain(|problem| !problem.starts_with("hf.cache_dir ("));
+        problems.extend(found);
+    }
+    problems.extend(more);
+    let mut seen = std::collections::BTreeSet::new();
+    problems.retain(|problem| seen.insert(problem.clone()));
+    problems
+}
+
+/// The staged store for `keys`, new keys encrypted (S-2.13); `None` when
+/// it is the store as applied (`applied`), so no staged store is written.
+/// A store that cannot be read is kept as it is: keys cannot be staged
+/// over it.
+fn keys_to_stage(
+    store: &Store,
+    keys: &[secrets::Key],
+    applied: &Result<Vec<Raw>, String>,
+) -> Result<Option<Vec<Raw>>, Refusal> {
+    let unchanged = match applied {
+        Ok(applied) => {
+            keys.len() == applied.len()
+                && keys
+                    .iter()
+                    .zip(applied)
+                    .all(|(key, had)| matches!(key, secrets::Key::Kept(raw) if raw == had))
+        }
+        Err(_) => keys.is_empty(),
+    };
+    if unchanged {
+        return Ok(None);
+    }
+    if let Err(why) = applied {
+        return Err(Refusal::NotWritten(format!(
+            "{why}; it is kept as it is, so keys cannot be staged until it can be read"
+        )));
+    }
+    keys.iter()
+        .map(|key| match key {
+            secrets::Key::Kept(raw) => Ok(raw.clone()),
+            secrets::Key::New(setting, typed) => store.seal(setting, &typed.0),
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+        .map_err(Refusal::NotWritten)
+}
+
+#[cfg(test)]
+#[path = "stage-tests.rs"]
+mod tests;
+
+/// S-2.20's problems of the folders the staged file `staged` places, its
+/// references resolved through `var`.
+fn overlaps(
+    place: &Place<'_>,
+    staged: &Table,
+    var: &dyn Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    let mut resolved = staged.clone();
+    expand::expand(&mut resolved, var, &mut Vec::new());
+    let section = |name: &str| resolved.get(name).and_then(toml::Value::as_table);
+    let text = |name: &str, key: &str| {
+        section(name)
+            .and_then(|table| table.get(key))
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned)
+    };
+    let scan_dirs = section("local").and_then(|local| local.get("scan_dirs"));
+    let folders = Folders::checked(
+        text("local", "cache_dir"),
+        text("local", "model_storage_dir"),
+        text("hf", "cache_dir"),
+        scan_dirs,
+        &mut Vec::new(),
+    );
+    let folder = place
+        .settings_file
+        .parent()
+        .unwrap_or_else(|| Path::new(""));
+    let placed = folders.placed(&place.places.home, folder);
+    place
+        .places
+        .clone()
+        .with_folders(&placed)
+        .overlaps(place.var_os)
+}
+
+/// A problem for each key in the staged file `staged` written as `"***"`,
+/// which stands for a key and is never one (S-2.7): it would otherwise be
+/// sent to a provider as the key.
+pub(crate) fn star_keys(staged: &Table) -> Vec<String> {
+    let mut found = Vec::new();
+    stars_in(staged, "", &mut found);
+    found
+}
+
+/// [`star_keys`] for `table`, at `path`.
+fn stars_in(table: &Table, path: &str, found: &mut Vec<String>) {
+    for (key, value) in table {
+        let here = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        match value {
+            toml::Value::String(text)
+                if text == STARS && matches!(key.as_str(), "api_key" | "token") =>
+            {
+                found.push(format!(
+                    "{here}: \"***\" stands for a key and is never written as one; send the key itself, or \"***\" only where a key is kept"
+                ));
+            }
+            toml::Value::Table(inner) => stars_in(inner, &here, found),
+            toml::Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    if let Some(inner) = item.as_table() {
+                        let named = config::label(
+                            inner.get("id").and_then(toml::Value::as_str),
+                            inner.get("name").and_then(toml::Value::as_str),
+                            index,
+                        );
+                        stars_in(inner, &format!("{here}.{named}"), found);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}

@@ -30,36 +30,32 @@ S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
-S-2.1
-S-2.2  partly built: refusing a staged token while `HF_TOKEN` decides (S-2.7) comes with staging (feature 26d); `source` in `GET /admin/config` is built
-S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
-S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
+S-2.1  partly built: an apply writing `gateway.toml` (S-2.9, part 26e); a new section is already placed in this order in a staged file (part 26d)
+S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
+S-2.5  partly built: keeping the keys with no effect when an apply writes the file (S-2.9; a staged file keeps them)
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`, and the values in effect after an apply (S-2.9, feature 26f)
-S-2.7
-S-2.8
-S-2.9
-S-2.10
-S-2.11  partly built: refusing a staged change to these settings (S-2.7, feature 26d); `changeable: false` in `GET /admin/config` is built
-S-2.12  partly built: `status` and `hint` on the review (S-2.8), the endpoint list (S-16) and the Hugging Face token route (S-17.8) come with those routes (the hint itself, `GET /admin/env`'s and `GET /admin/config`'s are built)
-S-2.13  partly built: the store, the key file and the Gateway's own saved key are built; keys sent in a staged edit (`gateway.secrets.toml.next`, S-2.7), moved into the store by an apply that also removes the setting's value from `gateway.toml` and an endpoint's key with the endpoint, the store read again after each apply, and the apply's 500 `config_write_error` while the key file is damaged (S-2.9) come with feature 26 (26d, 26e)
-S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, and `GET /admin/config` shows them as `status: "reenter"`; `reenter` on the endpoint list (S-16) and entering a key again by staging and applying it (S-2.7, S-2.9) are not built
+S-2.7  partly built: `force` is not read (choosing the embedding model, S-15.39, is not built); the page's new entry for a model found on disk (S-20.30) comes with the page
+S-2.9  partly built: only the lock that makes staging and reverting wait for each other, and a staged file that keeps comments and layout (part 26d); applying itself (parts 26e, 26f)
+S-2.12  partly built: `status` and `hint` on the endpoint list (S-16) and the Hugging Face token route (S-17.8) come with those routes (the hint itself, `GET /admin/env`'s, `GET /admin/config`'s and the review's `"***"` are built)
+S-2.13  partly built: the store, the key file, the Gateway's own saved key and keys sent in a staged edit (`gateway.secrets.toml.next`) are built; moving them into the store by an apply that also removes the setting's value from `gateway.toml` and an endpoint's key with the endpoint, the store read again after each apply, and the apply's 500 `config_write_error` while the key file is damaged (S-2.9, part 26e)
+S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, `GET /admin/config` shows them as `status: "reenter"`, and a staged edit keeps them or stages a new key; `reenter` on the endpoint list (S-16) and the apply that makes a new key take effect (S-2.9) are not built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
-S-2.17  partly built: the checks on a staged value (S-2.7, feature 26d) and the earlier locations in `hf-cache-history.toml` (feature 26f); the report in `GET /admin/config` is built
+S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f)
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the file options of `extra_args` (S-11.15 step 6), the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters and download folders
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
-S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19); staged edits (feature 26)
+S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
 S-2.21  partly built: `request_monitor` is read and checked but has no effect yet (S-21)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
-S-2.25  partly built: a token saved from the Settings page; `[hf] cache_dir`'s checks of S-2.17 beyond S-2.18 and being an absolute path
+S-2.25  partly built: a token saved from the Settings page reaching Hugging Face after an apply (S-2.9)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.27  partly built: the sections are read and checked; connections and online models (S-16), web search (S-23.8) and speech (S-23.2, S-23.3) are not built
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
 S-2.32  partly built: keeping the keys with no effect when an apply writes the file (S-2.9); the keys with an effect have it only as their sections are built
-S-2.33  partly built: the shared safe writer is built and used for `gateway.state.toml`, `gateway.secrets.toml` (the Gateway's own key, S-2.15) and the first-run files (linked into place, never replacing one), with the backup kept and put back where a rename cannot replace a file (tested through a stand-in rename, OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` and the store's `.previous` copy (S-2.9), the staged files (S-2.7) and the named-key file (S-3.16) come with their features
+S-2.33  partly built: the shared safe writer is built and used for `gateway.state.toml`, `gateway.secrets.toml` (the Gateway's own key, S-2.15), the first-run files (linked into place, never replacing one) and the staged files (S-2.7), with the backup kept and put back where a rename cannot replace a file (tested through a stand-in rename, OVERNIGHT-DECISIONS.md 103); applying `gateway.toml` and the store's `.previous` copy (S-2.9) and the named-key file (S-3.16) come with their features
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
 S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, web search, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
@@ -258,7 +254,7 @@ S-10.28  partly built: the refusals of load settings, chat templates, cards, `co
 S-10.29  partly built: only from a `[[local_model]]` entry (`--fit on` with no layer count, the same options as `"auto"`, OVERNIGHT-DECISIONS.md 332); `gpu_layers = -1` on the load route (S-11.7); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.30
 S-10.31
-S-10.32  partly built: a staged edit naming more local models than the limit (S-2.4, S-2.9)
+S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
 S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_predict` and `chat_template_file` reach the model server; the others (`n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `chat_template`, `extra_args`, `env` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
 S-11.2  partly built: staged edits and apply (S-2.4, S-2.7); the load route's 400 `invalid_load_settings` (S-10.5)
 S-11.3  partly built: the model's `extra_args` last and winning (the MVP has no `extra_args`); the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line counting as the same (S-10.7)
@@ -273,16 +269,15 @@ S-11.11  partly built: the `extra_args` exceptions (`--metrics` or `--no-metrics
 S-11.12
 S-11.13  partly built: the fallback for the options of S-11.9, S-11.10 and S-11.12 (no such settings in the MVP); feeding `GET /admin/llama/options` (S-11.14)
 S-11.14
-S-11.15  partly built: the checks are built (part 26c) but no list reaches them until staging (part 26d) checks a staged list
-S-11.16  partly built: the start-up half (step 6 only, for hand-written lists) is built; the staged half compares with the file on disk but is called only once staging exists (part 26d)
+S-11.15  partly built: the checks reach staged lists (part 26d); a list reaching the model server at launch (feature 12)
 S-11.17
 S-11.18  partly built: only the checks (blank is not set; not text; the size limit); writing the template file at launch, `reload_required` and deleting the file when the model stops (feature 12)
 S-11.19  partly built: giving way to `--chat-template` or `--chat-template-file` in `extra_args` and to `chat_template` (S-11.18), neither read yet; taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
-S-11.20  partly built: the check is built (part 26c) but nothing calls it yet: staging (part 26d), the check route (S-11.22) and the check before each load (S-11.21, feature 12)
-S-11.21  partly built: a hand-written template does not stop start-up; the staging case is built as a function that staging calls (part 26d); the load route's case and the check before every load (feature 12)
+S-11.20  partly built: the check runs on staged templates (part 26d); the check route (S-11.22) and the check before each load (S-11.21, feature 12)
+S-11.21  partly built: a hand-written template does not stop start-up and a staged one that cannot be used is refused (part 26d); the load route's case and the check before every load (feature 12)
 S-11.22
 S-11.23
-S-11.24  partly built: refusing a staged change to a model's `env` (S-2.7): which entries changed is found (part 26c), staging refuses them (part 26d); `GET /admin/config` shows it with `changeable: false`
+S-11.24  partly built: `env` reaching the model server at launch (feature 12); staging refuses a changed `env` and `GET /admin/config` shows it with `changeable: false`
 S-11.25  partly built: leaving `--flash-attn off` out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`)
 S-11.26
 S-12.2
@@ -691,7 +686,7 @@ C-7.4  partly built: the stream merges changes that come faster than a reader ta
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.2  partly built: the `rv-action` messages `apply` and `revert`, sent when those screens exist
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}` and `GET /admin/config` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, and the routes of the page's later screens (`GET /admin/config-dirty` and the others) with those screens
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty` and `POST /admin/config-revert` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, `POST /admin/config-apply` with part 26e, and the routes of the page's later screens with those screens
 C-9.1
 C-9.2
 C-9.3
@@ -735,7 +730,7 @@ E-1.18
 E-1.19
 E-1.20
 E-1.21
-E-1.22
+E-1.22  partly built: a staged file keeps comments, order and spellings (part 26d); the apply that writes it as `gateway.toml` (S-2.9, part 26e)
 E-1.23
 E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet); the structured error list (E-1.5)
 E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet

@@ -1,0 +1,189 @@
+//! Reviewing a staged edit (S-2.8): `GET /admin/config-pending` shows what
+//! applying would change, one row per changed setting or entry
+//! ([`rows`]), and `GET /admin/config-dirty` cheaply says whether anything
+//! is staged, checking nothing. Keys show only as `"***"` or null.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::{Map, Value};
+use toml::Table;
+
+use super::files;
+use crate::settings::profiles::{self, Saved as SavedProfile};
+use crate::settings::store::{Raw, Store};
+use crate::settings::view::config::{add_saved_as, object};
+use crate::settings::view::entries::Entry;
+use crate::settings::view::secrets::STARS;
+
+pub(crate) mod rows;
+
+/// `GET /admin/config-pending`'s answer (S-2.8).
+#[derive(Debug, Serialize, JsonSchema)]
+#[schemars(rename = "PendingConfig")]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the spec names the field `pending` (S-2.8)"
+)]
+pub(crate) struct Pending {
+    /// Whether an edit is staged.
+    pub(crate) pending: bool,
+    /// The staged settings file, shaped as `get_config`'s `config`; null
+    /// when nothing is staged.
+    pub(crate) config: Option<Map<String, Value>>,
+    /// One row per changed setting or entry.
+    pub(crate) changes: Vec<rows::Change>,
+    /// Whether a change takes effect only at the next start.
+    pub(crate) restart_required: bool,
+    /// The saved profile selection, whatever profile is running.
+    pub(crate) profile: Profile,
+}
+
+/// The saved profile selection (C-12.2).
+#[derive(Debug, Serialize, JsonSchema)]
+#[schemars(rename = "PendingProfile")]
+pub(crate) struct Profile {
+    /// The profile saved in `gateway.state.toml`, or null.
+    pub(crate) active_profile: Option<String>,
+}
+
+/// `GET /admin/config-dirty`'s answer (S-2.8).
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "ConfigDirty")]
+#[expect(
+    clippy::struct_field_names,
+    reason = "the spec names the field `dirty` (S-2.8)"
+)]
+pub(crate) struct Dirty {
+    /// Whether anything is staged.
+    pub(crate) dirty: bool,
+    /// The settings files that have a staged edit.
+    pub(crate) files: Vec<String>,
+    /// The top-level sections the staged edit changes, sorted.
+    pub(crate) sections: Vec<String>,
+}
+
+/// What a review reads.
+pub(crate) struct Review<'a> {
+    /// The settings file.
+    pub(crate) settings_file: &'a Path,
+    /// The saved keys.
+    pub(crate) store: &'a Store,
+    /// `gateway.state.toml`, the saved profile selection.
+    pub(crate) state_file: &'a Path,
+    /// The settings file as written at start-up: what runs.
+    pub(crate) running: &'a Table,
+    /// Each setting's entry, with its value in effect.
+    pub(crate) settings: &'a BTreeMap<String, Entry>,
+    /// The profile running.
+    pub(crate) running_profile: Option<&'a str>,
+}
+
+/// `table` as `GET /admin/config` shows it, with each key of `keys` shown
+/// where the file has none as `"***"` followed by `mark`'s text for it.
+fn shown(table: &Table, keys: &[Raw], mark: &dyn Fn(&Raw) -> String) -> Map<String, Value> {
+    let mut json = object(table, &|text| text.to_owned());
+    let saved: Vec<(String, String)> = keys
+        .iter()
+        .map(|raw| (raw.setting().to_owned(), format!("{STARS}{}", mark(raw))))
+        .collect();
+    add_saved_as(&mut json, &saved);
+    json
+}
+
+/// The staged settings file's table, `None` when nothing is staged; why,
+/// when it cannot be read.
+fn staged_table(settings_file: &Path) -> Result<Option<Table>, String> {
+    files::read_next(settings_file)?
+        .map(|text| {
+            text.parse::<Table>().map_err(|_| {
+                format!(
+                    "{} is not valid TOML",
+                    files::next_file(settings_file).display()
+                )
+            })
+        })
+        .transpose()
+}
+
+/// The review of the staged edit (S-2.8); why, when a staged file cannot
+/// be read (`pending_config_error`).
+pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
+    let active_profile = match profiles::read_saved(review.state_file) {
+        SavedProfile::Named(name) => Some(name),
+        _ => None,
+    };
+    let profile = Profile { active_profile };
+    files::drop_stale(review.settings_file, review.store)?;
+    let Some(staged) = staged_table(review.settings_file)? else {
+        return Ok(Pending {
+            pending: false,
+            config: None,
+            changes: Vec::new(),
+            restart_required: false,
+            profile,
+        });
+    };
+    let applied = review.store.raw().unwrap_or_default();
+    let staged_keys = files::staged_keys(review.settings_file, review.store)?;
+    let future = staged_keys.as_deref().unwrap_or(&applied);
+    let config = shown(&staged, future, &|_| String::new());
+    let running = shown(review.running, &applied, &Raw::mark);
+    let pending = shown(&staged, future, &Raw::mark);
+    let changes = rows::changes(
+        &running,
+        &pending,
+        &rows::Context {
+            settings: review.settings,
+            running_profile: review.running_profile,
+        },
+    );
+    let restart_required = changes.iter().any(rows::Change::needs_restart);
+    Ok(Pending {
+        pending: true,
+        config: Some(config),
+        changes,
+        restart_required,
+        profile,
+    })
+}
+
+/// Whether anything is staged, for `settings_file` and `store`, checking
+/// nothing (S-2.8); why, when a staged file cannot be read.
+pub(crate) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String> {
+    let staged = staged_table(settings_file)?;
+    let staged_keys = files::staged_keys(settings_file, store)?;
+    let mut files = Vec::new();
+    let mut sections = BTreeSet::new();
+    if let Some(staged) = &staged {
+        files.push(settings_file.display().to_string());
+        let disk = crate::settings::view::config::read_text(settings_file)
+            .map_or_else(|_| Table::new(), |(_, table)| table);
+        for name in staged.keys().chain(disk.keys()) {
+            if staged.get(name) != disk.get(name) {
+                sections.insert(name.clone());
+            }
+        }
+    }
+    if let Some(next) = &staged_keys {
+        files.push(store.file().display().to_string());
+        let applied = store.raw().unwrap_or_default();
+        let marks = |keys: &[Raw]| -> BTreeSet<(String, String)> {
+            keys.iter()
+                .map(|raw| (raw.setting().to_owned(), raw.mark()))
+                .collect()
+        };
+        let (before, after) = (marks(&applied), marks(next));
+        for (setting, _) in before.symmetric_difference(&after) {
+            let section = setting.split('.').next().unwrap_or_default();
+            sections.insert(section.to_owned());
+        }
+    }
+    Ok(Dirty {
+        dirty: !files.is_empty(),
+        files,
+        sections: sections.into_iter().collect(),
+    })
+}

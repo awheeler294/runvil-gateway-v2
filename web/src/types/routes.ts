@@ -6,6 +6,8 @@ export interface Routes {
     | "/admin/caches"
     | `/admin/caches/${string}`
     | "/admin/config"
+    | "/admin/config-dirty"
+    | "/admin/config-pending"
     | "/admin/downloads"
     | "/admin/env"
     | "/admin/folders"
@@ -35,6 +37,7 @@ export interface Routes {
     | "/v1/models";
   POST:
     | "/admin/caches/clear"
+    | "/admin/config-revert"
     | "/admin/downloads"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
@@ -47,6 +50,8 @@ export interface Routes {
     | "/admin/unload-model"
     | "/shutdown"
     | "/v1/chat/completions";
+  PUT:
+    | "/admin/config";
   DELETE:
     | `/admin/downloads/${string}`;
 }

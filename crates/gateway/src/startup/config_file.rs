@@ -209,6 +209,11 @@ pub(crate) fn read_settings(
     // The saved keys (S-2.13), hidden from the log as soon as read (S-3.15);
     // those that must be entered again are named (S-2.14).
     let store = settings::store::Store::new(places.secrets_file(), places.key_file());
+    // Keys staged without their staged settings file (a stop between the
+    // two writes, S-2.7) are stale.
+    if let Err(why) = settings::stage::files::drop_stale(path, &store) {
+        tracing::warn!("{why}");
+    }
     let saved = store.read();
     saved.hide(secrets);
     for warning in saved.warnings() {
@@ -373,7 +378,17 @@ pub(crate) fn view(
         scan_dirs,
         var: &var,
     });
-    settings::view::View::new(&places.settings_file).with_report(report)
+    // The places before any settings, for S-2.20's check of a staged edit.
+    let mut bare = places.clone();
+    bare.hf_cache = super::places::default_hf_cache(&places.home, &|name| std::env::var_os(name));
+    settings::view::View::new(&places.settings_file)
+        .with_report(report)
+        .with_staging(settings::view::Staging {
+            store: settings::store::Store::new(places.secrets_file(), places.key_file()),
+            state_file: places.state_file(),
+            places: bare,
+            written: settings.written.clone(),
+        })
 }
 
 /// The installer's speech choice for the first-run file (C-3.11), logged.

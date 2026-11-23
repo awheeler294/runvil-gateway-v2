@@ -10,7 +10,9 @@
 //! `GET /admin/config` answers the file with secrets as `"***"` and every
 //! setting's entry (S-2.6). In `config/model_checks.rs` (part 26c): a
 //! model's hand-written `extra_args` get only the file-path check at
-//! start-up (S-11.16), and `chat_template`'s own checks (S-11.18).
+//! start-up (S-11.16), and `chat_template`'s own checks (S-11.18). In
+//! `config/staging.rs` (part 26d): staging an edit, its refusals, the
+//! review and the revert (S-2.7, S-2.8, S-2.10).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -27,3 +29,7 @@ mod env;
 #[cfg(test)]
 #[path = "config/view.rs"]
 mod view;
+
+#[cfg(test)]
+#[path = "config/staging.rs"]
+mod staging;

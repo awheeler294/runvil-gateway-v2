@@ -28,6 +28,12 @@ tokio = { version = "1.54.1", default-features = false, features = ["rt", "net",
 # MIT OR Apache-2.0. Reads the Gateway's settings file (PLAN.md list); parsing
 # only, the first-run file is written as text.
 toml = { version = "1.2.1", default-features = false, features = ["std", "serde", "parse"] }
+# MIT OR Apache-2.0. Edits the settings file for a staged edit so its
+# comments, order and value spellings survive (S-2.7, S-2.9 b, E-1.22; the
+# owner's answer, OVERNIGHT-DECISIONS.md 358). Same project as `toml`; its
+# reader and writer (toml_parser, toml_writer, winnow, toml_datetime) and
+# indexmap are already in the tree, so it adds no other library.
+toml_edit = { version = "=0.25.17", default-features = false, features = ["parse", "display"] }
 # MIT. Reads the `.env` file beside the settings file (S-2.3; spec R-7:
 # `dotenvy` for `.env`; the owner's answer, 2026-11-21). Pinned exactly,
 # since its rules decide what a user's `.env` means. No features (`cli`

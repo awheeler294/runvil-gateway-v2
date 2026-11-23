@@ -256,7 +256,7 @@ pub(crate) struct Entry {
 }
 
 /// The shape of a setting's value: any JSON value.
-fn any_json(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+pub(crate) fn any_json(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     schemars::json_schema!({
         "type": ["string", "number", "boolean", "null", "array", "object"]
     })

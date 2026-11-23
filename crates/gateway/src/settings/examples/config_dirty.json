@@ -1,0 +1,11 @@
+{
+  "dirty": true,
+  "files": [
+    "C:\\Users\\me\\.runvil\\gateway.toml",
+    "C:\\Users\\me\\.runvil\\gateway.secrets.toml"
+  ],
+  "sections": [
+    "endpoint",
+    "local"
+  ]
+}

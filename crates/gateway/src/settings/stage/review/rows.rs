@@ -1,0 +1,299 @@
+//! The rows of `GET /admin/config-pending` (S-2.8): one per changed
+//! setting or entry, `{"path", "running", "pending", "applies"}`. A section's
+//! setting is named `<section>.<key>` (`local.max_loaded_models`,
+//! `tools.web_search.api_key`); an entry of an array of tables added or
+//! removed is named `<section>.<label>` (`endpoint.openai`), and a changed
+//! key of an entry `<section>.<label>.<key>` (`local_model.m.context`),
+//! the label being the entry's `id`, else its `name`, else its place.
+//! `running` is the value in effect (null for something added), `pending`
+//! the staged one (null for something removed). A key's row has
+//! `"secret": true` and shows its values only as `"***"` or null; a key
+//! inside a whole entry shows as `"***"` too.
+
+use std::collections::BTreeMap;
+
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use crate::settings::view::config::label;
+use crate::settings::view::entries::{Applies, Entry, SETTINGS, any_json};
+use crate::settings::view::secrets::STARS;
+
+/// The top-level names that are arrays of tables.
+const ENTRIES: &[&str] = &[
+    "dominion",
+    "endpoint",
+    "model",
+    "local_model",
+    "alias",
+    "stt_model",
+    "profile",
+];
+
+/// One change a staged edit makes (S-2.8).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[schemars(rename = "StagedChange")]
+pub(crate) struct Change {
+    /// The setting or entry changed.
+    pub(crate) path: String,
+    /// The value in effect; null for something added.
+    #[schemars(schema_with = "any_json")]
+    pub(crate) running: Value,
+    /// The staged value; null for something removed.
+    #[schemars(schema_with = "any_json")]
+    pub(crate) pending: Value,
+    /// When the change would take effect.
+    pub(crate) applies: Applies,
+    /// Present and true for a key, whose values show only as "***" or
+    /// null.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) secret: bool,
+}
+
+impl Change {
+    /// Whether it takes effect only at the next start.
+    pub(crate) fn needs_restart(&self) -> bool {
+        self.applies == Applies::NextStart
+    }
+}
+
+/// What the rows are worked out with.
+pub(crate) struct Context<'a> {
+    /// Each setting's entry, with its value in effect.
+    pub(crate) settings: &'a BTreeMap<String, Entry>,
+    /// The profile running.
+    pub(crate) running_profile: Option<&'a str>,
+}
+
+/// Whether `key` holds a key (S-2.12).
+fn is_key(key: &str) -> bool {
+    matches!(key, "api_key" | "token")
+}
+
+/// A key's value as a row shows it: `"***"` when it has one, else null.
+fn key_shown(value: Option<&Value>) -> Value {
+    match value {
+        Some(Value::String(text)) if text.is_empty() => Value::Null,
+        Some(Value::Null) | None => Value::Null,
+        Some(_) => Value::String(STARS.to_owned()),
+    }
+}
+
+/// `value` with every key in it shown as `"***"` (or null).
+fn scrubbed(value: &Value) -> Value {
+    match value {
+        Value::Object(object) => Value::Object(
+            object
+                .iter()
+                .map(|(key, item)| {
+                    let shown = if is_key(key) {
+                        key_shown(Some(item))
+                    } else {
+                        scrubbed(item)
+                    };
+                    (key.clone(), shown)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(scrubbed).collect()),
+        other => other.clone(),
+    }
+}
+
+/// When a change to the section setting `path` takes effect: its entry's
+/// words (S-2.6); speech settings at the next start, web search and the
+/// keys with no effect at apply, anything else at the next start.
+fn section_applies(path: &str) -> Applies {
+    if let Some(setting) = SETTINGS.iter().find(|setting| setting.name == path) {
+        return setting.applies();
+    }
+    if path.starts_with("tools.") || path.starts_with("workshop.") {
+        Applies::Apply
+    } else {
+        Applies::NextStart
+    }
+}
+
+/// When a change to an entry of `section` labelled `label` takes effect,
+/// for its `key` (or the whole entry): S-2.26, S-2.27 and S-2.9 step 4.
+fn entry_applies(section: &str, label: &str, key: Option<&str>, context: &Context<'_>) -> Applies {
+    match (section, key) {
+        ("local_model", Some("env")) => Applies::NextStart,
+        ("local_model", Some(key)) if !key.starts_with("default_") => Applies::NextLoad,
+        ("profile", _) if context.running_profile == Some(label) => Applies::NextStart,
+        ("local_model" | "endpoint" | "model" | "alias" | "dominion" | "profile", _) => {
+            Applies::Apply
+        }
+        _ => Applies::NextStart,
+    }
+}
+
+/// Adds the row for `path`, a change from `running` to `pending`; a key
+/// (`secret`) shows only as `"***"` or null.
+fn row(
+    rows: &mut Vec<Change>,
+    path: String,
+    (running, pending): (Option<&Value>, Option<&Value>),
+    applies: Applies,
+    secret: bool,
+) {
+    let (running, pending) = if secret {
+        (key_shown(running), key_shown(pending))
+    } else {
+        let shown = |value: Option<&Value>| value.map_or(Value::Null, scrubbed);
+        (shown(running), shown(pending))
+    };
+    rows.push(Change {
+        path,
+        running,
+        pending,
+        applies,
+        secret,
+    });
+}
+
+/// The names in `a`, then those only in `b`.
+fn union<'a>(a: &'a Map<String, Value>, b: &'a Map<String, Value>) -> Vec<&'a String> {
+    a.keys()
+        .chain(b.keys().filter(|key| !a.contains_key(*key)))
+        .collect()
+}
+
+/// `value` as an object, empty when it is none.
+fn inner(value: Option<&Value>) -> &Map<String, Value> {
+    value.and_then(Value::as_object).unwrap_or_else(|| empty())
+}
+
+/// An empty object, for a side that has none.
+fn empty() -> &'static Map<String, Value> {
+    static EMPTY: std::sync::OnceLock<Map<String, Value>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(Map::new)
+}
+
+/// The rows of the section (or table in one) `path`, from `running` and
+/// `pending`; the value in effect of a setting comes from `context`.
+fn section(
+    rows: &mut Vec<Change>,
+    path: &str,
+    (running, pending): (&Map<String, Value>, &Map<String, Value>),
+    context: &Context<'_>,
+) {
+    for key in union(running, pending) {
+        let name = format!("{path}.{key}");
+        let (had, has) = (running.get(key), pending.get(key));
+        if had.is_none_or(Value::is_object) && has.is_none_or(Value::is_object) {
+            section(rows, &name, (inner(had), inner(has)), context);
+            continue;
+        }
+        if had == has {
+            continue;
+        }
+        // Shown with the value in effect, which a hand edit after the
+        // start may make differ from the file as written.
+        let in_effect = context
+            .settings
+            .get(&name)
+            .and_then(|entry| entry.value.as_ref());
+        let running = in_effect.or(had);
+        row(
+            rows,
+            name.clone(),
+            (running, has),
+            section_applies(&name),
+            is_key(key),
+        );
+    }
+}
+
+/// The entries of `value` (a list of objects), each with its label.
+fn labelled(value: Option<&Value>) -> Vec<(String, &Map<String, Value>)> {
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(index, item)| {
+            let entry = item.as_object()?;
+            let named = label(
+                entry.get("id").and_then(Value::as_str),
+                entry.get("name").and_then(Value::as_str),
+                index,
+            );
+            Some((named, entry))
+        })
+        .collect()
+}
+
+/// The rows of the array of tables `name`.
+fn entries(
+    rows: &mut Vec<Change>,
+    name: &str,
+    (running, pending): (Option<&Value>, Option<&Value>),
+    context: &Context<'_>,
+) {
+    let (before, after) = (labelled(running), labelled(pending));
+    for (named, had) in &before {
+        let Some((_, has)) = after.iter().find(|(label, _)| label == named) else {
+            let applies = entry_applies(name, named, None, context);
+            let had = Value::Object((*had).clone());
+            let path = format!("{name}.{named}");
+            row(rows, path, (Some(&had), None), applies, false);
+            continue;
+        };
+        for key in union(had, has) {
+            if had.get(key) == has.get(key) {
+                continue;
+            }
+            let applies = entry_applies(name, named, Some(key), context);
+            let path = format!("{name}.{named}.{key}");
+            let values = (had.get(key), has.get(key));
+            row(rows, path, values, applies, is_key(key));
+        }
+    }
+    for (named, has) in &after {
+        if !before.iter().any(|(label, _)| label == named) {
+            let applies = entry_applies(name, named, None, context);
+            let has = Value::Object((*has).clone());
+            row(
+                rows,
+                format!("{name}.{named}"),
+                (None, Some(&has)),
+                applies,
+                false,
+            );
+        }
+    }
+}
+
+/// Every change from `running` (the file running, with saved keys) to
+/// `pending` (the staged one), both as `GET /admin/config` shows them, a
+/// saved key's text telling two saves apart.
+pub(crate) fn changes(
+    running: &Map<String, Value>,
+    pending: &Map<String, Value>,
+    context: &Context<'_>,
+) -> Vec<Change> {
+    let mut rows = Vec::new();
+    for key in union(running, pending) {
+        let (had, has) = (running.get(key), pending.get(key));
+        if ENTRIES.contains(&key.as_str()) {
+            entries(&mut rows, key, (had, has), context);
+        } else if had.is_none_or(Value::is_object) && has.is_none_or(Value::is_object) {
+            section(&mut rows, key, (inner(had), inner(has)), context);
+        } else if had != has {
+            row(
+                &mut rows,
+                key.clone(),
+                (had, has),
+                section_applies(key),
+                false,
+            );
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+#[path = "rows-tests.rs"]
+mod tests;

@@ -33,7 +33,10 @@ use crate::log::Secrets;
 pub(crate) mod cipher;
 mod entries;
 pub(crate) mod key_file;
+mod next;
 pub(crate) mod owner_only;
+
+pub(crate) use next::Raw;
 
 /// The format version of the entries this Gateway writes and reads.
 pub(crate) const FORMAT_VERSION: i64 = 1;
@@ -303,6 +306,16 @@ impl Store {
         let mut entries = self
             .entries()
             .map_err(|problem| format!("{problem}; it is kept as it is"))?;
+        let entry = self.sealed(setting, value)?;
+        entries.retain(|entry| entry.setting != setting);
+        entries.push(entry);
+        safe_write::replace_private(&self.file, entries::render(&entries).as_bytes())
+            .map_err(|error| format!("cannot write {}: {error}", self.file.display()))
+    }
+
+    /// The entry of `value` as the key of `setting`, encrypted under a
+    /// fresh nonce with the key file's key (made when there is none).
+    fn sealed(&self, setting: &str, value: &str) -> Result<Entry, String> {
         let key = self.key_for_saving()?;
         let nonce = random::<NONCE_LEN>()?;
         let sealed = cipher::seal(&key.0, nonce, setting, value.as_bytes())
@@ -310,16 +323,13 @@ impl Store {
         let saved = time::OffsetDateTime::now_utc()
             .format(&time::format_description::well_known::Rfc3339)
             .ok();
-        entries.retain(|entry| entry.setting != setting);
-        entries.push(Entry {
+        Ok(Entry {
             setting: setting.to_owned(),
             version: Some(FORMAT_VERSION),
             nonce: Some(hex_encode(&nonce)),
             sealed: Some(hex_encode(&sealed)),
             saved,
-        });
-        safe_write::replace_private(&self.file, entries::render(&entries).as_bytes())
-            .map_err(|error| format!("cannot write {}: {error}", self.file.display()))
+        })
     }
 }
 

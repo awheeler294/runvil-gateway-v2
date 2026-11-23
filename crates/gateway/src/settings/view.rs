@@ -13,12 +13,16 @@ use std::path::{Path, PathBuf};
 pub(crate) mod config;
 pub(crate) mod entries;
 pub(crate) mod env;
-mod hf_cache;
+pub(crate) mod hf_cache;
 pub(crate) mod report;
 mod routes;
 pub(crate) mod secrets;
 
 pub(crate) use report::Report;
+
+use crate::settings::lock::Edits;
+use crate::settings::store::Store;
+use crate::startup::places::Places;
 
 /// The settings file as written at start-up, before its `${NAME}`
 /// references were resolved. It may hold keys, so `Debug` never shows it.
@@ -51,6 +55,26 @@ pub(crate) struct View {
     settings_file: PathBuf,
     /// The settings in effect, worked out at start-up (S-2.6).
     report: Report,
+    /// What staging an edit needs (S-2.7); `None` only in tests of other
+    /// routes.
+    staging: Option<Staging>,
+    /// Staging, reviewing and reverting run one at a time (S-2.9).
+    edits: Edits,
+}
+
+/// What staging, reviewing and reverting an edit read besides the
+/// settings file (S-2.7, S-2.8, S-2.10).
+#[derive(Debug, Clone)]
+pub(crate) struct Staging {
+    /// The saved keys.
+    pub(crate) store: Store,
+    /// `gateway.state.toml`, the saved profile selection (C-12.2).
+    pub(crate) state_file: PathBuf,
+    /// The places as the environment gives them, before any settings (for
+    /// S-2.20's overlaps).
+    pub(crate) places: Places,
+    /// The settings file as written at start-up: what runs.
+    pub(crate) written: Written,
 }
 
 impl View {
@@ -60,7 +84,26 @@ impl View {
         Self {
             settings_file: settings_file.to_path_buf(),
             report: Report::default(),
+            staging: None,
+            edits: Edits::default(),
         }
+    }
+
+    /// This view, able to stage, review and revert edits with `staging`.
+    #[must_use]
+    pub(crate) fn with_staging(mut self, staging: Staging) -> Self {
+        self.staging = Some(staging);
+        self
+    }
+
+    /// What staging needs, when set up.
+    pub(crate) fn staging(&self) -> Option<&Staging> {
+        self.staging.as_ref()
+    }
+
+    /// The lock of the settings edits.
+    pub(crate) fn edits(&self) -> &Edits {
+        &self.edits
     }
 
     /// This view, with `report` as the settings in effect.

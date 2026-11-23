@@ -10,3 +10,6 @@ on what's new. Newest last.
 - **8:02 PM, 13.2, feature 26 part b (second half): the settings view, behind the scenes.**
   The Gateway can now show all its settings with where each comes from and when a change
   takes effect; every key shows as "***". The Settings page uses it in a later part.
+- **9:03 PM, 13.3, feature 26 part c: checks on a model's extra options and chat template.**
+  At start the Gateway now refuses hand-written model options that point at another computer
+  or another app's folder, and chat templates that are too large; nothing new on the page.

@@ -1,8 +1,9 @@
 //! The page's types, made from the committed OpenAPI document
 //! `docs/openapi.json` (E-2.5; PLAN-38A.md): `web/src/types/api.ts`, one
-//! TypeScript type per named shape, `web/src/types/operations.ts`, one per
-//! answer and request body (split for the 500-line limit; `api.ts`
-//! exports both), and
+//! TypeScript type per named shape (going on in `api-2.ts` and on when one
+//! file would be too long, [`split`]), `web/src/types/operations.ts`, one
+//! per answer and request body (split for the 500-line limit; `api.ts`
+//! exports them all), and
 //! `web/src/types/routes.ts`, the documented paths for each method.
 //!
 //! It accepts only the parts of JSON Schema that `schemars` writes for the
@@ -13,6 +14,8 @@
 use std::fmt::Write as _;
 
 use serde_json::{Map, Value};
+
+mod split;
 
 /// The first line of each generated file.
 pub(crate) const HEADER: &str =
@@ -59,12 +62,13 @@ pub(crate) type Files = Vec<(&'static str, String)>;
 ///
 /// When the document has a shape the generator does not know.
 pub(crate) fn generate(document: &Value) -> Result<Files, String> {
-    let (shapes, operations) = api(document)?;
-    Ok(vec![
-        ("api.ts", shapes),
-        ("operations.ts", operations),
-        ("routes.ts", routes(document)?),
-    ])
+    let (mut shapes, operations) = api(document)?;
+    let more = shapes.split_off(1);
+    let mut files = shapes;
+    files.push(("operations.ts", operations));
+    files.push(("routes.ts", routes(document)?));
+    files.extend(more);
+    Ok(files)
 }
 
 /// `text` as a one-line doc comment, or nothing.
@@ -284,15 +288,12 @@ fn json_schema(holder: &Value) -> Option<&Value> {
         .get("schema")
 }
 
-/// `api.ts`, each named shape, and `operations.ts`, each operation's
+/// `api.ts` (with `api-2.ts` and on when one file would be too long,
+/// [`split`]), each named shape, and `operations.ts`, each operation's
 /// answer and body: split for the 500-line limit, with `api.ts`
-/// exporting both, so the page imports from `api.ts` alone.
-fn api(document: &Value) -> Result<(String, String), String> {
-    let mut text = String::from(HEADER);
-    text.push_str(
-        "// The Gateway's answers and request bodies (E-2.1), as TypeScript types;\n\
-         // each operation's answer and body are in operations.ts, exported from here too.\n",
-    );
+/// exporting all, so the page imports from `api.ts` alone.
+fn api(document: &Value) -> Result<(Files, String), String> {
+    let mut shapes: Vec<(String, String)> = Vec::new();
     let Some(schemas) = document
         .pointer("/components/schemas")
         .and_then(Value::as_object)
@@ -303,7 +304,10 @@ fn api(document: &Value) -> Result<(String, String), String> {
     names.sort();
     for name in names {
         let shape = &schemas[name.as_str()];
-        text.push('\n');
+        let mut text = String::from(
+            "
+",
+        );
         text.push_str(&comment(shape.get("description"), ""));
         let is_record = shape.get("type") == Some(&Value::String("object".to_owned()))
             && shape.get("properties").is_some();
@@ -318,7 +322,9 @@ fn api(document: &Value) -> Result<(String, String), String> {
             }
             write!(
                 text,
-                "export interface {name} {{\n{}}}\n",
+                "export interface {name} {{
+{}}}
+",
                 fields(shape, name, "  ")?
             )
             .map_err(|error| error.to_string())?;
@@ -326,8 +332,8 @@ fn api(document: &Value) -> Result<(String, String), String> {
             writeln!(text, "export type {name} = {};", type_of(shape, name)?)
                 .map_err(|error| error.to_string())?;
         }
+        shapes.push((name.clone(), text));
     }
-    text.push_str("\nexport * from \"./operations.ts\";\n");
     let mut aliases = String::new();
     for (_, path, operation) in operations(document)? {
         let Some(id) = operation.get("operationId").and_then(Value::as_str) else {
@@ -384,7 +390,7 @@ fn api(document: &Value) -> Result<(String, String), String> {
         .map_err(|error| error.to_string())?;
     }
     operations_text.push_str(&aliases);
-    Ok((text, operations_text))
+    Ok((split::files(&shapes)?, operations_text))
 }
 
 /// Whether `text` holds `name` as a whole word (not inside a longer name).

@@ -1,0 +1,40 @@
+{
+  "pending": true,
+  "config": {
+    "config-version": 0,
+    "server": {
+      "api_key": "***",
+      "trust_loopback": true
+    },
+    "local": {
+      "max_loaded_models": 2
+    },
+    "endpoint": [
+      {
+        "id": "openai",
+        "protocol": "openai",
+        "base_url": "https://api.openai.com/v1",
+        "api_key": "***"
+      }
+    ]
+  },
+  "changes": [
+    {
+      "path": "local.max_loaded_models",
+      "running": 1,
+      "pending": 2,
+      "applies": "next_load"
+    },
+    {
+      "path": "endpoint.openai.api_key",
+      "running": "***",
+      "pending": "***",
+      "applies": "apply",
+      "secret": true
+    }
+  ],
+  "restart_required": false,
+  "profile": {
+    "active_profile": "default"
+  }
+}

@@ -25,6 +25,8 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/status", None),
         ("GET", "/admin/system", None),
         ("GET", "/admin/config", None),
+        ("GET", "/admin/config-pending", None),
+        ("GET", "/admin/config-dirty", None),
         ("GET", "/admin/env", None),
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),

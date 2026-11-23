@@ -88,6 +88,8 @@ pub(crate) enum Applies {
     None,
     /// At once.
     AtOnce,
+    /// At apply: a staged settings edit (S-2.7).
+    Staged,
 }
 
 impl Applies {
@@ -96,6 +98,7 @@ impl Applies {
         match self {
             Self::None => "none",
             Self::AtOnce => "at_once",
+            Self::Staged => "staged",
         }
     }
 }

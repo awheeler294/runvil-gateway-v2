@@ -21,6 +21,17 @@ const SEARCH_KEY: &str = "tools.web_search.api_key";
 /// settings that have a key saved from the Settings page; or why it cannot
 /// be read, for the log (never a value from the file).
 pub(crate) fn read(settings_file: &Path, saved: &[String]) -> Result<Map<String, Value>, String> {
+    let (_, table) = read_text(settings_file)?;
+    let mut json = object(&table, &|text| text.to_owned());
+    add_saved(&mut json, saved);
+    Ok(json)
+}
+
+/// The settings file at `settings_file` as it is on disk now: its text and
+/// its table; or why it cannot be read, for the log (never a value from
+/// the file). One on another computer, a device or in another app's
+/// private folder is never read, nor one over 1 MiB.
+pub(crate) fn read_text(settings_file: &Path) -> Result<(String, Table), String> {
     crate::settings::settings_file_place(settings_file).map_err(|refused| refused.to_string())?;
     let text = crate::settings::network::read_capped(settings_file)
         .map_err(|error| format!("cannot read it: {error}"))?;
@@ -38,9 +49,7 @@ pub(crate) fn read(settings_file: &Path, saved: &[String]) -> Result<Map<String,
             }
             None => "it is not valid TOML".to_owned(),
         })?;
-    let mut json = object(&table, &|text| text.to_owned());
-    add_saved(&mut json, saved);
-    Ok(json)
+    Ok((text, table))
 }
 
 /// `table` as a JSON object, its texts shown through `text`. Every value
@@ -84,13 +93,23 @@ pub(crate) fn label(id: Option<&str>, name: Option<&str>, index: usize) -> Strin
         .map_or_else(|| (index + 1).to_string(), str::to_owned)
 }
 
-/// Shows each key of `saved` as `"***"` where `json` has none: the
-/// Hugging Face token in `[hf]` (made when missing), the web search's key
-/// in `[tools.web_search]` when that section is there, and a connection's
-/// key in its `[[endpoint]]` entry when it is there.
+/// Shows each key of `saved` as `"***"` where `json` has none.
 fn add_saved(json: &mut Map<String, Value>, saved: &[String]) {
-    let stars = || Value::String(STARS.to_owned());
-    for setting in saved {
+    let saved: Vec<(String, String)> = saved
+        .iter()
+        .map(|setting| (setting.clone(), STARS.to_owned()))
+        .collect();
+    add_saved_as(json, &saved);
+}
+
+/// Shows each saved key of `saved` (its setting, and the text shown for
+/// it) where `json` has none: the Hugging Face token in `[hf]` (made
+/// when missing), the web search's key in `[tools.web_search]` when that
+/// section is there, and a connection's key in its `[[endpoint]]` entry
+/// when it is there. The Gateway's own key is never shown.
+pub(crate) fn add_saved_as(json: &mut Map<String, Value>, saved: &[(String, String)]) {
+    for (setting, text) in saved {
+        let stars = || Value::String(text.clone());
         if setting == OWN_KEY {
             continue;
         }

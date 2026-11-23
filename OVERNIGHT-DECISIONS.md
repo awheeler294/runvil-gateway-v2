@@ -2290,3 +2290,31 @@ The owner is asleep; these are within the spec and easy to change later.
      256 `elif` branches open at once across all unclosed `if` (and
      `generation`) blocks. Any minijinja upgrade needs these tests and a
      fresh review.
+
+## Sprint 13, milestone 13.4 (feature 26, part 26d: staging, review and revert)
+
+376. **Staging details:** a blank `hf.cache_dir` sent back unchanged is
+     not refused while `HF_HOME`/`HF_HUB_CACHE` decides it (only a value
+     with text is); S-2.17's staged cache checks run only when the value
+     changed; an empty secret removes the saved key; a staged settings file
+     over 1 MiB is a problem in the 422 (decision 366). A saved key that
+     must be entered again and comes back as `"***"` is kept, not refused.
+377. **A key is kept by `"***"` only for the address it was given for**
+     (13.4 review): compared with the staged address when an edit is
+     staged; a connection with no address on file or staged has no key to
+     keep. **A changed web-search `base_url` clears the saved Brave key**
+     unless new key text comes with it (the endpoint rule). A literal
+     `"***"` is never written into a file; a lone `gateway.secrets.toml.next`
+     is stale and removed; a request that timed out stages nothing.
+378. **For the owner:** a `${NAME}` reference can send a `.env` value to
+     any address: any program holding the Gateway's key can stage a new
+     connection at its own address with `api_key = "${OPENAI_API_KEY}"`
+     (or the same in `headers`). The spec allows this, so it is not
+     changed. Recommendation: ask the spec side to allow references only
+     by hand edit, or clear them on a new or moved connection.
+379. **Once an edit is staged, sending back the file's old address for a
+     connection clears its key** (the literal reading of S-2.7's "current
+     (staged or applied)"; 13.4 re-check). If the staged keys file is lost
+     or doesn't pair, an applied key is kept only when the applied file's
+     address also matches. An unchanged document sent back is staged as
+     S-2.7 says (pending with no rows).

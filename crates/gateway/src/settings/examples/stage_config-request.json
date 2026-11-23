@@ -1,0 +1,23 @@
+{
+  "config": {
+    "config-version": 0,
+    "server": {
+      "api_key": "***",
+      "trust_loopback": true
+    },
+    "local": {
+      "max_loaded_models": 2
+    },
+    "hf": {
+      "token": "${HF_TOKEN_FOR_RUNVIL}"
+    },
+    "endpoint": [
+      {
+        "id": "openai",
+        "protocol": "openai",
+        "base_url": "https://api.openai.com/v1",
+        "api_key": "sk-a-new-key-typed-on-the-page"
+      }
+    ]
+  }
+}

@@ -140,6 +140,27 @@ pub(crate) struct Placed {
     pub(crate) scan_dirs: Vec<PathBuf>,
 }
 
+/// `path` with `.next` added to its name: a staged edit's file (S-2.1).
+fn with_next(path: &Path) -> PathBuf {
+    let mut name = path.file_name().map_or_else(OsString::new, OsString::from);
+    name.push(".next");
+    path.with_file_name(name)
+}
+
+/// The Hugging Face cache when the settings name none (S-2.2, S-2.17):
+/// `HF_HUB_CACHE`, else `<HF_HOME>/hub`, else `<home>/.cache/huggingface/hub`,
+/// the variables read through `var` (empty counts as not set).
+pub(crate) fn default_hf_cache(home: &Path, var: &dyn Fn(&str) -> Option<OsString>) -> PathBuf {
+    let set = |name: &str| {
+        var(name)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    };
+    set("HF_HUB_CACHE")
+        .or_else(|| set("HF_HOME").map(|hf_home| hf_home.join("hub")))
+        .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"))
+}
+
 impl Places {
     /// Works out every place from the environment, read through `var`, with
     /// the settings' folders at their defaults.
@@ -155,9 +176,7 @@ impl Places {
         let state_dir = home.join(".runvil");
         let run_dir = state_dir.join("run");
         let logs_dir = state_dir.join("logs");
-        let hf_cache = set("HF_HUB_CACHE")
-            .or_else(|| set("HF_HOME").map(|hf_home| hf_home.join("hub")))
-            .unwrap_or_else(|| home.join(".cache").join("huggingface").join("hub"));
+        let hf_cache = default_hf_cache(&home, &var);
         let others = Others::from_env(&home, &var);
         Ok(Self {
             discovery_file: run_dir.join("gateway.json"),
@@ -414,6 +433,8 @@ impl Places {
             place("settings file", &self.settings_file),
             place("saved keys file", &self.secrets_file()),
             place("secret key file", &self.key_file()),
+            place("staged settings file", &with_next(&self.settings_file)),
+            place("staged saved keys file", &with_next(&self.secrets_file())),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),

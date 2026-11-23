@@ -2,6 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
+import type { SettingEntry, StagedChange, Thinking, Variable } from "./api-2.ts";
+
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
 
@@ -27,6 +29,13 @@ export interface Card {
 export interface ConfigAnswer {
   config: Record<string, unknown>;
   settings: Record<string, SettingEntry>;
+}
+
+/** `GET /admin/config-dirty`'s answer (S-2.8). */
+export interface ConfigDirty {
+  dirty: boolean;
+  files: string[];
+  sections: string[];
 }
 
 /** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
@@ -363,6 +372,20 @@ export interface Orphans {
   total_bytes: number;
 }
 
+/** `GET /admin/config-pending`'s answer (S-2.8). */
+export interface PendingConfig {
+  pending: boolean;
+  config: Record<string, unknown> | null;
+  changes: StagedChange[];
+  restart_required: boolean;
+  profile: PendingProfile;
+}
+
+/** The saved profile selection (C-12.2). */
+export interface PendingProfile {
+  active_profile: string | null;
+}
+
 /** `GET /admin/profiles`'s body (C-7.1). */
 export interface Profiles {
   profiles: string[];
@@ -415,83 +438,10 @@ export interface Revealed {
   path: string;
 }
 
-/** A secret's state (S-2.12). */
-export type SecretStatus = "set" | "missing" | "reenter";
-
-/** One setting's entry in `GET /admin/config` (S-2.6). */
-export interface SettingEntry {
-  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  source: Source;
-  applies: Applies;
-  changeable: boolean;
-  exists?: boolean;
-  free_bytes?: number | null;
-  hint?: string | null;
-  home_dir?: string;
-  hub_dir?: string;
-  set_by?: string | null;
-  status?: SecretStatus | null;
-  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  writable?: boolean;
-  xet_dir?: string;
+/** `POST /admin/config-revert`'s answer (S-2.10). */
+export interface RevertAnswer {
+  reverted: string[];
 }
 
-/** Where a setting's value comes from (S-2.2). */
-export type Source = "command_line" | "file" | "environment" | "stored" | "default";
-
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
-export interface StatusReport {
-  profile: string | null;
-  progress: ProgressSummary;
-  models: string[];
-  loading_models: string[];
-}
-
-/** `POST /admin/switch-profile`'s answer (C-7.3). */
-export interface SwitchAnswer {
-  profile: string | null;
-  restart_required: boolean;
-}
-
-/** The profile to start with next time (C-7.3). */
-export interface SwitchRequest {
-  name?: string | null;
-}
-
-/** `GET /admin/system`'s body (S-12.10). */
-export interface SystemReport {
-  cpu: Cpu;
-  ram: Ram | null;
-  disk: Disk;
-  gpu_backend: string;
-  gpu_source: string;
-  gpu_note: string | null;
-  gpus: Card[];
-  hub: string;
-}
-
-/** `thinking` in the model list (S-6.21, C-5.1). */
-export type Thinking = "never" | "always" | "switchable";
-
-/** The model to unload (S-10.8). */
-export interface UnloadRequest {
-  model: string;
-  force?: boolean;
-}
-
-/** `POST /admin/unload-model`'s answer (S-10.8). */
-export interface UnloadedModel {
-  status: string;
-  model: string;
-  was_loaded: boolean;
-}
-
-/** One variable (S-2.3). */
-export interface Variable {
-  name: string;
-  set: boolean;
-  hint: string | null;
-  used_by: string[];
-}
-
+export * from "./api-2.ts";
 export * from "./operations.ts";

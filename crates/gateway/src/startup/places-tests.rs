@@ -49,8 +49,9 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 15, LM Studio's 3, Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 21);
+    // The program's 17 (the two staged files of S-2.7 included), LM
+    // Studio's 3, Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 23);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -71,6 +72,10 @@ fn every_place_is_listed() {
     .chain(&found.others.hermes_models)
     {
         assert!(paths.contains(path), "{} missing", path.display());
+    }
+    for name in ["gateway.toml.next", "gateway.secrets.toml.next"] {
+        let staged = found.settings_file.with_file_name(name);
+        assert!(paths.contains(&staged), "{} missing", staged.display());
     }
 }
 

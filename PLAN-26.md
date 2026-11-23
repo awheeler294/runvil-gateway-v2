@@ -612,3 +612,103 @@ yet reviewed.
   load like `chat_template_file`'s (`model_paths::refused_now`: a drive
   mapped or disconnected since start-up, links on the way). Add it when
   `extra_args` reach the model server.
+
+## Done: 26d (milestone 13.4)
+
+Feature 26, part 26d. Built 2026-11-22 (sprint 13) by a build helper; not
+yet reviewed.
+
+- **What the Gateway now does.** Four new routes, this computer only,
+  with the key or the sign-in cookie, covered by the cross-site check and
+  the usual body limits and time limits:
+  - `PUT /admin/config` (S-2.7) stages an edit. It is refused in S-2.7's
+    order: `active_profile` (S-2.5); a change to a hand-edit-only setting
+    or a model's `env` (S-2.11, S-11.24), named in one message; a
+    `cache_dir` or a new token while `HF_HOME`/`HF_HUB_CACHE` or
+    `HF_TOKEN` decides (`set_by_environment`); then every check a load
+    makes in one 422, with S-2.17's own checks for a changed cache, the
+    S-2.20 overlap, the staged checks of extra options and chat templates
+    (a path problem said once) and "there is no saved key to keep". A
+    refusal stages nothing.
+  - Keys: `"***"` keeps the key staged before, else the file's, else the
+    saved one, a key that must be entered again included; `${NAME}` is
+    written as a reference; new text is saved encrypted in
+    `gateway.secrets.toml.next` (the whole store after the apply, locked
+    to the owner like the store) and the file gets none; left out or null
+    removes it; a changed `base_url` clears that connection's key unless
+    new text comes with it.
+  - The staged `gateway.toml.next` is the file on disk edited in place:
+    comments, order and spellings stay, a changed value keeps its comment,
+    entries match by `id`/`name`, a new section goes in S-2.1's order.
+  - `GET /admin/config-pending` and `GET /admin/config-dirty` (S-2.8);
+    `POST /admin/config-revert` (S-2.10). Staging, the review and the
+    revert run one at a time.
+- **Decisions (accepted by the conductor):** a blank `hf.cache_dir` sent
+  back is not "a value" while a variable decides; S-2.17's checks run only
+  when the cache value changed; blank key text is written as it is and
+  removes the saved key; a staged file over 1 MiB is a problem.
+- **Library:** `toml_edit` =0.25.17 (MIT OR Apache-2.0, features `parse`
+  and `display`); Cargo.lock adds only it (winnow now uses memchr, both
+  already there); `cargo deny check` passes.
+- **Tests:** 30 inside (one of them the generator split's), 11 outside (`tests/config/staging.rs`); the
+  cross-site and cookie lists now hold `PUT /admin/config` and
+  `POST /admin/config-revert`.
+- **Files:** new `settings/stage.rs`, `settings/stage/` (`document.rs`,
+  `secrets.rs`, `refusals.rs`, `hf_cache.rs`, `files.rs`, `review.rs`,
+  `review/rows.rs`, `routes.rs` and tests), `settings/lock.rs`,
+  `settings/store/next.rs`, five examples, `xtask/src/ts_gen/split.rs`,
+  `web/src/types/api-2.ts`. Changed: `settings.rs` (`parse_against`),
+  `store.rs`, `model_edits.rs`, `view.rs`, `view/config.rs`,
+  `view/entries.rs`, `http/registry/operation.rs` (`staged` mark),
+  `startup/places.rs`, `startup/config_file.rs`, route and place tests,
+  `docs/openapi.json`, the page types, `not-yet-built.txt`. The review
+  and revert sit inside `settings/stage/`, not beside it as section 2
+  planned (same area).
+- **Page types split (500-line limit):** the generator now carries named
+  shapes over into `api-2.ts` (and on) when `api.ts` would be too long;
+  `api.ts` exports them, so the page's imports are unchanged.
+- **Left:** applying (26e, 26f); `force` (S-15.39); the Hugging Face
+  token route and endpoint routes merging into a staged edit (S-17.8,
+  S-16.27); refusing a connection address on this computer or the home
+  network (S-16.24).
+
+### Review fixes (13.4)
+
+1. `"***"` keeps a key only against the current settings: the staged
+   edit when one is staged (its file and the keys staged with it), else
+   the file on disk with the saved keys. A connection sent at an address
+   other than the current one keeps nothing, and one not in the current
+   settings at all (a saved key left behind by a hand edit) is "there is
+   no saved key to keep".
+2. The web search's key follows the same rule: a changed
+   `[tools.web_search] base_url` clears it unless new key text comes with
+   it (the conductor's decision).
+3. Connections written as an inline list keep their keys as written; a
+   kept key travels as written, never as `"***"`; and a staged file that
+   would hold `"***"` as a key is refused with a clear problem.
+4. Entries sent in another order are written in that order, each with its
+   comments (its tables follow it).
+5. A read sent back unchanged adds no empty `[hf]` holding only a saved
+   key (it is staged as the file on disk, as S-2.7 says: second round).
+6. The S-2.20 overlap is reported along with other problems.
+7. A staging request that timed out stages nothing (the work checks the
+   request's deadline under the lock just before writing); a timed-out
+   revert deletes nothing.
+8. The staged keys file carries `paired`, a digest of the staged settings
+   file it goes with; keys that do not pair (alone, or from a stop between
+   the two writes) are never used, and the review and start-up delete
+   them.
+
+Tests: 10 inside and 1 outside added (and one inside test tightened), each seen failing first.
+
+### Second-round review fixes (13.4)
+
+1. With a staged file but its staged keys missing, unpaired or unreadable,
+   an applied key is kept only where the file on disk has the connection
+   (or web search) at the address sent; otherwise there is no key to keep.
+2. Reordered entries take every table and array of tables inside them
+   (`[[local_model.adapters]]`, `[local_model.env]`), at any depth.
+3. An unchanged document sent back is staged as it is (pending, no rows),
+   following S-2.7; an earlier staged edit is replaced, not deleted.
+
+Tests: 2 inside added and 1 changed, each seen failing first.

@@ -71,7 +71,7 @@ mod tests {
 
     /// Every route the Gateway serves that changes something, with a body
     /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 13] = [
+    pub(super) const CHANGING: [(&str, &str, Option<&str>); 15] = [
         (
             "POST",
             "/v1/chat/completions",
@@ -112,11 +112,17 @@ mod tests {
             "/admin/caches/clear",
             Some(r#"{"keys": ["gateway_runtime"]}"#),
         ),
+        (
+            "PUT",
+            "/admin/config",
+            Some(r#"{"config": {"config-version": 0, "local": {"max_loaded_models": 3}}}"#),
+        ),
+        ("POST", "/admin/config-revert", None),
         ("POST", "/shutdown", None),
     ];
 
-    /// Checks nothing was started or stopped: the Gateway still answers
-    /// and has no download.
+    /// Checks nothing was started or stopped: the Gateway still answers,
+    /// has no download and no staged settings edit.
     pub(super) fn nothing_changed(found: &Discovery) {
         assert_eq!(
             request(found.port, "GET", "/health", &[]).unwrap().status,
@@ -124,6 +130,9 @@ mod tests {
         );
         let downloads = request(found.port, "GET", "/admin/downloads", &[&found.bearer()]).unwrap();
         assert_eq!(downloads.json().unwrap(), json!({"downloads": []}));
+        // No settings edit was staged (S-2.7).
+        let dirty = request(found.port, "GET", "/admin/config-dirty", &[&found.bearer()]).unwrap();
+        assert_eq!(dirty.json().unwrap()["dirty"], false);
     }
 
     #[test]

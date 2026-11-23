@@ -897,6 +897,283 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "stage_config",
+        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Staging again replaces the staged edit. To see it, use review_staged_config; to drop it, revert_staged_config.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageRequest"
+              },
+              "example": {
+                "config": {
+                  "config-version": 0,
+                  "server": {
+                    "api_key": "***",
+                    "trust_loopback": true
+                  },
+                  "local": {
+                    "max_loaded_models": 2
+                  },
+                  "hf": {
+                    "token": "${HF_TOKEN_FOR_RUNVIL}"
+                  },
+                  "endpoint": [
+                    {
+                      "id": "openai",
+                      "protocol": "openai",
+                      "base_url": "https://api.openai.com/v1",
+                      "api_key": "sk-a-new-key-typed-on-the-page"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The edit is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageAnswer"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next",
+                    "C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/config-dirty": {
+      "get": {
+        "operationId": "config_dirty",
+        "description": "Says whether an edit is staged, which settings files it would change and which top-level sections differ. It checks nothing, so a page may ask it often. It changes nothing; for the changes themselves, use review_staged_config.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether anything is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDirty"
+                },
+                "example": {
+                  "dirty": true,
+                  "files": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml",
+                    "C:\\Users\\me\\.runvil\\gateway.secrets.toml"
+                  ],
+                  "sections": [
+                    "endpoint",
+                    "local"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/config-pending": {
+      "get": {
+        "operationId": "review_staged_config",
+        "description": "Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. Keys show only as \"***\" or null. It also gives the saved profile selection. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staged edit, or none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingConfig"
+                },
+                "example": {
+                  "pending": true,
+                  "config": {
+                    "config-version": 0,
+                    "server": {
+                      "api_key": "***",
+                      "trust_loopback": true
+                    },
+                    "local": {
+                      "max_loaded_models": 2
+                    },
+                    "endpoint": [
+                      {
+                        "id": "openai",
+                        "protocol": "openai",
+                        "base_url": "https://api.openai.com/v1",
+                        "api_key": "***"
+                      }
+                    ]
+                  },
+                  "changes": [
+                    {
+                      "path": "local.max_loaded_models",
+                      "running": 1,
+                      "pending": 2,
+                      "applies": "next_load"
+                    },
+                    {
+                      "path": "endpoint.openai.api_key",
+                      "running": "***",
+                      "pending": "***",
+                      "applies": "apply",
+                      "secret": true
+                    }
+                  ],
+                  "restart_required": false,
+                  "profile": {
+                    "active_profile": "default"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/config-revert": {
+      "post": {
+        "operationId": "revert_staged_config",
+        "description": "Discards the staged edit by deleting its files. The settings file, the saved keys and the profile selection are untouched, and nothing running changes. With nothing staged it deletes nothing. To change the settings, stage a new edit with stage_config.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staged files deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevertAnswer"
+                },
+                "example": {
+                  "reverted": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/admin/downloads": {
@@ -3997,6 +4274,35 @@
         ],
         "description": "`GET /admin/config`'s body (S-2.6)."
       },
+      "ConfigDirty": {
+        "type": "object",
+        "properties": {
+          "dirty": {
+            "type": "boolean",
+            "description": "Whether anything is staged."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The settings files that have a staged edit."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The top-level sections the staged edit changes, sorted."
+          }
+        },
+        "required": [
+          "dirty",
+          "files",
+          "sections"
+        ],
+        "description": "`GET /admin/config-dirty`'s answer (S-2.8)."
+      },
       "Cpu": {
         "type": "object",
         "properties": {
@@ -5531,6 +5837,62 @@
         ],
         "description": "`GET /admin/orphans`'s answer (S-19.27)."
       },
+      "PendingConfig": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean",
+            "description": "Whether an edit is staged."
+          },
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The staged settings file, shaped as `get_config`'s `config`; null\nwhen nothing is staged."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StagedChange"
+            },
+            "description": "One row per changed setting or entry."
+          },
+          "restart_required": {
+            "type": "boolean",
+            "description": "Whether a change takes effect only at the next start."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PendingProfile",
+            "description": "The saved profile selection, whatever profile is running."
+          }
+        },
+        "required": [
+          "pending",
+          "config",
+          "changes",
+          "restart_required",
+          "profile"
+        ],
+        "description": "`GET /admin/config-pending`'s answer (S-2.8)."
+      },
+      "PendingProfile": {
+        "type": "object",
+        "properties": {
+          "active_profile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The profile saved in `gateway.state.toml`, or null."
+          }
+        },
+        "required": [
+          "active_profile"
+        ],
+        "description": "The saved profile selection (C-12.2)."
+      },
       "Profiles": {
         "type": "object",
         "properties": {
@@ -5701,6 +6063,22 @@
         ],
         "description": "`POST /admin/reveal`'s answer (S-19.31)."
       },
+      "RevertAnswer": {
+        "type": "object",
+        "properties": {
+          "reverted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file deleted; empty when nothing was staged."
+          }
+        },
+        "required": [
+          "reverted"
+        ],
+        "description": "`POST /admin/config-revert`'s answer (S-2.10)."
+      },
       "SecretStatus": {
         "oneOf": [
           {
@@ -5850,6 +6228,89 @@
           }
         ],
         "description": "Where a setting's value comes from (S-2.2)."
+      },
+      "StageAnswer": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          }
+        },
+        "required": [
+          "staged"
+        ],
+        "description": "`PUT /admin/config`'s answer (S-2.7)."
+      },
+      "StageRequest": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The whole configuration, as get_config's `config`; other fields of\nget_config's answer are ignored."
+          },
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Used only when choosing the embedding model."
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "description": "A whole configuration to stage (S-2.7)."
+      },
+      "StagedChange": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The setting or entry changed."
+          },
+          "running": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The value in effect; null for something added."
+          },
+          "pending": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The staged value; null for something removed."
+          },
+          "applies": {
+            "$ref": "#/components/schemas/Applies",
+            "description": "When the change would take effect."
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Present and true for a key, whose values show only as \"***\" or\nnull."
+          }
+        },
+        "required": [
+          "path",
+          "running",
+          "pending",
+          "applies"
+        ],
+        "description": "One change a staged edit makes (S-2.8)."
       },
       "StatusReport": {
         "type": "object",

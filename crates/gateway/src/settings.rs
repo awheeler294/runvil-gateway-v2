@@ -54,6 +54,7 @@ mod first_run;
 mod folders;
 mod hide;
 mod keys;
+mod lock;
 mod model;
 mod model_edits;
 mod model_paths;
@@ -68,6 +69,7 @@ pub(crate) mod safe_write;
 pub(crate) mod scan_dirs;
 mod schema;
 mod server;
+pub(crate) mod stage;
 pub(crate) mod store;
 mod timeouts;
 mod values;
@@ -348,12 +350,26 @@ pub(crate) fn parse_with(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
+    problems: Vec<String>,
+    own_key: OwnKey<'_>,
+) -> Result<Settings, SettingsError> {
+    parse_against(path, text, var, problems, own_key, None)
+}
+
+/// [`parse_with`] for a staged edit (S-2.7): each model's `extra_args` and
+/// `chat_template` are compared with `on_disk`, the file on disk now with
+/// its references resolved, as [`model_edits`] says.
+pub(crate) fn parse_against(
+    path: &Path,
+    text: &str,
+    var: &dyn Fn(&str) -> Option<String>,
     mut problems: Vec<String>,
     own_key: OwnKey<'_>,
+    on_disk: Option<&toml::Table>,
 ) -> Result<Settings, SettingsError> {
     let mut notes = Vec::new();
     let (document, key_written, written) =
-        checked_document(path, text, var, &mut problems, &mut notes)?;
+        checked_document(path, text, var, (&mut problems, &mut notes), on_disk)?;
     model_paths::check(&document.local_model, &mut problems, &mut notes);
     let server = document.server.checked(&mut problems);
     let llama_server_path = document
@@ -424,15 +440,16 @@ pub(crate) fn parse_with(
 }
 
 /// The document in `text`, read from `path`, once its references are
-/// resolved through `var` and every key is checked ([`schema`], [`rules`]),
-/// adding to `problems` and `notes`; also whether `[server] api_key` was
-/// written at all, and the file as written.
+/// resolved through `var` and every key is checked ([`schema`], [`rules`],
+/// [`model_edits`] against `on_disk`), adding to the problems and notes;
+/// also whether `[server] api_key` was written at all, and the file as
+/// written.
 fn checked_document(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
-    problems: &mut Vec<String>,
-    notes: &mut Vec<String>,
+    (problems, notes): (&mut Vec<String>, &mut Vec<String>),
+    on_disk: Option<&toml::Table>,
 ) -> Result<(Document, bool, view::Written), SettingsError> {
     let syntax = |message: String, span: Option<std::ops::Range<usize>>| {
         let message = hide::hide_written_keys(message.trim(), text);
@@ -458,7 +475,7 @@ fn checked_document(
         .is_some_and(|server| server.contains_key("api_key"));
     schema::check(&mut table, problems, notes);
     rules::check(&table, problems);
-    model_edits::check(&table, None, problems);
+    model_edits::check(&table, on_disk, problems);
     let document = toml::Value::Table(table)
         .try_into()
         .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;

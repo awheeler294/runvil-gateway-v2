@@ -222,6 +222,22 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             Access::ThisComputerKeyOrCookie,
         ),
         ("GET", "/admin/config", Access::ThisComputerKeyOrCookie),
+        ("PUT", "/admin/config", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/config-pending",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "GET",
+            "/admin/config-dirty",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "POST",
+            "/admin/config-revert",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("GET", "/admin/env", Access::ThisComputerKeyOrCookie),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),

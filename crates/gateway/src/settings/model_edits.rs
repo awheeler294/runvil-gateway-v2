@@ -17,8 +17,9 @@
 //!   may have none; an empty table counts as none). A whole entry removed
 //!   takes its `env` with it.
 //!
-//! Problems read `local_model "<name>": <message>` (S-2.4). Staging (part
-//! 26d) hooks these in; until then only start-up calls [`check`].
+//! Problems read `local_model "<name>": <message>` (S-2.4). Start-up calls
+//! [`check`] with nothing to compare with; staging (part 26d) with the file
+//! on disk, and refuses [`env_changes`] (S-2.11).
 
 use toml::{Table, Value};
 
@@ -102,10 +103,6 @@ fn env_of(entry: Option<&Table>) -> Option<&Value> {
 /// The settings `local_model.<name>.env` whose `env` the staged `document`
 /// adds, changes or removes, compared with `on_disk` (S-11.24), in the
 /// staged entries' order.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "staging (feature 26, part 26d) refuses them")
-)]
 pub(crate) fn env_changes(document: &Table, on_disk: &Table) -> Vec<String> {
     entries(document)
         .filter(|(name, entry)| env_of(Some(entry)) != env_of(named(on_disk, name)))

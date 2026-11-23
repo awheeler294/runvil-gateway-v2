@@ -1,0 +1,131 @@
+//! The refusals S-2.7 makes before the checks, in its order after
+//! `active_profile`: a change to a setting only a hand edit changes
+//! (S-2.11, and a model's `env`, S-11.24), compared with `gateway.toml` as
+//! it is on disk now; a value for `[hf] cache_dir` while an environment
+//! variable decides it (S-2.17); new key text for `[hf] token` while
+//! `HF_TOKEN` decides it (S-2.2).
+
+use serde_json::{Map, Value};
+use toml::Table;
+
+use crate::settings::model_edits;
+use crate::settings::view::config;
+use crate::settings::view::entries::SETTINGS;
+use crate::settings::view::hf_cache;
+
+/// The value at `name` (`<section>.<key>`, with the section's own dots) in
+/// `object`.
+fn at<'a>(object: &'a Map<String, Value>, name: &str) -> Option<&'a Value> {
+    let mut parts = name.split('.');
+    let mut value = object.get(parts.next()?)?;
+    for part in parts {
+        value = value.as_object()?.get(part)?;
+    }
+    Some(value).filter(|value| !value.is_null())
+}
+
+/// The settings `sent` (the document sent) changes that only a hand edit
+/// may change: those of S-2.11 compared with `disk` as `GET /admin/config`
+/// shows it, then each model's `env` the staged file `staged` adds,
+/// changes or removes (S-11.24).
+pub(crate) fn hand_edits(sent: &Map<String, Value>, disk: &Table, staged: &Table) -> Vec<String> {
+    let shown = config::object(disk, &|text| text.to_owned());
+    let mut names: Vec<String> = SETTINGS
+        .iter()
+        .filter(|setting| setting.hand_edit)
+        .filter(|setting| at(sent, setting.name) != at(&shown, setting.name))
+        .map(|setting| setting.name.to_owned())
+        .collect();
+    names.extend(model_edits::env_changes(staged, disk));
+    names
+}
+
+/// The text written at `[hf] <key>` in `table`, when it is text.
+fn hf_text<'a>(table: &'a Table, key: &str) -> Option<&'a str> {
+    table.get("hf")?.as_table()?.get(key)?.as_str()
+}
+
+/// The variable that decides `[hf] cache_dir` when the document `sent`
+/// gives it a value while `disk` leaves it out (blank counts as left out):
+/// `HF_HUB_CACHE` or `HF_HOME`, read through `var`. Sending it blank, as
+/// `GET /admin/config` shows a blank one, is not a value.
+pub(crate) fn cache_set_by(
+    sent: &Map<String, Value>,
+    disk: &Table,
+    var: &dyn Fn(&str) -> Option<String>,
+) -> Option<&'static str> {
+    let in_file = hf_text(disk, "cache_dir").is_some_and(|text| !text.trim().is_empty());
+    let given = at(sent, "hf.cache_dir")
+        .is_some_and(|value| value.as_str().is_none_or(|text| !text.trim().is_empty()));
+    if in_file || !given {
+        return None;
+    }
+    hf_cache::set_by(false, var)
+}
+
+/// Whether `HF_TOKEN` (read through `var`) decides the Hugging Face token:
+/// it is set and `disk` gives no token (none, blank, or a reference with
+/// no value; S-2.2).
+pub(crate) fn token_set_by(disk: &Table, var: &dyn Fn(&str) -> Option<String>) -> bool {
+    let in_file = hf_text(disk, "token")
+        .and_then(|text| crate::settings::expand::resolve(text, var).ok())
+        .is_some_and(|token| !token.trim().is_empty());
+    !in_file && var("HF_TOKEN").is_some_and(|token| !token.trim().is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{cache_set_by, hand_edits, token_set_by};
+
+    fn table(text: &str) -> toml::Table {
+        text.parse().unwrap()
+    }
+
+    fn object(value: &serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+        value.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn s2_11_s11_24_hand_edit_settings_compared_with_the_disk() {
+        let disk = table(
+            "[server]\nbind = \"127.0.0.1:0\"\napi_key = \"secret-key\"\n\
+             [[local_model]]\nname = \"m\"\nsource = \"a\"\nenv = { A = \"1\" }\n",
+        );
+        // Left as on disk (the key as `GET /admin/config` shows it).
+        let same = object(&json!({"server": {"bind": "127.0.0.1:0", "api_key": "***"}}));
+        assert_eq!(hand_edits(&same, &disk, &disk), Vec::<String>::new());
+        let changed = object(&json!({"server": {"bind": "0.0.0.0:1", "api_key": "other",
+            "trust_loopback": false}, "hf": {"base_url": "https://x.example"}}));
+        let staged = table("[[local_model]]\nname = \"m\"\nsource = \"a\"\n");
+        assert_eq!(
+            hand_edits(&changed, &disk, &staged),
+            [
+                "server.bind",
+                "server.api_key",
+                "server.trust_loopback",
+                "hf.base_url",
+                "local_model.m.env"
+            ]
+        );
+    }
+
+    #[test]
+    fn s2_17_s2_2_a_variable_decides_only_while_the_file_leaves_it_out() {
+        let var = |name: &str| (name == "HF_HOME" || name == "HF_TOKEN").then(|| "x".to_owned());
+        let none = |_: &str| None;
+        let empty = table("[hf]\ncache_dir = \"\"\n");
+        let sent = object(&json!({"hf": {"cache_dir": "C:/cache"}}));
+        assert_eq!(cache_set_by(&sent, &empty, &var), Some("HF_HOME"));
+        assert_eq!(cache_set_by(&sent, &empty, &none), None);
+        let blank = object(&json!({"hf": {"cache_dir": ""}}));
+        assert_eq!(cache_set_by(&blank, &empty, &var), None);
+        let written = table("[hf]\ncache_dir = \"C:/hub\"\n");
+        assert_eq!(cache_set_by(&sent, &written, &var), None);
+        assert!(token_set_by(&empty, &var));
+        assert!(token_set_by(&table("[hf]\ntoken = \"${NONE}\"\n"), &var));
+        assert!(!token_set_by(&table("[hf]\ntoken = \"t\"\n"), &var));
+        assert!(!token_set_by(&empty, &none));
+    }
+}
