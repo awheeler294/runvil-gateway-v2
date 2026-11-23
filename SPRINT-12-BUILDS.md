@@ -41,3 +41,6 @@ on what's new. Newest last.
 - **4:05 PM, 12.12, features 9 and 22: your small changes.** Release-note lines are
   cut at 500 characters, a scan-folder message no longer repeats itself, and Ollama and
   Hermes folders are capped at 2,000 entries each.
+- **4:12 PM, 12.13 and 12.14, old bugs, second check.** 123 GitHub issues read again; of the 21
+  old Gateway bugs, 13 are tested and pass, none fail, 8 wait for features not built yet
+  (ISSUES-SURVEY.md). Tests only: no new build.

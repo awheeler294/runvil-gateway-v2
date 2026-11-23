@@ -1,0 +1,275 @@
+# Plan for feature 26: settings, staging, applying and saved keys
+
+Written 2026-11-22 (sprint 12, milestone 12.15) by a planning helper. Nothing
+here is built yet. ROADMAP-MENU.md feature 26; ROADMAP-ORDER.md group 5
+("online models"), with the owner's answers of 2026-11-22 to problems 2
+(feature 12's checks on staged extra options, `env` and chat templates) and
+4 (feature 11's `reload_required` flag). Spec read at `gateway-spec@4a7197d`:
+S-2.1 to S-2.17, S-2.20, S-2.28, S-2.32, S-2.33, S-10.7, S-10.23, S-10.27,
+S-10.32, S-11.15 to S-11.24, S-20.20, S-20.21, S-20.41, S-3.15;
+COMPATIBILITY.md C-7.4, C-8.2, C-8.4, C-8.5, C-10.4, C-11.2, C-12.1 to C-12.3.
+
+## In short (for the owner)
+
+- **Today** the Gateway reads `gateway.toml` once, at start. Nothing can
+  change a setting while it runs, and a file with no key is refused.
+- **Feature 26 adds**, behind the scenes: reading every setting through the
+  Gateway (with where its value comes from and when a change takes effect);
+  changing settings in three steps, **stage, review, apply** (or revert);
+  keys typed on the page saved **encrypted** in `gateway.secrets.toml` and
+  never shown again; and a key made at start when the file has none.
+  Applied changes take effect without a restart wherever the spec says so,
+  and a loaded model whose settings changed shows "load again"
+  (`reload_required`). As you asked, it also checks staged extra options,
+  `env` and chat templates, so nothing unchecked slips into the file.
+- **Six parts** (26a to 26f), one helper session each: the menu's 4, plus 1
+  for the checks (problem 2) and a little for "load again" (problem 4).
+- **The page:** feature 26 itself changes nothing on the page. The "changes
+  not applied" bar is 34a's (sketch first). The model-folders screen (sketch
+  approved) follows 26 (question 10).
+- **Waiting for you:** three new libraries (hard stops), the saved-key
+  round trip (PLAN.md question 2, a spec gap) and the key file on Windows
+  (PLAN.md question 6). Neither PLAN.md question has an answer yet.
+
+## 1. What exists and what feature 26 adds
+
+**Exists:** `settings.rs` (484 lines; `Settings` read once at start) and
+`settings/` (`schema.rs`, `keys.rs`, `values.rs`, `rules.rs`: every key and
+check; `dot_env.rs`, `expand.rs`; `folders.rs`, `protected.rs`,
+`scan_dirs.rs`; `first_run.rs`; `profiles.rs`, whose state file is saved by
+temp file and rename, decision 103). `log.rs` `Secrets` (hidden from the
+log), `progress.rs`, `startup/services.rs` (each service gets a **copy** of
+its settings at start), `startup/home_network.rs`, `library.rs`
+(`reload_required` always false). **Not there:** any `/admin/config*` or
+`/admin/env` route, a key store, changing settings while running, and
+feature 12's extra-options and template checks.
+**Out of 26:** the revision checks (E-1.1, E-1.2: 37a); the Hugging Face
+token route (S-17.8: 25); the endpoint routes (S-16.26 to S-16.28: 29a);
+`POST /admin/queue/cancel` (18, question 7); the load route's own restart
+part of S-10.7 and `/admin/status`'s `local_models` (S-10.25: 11); using
+`extra_args`, `env` and `chat_template` at launch (12); the page.
+
+## 2. The parts, in build order
+
+Every part: tests first, named with the ID; new routes get
+`Access::ThisComputerKeyOrCookie` (C-10.4 lists `/admin/config*` and
+`/admin/env`), the existing cross-site check (S-3.18) and body limits
+(S-2.29; 415, 413, 408 as every route), a description and an example, and
+`cargo xtask docs` refreshes `docs/openapi.json` (`PUT /admin/config` is the
+first route marked `staged`, decision 74). Disk work runs on a blocking task
+with a wait (500 `blocking_task_failed` past it, decision 13). Every
+settings file is written only through 26a's safe writer (S-2.33). Lines
+leave `not-yet-built.txt` only when fully built. Outside tests go in a new
+`gateway-conformance/tests/config.rs` + `tests/config/` (one module per
+part); they use only routes, files, the log and the command line. A test
+made from an old bug names its spec ID and gives the issue's address in a
+comment (R-93). No new fake programs are needed: the fake llama-server
+(holds replies, records its command line) covers 26f.
+
+### 26a. Safe writes and the saved-key store (first)
+- **IDs:** S-2.33 (the shared writer), S-2.13, S-2.14, S-2.15, S-2.2's
+  `stored` source for secrets, S-3.15's part for saved keys, S-2.16's
+  `secret.key` line, R-41.3 for the new files.
+- **Files:** new `settings/safe_write.rs` (whole file to a temp file in the
+  same folder, synced, renamed; where a rename cannot replace a file, the
+  old one kept under a backup name and put back, behind a test seam since
+  Windows' rename replaces, decision 103); `first_run.rs` and
+  `profiles.rs` move onto it. New `settings/store.rs` (the
+  `gateway.secrets.toml` entries: setting, version 1, nonce, sealed value,
+  saved time), `settings/store/cipher.rs` (the only file naming the
+  encryption library, question 1; the setting's name bound in as extra
+  authenticated data so a moved value does not decrypt),
+  `settings/store/key_file.rs` (`<home>/.runvil/secret.key`: 64 hex, made on
+  first save, never replaced; mode 0600 on Linux and macOS; Windows:
+  question 5), `settings/own_key.rs` (S-2.15; `settings.rs` gains one call).
+  Saved keys join `log::Secrets` as soon as read. `startup/places.rs` lists
+  `secret.key` and the secrets files for the safeguard.
+- **Tests first (inside):** `s2_33_a_failed_write_leaves_the_old_file_and_no_temp_file`, `s2_33_where_a_rename_cannot_replace_the_old_file_is_put_back`, `s2_13_a_value_moved_to_another_setting_does_not_decrypt`, `s2_13_every_write_uses_a_fresh_nonce`, `s2_13_the_key_file_is_64_hex_and_never_replaced`, `s2_13_a_damaged_key_file_refuses_the_save_and_is_kept`, `s2_14_each_unreadable_case_reads_reenter` (key file missing, unknown version, short nonce, wrong tag, not UTF-8; a warning each), `s2_13_the_key_file_is_readable_by_its_owner_only` (question 5), `s3_15_a_saved_key_never_reaches_the_log`.
+  **Outside:** `s2_15_a_file_with_no_key_gets_one_kept_across_restarts` (`gateway.json` key is 64 hex, the same after a restart; `gateway.toml` byte for byte unchanged; the key's text in no file but `gateway.json`, nor in the log; runvil-gateway#10), `s2_15_a_key_written_later_wins`, `s2_14_an_unreadable_store_still_starts_with_a_warning`.
+
+### 26b. Reading: `GET /admin/config` and `GET /admin/env`
+- **IDs:** S-2.6, S-2.2 (`source`), S-2.12 (status and hint on these
+  routes), S-2.11 and S-11.24 (`changeable: false`), S-2.17 (its report),
+  S-2.28 (`addresses`), S-19.18 (scan folders' report), S-2.3 (`GET
+  /admin/env`, `env_file_error`, `PUT` 405), C-8.5 and C-10.4 for these.
+- **Files:** new `settings/view.rs` (the routes; `config_read_error`),
+  `settings/view/entries.rs` (one row per setting of S-2.21 to S-2.31,
+  S-23.2 and S-23.8: default, `applies` from each "Takes effect", secret or
+  not; no row for no-effect keys), `settings/view/secrets.rs` (`"***"`,
+  `status`, `hint`), `settings/view/env.rs`. Reuses `keys.rs`, `places.rs`
+  (cache report), `scan_dirs.rs`. The helper first checks Workshop's own
+  code (allowed) for any call to these routes beyond forwarding; if it
+  finds one, it stops and tells the owner.
+- **Waits for question 4** (how saved keys show in `config`).
+- **Tests first (inside):** `s2_12_hint_is_3_chars_ellipsis_last_4_over_10_else_dots`, `s2_6_every_setting_has_one_entry_and_no_effect_keys_none`, `s2_6_each_takes_effect_wording_maps_to_one_applies_value`, `s2_2_source_order_for_ordinary_and_secret_settings` (`HF_TOKEN` over a saved token).
+  **Outside:** `s2_6_config_is_the_file_on_disk_with_literal_secrets_as_stars` (a `${VAR}` as written; a hand edit after start shows in `config`, not in `value`), `s2_6_secret_settings_have_status_and_hint_never_value`, `s2_11_s11_24_hand_edit_only_settings_are_not_changeable`, `s2_17_the_hf_cache_report_and_set_by`, `s19_18_scan_folders_in_settings`, `s2_3_admin_env_lists_names_never_values`, `s2_3_put_admin_env_is_405`, `s2_6_a_vanished_file_is_config_read_error`; the existing `s3_6_s3_2_no_route_shows_a_secret_without_the_key` gains the new routes (runvil-gateway#26).
+
+### 26c. Checks on staged extra options, `env` and chat templates (problem 2)
+- **IDs:** S-11.15, S-11.16 (staged lists), S-11.18 (its checks), S-11.20,
+  S-11.21 (the staging case), S-11.24, S-2.4's line for them.
+- **Files:** new `llama/extra_args.rs` (the five steps in order; first
+  problem only), `llama/extra_args/managed.rs` (the managed list),
+  `llama/extra_args/quote.rs` (Windows quoting, limit 24,575);
+  `llama/template_check.rs` (`{% generation %}` read as a block keeping line
+  numbers; the parse by question 3's library; the nine-statement rule by a
+  small tag scanner that skips comments and strings; on a blocking task).
+  Reuses `settings::is_network_path`, `protected::is_private` and
+  `values.rs`' tensor-split and reasoning-budget messages. Plain functions,
+  hooked into staging by 26d.
+- **Tests first (inside):** `s11_15_more_than_256_items`, `s11_15_more_than_max_bytes`, `s11_15_control_characters`, `s11_15_each_managed_option_is_refused`, `s11_15_np_with_digits_is_np_with_the_parallel_hint`, `s11_15_a_bare_value`, `s11_15_spaces_around_an_option`, `s11_15_an_attached_value`, `s11_15_control_vector_layer_range_takes_two`, `s11_15_negative_numbers_are_values`, `s11_15_the_windows_command_line_after_quoting`, `s11_15_values_read_at_their_last_use`, `s11_15_network_and_private_paths_in_file_options`, `s11_16_an_unchanged_hand_written_list_gets_only_step_6`, `s11_18_blank_is_not_set_and_the_size_limit`, `s11_20_a_parse_error_names_its_line`, `s11_20_a_curly_quote_in_a_tag_is_a_syntax_error`, `s11_20_each_unsupported_statement_and_mere_mentions_pass`, `s11_20_the_generation_block_is_accepted`, `s11_20_20000_tags_are_checked_within_3_seconds`, `s11_24_a_changed_env_is_refused_a_new_entry_may_have_none`.
+
+### 26d. Staging, review and revert
+- **IDs:** S-2.7, S-2.8, S-2.10, S-2.4 (the 422 when staging), S-2.5
+  (`active_profile` refused), S-2.11, S-2.13 (the `.next` store), S-2.17
+  (staged checks, `set_by_environment`), S-2.20 (staged), S-10.32 (staged),
+  26c's checks, C-8.5, C-11.2's rows.
+- **Files:** new `settings/stage.rs` (the refusal order of S-2.7; secrets:
+  `"***"`, `${NAME}`, new text, left out), `settings/stage/document.rs` (the
+  JSON shape to and from TOML, editing the file as on disk so its layout
+  survives: question 2's library), `settings/stage/endpoint_keys.rs` (a new
+  `base_url` clears that key unless new text comes with it),
+  `settings/review.rs` (`config-pending` rows; `config-dirty` sections,
+  sorted, no checks), `settings/revert.rs`, `settings/lock.rs` (stage,
+  revert and apply one at a time; shared with 26e).
+- **Tests first (inside):** `s2_7_stars_keep_the_current_key_staged_or_applied`, `s2_7_stars_with_no_saved_key_is_a_problem`, `s2_7_a_reference_is_written_as_a_reference`, `s2_7_new_text_is_staged_encrypted_and_the_file_gets_none`, `s2_7_a_secret_left_out_or_null_is_staged_for_removal`, `s2_7_a_changed_base_url_clears_its_key_unless_new_text`, `s2_8_rows_name_paths_and_applies`, `s2_8_secret_rows_show_only_stars_or_null`.
+  **Outside:** `s2_7_a_staged_edit_changes_nothing_until_applied`, `s2_7_refusals_come_in_the_spec_order`, `s2_4_every_problem_is_in_one_422`, `s2_7_a_refusal_stages_nothing`, `s2_7_staging_again_replaces_the_staged_edit`, `s2_7_a_staged_edit_survives_a_restart`, `s2_7_a_typed_key_is_in_no_file_answer_or_log_line` (a unique marker key, searched for in every file in the temp home, the log and each answer), `s2_8_review_and_dirty_answers`, `s2_10_revert_deletes_only_staged_files`, `s2_5_a_document_with_active_profile_is_refused`, `s11_15_s2_7_a_staged_managed_option_is_refused`, `s11_21_s2_7_a_staged_template_that_cannot_be_used_is_refused`, `s11_24_s2_7_a_staged_env_change_is_refused`, `s10_32_a_staged_profile_over_the_limit_is_accepted`, `s2_17_s2_7_cache_dir_while_a_variable_decides_it`, `s2_7_malformed_bodies_are_400`, `s3_18_a_staging_call_from_another_site_is_refused`.
+
+### 26e. Applying: writing the files
+- **IDs:** S-2.9 steps 1 to 3 and its errors, the interrupted apply at
+  start (S-1.1 step 4), S-2.13 (store replaced; `.previous`), S-2.33,
+  S-2.1 (a new section in S-2.1's order), S-2.5 and S-2.32 (keys with no
+  effect kept), E-1.22 (S-2.9 b's own words need it, so it moves here from
+  37a), S-10.23 and C-7.4 (`applying settings`), C-11.2's rows.
+- **Files:** new `settings/apply.rs` (the route, order, answers),
+  `settings/apply/write.rs` (steps a to c; a failure puts back what it
+  replaced and keeps the staged edit), `settings/apply/recover.rs` (called
+  by `startup/config_file.rs` before the file is read; the two log lines).
+- **Tests first (inside):** `s2_9_a_failure_in_step_a_puts_the_store_back`, `s2_9_a_failure_in_step_b_puts_both_back`, `s2_9_recover_finishes_when_the_file_matches_next`, `s2_9_recover_undoes_when_it_does_not`, `s2_9_a_lone_previous_is_deleted`, `s2_1_a_new_section_goes_in_its_place`, `e1_22_a_changed_value_keeps_its_comment`.
+  **Outside:** `s2_9_e1_22_apply_keeps_comments_and_layout`, `s2_32_s2_5_old_format_keys_survive_an_apply` (the old-format example file), `s2_9_nothing_staged_answers_applied_false`, `s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged`, `s2_9_an_interrupted_apply_is_finished_at_start`, `s2_9_an_interrupted_apply_is_undone_at_start` (files placed before the start; no crash is made), `s2_13_after_apply_the_key_is_saved_not_in_gateway_toml`, `s10_23_c7_4_progress_says_applying_settings`, `s2_9_an_edit_staged_during_an_apply_becomes_the_next_edit`.
+
+### 26f. Applying: taking effect, and "load again" (problem 4)
+- **IDs:** S-2.9 step 4 (`reloaded`, `restart_required`), S-10.7 (the flag;
+  the load route's restart stays with 11), S-9.7's `reload_required`,
+  S-10.27, S-10.9's apply case, S-2.28 (listener on, off or moved at apply;
+  `apply_reload_failed`), S-2.17 (earlier locations), S-19.15 and S-19.16
+  (staged scan folders), C-7.3 (profiles added by an apply can be switched
+  to; the running profile's list needs a restart).
+- **Files:** new `settings/live.rs` (the settings in effect, replaced whole
+  at apply; services read it at their next request, load or download
+  instead of start-up copies: `startup/services.rs`, library, downloads,
+  loader, chat time limits), `settings/apply/effects.rs`,
+  `llama/launched.rs` (what a running model was started with, compared for
+  the flag); `library.rs` (split first), `startup/home_network.rs` (stop
+  and move), `profiles.rs` (`Selection` takes the new list).
+- **Tests first (inside):** `s2_28_switching_at_apply_with_a_stand_in_listener` (never all addresses, decision 146), `s2_28_a_port_in_use_is_apply_reload_failed_and_nothing_written`, `s10_7_reload_required_follows_the_settings_in_effect`, `s2_17_the_old_cache_goes_first_in_the_history_at_most_16`.
+  **Outside:** `s2_9_an_applied_entry_loads_at_once_without_a_restart` (and `GET /admin/config` shows what runs; runvil-gateway#24), `s10_7_s9_7_a_changed_context_shows_reload_required_and_keeps_running`, `s10_27_a_removed_entry_is_unloaded_once_its_reply_ends`, `s2_9_the_running_profiles_models_need_a_restart`, `c7_3_a_profile_added_by_apply_can_be_switched_to`, `s19_15_a_scan_folder_added_by_apply_is_listed`.
+
+## 3. The page
+
+- **Feature 26 itself: nothing on the page.** Routes, files and checks only.
+- **"Changes not applied" bar (S-20.21) with review, apply, revert, and
+  C-8.2's `apply` and `revert` messages:** 34a, your answer to problem 3.
+  Not in the mock: sketch first, your OK, then build. It also needs 37a's
+  revisions (S-20.21 sends `?revision=`), which come before 34a.
+- **The model-folders screen (S-20.41):** sketch approved
+  (`sketches/models-on-computer.html`, decision 280), built after 26. Its
+  changes are staged; until the bar exists nothing on the page can apply
+  them (question 10).
+- **Key fields and Secrets (S-20.20, S-20.23):** 34a and 35. Not 26.
+- The page's generated types file (`web/src/types/api.ts`, 497 lines) grows
+  with 26's answers: the generator splits it inside `web/` (no approval
+  needed; mentioned in the summary).
+
+## 4. Compatibility check
+
+C-8.4 and C-8.5: Workshop forwards every `/admin/` call of the page and
+announces apply and revert (C-8.2); COMPATIBILITY.md lists no Workshop code
+that calls `/admin/config*` itself (26b confirms in Workshop's code). C-8.5
+describes the old page reading `.env` values and staging `.env.next`; the
+spec (S-2.3, D-83) says names only and `PUT` 405. Workshop only forwards,
+so nothing of Workshop's breaks: **no hard stop**; the spec is followed.
+C-12.1's first-run key stays written in `gateway.toml` (S-2.15 covers only
+a file with no key). C-12.3: old files keep loading, and 26e keeps their
+no-effect keys.
+
+## 5. Questions (each with a recommendation)
+
+1. **HARD STOP before 26a: the encryption library (AES-256-GCM, S-2.13).**
+   (a) `aws-lc-rs`, ISC AND (Apache-2.0 OR ISC): already in the build
+   through the https library and passing `cargo deny`; used directly,
+   nothing new enters the tree. (b) `aes-gcm`, Apache-2.0 OR MIT (RustCrypto):
+   about eight new small crates. *Recommendation:* (a).
+2. **HARD STOP before 26d: `toml_edit`, MIT OR Apache-2.0** (same project as
+   `toml`; its reader and writer are already in the tree). It edits
+   `gateway.toml` without losing comments, order or spellings (S-2.9 b,
+   E-1.22). Without it an apply would rewrite your file plainly, against
+   the spec. *Recommendation:* add it.
+3. **HARD STOP before 26c's template half: `minijinja`, Apache-2.0**, parse
+   only, no default features (loop controls and macros on). Its error text
+   is the spec's own example (`syntax error: unknown statement endif`).
+   Without it: our own Jinja reader (about one more session). *Recommendation:*
+   add it. The extra-options half of 26c needs no library.
+4. **Before 26b: saved keys on a round trip (PLAN.md question 2, not yet
+   answered).** `config` is the file as on disk (S-2.6), so a key saved from
+   the page is not in it; a secret left out of `PUT` is removed (S-2.7). A
+   program that reads, changes one thing and saves would delete every saved
+   key. S-20.21 says "Saved keys stay `***`", which suggests the answer.
+   *Recommendation:* `config` shows `"***"` where a key is saved from the
+   page, so a round trip keeps it; tell the spec side. This is a spec gap,
+   so it needs your word.
+5. **Before 26a's last test: the key file on Windows (PLAN.md question 6,
+   not yet answered).** S-2.13 locks `secret.key` to its owner on Linux and
+   macOS only. On Windows the same is done by setting the file's own access
+   list (through `windows-sys`, already used; two more of its parts
+   switched on). This is the Gateway's own file in its own folder, **not a
+   Windows setting**, and it signs nobody in. It keeps other accounts on
+   the computer out; like Linux, programs running as you can still read it.
+   *Recommendation:* yes, you only, as on Linux. Tests set it only on files
+   in their temp folder.
+6. **A generated Gateway key that can no longer be read** (S-2.14 against
+   S-2.15, "always has a key"). *Recommendation:* make a new one, save it,
+   log a warning; Workshop gets it through `gateway.json` as always.
+7. **Cancelling an apply with `POST /admin/queue/cancel`:** the route is
+   feature 18's. *Recommendation:* 26 builds the stopping point (a revert
+   during an apply cancels it before files are written); the route comes
+   with 18; S-2.9 stays "partly built" for it.
+8. **Left for feature 12:** the start-up check of hand-written `extra_args`
+   (S-11.16's other half), `POST /admin/validate-chat-template` (S-11.22),
+   and the template check before each load (S-11.21). *Recommendation:*
+   leave them to 12, as your answer covered staged edits only.
+9. **Where the code goes.** *Recommendation:* all inside existing areas
+   (`settings/`, `llama/`, `startup/`, `library/`); no new top-level area.
+10. **The model-folders screen before the bar.** Built right after 26, it
+   could stage a folder but nothing on the page could apply it until 34a.
+   *Recommendation:* build it right after 34a's bar (still "after 26", as
+   decision 280 says); adding folders by hand in `gateway.toml` works today.
+
+## 6. Safety
+
+- **Temp homes only.** Every test Gateway runs in a temp home (the suite's
+  `env.rs`), so `secret.key`, `gateway.secrets.toml` and the staged files
+  land there; the safeguard (R-41.3) refuses them anywhere else. Inside
+  tests take every path as an argument. Folders are removed and checked gone.
+- **Settings files** are written only through `settings/safe_write.rs`.
+- **Secrets never shown or logged:** key types print `<redacted>` (as
+  `ApiKey` does); saved keys join the log's hidden list when read; tests
+  search the log, every file and every answer for a marker key (26d).
+- **No listener on all addresses** in tests (decision 146): 26f uses a
+  stand-in listener inside.
+- **Your real `.runvil` is never touched by tests.** When you try 26 on your
+  own install, an apply writes your real `gateway.toml`: the try list will
+  say to copy it first. If your `.runvil` already holds a `secret.key` from
+  the old Gateway in another form, the spec has the new Gateway keep it
+  and refuse to save keys with it ("damaged"); that would show on your try,
+  not in tests.
+
+## 7. The 500-line limit and what is left
+
+Near the limit: `settings.rs` 484, `library.rs` 477, `llama/models.rs` 473,
+`llama/loads.rs` 467, `startup.rs` 444, `web/src/types/api.ts` 497. New code
+goes in new files; `library.rs` is split before 26f; `settings.rs` gets only
+calls. All splits stay inside their areas.
+
+After 26, `not-yet-built.txt` keeps "partly built" lines for what is left
+of S-2.9, S-2.12, S-2.28, S-2.33, S-3.15, S-9.7, S-10.7, S-10.9, S-11.16,
+S-11.18, S-11.21, C-8.2 and C-8.5 (each naming what is left).
