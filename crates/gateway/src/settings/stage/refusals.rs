@@ -3,7 +3,8 @@
 //! (S-2.11, and a model's `env`, S-11.24), compared with `gateway.toml` as
 //! it is on disk now; a value for `[hf] cache_dir` while an environment
 //! variable decides it (S-2.17); new key text for `[hf] token` while
-//! `HF_TOKEN` decides it (S-2.2).
+//! `HF_TOKEN` decides it (S-2.2); a change to `[server] log_level` while
+//! `RUST_LOG` decides it (E-1.23).
 
 use serde_json::{Map, Value};
 use toml::Table;
@@ -74,6 +75,22 @@ pub(crate) fn cache_set_by(
     }
     hf_cache::set_by(false, var)
 }
+
+/// Whether `sent` (the document sent) changes `[server] log_level` from
+/// `disk` while `RUST_LOG` (read through `var_os`, as it is) is there and
+/// decides it (E-1.23); the value on disk sent back is no change.
+pub(crate) fn log_level_set_by(
+    sent: &Map<String, Value>,
+    disk: &Table,
+    var_os: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> bool {
+    let decides = crate::log::set_by_environment(var_os("RUST_LOG").as_deref());
+    let shown = config::object(disk, &|text| text.to_owned());
+    decides && at(sent, LOG_LEVEL) != at(&shown, LOG_LEVEL)
+}
+
+/// The log level's setting (E-1.23).
+pub(crate) const LOG_LEVEL: &str = "server.log_level";
 
 /// Whether `HF_TOKEN` (read through `var`) decides the Hugging Face token:
 /// it is set and `disk` gives no token (none, blank, or a reference with

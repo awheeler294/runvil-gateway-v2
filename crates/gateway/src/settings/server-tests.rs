@@ -32,3 +32,21 @@ fn s2_28_home_network_access_is_off_by_default_on_port_8090() {
         None
     );
 }
+
+#[test]
+fn e1_23_the_log_level_is_read_with_info_by_default() {
+    use tracing::level_filters::LevelFilter;
+    assert_eq!(read("").log_level, LevelFilter::INFO);
+    for (written, level) in [
+        ("error", LevelFilter::ERROR),
+        ("warn", LevelFilter::WARN),
+        ("info", LevelFilter::INFO),
+        ("debug", LevelFilter::DEBUG),
+        ("trace", LevelFilter::TRACE),
+    ] {
+        assert_eq!(
+            read(&format!("log_level = \"{written}\"\n")).log_level,
+            level
+        );
+    }
+}

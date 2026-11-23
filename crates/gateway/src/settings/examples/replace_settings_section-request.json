@@ -1,0 +1,5 @@
+{
+  "api_key": "***",
+  "max_request_mb": 128,
+  "log_level": "debug"
+}

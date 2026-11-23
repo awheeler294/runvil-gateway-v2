@@ -263,3 +263,7 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   very short value or ordinary word is replaced across all messages. Low risk
   for long keys; a value trimmed or escaped before it is quoted isn't caught
   (decision 411).
+- **A size cap for the Gateway's own log at a chatty log level** (14.4
+  review): a program with the Gateway's key can set `log_level = "trace"`,
+  which stays across restarts with no size limit during a run, or `error`,
+  which hides warnings. The spec allows both (decision 415).

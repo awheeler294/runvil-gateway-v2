@@ -8,6 +8,7 @@
 //!   (S-10.7); a running model's `default_temperature` is listed at once;
 //! - the load time limits (next load) and the chat limits and largest
 //!   request body (next request);
+//! - the log level, unless `RUST_LOG` decides (E-1.23);
 //! - the defined profiles, so one an apply added can be switched to
 //!   (C-7.3); the running profile's models wait for the next start;
 //! - `GET /admin/config`'s values in effect (S-2.6).
@@ -67,6 +68,7 @@ pub(crate) fn take_effect(gate: &Gate, live: &Live, applied: Settings) -> Vec<St
     gate.request_limit
         .store(after.request_limit, Ordering::Relaxed);
     gate.profiles.set_defined(&after.profiles);
+    gate.log_level.set(after.log_level);
     gate.view.applied(&after);
     removed
 }

@@ -27,6 +27,7 @@ export interface Routes {
     | "/admin/orphans"
     | "/admin/profiles"
     | "/admin/progress"
+    | `/admin/settings/${string}`
     | "/admin/status"
     | "/admin/system"
     | "/auth"
@@ -53,7 +54,10 @@ export interface Routes {
     | "/shutdown"
     | "/v1/chat/completions";
   PUT:
-    | "/admin/config";
+    | "/admin/config"
+    | `/admin/settings/${string}`;
+  PATCH:
+    | `/admin/settings/${string}`;
   DELETE:
     | `/admin/downloads/${string}`;
 }

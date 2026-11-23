@@ -1,11 +1,13 @@
 //! `[server]` (S-2.21, S-2.28, S-2.29): where to listen, the key, loopback
-//! trust, home-network access and the request size limit, each defaulted
+//! trust, home-network access, the request size limit and the log level
+//! (E-1.23), each defaulted
 //! and checked (S-2.4). The kinds and ranges are checked before by
 //! [`super::schema`].
 
 use std::net::SocketAddr;
 
 use serde::Deserialize;
+use tracing::level_filters::LevelFilter;
 
 use super::problem::{Place, Problems};
 use super::{ApiKey, DEFAULT_BIND, DEFAULT_MAX_REQUEST_MB};
@@ -22,6 +24,7 @@ pub(super) struct Server {
     trust_loopback: Option<bool>,
     lan_access: Option<bool>,
     lan_port: Option<u16>,
+    log_level: Option<String>,
 }
 
 /// `[server]` defaulted and checked; `bind` and `api_key` are `None` when
@@ -35,6 +38,8 @@ pub(super) struct Checked {
     pub(super) trust_loopback: bool,
     /// The home-network port while `lan_access` is on.
     pub(super) home_network: Option<u16>,
+    /// How much the log records (E-1.23).
+    pub(super) log_level: LevelFilter,
 }
 
 impl Server {
@@ -66,7 +71,16 @@ impl Server {
             .max_request_mb
             .unwrap_or(DEFAULT_MAX_REQUEST_MB)
             .saturating_mul(1024 * 1024);
+        // The values are checked before (`super::keys`).
+        let log_level = match self.log_level.as_deref() {
+            Some("error") => LevelFilter::ERROR,
+            Some("warn") => LevelFilter::WARN,
+            Some("debug") => LevelFilter::DEBUG,
+            Some("trace") => LevelFilter::TRACE,
+            _ => LevelFilter::INFO,
+        };
         Checked {
+            log_level,
             bind,
             api_key,
             request_limit: usize::try_from(request_limit).unwrap_or(usize::MAX),

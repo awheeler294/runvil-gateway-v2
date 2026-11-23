@@ -13,9 +13,9 @@ use crate::startup::places::{HOME_VARIABLE, Places};
 /// A test's own home, with a settings file in `<home>/.runvil`.
 pub(super) struct Home {
     pub(super) scratch: Scratch,
-    settings_file: PathBuf,
-    store: Store,
-    places: Places,
+    pub(super) settings_file: PathBuf,
+    pub(super) store: Store,
+    pub(super) places: Places,
 }
 
 impl Home {

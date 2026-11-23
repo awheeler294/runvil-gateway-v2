@@ -27,6 +27,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/config", None),
         ("GET", "/admin/config-pending", None),
         ("GET", "/admin/config-dirty", None),
+        ("GET", "/admin/settings/server", None),
         ("GET", "/admin/env", None),
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),
@@ -68,10 +69,9 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                     .as_object_mut()
                     .unwrap()
                     .remove("errors");
-                let settings_route = path
-                    .split('?')
-                    .next()
-                    .is_some_and(|bare| bare.starts_with("/admin/config"));
+                let settings_route = path.split('?').next().is_some_and(|bare| {
+                    bare.starts_with("/admin/config") || bare.starts_with("/admin/settings/")
+                });
                 assert_eq!(
                     listed,
                     settings_route

@@ -196,6 +196,25 @@ fn staged_table(settings_file: &Path) -> Result<Option<Table>, String> {
         .transpose()
 }
 
+/// The staged edit as `GET /admin/config` shows a file, keys as `"***"`
+/// (what a resource route changes, E-1.6); `None` when nothing is staged;
+/// why, when a staged file cannot be read.
+pub(crate) fn staged_config(
+    settings_file: &Path,
+    store: &Store,
+) -> Result<Option<Map<String, Value>>, String> {
+    files::drop_stale(settings_file, store)?;
+    let Some(staged) = staged_table(settings_file)? else {
+        return Ok(None);
+    };
+    let applied = store.raw().unwrap_or_default();
+    let keys = files::staged_edit(settings_file, store)?.and_then(|(_, keys)| keys);
+    let future = keys.as_deref().unwrap_or(&applied);
+    Ok(Some(shown((&staged, Values::Hidden), future, &|_| {
+        String::new()
+    })))
+}
+
 /// The review of the staged edit (S-2.8); why, when a staged file cannot
 /// be read (`pending_config_error`).
 pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {

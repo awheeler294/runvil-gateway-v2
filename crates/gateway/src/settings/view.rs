@@ -138,7 +138,8 @@ impl View {
             return;
         };
         let var = |name: &str| std::env::var(name).ok();
-        let fresh = Report::at_start(&places.start(settings, &var));
+        let fresh =
+            Report::at_start(&places.start(settings, (&var, &|name| std::env::var_os(name))));
         let mut report = self.report.write().unwrap_or_else(PoisonError::into_inner);
         *report = fresh.kept_from(&report);
     }

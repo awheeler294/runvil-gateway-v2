@@ -2524,3 +2524,15 @@ The owner is asleep; these are within the spec and easy to change later.
      the saved keys (14.3 review agrees). Added to SPEC-QUESTIONS.md row 23.
      The change log's file is also capped at 8 MiB (oldest entries trimmed
      first), besides E-1.19's 1,000 entries (conductor's choice).
+414. **Settings sections (37a-e plan, accepted by the conductor):** a write
+     answers the section's `GET` body plus the staged files; each
+     setting's `staged` is the review's pending value (null: back to the
+     default); while `RUST_LOG` decides the log level its `value` shows
+     null (it may come from `.env`) and the same value sent back is
+     accepted; a problem outside the section points at `""`.
+415. **Settings sections, after the 14.4 review:** a `PUT` of `hf` or
+     `tools.web_search` that leaves out the key removes the saved key, as
+     the spec says (the page must send `"***"`); a log-level change staged
+     before `RUST_LOG` was set is refused at every later section write
+     until a revert, as `PUT /admin/config` already does; a size cap for a
+     chatty log level is on LATER.md.

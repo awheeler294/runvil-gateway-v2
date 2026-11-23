@@ -280,6 +280,10 @@ fn ready(
             format!("The Hugging Face cache location is set by the environment variable {name}."),
         ));
     }
+    if refusals::log_level_set_by(&sent, &disk, place.var_os) {
+        let message = "The log level is set by the environment variable RUST_LOG.";
+        return Err(one(Spot::key(&["server", "log_level"]), message.to_owned()));
+    }
     if plan.new_hf_token && refusals::token_set_by(&disk, place.var) {
         return Err(one(
             Spot::key(&["hf", "token"]),
@@ -467,3 +471,7 @@ mod tests;
 #[cfg(test)]
 #[path = "stage/errors-tests.rs"]
 mod errors_tests;
+
+#[cfg(test)]
+#[path = "stage/environment-tests.rs"]
+mod environment_tests;

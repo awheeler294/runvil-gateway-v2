@@ -70,6 +70,7 @@ mod pins;
 pub(crate) mod problem;
 pub(crate) mod profiles;
 pub(crate) mod protected;
+pub(crate) mod resources;
 pub(crate) mod revision;
 mod routes;
 mod rules;
@@ -195,6 +196,9 @@ pub(crate) struct Settings {
     /// The file as written at start-up, before its references were
     /// resolved, for `GET /admin/config` (S-2.6).
     pub(crate) written: view::Written,
+    /// `[server] log_level` (E-1.23): how much the log records unless
+    /// `RUST_LOG` decides.
+    pub(crate) log_level: tracing::level_filters::LevelFilter,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -448,6 +452,7 @@ pub(crate) fn parse_against(
             notes,
             saved: store::Saved::default(),
             written,
+            log_level: server.log_level,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

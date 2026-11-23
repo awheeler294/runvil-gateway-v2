@@ -383,7 +383,9 @@ pub(crate) fn view(
         hf_cache: places.hf_cache.clone(),
         scan_dirs: scan_dirs.to_vec(),
     };
-    let report = settings::view::Report::at_start(&report_places.start(settings, &var));
+    let report = settings::view::Report::at_start(
+        &report_places.start(settings, (&var, &|name| std::env::var_os(name))),
+    );
     // The places before any settings, for S-2.20's check of a staged edit.
     let mut bare = places.clone();
     bare.hf_cache = super::places::default_hf_cache(&places.home, &|name| std::env::var_os(name));

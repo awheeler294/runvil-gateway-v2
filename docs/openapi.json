@@ -3647,6 +3647,337 @@
         }
       }
     },
+    "/admin/settings/{section}": {
+      "get": {
+        "operationId": "get_settings_section",
+        "description": "Reads one settings section: server, timeouts, local, downloads, hf, ui, stt or tools.web_search. Each setting comes as get_config gives it (its value in effect, default, source, when a change takes effect and whether it can be changed; a key only as status and hint), with staged, the staged value, when a staged edit changes it. It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing; an unknown section is 404 settings_section_not_found.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The section's settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSection"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "section": "server",
+                  "settings": {
+                    "api_key": {
+                      "default": null,
+                      "source": "file",
+                      "applies": "next_start",
+                      "changeable": false,
+                      "status": "set",
+                      "hint": "gw-…cdef"
+                    },
+                    "lan_access": {
+                      "value": false,
+                      "default": false,
+                      "source": "default",
+                      "applies": "next_start",
+                      "changeable": true
+                    },
+                    "log_level": {
+                      "value": "info",
+                      "default": "info",
+                      "source": "default",
+                      "applies": "apply",
+                      "changeable": true,
+                      "staged": "debug"
+                    },
+                    "max_request_mb": {
+                      "value": 64,
+                      "default": 64,
+                      "source": "default",
+                      "applies": "next_request",
+                      "changeable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_settings_section",
+        "description": "Stages one settings section replaced whole, on top of the staged edit when there is one: a setting left out returns to its default, except those only a hand edit may change, which keep their value. A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; a ${NAME} reference may only be kept where it already is. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsSectionValues"
+              },
+              "example": {
+                "api_key": "***",
+                "max_request_mb": 128,
+                "log_level": "debug"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The section as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSectionResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "section": "server",
+                  "settings": {
+                    "log_level": {
+                      "value": "info",
+                      "default": "info",
+                      "source": "default",
+                      "applies": "apply",
+                      "changeable": true,
+                      "staged": "debug"
+                    },
+                    "max_request_mb": {
+                      "value": 64,
+                      "default": 64,
+                      "source": "default",
+                      "applies": "next_request",
+                      "changeable": true,
+                      "staged": 128
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_settings_section",
+        "description": "Stages a change to some settings of one section, on top of the staged edit when there is one, as a JSON merge patch: a setting left out is unchanged, one set to null returns to its default. A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; a ${NAME} reference may only be kept where it already is, and settings only a hand edit may change are refused. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsSectionValues"
+              },
+              "example": {
+                "log_level": "debug",
+                "max_request_mb": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The section as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSectionResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "section": "server",
+                  "settings": {
+                    "log_level": {
+                      "value": "info",
+                      "default": "info",
+                      "source": "default",
+                      "applies": "apply",
+                      "changeable": true,
+                      "staged": "debug"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/status": {
       "get": {
         "operationId": "get_status",
@@ -6628,6 +6959,117 @@
         ],
         "description": "A secret's state (S-2.12)."
       },
+      "SectionSetting": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The value in effect now; a secret has none."
+          },
+          "default": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The built-in default."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source",
+            "description": "Where the value comes from (S-2.2)."
+          },
+          "applies": {
+            "$ref": "#/components/schemas/Applies",
+            "description": "When a change takes effect."
+          },
+          "changeable": {
+            "type": "boolean",
+            "description": "Whether it can be changed through the Gateway: not for the settings\nonly a hand edit changes (S-2.11, S-11.24), nor while an\nenvironment variable decides it."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A secret's state (S-2.12); only for secrets."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A secret's hint (S-2.12), null when there is none; only for secrets."
+          },
+          "home_dir": {
+            "type": "string",
+            "description": "The folder above the cache when the cache's own folder is named\n`hub` (any letter case), else the cache folder; `HF_HOME` when that\nvariable decides."
+          },
+          "hub_dir": {
+            "type": "string",
+            "description": "The cache folder."
+          },
+          "xet_dir": {
+            "type": "string",
+            "description": "`HF_XET_CACHE`, else `<HF_HOME or <home>/.cache/huggingface>/xet`\nwhen `HF_HUB_CACHE` decides, else `<home_dir>/xet`."
+          },
+          "exists": {
+            "type": "boolean",
+            "description": "Whether `home_dir` is a folder."
+          },
+          "writable": {
+            "type": "boolean",
+            "description": "Whether it exists and is not marked read-only."
+          },
+          "free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The free space on its drive; null when it does not exist."
+          },
+          "set_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The environment variable that decides the cache, or null."
+          },
+          "staged": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The staged value, present only when a staged edit changes it: null\nwhen the edit leaves it out (back to its default); a key only as\n\"***\" or null."
+          }
+        },
+        "required": [
+          "default",
+          "source",
+          "applies",
+          "changeable"
+        ],
+        "description": "One setting of a section (E-1.7): its entry as `GET /admin/config`\ngives it, and its staged value when a staged edit changes it."
+      },
       "SettingEntry": {
         "type": "object",
         "properties": {
@@ -6727,6 +7169,84 @@
           "changeable"
         ],
         "description": "One setting's entry in `GET /admin/config` (S-2.6)."
+      },
+      "SettingsSection": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "section": {
+            "type": "string",
+            "description": "The section."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SectionSetting"
+            },
+            "description": "Each setting of the section, by its key."
+          }
+        },
+        "required": [
+          "revision",
+          "section",
+          "settings"
+        ],
+        "description": "`GET /admin/settings/{section}`'s answer (E-1.7)."
+      },
+      "SettingsSectionResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SettingsSectionStaged",
+            "description": "The section is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A section write's answers, for the OpenAPI document only."
+      },
+      "SettingsSectionStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "section": {
+            "type": "string",
+            "description": "The section."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SectionSetting"
+            },
+            "description": "Each setting of the section, by its key."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "section",
+          "settings"
+        ],
+        "description": "A section write's answer (E-1.6, E-1.7): the staged files and the\nsection as it now reads."
+      },
+      "SettingsSectionValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The section's settings by key, as get_config's config has them under the section (a key as \"***\", a new key's text or null)."
       },
       "Source": {
         "oneOf": [

@@ -1,0 +1,25 @@
+{
+  "staged": [
+    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+  ],
+  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+  "section": "server",
+  "settings": {
+    "log_level": {
+      "value": "info",
+      "default": "info",
+      "source": "default",
+      "applies": "apply",
+      "changeable": true,
+      "staged": "debug"
+    },
+    "max_request_mb": {
+      "value": 64,
+      "default": 64,
+      "source": "default",
+      "applies": "next_request",
+      "changeable": true,
+      "staged": 128
+    }
+  }
+}

@@ -55,4 +55,7 @@ pub(crate) struct Gate {
     pub(crate) profiles: Arc<crate::settings::profiles::Selection>,
     /// The settings file the settings routes read (S-2.3, S-2.6).
     pub(crate) view: Arc<crate::settings::view::View>,
+    /// How much the log records (`[server] log_level`, E-1.23), changed at
+    /// apply unless `RUST_LOG` decides.
+    pub(crate) log_level: crate::log::Level,
 }

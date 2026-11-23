@@ -65,6 +65,25 @@ export interface RevertAnswer {
 /** A secret's state (S-2.12). */
 export type SecretStatus = "set" | "missing" | "reenter";
 
+/** One setting of a section (E-1.7): its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
+export interface SectionSetting {
+  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  source: Source;
+  applies: Applies;
+  changeable: boolean;
+  exists?: boolean;
+  free_bytes?: number | null;
+  hint?: string | null;
+  home_dir?: string;
+  hub_dir?: string;
+  set_by?: string | null;
+  staged?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  status?: SecretStatus | null;
+  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  writable?: boolean;
+  xet_dir?: string;
+}
+
 /** One setting's entry in `GET /admin/config` (S-2.6). */
 export interface SettingEntry {
   default: string | number | boolean | null | unknown[] | Record<string, unknown>;
@@ -82,6 +101,27 @@ export interface SettingEntry {
   writable?: boolean;
   xet_dir?: string;
 }
+
+/** `GET /admin/settings/{section}`'s answer (E-1.7). */
+export interface SettingsSection {
+  revision: string;
+  section: string;
+  settings: Record<string, SectionSetting>;
+}
+
+/** A section write's answers, for the OpenAPI document only. */
+export type SettingsSectionResult = SettingsSectionStaged | DryRunAnswer;
+
+/** A section write's answer (E-1.6, E-1.7): the staged files and the section as it now reads. */
+export interface SettingsSectionStaged {
+  staged: string[];
+  revision: string;
+  section: string;
+  settings: Record<string, SectionSetting>;
+}
+
+/** The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null). */
+export type SettingsSectionValues = Record<string, unknown>;
 
 /** Where a setting's value comes from (S-2.2). */
 export type Source = "command_line" | "file" | "environment" | "stored" | "default";

@@ -57,6 +57,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             std::path::PathBuf::new(),
         )),
         view: Arc::new(crate::settings::view::View::new(std::path::Path::new(""))),
+        log_level: crate::log::Level::default(),
     }
 }
 
@@ -246,6 +247,21 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             Access::ThisComputerKeyOrCookie,
         ),
         ("GET", "/admin/env", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/settings/{section}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PUT",
+            "/admin/settings/{section}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PATCH",
+            "/admin/settings/{section}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),
@@ -260,7 +276,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             .replace("{owner}", "Qwen")
             .replace("{name}", "Qwen3-4B-GGUF")
             .replace("{id}", "7")
-            .replace("{key}", "hf_hub");
+            .replace("{key}", "hf_hub")
+            .replace("{section}", "server");
         let Found::Route(route, params) = table.find(method, &path) else {
             panic!("{method} {path} is not found");
         };
@@ -277,6 +294,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             assert_eq!(params.get("id"), Some("7"));
         } else if pattern.contains("{key}") {
             assert_eq!(params.get("key"), Some("hf_hub"));
+        } else if pattern.contains("{section}") {
+            assert_eq!(params.get("section"), Some("server"));
         } else {
             assert_eq!(params.get("rest"), Some("app.js"));
         }

@@ -7,14 +7,15 @@
 //! `gateway.log` is written from then on. Before that (a launch that lost
 //! the lock and waits, or a failure before step 3) lines go to standard
 //! error only, so a second launch leaves the running Gateway's log alone.
-//! `RUST_LOG` sets how much is written; the default is `info`.
+//! `RUST_LOG` sets how much is written; when it is not set, `[server]
+//! log_level` does (E-1.23, [`Level`]); the default is `info`.
 
 pub(crate) mod mask;
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 use tracing::Subscriber;
 use tracing::level_filters::LevelFilter;
@@ -22,6 +23,7 @@ use tracing_subscriber::Layer as _;
 use tracing_subscriber::filter::Targets;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::{Registry, reload};
 
 use crate::startup::places::Places;
 
@@ -75,6 +77,56 @@ enum Out {
 pub(crate) struct Sink {
     out: Arc<Mutex<Out>>,
     secrets: Secrets,
+    level: Level,
+}
+
+/// How much the log records once the settings are read: `[server]
+/// log_level` (E-1.23), changed while running (at each apply) unless
+/// `RUST_LOG` decides (C-12.5). Clones share it; one not yet tied to a
+/// subscriber changes nothing.
+#[derive(Clone, Default)]
+pub(crate) struct Level(Arc<OnceLock<Reload>>);
+
+/// The subscriber's filter, reloadable, and whether `RUST_LOG` set it.
+struct Reload {
+    handle: reload::Handle<Targets, Registry>,
+    by_environment: bool,
+}
+
+impl fmt::Debug for Level {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Level")
+            .field("by_environment", &self.by_environment())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Level {
+    /// Logs at `level` from now on, unless `RUST_LOG` decides.
+    pub(crate) fn set(&self, level: LevelFilter) {
+        if let Some(filter) = self.0.get()
+            && !filter.by_environment
+            && filter
+                .handle
+                .reload(Targets::new().with_default(level))
+                .is_err()
+        {
+            tracing::warn!("the log level could not be changed");
+        }
+    }
+
+    /// This level, logging at `level` from now on (the settings read at
+    /// start, E-1.23) unless `RUST_LOG` decides.
+    #[must_use]
+    pub(crate) fn started(&self, level: LevelFilter) -> Self {
+        self.set(level);
+        self.clone()
+    }
+
+    /// Whether `RUST_LOG` decides how much is logged (C-12.5).
+    pub(crate) fn by_environment(&self) -> bool {
+        self.0.get().is_some_and(|filter| filter.by_environment)
+    }
 }
 
 impl Sink {
@@ -84,6 +136,7 @@ impl Sink {
         Self {
             out: Arc::new(Mutex::new(Out::StandardError)),
             secrets: Secrets::default(),
+            level: Level::default(),
         }
     }
 
@@ -131,26 +184,43 @@ impl Sink {
         self.secrets.clone()
     }
 
+    /// How much the log records ([`Level`]).
+    pub(crate) fn level(&self) -> Level {
+        self.level.clone()
+    }
+
     /// The subscriber that formats events into this sink, at the level
-    /// `rust_log` names (the value of `RUST_LOG`; `info` when unset). Also
-    /// returns a warning when `rust_log` could not be read.
+    /// `rust_log` names (`RUST_LOG` as the environment holds it; `info`
+    /// when unset, empty or unreadable, and when unset until
+    /// the settings choose one through [`Sink::level`]). Also returns a
+    /// warning when `rust_log` could not be read. The first subscriber made
+    /// is the one [`Sink::level`] changes.
     pub(crate) fn subscriber(
         &self,
-        rust_log: Option<&str>,
+        rust_log: Option<&std::ffi::OsStr>,
     ) -> (impl Subscriber + Send + Sync + 'static, Option<String>) {
         let default = || Targets::new().with_default(LevelFilter::INFO);
-        let (filter, warning) = match rust_log.map(str::trim) {
-            None | Some("") => (default(), None),
-            Some(text) => match text.parse::<Targets>() {
+        // Its value is never quoted: it may come from `.env` (S-2.12).
+        let (filter, warning) = match rust_log.map(|value| value.to_str().map(str::trim)) {
+            None | Some(Some("")) => (default(), None),
+            Some(None) => (
+                default(),
+                Some("RUST_LOG could not be read (it is not text); logging at info".to_owned()),
+            ),
+            Some(Some(text)) => match text.parse::<Targets>() {
                 Ok(filter) => (filter, None),
-                Err(error) => (
+                Err(_) => (
                     default(),
-                    Some(format!(
-                        "RUST_LOG={text:?} is not understood ({error}); logging at info"
-                    )),
+                    Some("RUST_LOG is not understood; logging at info".to_owned()),
                 ),
             },
         };
+        let by_environment = set_by_environment(rust_log);
+        let (filter, handle) = reload::Layer::new(filter);
+        let _ = self.level.0.set(Reload {
+            handle,
+            by_environment,
+        });
         let layer = tracing_subscriber::fmt::layer()
             .with_writer(self.clone())
             .with_ansi(false)
@@ -237,6 +307,14 @@ impl Drop for EventWriter {
     }
 }
 
+/// Whether `RUST_LOG`, as the environment holds it (`rust_log`), decides
+/// how much is logged instead of `[server] log_level` (C-12.5, E-1.23):
+/// whenever it is there at all, whatever it holds (14.4 review). Read the
+/// same way at start, in `GET /admin/config` and when staging.
+pub(crate) fn set_by_environment(rust_log: Option<&std::ffi::OsStr>) -> bool {
+    rust_log.is_some()
+}
+
 /// The subscriber for a run that only prints its lines (the install
 /// command, S-1.6, S-13.16): each message as a plain line on standard
 /// output, with no time, level or source, at `info`; no file is touched
@@ -279,4 +357,4 @@ fn rotate_logs(places: &Places) -> Vec<String> {
 
 #[cfg(test)]
 #[path = "log-tests.rs"]
-mod tests;
+pub(crate) mod tests;

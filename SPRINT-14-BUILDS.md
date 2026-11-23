@@ -9,3 +9,6 @@ on what's new. Newest last.
 - **6:04 AM, 14.2, feature 26: keys written as variables can only be added by hand.**
   A program can no longer add a variable like ${OPENAI_API_KEY} to any setting or move one to a
   new address, and messages never show a variable's value. Nothing new to see on the page.
+- **7:08 AM, 14.3, feature 37a part d: a log of every settings change, and export and import.**
+  The Gateway now records each settings change, who made it and any hand edit, keeping keys
+  hidden; all settings can be exported and imported. Nothing new to see on the page.

@@ -111,7 +111,7 @@ fn main() -> ExitCode {
     // this launch holds it, lines go to standard error only.
     let lock = startup::claim(&places);
     let sink = log::Sink::before_logging();
-    let (subscriber, warning) = sink.subscriber(std::env::var("RUST_LOG").ok().as_deref());
+    let (subscriber, warning) = sink.subscriber(std::env::var_os("RUST_LOG").as_deref());
     #[expect(
         clippy::disallowed_methods,
         reason = "the program's entry point installs the one log subscriber"
@@ -123,7 +123,12 @@ fn main() -> ExitCode {
     match lock {
         Ok(InstanceLock::Held(lock)) => {
             startup::start_logging(&sink, &places, &notes);
-            startup::serve(&places, lock, &sink.secrets(), (launch, profile))
+            startup::serve(
+                &places,
+                lock,
+                (&sink.secrets(), &sink.level()),
+                (launch, profile),
+            )
         }
         Ok(InstanceLock::HeldElsewhere) => {
             for note in &notes {
@@ -263,7 +268,12 @@ fn second_launch(
                 places.instance_lock.display()
             );
             startup::start_logging(sink, places, notes);
-            startup::serve(places, lock, &sink.secrets(), (launch, profile))
+            startup::serve(
+                places,
+                lock,
+                (&sink.secrets(), &sink.level()),
+                (launch, profile),
+            )
         }
         Ok(Waited::Live { live, at_once }) => {
             tracing::info!(

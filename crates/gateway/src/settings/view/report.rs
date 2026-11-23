@@ -42,7 +42,15 @@ pub(crate) struct Start<'a> {
     pub(crate) scan_dirs: &'a [ScanDir],
     /// The environment.
     pub(crate) var: &'a dyn Fn(&str) -> Option<String>,
+    /// The environment, values as they are (`RUST_LOG`, E-1.23).
+    pub(crate) var_os: &'a dyn Fn(&str) -> Option<OsString>,
 }
+
+/// The environment, read as text.
+pub(crate) type Var = dyn Fn(&str) -> Option<String>;
+
+/// The environment, read as it is.
+pub(crate) type VarOs = dyn Fn(&str) -> Option<OsString>;
 
 /// What [`Report::at_start`] reads besides the settings, kept to work the
 /// report out again after an apply (S-2.9).
@@ -62,11 +70,11 @@ pub(crate) struct Places {
 
 impl Places {
     /// The start of a report for `settings`, the environment read
-    /// through `var`.
+    /// through `var` (as text) and `var_os` (as it is).
     pub(crate) fn start<'a>(
         &'a self,
         settings: &'a crate::settings::Settings,
-        var: &'a dyn Fn(&str) -> Option<String>,
+        (var, var_os): (&'a Var, &'a VarOs),
     ) -> Start<'a> {
         Start {
             written: settings.written.table(),
@@ -78,6 +86,7 @@ impl Places {
             hf_cache: &self.hf_cache,
             scan_dirs: &self.scan_dirs,
             var,
+            var_os,
         }
     }
 }
@@ -238,6 +247,13 @@ fn plain(start: &Start<'_>, setting: &Setting) -> Entry {
                 ),
                 None => entry(setting, Value::Null, default, Source::Default),
             }
+        }
+        // RUST_LOG decides (E-1.23); it may come from `.env`, whose values
+        // are never shown (S-2.12; decision 414).
+        "server.log_level"
+            if crate::log::set_by_environment((start.var_os)("RUST_LOG").as_deref()) =>
+        {
+            entry(setting, Value::Null, default, Source::Environment)
         }
         "local.scan_dirs" => {
             // The folders in use; each one's own source is S-19.18's.

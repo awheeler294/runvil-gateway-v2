@@ -144,8 +144,8 @@ const STT: &str = "Next start";
 /// The "Takes effect" words of `[tools.web_search]` (S-23.8).
 const SEARCH: &str = "Apply";
 
-/// Every setting of S-2.21 to S-2.31, S-23.2 and S-23.8, in the spec's
-/// order.
+/// Every setting of S-2.21 to S-2.31, S-23.2 and S-23.8, and the log level
+/// (E-1.23), in the spec's order.
 pub(crate) const SETTINGS: &[Setting] = &[
     by_hand("server.bind", Builtin::Json("\"127.0.0.1:0\"")),
     secret("server.api_key", "Next start; hand edit only", true),
@@ -156,6 +156,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
     plain("server.max_request_mb", "64", "Next request"),
     plain("server.public_tunnel", "false", "Apply"),
     plain("server.cors_origins", "[]", "Apply"),
+    plain("server.log_level", "\"info\"", "Apply"),
     plain("timeouts.load_stall_seconds", "600", "Next load"),
     plain("timeouts.load_max_seconds", "3600", "Next load"),
     plain("timeouts.first_token_seconds", "1200", "Next request"),

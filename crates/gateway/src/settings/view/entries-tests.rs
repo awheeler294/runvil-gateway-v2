@@ -3,12 +3,9 @@ use crate::settings::keys::shape;
 use crate::settings::schema::{Rule, Shape};
 
 /// The keys of E-1.23 and E-3.1, which S-2.6 does not list (ENHANCEMENTS.md;
-/// their entries come with those enhancements).
-const LATER: &[&str] = &[
-    "server.log_level",
-    "server.cloud_models_url",
-    "server.mcp_server",
-];
+/// their entries come with those enhancements; the log level's came with
+/// 37a-e).
+const LATER: &[&str] = &["server.cloud_models_url", "server.mcp_server"];
 
 /// Every key of the sections S-2.6 lists, as `<section>.<key>`, and
 /// whether it has an effect.

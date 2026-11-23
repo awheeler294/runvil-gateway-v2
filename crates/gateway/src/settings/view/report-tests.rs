@@ -48,6 +48,7 @@ fn report(
             .find(|(known, _)| known == name)
             .map(|(_, value)| value.clone())
     };
+    let var_os = |name: &str| var(name).map(std::ffi::OsString::from);
     let scan: Vec<ScanDir> = scan
         .iter()
         .map(|(path, subfolders)| ScanDir {
@@ -66,6 +67,7 @@ fn report(
         hf_cache: Path::new("/from-env/hub"),
         scan_dirs: &scan,
         var: &var,
+        var_os: &var_os,
     });
     report.settings(&|_| None)
 }
@@ -284,4 +286,61 @@ fn s2_6_settings_show_a_model_env_value_as_stars() {
         !text.contains("literal-secret") && !text.contains("from-env"),
         "{text}"
     );
+}
+
+#[test]
+fn e1_23_the_log_level_is_a_setting_rust_log_decides_when_set() {
+    let none = Saved::default();
+    let settings = report("config-version = 0\n", &[], &none, &[]);
+    assert_eq!(
+        shown(&settings["server.log_level"]),
+        json!({"value": "info", "default": "info", "source": "default", "applies": "apply", "changeable": true})
+    );
+    let file = "config-version = 0\n[server]\nlog_level = \"debug\"\n";
+    let settings = report(file, &[], &none, &[]);
+    assert_eq!(
+        shown(&settings["server.log_level"]),
+        json!({"value": "debug", "default": "info", "source": "file", "applies": "apply", "changeable": true})
+    );
+    // RUST_LOG may come from `.env`, whose values are never shown (S-2.12;
+    // decision 414): null while it decides.
+    let settings = report(file, &[("RUST_LOG", "gateway=trace")], &none, &[]);
+    assert_eq!(
+        shown(&settings["server.log_level"]),
+        json!({"value": null, "default": "info", "source": "environment", "applies": "apply", "changeable": false})
+    );
+    // Present at all, it decides, whatever its text (14.4 review).
+    let blank = report(file, &[("RUST_LOG", "")], &none, &[]);
+    assert_eq!(blank["server.log_level"].source, super::Source::Environment);
+}
+
+#[test]
+fn e1_23_c12_5_a_rust_log_that_is_not_text_decides_too() {
+    let written: toml::Table = "config-version = 0
+[server]
+log_level = \"debug\"
+"
+    .parse()
+    .unwrap();
+    let home = Path::new("/home/me");
+    let none = Saved::default();
+    // Read as text it is missing; read as it is, it is there.
+    let var = |_: &str| None;
+    let var_os = |name: &str| (name == "RUST_LOG").then(crate::log::tests::not_text);
+    let report = Report::at_start(&Start {
+        written: &written,
+        api_key: KEY,
+        saved: &none,
+        home,
+        state_dir: &home.join(".runvil"),
+        cache_dir: Path::new("/cache"),
+        hf_cache: Path::new("/from-env/hub"),
+        scan_dirs: &[],
+        var: &var,
+        var_os: &var_os,
+    });
+    let settings = report.settings(&|_| None);
+    let entry = &settings["server.log_level"];
+    assert_eq!(entry.source, super::Source::Environment);
+    assert!(!entry.changeable);
 }

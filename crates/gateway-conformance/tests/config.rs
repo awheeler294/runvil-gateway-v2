@@ -27,7 +27,11 @@
 //! `${NAME}` reference as a key or move one to a new place (S-2.7;
 //! decision 398). In `config/change_log.rs` (milestone 14.3, part 37a-d):
 //! the change log and `GET /admin/config-log` (E-1.19). In
-//! `config/import.rs` (milestone 14.3): export and import (E-1.21).
+//! `config/import.rs` (milestone 14.3): export and import (E-1.21). In
+//! `config/sections.rs` (milestone 14.4, part 37a-e): the settings section
+//! routes and the rules every resource route shares (E-1.6, E-1.7). In
+//! `config/log_level.rs` (milestone 14.4): the log level as a setting
+//! (E-1.23).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -80,3 +84,11 @@ mod change_log;
 #[cfg(test)]
 #[path = "config/import.rs"]
 mod import;
+
+#[cfg(test)]
+#[path = "config/sections.rs"]
+mod sections;
+
+#[cfg(test)]
+#[path = "config/log_level.rs"]
+mod log_level;

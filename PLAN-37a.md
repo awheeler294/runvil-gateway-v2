@@ -459,3 +459,79 @@ not yet reviewed. Decision 412 (the six choices of the plan) followed.
 Tests: 8 inside (4 change log, the route's no-wait, 2 import, seen
 failing first), 1 outside (a hand edit before any entry, written after the
 fix, its inside twin seen failing).
+
+## Done: 37a-e (milestone 14.4)
+
+Feature 37a, part 37a-e. Built 2026-11-23 (sprint 14) by a build helper;
+not yet reviewed. Decision 414 (the plan, the split into
+`stage/routes/write.rs` and its four choices) followed.
+
+- **What the Gateway now does.** `GET`, `PUT` and `PATCH
+  /admin/settings/{section}` (E-1.7) for `server`, `timeouts`, `local`,
+  `downloads`, `hf`, `ui`, `stt` and `tools.web_search`; any other name is
+  404 `settings_section_not_found`, listing them. A read gives the revision
+  (body and `ETag`) and each setting by its key, as `GET /admin/config`
+  gives it (keys as `status` and `hint`), plus `staged` (the review's
+  staged value; null = back to its default) when a staged edit changes
+  it. A write (E-1.6) changes the staged edit, else the file, as
+  `GET /admin/config` shows them (keys `"***"`, references as written),
+  the hand-edit-only settings always as on disk: `PUT` replaces the
+  section (a setting left out goes back to its default, a hand-edit-only
+  one keeps its value), `PATCH` is a merge patch (RFC 7396, any JSON
+  `Content-Type` or none). The result is staged through the same path as
+  `PUT /admin/config` (now `stage/routes/write.rs`): revision (428, 412),
+  `?dry_run=true`, every check, the hand-edit rule, keys, `${NAME}` only
+  where already written, who staged it and the change log. A refusal's
+  pointers point into the body sent (`/max_queue`); a problem elsewhere
+  `""`. `?import=` is 400 there. The answer is the section as it now reads
+  plus `staged` (the files). This computer only, with the key or the
+  cookie; the cross-site check, body and time limits as every settings
+  route.
+- **The log level (E-1.23, first half).** `[server] log_level` (`error` to
+  `trace`, default `info`) has its entry (applies `apply`) and decides how
+  much `gateway.log` records from the start and again at each apply,
+  through tracing-subscriber's own reloadable filter (its `std` feature; no
+  new library). While `RUST_LOG` is set it decides instead: the entry shows
+  `source: "environment"`, `changeable: false` and `value: null` (it may
+  come from `.env`), and a staged change is 422 `set_by_environment` ("The
+  log level is set by the environment variable RUST_LOG."); the value on
+  disk sent back is accepted.
+- **Tests.** Inside 15: `log-tests.rs` 2, `server-tests.rs` 1,
+  `report-tests.rs` 1, `stage/environment-tests.rs` 3,
+  `resources-tests.rs` 4, `resources/sections-tests.rs` 4; 12 seen failing
+  first (the unknown-level problem and the pointer rewrite passed at once:
+  the schema already checked it, `write.rs` was written first). Outside
+  10, written with the code: `config/sections.rs` 7, `config/log_level.rs`
+  3. Changed: the route list in `http-tests.rs`, the "later" list in
+  `entries-tests.rs`, `security.rs`' routes that change something and
+  `security/cross_site.rs`.
+- **Files.** New `settings/resources.rs`, `resources/sections.rs`,
+  `resources/routes.rs`, `stage/routes/write.rs` (split from
+  `stage/routes.rs`), five examples, the tests above; changed `log.rs`,
+  `main.rs`, `startup.rs`, `http/gate.rs`, `settings.rs`, `server.rs`,
+  `view/entries.rs`, `view/report.rs`, `stage.rs`, `stage/refusals.rs`,
+  `stage/review.rs`, `apply/effects.rs`, `docs/openapi.json`, the page
+  types, `not-yet-built.txt` (E-1.7 gone; E-1.6, E-1.23 partly built;
+  E-1.1, E-1.2, E-1.4, E-1.5 updated).
+- **Left.** 37a-f and 37a-g use the same engine; access by a key's scope
+  (E-1.18, 27); `cloud_models_url` (29).
+
+### Review fixes (14.4)
+
+1. `RUST_LOG` is read the same way at start (`main.rs`), in
+   `GET /admin/config` (`view/report.rs`) and when staging
+   (`stage/refusals.rs`): as the environment holds it, through one rule
+   (`log::set_by_environment`): there at all, even empty or not valid text,
+   it decides; the setting shows `environment` and a change is 422. The
+   report's start now also takes the environment as it is (`var_os`).
+2. An unreadable `RUST_LOG` is no longer quoted in `gateway.log` (it may
+   come from `.env`, S-2.12): the warning says only that it is not
+   understood, or could not be read (not text), and that logging is at
+   `info`.
+3. New test: a section write on top of a staged edit holding a new key and
+   a header keeps both through their `"***"`.
+
+Tests: 4 inside added or changed for 1 and 2 (the not-text cases in
+`log-tests.rs`, `report-tests.rs` and `stage/environment-tests.rs`, the
+unquoted warning; an empty `RUST_LOG` now decides), all seen failing first;
+1 inside for 3 (`resources-tests.rs`), which passed at once (a test gap).

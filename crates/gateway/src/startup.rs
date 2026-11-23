@@ -65,7 +65,7 @@ use tokio::sync::watch;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
 use crate::http;
-use crate::log::{Secrets, Sink};
+use crate::log::{Level, Secrets, Sink};
 use crate::progress::Progress;
 use crate::settings::SettingsError;
 use cli::Launch;
@@ -195,7 +195,7 @@ pub(crate) fn start_logging(sink: &Sink, places: &Places, notes: &[String]) {
 pub(crate) fn serve(
     places: &Places,
     lock: File,
-    secrets: &Secrets,
+    (secrets, level): (&Secrets, &Level),
     (launch, profile): (Launch, Option<String>),
 ) -> ExitCode {
     // The tray icon, once shown; it goes last, as the process exits.
@@ -207,7 +207,12 @@ pub(crate) fn serve(
         .and_then(|runtime| {
             run_then_end(
                 runtime,
-                serving(places, secrets, (launch, profile.as_deref()), &mut shown),
+                serving(
+                    places,
+                    (secrets, level),
+                    (launch, profile.as_deref()),
+                    &mut shown,
+                ),
                 RUNTIME_END_LIMIT,
             )
         });
@@ -329,7 +334,7 @@ fn finish(places: &Places) {
 /// The tray, once shown, is put in `shown`, for the exit to remove.
 async fn serving(
     places: &Places,
-    secrets: &Secrets,
+    (secrets, level): (&Secrets, &Level),
     (launch, profile): (Launch, Option<&str>),
     shown: &mut Option<tray::Tray>,
 ) -> Result<(), StartError> {
@@ -351,8 +356,7 @@ async fn serving(
         pid,
         SystemTime::now(),
     )?;
-    let stop = Stop::new();
-    let progress = Progress::new();
+    let (stop, progress) = (Stop::new(), Progress::new());
     let (models, system, library, loader, loads, token, downloads, manage) =
         services(places, settings, secrets, &progress, &start_up_models)?;
     let view = config_file::view(settings, places, library.scan_dirs(), secrets);
@@ -380,6 +384,7 @@ async fn serving(
         downloads: Arc::clone(&downloads),
         profiles: Arc::clone(&profiles),
         view: Arc::new(view),
+        log_level: level.started(settings.log_level),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.
