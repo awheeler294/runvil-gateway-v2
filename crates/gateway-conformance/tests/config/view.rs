@@ -105,14 +105,15 @@ fn s2_6_secret_settings_have_status_and_hint_never_value() {
         "\n[[endpoint]]\nid = \"openai\"\nprotocol = \"openai\"\n\
          base_url = \"https://api.openai.example/v1\"\napi_key = \"{LITERAL}\"\n"
     ));
-    // `[hf] token`, the models folder and the cache wait for the next start
-    // until this build takes them while running (13.6 review).
+    // The models folder and the cache wait for the next start until this
+    // build takes them while running (13.6 review); the token is used from
+    // the next request (S-2.25, milestone 14.7).
     let (home, gateway, found) = start("s2_6_secret_settings_have_status", &text, None);
     let body: Value = ask(&found).json().unwrap();
     let settings = &body["settings"];
     assert_eq!(
         settings["hf.token"],
-        json!({"default": null, "source": "file", "applies": "next_start", "changeable": true, "status": "set", "hint": "hf_\u{2026}wxyz"})
+        json!({"default": null, "source": "file", "applies": "next_request", "changeable": true, "status": "set", "hint": "hf_\u{2026}wxyz"})
     );
     assert_eq!(
         settings["server.api_key"],

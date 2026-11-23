@@ -144,6 +144,10 @@ pub struct FileOptions {
     pub ignore_range: bool,
     /// Send this file at about this many bytes a second.
     pub bytes_per_second: Option<u64>,
+    /// Hold each `GET` of this file (on Hugging Face itself) until a file
+    /// of this name exists in the fake's folder, so a test decides when the
+    /// download goes on; at most a minute, then it goes on anyway.
+    pub wait_for: Option<String>,
 }
 
 /// The program's entry point; `args` is its command line without its name.

@@ -35,7 +35,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
         hf: Arc::new(
             crate::hf::Hf::new(
                 "http://127.0.0.1:9".to_owned(),
-                None,
+                crate::hf::OwnToken::default(),
                 std::path::PathBuf::new(),
             )
             .unwrap(),
@@ -200,6 +200,9 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("POST", "/admin/unload-model", Access::KeyOrCookie),
         ("GET", "/admin/load-progress", Access::KeyOrCookie),
         ("GET", "/admin/hf/search", Access::ThisComputerKeyOrCookie),
+        ("GET", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
+        ("PUT", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
+        ("DELETE", "/admin/hf/token", Access::ThisComputerKeyOrCookie),
         (
             "GET",
             "/admin/hf/model/{owner}/{name}",

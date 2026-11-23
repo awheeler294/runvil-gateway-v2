@@ -2,7 +2,36 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings } from "./api.ts";
+import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry, LocalModelRemoved } from "./api.ts";
+
+/** A removal's answer (E-1.8). */
+export interface LocalModelRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: LocalModelRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface LocalModelStaged {
+  staged: string[];
+  revision: string;
+  local_model: LocalModelEntry;
+}
+
+/** A [[local_model]] entry's keys, as get_config's config has them (name, source, load settings, sampling defaults, companions). */
+export type LocalModelValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type LocalModelWriteResult = LocalModelStaged | DryRunAnswer;
+
+/** The list (E-1.8). */
+export interface LocalModels {
+  revision: string;
+  local_models: LocalModelEntry[];
+}
+
+/** A read's answers. */
+export type LocalModelsRead = LocalModels | LocalModel;
 
 /** `GET /admin/config-log`'s answer (E-1.19). */
 export interface LogAnswer {

@@ -9,6 +9,9 @@
 //! - the load time limits (next load) and the chat limits and largest
 //!   request body (next request);
 //! - the log level, unless `RUST_LOG` decides (E-1.23);
+//! - the Gateway's own Hugging Face token (S-2.2's order: the file, then
+//!   `HF_TOKEN`, then the saved token), hidden from the log and used from
+//!   the next request to Hugging Face (S-2.25);
 //! - the defined profiles, so one an apply added can be switched to
 //!   (C-7.3); the running profile's models wait for the next start;
 //! - `GET /admin/config`'s values in effect (S-2.6).
@@ -21,6 +24,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use crate::http::Gate;
+use crate::log::Secrets;
 use crate::settings::Settings;
 use crate::settings::live::{Live, waits_for_start};
 use crate::settings::stage::review::rows::Change;
@@ -36,11 +40,33 @@ pub(crate) fn answer(changes: &[Change]) -> (bool, bool) {
     )
 }
 
+/// The Gateway's own Hugging Face token once `after` is in effect (S-2.2,
+/// S-2.25): `[hf] token` from the settings file, else `HF_TOKEN` (read
+/// through `var`), else the token saved from the Settings page.
+pub(crate) fn own_hf_token(
+    after: &Settings,
+    var: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let variable = var("HF_TOKEN");
+    crate::settings::store::hf_token(after.hf_token.as_deref(), variable.as_deref(), &after.saved)
+}
+
 /// Takes `applied` into effect in `gate`'s services, `live` holding the
-/// settings in effect. The names of the `[[local_model]]` entries the apply
+/// settings in effect; a new Hugging Face token is added to `secrets`, so
+/// the log never shows it. The names of the `[[local_model]]` entries the apply
 /// removed, for [`crate::llama::loads::Loads::unload_removed`].
-pub(crate) fn take_effect(gate: &Gate, live: &Live, applied: Settings) -> Vec<String> {
+pub(crate) fn take_effect(
+    gate: &Gate,
+    live: &Live,
+    applied: Settings,
+    secrets: &Secrets,
+) -> Vec<String> {
     let (before, after) = live.apply(applied);
+    let token = own_hf_token(&after, &|name| std::env::var(name).ok());
+    if let Some(token) = &token {
+        secrets.hide(token);
+    }
+    gate.hf.own_token().set(token);
     gate.library.set_local_models(after.local_models.clone());
     for model in &after.local_models {
         gate.models.know(&model.name);

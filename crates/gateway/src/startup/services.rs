@@ -144,7 +144,7 @@ pub(super) type Services = (
     Arc<crate::library::Library>,
     Arc<llama::load::Loader>,
     Arc<llama::loads::Loads>,
-    Option<String>,
+    crate::hf::OwnToken,
     Arc<crate::downloads::Downloads>,
     Arc<llama::manage::Manage>,
 );
@@ -182,7 +182,7 @@ pub(super) fn services(
         manage.shared_source(),
     );
     let loader = loader(places, settings, progress, (&models, &jobs, fallback));
-    let token = hf_token(settings, secrets);
+    let token = crate::hf::OwnToken::new(hf_token(settings, secrets));
     let downloads = Arc::new(crate::downloads::Downloads::new(
         jobs,
         crate::downloads::run::Work {
@@ -252,7 +252,7 @@ pub(super) fn start_up(
     (loader, loads, token, manage): (
         Arc<llama::load::Loader>,
         Arc<llama::loads::Loads>,
-        Option<String>,
+        crate::hf::OwnToken,
         Arc<llama::manage::Manage>,
     ),
     (system, start_up_models, started): (Arc<crate::system::System>, Vec<String>, StartedMark),
@@ -288,11 +288,11 @@ pub(super) fn start_up(
 }
 
 /// Hugging Face through the Gateway (`/admin/hf/*`, S-17), with the
-/// Gateway's own token for the sign-in cookie.
+/// Gateway's own token for the sign-in cookie, shared with the loads.
 pub(super) fn hf_area(
     places: &Places,
     settings: &settings::Settings,
-    token: Option<String>,
+    token: crate::hf::OwnToken,
 ) -> Result<Arc<crate::hf::Hf>, StartError> {
     let readable =
         crate::library::disk::hf_cache::readable(&places.hf_cache, &|name| std::env::var_os(name));

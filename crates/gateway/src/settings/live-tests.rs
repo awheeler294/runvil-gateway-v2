@@ -108,3 +108,19 @@ fn s2_9_what_this_build_does_not_yet_take_while_running_waits_for_the_next_start
     )));
     assert!(!not_yet_live("local.max_loaded_models"));
 }
+
+#[test]
+fn s2_25_the_hf_token_takes_effect_at_the_next_request() {
+    let path = Path::new("gateway.toml");
+    let live = Live::new(parse(path, RUNNING).unwrap());
+    let applied = APPLIED.replace(
+        "base_url = \"https://example.test\"",
+        "base_url = \"https://example.test\"\ntoken = \"hf_applied_live_token\"",
+    );
+    let (before, after) = live.apply(parse(path, &applied).unwrap());
+    assert_eq!(before.hf_token, None);
+    assert_eq!(after.hf_token.as_deref(), Some("hf_applied_live_token"));
+    // `[hf] base_url` still waits for the next start (S-2.11).
+    assert_eq!(after.hf_base_url, before.hf_base_url);
+    assert!(!not_yet_live("hf.token"));
+}

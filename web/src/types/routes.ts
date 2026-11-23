@@ -19,6 +19,7 @@ export interface Routes {
     | `/admin/hf/model/${string}/${string}/readme`
     | `/admin/hf/model/${string}/${string}/versions`
     | "/admin/hf/search"
+    | "/admin/hf/token"
     | "/admin/library"
     | "/admin/llama/backend"
     | "/admin/llama/release-notes"
@@ -63,6 +64,7 @@ export interface Routes {
   PUT:
     | `/admin/aliases/${string}`
     | "/admin/config"
+    | "/admin/hf/token"
     | "/admin/local-models"
     | `/admin/profiles/${string}`
     | `/admin/settings/${string}`;
@@ -74,6 +76,7 @@ export interface Routes {
   DELETE:
     | `/admin/aliases/${string}`
     | `/admin/downloads/${string}`
+    | "/admin/hf/token"
     | "/admin/local-models"
     | `/admin/profiles/${string}`;
 }

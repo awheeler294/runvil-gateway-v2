@@ -16,7 +16,7 @@ use crate::http::registry::Credential;
 fn hf() -> Hf {
     Hf::new(
         "http://127.0.0.1:9".to_owned(),
-        Some("owner-token".to_owned()),
+        crate::hf::OwnToken::new(Some("owner-token".to_owned())),
         std::path::PathBuf::new(),
     )
     .unwrap()

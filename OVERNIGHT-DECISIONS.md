@@ -2578,3 +2578,22 @@ The owner is asleep; these are within the spec and easy to change later.
      name as written (no rename by letter case or spaces), and alias names
      ignore case only for plain letters A to Z (S-9.12), both in the admin
      routes and in the settings checks.
+
+## Sprint 14: feature 25 (PLAN-25.md)
+
+421. **Hugging Face token (feature 25 plan, accepted by the conductor):**
+     five parts, 25a to 25e (the token route and a token used from the
+     next request without a restart; the token check; the relay; reading
+     again without a refused token; the load route's own token header),
+     all behind the scenes. `GET /admin/hf/token` gives `source: null`
+     with no token; S-17.34 stays not built (no load here asks Hugging
+     Face when a copy is on the computer). The relay is built and tested
+     inside the code, while `/health` stays `{"status":"ok"}` (D-107):
+     S-17.30 and `hf_relay` wait for feature 14's full `/health`, so until
+     then nothing in the page uses the relay.
+422. **The Hugging Face token route, after the 14.7 review:** `"***"`
+     sent back keeps the saved token, as in every settings route, but
+     while `HF_TOKEN` decides any `PUT`, `"***"` included, is 422
+     `set_by_environment` and stages nothing (S-17.8); start-up downloads
+     read the token per model, so an apply counts from the next request
+     (S-2.25). Two spec-side questions: SPEC-QUESTIONS.md rows 35 and 36.

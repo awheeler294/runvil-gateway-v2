@@ -44,7 +44,7 @@ mod hf_cache;
 mod hidden_values;
 mod import;
 mod references;
-mod refusals;
+pub(crate) mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
 mod sealed;

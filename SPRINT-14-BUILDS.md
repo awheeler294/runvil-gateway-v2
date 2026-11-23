@@ -18,3 +18,6 @@ on what's new. Newest last.
 - **10:06 AM, 14.5, feature 37a part f: programs can add, change and remove settings for each model on the computer.**
   A model found on disk gets the usual starting settings; removing one also tidies the profiles and
   aliases that named it. Keys stay hidden. Nothing new on the page.
+- **11:04 AM, 14.6, feature 37a part g: programs can add, change and remove aliases and profiles one at a time.**
+  Every safety check and the change log apply; a profile that is running shows it needs a restart.
+  Nothing new on the page.

@@ -2941,6 +2941,237 @@
         }
       }
     },
+    "/admin/hf/token": {
+      "get": {
+        "operationId": "get_hf_token",
+        "description": "Says whether a Hugging Face token is in use and where it comes from, never the token itself. Its status (set, missing or reenter) and hint describe the token in use, and stored is the saved token's own status. Its source is file (gateway.toml), environment (HF_TOKEN, which wins over a saved token), stored (saved from the Settings page), or null when there is none. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the token in use comes from.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HfToken"
+                },
+                "example": {
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "status": "set",
+                  "hint": "hf_…wxyz",
+                  "source": "stored",
+                  "stored": "set"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "set_hf_token",
+        "description": "Stages a new Hugging Face token, saved encrypted at the apply and used from the next request to Hugging Face after it; on top of the staged edit when there is one. Surrounding spaces and quotes are removed; what is left must be 1 to 512 characters. A ${NAME} reference can only be written by hand. Refused with 422 set_by_environment while HF_TOKEN decides the token. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HfTokenRequest"
+              },
+              "example": {
+                "token": "hf_example"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The staged files and the revision, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HfTokenResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next",
+                    "C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"
+                  ],
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_hf_token",
+        "description": "Stages the removal of the Hugging Face token written in gateway.toml and of the one saved from the Settings page; HF_TOKEN is never changed. Nothing changes until the apply. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staged files and the revision, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HfTokenResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "5c1d2e3f4a5b6c7d3f2a9c0d41b7e6a8"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/library": {
       "get": {
         "operationId": "list_library",
@@ -7248,6 +7479,97 @@
           "status"
         ],
         "description": "`GET /health`'s body (C-2.1)."
+      },
+      "HfToken": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "The token in use: set, missing, or reenter (S-2.12)."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The token in use's hint, never the token (S-2.12); null when there\nis none."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the token in use comes from (S-2.2), or null when there is\nnone."
+          },
+          "stored": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "The token saved from the Settings page: set, missing, or reenter\n(S-2.14)."
+          }
+        },
+        "required": [
+          "revision",
+          "status",
+          "hint",
+          "source",
+          "stored"
+        ],
+        "description": "`GET /admin/hf/token`'s answer (S-17.8)."
+      },
+      "HfTokenRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "The new token: 1 to 512 characters once surrounding spaces and\nquotes are removed. Write-only: never sent back (E-2.1)."
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "description": "`PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only:\nthe route reads the body itself."
+      },
+      "HfTokenResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/HfTokenStaged",
+            "description": "The change is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "HfTokenStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after this write (E-1.1)."
+          }
+        },
+        "required": [
+          "staged",
+          "revision"
+        ],
+        "description": "A write's answer (S-2.7): the staged files and the revision after it."
       },
       "JobState": {
         "oneOf": [

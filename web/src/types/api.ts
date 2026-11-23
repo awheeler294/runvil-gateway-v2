@@ -2,7 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { NamedEntry, Operation, SettingEntry, StagedChange, StagedVia, Variable } from "./api-2.ts";
+import type { LocalModelRemovedStaged, NamedEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-2.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -198,6 +198,29 @@ export type ErrorType = "authentication_error" | "invalid_request_error" | "rate
 /** `GET /health`'s body (C-2.1). */
 export interface Health {
   status: string;
+}
+
+/** `GET /admin/hf/token`'s answer (S-17.8). */
+export interface HfToken {
+  revision: string;
+  status: SecretStatus;
+  hint: string | null;
+  source: Source | null;
+  stored: SecretStatus;
+}
+
+/** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
+export interface HfTokenRequest {
+  token: string;
+}
+
+/** A write's answers, for the OpenAPI document only. */
+export type HfTokenResult = HfTokenStaged | DryRunAnswer;
+
+/** A write's answer (S-2.7): the staged files and the revision after it. */
+export interface HfTokenStaged {
+  staged: string[];
+  revision: string;
 }
 
 /** The job's state. */
@@ -414,35 +437,6 @@ export interface LocalModelRemoved {
   profiles: string[];
   aliases: string[];
 }
-
-/** A removal's answer (E-1.8). */
-export interface LocalModelRemovedStaged {
-  staged: string[];
-  revision: string;
-  removed: LocalModelRemoved;
-}
-
-/** A write's answer (E-1.6). */
-export interface LocalModelStaged {
-  staged: string[];
-  revision: string;
-  local_model: LocalModelEntry;
-}
-
-/** A [[local_model]] entry's keys, as get_config's config has them (name, source, load settings, sampling defaults, companions). */
-export type LocalModelValues = Record<string, unknown>;
-
-/** A write's answers, for the OpenAPI document only. */
-export type LocalModelWriteResult = LocalModelStaged | DryRunAnswer;
-
-/** The list (E-1.8). */
-export interface LocalModels {
-  revision: string;
-  local_models: LocalModelEntry[];
-}
-
-/** A read's answers. */
-export type LocalModelsRead = LocalModels | LocalModel;
 
 export * from "./api-2.ts";
 export * from "./operations.ts";

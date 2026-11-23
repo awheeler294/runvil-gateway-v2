@@ -6,10 +6,11 @@
 //! (S-2.11: `bind`, the key, `trust_loopback`, `llama_server_path`,
 //! `[hf] base_url`, `cache_dir`), and, until this build makes them take
 //! effect while running, the home-network listener (S-2.28), the scan
-//! folders (S-19.15), the models folder, the Hugging Face cache (S-2.17),
-//! the embedding model and the Hugging Face token ([`NOT_YET_LIVE`]; the
-//! conductor's decision for 13.6). Those keep the values they ran with,
-//! and a change to them answers `restart_required`.
+//! folders (S-19.15), the models folder, the Hugging Face cache (S-2.17)
+//! and the embedding model ([`NOT_YET_LIVE`]; the conductor's decision for
+//! 13.6). Those keep the values they ran with, and a change to them answers
+//! `restart_required`. The Hugging Face token is used from the next request
+//! to Hugging Face (S-2.25, milestone 14.7).
 
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -26,7 +27,6 @@ pub(crate) const NOT_YET_LIVE: &[&str] = &[
     "local.model_storage_dir",
     "local.embedding_model",
     "hf.cache_dir",
-    "hf.token",
 ];
 
 /// Whether `name` (a setting's name in `GET /admin/config`) waits for the
@@ -78,7 +78,6 @@ pub(crate) fn in_effect(running: &Settings, applied: Settings) -> Settings {
         home_network: running.home_network,
         llama_server_path: running.llama_server_path.clone(),
         hf_base_url: running.hf_base_url.clone(),
-        hf_token: running.hf_token.clone(),
         folders: running.folders.clone(),
         embedding_model: running.embedding_model.clone(),
         ..applied

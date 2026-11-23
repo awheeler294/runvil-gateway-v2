@@ -56,8 +56,9 @@ pub(crate) struct Hub {
     pub(crate) models_dir: PathBuf,
     /// `[hf] base_url`.
     pub(crate) base_url: String,
-    /// The Gateway's own token, for the sign-in cookie only (S-3.8).
-    pub(crate) own_token: Option<String>,
+    /// The Gateway's own token, for the sign-in cookie only (S-3.8),
+    /// swapped at apply (S-2.25).
+    pub(crate) own_token: crate::hf::OwnToken,
     /// The Gateway's own folder of links to Ollama's files (S-19.12).
     pub(crate) ollama_links: PathBuf,
 }
@@ -186,7 +187,7 @@ impl Loads {
         let hub = Hub {
             models_dir: PathBuf::new(),
             base_url: String::new(),
-            own_token: None,
+            own_token: crate::hf::OwnToken::default(),
             ollama_links: PathBuf::new(),
         };
         Self::new(

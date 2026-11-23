@@ -30,10 +30,12 @@ impl Loads {
             self.loader.fail(name, &reason);
             Err(Outcome::Failed(reason))
         };
+        // The token now: one an apply saved is used from this load on.
+        let token = self.hub.own_token.get().filter(|_| own_token);
         let place = Place {
             models_dir: &self.hub.models_dir,
             hf_base_url: &self.hub.base_url,
-            token: self.hub.own_token.as_deref().filter(|_| own_token),
+            token: token.as_deref(),
         };
         let fetched = |what: What<'_>| match download::for_load(&place, &self.loader, name, what) {
             Ok(file) => Ok((file, target.projector.clone())),

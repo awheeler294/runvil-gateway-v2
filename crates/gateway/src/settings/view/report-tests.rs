@@ -172,12 +172,12 @@ fn s2_2_source_order_for_secret_settings() {
     );
     assert_eq!(
         shown(&settings["hf.token"]),
-        json!({"default": null, "source": "environment", "applies": "next_start", "changeable": false, "status": "set", "hint": "hf_\u{2026}wxyz"})
+        json!({"default": null, "source": "environment", "applies": "next_request", "changeable": false, "status": "set", "hint": "hf_\u{2026}wxyz"})
     );
     let settings = report(text, &[("OTHER", "sk-from-env-9999")], &keys, &[]);
     assert_eq!(
         shown(&settings["hf.token"]),
-        json!({"default": null, "source": "stored", "applies": "next_start", "changeable": true, "status": "set", "hint": "hf_\u{2026}1234"})
+        json!({"default": null, "source": "stored", "applies": "next_request", "changeable": true, "status": "set", "hint": "hf_\u{2026}1234"})
     );
     assert_eq!(
         shown(&settings["endpoint.openai.api_key"]),
@@ -233,7 +233,7 @@ fn s2_14_a_saved_key_that_cannot_be_read_is_reenter() {
     let settings = report("config-version = 0\n", &[], &keys, &[]);
     assert_eq!(
         shown(&settings["hf.token"]),
-        json!({"default": null, "source": "stored", "applies": "next_start", "changeable": true, "status": "reenter", "hint": null})
+        json!({"default": null, "source": "stored", "applies": "next_request", "changeable": true, "status": "reenter", "hint": null})
     );
 }
 

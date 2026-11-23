@@ -164,7 +164,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             // removed entries' unloads start here, so a request that stops
             // waiting cannot drop them (S-10.27).
             let removed = outcome.settings.map_or_else(Vec::new, |settings| {
-                effects::take_effect(&services, &staging.live, settings)
+                effects::take_effect(&services, &staging.live, settings, &staging.secrets)
             });
             for name in removed {
                 let loads = Arc::clone(&services.loads);

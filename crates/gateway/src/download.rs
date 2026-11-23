@@ -63,8 +63,9 @@ pub(crate) struct StartUp {
     pub(crate) models_dir: PathBuf,
     /// `[hf] base_url`.
     pub(crate) hf_base_url: String,
-    /// The Gateway's own Hugging Face token (S-18.13), if any.
-    pub(crate) token: Option<String>,
+    /// The Gateway's own Hugging Face token (S-18.13), read for each model
+    /// so a token applied while it waits is used (S-2.25).
+    pub(crate) token: crate::hf::OwnToken,
     /// The `[[local_model]]` entries.
     pub(crate) local_models: Vec<LocalModel>,
     /// The profile's `models`, in order.
@@ -169,10 +170,12 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
         if !start.loads.begin_start_up(name, first) {
             continue;
         }
+        // The token now: one an apply saved is used from this model on.
+        let token = start.token.get();
         let place = Place {
             models_dir: &start.models_dir,
             hf_base_url: &start.hf_base_url,
-            token: start.token.as_deref(),
+            token: token.as_deref(),
         };
         let file = if on_disk {
             let file = PathBuf::from(&model.source);

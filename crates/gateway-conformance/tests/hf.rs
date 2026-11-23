@@ -4,7 +4,9 @@
 //! in `hf/versions.rs`, a repo's versions, against the fake Hugging Face
 //! named by `[hf] base_url`, with the key, the sign-in cookie and a
 //! caller's own token (S-17.4, S-17.5, S-17.13 to S-17.17, S-3.3, S-3.8,
-//! S-3.15, C-8.5, C-11.2).
+//! S-3.15, C-8.5, C-11.2). In `hf/token_route.rs` (milestone 14.7):
+//! saving and clearing the owner's token, staged like any setting and used
+//! from the next request after the apply (S-17.8, S-2.25).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -42,6 +44,17 @@ mod tests {
     /// token, which serves [`REPO`] and a gated repo, configured by
     /// `config`; started with `extra` environment variables.
     pub(super) fn setup(test: &str, config: &HfConfig, extra: &[(&str, &str)]) -> Setup {
+        setup_with(test, config, extra, &format!("token = \"{OWNER_TOKEN}\"\n"))
+    }
+
+    /// As [`setup`], with `hf_lines` in place of the owner's token in
+    /// `[hf]`.
+    pub(super) fn setup_with(
+        test: &str,
+        config: &HfConfig,
+        extra: &[(&str, &str)],
+        hf_lines: &str,
+    ) -> Setup {
         let home = TestHome::new(test).unwrap();
         let root = hf_root(&home);
         hf::add_file(&root, REPO, "Qwen3-4B-Q4_K_M.gguf", &[1; 400]).unwrap();
@@ -69,7 +82,7 @@ mod tests {
             &settings,
             format!(
                 "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"hf-test-key\"\n\n\
-                 [hf]\nbase_url = \"{}\"\ntoken = \"{OWNER_TOKEN}\"\n\n\
+                 [hf]\nbase_url = \"{}\"\n{hf_lines}\n\
                  [[profile]]\nname = \"default\"\nmodels = []\n",
                 hf.url()
             ),
@@ -358,3 +371,7 @@ mod tokens;
 #[cfg(test)]
 #[path = "hf/readme.rs"]
 mod readme;
+
+#[cfg(test)]
+#[path = "hf/token_route.rs"]
+mod token_route;

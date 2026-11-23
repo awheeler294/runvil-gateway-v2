@@ -462,3 +462,7 @@ mod load;
 #[cfg(test)]
 #[path = "download/link.rs"]
 mod link;
+
+#[cfg(test)]
+#[path = "download/hf_token.rs"]
+mod hf_token;

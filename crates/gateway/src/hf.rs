@@ -20,9 +20,11 @@
 //! requests.
 
 pub(crate) mod names;
+pub(crate) mod own_token;
 mod readme;
 mod routes;
 mod search;
+pub(crate) mod token;
 mod upstream;
 pub(crate) mod versions;
 
@@ -39,6 +41,7 @@ use crate::http::error::ApiError;
 use crate::http::registry::Credential;
 use crate::http::registry::operation::{Parameter, secret};
 use crate::library::shared::Shared;
+pub(crate) use own_token::OwnToken;
 
 /// How long a search, a model page or a model card may take in all
 /// (S-17.13, S-17.14).
@@ -67,8 +70,9 @@ type DiskWork = Shared<(String, Vec<RepoFile>), versions::VersionList>;
 pub(crate) struct Hf {
     /// `[hf] base_url`.
     base_url: String,
-    /// The Gateway's own token, for the sign-in cookie only (S-3.8).
-    own_token: Option<String>,
+    /// The Gateway's own token, for the sign-in cookie only (S-3.8),
+    /// swapped at apply (S-2.25).
+    own_token: OwnToken,
     /// The models folder, where the version list looks for copies.
     models_dir: PathBuf,
     /// The Hugging Face cache in use, only read, where the version list
@@ -94,11 +98,11 @@ impl fmt::Debug for Hf {
 
 impl Hf {
     /// Hugging Face at `base_url`, with the Gateway's own token (hidden
-    /// from the log by start-up) and the models folder; or why its HTTP
-    /// client could not be made.
+    /// from the log by start-up and at apply) and the models folder; or why
+    /// its HTTP client could not be made.
     pub(crate) fn new(
         base_url: String,
-        own_token: Option<String>,
+        own_token: OwnToken,
         models_dir: PathBuf,
     ) -> Result<Self, String> {
         Ok(Self {
@@ -121,6 +125,12 @@ impl Hf {
         self
     }
 
+    /// The Gateway's own token, shared with every other holder: setting it
+    /// swaps it for all (S-2.25).
+    pub(crate) fn own_token(&self) -> OwnToken {
+        self.own_token.clone()
+    }
+
     /// Hugging Face for a request sending `token`, through the shared
     /// client.
     fn hub(&self, token: Option<&str>) -> hub::Hub {
@@ -138,7 +148,7 @@ impl Hf {
             return Ok(Some(token));
         }
         Ok(match credential {
-            Some(Credential::Cookie) => self.own_token.clone(),
+            Some(Credential::Cookie) => self.own_token.get(),
             _ => None,
         })
     }

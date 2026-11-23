@@ -100,6 +100,18 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
     let parts = path_parts(&received);
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
     let read = matches!(received.method.as_str(), "GET" | "HEAD");
+    if let [org, repo, "resolve", _, rest @ ..] = parts.as_slice()
+        && received.method == "GET"
+    {
+        let key = format!("{org}/{repo}/{}", rest.join("/"));
+        if let Some(gate) = config
+            .files
+            .get(&key)
+            .and_then(|options| options.wait_for.as_deref())
+        {
+            wait_for_gate(&shared.root, gate).await;
+        }
+    }
     match parts.as_slice() {
         ["api", "models", org, repo, "tree", revision, rest @ ..] if read => {
             let rest: Vec<&str> = rest.iter().copied().filter(|p| !p.is_empty()).collect();
@@ -143,6 +155,15 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         // Everything else, publishers' pictures (`/api/avatars/<owner>`)
         // included, is not found.
         _ => hf_error(404, None, "Not Found"),
+    }
+}
+
+/// Waits until the file `gate` exists in `root` (a test opens it), at most
+/// a minute.
+async fn wait_for_gate(root: &std::path::Path, gate: &str) {
+    let started = std::time::Instant::now();
+    while !root.join(gate).exists() && started.elapsed() < std::time::Duration::from_secs(60) {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
 }
 

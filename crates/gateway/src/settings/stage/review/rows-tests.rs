@@ -160,7 +160,8 @@ fn s2_8_secret_rows_show_only_stars_or_null() {
             Change::new(
                 "hf.token",
                 (json!("***"), json!("***")),
-                Applies::NextStart,
+                // From the next request to Hugging Face (S-2.25).
+                Applies::NextRequest,
                 true
             ),
             secret("endpoint.openai.api_key", json!("***"), Value::Null),

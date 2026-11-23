@@ -318,8 +318,9 @@ fn s2_8_review_and_dirty_after_staging() {
     config["hf"] = json!({"token": "hf_typed_review_token"});
     home.stage(&config).unwrap();
     let staged = review();
-    // The token waits for the next start in this build (NOT_YET_LIVE).
-    assert!(staged.pending && staged.restart_required);
+    // The token is used from the next request (S-2.25); the other change
+    // waits for the next load.
+    assert!(staged.pending && !staged.restart_required);
     let shown = serde_json::to_string(&staged).unwrap();
     assert!(!shown.contains("hf_typed_review_token"), "{shown}");
     assert_eq!(staged.config.as_ref().unwrap()["hf"]["token"], "***");

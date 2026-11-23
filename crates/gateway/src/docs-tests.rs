@@ -145,7 +145,8 @@ fn e2_1_the_key_in_the_sign_in_link_is_marked_write_only() {
 /// S-18.13): the download route and every Hugging Face route.
 fn reads_the_token(route: &Route) -> bool {
     (route.method == "POST" && route.pattern == "/admin/downloads")
-        || route.pattern.starts_with("/admin/hf/")
+        // Saving the owner's token asks nothing of Hugging Face (S-17.8).
+        || (route.pattern.starts_with("/admin/hf/") && route.pattern != "/admin/hf/token")
 }
 
 #[test]
@@ -195,4 +196,18 @@ fn e2_1_descriptions_have_no_runs_of_spaces() {
             assert!(!text.contains("  "), "{}: {text}", doc.id);
         }
     }
+}
+
+#[test]
+fn e2_1_s17_8_the_token_sent_to_be_saved_is_marked_write_only() {
+    let made = made();
+    let body = &made["paths"]["/admin/hf/token"]["put"]["requestBody"]["content"]["application/json"]
+        ["schema"];
+    let name = body["$ref"]
+        .as_str()
+        .and_then(|reference| reference.rsplit('/').next())
+        .unwrap();
+    let token = &made["components"]["schemas"][name]["properties"]["token"];
+    assert_eq!(token["type"], "string", "{token}");
+    assert_eq!(token["writeOnly"], true, "{token}");
 }
