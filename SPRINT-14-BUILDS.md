@@ -3,3 +3,6 @@
 Each finished piece gets a fresh release build (try it with
 SWAP-IN-NEW-GATEWAY.cmd; go back with SWITCH-BACK-GATEWAY.cmd) and two lines
 on what's new. Newest last.
+- **5:02 AM, 14.1, feature 26: keys in extra headers and a model's settings are hidden.**
+  Keys written in a connection's extra headers or a model's environment settings now show as
+  "***" everywhere, like other keys. Nothing new to see on the page.

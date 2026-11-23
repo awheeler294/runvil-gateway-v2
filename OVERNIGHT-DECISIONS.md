@@ -2473,3 +2473,5 @@ The owner is asleep; these are within the spec and easy to change later.
      never checked for keys; an `env` value would show if llama-server
      echoed it. Recommendation: send both to the spec side; build nothing
      now.
+404. **Both questions of decision 403 go to the spec side** (the owner,
+     2026-11-23; SPEC-QUESTIONS.md rows 31 and 32); nothing is built now.

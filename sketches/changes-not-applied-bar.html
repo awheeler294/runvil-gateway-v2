@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: the "changes not applied" bar (S-20.21)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html). */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe;
+    --r-sm:9px;
+    font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; color:var(--text); padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);
+  }
+
+  /* sketch notes and controls (not part of the page) */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch .mine{color:#e8b06a;}
+  .sketch ul{margin:4px 0 6px 18px;padding:0;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .sbtn.on{color:var(--accent);border-color:rgba(255,138,30,.45);}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:4px;border-radius:10px;}
+
+  /* the window, as in the mock */
+  .win{height:700px;margin:0 12px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:18px;font-weight:650;white-space:nowrap;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;
+    background:radial-gradient(circle at 50% 38%,#2a2622,#141210);border:1.5px solid #3a3d42;
+    box-shadow:0 0 12px rgba(255,122,26,.4), inset 0 0 7px rgba(0,0,0,.6);
+    color:#ff8a1e;font-weight:800;display:grid;place-items:center;font-family:Georgia,"Times New Roman",serif;font-size:24px;
+    text-shadow:0 0 9px rgba(255,138,30,.9),0 0 2px rgba(255,200,120,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:56px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;justify-content:center;padding:8px 0;border-radius:var(--r-sm);color:var(--dim);text-decoration:none;font-size:15px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .content{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;}
+  .screen{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;}
+  .topbar{padding:16px 20px 0;}
+  .top-row{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .htitle h1{margin:0 0 14px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 16px;max-width:640px;line-height:1.6;}
+  .ghost{margin:0 20px 10px;height:46px;border:1px solid var(--line-soft);border-radius:12px;background:var(--panel-2);opacity:.55;max-width:720px;}
+
+  /* mock pieces reused */
+  .dl{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:8px 15px;border-radius:9px;cursor:pointer;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;}
+  .dl[disabled]{opacity:.5;cursor:not-allowed;}
+  .kf-cancel{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 15px;cursor:pointer;}
+  .kf-cancel:hover{background:var(--panel-3);color:var(--text);}
+  .kf-cancel[disabled]{opacity:.5;cursor:not-allowed;}
+  .danger-btn{font-size:13px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 15px;cursor:pointer;}
+  .danger-btn:hover{background:rgba(224,106,106,.14);}
+  .keyfield{display:flex;flex-direction:column;gap:9px;max-width:520px;}
+  .kf-label{font-size:12.5px;color:var(--dim);}
+  .kf-actions{display:flex;gap:10px;align-items:center;}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* NEW: notices above the screen (as the built page has them) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span{flex:1;}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .notice.err{color:#f0a0a0;border-color:rgba(224,106,106,.35);background:rgba(224,106,106,.08);}
+  .notice.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;}
+
+  /* NEW: the changes bar and its review */
+  .cbar-wrap{padding:12px 20px 0;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:10px 14px;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text b{font-weight:650;}
+  .cbar-text span{color:var(--dim);}
+  .cbar-actions{display:flex;gap:8px;align-items:center;}
+  .review{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .rv-head,.rv-row{display:grid;grid-template-columns:1.4fr 1fr 1.3fr 110px;gap:12px;align-items:center;padding:9px 15px;}
+  .rv-head{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint2);border-bottom:1px solid var(--line);}
+  .rv-row{border-bottom:1px solid var(--line-soft);font-size:12.5px;}
+  .rv-row:last-child{border-bottom:none;}
+  .rv-path{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere;}
+  .rv-now{color:var(--faint2);overflow-wrap:anywhere;}
+  .rv-after{color:var(--text);overflow-wrap:anywhere;}
+  .rv-key{font-style:italic;color:#e8b06a;}
+  .when{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);justify-self:start;white-space:nowrap;}
+  .when.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .rv-foot{padding:10px 15px;font-size:12.5px;color:#e8b06a;border-top:1px solid var(--line);}
+  .rv-problem{padding:11px 15px;font-size:12.5px;color:#f0a0a0;background:rgba(224,106,106,.08);border-bottom:1px solid rgba(224,106,106,.35);display:flex;align-items:center;gap:12px;}
+  .rv-problem span{flex:1;}
+  .confirm{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px 16px;}
+  .confirm .kf-label{font-size:13.5px;color:var(--text);line-height:1.5;}
+  .confirm .kf-actions{margin-top:10px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>The "changes not applied" bar (spec S-20.21; S-2.8 to S-2.10)</h2>
+  <b>Sketch only, fake data, nothing is saved.</b> Your mock has no bar, so all of it is new (outlined in dashes).
+  Settings changes made on the page are not used at once: they wait ("staged") until you press <b>Apply</b>, or are thrown away with <b>Revert</b>.
+  While anything waits, every screen shows the bar. Click the rail on the left to see it stays on every screen.
+  <b>Try:</b> Review (the list of waiting changes), Apply, Revert. Or jump to a state with the buttons below.
+  <span class="mine">My choices (each easy to change):</span>
+  <ul>
+    <li class="mine">The bar sits at the top of every screen, under the title bar, in the mock's orange, with the change count.</li>
+    <li class="mine">Review opens the list right under the bar (no new screen). Each line shows the setting's name as the Gateway names it, its value now, after, and when it takes effect; "next start" lines are marked in amber.</li>
+    <li class="mine">Revert asks first in a small panel under the bar; afterwards a green "Changes reverted" notice (the spec gives no words for this).</li>
+    <li class="mine">The restart notice is amber and has no close button (the spec says it stays until the page is reopened).</li>
+  </ul>
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" onclick="A.jump('none')">1 No changes</button>
+    <button class="sbtn" onclick="A.jump('waiting')">2 Changes waiting</button>
+    <button class="sbtn" onclick="A.jump('review')">3 Review</button>
+    <button class="sbtn" onclick="A.jump('applying')">4 Applying</button>
+    <button class="sbtn" onclick="A.jump('applied')">5 Applied (needs a restart)</button>
+    <button class="sbtn" onclick="A.jump('handedit')">6 Refused: file edited by hand</button>
+    <button class="sbtn" onclick="A.jump('revert')">7 Revert asks first</button>
+  </div>
+  <div class="sketch-controls">
+    <label><input type="checkbox" id="a-handedit" onchange="A.bar.fileChanged=this.checked;A.render()"> Pretend gateway.toml was edited by hand after the changes were made (Apply is then refused)</label>
+  </div>
+</div>
+
+<div class="win">
+  <div class="titlebar"><div class="pmark">R</div><div class="title">Runvil Gateway</div><div class="titlebar-section" id="a-section">Remote</div></div>
+  <div class="body">
+    <nav class="rail" id="a-rail"></nav>
+    <div class="content">
+      <div id="a-top"></div>
+      <div class="screen" id="a-screen"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  function esc(t){ const d=document.createElement('div'); d.textContent=String(t); return d.innerHTML; }
+  const RAIL = [['local','&#9638;','Local'],['remote','&#9729;','Remote'],['profiles','&#9645;','Profiles'],['secrets','&#9919;','Secrets'],['settings','&#9881;','Settings']];
+  const WHEN = {apply:'at once', next_request:'next request', next_load:'next load', next_download:'next download', next_start:'next start'};
+  const HAND_EDIT = 'gateway.toml was changed by hand after these changes were staged: stage them again or revert them.';
+  const RESTART = 'Restart the Gateway for these changes: Quit it from the tray and start it again.';
+
+  // ---------- The bar: shared by both parts ----------
+  // changes: rows as GET /admin/config-pending gives them: {path, now, after, when, key}
+  function Bar(name, render, hooks){
+    this.name=name; this.render=render; this.hooks=hooks||{};
+    this.changes=[]; this.open=false; this.phase='idle'; this.error=null; this.fileChanged=false;
+    this.notices=[]; this.restart=false;
+  }
+  Bar.prototype.html = function(){
+    const n=this.name, c=this.changes;
+    let out = '<div class="notices">';
+    if(this.restart) out += `<div class="notice restart new"><span>${esc(RESTART)}</span></div>`;
+    this.notices.forEach((x,i)=>{ out += `<div class="notice ${x.kind} new"><span>${esc(x.text)}</span><button class="nclose" title="Close" onclick="${n}.bar.dismiss(${i})">✕</button></div>`; });
+    out += '</div>';
+    if(!c.length) return out;
+    const busy = this.phase==='applying';
+    out += `<div class="cbar-wrap"><div class="new" style="border-radius:12px">
+      <div class="cbar">
+        <span class="cbar-dot"></span>
+        <div class="cbar-text"><b>Changes not applied yet</b> <span>· ${c.length} change${c.length===1?'':'s'}</span></div>
+        <div class="cbar-actions">
+          ${ busy ? `<span class="spin"></span><span style="font-size:13px;color:var(--accent)">Applying…</span>` : '' }
+          <button class="kf-cancel" ${busy?'disabled':''} onclick="${n}.bar.toggle()">${this.open?'Hide review':'Review'}</button>
+          <button class="dl" ${busy?'disabled':''} onclick="${n}.bar.apply()">Apply</button>
+          <button class="kf-cancel" ${busy?'disabled':''} onclick="${n}.bar.askRevert()">Revert</button>
+        </div>
+      </div>`;
+    if(this.phase==='asking'){
+      out += `<div class="confirm keyfield" style="max-width:none">
+        <span class="kf-label">Revert ${c.length===1?'this change':'all '+c.length+' changes'}? ${c.length===1?'It is':'They are'} thrown away, and the settings in use stay as they are.</span>
+        <div class="kf-actions"><button class="danger-btn" onclick="${n}.bar.revert()">Revert</button><button class="kf-cancel" onclick="${n}.bar.cancelRevert()">Cancel</button></div>
+      </div>`;
+    }
+    if(this.open){
+      const problem = this.error || (this.fileChanged ? HAND_EDIT : null);
+      out += `<div class="review">
+        ${ problem ? `<div class="rv-problem"><span>${esc(problem)}</span><button class="danger-btn" onclick="${n}.bar.askRevert()">Revert</button></div>` : '' }
+        <div class="rv-head"><span>Setting</span><span>Now</span><span>After</span><span>Takes effect</span></div>
+        ${ c.map(r=>`<div class="rv-row">
+            <span class="rv-path">${esc(r.path)}</span>
+            <span class="rv-now ${r.key?'rv-key':''}">${esc(r.now)}</span>
+            <span class="rv-after ${r.key?'rv-key':''}">${esc(r.after)}</span>
+            <span class="when ${r.when==='next_start'?'restart':''}">${WHEN[r.when]}</span>
+          </div>`).join('') }
+        ${ c.some(r=>r.when==='next_start') ? `<div class="rv-foot">Some of these take effect when the Gateway restarts.</div>` : '' }
+      </div>`;
+    }
+    out += '</div></div>';
+    return out;
+  };
+  Bar.prototype.toggle = function(){ this.open=!this.open; this.render(); };
+  Bar.prototype.dismiss = function(i){ this.notices.splice(i,1); this.render(); };
+  Bar.prototype.askRevert = function(){ this.phase='asking'; this.render(); };
+  Bar.prototype.cancelRevert = function(){ this.phase='idle'; this.render(); };
+  Bar.prototype.revert = function(){
+    // The real page sends POST /admin/config-revert here.
+    this.changes=[]; this.open=false; this.phase='idle'; this.error=null;
+    this.notices=[{kind:'ok', text:'Changes reverted.'}];
+    if(this.hooks.reverted) this.hooks.reverted();
+    this.render();
+  };
+  Bar.prototype.apply = function(){
+    // The real page sends POST /admin/config-apply here and shows "Applying…" until the answer.
+    this.phase='applying'; this.error=null; this.notices=[]; this.render();
+    setTimeout(()=>this.finishApply(), 1400);
+  };
+  Bar.prototype.finishApply = function(){
+    this.phase='idle';
+    if(this.fileChanged){ this.error=HAND_EDIT; this.open=true; this.render(); return; }
+    const restart = this.changes.some(r=>r.when==='next_start');
+    if(this.hooks.applied) this.hooks.applied();
+    this.changes=[]; this.open=false;
+    this.notices=[{kind:'ok', text:'Settings applied'}];
+    if(restart) this.restart=true;
+    this.render();
+  };
+
+  function railHTML(owner, view){
+    return RAIL.map(([k,i,t])=>`<a class="${k===view?'active':''}" title="${t}" onclick="${owner}.go('${k}')">${i}</a>`).join('');
+  }
+
+  const A_CHANGES = [
+    {path:'endpoint.groq', now:'—', after:'added: https://api.groq.com/openai/v1', when:'apply'},
+    {path:'endpoint.groq.api_key', now:'—', after:'(new key)', when:'apply', key:true},
+    {path:'model.groq/llama-4-scout', now:'—', after:'added', when:'apply'},
+    {path:'local.max_loaded_models', now:'2', after:'3', when:'apply'},
+    {path:'local_model.qwen3-8b.context', now:'32768', after:'65536', when:'next_load'},
+    {path:'hf.token', now:'(unchanged)', after:'(new key)', when:'next_download', key:true},
+    {path:'profile.default.models', now:'qwen3-8b', after:'qwen3-8b, whisper-small', when:'next_start'},
+  ];
+  const A = {
+    view:'remote',
+    go(v){ this.view=v; this.render(); },
+    screen(){
+      const name = RAIL.find(r=>r[0]===this.view)[2];
+      const notes = {
+        local:'(Your mock\'s Local page.)', remote:'(Your mock\'s Remote page.)', profiles:'(Your mock\'s Profiles page.)',
+        secrets:'(Your mock\'s Secrets page.)', settings:'(Your mock\'s Settings page.)'
+      };
+      return `<div class="topbar"><div class="htitle"><h1>${name}</h1></div><p class="page-note">${notes[this.view]}</p></div>
+        <div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>`;
+    },
+    render(){
+      $('a-rail').innerHTML = railHTML('A', this.view);
+      $('a-section').textContent = RAIL.find(r=>r[0]===this.view)[2];
+      $('a-top').innerHTML = this.bar.html();
+      $('a-screen').innerHTML = this.screen();
+    },
+    jump(s){
+      const b=this.bar;
+      b.changes=A_CHANGES.slice(); b.open=false; b.phase='idle'; b.error=null; b.notices=[]; b.restart=false;
+      b.fileChanged=$('a-handedit').checked;
+      if(s==='none'){ b.changes=[]; }
+      if(s==='review'){ b.open=true; }
+      if(s==='applying'){ b.phase='applying'; }
+      if(s==='applied'){ b.changes=[]; b.notices=[{kind:'ok',text:'Settings applied'}]; b.restart=true; }
+      if(s==='handedit'){ b.fileChanged=true; $('a-handedit').checked=true; b.error=HAND_EDIT; b.open=true; }
+      if(s==='revert'){ b.phase='asking'; }
+      this.render();
+    },
+  };
+  A.bar = new Bar('A', ()=>A.render());
+  A.bar.changes = A_CHANGES.slice();
+
+  A.render();
+</script>
+</body>
+</html>
