@@ -34,6 +34,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/profiles/p", None),
         ("GET", "/admin/env", None),
         ("GET", "/admin/hf/token", None),
+        ("GET", "/admin/hf/relay/000000000000/api/models", None),
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),
         ("GET", "/admin/folders/suggested", None),

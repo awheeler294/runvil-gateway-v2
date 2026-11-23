@@ -8,7 +8,8 @@
 //! saving and clearing the owner's token, staged like any setting and used
 //! from the next request after the apply (S-17.8, S-2.25). In
 //! `hf/token_check.rs` (milestone 14.8): checking a token (S-17.9,
-//! S-17.10).
+//! S-17.10). In `hf/relay.rs` (milestone 14.9): the relay's refusals
+//! (S-17.11).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -381,3 +382,7 @@ mod token_route;
 #[cfg(test)]
 #[path = "hf/token_check.rs"]
 mod token_check;
+
+#[cfg(test)]
+#[path = "hf/relay.rs"]
+mod relay;

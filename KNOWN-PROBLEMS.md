@@ -758,3 +758,16 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   failures in 30 before; 30 of 30 passed after. The `LEAK` of
   `s13_13_a_process_left_holding_the_output_does_not_hold_up_the_try`
   no longer shows. Not rerun-and-ignored.
+
+## 2026-11-23 (sprint 14, 14.9's review fixes): a relay test failed once
+
+- **Test:** `hf::relay::…::s17_11_a_tag_that_is_not_current_is_409_and_nothing_is_sent`.
+- **What it printed:** not captured (a filtered run of the relay tests); it
+  passed alone.
+- **What else was running:** only the other relay tests in the same run; no
+  push, no browser tests, no other helper.
+- **Fix:** likely cause: two "nothing listens here" tests took a free port,
+  let it go and expected nothing to answer there, while another test's
+  stand-in could take the same port. Those tests now use port 9 (the
+  "discard" port, unused on this laptop); three more runs passed. Not
+  rerun-and-ignored.

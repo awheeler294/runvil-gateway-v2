@@ -223,6 +223,16 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/hf/model/{owner}/{name}/readme",
             Access::ThisComputerKeyOrCookie,
         ),
+        (
+            "GET",
+            "/admin/hf/relay/{tag}/{*path}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "HEAD",
+            "/admin/hf/relay/{tag}/{*path}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/admin/downloads", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/downloads", Access::ThisComputerKeyOrCookie),
         (
@@ -349,6 +359,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
     for (method, pattern, access) in expected {
         let path = pattern
             .replace("{*rest}", "app.js")
+            .replace("{tag}", "0123456789ab")
+            .replace("{*path}", "api/models")
             .replace("{owner}", "Qwen")
             .replace("{name}", "Qwen3-4B-GGUF")
             .replace("{id}", "7")
@@ -374,6 +386,9 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             assert_eq!(params.get("key"), Some("hf_hub"));
         } else if pattern.contains("{section}") {
             assert_eq!(params.get("section"), Some("server"));
+        } else if pattern.contains("{tag}") {
+            assert_eq!(params.get("tag"), Some("0123456789ab"));
+            assert_eq!(params.get("path"), Some("api/models"));
         } else {
             assert_eq!(params.get("rest"), Some("app.js"));
         }

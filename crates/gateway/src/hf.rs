@@ -5,7 +5,8 @@
 //! already on the computer (`GET /admin/hf/model/{owner}/{name}/versions`,
 //! S-17.17). Its routes are in [`routes`]. Checking a token (`POST
 //! /admin/hf/token/validate`, S-17.9, S-17.10) is in [`validate`], with
-//! what it remembers, in memory only.
+//! what it remembers, in memory only. The relay (`GET` and `HEAD
+//! /admin/hf/relay/{tag}/{path}`, S-17.11, S-17.12) is in [`relay`].
 //!
 //! Every request to Hugging Face carries the token of S-17.5 ([`Hf::token`]):
 //! the caller's `X-Runvil-HF-Token` header; else, for the sign-in cookie
@@ -24,6 +25,7 @@
 pub(crate) mod names;
 pub(crate) mod own_token;
 mod readme;
+mod relay;
 mod routes;
 mod search;
 pub(crate) mod token;
@@ -89,6 +91,8 @@ pub(crate) struct Hf {
     disk: DiskWork,
     /// The token check's memory and limits (S-17.10).
     checks: validate::Checks,
+    /// The relay, with this start's tag (S-17.11, S-4.15).
+    relay: relay::Relay,
 }
 
 impl fmt::Debug for Hf {
@@ -110,7 +114,9 @@ impl Hf {
         own_token: OwnToken,
         models_dir: PathBuf,
     ) -> Result<Self, String> {
+        let relay = relay::Relay::new(&base_url)?;
         Ok(Self {
+            relay,
             base_url,
             own_token,
             models_dir,

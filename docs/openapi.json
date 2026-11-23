@@ -2792,6 +2792,150 @@
         }
       }
     },
+    "/admin/hf/relay/{tag}/{path}": {
+      "get": {
+        "operationId": "relay_hugging_face",
+        "description": "Fetches <path>?<query> from the Hugging Face address in use (Hugging Face or the mirror in hf.base_url) and streams its answer back as it came, any status included, marked X-Runvil-HF-Upstream: 1. The tag is this start's tag of the address; a tag that is not current is 409 hf_address_changed, so reload to learn the new one. It changes nothing on this computer; only Hugging Face's own content headers are passed on, and the answer is cut off after 30 seconds. For searching or a model page, use search_hugging_face or get_hugging_face_model instead.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The rest of the path; it may hold `/`."
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hugging Face's answer, passed on with its own status and content type.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "[\n  {\n    \"type\": \"file\",\n    \"oid\": \"6c1f6a1b0b2e4b7c9d3e5f7a8b9c0d1e2f3a4b5c\",\n    \"size\": 4683075904,\n    \"path\": \"Qwen3-8B-Q4_K_M.gguf\",\n    \"lfs\": {\n      \"oid\": \"0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c\",\n      \"size\": 4683075904,\n      \"pointerSize\": 135\n    }\n  }\n]\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "relay_hugging_face_head",
+        "description": "Fetches <path>?<query> from the Hugging Face address in use (Hugging Face or the mirror in hf.base_url) and streams its answer back as it came, any status included, marked X-Runvil-HF-Upstream: 1. The tag is this start's tag of the address; a tag that is not current is 409 hf_address_changed, so reload to learn the new one. It changes nothing on this computer; only Hugging Face's own content headers are passed on, and the answer is cut off after 30 seconds. For searching or a model page, use search_hugging_face or get_hugging_face_model instead.",
+        "tags": [
+          "Finding models"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The rest of the path; it may hold `/`."
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hugging Face's answer's head, passed on with its own status."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/hf/search": {
       "get": {
         "operationId": "search_hugging_face",

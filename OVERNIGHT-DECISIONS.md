@@ -2620,3 +2620,20 @@ The owner is asleep; these are within the spec and easy to change later.
      time is up the whole job is stopped and one grace period (2 to 5 s,
      counted from the stop) covers waiting for it and for its output.
      Nothing outside that job is ever stopped.
+426. **The Hugging Face relay (25c plan, accepted by the conductor):** the
+     tag is an HMAC of `[hf] base_url` (without a trailing `/`), keyed with
+     32 random bytes made at each start, matched exactly; relayed answers
+     also carry `nosniff`, `Content-Security-Policy: sandbox; default-src
+     'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`,
+     so a mirror's HTML or script can never run on the Gateway's address
+     (a safety must-have, not a feature); every `<url>` in `Link` is
+     rewritten, and with no `Host` the `Link` header is left out; an
+     address built outside Hugging Face's own is refused with 400; the
+     caller's body is never read or sent; answers stream with a per-read
+     limit (30 s) and 30 s in all, as the other Hugging Face browsing calls.
+427. **The relay, after the 14.9 review:** its 30-second total runs on
+     the Gateway's side even when the caller stops reading; a `Link` part
+     that can't be read is dropped (S-17.12: every part becomes a relay
+     address); `Link` is built only from a well-formed `Host`, else left
+     out. The 30-second total (426) stays; look at it again when feature
+     14 lets the page use the relay.

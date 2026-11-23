@@ -1,0 +1,13 @@
+[
+  {
+    "type": "file",
+    "oid": "6c1f6a1b0b2e4b7c9d3e5f7a8b9c0d1e2f3a4b5c",
+    "size": 4683075904,
+    "path": "Qwen3-8B-Q4_K_M.gguf",
+    "lfs": {
+      "oid": "0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c",
+      "size": 4683075904,
+      "pointerSize": 135
+    }
+  }
+]

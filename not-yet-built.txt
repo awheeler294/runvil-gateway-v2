@@ -86,7 +86,7 @@ S-4.11
 S-4.12
 S-4.13
 S-4.14
-S-4.15
+S-4.15  partly built: only the relay's tag (S-17.11); `/health`'s full body (`models`, `hf_relay`, `version`) waits for feature 14 (D-107)
 S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on (the other model routes are not built); the Anthropic routes' shape (S-4.8)
 S-4.19
 S-5.1
@@ -481,13 +481,10 @@ S-16.54
 S-17.1
 S-17.2
 S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); a refused token read again without it (S-17.6); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
-S-17.4  partly built: the relay (S-17.11) does not exist yet
-S-17.5  partly built: the relay (S-17.11) and S-9.18's question are not built yet
+S-17.5  partly built: S-9.18's question is not built yet
 S-17.6
 S-17.7
-S-17.11
-S-17.12
-S-17.15  partly built: the relay (S-17.11) and ModelScope's fields (S-17.29) are not built yet
+S-17.15  partly built: ModelScope's fields (S-17.29) are not built yet
 S-17.16  partly built: calibration files other than names starting `imatrix`
 S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1); a refused token read again without it (S-17.6)
 S-17.18  partly built: downloads do not yet use copies in the Hugging Face cache to decide what to fetch (S-18.2); the version list and the library do

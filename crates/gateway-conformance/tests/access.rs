@@ -64,8 +64,8 @@ mod tests {
             .to_owned()
     }
 
-    /// `method path` with `headers` and, for anything but `GET`, the body
-    /// `{}` as JSON.
+    /// `method path` with `headers` and, for anything but `GET` and `HEAD`,
+    /// the body `{}` as JSON. A `HEAD` answer has no body.
     fn send(found: &Discovery, method: &str, path: &str, headers: &[&str]) -> RawResponse {
         let port = found.port;
         let mut text =
@@ -74,13 +74,16 @@ mod tests {
             text.push_str(header);
             text.push_str("\r\n");
         }
-        if method == "GET" {
+        if method == "GET" || method == "HEAD" {
             text.push_str("\r\n");
         } else {
             text.push_str("Content-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
         }
         let mut connection = RawConnection::open(port).unwrap();
         connection.send(&text).unwrap();
+        if method == "HEAD" {
+            return connection.read_head().unwrap();
+        }
         connection.read_response_within(PAGE_FILE_LIMIT).unwrap()
     }
 

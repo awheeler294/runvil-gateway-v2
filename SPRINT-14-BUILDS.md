@@ -24,3 +24,6 @@ on what's new. Newest last.
 - **12:10 PM, 14.7, feature 25 part a: the Hugging Face token can be saved, changed or removed through the settings.**
   A new token is used from the next request, with no restart; it is saved encrypted and always shown
   as "***". Nothing new on the page.
+- **2:34 PM, 14.8, feature 25 part b: the Gateway can check whether a Hugging Face token works.**
+  At most 3 checks an hour, answers kept in memory only, the token never shown. Also: a tool that
+  freezes (like nvidia-smi) is now stopped with everything it started. Nothing new on the page.

@@ -15,9 +15,9 @@
 use std::fmt;
 use std::time::Duration;
 
-use reqwest::header::{AUTHORIZATION, LOCATION, RANGE, USER_AGENT};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue, LOCATION, RANGE, USER_AGENT};
 use reqwest::redirect::Policy;
-use reqwest::{Client, Response, StatusCode, Url};
+use reqwest::{Client, Method, Response, StatusCode, Url};
 
 use crate::llama::github::{chain, outside_client, user_agent};
 
@@ -213,6 +213,86 @@ impl Hub {
         Err(GetError::NoAnswer(format!(
             "more than {MAX_REDIRECTS} redirects"
         )))
+    }
+
+    /// `method url` with only `accept` (else `*/*`), `User-Agent` and the
+    /// token where S-17.4 allows it, following redirects itself with the
+    /// method kept (the relay, S-17.11). The answer, or why there was none.
+    pub(crate) async fn send_following(
+        &self,
+        method: Method,
+        url: Url,
+        accept: &[HeaderValue],
+    ) -> Result<Response, Unreached> {
+        let mut url = url;
+        let mut token_allowed = true;
+        for _ in 0..=MAX_REDIRECTS {
+            token_allowed = token_allowed && self.may_carry_token(&url);
+            let mut request = self
+                .client
+                .request(method.clone(), url.clone())
+                .header(USER_AGENT, user_agent());
+            if accept.is_empty() {
+                request = request.header(ACCEPT, "*/*");
+            }
+            for value in accept {
+                request = request.header(ACCEPT, value.clone());
+            }
+            if let Some(token) = self.token.as_deref().filter(|_| token_allowed) {
+                request = request.header(AUTHORIZATION, format!("Bearer {token}"));
+            }
+            let response = request
+                .send()
+                .await
+                .map_err(|error| Unreached::of(&error))?;
+            let Some(next) = redirect(&url, &response) else {
+                return Ok(response);
+            };
+            url = next;
+        }
+        Err(Unreached::TooManyRedirects)
+    }
+}
+
+/// Why a relayed request got no answer: S-17.11's `<kind>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unreached {
+    /// No connection could be made.
+    ConnectError,
+    /// Making the connection took too long.
+    ConnectTimeout,
+    /// The answer did not come in time.
+    ReadTimeout,
+    /// More than 20 redirects.
+    TooManyRedirects,
+    /// An address that cannot be asked.
+    InvalidAddress,
+    /// Anything else.
+    RequestError,
+}
+
+impl Unreached {
+    /// The kind of `error`.
+    pub(crate) fn of(error: &reqwest::Error) -> Self {
+        match (error.is_connect(), error.is_timeout()) {
+            (true, true) => Self::ConnectTimeout,
+            (true, false) => Self::ConnectError,
+            (false, true) => Self::ReadTimeout,
+            _ if error.is_builder() => Self::InvalidAddress,
+            _ => Self::RequestError,
+        }
+    }
+
+    /// Its words in S-17.11's message.
+    pub(crate) fn kind(self) -> &'static str {
+        match self {
+            Self::ConnectError => "connect error",
+            Self::ConnectTimeout => "connect timeout",
+            Self::ReadTimeout => "read timeout",
+            Self::TooManyRedirects => "too many redirects",
+            Self::InvalidAddress => "invalid address",
+            Self::RequestError => "request error",
+        }
     }
 }
 

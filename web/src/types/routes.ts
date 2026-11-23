@@ -18,6 +18,7 @@ export interface Routes {
     | `/admin/hf/model/${string}/${string}`
     | `/admin/hf/model/${string}/${string}/readme`
     | `/admin/hf/model/${string}/${string}/versions`
+    | `/admin/hf/relay/${string}/${string}`
     | "/admin/hf/search"
     | "/admin/hf/token"
     | "/admin/library"

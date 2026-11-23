@@ -171,3 +171,76 @@ with feature 35.
 5. New inside test: a `Retry-After` of 60 is remembered past 15
    seconds and counts down, then Hugging Face is asked again. The
    checks now read the time through a clock that tests can move.
+
+## Done: 25c (milestone 14.9)
+
+**What the Gateway now does.** `GET` and `HEAD
+/admin/hf/relay/{tag}/{path}` fetch `<path>?<query>` from the Hugging
+Face address in use (`[hf] base_url`) and stream the answer back, any
+status included, marked `X-Runvil-HF-Upstream: 1` (S-17.11, S-17.12). The
+tag is the first 12 hex digits of an HMAC of the address, keyed with 32
+random bytes chosen at each start (S-4.15). Checks, in order: a tag that
+is not current is 409 `hf_address_changed`; a path part that is `.`, `..`
+or holds a `\` (also when percent-encoded) is 400 `Invalid path.`; then
+the token header (S-17.5's 400). Nothing refused is sent. Only `Accept`
+(else `*/*`), `User-Agent` and the token of S-17.5 are sent, the token
+only where S-17.4 allows (not past a redirect off the address); the
+caller's body and other headers never are. Only S-17.12's ten headers
+come back, `Link` rewritten through the relay; cookies and every other
+header are dropped. No answer: 502 `upstream_connect` with its kind. This
+computer only, with the key or the cookie; the cross-site check covers
+it. `/health` still answers exactly `{"status":"ok"}` (D-107), so nothing
+uses the relay yet.
+
+**Decisions (accepted by the conductor).** The tag is taken of
+`[hf] base_url` without a trailing `/`, matched exactly; relayed answers
+also carry `nosniff`, `Content-Security-Policy: sandbox; default-src
+'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`, so
+nothing relayed runs on the Gateway's address (Hugging Face's own
+`Cache-Control` is kept, as S-17.12 says); 10 seconds to connect, 30
+seconds for each read and 30 seconds for the whole answer (as the search
+and model routes), one piece in memory at a time, an answer still coming
+then cut off; every `<url>` in every `Link` value is rewritten, and with
+no `Host` there is no `Link`; an address built outside the Hugging Face
+address is refused as `Invalid path.`.
+
+**Files.** New: `hf/relay.rs`, `hf/relay/routes.rs`, their tests
+(`hf/relay-tests.rs`, `hf/relay/routes-tests.rs`,
+`hf/relay/answers-tests.rs`, split to stay under 500 lines) and
+`hf/examples/relay_hugging_face.json`. Changed: `hf.rs`,
+`download/hub.rs` (a send with any method and S-17.11's error kinds),
+`http-tests.rs`, the docs and the page's generated types,
+`not-yet-built.txt` (S-17.11 and S-17.12 done, S-17.4 done; S-17.5 and
+S-17.15 narrowed; S-4.15 partly built: the tag). Conformance: new
+`tests/hf/relay.rs`, the relay added to the cross-site list, and the
+access test's helper now reads a `HEAD` answer without a body.
+
+**Left.** 25d and 25e as planned. `/health`'s `hf_relay` and S-17.30
+come with feature 14.
+
+### Review fixes (14.9)
+1. A task of its own now reads Hugging Face's answer, one piece ahead of
+   the caller, and stops at the 30-second limit (decision 426) whether or
+   not the caller reads: Hugging Face's connection is closed then, and
+   the caller's answer ends in an error, never as a whole one.
+2. A `Link` part whose address cannot be read is dropped; the value is
+   split into parts at commas outside `<...>` and quotes.
+3. `Link` uses the request's `Host` only when it is a plain `host[:port]`
+   (letters, digits, `-`, `.`, or `[IPv6]`, with a port of digits);
+   otherwise `Link` is left out.
+4. New tests by behaviour: the connect limit (on Windows a closed port
+   answers only after about 2 seconds), a `HEAD` answer's headers, an
+   address built outside the Hugging Face address refused, and the real
+   limits (10 s, 30 s, 30 s) asserted on `Relay::new`. The tests that
+   need nothing listening use the discard port, so another test's
+   stand-in can never take that port.
+5. The document's 200 answer is any content type (`*/*`); docs and the
+   page's types regenerated.
+
+Seen failing first: `s17_11_s17_12_a_caller_that_reads_nothing_is_cut_off_at_the_whole_limit`,
+`s17_12_a_link_part_whose_address_cannot_be_read_is_dropped`,
+`s17_12_only_a_plain_host_is_used_in_links`,
+`s17_12_a_host_that_is_not_a_plain_host_gives_no_link`,
+`s17_12_the_document_says_the_answer_may_be_any_content_type`. Passed at
+once, the behaviour being already right: the limits, connect-limit,
+`HEAD` headers and outside-address tests.

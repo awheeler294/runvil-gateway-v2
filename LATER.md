@@ -272,3 +272,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   table, the admin list shows every running entry as `pending: "removed"`,
   though applying is refused and nothing is written wrong. Also moving local
   model entries onto the shared engine for named lists (decision 419).
+- **A second `<...>` inside a `Link` parameter** (14.9 re-check): the relay
+  rewrites only the first `<...>` in each `Link` part; only Hugging Face or a
+  mirror could send a second one, never a caller.
