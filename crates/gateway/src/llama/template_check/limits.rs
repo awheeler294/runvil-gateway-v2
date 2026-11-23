@@ -10,7 +10,10 @@
 //!   more than [`MAX_OPERATORS`] operators, filters, attributes and
 //!   subscripts (each `+ - * / // ** % ~ | . = == != < <= > >=`, each
 //!   opening `( [ {`, and each `not`, `and`, `or`, `if`, `else`, `is`,
-//!   `in`), a tag with more than [`MAX_TOKENS`] tokens, and more than
+//!   `in`), a tag with more than [`MAX_ARITHMETIC`] of the arithmetic ones
+//!   (`+ - * / // ** % ~`, whose chains minijinja parses in a time that
+//!   grows with the square of their length; KNOWN-PROBLEMS.md, 14.4's
+//!   push), a tag with more than [`MAX_TOKENS`] tokens, and more than
 //!   [`MAX_ELIFS`] `elif` branches open at once (the `elif`s of every
 //!   `if` not yet closed, added together, so nested `if`s cannot
 //!   multiply them; an `if` closed gives its back). All are set far above
@@ -33,6 +36,11 @@ use minijinja::syntax::SyntaxConfig;
 
 /// The most operators, filters, attributes and subscripts in one tag.
 pub(crate) const MAX_OPERATORS: usize = 500;
+
+/// The most arithmetic operators (`+ - * / // ** % ~`, unary `-` too) in
+/// one tag: a template full of tags at this limit is checked in well under
+/// a third of S-11.20's 3 seconds in a test build.
+pub(crate) const MAX_ARITHMETIC: usize = 200;
 
 /// The most tokens in one tag.
 pub(crate) const MAX_TOKENS: usize = 4_000;
@@ -74,6 +82,8 @@ struct Tag<'a> {
     tokens: usize,
     /// Its operators so far.
     operators: usize,
+    /// Its arithmetic operators so far.
+    arithmetic: usize,
     /// Its first token, when a word, with where it is.
     first: Option<(&'a str, usize, usize)>,
 }
@@ -130,6 +140,21 @@ fn is_operator(token: &Token<'_>) -> bool {
     }
 }
 
+/// Whether `token` is an arithmetic operator.
+fn is_arithmetic(token: &Token<'_>) -> bool {
+    matches!(
+        token,
+        Token::Plus
+            | Token::Minus
+            | Token::Mul
+            | Token::Div
+            | Token::FloorDiv
+            | Token::Pow
+            | Token::Mod
+            | Token::Tilde
+    )
+}
+
 /// Step 3's problem with the statement `word` on `line`.
 fn unsupported(word: &str, line: usize) -> String {
     format!(
@@ -161,6 +186,7 @@ pub(super) fn scan(template: &str) -> Result<Scanned, String> {
                     statement: matches!(token, Token::BlockStart),
                     tokens: 0,
                     operators: 0,
+                    arithmetic: 0,
                     first: None,
                 });
             }
@@ -210,7 +236,15 @@ fn read<'a>(tag: &mut Tag<'a>, token: &Token<'a>, start: usize, end: usize) -> R
     if is_operator(token) {
         tag.operators += 1;
     }
+    if is_arithmetic(token) {
+        tag.arithmetic += 1;
+    }
     let line = tag.line;
+    if tag.arithmetic > MAX_ARITHMETIC {
+        return Err(format!(
+            "Line {line}: syntax error: this tag is too complex to check (more than {MAX_ARITHMETIC} arithmetic operators: + - * / // ** % ~)"
+        ));
+    }
     if tag.operators > MAX_OPERATORS {
         return Err(format!(
             "Line {line}: syntax error: this tag is too complex to check (more than {MAX_OPERATORS} operators, filters, attributes and subscripts)"

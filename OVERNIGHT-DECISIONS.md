@@ -2536,3 +2536,9 @@ The owner is asleep; these are within the spec and easy to change later.
      before `RUST_LOG` was set is refused at every later section write
      until a revert, as `PUT /admin/config` already does; a size cap for a
      chatty log level is on LATER.md.
+416. **A chat template tag may hold at most 200 arithmetic operators**
+     (`+ - * / // ** % ~` and unary `-`), besides the 500-operator limit
+     (decision 375): minijinja's parser slows with the square of such a
+     chain, so the worst admitted template neared S-11.20's 3 seconds in a
+     test build (KNOWN-PROBLEMS.md, 14.4's push). Real templates use about
+     20. The 3-second limit is unchanged.

@@ -699,3 +699,25 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
 - **Fix:** the template timing tests (`template_check::…in_time`) now run
   with nothing else running (`.config/nextest.toml`), keeping the 3 s
   limit. Not rerun-and-ignored.
+
+## 2026-11-23 (sprint 14, 14.4's push): the same timing test failed again, running alone
+
+- **Test:** `llama::template_check::limits::tests::s11_20_the_worst_admitted_template_fills_the_limit_in_time`,
+  the test of the sprint 13 entry above.
+- **What it printed:** `{{ ---------------------: 3.0354978s` (limit 3 s),
+  6.4 s in all, at test 770 of 1987 in the pre-push run.
+- **What else was running:** nothing else in the test run (it runs alone
+  since 13.6's fix); the 14.5 helper was only reading files (no builds or
+  tests). So running alone was not enough: the worst admitted template (500
+  unary `-` per tag) takes about half the limit in a test build even on a
+  quiet computer, and a slow moment doubles it.
+- **Fix:** the cause is minijinja's parser, whose time for a chain of
+  arithmetic operators (`+ - * / // ** % ~`, unary `-` too) grows with the
+  square of the chain's length; other operators stay flat. The template
+  check now also refuses a tag with more than 200 arithmetic operators
+  (`MAX_ARITHMETIC` in `llama/template_check/limits.rs`; the 500 limit on
+  all operators stays, and so does S-11.20's 3 s). Five runs alone in a
+  test build, slowest tag per run: before 1.52 to 1.78 s (unary `-`); after
+  0.80 s in three runs, and 1.03 s (`or`) and 1.16 s (`%`) once each. The
+  test now covers every arithmetic operator at
+  the new limit and mixes at both limits. Not rerun-and-ignored.

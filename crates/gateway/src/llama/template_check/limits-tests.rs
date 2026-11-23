@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use super::super::check;
-use super::{MAX_ELIFS, MAX_OPERATORS, MAX_TOKENS};
+use super::{MAX_ARITHMETIC, MAX_ELIFS, MAX_OPERATORS, MAX_TOKENS};
 
 /// The largest template S-11.18 allows.
 const LIMIT: usize = 524_288;
@@ -170,15 +170,34 @@ fn s11_20_hostile_templates_are_refused_quickly() {
 #[test]
 fn s11_20_the_limits_count_per_tag_and_per_template() {
     // At the limit: checked as usual.
-    let at = format!("{{{{ x{} }}}}", "+x".repeat(MAX_OPERATORS));
+    let at = format!("{{{{ x{} }}}}", "|f".repeat(MAX_OPERATORS));
     assert_eq!(check(&at), Ok(()));
-    let over = format!("{{{{ x{} }}}}", "+x".repeat(MAX_OPERATORS + 1));
+    let over = format!("{{{{ x{} }}}}", "|f".repeat(MAX_OPERATORS + 1));
     assert_eq!(
         check(&format!("a\n{over}")).unwrap_err(),
         format!(
             "Line 2: syntax error: this tag is too complex to check (more than {MAX_OPERATORS} operators, filters, attributes and subscripts)"
         )
     );
+    // The arithmetic operators, unary `-` included, have a lower limit of
+    // their own, counted together in one tag (KNOWN-PROBLEMS.md, 14.4's
+    // push); the other operators beside them count only towards the first.
+    let every = "+x-x*x/x//x**x%x~x".repeat(MAX_ARITHMETIC / 8);
+    assert_eq!(check(&format!("{{{{ x{every} }}}}")), Ok(()));
+    let others = "|f".repeat(MAX_OPERATORS - MAX_ARITHMETIC);
+    let mixed = format!("{{{{ {}x{others} }}}}", "-".repeat(MAX_ARITHMETIC));
+    assert_eq!(check(&mixed), Ok(()));
+    let over = format!("a\n\n{{{{ {}x }}}}", "-".repeat(MAX_ARITHMETIC + 1));
+    assert_eq!(
+        check(&over).unwrap_err(),
+        format!(
+            "Line 3: syntax error: this tag is too complex to check (more than {MAX_ARITHMETIC} arithmetic operators: + - * / // ** % ~)"
+        )
+    );
+    for link in ["+x", "-x", "*x", "/x", "//x", "**x", "%x", "~x"] {
+        let over = format!("{{{{ x{} }}}}", link.repeat(MAX_ARITHMETIC + 1));
+        assert!(check(&over).unwrap_err().contains("arithmetic"), "{link}");
+    }
     // Symbols inside strings do not count.
     let quoted = format!("{{{{ '{}' }}}}", "+".repeat(MAX_OPERATORS * 2));
     assert_eq!(check(&quoted), Ok(()));
@@ -224,15 +243,36 @@ fn s11_20_the_limits_count_per_tag_and_per_template() {
 
 #[test]
 fn s11_20_the_worst_admitted_template_fills_the_limit_in_time() {
-    // Tags at the limit, as many as fit: every kind of chain, and a mix.
+    // Tags at the limits, as many as fit: every kind of chain, and mixes.
     let mixed = "+-x.a[1:2]|f and not x".repeat(MAX_OPERATORS / 7);
+    let arithmetic = |link: &str| format!("{{{{ x{} }}}}\n", link.repeat(MAX_ARITHMETIC));
+    let others = MAX_OPERATORS - MAX_ARITHMETIC;
     let tags = [
-        format!("{{{{ x{} }}}}\n", "+x".repeat(MAX_OPERATORS)),
+        arithmetic("+x"),
+        arithmetic("-x"),
+        arithmetic("*x"),
+        arithmetic("/x"),
+        arithmetic("//x"),
+        arithmetic("**x"),
+        arithmetic("%x"),
+        arithmetic("~x"),
+        format!("{{{{ {}x }}}}\n", "-".repeat(MAX_ARITHMETIC)),
+        format!(
+            "{{{{ x{}{} }}}}\n",
+            "*x".repeat(MAX_ARITHMETIC),
+            " or x".repeat(others)
+        ),
+        format!(
+            "{{{{ {}x{} }}}}\n",
+            "-".repeat(MAX_ARITHMETIC),
+            " and x".repeat(others)
+        ),
         format!("{{{{ x{} }}}}\n", "|f".repeat(MAX_OPERATORS)),
         format!("{{{{ x{} }}}}\n", ".a".repeat(MAX_OPERATORS)),
         format!("{{{{ {}x }}}}\n", "not ".repeat(MAX_OPERATORS)),
-        format!("{{{{ {}x }}}}\n", "-".repeat(MAX_OPERATORS)),
         format!("{{{{ x{} }}}}\n", " and x".repeat(MAX_OPERATORS)),
+        format!("{{{{ x{} }}}}\n", " or x".repeat(MAX_OPERATORS)),
+        format!("{{{{ x{} }}}}\n", "==x".repeat(MAX_OPERATORS)),
         format!("{{{{ x{} }}}}\n", "[1:2]".repeat(MAX_OPERATORS)),
         format!("{{{{ x{} }}}}\n", " if x else x".repeat(MAX_OPERATORS / 2)),
         format!("{{{{ x{mixed} }}}}\n"),
@@ -294,14 +334,14 @@ fn s11_20_tags_are_split_as_the_parser_splits_them() {
             .starts_with("Line 1: 'raw' can't be used")
     );
     // Over the limit, the hidden tag is counted, quickly, at any size.
-    for minus in [MAX_OPERATORS + 1, 20_000, 200_000] {
+    for minus in [MAX_ARITHMETIC + 1, 20_000, 200_000] {
         let [a, b, _] = hidden(minus);
         for template in [a, b] {
             let (found, took) = timed(&template);
             assert_eq!(
                 found.unwrap_err(),
                 format!(
-                    "Line 1: syntax error: this tag is too complex to check (more than {MAX_OPERATORS} operators, filters, attributes and subscripts)"
+                    "Line 1: syntax error: this tag is too complex to check (more than {MAX_ARITHMETIC} arithmetic operators: + - * / // ** % ~)"
                 ),
                 "{minus}"
             );
