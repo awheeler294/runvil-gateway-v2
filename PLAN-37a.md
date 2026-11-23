@@ -609,3 +609,76 @@ refusal), outside 1 (a hand-written table after start), all seen failing
 first; the `docs.rs` change seen failing with `DELETE` routed to the read
 (then put back). A first timing-based version of the scan test passed or
 failed by timing, so it was replaced by the outcome test before use.
+
+## Done: 37a-g (milestone 14.6)
+
+Feature 37a, part 37a-g. Built 2026-11-23 (sprint 14) by a build helper;
+not yet reviewed. The plan's four choices accepted by the conductor.
+
+- **What the Gateway now does.** Aliases (E-1.11): `GET` and `POST
+  /admin/aliases`, `GET`, `PUT`, `PATCH` and `DELETE /admin/aliases/{name}`.
+  Profiles (E-1.12): `POST /admin/profiles`, `GET`, `PUT`, `PATCH` and
+  `DELETE /admin/profiles/{name}`; `GET /admin/profiles` (C-7.1) and
+  `POST /admin/switch-profile` (C-7.3) are unchanged. All new routes are this
+  computer only with the key or the cookie (`POST /admin/profiles` too,
+  choice 1), through the same engine as the local model entries: revision
+  (428, 412), `?dry_run=true`, every check (S-9.12's, S-2.5's), who staged
+  it, the change log, refusals pointing into the entry sent (`/model`,
+  `/models/0`; a problem about another entry, and a removal's, at `""`).
+  - Reads give each entry as it will be once applied with `pending`; an
+    entry the staged edit removes is listed last (aliases) or read by name
+    as `removed`; one entry adds `running`. Revision in body and `ETag`.
+  - Alias names in the path match with spaces trimmed and letter case
+    ignored (S-9.12); profile names exactly, decoded from the path (`%20`
+    a space, `+` itself) (choice 2). 409 `alias_exists` (against aliases
+    only; a model's name stays S-9.12's 422) and `profile_exists`, both at
+    `/name`; 404 `alias_not_found`, `profile_not_found`, also for writes to a
+    removed entry; decided under the edit lock.
+  - No renaming: a body `name` other than the entry's is 400 at `/name`.
+  - `DELETE` answers `{staged, revision, removed: {alias}}` or
+    `{removed: {profile}}` (choice 3); a list left empty goes. Nothing else
+    names an alias or a profile; removing the saved profile leaves
+    `gateway.state.toml` alone, so the next start boots with no profile
+    (C-12.2). A change to the running profile shows `restart_required`.
+  - A hand-written `[alias]` or `[profile]` table is refused (422
+    `config_write_rejected`, pointer `""`), never replaced (decision 418).
+- **How.** New `settings/resources/named.rs`: the engine for lists of named
+  entries (find, add, replace, patch, remove, the list and one entry), with
+  `named/routes.rs` (the shared read and write flow); `aliases.rs` and
+  `profiles.rs` give the answers, each with a `routes.rs` signing up the
+  routes (split inside `resources/` to stay under 500 lines).
+  `local_models.rs` is untouched; `named.rs` behaves the same in the
+  shared cases. **Later tidy-up:** move the local model entries onto
+  `named.rs`.
+- **Tests.** Inside 8: `named-tests.rs` 7 (all seen failing first against
+  a stub), `named/routes-tests.rs` 1 (the path name's decoding, written
+  with the code). Outside 8, written with the routes: `config/aliases.rs`
+  4, `config/profile_entries.rs` 4. Changed: the route list in
+  `http-tests.rs`; `http-keyless-tests.rs` (S-3.4's list now knows that
+  `POST /admin/profiles` is this computer only while its `GET` is not;
+  seen failing first); `security.rs`' routes that change something and
+  `security/cross_site.rs`.
+- **Files.** New: the files above, nineteen examples; changed
+  `resources.rs`, `docs/openapi.json`, the page types,
+  `not-yet-built.txt` (E-1.11, E-1.12 gone; E-1.1, E-1.2, E-1.4, E-1.5,
+  E-1.6 updated).
+- **Left.** Access by a key's scope (E-1.18, 27, on E-1.6's line); moving
+  local models onto `named.rs`.
+
+### Review fixes (14.6)
+
+1. A `PATCH` that sends the alias's own name in another spelling
+   (`"WRITE"`, `" write "`) is accepted but no longer writes it: the name
+   stays as written, as `PUT` keeps it (`named.rs` `patch`).
+2. The 409 message reads "the name of an alias" / "of a profile".
+3. Alias names ignore the case of plain letters only, in the routes
+   (`named.rs`) and in S-9.12's checks (`rules.rs`), so they agree: the
+   Kelvin sign (U+212A) is not "k" (a `POST` of it gets S-9.12's 422, not
+   409; `DELETE /admin/aliases/%E2%84%AA` is 404).
+4. Left as is (on the later list): a hand-written `[alias]` or `[profile]`
+   table makes the reads show every running entry as `removed`; shared
+   with local models.
+
+Tests: inside 1 new (`checks-tests.rs`, the Kelvin sign in S-9.12's
+checks) and 3 extended in `named-tests.rs` (the patch spellings, both 409
+messages, the Kelvin sign on `POST` and `DELETE`); all seen failing first.

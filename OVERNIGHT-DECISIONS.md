@@ -2574,3 +2574,7 @@ The owner is asleep; these are within the spec and easy to change later.
      writes to it are 404 (as 417). A shared engine for named lists
      (`settings/resources/named.rs`); moving local models onto it is a
      later tidy-up.
+420. **Alias names after the 14.6 review:** a `PATCH` keeps the alias's
+     name as written (no rename by letter case or spaces), and alias names
+     ignore case only for plain letters A to Z (S-9.12), both in the admin
+     routes and in the settings checks.

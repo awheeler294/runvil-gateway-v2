@@ -50,6 +50,584 @@
     }
   ],
   "paths": {
+    "/admin/aliases": {
+      "get": {
+        "operationId": "list_aliases",
+        "description": "Lists the aliases ([[alias]]: extra names for models) in file order, each as it will be once the staged edit is applied, with pending: added, changed or removed against what runs now, or null. An alias the staged edit removes is listed last, as removed. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The aliases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Aliases"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "aliases": [
+                    {
+                      "name": "fast",
+                      "model": "qwen3-4b",
+                      "pending": null
+                    },
+                    {
+                      "name": "code",
+                      "model": "coder",
+                      "pending": "changed"
+                    },
+                    {
+                      "name": "old",
+                      "model": "old-model",
+                      "pending": "removed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_alias",
+        "description": "Stages a new alias, its name and the model it stands for in the body, at the end of the list, on top of the staged edit when there is one. A name an alias already has (spaces and letter case ignored) is 409 alias_exists; a name a model has is refused by the alias checks. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasValues"
+              },
+              "example": {
+                "name": "chat",
+                "model": "qwen3-4b"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The alias is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasStaged"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "alias": {
+                    "name": "chat",
+                    "model": "qwen3-4b",
+                    "pending": "added"
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A dry run: nothing is staged; what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunAnswer"
+                },
+                "example": {
+                  "dry_run": true,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "changes": [
+                    {
+                      "path": "alias.chat",
+                      "running": null,
+                      "pending": {
+                        "name": "chat",
+                        "model": "qwen3-4b"
+                      },
+                      "applies": "apply",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
+                    }
+                  ],
+                  "restart_required": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/aliases/{name}": {
+      "get": {
+        "operationId": "get_alias",
+        "description": "Reads one alias, named in the path (spaces and letter case ignored), as it will be once the staged edit is applied, with pending, and running, the alias as in effect now (null when it does not run). An alias the staged edit removes can still be read; no such alias is 404 alias_not_found. It also gives the settings' revision (also in ETag) and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alias"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "alias": {
+                    "name": "code",
+                    "model": "coder",
+                    "pending": "changed"
+                  },
+                  "running": {
+                    "name": "code",
+                    "model": "qwen3-4b"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_alias",
+        "description": "Stages the alias the path names replaced whole, on top of the staged edit when there is one. A name in the body must be the alias's own (400 otherwise: aliases are not renamed; add a new one and remove this one); no such alias is 404 alias_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few keys only, use update_alias.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasValues"
+              },
+              "example": {
+                "name": "code",
+                "model": "coder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The alias as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "alias": {
+                    "name": "code",
+                    "model": "coder",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_alias",
+        "description": "Stages a change to some keys of the alias the path names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null is removed. A name in the patch must be the alias's own (400 otherwise); no such alias is 404 alias_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasValues"
+              },
+              "example": {
+                "model": "coder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The alias as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "alias": {
+                    "name": "code",
+                    "model": "coder",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_alias",
+        "description": "Stages the removal of the alias the path names, on top of the staged edit when there is one; the model it stands for is untouched. No such alias is 404 alias_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is staged as removed, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasRemoveResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "removed": {
+                    "alias": "code"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/caches": {
       "get": {
         "operationId": "list_caches",
@@ -4089,6 +4667,539 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "add_profile",
+        "description": "Stages a new profile, its name and the models it loads at start-up in the body, at the end of the list, on top of the staged edit when there is one. A name a profile already has (exactly) is 409 profile_exists. To choose the profile the next start uses, use switch_profile. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileValues"
+              },
+              "example": {
+                "name": "evening",
+                "models": [
+                  "qwen3-4b"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The profile is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileStaged"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "profile": {
+                    "name": "evening",
+                    "models": [
+                      "qwen3-4b"
+                    ],
+                    "pending": "added"
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A dry run: nothing is staged; what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunAnswer"
+                },
+                "example": {
+                  "dry_run": true,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "changes": [
+                    {
+                      "path": "profile.evening",
+                      "running": null,
+                      "pending": {
+                        "name": "evening",
+                        "models": [
+                          "qwen3-4b"
+                        ]
+                      },
+                      "applies": "apply",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
+                    }
+                  ],
+                  "restart_required": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/profiles/{name}": {
+      "get": {
+        "operationId": "get_profile",
+        "description": "Reads one profile, named exactly in the path, as it will be once the staged edit is applied, with pending, and running, the profile as in effect now (null when it does not run). A profile the staged edit removes can still be read; no such profile is 404 profile_not_found. It also gives the settings' revision (also in ETag) and changes nothing. To list the profiles, use list_profiles.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "profile": {
+                    "name": "work",
+                    "models": [
+                      "qwen3-4b",
+                      "coder"
+                    ],
+                    "pending": "changed"
+                  },
+                  "running": {
+                    "name": "work",
+                    "models": [
+                      "qwen3-4b"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_profile",
+        "description": "Stages the profile the path names replaced whole, on top of the staged edit when there is one; a change to the running profile takes effect at the next start. A name in the body must be the profile's own (400 otherwise: profiles are not renamed; add a new one and remove this one); no such profile is 404 profile_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few keys only, use update_profile.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileValues"
+              },
+              "example": {
+                "name": "work",
+                "models": [
+                  "qwen3-4b",
+                  "coder"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The profile as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "profile": {
+                    "name": "work",
+                    "models": [
+                      "qwen3-4b",
+                      "coder"
+                    ],
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_profile",
+        "description": "Stages a change to some keys of the profile the path names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null is removed, and models is replaced whole. A name in the patch must be the profile's own (400 otherwise); no such profile is 404 profile_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileValues"
+              },
+              "example": {
+                "models": [
+                  "coder"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The profile as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "profile": {
+                    "name": "work",
+                    "models": [
+                      "coder"
+                    ],
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_profile",
+        "description": "Stages the removal of the profile the path names, on top of the staged edit when there is one; its models are untouched. The saved choice of profile is left alone: when it names this one, the next start boots with no profile. No such profile is 404 profile_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is staged as removed, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileRemoveResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:Usersme.runvilgateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "removed": {
+                    "profile": "evening"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/admin/progress": {
@@ -5287,6 +6398,150 @@
   },
   "components": {
     "schemas": {
+      "Alias": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "alias": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The alias as it will be once applied."
+          },
+          "running": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The alias as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "alias",
+          "running"
+        ],
+        "description": "One alias (E-1.11)."
+      },
+      "AliasRemoveResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AliasRemovedStaged",
+            "description": "The removal is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A removal's answers, for the OpenAPI document only."
+      },
+      "AliasRemoved": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "The alias's name, as it was written."
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "description": "What a removal removed (E-1.6)."
+      },
+      "AliasRemovedStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/AliasRemoved",
+            "description": "The alias removed."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A removal's answer (E-1.6)."
+      },
+      "AliasStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "alias": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The alias as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "alias"
+        ],
+        "description": "A write's answer (E-1.6)."
+      },
+      "AliasValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "An [[alias]] entry's keys: name (1 to 64 letters, digits, '.', '_' or '-') and model, the model it stands for."
+      },
+      "AliasWriteResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AliasStaged",
+            "description": "The alias is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "Aliases": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedEntry"
+            },
+            "description": "The aliases in file order, then those the staged edit removes."
+          }
+        },
+        "required": [
+          "revision",
+          "aliases"
+        ],
+        "description": "The list (E-1.11)."
+      },
       "Applies": {
         "oneOf": [
           {
@@ -5833,6 +7088,26 @@
           "restart_required"
         ],
         "description": "The answer to a dry run (E-1.4)."
+      },
+      "EntryPending": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "added",
+            "description": "Not running yet: added once applied."
+          },
+          {
+            "type": "string",
+            "const": "changed",
+            "description": "Running with other keys than it will have once applied."
+          },
+          {
+            "type": "string",
+            "const": "removed",
+            "description": "Running, and gone once applied."
+          }
+        ],
+        "description": "How an entry differs from what runs (E-1.6)."
       },
       "EnvAnswer": {
         "type": "object",
@@ -7405,6 +8680,27 @@
         ],
         "description": "The version list (S-17.17)."
       },
+      "NamedEntry": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryPending"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it differs from what runs: added, changed, removed, or null\nwhen it runs as it is."
+          }
+        },
+        "required": [
+          "pending"
+        ],
+        "description": "One entry as the settings show it, with how it differs from what runs."
+      },
       "Operation": {
         "oneOf": [
           {
@@ -7514,6 +8810,129 @@
           "active_profile"
         ],
         "description": "The saved profile selection (C-12.2)."
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The profile as it will be once applied."
+          },
+          "running": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The profile as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "profile",
+          "running"
+        ],
+        "description": "One profile (E-1.12)."
+      },
+      "ProfileRemoveResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ProfileRemovedStaged",
+            "description": "The removal is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A removal's answers, for the OpenAPI document only."
+      },
+      "ProfileRemoved": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "The profile's name, as it was written."
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "description": "What a removal removed (E-1.6)."
+      },
+      "ProfileRemovedStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/ProfileRemoved",
+            "description": "The profile removed."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A removal's answer (E-1.6)."
+      },
+      "ProfileStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The profile as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "profile"
+        ],
+        "description": "A write's answer (E-1.6)."
+      },
+      "ProfileValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "A [[profile]] entry's keys: name and models, the [[local_model]] and [[stt_model]] entries it loads at start-up, in order."
+      },
+      "ProfileWriteResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ProfileStaged",
+            "description": "The profile is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
       },
       "Profiles": {
         "type": "object",

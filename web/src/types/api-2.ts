@@ -2,7 +2,49 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
+import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings } from "./api.ts";
+
+/** `GET /admin/config-log`'s answer (E-1.19). */
+export interface LogAnswer {
+  entries: ConfigLogEntry[];
+}
+
+/** `GET /admin/model-info`'s answer for a local model (S-9.17). */
+export interface ModelInfo {
+  model: string;
+  name: string;
+  vision: boolean;
+  embedding: boolean;
+  gguf: boolean;
+  quant: string | null;
+  native_context: number | null;
+  size_bytes: number | null;
+  downloaded: boolean;
+  loaded: boolean;
+  load_settings: LoadSettings;
+}
+
+/** The model list (C-5.1). */
+export interface ModelList {
+  object: string;
+  data: ModelListEntry[];
+}
+
+/** One entry of the list, in S-9.2's order. */
+export interface ModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+  description: string;
+  context: number;
+  thinking: Thinking;
+  images: boolean;
+  parallel_tool_calls: boolean;
+  created?: number | null;
+  default_temperature?: number;
+  max_output?: number;
+  owned_by?: string | null;
+}
 
 /** `GET /admin/model-path`'s answer (S-19.30). */
 export interface ModelPath {
@@ -35,6 +77,11 @@ export interface ModelVersions {
   from_disk: boolean;
 }
 
+/** One entry as the settings show it, with how it differs from what runs. */
+export interface NamedEntry {
+  pending: EntryPending | null;
+}
+
 /** What the job does. */
 export type Operation = "install" | "update" | "switch";
 
@@ -59,6 +106,41 @@ export interface PendingConfig {
 export interface PendingProfile {
   active_profile: string | null;
 }
+
+/** One profile (E-1.12). */
+export interface Profile {
+  revision: string;
+  profile: NamedEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** A removal's answers, for the OpenAPI document only. */
+export type ProfileRemoveResult = ProfileRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.6). */
+export interface ProfileRemoved {
+  profile: string;
+}
+
+/** A removal's answer (E-1.6). */
+export interface ProfileRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: ProfileRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface ProfileStaged {
+  staged: string[];
+  revision: string;
+  profile: NamedEntry;
+}
+
+/** A [[profile]] entry's keys: name and models, the [[local_model]] and [[stt_model]] entries it loads at start-up, in order. */
+export type ProfileValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type ProfileWriteResult = ProfileStaged | DryRunAnswer;
 
 /** `GET /admin/profiles`'s body (C-7.1). */
 export interface Profiles {

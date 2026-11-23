@@ -267,3 +267,8 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   review): a program with the Gateway's key can set `log_level = "trace"`,
   which stays across restarts with no size limit during a run, or `error`,
   which hides warnings. The spec allows both (decision 415).
+- **A misleading list after a wrong-shape hand edit** (14.6 review): if
+  `[alias]`, `[profile]` or `[local_model]` is hand-edited into a single
+  table, the admin list shows every running entry as `pending: "removed"`,
+  though applying is refused and nothing is written wrong. Also moving local
+  model entries onto the shared engine for named lists (decision 419).

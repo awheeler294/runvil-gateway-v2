@@ -1,0 +1,25 @@
+{
+  "dry_run": true,
+  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+  "changes": [
+    {
+      "path": "profile.evening",
+      "running": null,
+      "pending": {
+        "name": "evening",
+        "models": [
+          "qwen3-4b"
+        ]
+      },
+      "applies": "apply",
+      "staged_by": {
+        "kind": "page",
+        "name": null,
+        "via": "admin_api"
+      },
+      "restart_required": false,
+      "needs_secret": false
+    }
+  ],
+  "restart_required": false
+}

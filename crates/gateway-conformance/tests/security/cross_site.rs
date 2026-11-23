@@ -29,6 +29,9 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/config-dirty", None),
         ("GET", "/admin/settings/server", None),
         ("GET", "/admin/local-models", None),
+        ("GET", "/admin/aliases", None),
+        ("GET", "/admin/aliases/a", None),
+        ("GET", "/admin/profiles/p", None),
         ("GET", "/admin/env", None),
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),
@@ -74,6 +77,9 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                     bare.starts_with("/admin/config")
                         || bare.starts_with("/admin/settings/")
                         || bare == "/admin/local-models"
+                        || bare.starts_with("/admin/aliases")
+                        || bare.starts_with("/admin/profiles/")
+                        || (bare == "/admin/profiles" && method == "POST")
                 });
                 assert_eq!(
                     listed,

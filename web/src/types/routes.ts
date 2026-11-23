@@ -3,6 +3,8 @@
 /** The paths the Gateway documents for each method (E-2.5); the page calls only these. */
 export interface Routes {
   GET:
+    | "/admin/aliases"
+    | `/admin/aliases/${string}`
     | "/admin/caches"
     | `/admin/caches/${string}`
     | "/admin/config"
@@ -27,6 +29,7 @@ export interface Routes {
     | "/admin/model-path"
     | "/admin/orphans"
     | "/admin/profiles"
+    | `/admin/profiles/${string}`
     | "/admin/progress"
     | `/admin/settings/${string}`
     | "/admin/status"
@@ -39,6 +42,7 @@ export interface Routes {
     | "/openapi.json"
     | "/v1/models";
   POST:
+    | "/admin/aliases"
     | "/admin/caches/clear"
     | "/admin/config-apply"
     | "/admin/config-revert"
@@ -50,21 +54,28 @@ export interface Routes {
     | "/admin/llama/update"
     | "/admin/load-model"
     | "/admin/local-models"
+    | "/admin/profiles"
     | "/admin/reveal"
     | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/shutdown"
     | "/v1/chat/completions";
   PUT:
+    | `/admin/aliases/${string}`
     | "/admin/config"
     | "/admin/local-models"
+    | `/admin/profiles/${string}`
     | `/admin/settings/${string}`;
   PATCH:
+    | `/admin/aliases/${string}`
     | "/admin/local-models"
+    | `/admin/profiles/${string}`
     | `/admin/settings/${string}`;
   DELETE:
+    | `/admin/aliases/${string}`
     | `/admin/downloads/${string}`
-    | "/admin/local-models";
+    | "/admin/local-models"
+    | `/admin/profiles/${string}`;
 }
 
 /** A method the Gateway documents. */

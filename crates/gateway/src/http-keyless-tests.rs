@@ -242,9 +242,15 @@ async fn s3_2_with_trust_loopback_off_only_health_and_the_sign_in_link_need_no_k
     }
 }
 
-/// Whether S-3.4 keeps `pattern` to this computer: the contract's list
-/// (C-10.4) and the spec's management routes, as far as they are built.
-fn this_computer_only(pattern: &str) -> bool {
+/// Whether S-3.4 keeps `method pattern` to this computer: the contract's
+/// list (C-10.4) and the spec's management routes, as far as they are
+/// built. `/admin/profiles` itself is the contract's list (C-7.1), which
+/// any admitted peer may read; adding a profile there (E-1.12) is a
+/// management route like `/admin/profiles/{name}` (decision of 14.6).
+fn this_computer_only(method: &str, pattern: &str) -> bool {
+    if pattern == "/admin/profiles" {
+        return method == "POST";
+    }
     let exact = [
         "/shutdown",
         "/config",
@@ -309,7 +315,7 @@ async fn s3_4_the_routes_for_this_computer_only_are_the_spec_s_and_refuse_others
         );
         assert_eq!(
             kept,
-            this_computer_only(route.pattern),
+            this_computer_only(route.method, route.pattern),
             "{} {}",
             route.method,
             route.pattern

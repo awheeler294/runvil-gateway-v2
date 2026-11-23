@@ -2,7 +2,48 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { Operation, SettingEntry, StagedChange, StagedVia, Thinking, Variable } from "./api-2.ts";
+import type { NamedEntry, Operation, SettingEntry, StagedChange, StagedVia, Variable } from "./api-2.ts";
+
+/** One alias (E-1.11). */
+export interface Alias {
+  revision: string;
+  alias: NamedEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** A removal's answers, for the OpenAPI document only. */
+export type AliasRemoveResult = AliasRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.6). */
+export interface AliasRemoved {
+  alias: string;
+}
+
+/** A removal's answer (E-1.6). */
+export interface AliasRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: AliasRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface AliasStaged {
+  staged: string[];
+  revision: string;
+  alias: NamedEntry;
+}
+
+/** An [[alias]] entry's keys: name (1 to 64 letters, digits, '.', '_' or '-') and model, the model it stands for. */
+export type AliasValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type AliasWriteResult = AliasStaged | DryRunAnswer;
+
+/** The list (E-1.11). */
+export interface Aliases {
+  revision: string;
+  aliases: NamedEntry[];
+}
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
@@ -120,6 +161,9 @@ export interface DryRunAnswer {
   kept_from_disk?: string[];
   secrets_missing?: string[];
 }
+
+/** How an entry differs from what runs (E-1.6). */
+export type EntryPending = "added" | "changed" | "removed";
 
 /** `GET /admin/env`'s body (S-2.3). */
 export interface EnvAnswer {
@@ -399,48 +443,6 @@ export interface LocalModels {
 
 /** A read's answers. */
 export type LocalModelsRead = LocalModels | LocalModel;
-
-/** `GET /admin/config-log`'s answer (E-1.19). */
-export interface LogAnswer {
-  entries: ConfigLogEntry[];
-}
-
-/** `GET /admin/model-info`'s answer for a local model (S-9.17). */
-export interface ModelInfo {
-  model: string;
-  name: string;
-  vision: boolean;
-  embedding: boolean;
-  gguf: boolean;
-  quant: string | null;
-  native_context: number | null;
-  size_bytes: number | null;
-  downloaded: boolean;
-  loaded: boolean;
-  load_settings: LoadSettings;
-}
-
-/** The model list (C-5.1). */
-export interface ModelList {
-  object: string;
-  data: ModelListEntry[];
-}
-
-/** One entry of the list, in S-9.2's order. */
-export interface ModelListEntry {
-  id: string;
-  object: string;
-  kind: string;
-  description: string;
-  context: number;
-  thinking: Thinking;
-  images: boolean;
-  parallel_tool_calls: boolean;
-  created?: number | null;
-  default_temperature?: number;
-  max_output?: number;
-  owned_by?: string | null;
-}
 
 export * from "./api-2.ts";
 export * from "./operations.ts";

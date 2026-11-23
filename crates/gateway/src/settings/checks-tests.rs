@@ -401,6 +401,25 @@ fn s9_12_aliases_are_checked() {
 }
 
 #[test]
+fn s9_12_alias_names_ignore_only_plain_letter_case() {
+    // The Kelvin sign (U+212A) lower-cases to "k" in Unicode, but only
+    // plain letters' case is ignored: it is a bad name, not "k" again,
+    // and a model it points at is not the alias "k".
+    let found = problems(
+        "[[alias]]\nname = \"k\"\nmodel = \"x\"\n[[alias]]\nname = \"\u{212A}\"\nmodel = \"x\"\n",
+    );
+    same(
+        found,
+        &[
+            "Alias name '\u{212A}' must be 1 to 64 letters, digits, '.', '_' or '-' and start with a letter or digit.",
+        ],
+    );
+    valid(
+        "[[alias]]\nname = \"k\"\nmodel = \"x\"\n[[alias]]\nname = \"a\"\nmodel = \"\u{212A}\"\n",
+    );
+}
+
+#[test]
 fn s2_27_s16_1_s16_2_s23_2_s23_8_other_sections_are_checked() {
     let found = problems(
         "[[endpoint]]\nid = \"e\"\nprotocol = \"grpc\"\nheaders = { \"bad name\" = \"v\" }\n[[endpoint]]\nid = \"e\"\n[[endpoint]]\n\

@@ -205,18 +205,20 @@ fn aliases(document: &Table, kept: &Kept, problems: &mut Problems) {
             "At most 100 model aliases are allowed.",
         );
     }
+    // Letter case is ignored for plain letters only, as the alias routes
+    // match names (E-1.11): the Kelvin sign is not "k".
     let models: Vec<String> = names(document, "local_model")
         .into_iter()
         .chain(names(document, "model"))
-        .map(str::to_lowercase)
+        .map(str::to_ascii_lowercase)
         .collect();
     let alias_names: Vec<String> = aliases
         .iter()
-        .map(|(_, name, _)| name.to_lowercase())
+        .map(|(_, name, _)| name.to_ascii_lowercase())
         .collect();
     let mut seen = BTreeSet::new();
     for (place, name, model) in &aliases {
-        let lower = name.to_lowercase();
+        let lower = name.to_ascii_lowercase();
         let at = |key: &str| place.clone().then(key);
         if lower == "default" {
             problems.at(
@@ -237,7 +239,7 @@ fn aliases(document: &Table, kept: &Kept, problems: &mut Problems) {
         if !seen.insert(lower.clone()) {
             problems.at(at("name"), format!("Alias '{name}' is defined twice."));
         }
-        if alias_names.contains(&model.to_lowercase()) {
+        if alias_names.contains(&model.to_ascii_lowercase()) {
             problems.at(
                 at("model"),
                 format!("Alias '{name}' cannot point at another alias."),

@@ -287,6 +287,49 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/settings/{section}",
             Access::ThisComputerKeyOrCookie,
         ),
+        ("GET", "/admin/aliases", Access::ThisComputerKeyOrCookie),
+        ("POST", "/admin/aliases", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/aliases/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PUT",
+            "/admin/aliases/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PATCH",
+            "/admin/aliases/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "DELETE",
+            "/admin/aliases/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        ("POST", "/admin/profiles", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/profiles/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PUT",
+            "/admin/profiles/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "PATCH",
+            "/admin/profiles/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "DELETE",
+            "/admin/profiles/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),
@@ -314,6 +357,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             assert_eq!(params, Params::default());
         } else if pattern.contains("{owner}") {
             assert_eq!(params.get("owner"), Some("Qwen"));
+            assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
+        } else if pattern.contains("{name}") {
             assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
         } else if pattern.contains("{id}") {
             assert_eq!(params.get("id"), Some("7"));

@@ -1,0 +1,6 @@
+{
+  "name": "evening",
+  "models": [
+    "qwen3-4b"
+  ]
+}

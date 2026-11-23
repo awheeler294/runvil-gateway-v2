@@ -97,3 +97,11 @@ mod log_level;
 #[cfg(test)]
 #[path = "config/local_models.rs"]
 mod local_models;
+
+#[cfg(test)]
+#[path = "config/aliases.rs"]
+mod aliases;
+
+#[cfg(test)]
+#[path = "config/profile_entries.rs"]
+mod profile_entries;
