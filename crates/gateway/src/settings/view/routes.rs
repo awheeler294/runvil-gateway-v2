@@ -1,8 +1,11 @@
-//! The settings area's reading routes (part 26b): `GET /admin/env`
-//! (S-2.3), which lists the variables the settings use by name only. No
-//! route writes `.env`: `PUT /admin/env` is 405, as for any method a path
-//! is not served with (S-4.17).
+//! The settings area's reading routes (part 26b): `GET /admin/config`
+//! (S-2.6), the settings file as on disk and every setting's entry, and
+//! `GET /admin/env` (S-2.3), which lists the variables the settings use by
+//! name only. Neither shows a secret's value (S-2.12). No route writes
+//! `.env`: `PUT /admin/env` is 405, as for any method a path is not served
+//! with (S-4.17).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,7 +22,8 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route};
 
-use super::env;
+use super::entries::Entry;
+use super::{config, env};
 
 /// How long the disk work of a read may take before 500
 /// `blocking_task_failed` (decision 13).
@@ -56,6 +60,89 @@ static ENV: Route = Route {
     },
 };
 
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static CONFIG: Route = Route {
+    method: "GET",
+    pattern: "/admin/config",
+    access: Access::ThisComputerKeyOrCookie,
+    handler: get_config,
+    doc: Operation {
+        id: "get_config",
+        description: "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. \
+            A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. \
+            The values in effect can differ from the file when it was changed by hand after the start. It changes nothing.",
+        tag: Tag::Settings,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The settings file and every setting.",
+            content: Content::Json {
+                schema: schema::<ConfigAnswer>,
+                example: include_str!("../examples/get_config.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/config`'s body (S-2.6).
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct ConfigAnswer {
+    /// The settings file as it is on disk now; secrets as `"***"`.
+    config: serde_json::Map<String, serde_json::Value>,
+    /// Every setting's entry, by `<section>.<key>`.
+    settings: BTreeMap<String, Entry>,
+}
+
+/// `GET /admin/config` (S-2.6).
+fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let view = Arc::clone(&gate.view);
+        let work = tokio::task::spawn_blocking(move || {
+            let file = config::read(view.settings_file(), view.report().saved());
+            let settings = view.report().settings(&|name| std::env::var_os(name));
+            file.map(|config| ConfigAnswer { config, settings })
+                .map_err(|reason| (view.settings_file().to_path_buf(), reason))
+        });
+        let read = match tokio::time::timeout(DISK_WAIT, work).await {
+            Ok(Ok(read)) => read,
+            Ok(Err(error)) => {
+                return task_failed(
+                    "the settings file",
+                    &format!("the disk work stopped: {error}"),
+                );
+            }
+            Err(_) => return task_failed("the settings file", "the disk did not answer in time"),
+        };
+        match read {
+            Ok(answer) => json(
+                StatusCode::OK,
+                serde_json::to_vec(&answer).unwrap_or_default(),
+            ),
+            Err((file, reason)) => {
+                // The reason names the file and a line, never a value.
+                tracing::error!(
+                    "the settings file {} cannot be read: {reason}",
+                    file.display()
+                );
+                ApiError::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    ErrorType::Server,
+                    "config_read_error",
+                    "the settings file cannot be read; the Gateway's log says why",
+                )
+                .into_response()
+            }
+        }
+    })
+}
+
 /// `GET /admin/env`'s body (S-2.3).
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct EnvAnswer {
@@ -73,8 +160,10 @@ fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         });
         let listed = match tokio::time::timeout(DISK_WAIT, work).await {
             Ok(Ok(listed)) => listed,
-            Ok(Err(error)) => return task_failed(&format!("the disk work stopped: {error}")),
-            Err(_) => return task_failed("the disk did not answer in time"),
+            Ok(Err(error)) => {
+                return task_failed("the .env file", &format!("the disk work stopped: {error}"));
+            }
+            Err(_) => return task_failed("the .env file", "the disk did not answer in time"),
         };
         match listed {
             Ok(variables) => json(
@@ -99,9 +188,10 @@ fn list_env(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// 500 `blocking_task_failed` for `reason` (decision 13).
-fn task_failed(reason: &str) -> Response {
-    let message = format!("reading the .env file failed: {reason}");
+/// 500 `blocking_task_failed` for reading `what`, for `reason` (decision
+/// 13).
+fn task_failed(what: &str, reason: &str) -> Response {
+    let message = format!("reading {what} failed: {reason}");
     tracing::error!("{message}");
     ApiError::new(
         StatusCode::INTERNAL_SERVER_ERROR,

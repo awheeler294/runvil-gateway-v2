@@ -353,6 +353,29 @@ pub(crate) fn selection(
     Ok((Arc::new(selection), start_up_models))
 }
 
+/// What the settings routes read (S-2.3, S-2.6): the settings file, and
+/// the settings in effect as `settings` and `places` give them at start-up,
+/// with the scan folders in use `scan_dirs` (as the library has them).
+pub(crate) fn view(
+    settings: &settings::Settings,
+    places: &Places,
+    scan_dirs: &[crate::library::disk::scan::ScanDir],
+) -> settings::view::View {
+    let var = |name: &str| std::env::var(name).ok();
+    let report = settings::view::Report::at_start(&settings::view::report::Start {
+        written: settings.written.table(),
+        api_key: settings.api_key.as_str(),
+        saved: &settings.saved,
+        home: &places.home,
+        state_dir: &places.state_dir,
+        cache_dir: places.llama_dir.parent().unwrap_or(&places.state_dir),
+        hf_cache: &places.hf_cache,
+        scan_dirs,
+        var: &var,
+    });
+    settings::view::View::new(&places.settings_file).with_report(report)
+}
+
 /// The installer's speech choice for the first-run file (C-3.11), logged.
 fn first_run_speech(registry: &dyn Registry) -> settings::Speech {
     let speech = registry::installer_speech(registry);

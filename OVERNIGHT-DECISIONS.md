@@ -2240,3 +2240,26 @@ The owner is asleep; these are within the spec and easy to change later.
      working folder is skipped (as is one on a drive letter with no
      device), with one log line naming the skipped place. A relative
      `--config` is judged after joining it to the working folder.
+
+## Sprint 13, milestone 13.2 (feature 26, part 26b second half: `GET /admin/config`)
+
+368. **What `config` shows in place of a key:** a key written in the file
+     shows as `"***"` and a key saved from the page also as `"***"`
+     (decision 358); an empty key shows as `""`; a value that is a single
+     `${NAME}` shows the reference as written (S-2.6), never the
+     variable's value; anything else holding a key shows `"***"`. The
+     Gateway's own generated key is not in `config`; its entry reads
+     `status: set`, `source: stored`. A saved web-search key shows only
+     when `[tools.web_search]` is in the file.
+369. **For the owner:** `[[endpoint]] headers` and a model's `env` can hold
+     keys, but S-2.12 doesn't list them as secrets, so `config` shows them
+     as written (following the spec). Recommendation: ask the spec side
+     to hide them too.
+370. **In `settings`, a setting written as `${NAME}` shows the reference in
+     `value`, not the value in effect**, so `.env` values (secret under
+     S-2.12) never appear; `local.scan_dirs` shows only the folders in use
+     (a `--scan-dir` added once, skipped ones left out; 13.2 review).
+371. **For the owner:** paths set in `.env` for `RUNVIL_LLAMA_SERVER`,
+     `HF_HOME` or `HF_HUB_CACHE` do appear in `settings` (S-2.17 asks for
+     them; S-2.12 calls `.env` values secret). Recommendation: paths are
+     fine to show; ask the spec side to say so.

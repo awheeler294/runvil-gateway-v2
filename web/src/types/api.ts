@@ -2,6 +2,9 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
+/** When a change takes effect (S-2.6). */
+export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
+
 /** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
 export interface CancelledDownload {
   cancelled: boolean;
@@ -18,6 +21,12 @@ export interface Card {
   total_bytes: number;
   free_bytes: number;
   integrated: boolean | null;
+}
+
+/** `GET /admin/config`'s body (S-2.6). */
+export interface ConfigAnswer {
+  config: Record<string, unknown>;
+  settings: Record<string, SettingEntry>;
 }
 
 /** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
@@ -405,6 +414,30 @@ export interface RevealRequest {
 export interface Revealed {
   path: string;
 }
+
+/** A secret's state (S-2.12). */
+export type SecretStatus = "set" | "missing" | "reenter";
+
+/** One setting's entry in `GET /admin/config` (S-2.6). */
+export interface SettingEntry {
+  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  source: Source;
+  applies: Applies;
+  changeable: boolean;
+  exists?: boolean;
+  free_bytes?: number | null;
+  hint?: string | null;
+  home_dir?: string;
+  hub_dir?: string;
+  set_by?: string | null;
+  status?: SecretStatus | null;
+  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  writable?: boolean;
+  xet_dir?: string;
+}
+
+/** Where a setting's value comes from (S-2.2). */
+export type Source = "command_line" | "file" | "environment" | "stored" | "default";
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
 export interface StatusReport {

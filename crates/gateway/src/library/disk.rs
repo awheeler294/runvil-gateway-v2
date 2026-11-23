@@ -272,6 +272,12 @@ impl super::Library {
         self
     }
 
+    /// The scan folders in use (S-19.15): `[local] scan_dirs`, then each
+    /// `--scan-dir` folder accepted at start-up, none twice (S-1.5).
+    pub(crate) fn scan_dirs(&self) -> &[scan::ScanDir] {
+        &self.sources.scan
+    }
+
     /// The same library, asking the download manager's `jobs` which repos
     /// are being written: their folders list no version without a record
     /// (S-19.7; a download writes its record last, S-18.6).

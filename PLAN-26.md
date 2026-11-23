@@ -135,6 +135,12 @@ comment (R-93). No new fake programs are needed: the fake llama-server
   revert and apply one at a time; shared with 26e).
 - **Tests first (inside):** `s2_7_stars_keep_the_current_key_staged_or_applied`, `s2_7_stars_with_no_saved_key_is_a_problem`, `s2_7_a_reference_is_written_as_a_reference`, `s2_7_new_text_is_staged_encrypted_and_the_file_gets_none`, `s2_7_a_secret_left_out_or_null_is_staged_for_removal`, `s2_7_a_changed_base_url_clears_its_key_unless_new_text`, `s2_8_rows_name_paths_and_applies`, `s2_8_secret_rows_show_only_stars_or_null`.
   **Outside:** `s2_7_a_staged_edit_changes_nothing_until_applied`, `s2_7_refusals_come_in_the_spec_order`, `s2_4_every_problem_is_in_one_422`, `s2_7_a_refusal_stages_nothing`, `s2_7_staging_again_replaces_the_staged_edit`, `s2_7_a_staged_edit_survives_a_restart`, `s2_7_a_typed_key_is_in_no_file_answer_or_log_line` (a unique marker key, searched for in every file in the temp home, the log and each answer), `s2_8_review_and_dirty_answers`, `s2_10_revert_deletes_only_staged_files`, `s2_5_a_document_with_active_profile_is_refused`, `s11_15_s2_7_a_staged_managed_option_is_refused`, `s11_21_s2_7_a_staged_template_that_cannot_be_used_is_refused`, `s11_24_s2_7_a_staged_env_change_is_refused`, `s10_32_a_staged_profile_over_the_limit_is_accepted`, `s2_17_s2_7_cache_dir_while_a_variable_decides_it`, `s2_7_malformed_bodies_are_400`, `s3_18_a_staging_call_from_another_site_is_refused`.
+- **To settle in 26d (from the 13.2 review):** a saved key that must be
+  entered again (`reenter`, S-2.14) shows as `"***"` in `GET /admin/config`'s
+  `config` (13.2). 26d must not count that `"***"` as "there is no saved key
+  to keep" (S-2.7), or every read-and-save-back of the whole settings would
+  be refused until the key is entered again. Decide there what `"***"`
+  keeps for such a key (most likely the unreadable entry, as it is).
 
 ### 26e. Applying: writing the files
 - **IDs:** S-2.9 steps 1 to 3 and its errors, the interrupted apply at
@@ -427,3 +433,84 @@ Feature 26, the 12.17 review's left-over item.
 
 - 26e must refuse to write a settings file over 1 MiB, with a clear error,
   so the Gateway never writes a file it would then refuse to read.
+
+## Done: 26b second half (milestone 13.2)
+
+Feature 26, part 26b. Built 2026-11-22 (sprint 13) by a build helper; not
+yet reviewed.
+
+- **What the Gateway now does: `GET /admin/config` (S-2.6).** This computer
+  only, with the key or the sign-in cookie, and the cross-site check
+  covers it. It answers `config` and `settings`:
+  - `config` is `gateway.toml` as it is on disk now, as JSON. A key written
+    in the file shows as `"***"`; one `${NAME}` reference shows as written;
+    an empty text stays empty. Every value of a key named `api_key` or
+    `token`, wherever it is, is treated this way, so a file hand-edited into
+    another shape still shows no key. A key saved from the Settings page
+    shows as `"***"` where the file has none (decision 358): the Hugging
+    Face token in `[hf]`, the web search's key only when
+    `[tools.web_search]` is there, a connection's key in its own
+    `[[endpoint]]`. The Gateway's own generated key is never shown there
+    (the file has none and it cannot be staged).
+  - `settings` has one entry per setting of S-2.21 to S-2.31, S-23.2 and
+    S-23.8, plus each connection's key (`endpoint.<id>.api_key`) and each
+    local model's `env` (`local_model.<name>.env`, S-11.24). Each entry
+    has `value` (in effect since the start), `default`, `source` (S-2.2:
+    `command_line`, `file`, `environment`, `stored`, `default`),
+    `applies` (read from the spec's "Takes effect" words) and
+    `changeable`. That is false for the six hand-edit-only settings
+    (S-2.11), for `env`, and while a variable decides
+    (`HF_HUB_CACHE`/`HF_HOME`, `RUNVIL_LLAMA_SERVER`, `HF_TOKEN`).
+  - Secrets have no `value`, only `status` (`set`, `missing`, `reenter`)
+    and `hint`. A text holding a `${NAME}` reference shows as written in
+    `value` too, never the variable's value.
+  - `hf.cache_dir` carries S-2.17's report: `home_dir`, `hub_dir` and
+    `xet_dir`, then `exists`, `writable` and `free_bytes` read each time
+    (a cache on another computer or in a protected folder is never looked
+    at), and `set_by`.
+  - Keys with no effect have no entry. A settings file that can't be read
+    is 500 `config_read_error`; the log says why (a line number, never a
+    value) and the answer doesn't.
+- **Decisions taken (accepted by the conductor):** references are shown as
+  written in `value`; the Gateway's own key reads `source: stored` and is
+  not in `config`; the web search's saved key shows only in its own
+  section; an empty secret shows as `""`; only a whole `${NAME}` counts as
+  a reference. Also: `--scan-dir` folders are added to `local.scan_dirs`'
+  value (`source: command_line` when the file has none).
+- **Tests:** 16 inside (`settings/view/`: config, entries, report,
+  hf_cache, routes) and 6 outside (`gateway-conformance/tests/config/
+  view.rs`). The route lists in `http-tests.rs`, `http-keyless-tests.rs`
+  and `security/cross_site.rs` gained the route.
+- **Files:** new `settings/view/` `config.rs`, `entries.rs`, `report.rs`,
+  `hf_cache.rs` and their tests, `settings/examples/get_config.json`,
+  `settings/hide.rs` (the TOML-error hiding moved out of `settings.rs` for
+  the 500-line limit). Changed: `settings.rs` (`Settings.written`, the file
+  as written at start-up, hidden from `Debug`), `settings/view.rs`,
+  `view/routes.rs`, `view/secrets.rs`, `settings/store.rs`
+  (`Saved::settings`), `startup.rs`, `startup/config_file.rs` (`view`),
+  `docs/openapi.json`, the generated page types (`web/src/types/api.ts` is
+  now 497 lines), `not-yet-built.txt`.
+- **Left for later (their IDs stay in not-yet-built.txt):**
+  `server.lan_access`'s `addresses` (S-2.28: listing this computer's
+  addresses needs either a new library or more Windows code), `local.scan_dirs`'
+  `folders` (S-19.18: the library's models matched to each folder),
+  `server.public_tunnel`'s report (S-3.21), entries for local models'
+  settings other than `env`, `server.log_level`, `cloud_models_url` and
+  `mcp_server` (E-1.23, E-3.1), and the values in effect after an apply
+  (26f). The question of `[[endpoint]] headers` and a model's `env`
+  (shown as written, as the spec says) is with the owner.
+
+### Review fixes (13.2)
+
+1. `local.scan_dirs`' value is now the folders actually in use, the same
+   list the library uses (`Library::scan_dirs`, built once at start-up):
+   `[local] scan_dirs`, then each `--scan-dir` folder accepted, none twice
+   (S-1.5). A skipped `--scan-dir` (another computer, a private folder) is
+   not shown. A folder with `subfolders` shows as `{path, subfolders:
+   true}`. Each folder's own `source` stays with S-19.18 (left for later).
+2. New tests: `config::read` refuses a file over 1 MiB and a file on a
+   refused drive (the stand-in drive table), and an outside test for the
+   folders in use.
+3. 26d's notes now say that a `reenter` key shown as `"***"` must not be
+   refused as "no saved key to keep".
+4. `web/src/types/api.ts` is unchanged by the fixes (497 lines); no split.

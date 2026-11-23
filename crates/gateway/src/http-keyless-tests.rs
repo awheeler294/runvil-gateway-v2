@@ -249,6 +249,7 @@ fn this_computer_only(pattern: &str) -> bool {
         "/shutdown",
         "/config",
         "/auth",
+        "/admin/config",
         "/admin/env",
         "/admin/system",
         "/admin/reveal",

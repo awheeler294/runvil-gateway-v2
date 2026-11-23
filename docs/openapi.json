@@ -777,6 +777,128 @@
         }
       }
     },
+    "/admin/config": {
+      "get": {
+        "operationId": "get_config",
+        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. It changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings file and every setting.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigAnswer"
+                },
+                "example": {
+                  "config": {
+                    "config-version": 0,
+                    "server": {
+                      "api_key": "***",
+                      "trust_loopback": true
+                    },
+                    "local": {
+                      "max_loaded_models": 2
+                    },
+                    "hf": {
+                      "token": "${HF_TOKEN_FOR_RUNVIL}"
+                    },
+                    "endpoint": [
+                      {
+                        "id": "openai",
+                        "protocol": "openai",
+                        "base_url": "https://api.openai.com/v1",
+                        "api_key": "***"
+                      }
+                    ]
+                  },
+                  "settings": {
+                    "endpoint.openai.api_key": {
+                      "default": null,
+                      "source": "stored",
+                      "applies": "apply",
+                      "changeable": true,
+                      "status": "set",
+                      "hint": "sk-…6789"
+                    },
+                    "hf.cache_dir": {
+                      "value": "C:\\Users\\me\\.cache\\huggingface\\hub",
+                      "default": "C:\\Users\\me\\.cache\\huggingface\\hub",
+                      "source": "default",
+                      "applies": "apply",
+                      "changeable": true,
+                      "home_dir": "C:\\Users\\me\\.cache\\huggingface",
+                      "hub_dir": "C:\\Users\\me\\.cache\\huggingface\\hub",
+                      "xet_dir": "C:\\Users\\me\\.cache\\huggingface\\xet",
+                      "exists": true,
+                      "writable": true,
+                      "free_bytes": 512000000000,
+                      "set_by": null
+                    },
+                    "hf.token": {
+                      "default": null,
+                      "source": "file",
+                      "applies": "next_request",
+                      "changeable": true,
+                      "status": "set",
+                      "hint": "hf_…wxyz"
+                    },
+                    "local.max_loaded_models": {
+                      "value": 2,
+                      "default": 1,
+                      "source": "file",
+                      "applies": "next_load",
+                      "changeable": true
+                    },
+                    "server.trust_loopback": {
+                      "value": true,
+                      "default": true,
+                      "source": "file",
+                      "applies": "next_start",
+                      "changeable": false
+                    },
+                    "timeouts.load_stall_seconds": {
+                      "value": 600,
+                      "default": 600,
+                      "source": "default",
+                      "applies": "next_load",
+                      "changeable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/downloads": {
       "get": {
         "operationId": "list_downloads",
@@ -3746,6 +3868,36 @@
   },
   "components": {
     "schemas": {
+      "Applies": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "apply",
+            "description": "At apply."
+          },
+          {
+            "type": "string",
+            "const": "next_request",
+            "description": "From the next request."
+          },
+          {
+            "type": "string",
+            "const": "next_load",
+            "description": "At a model's next load."
+          },
+          {
+            "type": "string",
+            "const": "next_download",
+            "description": "From the next download."
+          },
+          {
+            "type": "string",
+            "const": "next_start",
+            "description": "At the next start."
+          }
+        ],
+        "description": "When a change takes effect (S-2.6)."
+      },
       "CancelledDownload": {
         "type": "object",
         "properties": {
@@ -3822,6 +3974,28 @@
           "integrated"
         ],
         "description": "One graphics card (S-12.9)."
+      },
+      "ConfigAnswer": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The settings file as it is on disk now; secrets as `\"***\"`."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SettingEntry"
+            },
+            "description": "Every setting's entry, by `<section>.<key>`."
+          }
+        },
+        "required": [
+          "config",
+          "settings"
+        ],
+        "description": "`GET /admin/config`'s body (S-2.6)."
       },
       "Cpu": {
         "type": "object",
@@ -5526,6 +5700,156 @@
           "path"
         ],
         "description": "`POST /admin/reveal`'s answer (S-19.31)."
+      },
+      "SecretStatus": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "set",
+            "description": "It has a value."
+          },
+          {
+            "type": "string",
+            "const": "missing",
+            "description": "It has none."
+          },
+          {
+            "type": "string",
+            "const": "reenter",
+            "description": "A saved key that cannot be read; it must be entered again (S-2.14)."
+          }
+        ],
+        "description": "A secret's state (S-2.12)."
+      },
+      "SettingEntry": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The value in effect now; a secret has none."
+          },
+          "default": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "The built-in default."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source",
+            "description": "Where the value comes from (S-2.2)."
+          },
+          "applies": {
+            "$ref": "#/components/schemas/Applies",
+            "description": "When a change takes effect."
+          },
+          "changeable": {
+            "type": "boolean",
+            "description": "Whether it can be changed through the Gateway: not for the settings\nonly a hand edit changes (S-2.11, S-11.24), nor while an\nenvironment variable decides it."
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A secret's state (S-2.12); only for secrets."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A secret's hint (S-2.12), null when there is none; only for secrets."
+          },
+          "home_dir": {
+            "type": "string",
+            "description": "The folder above the cache when the cache's own folder is named\n`hub` (any letter case), else the cache folder; `HF_HOME` when that\nvariable decides."
+          },
+          "hub_dir": {
+            "type": "string",
+            "description": "The cache folder."
+          },
+          "xet_dir": {
+            "type": "string",
+            "description": "`HF_XET_CACHE`, else `<HF_HOME or <home>/.cache/huggingface>/xet`\nwhen `HF_HUB_CACHE` decides, else `<home_dir>/xet`."
+          },
+          "exists": {
+            "type": "boolean",
+            "description": "Whether `home_dir` is a folder."
+          },
+          "writable": {
+            "type": "boolean",
+            "description": "Whether it exists and is not marked read-only."
+          },
+          "free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The free space on its drive; null when it does not exist."
+          },
+          "set_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The environment variable that decides the cache, or null."
+          }
+        },
+        "required": [
+          "default",
+          "source",
+          "applies",
+          "changeable"
+        ],
+        "description": "One setting's entry in `GET /admin/config` (S-2.6)."
+      },
+      "Source": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "command_line",
+            "description": "The command line, for this run only."
+          },
+          {
+            "type": "string",
+            "const": "file",
+            "description": "`gateway.toml`."
+          },
+          {
+            "type": "string",
+            "const": "environment",
+            "description": "An environment variable."
+          },
+          {
+            "type": "string",
+            "const": "stored",
+            "description": "A key saved from the Settings page."
+          },
+          {
+            "type": "string",
+            "const": "default",
+            "description": "The built-in default."
+          }
+        ],
+        "description": "Where a setting's value comes from (S-2.2)."
       },
       "StatusReport": {
         "type": "object",

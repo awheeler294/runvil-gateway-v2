@@ -51,6 +51,7 @@ pub(crate) mod dot_env;
 mod expand;
 mod first_run;
 mod folders;
+mod hide;
 mod keys;
 mod model;
 mod model_paths;
@@ -178,6 +179,9 @@ pub(crate) struct Settings {
     /// The keys saved from the Settings page as read at start-up (S-2.13),
     /// with those that must be entered again (S-2.14), kept for the page.
     pub(crate) saved: store::Saved,
+    /// The file as written at start-up, before its references were
+    /// resolved, for `GET /admin/config` (S-2.6).
+    pub(crate) written: view::Written,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -324,36 +328,6 @@ pub(crate) fn load_or_create(
     Ok((settings, created))
 }
 
-/// `message` with every value written for an `api_key` or a `token` (the
-/// Hugging Face token) in `text` replaced by `<redacted>`, so a TOML error
-/// that quotes a wrongly written secret never shows it (S-3.15). Each piece
-/// of such a value (between quotes, brackets, commas and spaces) is hidden,
-/// longest first.
-fn hide_written_keys(message: &str, text: &str) -> String {
-    let mut pieces: Vec<&str> = Vec::new();
-    for line in text.lines() {
-        let Some((name, value)) = line.split_once('=') else {
-            continue;
-        };
-        let last = name.rsplit('.').next().unwrap_or(name);
-        if !matches!(last.trim().trim_matches(['"', '\'']), "api_key" | "token") {
-            continue;
-        }
-        pieces.push(value.trim());
-        pieces.extend(
-            value
-                .split(|c: char| c.is_whitespace() || "\"'[],{}".contains(c))
-                .filter(|piece| !piece.is_empty()),
-        );
-    }
-    pieces.sort_by_key(|piece| std::cmp::Reverse(piece.len()));
-    let mut message = message.to_owned();
-    for piece in pieces.into_iter().filter(|piece| !piece.is_empty()) {
-        message = message.replace(piece, crate::log::mask::REDACTED);
-    }
-    message
-}
-
 /// Reads and checks the settings in `text`, read from `path`, with `${NAME}`
 /// references resolved from the process's environment, and a new key that
 /// is never saved when the file has none.
@@ -375,7 +349,8 @@ pub(crate) fn parse_with(
     own_key: OwnKey<'_>,
 ) -> Result<Settings, SettingsError> {
     let mut notes = Vec::new();
-    let (document, key_written) = checked_document(path, text, var, &mut problems, &mut notes)?;
+    let (document, key_written, written) =
+        checked_document(path, text, var, &mut problems, &mut notes)?;
     model_paths::check(&document.local_model, &mut problems, &mut notes);
     let server = document.server.checked(&mut problems);
     let llama_server_path = document
@@ -436,6 +411,7 @@ pub(crate) fn parse_with(
             request_limit: server.request_limit,
             notes,
             saved: store::Saved::default(),
+            written,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),
@@ -447,16 +423,16 @@ pub(crate) fn parse_with(
 /// The document in `text`, read from `path`, once its references are
 /// resolved through `var` and every key is checked ([`schema`], [`rules`]),
 /// adding to `problems` and `notes`; also whether `[server] api_key` was
-/// written at all.
+/// written at all, and the file as written.
 fn checked_document(
     path: &Path,
     text: &str,
     var: &dyn Fn(&str) -> Option<String>,
     problems: &mut Vec<String>,
     notes: &mut Vec<String>,
-) -> Result<(Document, bool), SettingsError> {
+) -> Result<(Document, bool, view::Written), SettingsError> {
     let syntax = |message: String, span: Option<std::ops::Range<usize>>| {
-        let message = hide_written_keys(message.trim(), text);
+        let message = hide::hide_written_keys(message.trim(), text);
         let message = match span {
             Some(span) => {
                 let line = text.get(..span.start).unwrap_or(text).matches('\n').count() + 1;
@@ -471,6 +447,7 @@ fn checked_document(
     };
     let mut table: toml::Table =
         toml::from_str(text).map_err(|error| syntax(error.message().to_owned(), error.span()))?;
+    let written = view::Written::new(table.clone());
     expand::expand(&mut table, var, problems);
     let key_written = table
         .get("server")
@@ -481,7 +458,7 @@ fn checked_document(
     let document = toml::Value::Table(table)
         .try_into()
         .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;
-    Ok((document, key_written))
+    Ok((document, key_written, written))
 }
 
 #[cfg(test)]

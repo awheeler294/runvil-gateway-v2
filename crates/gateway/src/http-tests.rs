@@ -221,6 +221,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/downloads/{id}",
             Access::ThisComputerKeyOrCookie,
         ),
+        ("GET", "/admin/config", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/env", Access::ThisComputerKeyOrCookie),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),

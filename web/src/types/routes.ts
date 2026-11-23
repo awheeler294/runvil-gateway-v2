@@ -5,6 +5,7 @@ export interface Routes {
   GET:
     | "/admin/caches"
     | `/admin/caches/${string}`
+    | "/admin/config"
     | "/admin/downloads"
     | "/admin/env"
     | "/admin/folders"

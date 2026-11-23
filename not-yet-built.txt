@@ -31,20 +31,20 @@ S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
 S-2.1
-S-2.2  partly built: each setting's `source` reported by `GET /admin/config` (S-2.6, feature 26b); the order for secrets is used for the Gateway's key and the Hugging Face token (file, then `HF_TOKEN`, then the saved key), and a staged token while `HF_TOKEN` decides (S-2.7) comes with staging
+S-2.2  partly built: refusing a staged token while `HF_TOKEN` decides (S-2.7) comes with staging (feature 26d); `source` in `GET /admin/config` is built
 S-2.4  partly built: the checks when an edit is staged or applied, and their 422 `config_write_rejected` (S-2.7, S-2.9); the path checks of S-2.20, and those of S-2.18 and S-2.19 for the paths still listed there; the checks of `chat_template` (S-11.18) and `extra_args` (S-11.15, S-11.16), and S-12's other card checks
 S-2.5  partly built: refusing a staged document that holds `active_profile` (S-2.7); keeping the keys with no effect when an apply writes the file (S-2.9)
-S-2.6
+S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`, and the values in effect after an apply (S-2.9, feature 26f)
 S-2.7
 S-2.8
 S-2.9
 S-2.10
-S-2.11
-S-2.12  partly built: `status` and `hint` on `GET /admin/config` (S-2.6), the review (S-2.8), the endpoint list (S-16) and the Hugging Face token route (S-17.8) come with those routes (the hint itself and `GET /admin/env`'s are built)
+S-2.11  partly built: refusing a staged change to these settings (S-2.7, feature 26d); `changeable: false` in `GET /admin/config` is built
+S-2.12  partly built: `status` and `hint` on the review (S-2.8), the endpoint list (S-16) and the Hugging Face token route (S-17.8) come with those routes (the hint itself, `GET /admin/env`'s and `GET /admin/config`'s are built)
 S-2.13  partly built: the store, the key file and the Gateway's own saved key are built; keys sent in a staged edit (`gateway.secrets.toml.next`, S-2.7), moved into the store by an apply that also removes the setting's value from `gateway.toml` and an endpoint's key with the endpoint, the store read again after each apply, and the apply's 500 `config_write_error` while the key file is damaged (S-2.9) come with feature 26 (26d, 26e)
-S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, and the list is kept for the page; `status: "reenter"` on the routes (S-2.6, S-2.12, S-16; feature 26b) and entering a key again by staging and applying it (S-2.7, S-2.9) are not built
+S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, and `GET /admin/config` shows them as `status: "reenter"`; `reenter` on the endpoint list (S-16) and entering a key again by staging and applying it (S-2.7, S-2.9) are not built
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
-S-2.17
+S-2.17  partly built: the checks on a staged value (S-2.7, feature 26d) and the earlier locations in `hf-cache-history.toml` (feature 26f); the report in `GET /admin/config` is built
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters, `extra_args` and download folders
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir`), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19); staged edits (feature 26)
@@ -282,7 +282,7 @@ S-11.20
 S-11.21
 S-11.22
 S-11.23
-S-11.24
+S-11.24  partly built: refusing a staged change to a model's `env` (S-2.7, feature 26d); `GET /admin/config` shows it with `changeable: false`
 S-11.25  partly built: leaving `--flash-attn off` out when `extra_args` set `-fa` or `--flash-attn` (the MVP has no `extra_args`)
 S-11.26
 S-12.2
@@ -567,7 +567,7 @@ S-19.12  partly built: the projector's link is made but not yet given to the mod
 S-19.14  partly built: the rows of remembered download folders (S-19.19) come with that place
 S-19.15  partly built: adding, changing and removing scan folders by a staged edit from the Settings page, and finding or dropping their models at apply (S-2.7, S-2.9, feature 26)
 S-19.16  partly built: staged edits (feature 26); the steps on disk (5, 6, 9, 10) run for `--scan-dir` folders only so far
-S-19.18  partly built: the status is worked out (tested inside only); the report under `settings["local.scan_dirs"].folders` in `GET /admin/config`, with `source` and `models`, comes with feature 26
+S-19.18  partly built: the status is worked out (tested inside only); the report under `settings["local.scan_dirs"].folders` in `GET /admin/config`, with `source` and `models`, comes later (it needs the library's models matched to each folder)
 S-19.19
 S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
 S-19.26  partly built: Remove from disk in remembered download folders (S-19.19, feature 23)
@@ -691,11 +691,11 @@ C-7.4  partly built: the stream merges changes that come faster than a reader ta
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.2  partly built: the `rv-action` messages `apply` and `revert`, sent when those screens exist
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads` and `DELETE /admin/downloads/{id}` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, and the routes of the page's later screens (`GET /admin/config-dirty` and the others) with those screens
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` and its `/versions`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}` and `GET /admin/config` are built; `GET /admin/hf/model/{owner}/{name}/readme` comes after MVP 2, and the routes of the page's later screens (`GET /admin/config-dirty` and the others) with those screens
 C-9.1
 C-9.2
 C-9.3
-C-10.4  partly built: the routes not built yet (`/admin/config*`, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
+C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (an entry's `kind` is listed, S-9.2, but requests do not check it yet)
 C-12.3  partly built: its online and speech models (S-16, S-23)

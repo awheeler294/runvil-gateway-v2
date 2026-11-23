@@ -1,0 +1,76 @@
+{
+  "config": {
+    "config-version": 0,
+    "server": {
+      "api_key": "***",
+      "trust_loopback": true
+    },
+    "local": {
+      "max_loaded_models": 2
+    },
+    "hf": {
+      "token": "${HF_TOKEN_FOR_RUNVIL}"
+    },
+    "endpoint": [
+      {
+        "id": "openai",
+        "protocol": "openai",
+        "base_url": "https://api.openai.com/v1",
+        "api_key": "***"
+      }
+    ]
+  },
+  "settings": {
+    "endpoint.openai.api_key": {
+      "default": null,
+      "source": "stored",
+      "applies": "apply",
+      "changeable": true,
+      "status": "set",
+      "hint": "sk-…6789"
+    },
+    "hf.cache_dir": {
+      "value": "C:\\Users\\me\\.cache\\huggingface\\hub",
+      "default": "C:\\Users\\me\\.cache\\huggingface\\hub",
+      "source": "default",
+      "applies": "apply",
+      "changeable": true,
+      "home_dir": "C:\\Users\\me\\.cache\\huggingface",
+      "hub_dir": "C:\\Users\\me\\.cache\\huggingface\\hub",
+      "xet_dir": "C:\\Users\\me\\.cache\\huggingface\\xet",
+      "exists": true,
+      "writable": true,
+      "free_bytes": 512000000000,
+      "set_by": null
+    },
+    "hf.token": {
+      "default": null,
+      "source": "file",
+      "applies": "next_request",
+      "changeable": true,
+      "status": "set",
+      "hint": "hf_…wxyz"
+    },
+    "local.max_loaded_models": {
+      "value": 2,
+      "default": 1,
+      "source": "file",
+      "applies": "next_load",
+      "changeable": true
+    },
+    "server.trust_loopback": {
+      "value": true,
+      "default": true,
+      "source": "file",
+      "applies": "next_start",
+      "changeable": false
+    },
+    "timeouts.load_stall_seconds": {
+      "value": 600,
+      "default": 600,
+      "source": "default",
+      "applies": "next_load",
+      "changeable": true
+    }
+  }
+}

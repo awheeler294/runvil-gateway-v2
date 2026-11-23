@@ -86,6 +86,12 @@ impl Saved {
             .map(|(_, status)| status)
     }
 
+    /// Every setting with a saved key, readable or not, in the file's
+    /// order.
+    pub(crate) fn settings(&self) -> Vec<String> {
+        self.keys.iter().map(|(name, _)| name.clone()).collect()
+    }
+
     /// The saved key of `setting` when it could be read.
     pub(crate) fn value(&self, setting: &str) -> Option<&str> {
         match self.status(setting) {
