@@ -16,12 +16,13 @@ pub(crate) mod entries;
 pub(crate) mod env;
 pub(crate) mod hf_cache;
 pub(crate) mod report;
-mod routes;
+pub(crate) mod routes;
 pub(crate) mod secrets;
 
 pub(crate) use report::Report;
 
 use crate::settings::lock::Edits;
+use crate::settings::revision::{self, Start};
 use crate::settings::store::Store;
 use crate::startup::places::Places;
 
@@ -65,6 +66,8 @@ pub(crate) struct View {
     /// Staging, reviewing, reverting and applying run one at a time
     /// (S-2.9).
     edits: Edits,
+    /// Picked at start, so the revision moves at every start (E-1.1).
+    start: Start,
 }
 
 /// What staging, reviewing, reverting and applying an edit read besides
@@ -94,6 +97,7 @@ impl View {
             rebuild: None,
             staging: None,
             edits: Edits::default(),
+            start: Start::new(),
         }
     }
 
@@ -135,6 +139,13 @@ impl View {
         let fresh = Report::at_start(&places.start(settings, &var));
         let mut report = self.report.write().unwrap_or_else(PoisonError::into_inner);
         *report = fresh.kept_from(&report);
+    }
+
+    /// The configuration's revision now (E-1.1); it reads the files, so
+    /// it is called from blocking work.
+    pub(crate) fn revision(&self) -> String {
+        let store = self.staging.as_ref().map(|staging| &staging.store);
+        revision::of(&self.start, &revision::files(&self.settings_file, store))
     }
 
     /// The settings file.

@@ -1,0 +1,261 @@
+# Plan for feature 37a: the admin API's core
+
+Written 2026-11-23 (sprint 13, milestone 13.8) by a build helper.
+ROADMAP-MENU.md feature 37; ROADMAP-ORDER.md "online models", split 37a:
+E-1.1 to E-1.8, E-1.11, E-1.12, E-1.15, E-1.16, E-1.19, E-1.21, E-1.22 and
+the log-level half of E-1.23. Spec read at `gateway-spec@4a7197d`:
+ENHANCEMENTS.md section 1, SPEC.md S-2.6 to S-2.10, S-3.4 (the
+this-computer-only list), S-20.22 (the page sends `?revision=`);
+COMPATIBILITY.md C-7.1, C-7.3, C-8.2, C-8.4, C-8.5, C-11.1, C-12.5;
+DECISIONS.md D-83 (questions 37, 39, 41, 42), D-93.
+
+## In short (for the owner)
+
+- **Today** (after feature 26) a settings change is staged, reviewed and
+  applied as one whole file. Two editors (the page, a program, later an
+  agent) can still overwrite each other without knowing.
+- **Feature 37a adds**, behind the scenes: a **revision** (a short text
+  that changes whenever the settings or the staged change change), so a
+  change made from an old read is refused instead of overwriting someone
+  else's; **dry runs** ("what would this change do?"); refusals that list
+  **every problem with the field it is about**; **who staged each change**;
+  a **change log**; **export and import** of the whole settings; and
+  separate routes for each settings section, each local model, each alias
+  and each profile. Also the **log level** as a setting.
+- **Seven parts** (37a-a to 37a-g), one helper session each.
+- **The page:** nothing changes on it. The page starts sending the revision
+  with 34a (S-20.22).
+- **Waiting for you:** nothing. The one question (the code for "the file
+  was edited by hand since staging") was settled by the conductor: the
+  spec's 409 `config_file_changed`.
+
+## 1. What exists and what 37a adds
+
+**Exists (feature 26):** `GET /admin/config` (S-2.6), `PUT /admin/config`
+(S-2.7), `GET /admin/config-pending` and `-dirty` (S-2.8),
+`POST /admin/config-apply` (S-2.9), `POST /admin/config-revert` (S-2.10);
+the one edit lock (`settings/lock.rs`); the record of which `gateway.toml`
+an edit was made from (`gateway.toml.next.base`, 13.5/13.6), which already
+refuses an apply after a hand edit (as 422 `config_changed_since_staging`);
+comments and layout kept at apply (E-1.22, done in 26e).
+**Out of 37a:** online models, connections, secrets, the cloud sheet's
+address (E-1.9, E-1.10, E-1.14, rest of E-1.23: with 29); speech models
+(E-1.13: 32); scoped keys and the 403 of E-1.16/E-1.18 (E-1.17, E-1.18:
+27); capabilities and the agent fields (E-1.20, E-3: 39); `needs_secret`
+is always false until connections exist (29).
+
+## 2. The parts, in build order
+
+Every part: tests first, named with the ID; new routes this computer only
+with the key or the cookie (S-3.4 lists `/admin/settings*`,
+`/admin/local-models*`, `/admin/aliases*`, `/admin/profiles/{name}`,
+`/admin/config-log`), the cross-site check (S-3.18), body limits and time
+limits; each route gets a description and an example, and `cargo xtask
+docs` refreshes `docs/openapi.json` and the page's types. Writes run under
+the one edit lock; the revision is checked inside it. Outside tests go in
+`gateway-conformance/tests/config/` (one module per part).
+
+### 37a-a. Revisions and revision checks (first)
+- **IDs:** E-1.1, E-1.2, E-1.16's revision half.
+- **The revision (conductor's decision):** 32 hex characters: a digest of a
+  value picked fresh at each start (E-1.1: it changes at every start) and
+  the bytes of `gateway.toml`, `gateway.toml.next`, its record, the staged
+  keys file and the saved-keys file (each "absent" when missing). So
+  staging, a revert that deletes something, an apply and a hand edit all
+  move it, seen at once on the next configuration route; loads, downloads
+  and profile switches (which write `gateway.state.toml`) do not.
+- **Reads:** `GET /admin/config`, `config-pending`, `config-dirty` answer
+  `ETag: "<revision>"` and a top-level `revision`; `GET /admin/profiles`
+  only the ETag (its body is C-7.1's).
+- **Writes:** `PUT /admin/config` and `POST /admin/config-apply` need
+  `If-Match: "<rev>"` (quotes optional) or `?revision=`; both sent must
+  agree (else 400 `malformed_request`); `If-Match: *` counts as none. None:
+  428 `config_revision_required`; not current: 412 `config_revision_stale`
+  with `error.revision`. The revert needs none but is checked when one is
+  sent. Each answers with the new `revision`. Nothing staged, applied or
+  reverted on a refusal.
+- **Files:** new `settings/revision.rs` (the digest, reading the revision
+  from a request, the refusals); changed `stage/routes.rs`,
+  `apply/routes.rs`, `view/routes.rs`, `settings/routes.rs`,
+  `http/error.rs` (an extra envelope field), the examples.
+
+### 37a-b. Structured errors (E-1.5)
+- Problems carry the setting they are about (section and key, or entry
+  kind, name or id and field); `error.errors` lists `{pointer, message,
+  hint}` with the pointer into the body as sent (`/config/local/...`,
+  entries by their index in the sent list). A problem no check can tie to
+  a field gets pointer `""` (conductor's decision); `hint` is null unless a
+  check knows one. `error.message` stays S-2.4's joined message. Applies
+  to 400 and 422 of the config routes and every 4xx of section 1.
+- Files: `settings/problem.rs`; the checks (`rules.rs`, `values.rs`,
+  `schema.rs`, `keys.rs`, `stage/refusals.rs`) return it. Large but inside
+  `settings/`.
+
+### 37a-c. Dry runs and the change set (E-1.4, E-1.15, E-1.3)
+- `?dry_run=true` on every staging write: every check, nothing written,
+  the revision unchanged, nothing logged; answers `{dry_run, revision,
+  changes, restart_required}` as the review would after the write (the
+  review rows computed from text in memory). **Note from 37a-a:** the
+  routes refuse a missing revision (428) before reading the body; that
+  early check must skip `?dry_run=true`, which needs no revision (E-1.2,
+  E-1.4) but is checked when it carries one.
+- `GET /admin/config-pending` gains `revision`, `file_changed_since_staged`
+  and per row `staged_by` (`{kind: page|gateway_key, name, via:
+  admin_api}`), `restart_required`, `needs_secret`. Who staged each row is
+  kept in a staged side file (new rows and changed rows take the caller;
+  others keep theirs), deleted with the staged edit.
+- **E-1.3 (settled by the conductor):** the apply after a hand edit answers
+  the spec's 409 `config_file_changed` with its message, replacing 13.5's
+  422 `config_changed_since_staging`.
+
+### 37a-d. The change log, export and import (E-1.19, E-1.21)
+- `<home>/.runvil/config-log.jsonl`, appended, newest 1,000 kept (written
+  through the safe writer when trimmed; the safeguard lists it); entries for
+  stage, revert, apply and `file_changed` (key actions come with 27).
+  A log that cannot be written only warns. Hand edits are noticed at start
+  and on any configuration route: each entry stores the digest of
+  `gateway.toml` after it, and the newest entry's is compared (conductor's
+  decision). `GET /admin/config-log?limit=` (1 to 1000, default 100).
+- `PUT /admin/config?import=true`: `"***"` with no key here is staged
+  without a value (`secrets_missing`); hand-edit-only settings that differ
+  are kept from disk (`kept_from_disk`).
+
+### 37a-e. Shared rules, settings sections, the log level (E-1.6, E-1.7, E-1.23 part)
+- One engine for the resource routes: change on top of the staged edit or
+  the file, stage as `PUT /admin/config` does, JSON Merge Patch for
+  `PATCH`, `pending` and `running`, secret fields as `{status, hint}`,
+  answers `{staged, revision, <item>}`.
+- `/admin/settings/{section}` (`server`, `timeouts`, `local`, `downloads`,
+  `hf`, `ui`, `stt`, `tools.web_search`); 404 `settings_section_not_found`.
+- `[server] log_level` (`error` to `trace`, default `info`), shown with
+  `source: "environment"`, `changeable: false` while `RUST_LOG` is set (422
+  `set_by_environment`); takes effect at apply through a reloadable filter
+  (`tracing-subscriber`'s own, no new library).
+
+### 37a-f. Local model entries (E-1.8)
+- `/admin/local-models` (list, `POST`, and `?name=` for one); a new entry
+  for a model found on disk gets S-2.7's three defaults; `DELETE` also
+  removes the name from profiles and aliases; 409 `local_model_exists`,
+  404 `local_model_not_found`.
+
+### 37a-g. Aliases and profiles (E-1.11, E-1.12)
+- `/admin/aliases` and `/admin/aliases/{name}` (409 `alias_exists`, 404
+  `alias_not_found`); `POST /admin/profiles`, `/admin/profiles/{name}` (409
+  `profile_exists`, 404 `profile_not_found`). `GET /admin/profiles` and
+  `POST /admin/switch-profile` stay exactly the contract's.
+
+## 3. The page
+
+Nothing in 37a. The "changes not applied" bar and the page sending
+`?revision=` (S-20.21, S-20.22) are 34a's, sketch first. The page's
+generated types grow with the new answers (split inside `web/` by the
+generator if needed).
+
+## 4. Compatibility check
+
+Workshop only forwards `/admin/` calls (C-8.4); COMPATIBILITY.md lists no
+Workshop code that stages or applies by itself, and the page does not call
+the write routes yet, so requiring a revision breaks nothing. `?revision=`
+travels in the path's query through Workshop's proxy (C-8.2's bridge carries
+the path with its query). `POST /admin/switch-profile` needs no revision
+(E-1.2) and is unchanged (C-7.3); `GET /admin/profiles` keeps C-7.1's body
+and gains only a header. Error answers keep C-11.1's envelope with extra
+fields. **No hard stop.**
+
+## 5. Questions
+
+- **Settled by the conductor (2026-11-23):** the apply after a hand edit
+  follows E-1.3 (409 `config_file_changed`), in 37a-c. The revision rule,
+  the empty pointer and the change log's digest are the conductor's
+  decisions (above).
+- **Code organization:** all inside existing areas (`settings/`, `log/`,
+  `http/`); no new top-level area, no code moved between areas.
+
+## 6. Safety
+
+- Tests use temp homes only; `config-log.jsonl` lands there, and the
+  safeguard (R-41.3) refuses it anywhere else.
+- No secret in any revision, dry run, change-set row or log entry: secrets
+  only as `"***"` or null; tests search for a marker key (as 26d).
+- Settings files are written only through the safe writer (S-2.33).
+
+## 7. The 500-line limit
+
+Near the limit: `settings.rs` 493, `stage/routes.rs` 420, `stage.rs` 390.
+New code goes in new files (`settings/revision.rs`, `settings/problem.rs`,
+`settings/change_log.rs`, `settings/resources/`); route files split inside
+their folders when needed.
+
+## Done: 37a-a (milestone 13.8)
+
+Feature 37a, part 37a-a. Built 2026-11-23 (sprint 13) by a build helper;
+not yet reviewed.
+
+- **What the Gateway now does.** The settings have a revision (E-1.1): 32
+  hex characters, a digest of a value picked at each start and the bytes
+  of `gateway.toml`, the staged file,
+  its record, the staged keys and the saved keys. Staging, a revert that
+  deletes something, an apply, a hand edit (seen by the next read) and a
+  restart all move it; a profile switch does not. `GET /admin/config`,
+  `config-pending` and `config-dirty` give it in `ETag` and a `revision`
+  field; `GET /admin/profiles` only in `ETag` (C-7.1's body unchanged).
+- **Writes (E-1.2):** `PUT /admin/config` and `POST /admin/config-apply`
+  need the revision (`If-Match`, quotes optional, or `?revision=`): none
+  (or `If-Match: *`) is 428 `config_revision_required`, a stale one 412
+  `config_revision_stale` with `error.revision`, the two disagreeing 400
+  `malformed_request`. The revert needs none but checks one sent (before
+  cancelling an apply, and again under the lock). Checked under the edit
+  lock; each write answers the new `revision`. A missing revision is
+  refused before the body is read.
+- **Tests:** 10 inside (`settings/revision-tests.rs`, seen failing first
+  against a stub), 6 outside (`gateway-conformance/tests/config/revisions.rs`,
+  written with the routes). Existing outside tests now send the revision
+  and strip it from whole-answer comparisons (helpers in
+  `config/revisions.rs`, which keeps `config/staging.rs` under 500 lines);
+  the docs test that took every header for a secret now leaves out
+  `If-Match`.
+- **Checks:** clippy (all targets, and release), fmt, doc, `cargo test -p
+  xtask`, the gateway crate's nextest in pieces (all pass), conformance
+  `config`, `models`, `security`, `profiles` (all pass), the page's type
+  check. No new library.
+- **Files:** new `settings/revision.rs` and its tests; changed
+  `settings.rs` (one line), `view.rs`, `view/routes.rs`, `routes.rs`,
+  `stage/routes.rs`, `stage/review.rs`, `apply/routes.rs`,
+  `http/error.rs` (`error.revision`), `docs-tests.rs`, six examples,
+  `docs/openapi.json`,
+  the page types, `not-yet-built.txt` (E-1.1, E-1.2, E-1.16 partly built),
+  conformance `config.rs`, `config/staging.rs`, `config/apply.rs`,
+  `models/applied.rs`.
+- **Left:** 37a-b to 37a-g; the revision on the endpoint, token and
+  resource routes as they are built.
+
+### Review fixes (13.8)
+
+1. **Reads give the revision before the content.** `GET /admin/config`,
+   `config-pending` and `config-dirty` read the revision first, so a hand
+   edit or an apply between the two reads leaves it stale and the next
+   write is 412, never undoing the change. The reads moved into
+   `view/routes.rs` `config_answer` and `stage/review.rs` `pending_now`,
+   `dirty_now`, each with a test hook between the two reads (this also
+   takes `stage/routes.rs` down to 473 lines). A review that clears stale
+   leftover files may answer a revision that is already stale: the next
+   write is then refused once (safe).
+2. **Decision 391 stands:** the revision comes from the files' content and
+   the start value only; the write counter added in 37a-a is gone.
+   Staging the same edit again does not move it; a revert moves it by
+   changing the files (back to the revision before the staging, which is
+   then current again).
+3. **`If-Match` lists:** any listed strong tag may match; a weak tag
+   names a revision that never matches (412); `?revision=` must be among
+   the listed tags (else 400). An empty `If-Match: ""` or `?revision=`
+   counts as none (428 where one is needed).
+4. The `?revision=` description's stray spaces are gone; docs and page
+   types regenerated.
+5. Outside: a hand edit between `GET /admin/config` and the `PUT` is 412,
+   with nothing staged and the hand edit kept; the profile-switch check
+   switches to a defined profile; staging the same edit twice keeps the
+   revision.
+
+Tests: 5 inside added (the three read-order tests seen failing first
+with the old order; the list and empty-revision tests written with the
+code), 1 outside added, 1 outside changed; the write-counter test removed.

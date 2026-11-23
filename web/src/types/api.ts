@@ -12,6 +12,7 @@ export interface ApplyAnswer {
   applied: boolean;
   reloaded: boolean;
   restart_required: boolean;
+  revision: string;
 }
 
 /** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
@@ -36,6 +37,7 @@ export interface Card {
 export interface ConfigAnswer {
   config: Record<string, unknown>;
   settings: Record<string, SettingEntry>;
+  revision: string;
 }
 
 /** `GET /admin/config-dirty`'s answer (S-2.8). */
@@ -43,6 +45,7 @@ export interface ConfigDirty {
   dirty: boolean;
   files: string[];
   sections: string[];
+  revision: string;
 }
 
 /** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
@@ -97,6 +100,7 @@ export interface ErrorDetail {
   type: ErrorType;
   code: string;
   param?: string | null;
+  revision?: string | null;
 }
 
 /** The error envelope every refusal and failure is answered with (C-11.1). */
@@ -386,6 +390,7 @@ export interface PendingConfig {
   changes: StagedChange[];
   restart_required: boolean;
   profile: PendingProfile;
+  revision: string;
 }
 
 /** The saved profile selection (C-12.2). */
@@ -432,12 +437,6 @@ export interface RemoveRequest {
 export interface RemovedModel {
   removed: string;
   freed_bytes: number;
-}
-
-/** What to show in the file manager (S-19.31). */
-export interface RevealRequest {
-  model?: string | null;
-  path?: string | null;
 }
 
 export * from "./api-2.ts";

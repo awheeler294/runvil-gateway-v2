@@ -780,7 +780,7 @@
     "/admin/config": {
       "get": {
         "operationId": "get_config",
-        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. It changes nothing.",
+        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing.",
         "tags": [
           "Settings"
         ],
@@ -881,7 +881,8 @@
                       "applies": "next_load",
                       "changeable": true
                     }
-                  }
+                  },
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -900,7 +901,7 @@
       },
       "put": {
         "operationId": "stage_config",
-        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Staging again replaces the staged edit. To see it, use review_staged_config; to drop it, revert_staged_config.",
+        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it.",
         "tags": [
           "Settings"
         ],
@@ -917,6 +918,28 @@
           },
           {
             "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
           }
         ],
         "requestBody": {
@@ -964,7 +987,8 @@
                   "staged": [
                     "C:\\Users\\me\\.runvil\\gateway.toml.next",
                     "C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"
-                  ]
+                  ],
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -985,7 +1009,7 @@
     "/admin/config-apply": {
       "post": {
         "operationId": "apply_staged_config",
-        "description": "Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
+        "description": "Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. Send the revision of review_staged_config's answer (?revision= or If-Match), so an edit staged since is never applied unseen; to drop the edit instead, use revert_staged_config.",
         "tags": [
           "Settings"
         ],
@@ -1004,6 +1028,28 @@
             "cookie": []
           }
         ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
         "responses": {
           "200": {
             "description": "The staged edit is applied, or nothing was staged.",
@@ -1015,7 +1061,8 @@
                 "example": {
                   "applied": true,
                   "reloaded": true,
-                  "restart_required": false
+                  "restart_required": false,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -1036,7 +1083,7 @@
     "/admin/config-dirty": {
       "get": {
         "operationId": "config_dirty",
-        "description": "Says whether an edit is staged, which settings files it would change and which top-level sections differ. It checks nothing, so a page may ask it often. It changes nothing; for the changes themselves, use review_staged_config.",
+        "description": "Says whether an edit is staged, which settings files it would change and which top-level sections differ. It checks nothing, so a page may ask it often; its revision (also in ETag) changes whenever the settings or the staged edit change. It changes nothing; for the changes themselves, use review_staged_config.",
         "tags": [
           "Settings"
         ],
@@ -1072,7 +1119,8 @@
                   "sections": [
                     "endpoint",
                     "local"
-                  ]
+                  ],
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -1093,7 +1141,7 @@
     "/admin/config-pending": {
       "get": {
         "operationId": "review_staged_config",
-        "description": "Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. Keys show only as \"***\" or null. It also gives the saved profile selection. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.",
+        "description": "Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. Keys show only as \"***\" or null. It also gives the saved profile selection and the settings' revision (also in ETag), which a write sends back. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.",
         "tags": [
           "Settings"
         ],
@@ -1158,7 +1206,8 @@
                   "restart_required": false,
                   "profile": {
                     "active_profile": "default"
-                  }
+                  },
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -1179,7 +1228,7 @@
     "/admin/config-revert": {
       "post": {
         "operationId": "revert_staged_config",
-        "description": "Discards the staged edit by deleting its files. The settings file, the saved keys and the profile selection are untouched, and nothing running changes. With nothing staged it deletes nothing. To change the settings, stage a new edit with stage_config.",
+        "description": "Discards the staged edit by deleting its files. The settings file, the saved keys and the profile selection are untouched, and nothing running changes. With nothing staged it deletes nothing. To change the settings, stage a new edit with stage_config. It needs no revision, but one sent is checked.",
         "tags": [
           "Settings"
         ],
@@ -1198,6 +1247,28 @@
             "cookie": []
           }
         ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
         "responses": {
           "200": {
             "description": "The staged files deleted.",
@@ -1209,7 +1280,8 @@
                 "example": {
                   "reverted": [
                     "C:\\Users\\me\\.runvil\\gateway.toml.next"
-                  ]
+                  ],
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
             }
@@ -3283,7 +3355,7 @@
     "/admin/profiles": {
       "get": {
         "operationId": "list_profiles",
-        "description": "Lists the names of the profiles the settings file defines, in the file's order. A profile is the set of models loaded when the Gateway starts. It changes nothing. To see which profile is running, use get_status; to choose the one the next start uses, use switch_profile instead.",
+        "description": "Lists the names of the profiles the settings file defines, in the file's order. A profile is the set of models loaded when the Gateway starts. It changes nothing; its ETag is the settings' revision. To see which profile is running, use get_status; to choose the one the next start uses, use switch_profile instead.",
         "tags": [
           "Profiles, status and progress"
         ],
@@ -4240,12 +4312,17 @@
           "restart_required": {
             "type": "boolean",
             "description": "Whether a change takes effect only at the next start."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after this apply (E-1.1)."
           }
         },
         "required": [
           "applied",
           "reloaded",
-          "restart_required"
+          "restart_required",
+          "revision"
         ],
         "description": "`POST /admin/config-apply`'s answer (S-2.9)."
       },
@@ -4340,11 +4417,16 @@
               "$ref": "#/components/schemas/SettingEntry"
             },
             "description": "Every setting's entry, by `<section>.<key>`."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
           }
         },
         "required": [
           "config",
-          "settings"
+          "settings",
+          "revision"
         ],
         "description": "`GET /admin/config`'s body (S-2.6)."
       },
@@ -4368,12 +4450,17 @@
               "type": "string"
             },
             "description": "The top-level sections the staged edit changes, sorted."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`; it changes whenever\nthe settings or the staged edit change."
           }
         },
         "required": [
           "dirty",
           "files",
-          "sections"
+          "sections",
+          "revision"
         ],
         "description": "`GET /admin/config-dirty`'s answer (S-2.8)."
       },
@@ -4606,6 +4693,13 @@
               "null"
             ],
             "description": "The request field the refusal is about, where there is one."
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The configuration's current revision, when a write named another\n(E-1.2)."
           }
         },
         "required": [
@@ -5940,6 +6034,10 @@
           "profile": {
             "$ref": "#/components/schemas/PendingProfile",
             "description": "The saved profile selection, whatever profile is running."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
           }
         },
         "required": [
@@ -5947,7 +6045,8 @@
           "config",
           "changes",
           "restart_required",
-          "profile"
+          "profile",
+          "revision"
         ],
         "description": "`GET /admin/config-pending`'s answer (S-2.8)."
       },
@@ -6146,10 +6245,15 @@
               "type": "string"
             },
             "description": "Each staged file deleted; empty when nothing was staged."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after this revert (E-1.1)."
           }
         },
         "required": [
-          "reverted"
+          "reverted",
+          "revision"
         ],
         "description": "`POST /admin/config-revert`'s answer (S-2.10)."
       },
@@ -6312,10 +6416,15 @@
               "type": "string"
             },
             "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after this write (E-1.1)."
           }
         },
         "required": [
-          "staged"
+          "staged",
+          "revision"
         ],
         "description": "`PUT /admin/config`'s answer (S-2.7)."
       },

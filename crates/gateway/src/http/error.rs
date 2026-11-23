@@ -36,6 +36,9 @@ pub(crate) struct ApiError {
     retry_after: bool,
     /// The field the refusal is about, where the spec names one (S-5.1).
     param: Option<&'static str>,
+    /// The configuration's current revision, on a refusal for a stale one
+    /// (E-1.2).
+    revision: Option<String>,
 }
 
 /// The envelope's inner object, in the contract's order.
@@ -52,6 +55,10 @@ struct Inner<'a> {
     /// The request field the refusal is about, where there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     param: Option<&'a str>,
+    /// The configuration's current revision, when a write named another
+    /// (E-1.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<&'a str>,
 }
 
 /// The error envelope every refusal and failure is answered with (C-11.1).
@@ -82,12 +89,20 @@ impl ApiError {
             message: message.into(),
             retry_after: false,
             param: None,
+            revision: None,
         }
     }
 
     /// The same failure, about the request field `param` (S-5.1).
     pub(crate) fn with_param(mut self, param: &'static str) -> Self {
         self.param = Some(param);
+        self
+    }
+
+    /// The same failure, naming the configuration's current `revision`
+    /// (E-1.2).
+    pub(crate) fn with_revision(mut self, revision: String) -> Self {
+        self.revision = Some(revision);
         self
     }
 
@@ -115,8 +130,13 @@ impl ApiError {
             "type": self.kind,
             "code": self.code,
         });
-        if let (Some(param), Some(fields)) = (self.param, object.as_object_mut()) {
-            fields.insert("param".to_owned(), param.into());
+        if let Some(fields) = object.as_object_mut() {
+            if let Some(param) = self.param {
+                fields.insert("param".to_owned(), param.into());
+            }
+            if let Some(revision) = &self.revision {
+                fields.insert("revision".to_owned(), revision.as_str().into());
+            }
         }
         object
     }
@@ -203,6 +223,7 @@ impl ApiError {
                 kind: self.kind,
                 code: self.code,
                 param: self.param,
+                revision: self.revision.as_deref(),
             },
         };
         let body = serde_json::to_vec(&envelope).unwrap_or_default();

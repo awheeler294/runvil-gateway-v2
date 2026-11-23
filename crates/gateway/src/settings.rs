@@ -65,6 +65,7 @@ mod own_key;
 mod pins;
 pub(crate) mod profiles;
 pub(crate) mod protected;
+pub(crate) mod revision;
 mod routes;
 mod rules;
 pub(crate) mod safe_write;

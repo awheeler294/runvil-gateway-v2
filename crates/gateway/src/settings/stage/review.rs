@@ -17,8 +17,50 @@ use crate::settings::store::{Raw, Store};
 use crate::settings::view::config::{add_saved_as, object};
 use crate::settings::view::entries::Entry;
 use crate::settings::view::secrets::STARS;
+use crate::settings::view::{Staging, View};
 
 pub(crate) mod rows;
+
+/// `GET /admin/config-pending`'s answer, read now (S-2.8), with the
+/// running profile `running_profile`: the revision first, then the
+/// content, so a change in between leaves the revision stale and the next
+/// write is refused (E-1.2). `between` runs between the two reads (a test
+/// hook).
+pub(crate) fn pending_now(
+    view: &View,
+    staging: &Staging,
+    running_profile: Option<&str>,
+    between: &dyn Fn(),
+) -> Result<Pending, String> {
+    let revision = view.revision();
+    between();
+    let settings = view.report().settings(&|name| std::env::var_os(name));
+    let mut pending = pending(&Review {
+        settings_file: view.settings_file(),
+        store: &staging.store,
+        state_file: &staging.state_file,
+        running: staging.live.get().written.table(),
+        settings: &settings,
+        running_profile,
+    })?;
+    pending.revision = revision;
+    Ok(pending)
+}
+
+/// `GET /admin/config-dirty`'s answer, read now (S-2.8): the revision
+/// first, then the content, as [`pending_now`]. `between` runs between
+/// the two reads (a test hook).
+pub(crate) fn dirty_now(
+    view: &View,
+    staging: &Staging,
+    between: &dyn Fn(),
+) -> Result<Dirty, String> {
+    let revision = view.revision();
+    between();
+    let mut found = dirty(view.settings_file(), &staging.store)?;
+    found.revision = revision;
+    Ok(found)
+}
 
 /// `GET /admin/config-pending`'s answer (S-2.8).
 #[derive(Debug, Serialize, JsonSchema)]
@@ -39,6 +81,8 @@ pub(crate) struct Pending {
     pub(crate) restart_required: bool,
     /// The saved profile selection, whatever profile is running.
     pub(crate) profile: Profile,
+    /// The settings' revision (E-1.1), also in `ETag`.
+    pub(crate) revision: String,
 }
 
 /// The saved profile selection (C-12.2).
@@ -63,6 +107,9 @@ pub(crate) struct Dirty {
     pub(crate) files: Vec<String>,
     /// The top-level sections the staged edit changes, sorted.
     pub(crate) sections: Vec<String>,
+    /// The settings' revision (E-1.1), also in `ETag`; it changes whenever
+    /// the settings or the staged edit change.
+    pub(crate) revision: String,
 }
 
 /// What a review reads.
@@ -124,6 +171,7 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
             changes: Vec::new(),
             restart_required: false,
             profile,
+            revision: String::new(),
         });
     };
     let applied = review.store.raw().unwrap_or_default();
@@ -148,6 +196,7 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
         changes,
         restart_required,
         profile,
+        revision: String::new(),
     })
 }
 
@@ -192,5 +241,6 @@ pub(crate) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String
         dirty: !files.is_empty(),
         files,
         sections: sections.into_iter().collect(),
+        revision: String::new(),
     })
 }

@@ -13,13 +13,20 @@ use gateway_conformance::{GatewayCommand, NO_HF, TestHome};
 use serde_json::{Value, json};
 
 use super::staging::{
-    config, dirty, file, files, finish, get, holds, next, next_keys, refusal, send, stage, start,
+    bare, config, dirty, file, files, finish, get, holds, next, next_keys, refusal, revised, send,
+    stage, start,
 };
 
 /// `POST /admin/config-apply`, as status and JSON.
 fn apply(found: &gateway_conformance::discovery::Discovery) -> (u16, Value) {
-    let answer = send(found, "POST", "/admin/config-apply", None);
-    (answer.status, answer.json().unwrap_or(Value::Null))
+    let answer = send(found, "POST", &revised(found, "/admin/config-apply"), None);
+    let body = answer.json().unwrap_or(Value::Null);
+    let body = if answer.status == 200 {
+        bare(body)
+    } else {
+        body
+    };
+    (answer.status, body)
 }
 
 /// `gateway.secrets.toml` beside the settings file of `home`.
@@ -145,7 +152,12 @@ fn s2_9_a_settings_file_edited_by_hand_since_staging_is_refused() {
     // A hand edit since staging is the owner's own: the apply never undoes it.
     let hand = file("").replace("bind = \"127.0.0.1:0\"", "bind = \"127.0.0.1:1\"");
     fs::write(settings_path(&home), &hand).unwrap();
-    let (status, code, message) = refusal(&send(&found, "POST", "/admin/config-apply", None));
+    let (status, code, message) = refusal(&send(
+        &found,
+        "POST",
+        &revised(&found, "/admin/config-apply"),
+        None,
+    ));
     assert_eq!(
         (status, code.as_str()),
         (422, "config_changed_since_staging")
@@ -183,7 +195,12 @@ fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
     let staged = stage(&found, &edited);
     assert_eq!(staged.status, 200, "{}", staged.text());
     fs::remove_file(&dot_env).unwrap();
-    let (status, code, message) = refusal(&send(&found, "POST", "/admin/config-apply", None));
+    let (status, code, message) = refusal(&send(
+        &found,
+        "POST",
+        &revised(&found, "/admin/config-apply"),
+        None,
+    ));
     assert_eq!((status, code.as_str()), (422, "config_write_rejected"));
     assert!(message.contains("APPLY_TEST_TOKEN"), "{message}");
     assert_eq!(read(&settings_path(&home)), file(""));
@@ -314,7 +331,12 @@ fn s2_13_c11_2_a_damaged_key_file_or_unreadable_store_is_500_config_write_error(
     let key_file = settings_path(&home).with_file_name("secret.key");
     let key = fs::read(&key_file).unwrap();
     fs::write(&key_file, "damaged").unwrap();
-    let (status, code, message) = refusal(&send(&found, "POST", "/admin/config-apply", None));
+    let (status, code, message) = refusal(&send(
+        &found,
+        "POST",
+        &revised(&found, "/admin/config-apply"),
+        None,
+    ));
     assert_eq!((status, code.as_str()), (500, "config_write_error"));
     assert!(
         message.ends_with("is damaged (it should hold 64 hex characters)"),
@@ -322,7 +344,12 @@ fn s2_13_c11_2_a_damaged_key_file_or_unreadable_store_is_500_config_write_error(
     );
     fs::write(&key_file, key).unwrap();
     fs::write(store(&home), "not = [toml").unwrap();
-    let (status, code, message) = refusal(&send(&found, "POST", "/admin/config-apply", None));
+    let (status, code, message) = refusal(&send(
+        &found,
+        "POST",
+        &revised(&found, "/admin/config-apply"),
+        None,
+    ));
     assert_eq!((status, code.as_str()), (500, "config_write_error"));
     assert!(message.contains("it is kept as it is"), "{message}");
     assert_eq!(read(&store(&home)), "not = [toml");

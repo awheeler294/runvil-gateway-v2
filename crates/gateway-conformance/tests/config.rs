@@ -15,7 +15,9 @@
 //! review and the revert (S-2.7, S-2.8, S-2.10). In `config/apply.rs`
 //! (part 26e): applying writes the files, keeps the owner's layout and
 //! saves keys encrypted, and an apply cut short is finished or undone at
-//! the next start (S-2.9, S-2.13).
+//! the next start (S-2.9, S-2.13). In `config/revisions.rs` (feature 37a,
+//! part 37a-a): the settings' revision and the revision checks on writes
+//! (E-1.1, E-1.2).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -40,3 +42,7 @@ mod staging;
 #[cfg(test)]
 #[path = "config/apply.rs"]
 mod apply;
+
+#[cfg(test)]
+#[path = "config/revisions.rs"]
+mod revisions;

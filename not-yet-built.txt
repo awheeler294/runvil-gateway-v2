@@ -706,8 +706,8 @@ C-16.1
 C-16.2
 C-16.3
 C-17.1  partly built: `GatewaySearch` against the web search relay (C-6, a later stage); a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
-E-1.1
-E-1.2
+E-1.1  partly built: the revision on the reads of /admin/endpoints and /admin/hf/token (features 29 and 25) and of the resource routes E-1.7 to E-1.14 (37a-e to 37a-g, 29, 32)
+E-1.2  partly built: the checks on the endpoint routes and the Hugging Face token route (features 29 and 25) and on the resource routes E-1.7 to E-1.14 (37a-e to 37a-g, 29, 32); a dry run needing none (E-1.4, 37a-c)
 E-1.3
 E-1.4
 E-1.5
@@ -721,7 +721,7 @@ E-1.12
 E-1.13
 E-1.14
 E-1.15
-E-1.16
+E-1.16  partly built: only the revision check on apply; the 409 after a hand edit (E-1.3, 37a-c), admin callers only (E-1.18, feature 27), a stage key reverting its own changes (E-3.6, feature 39) and the log entries (E-1.19, 37a-d)
 E-1.17
 E-1.18
 E-1.19

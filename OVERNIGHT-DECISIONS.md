@@ -2392,3 +2392,23 @@ The owner is asleep; these are within the spec and easy to change later.
      and an IPv4 loopback written as IPv6. Names that point here only
      through DNS or the hosts file still follow the proxy (LATER.md).
      The proxy's user and password are kept exactly, `%` included.
+
+## Sprint 13, feature 37a (PLAN-37a.md)
+
+390. **A save refused because `gateway.toml` was edited by hand since
+     staging answers 409 `config_file_changed`, as E-1.3 says** (replacing
+     13.5's 422 `config_changed_since_staging`, in part 37a-c).
+391. **Revisions (37a-a):** 32 hex characters, from the contents of
+     `gateway.toml`, its staged files and the saved-keys file (plus a
+     value picked at each start unless E-1.1 says a revision must survive a
+     restart); a hand edit changes it at once; staging the same content
+     again does not. A problem no check can tie to a field gets pointer
+     `""`. The change log keeps the last digest of `gateway.toml` to
+     notice hand edits across restarts.
+392. **The revision comes from the files' contents (plus a value picked
+     at each start, as E-1.1 says) and nothing else** (decision 391
+     kept; 13.8 review): staging identical content again doesn't move it.
+     Every read takes the revision before the content, so a change landing
+     between them makes the next save a 412. An `If-Match` list matches
+     when any strong tag in it matches; an empty one counts as missing
+     (428).

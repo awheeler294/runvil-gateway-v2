@@ -144,7 +144,9 @@ fn e2_1_the_hugging_face_token_header_is_documented_and_write_only() {
             .flatten()
             .filter(|parameter| parameter["in"] == "header")
             .collect();
-        for header in &headers {
+        // The token is write-only; If-Match (E-1.2) is the one header that
+        // carries no secret.
+        for header in headers.iter().filter(|header| header["name"] != "If-Match") {
             assert_eq!(
                 header["schema"]["writeOnly"], true,
                 "{}: {header}",

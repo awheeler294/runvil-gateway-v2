@@ -21,6 +21,7 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::lock::Late;
+use crate::settings::revision;
 use crate::settings::stage::Place;
 use crate::settings::stage::routes::{late, not_set_up, ok, server_error};
 
@@ -53,15 +54,15 @@ static APPLY: Route = Route {
             An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. \
             Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. \
             A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. \
-            To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
+            Send the revision of review_staged_config's answer (?revision= or If-Match), so an edit staged since is never applied unseen; to drop the edit instead, use revert_staged_config.",
         tag: Tag::Settings,
         marks: Marks {
             applies: Applies::AtOnce,
             restart: true,
             destructive: true,
         },
-        query: &[],
-        headers: &[],
+        query: &[revision::QUERY],
+        headers: &[revision::HEADER],
         body: None,
         answers: &[Answer {
             status: 200,
@@ -83,24 +84,33 @@ pub(crate) struct ApplyAnswer {
     reloaded: bool,
     /// Whether a change takes effect only at the next start.
     restart_required: bool,
+    /// The settings' revision after this apply (E-1.1).
+    revision: String,
 }
 
-impl From<Applied> for ApplyAnswer {
-    fn from(applied: Applied) -> Self {
+impl ApplyAnswer {
+    /// The answer for `applied`, at `revision`.
+    fn new(applied: Applied, revision: String) -> Self {
         Self {
             applied: applied.applied,
             reloaded: applied.reloaded,
             restart_required: applied.restart_required,
+            revision,
         }
     }
 }
 
 /// `POST /admin/config-apply` (S-2.9).
-fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
             return not_set_up();
+        };
+        // Only what the applier reviewed is applied (E-1.2, E-1.16).
+        let asked = match revision::asked(&request.into_parts().0, true) {
+            Ok(asked) => asked,
+            Err(error) => return error.into_response(),
         };
         let settings_file = view.settings_file().to_path_buf();
         let progress = gate.progress.clone();
@@ -111,7 +121,11 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let running_profile = gate.profiles.running().map(str::to_owned);
         let runtime = tokio::runtime::Handle::current();
         let services = Arc::clone(&gate);
+        let checked = Arc::clone(&view);
         let work = move || {
+            // Under the lock, so nothing is staged between the check and
+            // the apply.
+            revision::check(asked.as_deref(), &checked.revision()).map_err(Err)?;
             let var = |name: &str| std::env::var(name).ok();
             let var_os = |name: &str| std::env::var_os(name);
             let cancelled = || edits.cancelled_since(ticket);
@@ -138,7 +152,8 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                     }),
                 },
                 &write::go,
-            )?;
+            )
+            .map_err(Ok)?;
             // Step 4, under the lock, so the next edit sees it in effect; the
             // removed entries' unloads start here, so a request that stops
             // waiting cannot drop them (S-10.27).
@@ -149,10 +164,10 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                 let loads = Arc::clone(&services.loads);
                 drop(runtime.spawn(async move { loads.unload_removed(&name).await }));
             }
-            Ok(outcome.applied)
+            Ok((outcome.applied, checked.revision()))
         };
         match view.edits().run(APPLY_WAIT, work).await {
-            Ok(Ok(applied)) => {
+            Ok(Ok((applied, revision))) => {
                 if applied.applied {
                     tracing::info!(
                         "applied the staged settings edit (reloaded: {}, restart required: {})",
@@ -160,9 +175,10 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                         applied.restart_required
                     );
                 }
-                ok(&ApplyAnswer::from(applied))
+                ok(&ApplyAnswer::new(applied, revision))
             }
-            Ok(Err(refusal)) => refused(refusal),
+            Ok(Err(Err(error))) => error.into_response(),
+            Ok(Err(Ok(refusal))) => refused(refusal),
             Err(why) => late("applying the settings edit", &why),
         }
     })

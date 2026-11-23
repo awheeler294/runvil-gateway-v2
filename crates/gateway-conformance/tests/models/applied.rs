@@ -34,14 +34,24 @@ fn send(found: &Discovery, method: &str, path: &str, body: &str) -> RawResponse 
     exchange(port, &text).unwrap()
 }
 
+/// `path` with `?revision=` the settings' revision now (E-1.2).
+fn revised(found: &Discovery, path: &str) -> String {
+    let revision = get(found, "/admin/config-dirty")["revision"].clone();
+    format!("{path}?revision={}", revision.as_str().unwrap())
+}
+
 /// Stages `config` and applies it; the apply's answer.
 fn stage_and_apply(found: &Discovery, config: &Value) -> Value {
     let body = json!({ "config": config }).to_string();
-    let staged = send(found, "PUT", "/admin/config", &body);
+    let staged = send(found, "PUT", &revised(found, "/admin/config"), &body);
     assert_eq!(staged.status, 200, "{}", staged.text());
-    let applied = send(found, "POST", "/admin/config-apply", "");
+    let applied = send(found, "POST", &revised(found, "/admin/config-apply"), "");
     assert_eq!(applied.status, 200, "{}", applied.text());
-    applied.json().unwrap()
+    let mut applied = applied.json().unwrap();
+    // The new revision (E-1.1); the rest is S-2.9's answer.
+    let revision = applied.as_object_mut().unwrap().remove("revision");
+    assert!(revision.is_some_and(|revision| revision.is_string()));
+    applied
 }
 
 /// The settings file's `config`.
@@ -283,7 +293,10 @@ fn s11_1_s2_9_list_fields_take_effect_at_apply_without_reload_required() {
     edited["local_model"][0]["description"] = json!("new words");
     edited["local_model"][0]["max_output"] = json!(512);
     let body = json!({ "config": edited }).to_string();
-    assert_eq!(send(&found, "PUT", "/admin/config", &body).status, 200);
+    assert_eq!(
+        send(&found, "PUT", &revised(&found, "/admin/config"), &body).status,
+        200
+    );
     assert_eq!(
         pending_applies(&found),
         json!({
@@ -291,9 +304,17 @@ fn s11_1_s2_9_list_fields_take_effect_at_apply_without_reload_required() {
             "restart_required": false
         })
     );
-    let applied = send(&found, "POST", "/admin/config-apply", "");
+    let applied = send(&found, "POST", &revised(&found, "/admin/config-apply"), "");
+    let mut applied = applied.json().unwrap();
+    assert!(
+        applied
+            .as_object_mut()
+            .unwrap()
+            .remove("revision")
+            .is_some()
+    );
     assert_eq!(
-        applied.json().unwrap(),
+        applied,
         json!({"applied": true, "reloaded": true, "restart_required": false})
     );
     let list = get(&found, "/v1/models");
@@ -315,15 +336,23 @@ fn s2_8_s2_6_s2_9_what_waits_for_a_restart_says_so_in_the_review_and_config() {
     let mut edited = config(&found);
     edited["local"]["scan_dirs"] = json!([toml_path(&folder)]);
     let body = json!({ "config": edited }).to_string();
-    let staged = send(&found, "PUT", "/admin/config", &body);
+    let staged = send(&found, "PUT", &revised(&found, "/admin/config"), &body);
     assert_eq!(staged.status, 200, "{}", staged.text());
     assert_eq!(
         pending_applies(&found),
         json!({"rows": {"local.scan_dirs": "next_start"}, "restart_required": true})
     );
-    let applied = send(&found, "POST", "/admin/config-apply", "");
+    let applied = send(&found, "POST", &revised(&found, "/admin/config-apply"), "");
+    let mut applied = applied.json().unwrap();
+    assert!(
+        applied
+            .as_object_mut()
+            .unwrap()
+            .remove("revision")
+            .is_some()
+    );
     assert_eq!(
-        applied.json().unwrap(),
+        applied,
         json!({"applied": true, "reloaded": false, "restart_required": true})
     );
     finish(setup, gateway);

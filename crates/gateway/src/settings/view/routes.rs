@@ -23,7 +23,7 @@ use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, s
 use crate::http::registry::{Access, ROUTES, Route};
 
 use super::entries::Entry;
-use super::{config, env};
+use super::{View, config, env};
 
 /// How long the disk work of a read may take before 500
 /// `blocking_task_failed` (decision 13).
@@ -74,7 +74,8 @@ static CONFIG: Route = Route {
         id: "get_config",
         description: "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. \
             A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. \
-            The values in effect can differ from the file when it was changed by hand after the start. It changes nothing.",
+            The values in effect can differ from the file when it was changed by hand after the start. \
+            It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
         query: &[],
@@ -98,27 +99,44 @@ pub(crate) struct ConfigAnswer {
     config: serde_json::Map<String, serde_json::Value>,
     /// Every setting's entry, by `<section>.<key>`.
     settings: BTreeMap<String, Entry>,
+    /// The settings' revision (E-1.1), also in `ETag`.
+    pub(crate) revision: String,
+}
+
+/// `GET /admin/config`'s answer, read now from `view`: the revision
+/// first, then the content, so a change in between leaves the revision
+/// stale and the next write is refused (E-1.2), never undoing it.
+/// `between` runs between the two reads (a test hook).
+pub(crate) fn config_answer(
+    view: &View,
+    between: &dyn Fn(),
+) -> Result<ConfigAnswer, (std::path::PathBuf, String)> {
+    let revision = view.revision();
+    between();
+    // The saved keys as they are on disk now, so a key an apply saved or
+    // removed shows as it is (S-2.6).
+    let saved = view
+        .staging()
+        .and_then(|staging| staging.store.raw().ok())
+        .map_or_else(
+            || view.report().saved().to_vec(),
+            |keys| keys.iter().map(|raw| raw.setting().to_owned()).collect(),
+        );
+    let file = config::read(view.settings_file(), &saved);
+    let settings = view.report().settings(&|name| std::env::var_os(name));
+    file.map(|config| ConfigAnswer {
+        config,
+        settings,
+        revision,
+    })
+    .map_err(|reason| (view.settings_file().to_path_buf(), reason))
 }
 
 /// `GET /admin/config` (S-2.6).
 fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
-        let work = tokio::task::spawn_blocking(move || {
-            // The saved keys as they are on disk now, so a key an apply
-            // saved or removed shows as it is (S-2.6).
-            let saved = view
-                .staging()
-                .and_then(|staging| staging.store.raw().ok())
-                .map_or_else(
-                    || view.report().saved().to_vec(),
-                    |keys| keys.iter().map(|raw| raw.setting().to_owned()).collect(),
-                );
-            let file = config::read(view.settings_file(), &saved);
-            let settings = view.report().settings(&|name| std::env::var_os(name));
-            file.map(|config| ConfigAnswer { config, settings })
-                .map_err(|reason| (view.settings_file().to_path_buf(), reason))
-        });
+        let work = tokio::task::spawn_blocking(move || config_answer(&view, &|| {}));
         let read = match tokio::time::timeout(DISK_WAIT, work).await {
             Ok(Ok(read)) => read,
             Ok(Err(error)) => {
@@ -130,9 +148,12 @@ fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
             Err(_) => return task_failed("the settings file", "the disk did not answer in time"),
         };
         match read {
-            Ok(answer) => json(
-                StatusCode::OK,
-                serde_json::to_vec(&answer).unwrap_or_default(),
+            Ok(answer) => crate::settings::revision::with_etag(
+                json(
+                    StatusCode::OK,
+                    serde_json::to_vec(&answer).unwrap_or_default(),
+                ),
+                &answer.revision,
             ),
             Err((file, reason)) => {
                 // The reason names the file and a line, never a value.

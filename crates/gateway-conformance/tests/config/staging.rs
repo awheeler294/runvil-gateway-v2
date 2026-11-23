@@ -15,6 +15,8 @@ use gateway_conformance::http::{RawResponse, exchange, request};
 use gateway_conformance::{GatewayCommand, NO_HF, RunningGateway, TestHome};
 use serde_json::{Value, json};
 
+pub(super) use super::revisions::{bare, revised};
+
 /// The Gateway's key, written in the file.
 pub(super) const KEY: &str = "staging-test-key-0123456789";
 
@@ -61,10 +63,10 @@ pub(super) fn send(found: &Discovery, method: &str, path: &str, body: Option<&st
     exchange(port, &text).unwrap()
 }
 
-/// `PUT /admin/config` with `config`.
+/// `PUT /admin/config` with `config`, at the revision now (E-1.2).
 pub(super) fn stage(found: &Discovery, config: &Value) -> RawResponse {
     let body = json!({"config": config}).to_string();
-    send(found, "PUT", "/admin/config", Some(&body))
+    send(found, "PUT", &revised(found, "/admin/config"), Some(&body))
 }
 
 /// `GET path` with the key, as JSON.
@@ -145,7 +147,7 @@ fn s2_7_a_staged_edit_changes_nothing_until_applied() {
     let answer = stage(&found, &edited);
     assert_eq!(answer.status, 200, "{}", answer.text());
     assert_eq!(
-        answer.json().unwrap(),
+        bare(answer.json().unwrap()),
         json!({"staged": [next(&home).display().to_string()]})
     );
     // The file, `config` and the value in effect are as they were.
@@ -301,12 +303,12 @@ fn s2_7_a_typed_key_is_in_no_file_answer_or_log_line() {
 fn s2_8_review_and_dirty_answers() {
     let (home, gateway, found) = start("s2_8_review_and_dirty_answers", &file(""));
     assert_eq!(
-        get(&found, "/admin/config-pending"),
+        bare(get(&found, "/admin/config-pending")),
         json!({"pending": false, "config": null, "changes": [], "restart_required": false,
                "profile": {"active_profile": null}})
     );
     assert_eq!(
-        get(&found, "/admin/config-dirty"),
+        bare(get(&found, "/admin/config-dirty")),
         json!({"dirty": false, "files": [], "sections": []})
     );
     let mut edited = config(&found);
@@ -324,7 +326,7 @@ fn s2_8_review_and_dirty_answers() {
         ])
     );
     assert_eq!(
-        get(&found, "/admin/config-dirty"),
+        bare(get(&found, "/admin/config-dirty")),
         json!({"dirty": true, "files": [settings_path(&home).display().to_string()],
                "sections": ["local", "stt"]})
     );
@@ -344,7 +346,7 @@ fn s2_10_revert_deletes_only_staged_files() {
     let answer = send(&found, "POST", "/admin/config-revert", None);
     assert_eq!(answer.status, 200, "{}", answer.text());
     assert_eq!(
-        answer.json().unwrap(),
+        bare(answer.json().unwrap()),
         json!({"reverted": [next(&home).display().to_string(), next_keys(&home).display().to_string()]})
     );
     assert!(!next(&home).exists() && !next_keys(&home).exists());
@@ -352,7 +354,7 @@ fn s2_10_revert_deletes_only_staged_files() {
     assert_eq!(fs::read_to_string(&state).ok(), state_text);
     // Nothing staged: nothing deleted.
     let answer = send(&found, "POST", "/admin/config-revert", None);
-    assert_eq!(answer.json().unwrap(), json!({"reverted": []}));
+    assert_eq!(bare(answer.json().unwrap()), json!({"reverted": []}));
     assert!(!dirty(&found));
     finish(home, gateway);
 }
@@ -456,7 +458,8 @@ fn s2_17_s2_2_s2_7_values_a_variable_decides_are_refused() {
 fn s2_7_malformed_bodies_are_400() {
     let (home, gateway, found) = start("s2_7_malformed_bodies_are_400", &file(""));
     for body in ["not json", "[1]", "{}", r#"{"config": "all"}"#] {
-        let (status, code, _) = refusal(&send(&found, "PUT", "/admin/config", Some(body)));
+        let path = revised(&found, "/admin/config");
+        let (status, code, _) = refusal(&send(&found, "PUT", &path, Some(body)));
         assert_eq!(
             (status, code.as_str()),
             (400, "malformed_request"),

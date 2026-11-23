@@ -22,3 +22,6 @@ on what's new. Newest last.
 - **12:13 AM, 13.6, feature 26 part f: saved settings take effect without a restart where they can.**
   Feature 26 is now finished behind the scenes: a new model entry can be loaded at once, and
   a removed one stops taking chats. The Settings page's part needs a sketch first.
+- **12:48 AM, 13.7, feature 3: your three answers from sprint 10.**
+  A "#" link inside a model card now jumps within the card instead of opening Local; a model
+  whose header can't be read loads with 32,768 tokens; this computer's addresses skip any proxy.

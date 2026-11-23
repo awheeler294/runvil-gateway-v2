@@ -19,7 +19,7 @@ use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::review::{self, Dirty, Pending, Review};
+use super::review::{self, Dirty, Pending};
 use super::{Place, Refusal, files, stage};
 use crate::http::Gate;
 use crate::http::body::read_json;
@@ -29,6 +29,7 @@ use crate::http::registry::operation::{
 };
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::lock::Late;
+use crate::settings::revision;
 
 /// How long staging may take, waiting for another edit included: its
 /// checks parse every chat template it changes (S-11.20).
@@ -52,15 +53,15 @@ static STAGE: Route = Route {
         description: "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. \
             Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. \
             Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. \
-            Staging again replaces the staged edit. To see it, use review_staged_config; to drop it, revert_staged_config.",
+            Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it.",
         tag: Tag::Settings,
         marks: Marks {
             applies: Applies::Staged,
             restart: true,
             destructive: false,
         },
-        query: &[],
-        headers: &[],
+        query: &[revision::QUERY],
+        headers: &[revision::HEADER],
         body: Some(RequestBody {
             schema: schema::<StageRequest>,
             example: include_str!("../examples/stage_config-request.json"),
@@ -89,7 +90,7 @@ static PENDING: Route = Route {
     doc: Operation {
         id: "review_staged_config",
         description: "Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. \
-            Keys show only as \"***\" or null. It also gives the saved profile selection. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.",
+            Keys show only as \"***\" or null. It also gives the saved profile selection and the settings' revision (also in ETag), which a write sends back. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.",
         tag: Tag::Settings,
         marks: Marks::READ,
         query: &[],
@@ -119,7 +120,7 @@ static DIRTY: Route = Route {
     doc: Operation {
         id: "config_dirty",
         description: "Says whether an edit is staged, which settings files it would change and which top-level sections differ. \
-            It checks nothing, so a page may ask it often. It changes nothing; for the changes themselves, use review_staged_config.",
+            It checks nothing, so a page may ask it often; its revision (also in ETag) changes whenever the settings or the staged edit change. It changes nothing; for the changes themselves, use review_staged_config.",
         tag: Tag::Settings,
         marks: Marks::READ,
         query: &[],
@@ -149,11 +150,12 @@ static REVERT: Route = Route {
     doc: Operation {
         id: "revert_staged_config",
         description: "Discards the staged edit by deleting its files. The settings file, the saved keys and the profile selection are untouched, and nothing running changes. \
-            With nothing staged it deletes nothing. To change the settings, stage a new edit with stage_config.",
+            With nothing staged it deletes nothing. To change the settings, stage a new edit with stage_config. \
+            It needs no revision, but one sent is checked.",
         tag: Tag::Settings,
         marks: Marks::DESTRUCTIVE,
-        query: &[],
-        headers: &[],
+        query: &[revision::QUERY],
+        headers: &[revision::HEADER],
         body: None,
         answers: &[Answer {
             status: 200,
@@ -187,6 +189,8 @@ pub(crate) struct StageRequest {
 pub(crate) struct StageAnswer {
     /// Each staged file written.
     staged: Vec<String>,
+    /// The settings' revision after this write (E-1.1).
+    revision: String,
 }
 
 /// `POST /admin/config-revert`'s answer (S-2.10).
@@ -194,6 +198,8 @@ pub(crate) struct StageAnswer {
 pub(crate) struct RevertAnswer {
     /// Each staged file deleted; empty when nothing was staged.
     reverted: Vec<String>,
+    /// The settings' revision after this revert (E-1.1).
+    revision: String,
 }
 
 /// The paths as text.
@@ -253,6 +259,11 @@ pub(crate) fn not_set_up() -> Response {
 fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
+        // A write names the revision it was made from (E-1.2).
+        let asked = match revision::asked(&parts, true) {
+            Ok(asked) => asked,
+            Err(error) => return error.into_response(),
+        };
         let body = match read_json(&parts, body).await {
             Ok(body) => body,
             Err(error) => return error.into_response(),
@@ -265,12 +276,16 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         // Past this, the work gives up before writing (S-2.7: a request that
         // timed out stages nothing).
         let deadline = Instant::now() + STAGE_WAIT;
+        let checked = Arc::clone(&view);
         let staged = view
             .edits()
             .run(STAGE_WAIT, move || {
+                // Under the lock, so nothing changes between the check and
+                // the write.
+                revision::check(asked.as_deref(), &checked.revision())?;
                 let var = |name: &str| std::env::var(name).ok();
                 let var_os = |name: &str| std::env::var_os(name);
-                stage(
+                let staged = stage(
                     &Place {
                         settings_file: &settings_file,
                         store: &staging.store,
@@ -280,17 +295,20 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                         deadline: Some(deadline),
                     },
                     &body,
-                )
+                );
+                Ok::<_, ApiError>((staged, checked.revision()))
             })
             .await;
         match staged {
-            Ok(Ok(staged)) => {
+            Ok(Ok((Ok(staged), revision))) => {
                 tracing::info!("staged a settings edit");
                 ok(&StageAnswer {
                     staged: texts(staged),
+                    revision,
                 })
             }
-            Ok(Err(refusal)) => refused(refusal),
+            Ok(Ok((Err(refusal), _))) => refused(refusal),
+            Ok(Err(error)) => error.into_response(),
             Err(why) => late("staging the settings edit", &why),
         }
     })
@@ -335,20 +353,13 @@ fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let running_profile = gate.profiles.running().map(str::to_owned);
         let work = {
             let view = Arc::clone(&view);
-            move || {
-                let settings = view.report().settings(&|name| std::env::var_os(name));
-                review::pending(&Review {
-                    settings_file: view.settings_file(),
-                    store: &staging.store,
-                    state_file: &staging.state_file,
-                    running: staging.live.get().written.table(),
-                    settings: &settings,
-                    running_profile: running_profile.as_deref(),
-                })
-            }
+            move || review::pending_now(&view, &staging, running_profile.as_deref(), &|| {})
         };
         match view.edits().run(DISK_WAIT, work).await {
-            Ok(Ok(pending)) => ok(&pending),
+            Ok(Ok(pending)) => {
+                let tag = pending.revision.clone();
+                revision::with_etag(ok(&pending), &tag)
+            }
             Ok(Err(reason)) => pending_error(&reason),
             Err(why) => late("reading the staged edit", &why),
         }
@@ -375,11 +386,12 @@ fn get_dirty(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let Some(staging) = view.staging().cloned() else {
             return not_set_up();
         };
-        let work = tokio::task::spawn_blocking(move || {
-            review::dirty(view.settings_file(), &staging.store)
-        });
+        let work = tokio::task::spawn_blocking(move || review::dirty_now(&view, &staging, &|| {}));
         match tokio::time::timeout(DISK_WAIT, work).await {
-            Ok(Ok(Ok(dirty))) => ok(&dirty),
+            Ok(Ok(Ok(dirty))) => {
+                let tag = dirty.revision.clone();
+                revision::with_etag(ok(&dirty), &tag)
+            }
             Ok(Ok(Err(reason))) => pending_error(&reason),
             Ok(Err(error)) => late("reading the staged edit", &Late::Stopped(error.to_string())),
             Err(_) => late("reading the staged edit", &Late::TimedOut),
@@ -388,33 +400,74 @@ fn get_dirty(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
 }
 
 /// `POST /admin/config-revert` (S-2.10).
-fn post_revert(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+fn post_revert(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         let Some(staging) = view.staging().cloned() else {
             return not_set_up();
         };
+        // A revert needs no revision, but one sent is checked (E-1.2).
+        let asked = match revision::asked(&request.into_parts().0, false) {
+            Ok(asked) => asked,
+            Err(error) => return error.into_response(),
+        };
+        let deadline = Instant::now() + DISK_WAIT;
+        // A stale revision cancels no apply either: it is checked before
+        // the cancel, and again under the lock.
+        if let Some(asked) = asked.as_deref()
+            && let Some(answer) = stale_now(&view, asked).await
+        {
+            return answer;
+        }
         let settings_file = view.settings_file().to_path_buf();
         // A revert during an apply cancels the apply first (S-2.9).
         view.edits().cancel_applies();
-        let deadline = Instant::now() + DISK_WAIT;
+        let checked = Arc::clone(&view);
         let work = move || {
+            revision::check(asked.as_deref(), &checked.revision()).map_err(Err)?;
             if Instant::now() >= deadline {
-                return Err("it did not start in time; nothing was deleted".to_owned());
+                return Err(Ok(
+                    "it did not start in time; nothing was deleted".to_owned()
+                ));
             }
-            files::revert(&settings_file, &staging.store)
+            let reverted = files::revert(&settings_file, &staging.store).map_err(Ok)?;
+            Ok((reverted, checked.revision()))
         };
         match view.edits().run(DISK_WAIT, work).await {
-            Ok(Ok(reverted)) => {
+            Ok(Ok((reverted, revision))) => {
                 if !reverted.is_empty() {
                     tracing::info!("reverted the staged settings edit");
                 }
                 ok(&RevertAnswer {
                     reverted: texts(reverted),
+                    revision,
                 })
             }
-            Ok(Err(reason)) => server_error("config_write_error", &reason, reason.clone()),
+            Ok(Err(Err(error))) => error.into_response(),
+            Ok(Err(Ok(reason))) => server_error("config_write_error", &reason, reason.clone()),
             Err(why) => late("reverting the staged edit", &why),
         }
     })
+}
+
+/// The refusal's answer when `asked` is not the revision now (E-1.2),
+/// read without the edit lock, or when it cannot be read in time; `None`
+/// when it is current.
+async fn stale_now(view: &Arc<crate::settings::view::View>, asked: &[String]) -> Option<Response> {
+    let read = Arc::clone(view);
+    let now = tokio::time::timeout(
+        DISK_WAIT,
+        tokio::task::spawn_blocking(move || read.revision()),
+    )
+    .await;
+    match now {
+        Ok(Ok(now)) => revision::check(Some(asked), &now)
+            .err()
+            .map(ApiError::into_response),
+        Ok(Err(error)) => Some(late(
+            "reverting the staged edit",
+            &Late::Stopped(error.to_string()),
+        )),
+        Err(_) => Some(late("reverting the staged edit", &Late::TimedOut)),
+    }
 }

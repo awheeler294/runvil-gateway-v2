@@ -4,6 +4,12 @@
 
 import type { Applies, Card, Cpu, Disk, ProgressSummary, Ram } from "./api.ts";
 
+/** What to show in the file manager (S-19.31). */
+export interface RevealRequest {
+  model?: string | null;
+  path?: string | null;
+}
+
 /** `POST /admin/reveal`'s answer (S-19.31). */
 export interface Revealed {
   path: string;
@@ -12,6 +18,7 @@ export interface Revealed {
 /** `POST /admin/config-revert`'s answer (S-2.10). */
 export interface RevertAnswer {
   reverted: string[];
+  revision: string;
 }
 
 /** A secret's state (S-2.12). */
@@ -41,6 +48,7 @@ export type Source = "command_line" | "file" | "environment" | "stored" | "defau
 /** `PUT /admin/config`'s answer (S-2.7). */
 export interface StageAnswer {
   staged: string[];
+  revision: string;
 }
 
 /** A whole configuration to stage (S-2.7). */

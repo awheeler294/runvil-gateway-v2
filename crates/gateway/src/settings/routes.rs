@@ -37,7 +37,7 @@ static PROFILES: Route = Route {
         id: "list_profiles",
         description: "Lists the names of the profiles the settings file defines, in the file's order. \
             A profile is the set of models loaded when the Gateway starts. \
-            It changes nothing. \
+            It changes nothing; its ETag is the settings' revision. \
             To see which profile is running, use get_status; to choose the one the next start uses, use switch_profile instead.",
         tag: Tag::Status,
         marks: Marks::READ,
@@ -107,12 +107,23 @@ fn profiles(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let body = Profiles {
             profiles: &gate.profiles.names(),
         };
-        json(
+        let answer = json(
             StatusCode::OK,
             serde_json::to_vec(&body).unwrap_or_default(),
-        )
+        );
+        // The revision only in ETag: the body is the contract's (C-7.1,
+        // E-1.1). A disk too slow to read it leaves the header out.
+        let view = Arc::clone(&gate.view);
+        let read = tokio::task::spawn_blocking(move || view.revision());
+        match tokio::time::timeout(REVISION_WAIT, read).await {
+            Ok(Ok(revision)) => crate::settings::revision::with_etag(answer, &revision),
+            _ => answer,
+        }
     })
 }
+
+/// How long `GET /admin/profiles` waits for the revision.
+const REVISION_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// `POST /admin/switch-profile`'s body (C-7.3), for the OpenAPI document
 /// only: the route reads the body itself, so its refusals keep the
