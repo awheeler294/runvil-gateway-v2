@@ -154,6 +154,13 @@ impl Problem {
 pub(crate) struct Problems(Vec<Problem>);
 
 impl Problems {
+    /// Each problem's message, written again through `write`.
+    pub(crate) fn rewrite(&mut self, write: impl Fn(&str) -> String) {
+        for problem in &mut self.0 {
+            problem.message = write(&problem.message);
+        }
+    }
+
     /// Adds `message`, about the document as a whole.
     pub(crate) fn push(&mut self, message: impl Into<String>) {
         self.0.push(Problem::at(Place::whole(), message));

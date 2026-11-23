@@ -143,10 +143,16 @@ fn s2_9_e1_3_a_settings_file_edited_since_staging_is_refused_until_staged_again(
     drop(home.scratch);
 }
 
+/// [`BASE`] with the Hugging Face token written by hand as a reference.
+fn with_token_reference() -> String {
+    format!("{BASE}\n[hf]\ntoken = \"${{APPLY_TEST_TOKEN}}\"\n")
+}
+
 #[test]
 fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
-    let home = Home::new("no-longer", BASE);
-    let mut config = base(1);
+    // The reference is the owner's own, written by hand (decision 398).
+    let home = Home::new("no-longer", &with_token_reference());
+    let mut config = base(2);
     config["hf"] = json!({"token": "${APPLY_TEST_TOKEN}"});
     home.stage_with(&config, &[("APPLY_TEST_TOKEN", "hf_from_the_variable")]);
     let before = home.files();
@@ -159,8 +165,8 @@ fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
 
 #[test]
 fn e1_5_an_apply_refusal_lists_its_problems_with_empty_pointers() {
-    let home = Home::new("e1_5_apply", BASE);
-    let mut config = base(1);
+    let home = Home::new("e1_5_apply", &with_token_reference());
+    let mut config = base(2);
     config["hf"] = json!({"token": "${APPLY_TEST_TOKEN}"});
     home.stage_with(&config, &[("APPLY_TEST_TOKEN", "hf_from_the_variable")]);
     // The apply sends no body: every pointer is "" (decision 391).

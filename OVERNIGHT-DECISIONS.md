@@ -2475,3 +2475,38 @@ The owner is asleep; these are within the spec and easy to change later.
      now.
 404. **Both questions of decision 403 go to the spec side** (the owner,
      2026-11-23; SPEC-QUESTIONS.md rows 31 and 32); nothing is built now.
+405. **The "changes not applied" bar sketch is approved** (the owner,
+     2026-11-23; `sketches/changes-not-applied-bar.html`), with its four
+     choices as sketched: the bar at the top of every screen in the mock's
+     orange with the count; Review opens a list under the bar; Revert asks
+     in a small panel; the restart notice is amber with no close button.
+406. **A staged write refuses a `${NAME}` reference in every setting, not
+     only key fields** (the owner, 2026-11-23, answering the 14.2 review),
+     unless the current settings (staged, else on disk) already hold the
+     same reference in the same place (same item; same address for
+     connections and web search). Messages never quote a resolved value
+     (14.2 review). Built in 14.2; SPEC-QUESTIONS.md row 27 updated.
+407. **A stale staged edit may restore a reference the owner removed by
+     hand, to the same place** (the owner, 2026-11-23: accept as is;
+     revert clears it).
+408. **No context size box on the Remote page for now:** the size comes
+     from the provider or the model sheet (the owner, 2026-11-23). An
+     override box is on LATER.md. If the spec doesn't allow taking the
+     size from the provider's own answer, 29a-1 asks the owner.
+409. **Screens for named keys and the request monitor go on LATER.md**
+     (the owner, 2026-11-23).
+410. **The Stop button sketch (`sketches/stop-button.html`) is reviewed by
+     the owner when feature 35 starts** (the owner, 2026-11-23).
+
+## Sprint 14, milestone 14.2 (feature 26: references only by hand edit)
+
+411. **What 14.2 settles (with the reviews):** in `api_key`, the Hugging
+     Face token and the web-search key only a lone `${NAME}` is a reference
+     (other text is saved encrypted and never resolved); in every other
+     setting, header values included, any `${` counts. "Current" is the
+     staged edit, else the file on disk (decision 379). In a list, a
+     reference is kept only at the same position (so the page can't remove
+     an earlier item before a hand-written reference). Changing an online
+     model's `endpoints`, or the address of a connection it names, counts
+     as moving its references. Messages put a variable's name back where
+     its value would appear; guessing values through that is on LATER.md.

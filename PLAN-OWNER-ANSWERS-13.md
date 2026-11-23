@@ -73,3 +73,85 @@ Left: the log does not yet hide header or `env` values by their text
   failing first) and the outside `hidden_values` test check it.
 - Findings 2 and 3: no change (for the owner). Proposed decisions 1-3
   accepted by the conductor.
+
+## Done: 14.2 (milestone 14.2)
+
+What the Gateway now does (feature 26, decision 398):
+- `PUT /admin/config` and its dry run refuse (422 `config_write_rejected`,
+  one problem per place in `error.errors`, pointing at the field, with the
+  hint "References can only be written by editing gateway.toml by hand;
+  send the key itself instead.") a `${NAME}` reference in a key that the
+  current settings (the staged edit, else the file on disk) do not already
+  hold for the same item at the same address. The keys: the Hugging Face
+  token, the web-search key, each connection's `api_key` (one `${NAME}`
+  and nothing else; other text there is a new key, saved encrypted and
+  never resolved) and each header value (any `${` not written `$${`, since
+  header values are written into the file and resolved).
+- Refused: a new connection or web-search section with a reference,
+  another reference in place of the one there, the reference under another
+  connection's name, and the same connection (or web search) at a changed
+  `base_url` with its reference still in it (before, it was silently
+  dropped). Kept: a reference sent back unchanged (a round trip).
+- `[server] api_key` and a model's `env` were already hand-edit only
+  (S-2.11, S-11.24): that rule already refuses a reference added or
+  changed there, and keeps one sent back (a test now shows it).
+- Hand edits of `gateway.toml` work as before; settings that are not keys
+  (paths, favourites) are not affected.
+
+Files: new `stage/references.rs` (and its tests), `stage.rs` (+3 lines,
+456), `stage/secrets.rs` (doc only); tests changed: `settings/apply-tests.rs`
+(the reference is now hand-written), conformance `config/apply.rs` (a
+favourite in place of the token) and `config/hidden_values.rs` (a move
+without the reference); new conformance `config/references.rs`.
+
+Left: nothing for 14.2. Settings routes built later (the endpoint routes,
+the token route, E-1.6/E-1.7) must stage through the same check.
+
+### Review fixes (14.2)
+
+- Finding 2 (S-2.12, E-1.5): the checks' messages quoted values after
+  `${NAME}` was resolved, so a dry run could read a variable back (for
+  example a `[[model]]` named `${OPENAI_API_KEY}`). Now every value a
+  reference gave is written back as the reference in every problem and
+  note, at start-up (so the log too), in staging, dry runs and the apply's
+  re-check, and in the TOML type error after resolving
+  (`expand::used`/`written_back`, `Problems::rewrite`). Tests (seen
+  failing first): inside `s2_12_a_check_message_never_shows_a_variables_value`,
+  `s2_12_values_are_written_back_as_their_references`,
+  `s2_12_a_staging_refusal_never_shows_a_variables_value`; outside
+  `s2_12_a_refusal_never_shows_a_variables_value` (dry run, PUT and log).
+  `settings.rs`' `checked_document` moved to the new `settings/checked.rs`
+  (500-line limit).
+- Finding 1 (decision 406): the rule now covers every setting, not only
+  keys (this replaces "settings that are not keys are not affected"
+  above). A reference is kept only at the same key, in the entry with the
+  same label, at the same place in a list of values, and for a connection
+  or the web search at the same `base_url`. In `api_key` and `token` only a
+  lone `${NAME}` counts; elsewhere any `${` not written `$${`. Tests (seen
+  failing first): inside `s2_7_staged_write_cannot_add_a_reference_to_any_setting`,
+  `s2_7_staged_write_cannot_move_a_reference_in_any_setting` (plus
+  `s2_7_a_reference_in_any_setting_sent_back_unchanged_is_kept`); outside
+  `s2_7_staged_write_cannot_add_a_reference_to_any_setting`.
+- Changed tests: the two outside apply-refusal tests (`config/apply.rs`,
+  `config/errors.rs`) staged a new `${NAME}` favourite and removed `.env`
+  before the apply. A hand-written reference can't fail that way (`.env`
+  is loaded into the Gateway's environment at start), so they now stage a
+  cache folder whose parent is removed before the apply (S-2.17).
+- Finding 3: accepted as is, no change.
+- Re-check fix 1: the lone-`${NAME}` rule was chosen by the key's name, so
+  a header named `token` or `api_key` (`Bearer ${X}`) slipped through. It
+  now applies only at the three key places, found by position (`hf.token`,
+  `tools.web_search.api_key`, `endpoint[].api_key`); header values always
+  take the any-`${` rule.
+- Re-check fix 2 (decision 406 for online models): a `[[model]]` whose
+  `endpoints` changed, or one of whose connections is at another address
+  (or gone), holds no reference in place; any reference in it is refused.
+  An entry with no references is not affected.
+- Tests (each seen failing first): inside
+  `s2_7_a_header_named_like_a_key_takes_any_reference`,
+  `s2_7_changing_a_models_connections_moves_its_references`; outside
+  `s2_7_a_header_or_an_online_model_cannot_move_a_reference`. The outside
+  file now has an online model with a reference, so the move test expects
+  its `upstream` too. Proposed decision (c), same position in a list, was
+  accepted; review finding 2's guess-testing through messages goes on the
+  later list.

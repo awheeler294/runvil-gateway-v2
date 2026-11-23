@@ -184,3 +184,22 @@ fn e1_5_an_overlap_points_at_the_folder_setting_sent() {
     );
     drop(home.scratch);
 }
+
+#[test]
+fn s2_12_a_staging_refusal_never_shows_a_variables_value() {
+    // 14.2 review, finding 2: a name that is a reference is quoted as
+    // written, never as the value it gives.
+    let home = Home::new("s2_12_no_value", BASE);
+    let marker = "env-marker-3e2d1c0b9a";
+    let mut config = base(1);
+    config["model"] = json!([{"name": "${S2_12_NAME}"}]);
+    config["alias"] = json!([{"name": "${S2_12_NAME}!", "model": ""}]);
+    let refusal = home.stage_with(&config, &[("S2_12_NAME", marker)]);
+    let Err(Refusal::Rejected(refused)) = refusal else {
+        panic!("not refused: {refusal:?}");
+    };
+    let shown = format!("{refused:?}");
+    assert!(!shown.contains(marker), "{shown}");
+    assert!(shown.contains("${S2_12_NAME}"), "{shown}");
+    drop(home.scratch);
+}

@@ -115,8 +115,8 @@ issue's address) so pushes still pass, until you decide what to do.
 6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
    bar (problem 3; the bar is not in your mock, so a sketch first). Moved
    right after 29a-1 (your order, 2026-11-23) so you add providers through
-   the page, not by editing the settings file. The bar's sketch is written
-   early in sprint 14, so your OK is in hand before 34a starts; any other
+   the page, not by editing the settings file. The bar's sketch is approved
+   (2026-11-23, `sketches/changes-not-applied-bar.html`); any other
    part of the page not in your mock gets its own sketch the same way. The
    model-folders screen follows the bar (sketch approved). Until 29a-2 and
    29a-3, the page offers only OpenAI-style providers; each later part

@@ -47,9 +47,11 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use checked::checked_document;
 use problem::{Place, Problems};
 
 pub(crate) mod apply;
+mod checked;
 pub(crate) mod dot_env;
 mod expand;
 mod first_run;
@@ -409,8 +411,15 @@ pub(crate) fn parse_against(
         &mut problems,
     );
     let timeouts = document.timeouts.checked(&mut problems);
-    // A problem two checks both find is said once.
+    // A problem two checks both find is said once. Messages and notes quote
+    // values as written, never what a reference gave (S-2.12).
     problems.dedupe();
+    let used = expand::used(&[written.table()], var);
+    problems.rewrite(|message| expand::written_back(message, &used));
+    let notes = notes
+        .iter()
+        .map(|note| expand::written_back(note, &used))
+        .collect();
     let api_key = match server.api_key {
         Some(key) => Some(key),
         None if !key_written && problems.is_empty() => Some(own_key()?),
@@ -444,50 +453,6 @@ pub(crate) fn parse_against(
             problems,
         }),
     }
-}
-
-/// The document in `text`, read from `path`, once its references are
-/// resolved through `var` and every key is checked ([`schema`], [`rules`],
-/// [`model_edits`] against `on_disk`, [`model_paths`]), adding to the problems and notes;
-/// also whether `[server] api_key` was written at all, and the file as
-/// written.
-fn checked_document(
-    path: &Path,
-    text: &str,
-    var: &dyn Fn(&str) -> Option<String>,
-    (problems, notes): (&mut Problems, &mut Vec<String>),
-    on_disk: Option<&toml::Table>,
-) -> Result<(Document, bool, view::Written), SettingsError> {
-    let syntax = |message: String, span: Option<std::ops::Range<usize>>| {
-        let message = hide::hide_written_keys(message.trim(), text);
-        let message = match span {
-            Some(span) => {
-                let line = text.get(..span.start).unwrap_or(text).matches('\n').count() + 1;
-                format!("line {line}: {message}")
-            }
-            None => message,
-        };
-        SettingsError::Parse {
-            path: path.to_path_buf(),
-            message,
-        }
-    };
-    let mut table: toml::Table =
-        toml::from_str(text).map_err(|error| syntax(error.message().to_owned(), error.span()))?;
-    let written = view::Written::new(table.clone());
-    expand::expand(&mut table, var, problems);
-    let key_written = table
-        .get("server")
-        .and_then(toml::Value::as_table)
-        .is_some_and(|server| server.contains_key("api_key"));
-    let kept = schema::check(&mut table, problems, notes);
-    rules::check(&table, &kept, problems);
-    model_edits::check(&table, on_disk, &kept, problems);
-    let document: Document = toml::Value::Table(table)
-        .try_into()
-        .map_err(|error: toml::de::Error| syntax(error.message().to_owned(), None))?;
-    model_paths::check(&document.local_model, &kept, problems, notes);
-    Ok((document, key_written, written))
 }
 
 #[cfg(test)]

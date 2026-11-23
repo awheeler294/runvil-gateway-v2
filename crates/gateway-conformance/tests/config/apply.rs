@@ -184,14 +184,17 @@ fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
         "s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged",
         &file(""),
     );
-    // A `.env` made after the start: only staging reads it.
-    let dot_env = settings_path(&home).with_file_name(".env");
-    fs::write(&dot_env, "APPLY_TEST_TOKEN=hf_from_dot_env_0001\n").unwrap();
+    // A cache folder whose parent is removed after staging (S-2.17). (A
+    // staged write may not add a `${NAME}` reference, and `.env` is read
+    // into the Gateway's environment at start, so a reference can't be
+    // made to fail later: OVERNIGHT-DECISIONS.md 398, 406.)
+    let parent = home.root().join("apply-cache-parent");
+    fs::create_dir_all(&parent).unwrap();
     let mut edited = config(&found);
-    edited["hf"]["token"] = json!("${APPLY_TEST_TOKEN}");
+    edited["hf"]["cache_dir"] = json!(parent.join("hub").display().to_string());
     let staged = stage(&found, &edited);
     assert_eq!(staged.status, 200, "{}", staged.text());
-    fs::remove_file(&dot_env).unwrap();
+    fs::remove_dir(&parent).unwrap();
     let (status, code, message) = refusal(&send(
         &found,
         "POST",
@@ -199,7 +202,10 @@ fn s2_9_an_edit_that_no_longer_passes_is_422_and_stays_staged() {
         None,
     ));
     assert_eq!((status, code.as_str()), (422, "config_write_rejected"));
-    assert!(message.contains("APPLY_TEST_TOKEN"), "{message}");
+    assert!(
+        message.contains("The parent folder does not exist."),
+        "{message}"
+    );
     assert_eq!(read(&settings_path(&home)), file(""));
     assert!(dirty(&found));
     finish(home, gateway);

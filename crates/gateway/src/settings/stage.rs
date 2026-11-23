@@ -15,7 +15,8 @@
 //! (S-2.4, S-2.5, S-2.17 to S-2.20), every problem in one answer, with
 //! `${NAME}` resolved against the environment and `.env` as they are now.
 //! A refusal stages nothing. Keys are handled as [`secrets`] says, the
-//! values of headers and of a model's `env` as [`hidden_values`] says; the
+//! values of headers and of a model's `env` as [`hidden_values`] says, and
+//! a `${NAME}` reference as a key only as [`references`] allows; the
 //! staged file is the file on disk edited as [`document`] says. Who staged
 //! what is kept with the staged edit ([`review::by`], E-1.15). A dry run
 //! (`?dry_run=true`, E-1.4, [`dry_run`]) makes every check and writes
@@ -41,6 +42,7 @@ pub(crate) mod dry_run;
 pub(crate) mod files;
 mod hf_cache;
 mod hidden_values;
+mod references;
 mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
@@ -230,6 +232,7 @@ fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready
     let current = staged_file.as_ref().unwrap_or(&disk);
     plan.problems
         .extend(hidden_values::keep(&mut wanted, current, &disk));
+    plan.problems.extend(references::added(&sent, current));
     let text = document::merged(&disk_text, &wanted).map_err(Refusal::Unreadable)?;
     let staged: Table = text.parse().unwrap_or_default();
     let hand = refusals::hand_edits(&sent, &disk, &staged);
@@ -392,6 +395,9 @@ fn checked(
         }
     }
     problems.extend(more);
+    // Values quoted as written, never what a reference gave (S-2.12).
+    let used = expand::used(&[staged, disk], &var);
+    problems.rewrite(|message| expand::written_back(message, &used));
     problems.dedupe();
     (problems, settings)
 }

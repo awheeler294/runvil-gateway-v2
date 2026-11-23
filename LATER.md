@@ -249,3 +249,17 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   need a new library such as zeroize; 12.16 review).
 - The log hides a saved key by its exact text, so a very short key ("test")
   also blanks matching words; it never leaks a key (12.16 review).
+
+- **A box on the Remote page to type a model's context size** when the
+  provider and the model sheet give none (S-16.32 allows one; the owner,
+  2026-11-23: later; decision 408).
+- **A screen for named keys** (feature 27; the spec has routes but no screen;
+  the owner, 2026-11-23: later).
+- **A screen for the request monitor** (feature 28; the spec has routes but no
+  screen; the owner, 2026-11-23: later).
+- **A dry run can test guesses at a variable's value** (14.2 re-check):
+  messages put a variable's name back wherever its value appears, so an
+  alias named after a guess shows the name when the guess is right, and a
+  very short value or ordinary word is replaced across all messages. Low risk
+  for long keys; a value trimmed or escaped before it is quoted isn't caught
+  (decision 411).

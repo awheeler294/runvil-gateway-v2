@@ -11,7 +11,9 @@
 //!   the connection or web search section is not in the current settings
 //!   at all (a saved key left behind by a hand edit is never handed on),
 //!   it is a problem: `<setting>: there is no saved key to keep`.
-//! - One `${NAME}` reference is written to the file as a reference.
+//! - One `${NAME}` reference is written to the file as a reference (only
+//!   one the current settings already hold there: `super::references`
+//!   refuses any other).
 //! - Other text is a new key: saved encrypted in the staged store, and the
 //!   file gets no value for it. Blank text is written as it is, and counts
 //!   as no key.

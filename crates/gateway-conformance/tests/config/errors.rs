@@ -7,7 +7,7 @@
 use std::fs;
 
 use gateway_conformance::GatewayCommand;
-use gateway_conformance::discovery::{settings_path, start_live};
+use gateway_conformance::discovery::start_live;
 use gateway_conformance::http::{RawResponse, request};
 use serde_json::{Value, json};
 
@@ -157,16 +157,16 @@ fn e1_5_refusals_about_the_whole_request_have_an_empty_pointer() {
 #[test]
 fn e1_5_an_apply_refusal_lists_its_problems_with_empty_pointers() {
     let (home, gateway, found) = start("e1_5_an_apply_refusal_lists", &file(""));
-    let settings = settings_path(&home);
-    let dot_env = settings.with_file_name(".env");
-    fs::write(&dot_env, "E1_5_FAVORITE=a-model\n").unwrap();
+    // A cache folder whose parent is gone at apply (S-2.17; a staged write
+    // may not add a `${NAME}` reference, OVERNIGHT-DECISIONS.md 406).
+    let parent = home.root().join("e1-5-cache-parent");
+    fs::create_dir_all(&parent).unwrap();
     let mut edited = config(&found);
-    edited["ui"] = json!({"favorite_models": ["${E1_5_FAVORITE}"]});
+    edited["hf"]["cache_dir"] = json!(parent.join("hub").display().to_string());
     let staged = stage(&found, &edited);
     assert_eq!(staged.status, 200, "{}", staged.text());
-    // At apply the variable is no longer set: the apply sends no body, so
-    // every pointer is "".
-    fs::write(&dot_env, "").unwrap();
+    // The apply sends no body, so every pointer is "".
+    fs::remove_dir(&parent).unwrap();
     let answer = send(
         &found,
         "POST",
@@ -180,7 +180,7 @@ fn e1_5_an_apply_refusal_lists_its_problems_with_empty_pointers() {
     assert!(
         problems
             .iter()
-            .any(|(_, message, _)| message.contains("E1_5_FAVORITE")),
+            .any(|(_, message, _)| message.contains("The parent folder does not exist.")),
         "{problems:?}"
     );
     finish(home, gateway);

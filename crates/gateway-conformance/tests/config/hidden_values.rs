@@ -151,16 +151,18 @@ fn s2_7_stars_sent_back_keep_header_and_env_values() {
         fs::read_to_string(settings_path(&home)).unwrap(),
         written().replace("max_loaded_models = 1", "max_loaded_models = 2")
     );
-    // Sent to another address, the header's value stays behind.
+    // Sent to another address, the header's value stays behind. (The
+    // reference may not follow: milestone 14.2, `config/references.rs`.)
     let mut moved = config(&found);
     moved["endpoint"][0]["base_url"] = json!("https://elsewhere.example/v1");
+    moved["endpoint"][0]["headers"]
+        .as_object_mut()
+        .unwrap()
+        .remove("X-Ref");
     let answer = stage(&found, &moved);
     assert_eq!(answer.status, 200, "{}", answer.text());
     let pending = get(&found, "/admin/config-pending");
-    assert_eq!(
-        pending["config"]["endpoint"][0]["headers"],
-        json!({"X-Ref": "${RGW_REF}"})
-    );
+    assert_eq!(pending["config"]["endpoint"][0]["headers"], json!({}));
     let staged = fs::read_to_string(next(&home)).unwrap();
     assert!(!staged.contains(HEADER), "{staged}");
     gateway.kill().unwrap();
