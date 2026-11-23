@@ -9,6 +9,7 @@
 //! with their entries' own fields ([`fields`]). Clones share the states.
 
 pub(crate) mod fields;
+mod launched;
 pub(crate) mod list;
 mod routes;
 mod usage;
@@ -133,6 +134,10 @@ struct Entry {
     abandoned: bool,
     /// Why it runs on the processor, kept until unloaded (S-13.39).
     cpu_fallback: Option<super::fallback::Reason>,
+    /// The entry its model server was last started with (S-10.7).
+    launched: Option<crate::settings::LocalModel>,
+    /// Removed by an apply, waiting to be unloaded (S-10.27): not found.
+    removed: bool,
 }
 
 impl Entry {
@@ -156,6 +161,8 @@ impl Entry {
             restarts: 0,
             abandoned: false,
             cpu_fallback: None,
+            launched: None,
+            removed: false,
         }
     }
 }
@@ -286,7 +293,7 @@ impl Models {
             .unwrap_or_else(PoisonError::into_inner);
         entries
             .iter()
-            .find(|entry| entry.name == name)
+            .find(|entry| entry.name == name && !entry.removed)
             .map(|entry| Found {
                 state: entry.state,
                 upstream: entry.upstream.clone(),
@@ -302,7 +309,11 @@ impl Models {
             .entries
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        entries.iter().map(|entry| entry.name.clone()).collect()
+        entries
+            .iter()
+            .filter(|entry| !entry.removed)
+            .map(|entry| entry.name.clone())
+            .collect()
     }
 
     /// The names of the models whose model server is running and ready.
@@ -314,7 +325,9 @@ impl Models {
             .unwrap_or_else(PoisonError::into_inner);
         entries
             .iter()
-            .filter(|entry| entry.state == State::Ready && entry.upstream.is_some())
+            .filter(|entry| {
+                entry.state == State::Ready && entry.upstream.is_some() && !entry.removed
+            })
             .map(|entry| entry.name.clone())
             .collect()
     }

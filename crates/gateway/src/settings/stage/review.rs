@@ -127,7 +127,8 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
         });
     };
     let applied = review.store.raw().unwrap_or_default();
-    let staged_keys = files::staged_keys(review.settings_file, review.store)?;
+    let staged_keys =
+        files::staged_edit(review.settings_file, review.store)?.and_then(|(_, keys)| keys);
     let future = staged_keys.as_deref().unwrap_or(&applied);
     let config = shown(&staged, future, &|_| String::new());
     let running = shown(review.running, &applied, &Raw::mark);
@@ -154,7 +155,13 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
 /// nothing (S-2.8); why, when a staged file cannot be read.
 pub(crate) fn dirty(settings_file: &Path, store: &Store) -> Result<Dirty, String> {
     let staged = staged_table(settings_file)?;
-    let staged_keys = files::staged_keys(settings_file, store)?;
+    // Dirty checks nothing (S-2.8): an edit a review would call incomplete
+    // is still staged, so the page can offer Revert.
+    let staged_keys = match files::staged_edit(settings_file, store) {
+        Ok(edit) => edit.and_then(|(_, keys)| keys),
+        Err(why) if why == files::INCOMPLETE => None,
+        Err(why) => return Err(why),
+    };
     let mut files = Vec::new();
     let mut sections = BTreeSet::new();
     if let Some(staged) = &staged {

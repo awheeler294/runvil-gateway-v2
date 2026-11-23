@@ -272,3 +272,21 @@ async fn s18_37_a_link_s_file_is_found_once_it_is_downloaded() {
     assert_eq!(found.source, Source::Link);
     assert_eq!(found.file, Some(file));
 }
+
+#[tokio::test]
+async fn s10_27_a_stale_list_never_loads_a_removed_entry_under_its_old_name() {
+    let scratch = Scratch::new("target-removed");
+    let file = scratch.join("m.gguf");
+    std::fs::write(&file, qwen3().bytes()).unwrap();
+    let entries = vec![entry("m", &file.to_string_lossy())];
+    let models = Models::new(["m".to_owned()], 0);
+    let library = Arc::new(
+        Library::new(scratch.join("models"), entries, models)
+            .unwrap()
+            .with_wait(std::time::Duration::ZERO),
+    );
+    // The last list read holds the entry; then an apply removes it.
+    library.update_now();
+    library.set_local_models(Vec::new());
+    assert!(target(&library, Some("m")).await.is_none());
+}

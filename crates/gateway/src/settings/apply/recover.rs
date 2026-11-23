@@ -71,6 +71,10 @@ pub(crate) fn at_start(settings_file: &Path, store: &Store) -> Recovered {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             files::drop_lone_base(settings_file);
+            // Keys left by a stop in step c, after the staged file went.
+            if let Err(why) = files::drop_stale(settings_file, store) {
+                tracing::warn!("{why}");
+            }
             if !had_previous {
                 return Recovered::Nothing;
             }
@@ -102,8 +106,10 @@ pub(crate) fn at_start(settings_file: &Path, store: &Store) -> Recovered {
             ));
         }
     };
-    let keys = match files::staged_keys(settings_file, store) {
-        Ok(keys) => keys,
+    // The staged keys as the record names them; a keys file the record
+    // does not name (a stop while staging) leaves everything as it is.
+    let keys = match files::staged_edit(settings_file, store) {
+        Ok(edit) => edit.and_then(|(_, keys)| keys),
         Err(why) => return unknown(why),
     };
     // Whether step a had finished, when keys were staged.

@@ -91,9 +91,12 @@ async fn respond(served: &Served, mut request: Request) -> Response {
         Ok((route, params, credential)) => {
             request.extensions_mut().insert(params);
             request.extensions_mut().insert(credential);
-            request
-                .extensions_mut()
-                .insert(body::BodyLimit(served.gate.request_limit));
+            request.extensions_mut().insert(body::BodyLimit(
+                served
+                    .gate
+                    .request_limit
+                    .load(std::sync::atomic::Ordering::Relaxed),
+            ));
             (route.handler)(Arc::clone(&served.gate), request).await
         }
     }

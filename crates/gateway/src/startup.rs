@@ -374,7 +374,7 @@ async fn serving(
         system: Arc::clone(&system),
         library,
         hf: hf_area(places, settings, token.clone())?,
-        request_limit: settings.request_limit,
+        request_limit: std::sync::atomic::AtomicUsize::new(settings.request_limit),
         loads: Arc::clone(&loads),
         llama: Arc::clone(&manage),
         downloads: Arc::clone(&downloads),

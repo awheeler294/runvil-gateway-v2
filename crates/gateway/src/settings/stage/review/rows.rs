@@ -101,10 +101,37 @@ fn scrubbed(value: &Value) -> Value {
     }
 }
 
+/// The keys of a `[[local_model]]` entry that are not load settings
+/// (S-11.1): a change takes effect at apply, in the model list at once;
+/// so do the sampling defaults, `default_*` (S-2.26). `source` changes
+/// the model file, so it takes effect at the next load (the conductor's
+/// decision, 13.6 review).
+const NOT_LOAD_SETTINGS: &[&str] = &[
+    "name",
+    "kind",
+    "description",
+    "thinking",
+    "max_output",
+    "parallel_tool_calls",
+    "sha256",
+    "vram_gb",
+    "dominion",
+];
+
+/// Whether `key` of a `[[local_model]]` entry is a load setting.
+fn is_load_setting(key: &str) -> bool {
+    !NOT_LOAD_SETTINGS.contains(&key) && !key.starts_with("default_")
+}
+
 /// When a change to the section setting `path` takes effect: its entry's
-/// words (S-2.6); speech settings at the next start, web search and the
-/// keys with no effect at apply, anything else at the next start.
+/// words (S-2.6), or the next start for a setting this build does not yet
+/// take while running ([`crate::settings::live::NOT_YET_LIVE`]); speech
+/// settings at the next start, web search and the keys with no effect at
+/// apply, anything else at the next start.
 fn section_applies(path: &str) -> Applies {
+    if crate::settings::live::not_yet_live(path) {
+        return Applies::NextStart;
+    }
     if let Some(setting) = SETTINGS.iter().find(|setting| setting.name == path) {
         return setting.applies();
     }
@@ -120,7 +147,7 @@ fn section_applies(path: &str) -> Applies {
 fn entry_applies(section: &str, label: &str, key: Option<&str>, context: &Context<'_>) -> Applies {
     match (section, key) {
         ("local_model", Some("env")) => Applies::NextStart,
-        ("local_model", Some(key)) if !key.starts_with("default_") => Applies::NextLoad,
+        ("local_model", Some(key)) if is_load_setting(key) => Applies::NextLoad,
         ("profile", _) if context.running_profile == Some(label) => Applies::NextStart,
         ("local_model" | "endpoint" | "model" | "alias" | "dominion" | "profile", _) => {
             Applies::Apply

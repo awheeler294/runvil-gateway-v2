@@ -106,6 +106,18 @@ impl Library {
         }
     }
 
+    /// Whether `name`'s running model server runs with settings other than
+    /// those its `[[local_model]]` entry gives now (S-10.7, S-9.7); `added_by`
+    /// is the library's. A model found on disk has no entry an apply changes.
+    pub(crate) fn reload_required(&self, name: &str, added_by: &str) -> bool {
+        if added_by != "config" {
+            return false;
+        }
+        let entries = self.local_models();
+        let entry = entries.iter().find(|model| model.name == name);
+        self.models.reload_required(name, entry)
+    }
+
     /// The model `given` names in `known`: its exact name, a location code,
     /// else a public name.
     pub(super) fn named(&self, known: Vec<Known>, given: &str) -> Option<Known> {
@@ -135,13 +147,14 @@ impl Library {
         let Some(known) = found else {
             return Ok(Named::NotFound);
         };
-        let entry = (known.added_by == "config")
-            .then(|| {
-                self.local_models
-                    .iter()
-                    .find(|model| model.name == known.name)
-            })
-            .flatten();
+        let entries = self.local_models();
+        let entry = entries.iter().find(|model| model.name == known.name);
+        // An entry an apply removed is never loaded under its old name, not
+        // even from a list read before the apply (S-10.27).
+        if self.models.is_removed(&known.name) || (known.added_by == "config" && entry.is_none()) {
+            return Ok(Named::NotFound);
+        }
+        let entry = entry.filter(|_| known.added_by == "config");
         let mut own_limit = None;
         let (model, source) = if let Some(entry) = entry {
             let source = match &known.repo {

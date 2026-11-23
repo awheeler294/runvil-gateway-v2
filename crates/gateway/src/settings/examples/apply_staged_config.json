@@ -1,5 +1,5 @@
 {
   "applied": true,
-  "reloaded": false,
-  "restart_required": true
+  "reloaded": true,
+  "restart_required": false
 }

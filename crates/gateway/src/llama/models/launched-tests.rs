@@ -1,0 +1,81 @@
+use super::super::{Fields, Listing, Models, Upstream};
+use crate::llama::template::Thinking;
+use crate::settings::LocalModel;
+
+fn entry(context: u32) -> LocalModel {
+    LocalModel {
+        name: "m".to_owned(),
+        source: "C:/models/m.gguf".to_owned(),
+        context: Some(context),
+        ..LocalModel::default()
+    }
+}
+
+fn ready(models: &Models, launched: &LocalModel) {
+    models.launched("m", launched);
+    let listing = Listing {
+        context: launched.context,
+        thinking: Thinking::Never,
+        own_limit: None,
+        fields: Fields::of(launched),
+    };
+    let upstream = Upstream {
+        port: 4321,
+        key: "server-key".to_owned(),
+        template: None,
+    };
+    assert!(models.ready("m", listing, upstream));
+}
+
+#[test]
+fn s10_7_reload_required_follows_the_settings_in_effect() {
+    let models = Models::new(["m".to_owned()], 0);
+    let started = entry(8192);
+    // Not running: never.
+    assert!(!models.reload_required("m", Some(&entry(4096))));
+    ready(&models, &started);
+    assert!(!models.reload_required("m", Some(&started)));
+    // An apply changed its context: it keeps running, and shows it.
+    assert!(models.reload_required("m", Some(&entry(4096))));
+    // A list field that changes at apply is not a load setting.
+    let warmer = LocalModel {
+        default_temperature: Some(0.2),
+        ..started.clone()
+    };
+    assert!(!models.reload_required("m", Some(&warmer)));
+    // No entry now (removed, unloaded at once): no flag.
+    assert!(!models.reload_required("m", None));
+    // Loaded again with the new settings: the flag clears.
+    ready(&models, &entry(4096));
+    assert!(!models.reload_required("m", Some(&entry(4096))));
+}
+
+#[test]
+fn s2_9_s9_2_a_default_temperature_changes_the_list_at_once() {
+    let models = Models::new(["m".to_owned()], 0);
+    ready(&models, &entry(8192));
+    let warmer = LocalModel {
+        default_temperature: Some(0.2),
+        ..entry(8192)
+    };
+    models.refresh_listing("m", &warmer);
+    let list: serde_json::Value = serde_json::from_slice(&models.list_body()).unwrap();
+    assert_eq!(list["data"][0]["default_temperature"], 0.2);
+}
+
+#[test]
+fn s10_7_a_new_model_file_needs_a_reload_and_a_new_pin_does_not() {
+    let models = Models::new(["m".to_owned()], 0);
+    let started = entry(8192);
+    ready(&models, &started);
+    let moved = LocalModel {
+        source: "C:/models/other.gguf".to_owned(),
+        ..started.clone()
+    };
+    assert!(models.reload_required("m", Some(&moved)));
+    let pinned = LocalModel {
+        sha256: Some("ab".repeat(32)),
+        ..started.clone()
+    };
+    assert!(!models.reload_required("m", Some(&pinned)));
+}

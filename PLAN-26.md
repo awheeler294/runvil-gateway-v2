@@ -816,3 +816,122 @@ yet reviewed.
 
 Tests: 5 inside added (each seen failing first) and 1 outside added, 1
 outside changed (an edit that no longer passes now uses a `.env` value).
+
+## Done: 26f (milestone 13.6)
+
+Feature 26, part 26f (a sound core). Built 2026-11-22 (sprint 13) by a
+build helper; not yet reviewed.
+
+- **Two fixes from 13.5's re-check first.** (a) The record of which
+  `gateway.toml` an edit was made from now holds `[[edit]]` pairs: the new
+  edit's and the one for the staged file still on disk, so a stop between
+  writing the record and the staged file leaves the older edit appliable
+  (at most two pairs; 13.5's one-pair form is still read). (b) A revert
+  that cannot delete `gateway.toml.next` keeps the record too.
+- **What the Gateway now does at apply (S-2.9 step 4).** The settings in
+  effect (`settings/live.rs`) are replaced by the applied file, except what
+  waits for the next start. `reloaded` and `restart_required` follow the
+  same rows the review shows (decision: `reloaded` counts every change not
+  waiting for a restart). At once: a new `[[local_model]]` entry can be
+  loaded (runvil-gateway#24); a changed one loads with its new settings
+  next time, and meanwhile the running model keeps running and shows
+  `reload_required` in the library (S-10.7, S-9.7; only the `default_*`
+  list fields are not load settings, and they are listed at once); a
+  removed entry's model is unloaded once its replies end, its load
+  cancelled, then the name is forgotten (S-10.27, S-10.9); the load time
+  limits (next load), chat time limits and largest request body (next
+  request) change; a profile an apply added can be switched to (C-7.3),
+  the running profile's models wait for the next start; `GET
+  /admin/config` shows the values in effect.
+- **Still waiting for the next start (answer `restart_required`, values
+  kept; conductor's decision):** `server.lan_access`/`lan_port` (step 2's
+  listener, `apply_reload_failed`, S-2.28), `local.scan_dirs` (S-19.15,
+  S-19.16), `model_storage_dir`, `embedding_model`, `[hf] cache_dir` with
+  its history (S-2.17) and `[hf] token`. Online models, endpoints, web
+  search, aliases and favourites have nothing to rebuild until built.
+- **Tests:** 9 inside (`stage/files-tests.rs` 4, seen failing first;
+  `live-tests.rs` 2, `apply/effects-tests.rs` 1,
+  `llama/models/launched-tests.rs` 2), 5 outside (`gateway-conformance/tests/models/applied.rs`,
+  stand-in model server only); `tests/config/apply.rs` now expects
+  `reloaded: true` for its next-load and next-request changes.
+- **Files:** new `settings/live.rs`, `settings/apply/effects.rs`,
+  `llama/models/launched.rs`, `llama/loads/removed.rs`,
+  `library/context_note.rs` (split out of `library.rs` for the 500-line
+  limit), their tests; changed `settings.rs`, `apply.rs`,
+  `apply/routes.rs`, `apply/test_home.rs`, `stage.rs` (`recheck` gives the
+  settings), `stage/files.rs`, `stage/routes.rs`, `view.rs`,
+  `view/report.rs`, `profiles.rs`, `routes.rs`, `library.rs`,
+  `library/target.rs`, `caches/clear.rs`, `remove.rs`, `llama/load.rs`,
+  `loads.rs`, `models.rs`, `chat.rs`, `chat/upstream.rs`, `http.rs`,
+  `http/gate.rs`, `startup.rs`, `startup/config_file.rs`,
+  `startup/services.rs`, the apply example, `docs/openapi.json`,
+  `not-yet-built.txt` (S-10.7 and S-10.27 now "partly built"; S-2.6,
+  S-2.9, S-9.7, S-10.9 narrowed).
+- **Left:** the items still waiting above; the load route starting a ready
+  model again when its call's settings differ (S-10.7's load-route half,
+  feature 11); `reload_required` in `/admin/status` (S-10.25).
+
+### Review fixes (13.6)
+
+1. A model whose entry an apply removed is no longer found by new
+   requests (404 `model_not_found` on chat and on anything that picks a
+   model); replies in progress finish, then it is unloaded and forgotten.
+   An apply that adds the name back keeps it.
+2. Each record pair now also names the staged keys file (its digest, or
+   `none`). Staging writes the keys file, the record, then the staged
+   file; a revert deletes the staged file first and keeps its keys file and
+   record while it stays. An apply, the review and the dirty check use a
+   staged edit only when the keys file is exactly the one its pair names
+   (`staged_edit`); otherwise 500 `pending_config_error`, "the staged
+   change is incomplete: revert and stage again", and nothing is written or
+   deleted. A staged edit with no record is incomplete too (it was 422
+   `config_changed_since_staging`). Every stop point of staging and of a
+   revert is walked in `stage/files-tests.rs`; the apply's stop points
+   keep their 13.5 test. The start-up recovery still reads keys by their
+   pairing digest.
+3. S-11.1: `source`, `kind`, `description`, `thinking`, `max_output`,
+   `parallel_tool_calls` and `default_temperature` are not load settings:
+   they take effect at apply (`/v1/models` at once) and never set
+   `reload_required`; the review's rows say `apply` for them.
+4. One list (`settings::live::NOT_YET_LIVE`) decides "waits for the next
+   start" for the apply, the review's rows and `GET /admin/config`'s
+   `applies` (`next_start` for `server.lan_access`, `lan_port`,
+   `local.scan_dirs`, `model_storage_dir`, `embedding_model`,
+   `[hf] cache_dir` and `token`, until built).
+5. The removed entries' unloads start inside the apply's work, so a request
+   that stops waiting cannot drop them.
+6. A load never takes a removed entry, even from a list read before the
+   apply, under its old name (checked against the entries in effect and the
+   names waiting to be removed). The stale-list test passed before the fix
+   too (the timing could not be forced); the check is kept.
+
+Files: new `stage/files/record.rs` (the record, moved out of `files.rs`);
+changed `files.rs`, `apply.rs`, `apply/routes.rs`, `apply/effects.rs`,
+`apply/test_home.rs`, `stage.rs`, `stage/routes.rs`, `stage/review.rs`,
+`review/rows.rs`, `view/entries.rs`, `live.rs`, `llama/models.rs`,
+`llama/models/launched.rs`, `llama/template.rs`, `library/target.rs`, and
+their tests; outside `tests/models/applied.rs` (2 tests added, 1 extended)
+and `tests/config/view.rs` (3 expectations: `next_start`).
+
+### Last review round (13.6)
+
+1. `GET /admin/config-dirty` checks nothing: a staged file whose record is
+   older (13.5's form) or incomplete is still dirty, so the page can offer
+   Revert; the review and the apply still refuse it (`pending_config_error`,
+   revert and stage again).
+2. Model keys: `source` takes effect at the next load and sets
+   `reload_required` (the conductor's decision; S-11.1 lists it among the
+   keys that are not load settings: for the owner); every `default_*`,
+   `sha256`, `vram_gb` and `dominion` take effect at apply (S-2.26,
+   S-11.1). `images` stays a load setting (S-11.1's table; S-14 not built).
+3. Step c deletes the staged file first; while it cannot be deleted, its
+   keys file and record stay with it, so it reads whole (the next start
+   finishes it). Keys left by a stop after the staged file went are
+   deleted at the next start.
+4. The start-up recovery reads the staged keys as the record names them:
+   a keys file the record does not name (a stop while staging) leaves
+   everything as it is, so an unapplied key-only edit is never "finished".
+   The old pairing-digest reader is gone.
+
+Tests: 5 inside added, each seen failing first; 4 apply/recovery tests
+and 1 staging test changed for the new order.

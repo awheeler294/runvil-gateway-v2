@@ -59,8 +59,9 @@ const IDLE_LIMIT: Duration = Duration::from_secs(2);
 pub(crate) struct Relay {
     /// The client for model servers: no proxy, no redirects.
     client: reqwest::Client,
-    /// The keep-alive interval and the reply limits (S-8.1, S-8.5, S-8.6).
-    limits: Limits,
+    /// The keep-alive interval and the reply limits (S-8.1, S-8.5, S-8.6),
+    /// replaced at apply and read at each request (S-2.9).
+    limits: std::sync::RwLock<Limits>,
 }
 
 impl Relay {
@@ -73,7 +74,26 @@ impl Relay {
             .pool_idle_timeout(IDLE_LIMIT)
             .build()
             .map_err(|error| format!("cannot make an HTTP client ({error})"))?;
-        Ok(Self { client, limits })
+        Ok(Self {
+            client,
+            limits: std::sync::RwLock::new(limits),
+        })
+    }
+
+    /// The limits in effect, for a request starting now.
+    pub(crate) fn limits(&self) -> Limits {
+        *self
+            .limits
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Takes `limits` from the next request on (an apply, S-2.9).
+    pub(crate) fn set_limits(&self, limits: Limits) {
+        *self
+            .limits
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = limits;
     }
 }
 

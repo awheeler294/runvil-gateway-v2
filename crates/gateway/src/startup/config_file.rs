@@ -372,27 +372,28 @@ pub(crate) fn view(
     secrets: &Secrets,
 ) -> settings::view::View {
     let var = |name: &str| std::env::var(name).ok();
-    let report = settings::view::Report::at_start(&settings::view::report::Start {
-        written: settings.written.table(),
-        api_key: settings.api_key.as_str(),
-        saved: &settings.saved,
-        home: &places.home,
-        state_dir: &places.state_dir,
-        cache_dir: places.llama_dir.parent().unwrap_or(&places.state_dir),
-        hf_cache: &places.hf_cache,
-        scan_dirs,
-        var: &var,
-    });
+    let report_places = settings::view::report::Places {
+        home: places.home.clone(),
+        state_dir: places.state_dir.clone(),
+        cache_dir: places
+            .llama_dir
+            .parent()
+            .unwrap_or(&places.state_dir)
+            .to_path_buf(),
+        hf_cache: places.hf_cache.clone(),
+        scan_dirs: scan_dirs.to_vec(),
+    };
+    let report = settings::view::Report::at_start(&report_places.start(settings, &var));
     // The places before any settings, for S-2.20's check of a staged edit.
     let mut bare = places.clone();
     bare.hf_cache = super::places::default_hf_cache(&places.home, &|name| std::env::var_os(name));
     settings::view::View::new(&places.settings_file)
-        .with_report(report)
+        .with_report(report, report_places)
         .with_staging(settings::view::Staging {
             store: settings::store::Store::new(places.secrets_file(), places.key_file()),
             state_file: places.state_file(),
             places: bare,
-            written: settings.written.clone(),
+            live: std::sync::Arc::new(settings::live::Live::new(settings.clone())),
             secrets: secrets.clone(),
         })
 }

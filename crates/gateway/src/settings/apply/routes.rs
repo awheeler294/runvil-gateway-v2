@@ -15,7 +15,7 @@ use linkme::distributed_slice;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{Applied, Job, Refusal, apply, write};
+use super::{Applied, Job, Refusal, Running, apply, effects, write};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
@@ -49,9 +49,10 @@ static APPLY: Route = Route {
     handler: post_apply,
     doc: Operation {
         id: "apply_staged_config",
-        description: "Writes the staged edit into the settings file and the saved keys, after checking it once more against the file on disk now. \
-            The owner's comments and layout stay wherever the edit changes nothing. With nothing staged it changes nothing and answers applied false. \
-            An edit that no longer passes a check stays staged, as it does when writing fails, and the changes take effect at the next start. \
+        description: "Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. \
+            An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. \
+            Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. \
+            A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. \
             To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
         tag: Tag::Settings,
         marks: Marks {
@@ -107,11 +108,16 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         // A revert asked for from here on cancels this apply (S-2.9).
         let ticket = edits.ticket();
         let deadline = write_deadline(Instant::now());
+        let running_profile = gate.profiles.running().map(str::to_owned);
+        let runtime = tokio::runtime::Handle::current();
+        let services = Arc::clone(&gate);
         let work = move || {
             let var = |name: &str| std::env::var(name).ok();
             let var_os = |name: &str| std::env::var_os(name);
             let cancelled = || edits.cancelled_since(ticket);
-            apply(
+            let running = staging.live.get();
+            let entries = services.view.report().settings(&var_os);
+            let outcome = apply(
                 &Job {
                     place: Place {
                         settings_file: &settings_file,
@@ -124,15 +130,34 @@ fn post_apply(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                     progress: &progress,
                     secrets: &staging.secrets,
                     cancelled: &cancelled,
+                    running: Some(Running {
+                        settings: &running,
+                        entries: &entries,
+                        state_file: &staging.state_file,
+                        profile: running_profile.as_deref(),
+                    }),
                 },
                 &write::go,
-            )
+            )?;
+            // Step 4, under the lock, so the next edit sees it in effect; the
+            // removed entries' unloads start here, so a request that stops
+            // waiting cannot drop them (S-10.27).
+            let removed = outcome.settings.map_or_else(Vec::new, |settings| {
+                effects::take_effect(&services, &staging.live, settings)
+            });
+            for name in removed {
+                let loads = Arc::clone(&services.loads);
+                drop(runtime.spawn(async move { loads.unload_removed(&name).await }));
+            }
+            Ok(outcome.applied)
         };
         match view.edits().run(APPLY_WAIT, work).await {
             Ok(Ok(applied)) => {
                 if applied.applied {
                     tracing::info!(
-                        "applied the staged settings edit; it takes effect at the next start"
+                        "applied the staged settings edit (reloaded: {}, restart required: {})",
+                        applied.reloaded,
+                        applied.restart_required
                     );
                 }
                 ok(&ApplyAnswer::from(applied))
@@ -159,11 +184,7 @@ fn refused(refusal: Refusal) -> Response {
             &format!("the settings file cannot be read for applying: {reason}"),
             "the settings file cannot be read; the Gateway's log says why",
         ),
-        Refusal::Pending(reason) => server_error(
-            "pending_config_error",
-            &reason,
-            "a staged settings file cannot be read; the Gateway's log says why",
-        ),
+        Refusal::Pending(reason) => crate::settings::stage::routes::pending_error(&reason),
         Refusal::NotWritten(reason) => server_error(
             "config_write_error",
             &reason,

@@ -26,6 +26,7 @@ mod files;
 pub(crate) mod gate;
 mod hold;
 pub(crate) mod provisioning;
+mod removed;
 mod restart;
 mod room;
 mod routes;
@@ -170,10 +171,10 @@ impl Loads {
         let loader = Loader {
             logs_dir: PathBuf::new(),
             ports: super::port::Ports::default(),
-            limits: super::server::Limits {
+            limits: std::sync::Mutex::new(super::server::Limits {
                 stall: std::time::Duration::from_secs(1),
                 max: std::time::Duration::from_secs(1),
-            },
+            }),
             models,
             progress: crate::progress::Progress::new(),
             help: super::help::Cache::default(),

@@ -38,8 +38,9 @@ pub(crate) struct Loader {
     pub(crate) logs_dir: PathBuf,
     /// The ports handed to model servers (S-1.8, S-1.9).
     pub(crate) ports: Ports,
-    /// The load time limits (S-1.11).
-    pub(crate) limits: Limits,
+    /// The load time limits (S-1.11), replaced at apply and read at each
+    /// load (S-2.9).
+    pub(crate) limits: std::sync::Mutex<Limits>,
     /// The models' states.
     pub(crate) models: Models,
     /// The progress summary (S-10.23).
@@ -153,7 +154,10 @@ impl Loader {
             gpu_layers: model.gpu_layers.setting(),
             logs_dir: &self.logs_dir,
             ports: &self.ports,
-            limits: self.limits,
+            limits: *self
+                .limits
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
             bytes_total,
             progress: &self.progress,
             record: &self.record,
@@ -190,6 +194,7 @@ impl Loader {
                     key: started.key.clone(),
                     template: started.template.as_deref().map(Template::read),
                 };
+                self.models.launched(name, model);
                 if self.models.ready(name, listing, upstream) {
                     watch(self.models.clone(), name.to_owned(), started.server);
                     Outcome::Ready

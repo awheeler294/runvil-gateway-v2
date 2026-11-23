@@ -107,7 +107,7 @@ fn s2_9_recover_changes_nothing_when_a_file_it_needs_cannot_be_read() {
     assert_eq!(home.files(), before);
     drop(home.scratch);
     // `gateway.toml`, after step b.
-    let home = stopped_before("settings-after-b", true, Point::StagedKeys);
+    let home = stopped_before("settings-after-b", true, Point::StagedFile);
     fs::remove_file(&home.settings_file).unwrap();
     fs::create_dir(&home.settings_file).unwrap();
     let before = home.files();
@@ -129,5 +129,36 @@ fn s2_9_recover_changes_nothing_when_a_file_it_needs_cannot_be_read() {
         Recovered::Nothing
     );
     assert_eq!(home.files(), before);
+    drop(home.scratch);
+}
+
+#[test]
+fn s2_9_a_stop_while_staging_never_finishes_an_unapplied_key_only_edit() {
+    use crate::settings::stage::files::{StagePoint, write_stopping};
+    let home = Home::new("stop-while-staging", BASE);
+    let mut config = base(1);
+    config["hf"] = serde_json::json!({"token": "hf_key_only_edit_0001"});
+    home.stage(&config);
+    let staged = fs::read_to_string(home.next()).unwrap();
+    assert_eq!(
+        staged,
+        home.text(),
+        "a key-only edit leaves the file as it is"
+    );
+    // Staging another edit stops once its keys file is written.
+    let newer = [home.store.seal(HF_TOKEN, "hf_newer_edit_key_02").unwrap()];
+    let stopped = write_stopping(
+        &home.settings_file,
+        &home.store,
+        ("# newer\n", &staged),
+        Some(&newer),
+        Some(StagePoint::Record),
+    );
+    assert_eq!(stopped, Ok(None));
+    assert_eq!(
+        at_start(&home.settings_file, &home.store),
+        Recovered::Nothing
+    );
+    assert!(home.next().exists() && home.store.next_file().exists());
     drop(home.scratch);
 }

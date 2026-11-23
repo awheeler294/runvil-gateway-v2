@@ -30,6 +30,7 @@
 
 pub(crate) mod browse;
 pub(crate) mod caches;
+mod context_note;
 pub(crate) mod disk;
 mod facts;
 pub(crate) mod found;
@@ -43,9 +44,11 @@ pub(crate) mod shared;
 mod suggested;
 pub(crate) mod target;
 
+pub(crate) use context_note::{FOUND_CONTEXT, short_context_note};
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use schemars::JsonSchema;
@@ -60,35 +63,6 @@ use shared::{Outcome, Shared};
 
 /// How long a request waits for the disk, in all.
 pub(crate) const WAIT: Duration = Duration::from_secs(10);
-
-/// The context a downloaded model loads with, unless its own maximum is
-/// smaller (PLAN-MVP2.md, the owner's answer to question 1, over S-11.4).
-pub(crate) const FOUND_CONTEXT: u64 = 32_768;
-
-/// S-11.4's note for a model found on disk whose own context limit,
-/// `limit` tokens, is below the 32,768 Workshop's chat needs (C-5.3,
-/// DECISIONS.md D-122), numbers written with thousands separators.
-pub(crate) fn short_context_note(limit: u32) -> String {
-    format!(
-        "This model's own limit is {} tokens, below the {} that Workshop's chat needs, so \
-         Workshop's chat may not accept it.",
-        grouped(u64::from(limit)),
-        grouped(FOUND_CONTEXT)
-    )
-}
-
-/// `number` with a comma between each group of three digits.
-fn grouped(number: u64) -> String {
-    let digits = number.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
 
 /// The most headers remembered.
 const REMEMBERED: usize = 256;
@@ -167,7 +141,8 @@ pub(crate) struct Library {
     sources: disk::Sources,
     /// The models found on disk, kept between updates (S-19.2).
     disk: disk::Disk,
-    local_models: Vec<LocalModel>,
+    /// The `[[local_model]]` entries in effect, replaced at apply (S-2.9).
+    local_models: RwLock<Arc<Vec<LocalModel>>>,
     models: Models,
     codes: Codes,
     headers: Mutex<HashMap<PathBuf, Remembered>>,
@@ -204,7 +179,7 @@ impl Library {
             models_dir,
             sources: disk::Sources::default(),
             disk: disk::Disk::default(),
-            local_models,
+            local_models: RwLock::new(Arc::new(local_models)),
             models,
             codes: Codes::new()?,
             headers: Mutex::new(HashMap::new()),
@@ -218,6 +193,25 @@ impl Library {
         })
     }
 
+    /// The `[[local_model]]` entries in effect.
+    pub(crate) fn local_models(&self) -> Arc<Vec<LocalModel>> {
+        Arc::clone(
+            &self
+                .local_models
+                .read()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
+    }
+
+    /// The entries an apply made take effect (S-2.9): a new entry can be
+    /// loaded at once, a changed one loads with its new settings next time.
+    pub(crate) fn set_local_models(&self, entries: Vec<LocalModel>) {
+        *self
+            .local_models
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = Arc::new(entries);
+    }
+
     /// Brings the models found on disk up to date with the disk (S-19.2),
     /// one update at a time, on the calling thread (a download that has
     /// just ended, start-up).
@@ -229,8 +223,9 @@ impl Library {
     /// kept as the last list read.
     fn updated(&self) -> Vec<Known> {
         let scan = || {
-            let mut all = known::scan(&self.models_dir, &self.sources, &self.local_models);
-            let found = all.split_off(self.local_models.len().min(all.len()));
+            let entries = self.local_models();
+            let mut all = known::scan(&self.models_dir, &self.sources, &entries);
+            let found = all.split_off(entries.len().min(all.len()));
             (all, found)
         };
         let publish = |list: &[Known]| {
@@ -274,8 +269,9 @@ impl Library {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
-                Ok(last
-                    .unwrap_or_else(|| known::settings_only(&self.models_dir, &self.local_models)))
+                Ok(last.unwrap_or_else(|| {
+                    known::settings_only(&self.models_dir, &self.local_models())
+                }))
             }
         }
     }
@@ -331,7 +327,7 @@ impl Library {
                 error.as_deref().map(hide_paths)
             },
             loaded: state == State::Ready,
-            reload_required: false,
+            reload_required: self.reload_required(&known.name, known.added_by),
             memory_warning: self.models.memory_warning(&known.name),
         }
     }

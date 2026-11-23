@@ -133,6 +133,15 @@ impl Thinking {
     /// otherwise from the chat template the model server reported at load,
     /// `never` when it reported none.
     pub(crate) fn of(model_kind: ModelKind, setting: Option<&str>, template: Option<&str>) -> Self {
+        Self::of_kind(model_kind, setting, template.map(kind))
+    }
+
+    /// [`Self::of`] with the template's kind as read at load.
+    pub(crate) fn of_kind(
+        model_kind: ModelKind,
+        setting: Option<&str>,
+        template: Option<Kind>,
+    ) -> Self {
         if model_kind.never_thinks() {
             return Self::Never;
         }
@@ -142,7 +151,7 @@ impl Thinking {
             Some("switchable") => return Self::Switchable,
             _ => {}
         }
-        match template.map(kind) {
+        match template {
             Some(Kind::OnOffAndEffort | Kind::OnOffOnly | Kind::EffortOnly) => Self::Switchable,
             Some(Kind::AlwaysThinks) => Self::Always,
             Some(Kind::CannotThink) | None => Self::Never,

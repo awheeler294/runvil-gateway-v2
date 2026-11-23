@@ -9,8 +9,9 @@
 //! b. `gateway.toml` is replaced by the staged file, byte for byte, so the
 //!    owner's comments and layout stay where the edit changes nothing
 //!    (E-1.22; the staged file is made that way, part 26d).
-//! c. The staged keys, the staged file, then `.previous` are deleted (and
-//!    the record of the file the edit was made from).
+//! c. The staged file, then the staged keys and `.previous`, are deleted
+//!    (and the record of the file the edit was made from); while the staged
+//!    file cannot be deleted, its keys and record stay with it.
 //!
 //! Every file is written whole through a temporary file renamed over the
 //! old one (S-2.33). A failure in a or b puts back what that step
@@ -52,8 +53,8 @@ impl Point {
         Self::Previous,
         Self::Store,
         Self::Settings,
-        Self::StagedKeys,
         Self::StagedFile,
+        Self::StagedKeys,
         Self::PreviousGone,
     ];
 }
@@ -194,11 +195,28 @@ pub(crate) fn write(staged: &Staged<'_>, hook: &dyn Fn(Point) -> Flow) -> Result
         }
         return Err(cannot(settings_file, error));
     }
-    for (point, path) in [
+    // The staged file goes first: while it stays, its keys file and record
+    // stay with it, so it reads whole (applying it again changes nothing),
+    // and the next start finishes it.
+    let next = files::next_file(settings_file);
+    let gone = match step(hook, Point::StagedFile, || remove(&next))? {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::warn!(
+                "the settings edit is applied, but {} could not be deleted: {error}; the next start deletes it",
+                next.display()
+            );
+            false
+        }
+    };
+    let rest = [
         (Point::StagedKeys, store.next_file()),
-        (Point::StagedFile, files::next_file(settings_file)),
         (Point::PreviousGone, previous),
-    ] {
+    ];
+    for (point, path) in rest
+        .into_iter()
+        .filter(|(point, _)| gone || *point == Point::PreviousGone)
+    {
         if let Err(error) = step(hook, point, || remove(&path))? {
             tracing::warn!(
                 "the settings edit is applied, but {} could not be deleted: {error}; the next start deletes it",

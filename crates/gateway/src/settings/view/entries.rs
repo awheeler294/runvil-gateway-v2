@@ -94,8 +94,13 @@ pub(crate) struct Setting {
 }
 
 impl Setting {
-    /// Its `applies` value; `next_start` if the words were unknown.
+    /// Its `applies` value; `next_start` if the words were unknown, or
+    /// while this build does not yet take it while running
+    /// ([`crate::settings::live::NOT_YET_LIVE`]).
     pub(crate) fn applies(&self) -> Applies {
+        if crate::settings::live::not_yet_live(self.name) {
+            return Applies::NextStart;
+        }
         Applies::from_words(self.takes_effect).unwrap_or(Applies::NextStart)
     }
 }

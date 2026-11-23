@@ -2346,3 +2346,36 @@ The owner is asleep; these are within the spec and easy to change later.
      from, in `gateway.toml.next.base`** (a file S-2.1's table doesn't
      list), written and deleted with the staged file. Edits staged before
      this build must be staged again before they can be applied.
+
+## Sprint 13, milestone 13.6 (feature 26, part 26f: settings taking effect)
+
+384. **What an apply answers:** `reloaded` is true when any applied change
+     takes effect without a restart ("apply", "next request", "next
+     load", "next download"); changes not yet live in this build
+     (home-network listener, scan folders, Hugging Face cache, models
+     folder, embedding model, Hugging Face token) answer
+     `restart_required: true` and keep their running values;
+     `reload_required` on a running model compares all of its entry's
+     settings except the `default_*` list fields. The staged edit's record
+     (decision 383) holds up to two pairs so a stop while staging never
+     makes an older edit look hand-edited.
+385. **A model removed by an apply answers new requests with 404
+     `model_not_found` at once**; replies already running finish, then it
+     unloads (S-10.27; 13.6 review). `kind`, `description`, `thinking`,
+     `max_output`, `parallel_tool_calls` and `source` take effect at apply
+     and never mark a model `reload_required` (S-11.1 says they are not
+     load settings; S-2.26 doesn't say). The review, the settings view and
+     the apply share one list of changes that still need a restart.
+386. **Each staged change's record names which staged keys belong with
+     it** (a digest, or none); a save whose keys don't match is refused
+     ("the staged change is incomplete: revert and stage again"), so an
+     older change can never be saved without its keys after a stop or a
+     half-done revert (13.6 review).
+387. **Changing a model's `source` marks a running model
+     `reload_required`** (it keeps its old file until reloaded), though
+     S-11.1 lists `source` as not a load setting; every sampling default,
+     `sha256`, `vram_gb` and `dominion` take effect at apply; `images`
+     stays a load setting. An older-format staged record still lets the
+     dirty check answer, so Revert stays offered. **For the owner:**
+     recommendation: ask the spec side to move `source` into the load
+     settings in S-11.1.

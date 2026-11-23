@@ -311,7 +311,8 @@ fn s2_8_review_and_dirty_after_staging() {
     config["hf"] = json!({"token": "hf_typed_review_token"});
     home.stage(&config).unwrap();
     let staged = review();
-    assert!(staged.pending && !staged.restart_required);
+    // The token waits for the next start in this build (NOT_YET_LIVE).
+    assert!(staged.pending && staged.restart_required);
     let shown = serde_json::to_string(&staged).unwrap();
     assert!(!shown.contains("hf_typed_review_token"), "{shown}");
     assert_eq!(staged.config.as_ref().unwrap()["hf"]["token"], "***");
@@ -428,11 +429,13 @@ fn s2_7_staged_keys_without_their_staged_file_are_stale() {
     let mut config = base(2);
     config["hf"] = json!({"token": "hf_typed_stale_check"});
     home.stage(&config).unwrap();
-    // The settings edit staged again by hand-made mischief or a stop
-    // between the two files: the staged keys no longer pair with it.
+    // The settings edit staged again by hand-made mischief: the record no
+    // longer names it, so it is incomplete; dirty still says so (it checks
+    // nothing, S-2.8), and nothing is deleted.
     fs::write(home.next(), BASE.replace('1', "3")).unwrap();
     let dirty = review::dirty(&home.settings_file, &home.store).unwrap();
     assert_eq!(dirty.files, [home.settings_file.display().to_string()]);
+    assert!(home.store.next_file().exists());
     // Alone, they are not staged at all, and a review removes them.
     fs::remove_file(home.next()).unwrap();
     let dirty = review::dirty(&home.settings_file, &home.store).unwrap();

@@ -127,13 +127,18 @@ fn s2_9_a_settings_file_edited_since_staging_is_refused_until_staged_again() {
         home.text(),
         hand.replace("max_loaded_models = 1 #", "max_loaded_models = 2 #")
     );
-    // A staged edit with no record of the file it came from is refused too.
+    // A staged edit with no record is incomplete: revert and stage again.
     home.stage(&base(3));
     fs::remove_file(crate::settings::stage::files::base_file(
         &home.settings_file,
     ))
     .unwrap();
-    assert!(matches!(home.apply(), Err(Refusal::Changed(_))));
+    assert_eq!(
+        home.apply(),
+        Err(Refusal::Pending(
+            crate::settings::stage::files::INCOMPLETE.to_owned()
+        ))
+    );
     drop(home.scratch);
 }
 

@@ -77,7 +77,7 @@ impl Library {
         if !fresh && let Some(last) = locked(&self.last).clone() {
             return last;
         }
-        known::scan(&self.models_dir, &self.sources, &self.local_models)
+        known::scan(&self.models_dir, &self.sources, &self.local_models())
     }
 
     /// What clearing the resolved `folder` keeps, with the local models

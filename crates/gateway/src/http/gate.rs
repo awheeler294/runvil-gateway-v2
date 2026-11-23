@@ -43,7 +43,8 @@ pub(crate) struct Gate {
     pub(crate) hf: Arc<crate::hf::Hf>,
     /// The largest request body, in bytes (`[server] max_request_mb`,
     /// S-2.29).
-    pub(crate) request_limit: usize,
+    /// Replaced at apply (S-2.9), read at each request.
+    pub(crate) request_limit: std::sync::atomic::AtomicUsize,
     /// Loading and unloading models (S-10.5, S-10.8, S-10.22).
     pub(crate) loads: Arc<crate::llama::loads::Loads>,
     /// The download manager (`/admin/downloads`, S-18.15 to S-18.17).

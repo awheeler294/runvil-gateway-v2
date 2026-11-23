@@ -2,7 +2,8 @@
 //! (S-2.9). Seen from outside: the answers, the files in the temporary
 //! home and the log. An apply cut short by a stop is made by placing the
 //! files it would leave before a start; no process is stopped half way.
-//! What an apply changes takes effect at the next start until part 26f.
+//! What the changes then do while the Gateway runs is part 26f's
+//! (`tests/models/applied.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,7 +40,8 @@ fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-const APPLIED: &str = r#"{"applied": true, "reloaded": false, "restart_required": true}"#;
+/// Changes taken without a restart (the next load, the next request).
+const APPLIED: &str = r#"{"applied": true, "reloaded": true, "restart_required": false}"#;
 
 #[test]
 fn s2_9_e1_22_apply_keeps_comments_and_layout() {

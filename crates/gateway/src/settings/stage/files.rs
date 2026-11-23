@@ -1,10 +1,13 @@
 //! The staged files beside the settings file (S-2.1): `gateway.toml.next`
 //! and, when the edit changes the saved keys, `gateway.secrets.toml.next`
 //! (the whole store as it will be after the apply, readable by its owner
-//! only like the store, S-2.13). Each is written whole through a temporary
-//! file renamed into place (S-2.33). Staging again replaces the earlier
-//! staged edit; when it cannot be written, the earlier one is put back as
-//! it was (S-2.7). Reverting deletes both (S-2.10).
+//! only like the store, S-2.13), with the record of the edit ([`record`]).
+//! Each is written whole through a temporary file renamed into place
+//! (S-2.33). Staging writes the keys file, the record, then the staged
+//! file; staging again replaces the earlier staged edit, and when it cannot
+//! be written the earlier one is put back as it was (S-2.7). Reverting
+//! deletes the staged file first, then the keys file and the record
+//! (S-2.10). A staged edit is used only whole ([`staged_edit`]).
 
 use std::ffi::OsString;
 use std::fs;
@@ -13,6 +16,27 @@ use std::path::{Path, PathBuf};
 
 use crate::settings::safe_write;
 use crate::settings::store::{Raw, Store};
+
+mod record;
+
+pub(crate) use record::{base_file, base_text, drop_lone_base, keys_digest, staged_from};
+
+/// Why a staged edit cannot be used: its keys file is not the one its
+/// record names (a stop while staging, or a revert cut short).
+pub(crate) const INCOMPLETE: &str = "the staged change is incomplete: revert and stage again";
+
+/// A staged edit: its settings file's text and its keys (`None` when it
+/// changes none).
+pub(crate) type StagedEdit = (String, Option<Vec<Raw>>);
+
+/// Where staging can stop (tests), before the step named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StagePoint {
+    /// Writing the record (the keys file is written).
+    Record,
+    /// Writing the staged file (the keys file and the record are written).
+    StagedFile,
+}
 
 /// `gateway.toml.next` beside the settings file `settings_file`.
 pub(crate) fn next_file(settings_file: &Path) -> PathBuf {
@@ -51,6 +75,18 @@ pub(crate) fn write(
     (text, from): (&str, &str),
     keys: Option<&[Raw]>,
 ) -> Result<Vec<PathBuf>, String> {
+    write_stopping(settings_file, store, (text, from), keys, None).map(Option::unwrap_or_default)
+}
+
+/// [`write()`]; with `stop` (tests), it ends as a stopped process would
+/// before that step: `None`.
+pub(crate) fn write_stopping(
+    settings_file: &Path,
+    store: &Store,
+    (text, from): (&str, &str),
+    keys: Option<&[Raw]>,
+    stop: Option<StagePoint>,
+) -> Result<Option<Vec<PathBuf>>, String> {
     let next = next_file(settings_file);
     let next_store = store.next_file();
     let base = base_file(settings_file);
@@ -79,9 +115,31 @@ pub(crate) fn write(
             tracing::warn!("cannot put {} back: {back}", base.display());
         }
     };
-    if let Err(error) = safe_write::replace(&base, base_text(text, from).as_bytes()) {
+    if stop == Some(StagePoint::Record) {
+        return Ok(None);
+    }
+    // The record names the keys file just written, and keeps the earlier
+    // staged file's pair too, so a stop before the staged file is replaced
+    // leaves that edit recorded.
+    let written = match bytes(&next_store) {
+        Ok(written) => written,
+        Err(error) => {
+            put_back();
+            return Err(cannot(&next_store, error));
+        }
+    };
+    let current = bytes(&next).ok().flatten();
+    let record = base_text(
+        (text, from, &keys_digest(written.as_deref())),
+        earlier_base.as_deref(),
+        current.as_deref(),
+    );
+    if let Err(error) = safe_write::replace(&base, record.as_bytes()) {
         put_back();
         return Err(cannot(&base, error));
+    }
+    if stop == Some(StagePoint::StagedFile) {
+        return Ok(None);
     }
     if let Err(error) = safe_write::replace(&next, text.as_bytes()) {
         put_back();
@@ -91,22 +149,45 @@ pub(crate) fn write(
     if keys.is_some() {
         staged.push(next_store);
     }
-    Ok(staged)
+    Ok(Some(staged))
 }
 
 /// Deletes the staged files of `settings_file` and `store`, with the record
 /// of the file the edit was made from: the staged files deleted, or the
-/// reason naming the files left (S-2.10).
+/// reason naming the files left (S-2.10). The staged file goes first;
+/// while it stays, its keys file and record stay too.
 pub(crate) fn revert(settings_file: &Path, store: &Store) -> Result<Vec<PathBuf>, String> {
+    revert_stopping(settings_file, store, false)
+}
+
+/// [`revert`]; with `stop` (tests), it ends as a stopped process would once
+/// the staged file is deleted.
+pub(crate) fn revert_stopping(
+    settings_file: &Path,
+    store: &Store,
+    stop: bool,
+) -> Result<Vec<PathBuf>, String> {
     let mut deleted = Vec::new();
     let mut left = Vec::new();
-    let base = base_file(settings_file);
-    for path in [next_file(settings_file), store.next_file(), base.clone()] {
-        match fs::remove_file(&path) {
-            Ok(()) if path == base => {}
-            Ok(()) => deleted.push(path),
+    let next = next_file(settings_file);
+    match fs::remove_file(&next) {
+        Ok(()) => deleted.push(next.clone()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => left.push(format!("{} ({error})", next.display())),
+    }
+    if stop {
+        return Ok(deleted);
+    }
+    if left.is_empty() {
+        let next_store = store.next_file();
+        match fs::remove_file(&next_store) {
+            Ok(()) => deleted.push(next_store),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => left.push(format!("{} ({error})", path.display())),
+            Err(error) => left.push(format!("{} ({error})", next_store.display())),
+        }
+        let base = base_file(settings_file);
+        if let Err(error) = remove(&base) {
+            left.push(format!("{} ({error})", base.display()));
         }
     }
     if left.is_empty() {
@@ -134,90 +215,53 @@ pub(crate) fn read_next(settings_file: &Path) -> Result<Option<String>, String> 
 /// The digest that pairs a staged store with the staged settings file
 /// `text`: SHA-256, as hexadecimal.
 pub(crate) fn pairing(text: &str) -> String {
-    use sha2::Digest as _;
-    crate::settings::store::hex_encode(&sha2::Sha256::digest(text.as_bytes()))
+    keys_digest(Some(text.as_bytes()))
 }
 
-/// The keys staged with the staged settings file of `settings_file`:
-/// `None` when nothing is staged, no keys are, or the staged store does
-/// not pair with the staged file (left by a stop between writing the two,
-/// so it is stale and never used).
-pub(crate) fn staged_keys(settings_file: &Path, store: &Store) -> Result<Option<Vec<Raw>>, String> {
+/// The staged edit: its settings file's text and its keys (`None` when it
+/// changes none); `None` when nothing is staged. [`INCOMPLETE`] when the
+/// staged keys file is not exactly the one the record names for the staged
+/// file (or no record names it); why, when a file cannot be read.
+pub(crate) fn staged_edit(
+    settings_file: &Path,
+    store: &Store,
+) -> Result<Option<StagedEdit>, String> {
     let Some(text) = read_next(settings_file)? else {
         return Ok(None);
     };
-    Ok(match store.raw_next()? {
-        Some((keys, Some(paired))) if paired == pairing(&text) => Some(keys),
-        _ => None,
-    })
+    let next_store = store.next_file();
+    let written = bytes(&next_store)
+        .map_err(|error| format!("{} cannot be read: {error}", next_store.display()))?;
+    let recorded = record::pair_for(settings_file, &text)?;
+    if recorded.is_none_or(|pair| pair.keys != keys_digest(written.as_deref())) {
+        return Err(INCOMPLETE.to_owned());
+    }
+    let keys = match written {
+        None => None,
+        Some(_) => match store.raw_next()? {
+            Some((keys, _)) => Some(keys),
+            None => return Err(INCOMPLETE.to_owned()),
+        },
+    };
+    Ok(Some((text, keys)))
 }
 
-/// Deletes a staged store that does not pair with a staged settings file
-/// ([`staged_keys`]); why, with its path, when it cannot be. A staged
-/// settings file or staged store that cannot be read is never taken for
-/// stale: both are kept, and why is given.
+/// Deletes a staged store left with no staged settings file; why, with its
+/// path, when it cannot be. While a staged settings file is there, nothing
+/// is deleted: an edit whose keys do not match is incomplete
+/// ([`staged_edit`]), and stays for a revert.
 pub(crate) fn drop_stale(settings_file: &Path, store: &Store) -> Result<(), String> {
     let next_store = store.next_file();
-    if !next_store.exists() {
-        return Ok(());
-    }
-    if next_file(settings_file).exists() && staged_keys(settings_file, store)?.is_some() {
+    if !next_store.exists() || next_file(settings_file).exists() {
         return Ok(());
     }
     tracing::warn!(
-        "deleted the staged keys {}: they do not go with a staged settings edit",
+        "deleted the staged keys {}: no staged settings edit goes with them",
         next_store.display()
     );
     remove(&next_store).map_err(|error| format!("cannot delete {}: {error}", next_store.display()))
 }
 
-/// `gateway.toml.next.base` beside the settings file `settings_file`: which
-/// `gateway.toml` the staged edit was made from, so an apply never undoes a
-/// hand edit made since (the conductor's decision, 13.5 review).
-pub(crate) fn base_file(settings_file: &Path) -> PathBuf {
-    let mut name = settings_file
-        .file_name()
-        .map_or_else(OsString::new, OsString::from);
-    name.push(".next.base");
-    settings_file.with_file_name(name)
-}
-
-/// The text of [`base_file`] for the staged file `text` made from the
-/// settings file's text `from`: a digest of each.
-fn base_text(text: &str, from: &str) -> String {
-    format!(
-        "# Which settings file the staged edit was made from. Written by the Gateway.\nstaged = \"{}\"\nfrom = \"{}\"\n",
-        pairing(text),
-        pairing(from)
-    )
-}
-
-/// Whether the staged file `text` was made from the settings file's text
-/// `now`, as [`base_file`] records; false when there is no record or it is
-/// for another staged file. Why, when the record cannot be read.
-pub(crate) fn staged_from(settings_file: &Path, text: &str, now: &str) -> Result<bool, String> {
-    let base = base_file(settings_file);
-    let cannot = |why: String| format!("{} cannot be read: {why}", base.display());
-    let Some(bytes) = bytes(&base).map_err(|error| cannot(error.to_string()))? else {
-        return Ok(false);
-    };
-    let table: toml::Table = std::str::from_utf8(&bytes)
-        .ok()
-        .and_then(|text| text.parse().ok())
-        .ok_or_else(|| cannot("it is not valid TOML".to_owned()))?;
-    let digest = |name: &str| table.get(name).and_then(toml::Value::as_str);
-    Ok(digest("staged") == Some(pairing(text).as_str())
-        && digest("from") == Some(pairing(now).as_str()))
-}
-
-/// Deletes the record of [`base_file`] when no edit is staged; a failure is
-/// logged.
-pub(crate) fn drop_lone_base(settings_file: &Path) {
-    let base = base_file(settings_file);
-    if next_file(settings_file).exists() {
-        return;
-    }
-    if let Err(error) = remove(&base) {
-        tracing::warn!("cannot delete {}: {error}", base.display());
-    }
-}
+#[cfg(test)]
+#[path = "files-tests.rs"]
+mod tests;

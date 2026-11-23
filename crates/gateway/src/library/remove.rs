@@ -399,7 +399,7 @@ impl Library {
             remove_now(
                 &library.models_dir,
                 &library.sources,
-                &library.local_models,
+                &library.local_models(),
                 &name,
             )
         })

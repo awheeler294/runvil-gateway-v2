@@ -27,7 +27,7 @@ use super::network::READ_CAP;
 use super::store::{Raw, Store};
 use super::view::config;
 use super::view::secrets::STARS;
-use super::{Folders, SettingsError, dot_env, expand, parse_against, unsaved_key};
+use super::{Folders, Settings, SettingsError, dot_env, expand, parse_against, unsaved_key};
 use crate::startup::places::Places;
 
 mod document;
@@ -113,7 +113,10 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
     }
     let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
     let applied = place.store.raw();
-    let staged_keys = files::staged_keys(path, place.store).ok().flatten();
+    let staged_keys = files::staged_edit(path, place.store)
+        .ok()
+        .flatten()
+        .and_then(|(_, keys)| keys);
     let staged_file: Option<Table> = files::read_next(path)
         .ok()
         .flatten()
@@ -147,7 +150,7 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
             "The Hugging Face token is set by the environment variable HF_TOKEN.".to_owned(),
         ));
     }
-    let mut problems = checked(place, &text, (&disk, &staged), plan.problems);
+    let (mut problems, _) = checked(place, &text, (&disk, &staged), plan.problems);
     problems.extend(star_keys(&staged));
     if !problems.is_empty() {
         return Err(rejected(problems));
@@ -169,13 +172,14 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
 /// staging makes them, and no `"***"` written as a key (S-2.7). (A file
 /// edited by hand since staging is refused before this, so the settings
 /// only a hand edit changes are as staging checked them.) The refusal,
-/// `Rejected` with S-2.7's message, or nothing.
-pub(crate) fn recheck(place: &Place<'_>, text: &str, disk: &Table) -> Result<(), Refusal> {
+/// `Rejected` with S-2.7's message, or the settings the staged file gives
+/// (without saved keys, and with a stand-in key when it has none).
+pub(crate) fn recheck(place: &Place<'_>, text: &str, disk: &Table) -> Result<Settings, Refusal> {
     let staged: Table = text.parse().unwrap_or_default();
-    let mut problems = checked(place, text, (disk, &staged), Vec::new());
+    let (mut problems, settings) = checked(place, text, (disk, &staged), Vec::new());
     problems.extend(star_keys(&staged));
-    if problems.is_empty() {
-        return Ok(());
+    if let (true, Some(settings)) = (problems.is_empty(), settings) {
+        return Ok(settings);
     }
     Err(Refusal::Rejected(
         SettingsError::Invalid {
@@ -195,13 +199,14 @@ fn cache_text(table: &Table) -> Option<&toml::Value> {
 /// would check it, with the file on disk `disk` to compare models with
 /// (S-11.16, S-11.21), S-2.17's checks when the edit changes the cache
 /// (the table `staged`), S-2.20's overlaps, and `more` (the keys'). A
-/// problem found twice is said once.
+/// problem found twice is said once. Also the settings it gives, when it
+/// could be read as settings.
 fn checked(
     place: &Place<'_>,
     text: &str,
     (disk, staged): (&Table, &Table),
     more: Vec<String>,
-) -> Vec<String> {
+) -> (Vec<String>, Option<Settings>) {
     let mut problems = Vec::new();
     if text.len() > READ_CAP {
         problems.push(
@@ -235,13 +240,19 @@ fn checked(
         &mut unsaved_key,
         Some(&on_disk),
     );
-    match parsed {
-        Ok(_) => {}
+    let settings = match parsed {
+        Ok(settings) => Some(settings),
         Err(SettingsError::Invalid {
             problems: found, ..
-        }) => problems.extend(found),
-        Err(other) => problems.push(other.to_string()),
-    }
+        }) => {
+            problems.extend(found);
+            None
+        }
+        Err(other) => {
+            problems.push(other.to_string());
+            None
+        }
+    };
     // S-2.20, judged from the staged folders whatever else is wrong; after
     // a failed check of S-2.17 on the cache, its first problem is said.
     if !matches!(cache_problem, Some(Some(_))) {
@@ -255,7 +266,7 @@ fn checked(
     problems.extend(more);
     let mut seen = std::collections::BTreeSet::new();
     problems.retain(|problem| seen.insert(problem.clone()));
-    problems
+    (problems, settings)
 }
 
 /// The staged store for `keys`, new keys encrypted (S-2.13); `None` when

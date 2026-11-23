@@ -23,19 +23,25 @@
 //!
 //! The saved keys are then read again and hidden from the log (S-2.13,
 //! S-3.15). While it runs, the progress summary is busy with `applying
-//! settings` (C-7.4, S-10.23). Nothing takes effect before the next start
-//! until part 26f, so an apply that changed something answers
-//! `restart_required: true` and `reloaded: false`. Staging, reverting and
+//! settings` (C-7.4, S-10.23). Step 4, the changes taking effect, is
+//! [`effects`] (part 26f): `reloaded` and `restart_required` follow the
+//! same rows the review shows (S-2.8). Staging, reverting and
 //! applying run one at a time ([`super::lock`]): an edit staged while an
 //! apply runs waits, and becomes the next staged edit.
 
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Instant;
 
 use crate::log::Secrets;
 use crate::progress::{Progress, Summary};
+use crate::settings::Settings;
+use crate::settings::stage::review::{self, Review};
 use crate::settings::stage::{self, Place, files};
 use crate::settings::view::config;
+use crate::settings::view::entries::Entry;
 
+pub(crate) mod effects;
 pub(crate) mod recover;
 mod routes;
 #[cfg(test)]
@@ -56,6 +62,32 @@ pub(crate) struct Job<'a> {
     pub(crate) secrets: &'a Secrets,
     /// Whether a revert cancelled the apply.
     pub(crate) cancelled: &'a dyn Fn() -> bool,
+    /// What runs now, to tell which changes take effect at once (step 4);
+    /// `None` only in tests of the files.
+    pub(crate) running: Option<Running<'a>>,
+}
+
+/// What runs now (S-2.9 step 4).
+pub(crate) struct Running<'a> {
+    /// The settings in effect.
+    pub(crate) settings: &'a Settings,
+    /// Each setting's entry, with its value in effect (S-2.6).
+    pub(crate) entries: &'a BTreeMap<String, Entry>,
+    /// `gateway.state.toml`, the saved profile selection.
+    pub(crate) state_file: &'a Path,
+    /// The profile running.
+    pub(crate) profile: Option<&'a str>,
+}
+
+/// An apply's outcome and, when an edit was applied, the settings the
+/// file now gives, with the saved keys read again: step 4 takes them into
+/// effect ([`effects`]).
+#[derive(Debug)]
+pub(crate) struct Outcome {
+    /// The answer.
+    pub(crate) applied: Applied,
+    /// The settings applied.
+    pub(crate) settings: Option<Settings>,
 }
 
 /// `POST /admin/config-apply`'s outcome (S-2.9).
@@ -109,7 +141,7 @@ impl Drop for Busy<'_> {
 pub(crate) fn apply(
     job: &Job<'_>,
     hook: &dyn Fn(write::Point) -> write::Flow,
-) -> Result<Applied, Refusal> {
+) -> Result<Outcome, Refusal> {
     let place = &job.place;
     let path = place.settings_file;
     // A `.previous` left by an earlier apply may be the only copy of the
@@ -127,17 +159,19 @@ pub(crate) fn apply(
     }
     // A staged file or staged keys that cannot be read are kept as they
     // are, never taken for stale.
-    let Some(text) = files::read_next(path).map_err(Refusal::Pending)? else {
-        return Ok(Applied {
-            applied: false,
-            reloaded: false,
-            restart_required: false,
+    // A staged edit whose keys file is not the one its record names is
+    // incomplete: nothing is written or deleted.
+    let Some((text, keys)) = files::staged_edit(path, place.store).map_err(Refusal::Pending)?
+    else {
+        return Ok(Outcome {
+            applied: Applied {
+                applied: false,
+                reloaded: false,
+                restart_required: false,
+            },
+            settings: None,
         });
     };
-    let keys = files::staged_keys(path, place.store).map_err(Refusal::Pending)?;
-    if let Err(why) = files::drop_stale(path, place.store) {
-        tracing::warn!("{why}");
-    }
     job.progress.set(Summary {
         busy: true,
         text: APPLYING.to_owned(),
@@ -152,7 +186,7 @@ pub(crate) fn apply(
             path.display()
         )));
     }
-    stage::recheck(place, &text, &disk).map_err(|refusal| match refusal {
+    let mut settings = stage::recheck(place, &text, &disk).map_err(|refusal| match refusal {
         stage::Refusal::Rejected(message) => Refusal::Rejected(message),
         other => Refusal::NotWritten(format!("{other:?}")),
     })?;
@@ -166,6 +200,8 @@ pub(crate) fn apply(
             return Err(Refusal::NotWritten(why));
         }
     }
+    // The rows the review shows, worked out before the staged files go.
+    let changes = rows(job)?;
     if (job.cancelled)() {
         return Err(Refusal::Cancelled);
     }
@@ -191,11 +227,37 @@ pub(crate) fn apply(
     for warning in saved.warnings() {
         tracing::warn!("{warning}");
     }
-    Ok(Applied {
-        applied: true,
-        reloaded: false,
-        restart_required: text != disk_text || keys.is_some(),
+    settings.saved = saved;
+    let (reloaded, restart_required) = match &changes {
+        Some(changes) => effects::answer(changes),
+        None => (false, text != disk_text || keys.is_some()),
+    };
+    Ok(Outcome {
+        applied: Applied {
+            applied: true,
+            reloaded,
+            restart_required,
+        },
+        settings: Some(settings),
     })
+}
+
+/// The rows of the staged edit against what runs (S-2.8), for step 4's
+/// answer; `None` when what runs is not known (tests of the files).
+fn rows(job: &Job<'_>) -> Result<Option<Vec<review::rows::Change>>, Refusal> {
+    let Some(running) = &job.running else {
+        return Ok(None);
+    };
+    review::pending(&Review {
+        settings_file: job.place.settings_file,
+        store: job.place.store,
+        state_file: running.state_file,
+        running: running.settings.written.table(),
+        settings: running.entries,
+        running_profile: running.profile,
+    })
+    .map(|pending| Some(pending.changes))
+    .map_err(Refusal::Pending)
 }
 
 #[cfg(test)]

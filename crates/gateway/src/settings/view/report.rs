@@ -44,6 +44,44 @@ pub(crate) struct Start<'a> {
     pub(crate) var: &'a dyn Fn(&str) -> Option<String>,
 }
 
+/// What [`Report::at_start`] reads besides the settings, kept to work the
+/// report out again after an apply (S-2.9).
+#[derive(Debug, Clone)]
+pub(crate) struct Places {
+    /// `<home>`.
+    pub(crate) home: std::path::PathBuf,
+    /// `<home>/.runvil`.
+    pub(crate) state_dir: std::path::PathBuf,
+    /// `[local] cache_dir` in effect.
+    pub(crate) cache_dir: std::path::PathBuf,
+    /// The Hugging Face cache in effect.
+    pub(crate) hf_cache: std::path::PathBuf,
+    /// The scan folders in use.
+    pub(crate) scan_dirs: Vec<ScanDir>,
+}
+
+impl Places {
+    /// The start of a report for `settings`, the environment read
+    /// through `var`.
+    pub(crate) fn start<'a>(
+        &'a self,
+        settings: &'a crate::settings::Settings,
+        var: &'a dyn Fn(&str) -> Option<String>,
+    ) -> Start<'a> {
+        Start {
+            written: settings.written.table(),
+            api_key: settings.api_key.as_str(),
+            saved: &settings.saved,
+            home: &self.home,
+            state_dir: &self.state_dir,
+            cache_dir: &self.cache_dir,
+            hf_cache: &self.hf_cache,
+            scan_dirs: &self.scan_dirs,
+            var,
+        }
+    }
+}
+
 /// The settings in effect, as worked out at start-up.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Report {
@@ -86,6 +124,24 @@ impl Report {
                 start.var,
             )),
         }
+    }
+
+    /// This report after an apply, `running` being the one before: an entry
+    /// whose change waits for the next start (its `applies`, or not yet
+    /// taken while running in this build) keeps its entry from `running`.
+    #[must_use]
+    pub(crate) fn kept_from(mut self, running: &Self) -> Self {
+        for (name, entry) in &mut self.entries {
+            let waits =
+                entry.applies == Applies::NextStart || crate::settings::live::not_yet_live(name);
+            if let Some((_, was)) = running.entries.iter().find(|(had, _)| had == name)
+                && waits
+            {
+                *entry = was.clone();
+            }
+        }
+        self.cache.clone_from(&running.cache);
+        self
     }
 
     /// The settings with a key saved from the Settings page.

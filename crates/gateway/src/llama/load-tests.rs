@@ -52,10 +52,10 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     let loader = Loader {
         logs_dir: scratch.join("logs"),
         ports: crate::llama::port::Ports::default(),
-        limits: crate::llama::server::Limits {
+        limits: std::sync::Mutex::new(crate::llama::server::Limits {
             stall: Duration::from_secs(5),
             max: Duration::from_secs(5),
-        },
+        }),
         models: models.clone(),
         progress: crate::progress::Progress::default(),
         help: crate::llama::help::Cache::default(),

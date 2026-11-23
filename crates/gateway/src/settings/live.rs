@@ -1,0 +1,90 @@
+//! The settings in effect (feature 26, part 26f): read at start-up, then
+//! replaced whole at each apply (S-2.9 step 4) by the settings file as the
+//! apply wrote it, except what waits for the next start.
+//!
+//! What waits for the next start: the settings only a hand edit changes
+//! (S-2.11: `bind`, the key, `trust_loopback`, `llama_server_path`,
+//! `[hf] base_url`, `cache_dir`), and, until this build makes them take
+//! effect while running, the home-network listener (S-2.28), the scan
+//! folders (S-19.15), the models folder, the Hugging Face cache (S-2.17),
+//! the embedding model and the Hugging Face token ([`NOT_YET_LIVE`]; the
+//! conductor's decision for 13.6). Those keep the values they ran with,
+//! and a change to them answers `restart_required`.
+
+use std::sync::{Arc, PoisonError, RwLock};
+
+use super::Settings;
+use super::stage::review::rows::Change;
+
+/// The settings whose changes this build does not yet make take effect
+/// while it runs, by the names the review's rows give them (S-2.8): they
+/// wait for the next start.
+pub(crate) const NOT_YET_LIVE: &[&str] = &[
+    "server.lan_access",
+    "server.lan_port",
+    "local.scan_dirs",
+    "local.model_storage_dir",
+    "local.embedding_model",
+    "hf.cache_dir",
+    "hf.token",
+];
+
+/// Whether `name` (a setting's name in `GET /admin/config`) waits for the
+/// next start in this build though the spec has it take effect sooner.
+pub(crate) fn not_yet_live(name: &str) -> bool {
+    NOT_YET_LIVE.contains(&name)
+}
+
+/// Whether the applied change `change` waits for the next start: its
+/// `applies` says so (the review's rows count [`NOT_YET_LIVE`] there).
+pub(crate) fn waits_for_start(change: &Change) -> bool {
+    change.needs_restart()
+}
+
+/// The settings in effect; shared, replaced whole at apply.
+#[derive(Debug)]
+pub(crate) struct Live(RwLock<Arc<Settings>>);
+
+impl Live {
+    /// The settings in effect at start-up.
+    pub(crate) fn new(settings: Settings) -> Self {
+        Self(RwLock::new(Arc::new(settings)))
+    }
+
+    /// The settings in effect now.
+    pub(crate) fn get(&self) -> Arc<Settings> {
+        Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Takes `applied`, the settings file as an apply wrote it, into effect:
+    /// what waits for the next start keeps its value ([`in_effect`]). The
+    /// settings before and after.
+    pub(crate) fn apply(&self, applied: Settings) -> (Arc<Settings>, Arc<Settings>) {
+        let mut current = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let before = Arc::clone(&current);
+        let after = Arc::new(in_effect(&before, applied));
+        *current = Arc::clone(&after);
+        (before, after)
+    }
+}
+
+/// The settings in effect after an apply: `applied`, with what waits for
+/// the next start as it was in `running`.
+pub(crate) fn in_effect(running: &Settings, applied: Settings) -> Settings {
+    Settings {
+        bind: running.bind,
+        api_key: running.api_key.clone(),
+        trust_loopback: running.trust_loopback,
+        home_network: running.home_network,
+        llama_server_path: running.llama_server_path.clone(),
+        hf_base_url: running.hf_base_url.clone(),
+        hf_token: running.hf_token.clone(),
+        folders: running.folders.clone(),
+        embedding_model: running.embedding_model.clone(),
+        ..applied
+    }
+}
+
+#[cfg(test)]
+#[path = "live-tests.rs"]
+mod tests;

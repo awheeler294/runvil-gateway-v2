@@ -341,7 +341,7 @@ fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                     settings_file: view.settings_file(),
                     store: &staging.store,
                     state_file: &staging.state_file,
-                    running: staging.written.table(),
+                    running: staging.live.get().written.table(),
                     settings: &settings,
                     running_profile: running_profile.as_deref(),
                 })
@@ -355,13 +355,16 @@ fn get_pending(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// 500 `pending_config_error` (S-2.8).
-fn pending_error(reason: &str) -> Response {
-    server_error(
-        "pending_config_error",
-        reason,
-        "a staged settings file cannot be read; the Gateway's log says why",
-    )
+/// 500 `pending_config_error` (S-2.8): an incomplete staged edit says so
+/// (revert and stage again); a file that cannot be read is named only in
+/// the log.
+pub(crate) fn pending_error(reason: &str) -> Response {
+    let shown = if reason == files::INCOMPLETE {
+        files::INCOMPLETE
+    } else {
+        "a staged settings file cannot be read; the Gateway's log says why"
+    };
+    server_error("pending_config_error", reason, shown)
 }
 
 /// `GET /admin/config-dirty` (S-2.8): reads only, without waiting for an

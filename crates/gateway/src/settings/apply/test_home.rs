@@ -122,9 +122,11 @@ impl Home {
                 progress: &self.progress,
                 secrets: &self.secrets,
                 cancelled,
+                running: None,
             },
             hook,
         )
+        .map(|outcome| outcome.applied)
     }
 
     pub(crate) fn apply_with(&self, hook: &dyn Fn(Point) -> Flow) -> Result<Applied, Refusal> {
@@ -154,11 +156,9 @@ impl Home {
     /// settings file as it is now.
     pub(crate) fn place_next(&self, text: &str) {
         fs::write(self.next(), text).unwrap();
-        let base = format!(
-            "staged = \"{}\"\nfrom = \"{}\"\n",
-            files::pairing(text),
-            files::pairing(&self.text())
-        );
+        let keys = fs::read(self.store.next_file()).ok();
+        let keys = files::keys_digest(keys.as_deref());
+        let base = files::base_text((text, &self.text(), &keys), None, None);
         fs::write(files::base_file(&self.settings_file), base).unwrap();
     }
 

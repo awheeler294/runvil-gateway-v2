@@ -104,8 +104,8 @@ fn s2_9_recover_says_what_it_did_at_each_point() {
         (Point::Previous, Recovered::Nothing),
         (Point::Store, Recovered::Undone),
         (Point::Settings, Recovered::Undone),
-        (Point::StagedKeys, Recovered::Finished),
         (Point::StagedFile, Recovered::Finished),
+        (Point::StagedKeys, Recovered::Cleaned),
         (Point::PreviousGone, Recovered::Cleaned),
     ];
     for (point, said) in expected {
@@ -163,7 +163,8 @@ fn s2_9_a_failure_in_step_c_is_finished_at_the_next_start() {
     assert!(home.apply_with(&fail).unwrap().applied);
     let after: Files = home.files();
     assert_eq!(after.settings, staged_text);
-    assert!(after.next.is_some() && after.next_store.is_none() && !after.previous);
+    // The staged file stays whole, its keys with it (13.6 review).
+    assert!(after.next.is_some() && after.next_store.is_some() && !after.previous);
     assert_eq!(
         at_start(&home.settings_file, &home.store),
         Recovered::Finished
@@ -193,5 +194,26 @@ fn s2_15_the_gateways_own_key_is_taken_from_the_store_as_it_is() {
     // With no own key now, none is kept.
     let without = with_own_key(&older, &[]);
     assert_eq!(settings(&without), [HF_TOKEN]);
+    drop(home.scratch);
+}
+
+#[test]
+fn s2_9_a_staged_file_left_by_step_c_still_reads_whole() {
+    let home = Home::new("left-by-step-c", BASE);
+    let mut config = base(2);
+    config["hf"] = json!({"token": TOKEN});
+    home.stage(&config);
+    let fail = |at: Point| {
+        if at == Point::StagedFile {
+            Flow::Fail
+        } else {
+            Flow::Go
+        }
+    };
+    assert!(home.apply_with(&fail).unwrap().applied);
+    assert!(home.next().exists());
+    // Not left half: it reads whole (applying it again changes nothing).
+    let edit = crate::settings::stage::files::staged_edit(&home.settings_file, &home.store);
+    assert!(edit.is_ok(), "{edit:?}");
     drop(home.scratch);
 }

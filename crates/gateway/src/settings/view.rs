@@ -9,6 +9,7 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, PoisonError, RwLock};
 
 pub(crate) mod config;
 pub(crate) mod entries;
@@ -53,8 +54,11 @@ impl fmt::Debug for Written {
 pub(crate) struct View {
     /// The settings file; `.env` is beside it (S-2.3).
     settings_file: PathBuf,
-    /// The settings in effect, worked out at start-up (S-2.6).
-    report: Report,
+    /// The settings in effect (S-2.6), worked out at start-up and again at
+    /// each apply (S-2.9).
+    report: RwLock<Report>,
+    /// What the report is worked out from besides the settings.
+    rebuild: Option<report::Places>,
     /// What staging an edit needs (S-2.7); `None` only in tests of other
     /// routes.
     staging: Option<Staging>,
@@ -74,8 +78,8 @@ pub(crate) struct Staging {
     /// The places as the environment gives them, before any settings (for
     /// S-2.20's overlaps).
     pub(crate) places: Places,
-    /// The settings file as written at start-up: what runs.
-    pub(crate) written: Written,
+    /// The settings in effect, the file as written among them: what runs.
+    pub(crate) live: Arc<crate::settings::live::Live>,
     /// The log's hidden values: keys applied join them (S-3.15).
     pub(crate) secrets: crate::log::Secrets,
 }
@@ -86,7 +90,8 @@ impl View {
     pub(crate) fn new(settings_file: &Path) -> Self {
         Self {
             settings_file: settings_file.to_path_buf(),
-            report: Report::default(),
+            report: RwLock::new(Report::default()),
+            rebuild: None,
             staging: None,
             edits: Edits::default(),
         }
@@ -110,11 +115,26 @@ impl View {
         &self.edits
     }
 
-    /// This view, with `report` as the settings in effect.
+    /// This view, with `report` as the settings in effect, worked out
+    /// with `places`.
     #[must_use]
-    pub(crate) fn with_report(mut self, report: Report) -> Self {
-        self.report = report;
+    pub(crate) fn with_report(mut self, report: Report, places: report::Places) -> Self {
+        self.report = RwLock::new(report);
+        self.rebuild = Some(places);
         self
+    }
+
+    /// Works the report out again for the settings in effect `settings`
+    /// after an apply (S-2.9): what waits for the next start keeps its
+    /// entry as it was.
+    pub(crate) fn applied(&self, settings: &crate::settings::Settings) {
+        let Some(places) = &self.rebuild else {
+            return;
+        };
+        let var = |name: &str| std::env::var(name).ok();
+        let fresh = Report::at_start(&places.start(settings, &var));
+        let mut report = self.report.write().unwrap_or_else(PoisonError::into_inner);
+        *report = fresh.kept_from(&report);
     }
 
     /// The settings file.
@@ -123,7 +143,10 @@ impl View {
     }
 
     /// The settings in effect.
-    pub(crate) fn report(&self) -> &Report {
-        &self.report
+    pub(crate) fn report(&self) -> Report {
+        self.report
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }

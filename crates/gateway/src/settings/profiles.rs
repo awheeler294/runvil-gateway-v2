@@ -226,7 +226,8 @@ pub(crate) enum SwitchError {
 /// the saved selection.
 #[derive(Debug)]
 pub(crate) struct Selection {
-    names: Vec<String>,
+    /// The defined names, replaced at apply (S-2.9, C-7.3).
+    names: std::sync::RwLock<Vec<String>>,
     running: Option<String>,
     state_file: PathBuf,
     /// Held while the file is written, so switches are saved one at a time.
@@ -238,7 +239,9 @@ impl Selection {
     /// `state_file` (written safely, S-2.33).
     pub(crate) fn new(defined: &[Profile], running: Option<String>, state_file: PathBuf) -> Self {
         Self {
-            names: defined.iter().map(|profile| profile.name.clone()).collect(),
+            names: std::sync::RwLock::new(
+                defined.iter().map(|profile| profile.name.clone()).collect(),
+            ),
             running,
             state_file,
             writing: Mutex::new(()),
@@ -246,8 +249,18 @@ impl Selection {
     }
 
     /// Every defined profile's name, in the settings file's order (C-7.1).
-    pub(crate) fn names(&self) -> &[String] {
-        &self.names
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.names
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The profiles an apply defined (S-2.9): any of them can be switched
+    /// to (C-7.3); the running profile stays as it is until the next start.
+    pub(crate) fn set_defined(&self, defined: &[Profile]) {
+        *self.names.write().unwrap_or_else(PoisonError::into_inner) =
+            defined.iter().map(|profile| profile.name.clone()).collect();
     }
 
     /// The running profile's name, or `None` (C-7.2).
@@ -265,11 +278,12 @@ impl Selection {
                     toml_string(name)
                 )));
             }
-            if !self.names.iter().any(|defined| defined == name) {
+            let names = self.names();
+            if !names.iter().any(|defined| defined == name) {
                 return Err(SwitchError::Undefined(format!(
                     "profile {} is not defined; defined profiles: {}",
                     toml_string(name),
-                    listed(self.names.iter().map(String::as_str))
+                    listed(names.iter().map(String::as_str))
                 )));
             }
         }

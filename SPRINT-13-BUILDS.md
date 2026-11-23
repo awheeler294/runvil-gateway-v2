@@ -16,3 +16,6 @@ on what's new. Newest last.
 - **10:09 PM, 13.4, feature 26 part d: settings changes can be staged, reviewed and undone.**
   Behind the scenes, a settings change can now be prepared, looked over and dropped before it
   takes effect, keeping your comments; saving it comes next. Nothing new on the page.
+- **10:58 PM, 13.5, feature 26 part e: a staged settings change can be saved.**
+  Saving writes the settings and keys safely, even if the Gateway stops partway, and won't
+  overwrite a hand edit made since; most changes still need a restart until part f.

@@ -55,6 +55,7 @@ mod first_run;
 mod folders;
 mod hide;
 mod keys;
+pub(crate) mod live;
 mod lock;
 mod model;
 mod model_edits;

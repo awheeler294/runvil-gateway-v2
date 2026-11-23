@@ -227,10 +227,10 @@ fn loader(
     Arc::new(llama::load::Loader {
         logs_dir: places.logs_dir.clone(),
         ports: llama::port::Ports::default(),
-        limits: llama::server::Limits {
+        limits: std::sync::Mutex::new(llama::server::Limits {
             stall: Duration::from_secs(settings.load_stall_seconds),
             max: Duration::from_secs(settings.load_max_seconds),
-        },
+        }),
         models: models.clone(),
         progress: progress.clone(),
         help: llama::help::Cache::default(),

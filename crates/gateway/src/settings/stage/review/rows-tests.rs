@@ -165,7 +165,7 @@ fn s2_8_secret_rows_show_only_stars_or_null() {
         rows,
         [
             Change {
-                applies: Applies::NextRequest,
+                applies: Applies::NextStart,
                 ..secret("hf.token", json!("***"), json!("***"))
             },
             secret("endpoint.openai.api_key", json!("***"), Value::Null),
@@ -180,4 +180,34 @@ fn s2_8_secret_rows_show_only_stars_or_null() {
     );
     let text = serde_json::to_string(&rows).unwrap();
     assert!(!text.contains("aaa") && !text.contains("SEARCH"), "{text}");
+}
+
+#[test]
+fn s2_26_s11_1_which_model_keys_are_load_settings() {
+    let running = json!({"local_model": [{
+        "name": "m", "source": "a.gguf", "context": 1, "default_top_p": 0.5,
+        "sha256": "aa", "vram_gb": 4, "description": "x"
+    }]});
+    let pending = json!({"local_model": [{
+        "name": "m", "source": "b.gguf", "context": 2, "default_top_p": 0.9,
+        "sha256": "bb", "vram_gb": 6, "description": "y"
+    }]});
+    let settings = BTreeMap::new();
+    let context = Context {
+        settings: &settings,
+        running_profile: None,
+    };
+    let applies: BTreeMap<String, Applies> =
+        changes(&object(&running), &object(&pending), &context)
+            .into_iter()
+            .map(|row| (row.path, row.applies))
+            .collect();
+    let at = |key: &str| applies[&format!("local_model.m.{key}")];
+    // The model file and the context: at the next load.
+    assert_eq!(at("source"), Applies::NextLoad);
+    assert_eq!(at("context"), Applies::NextLoad);
+    // Not load settings (S-11.1): at apply (S-2.26).
+    for key in ["default_top_p", "sha256", "vram_gb", "description"] {
+        assert_eq!(at(key), Applies::Apply, "{key}");
+    }
 }

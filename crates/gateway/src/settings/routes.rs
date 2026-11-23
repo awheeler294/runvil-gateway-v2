@@ -105,7 +105,7 @@ pub(crate) struct Profiles<'a> {
 fn profiles(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let body = Profiles {
-            profiles: gate.profiles.names(),
+            profiles: &gate.profiles.names(),
         };
         json(
             StatusCode::OK,

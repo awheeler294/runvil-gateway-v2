@@ -40,7 +40,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             )
             .unwrap(),
         ),
-        request_limit: crate::http::body::BODY_LIMIT,
+        request_limit: std::sync::atomic::AtomicUsize::new(crate::http::body::BODY_LIMIT),
         llama: Arc::new(crate::llama::manage::Manage::for_tests()),
         loads: Arc::new(crate::llama::loads::Loads::for_tests(
             models.clone(),

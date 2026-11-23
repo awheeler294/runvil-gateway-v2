@@ -1,0 +1,111 @@
+use std::path::Path;
+
+use super::{Live, not_yet_live, waits_for_start};
+use crate::settings::parse;
+use crate::settings::stage::review::rows::Change;
+use crate::settings::view::entries::Applies;
+
+const RUNNING: &str = r#"config-version = 0
+[server]
+bind = "127.0.0.1:0"
+api_key = "live-key-one"
+lan_port = 8090
+[timeouts]
+load_stall_seconds = 600
+first_token_seconds = 1200
+[hf]
+base_url = "https://huggingface.co"
+[[local_model]]
+name = "m"
+source = "C:/models/m.gguf"
+context = 8192
+[[profile]]
+name = "default"
+models = ["m"]
+"#;
+
+const APPLIED: &str = r#"config-version = 0
+[server]
+bind = "127.0.0.1:9999"
+api_key = "live-key-two"
+lan_port = 8091
+max_request_mb = 2
+[timeouts]
+load_stall_seconds = 30
+first_token_seconds = 5
+[hf]
+base_url = "https://example.test"
+[[local_model]]
+name = "m"
+source = "C:/models/m.gguf"
+context = 4096
+[[local_model]]
+name = "n"
+source = "C:/models/n.gguf"
+[[profile]]
+name = "default"
+models = ["m"]
+[[profile]]
+name = "more"
+models = ["n"]
+"#;
+
+#[test]
+fn s2_9_settings_in_effect_keep_what_waits_for_the_next_start() {
+    let path = Path::new("gateway.toml");
+    let live = Live::new(parse(path, RUNNING).unwrap());
+    let (before, after) = live.apply(parse(path, APPLIED).unwrap());
+    assert_eq!(before.local_models.len(), 1);
+    // Taken at once, or from the next request, load or download.
+    assert_eq!(after.local_models.len(), 2);
+    assert_eq!(after.local_models[0].context, Some(4096));
+    assert_eq!(after.profiles.len(), 2);
+    assert_eq!(after.load_stall_seconds, 30);
+    assert_eq!(after.first_token_seconds, 5);
+    assert_eq!(after.request_limit, 2 * 1024 * 1024);
+    // Only a hand edit changes these, at the next start (S-2.11).
+    assert_eq!(after.bind, before.bind);
+    assert_eq!(after.api_key, before.api_key);
+    assert_eq!(after.hf_base_url, "https://huggingface.co");
+    // Not yet taken while running in this build.
+    assert_eq!(after.home_network, before.home_network);
+    assert_eq!(live.get(), after);
+}
+
+fn change(path: &str, applies: Applies) -> Change {
+    Change {
+        path: path.to_owned(),
+        running: serde_json::Value::Null,
+        pending: serde_json::Value::Null,
+        applies,
+        secret: false,
+    }
+}
+
+#[test]
+fn s2_9_what_this_build_does_not_yet_take_while_running_waits_for_the_next_start() {
+    assert!(waits_for_start(&change(
+        "stt.window_seconds",
+        Applies::NextStart
+    )));
+    // One list: the settings' entries and the review's rows both say so.
+    let setting = |name: &str| {
+        crate::settings::view::entries::SETTINGS
+            .iter()
+            .find(|setting| setting.name == name)
+            .unwrap()
+            .applies()
+    };
+    assert_eq!(setting("server.lan_access"), Applies::NextStart);
+    assert_eq!(setting("hf.cache_dir"), Applies::NextStart);
+    assert_eq!(setting("local.max_loaded_models"), Applies::NextLoad);
+    assert!(!waits_for_start(&change(
+        "local_model.m.context",
+        Applies::NextLoad
+    )));
+    assert!(!waits_for_start(&change(
+        "timeouts.keepalive_seconds",
+        Applies::NextRequest
+    )));
+    assert!(!not_yet_live("local.max_loaded_models"));
+}

@@ -86,7 +86,7 @@ pub(super) async fn send(
         .bearer_auth(&upstream.key)
         .header(CONTENT_TYPE, "application/json")
         .body(bytes);
-    let clock = Clock::start(relay.limits, started);
+    let clock = Clock::start(relay.limits(), started);
     let fetching = fetch(request, name.to_owned(), clock.clone());
     if body.get("stream") != Some(&Value::Bool(true)) {
         return Ok(respond(fetching.await?, clock, name));

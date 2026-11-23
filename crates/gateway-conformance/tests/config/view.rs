@@ -105,12 +105,14 @@ fn s2_6_secret_settings_have_status_and_hint_never_value() {
         "\n[[endpoint]]\nid = \"openai\"\nprotocol = \"openai\"\n\
          base_url = \"https://api.openai.example/v1\"\napi_key = \"{LITERAL}\"\n"
     ));
+    // `[hf] token`, the models folder and the cache wait for the next start
+    // until this build takes them while running (13.6 review).
     let (home, gateway, found) = start("s2_6_secret_settings_have_status", &text, None);
     let body: Value = ask(&found).json().unwrap();
     let settings = &body["settings"];
     assert_eq!(
         settings["hf.token"],
-        json!({"default": null, "source": "file", "applies": "next_request", "changeable": true, "status": "set", "hint": "hf_\u{2026}wxyz"})
+        json!({"default": null, "source": "file", "applies": "next_start", "changeable": true, "status": "set", "hint": "hf_\u{2026}wxyz"})
     );
     assert_eq!(
         settings["server.api_key"],
@@ -168,10 +170,7 @@ fn s2_11_s11_24_hand_edit_only_settings_are_not_changeable() {
         assert_eq!(settings[name]["applies"], "next_start", "{name}");
     }
     assert_eq!(settings["local.model_storage_dir"]["changeable"], true);
-    assert_eq!(
-        settings["local.model_storage_dir"]["applies"],
-        "next_download"
-    );
+    assert_eq!(settings["local.model_storage_dir"]["applies"], "next_start");
     assert_eq!(
         settings["local_model.envmodel.env"],
         json!({"value": {"LLAMA_ARG_THREADS": "4"}, "default": {}, "source": "file", "applies": "next_start", "changeable": false})
@@ -192,7 +191,7 @@ fn s2_17_the_hf_cache_report_and_set_by() {
     let shown = |path: &std::path::Path| Value::String(path.display().to_string());
     assert_eq!(cache["source"], "environment");
     assert_eq!(cache["changeable"], false);
-    assert_eq!(cache["applies"], "apply");
+    assert_eq!(cache["applies"], "next_start");
     assert_eq!(cache["set_by"], "HF_HOME");
     assert_eq!(cache["home_dir"], shown(&hf_home));
     assert_eq!(cache["hub_dir"], shown(&hf_home.join("hub")));

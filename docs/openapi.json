@@ -985,7 +985,7 @@
     "/admin/config-apply": {
       "post": {
         "operationId": "apply_staged_config",
-        "description": "Writes the staged edit into the settings file and the saved keys, after checking it once more against the file on disk now. The owner's comments and layout stay wherever the edit changes nothing. With nothing staged it changes nothing and answers applied false. An edit that no longer passes a check stays staged, as it does when writing fails, and the changes take effect at the next start. To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
+        "description": "Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. To see the staged edit first, use review_staged_config; to drop it, revert_staged_config.",
         "tags": [
           "Settings"
         ],
@@ -1014,8 +1014,8 @@
                 },
                 "example": {
                   "applied": true,
-                  "reloaded": false,
-                  "restart_required": true
+                  "reloaded": true,
+                  "restart_required": false
                 }
               }
             }
