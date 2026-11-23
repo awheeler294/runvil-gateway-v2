@@ -901,7 +901,7 @@
       },
       "put": {
         "operationId": "stage_config",
-        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it.",
+        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision.",
         "tags": [
           "Settings"
         ],
@@ -930,6 +930,16 @@
               "type": "string"
             },
             "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
           },
           {
             "name": "If-Match",
@@ -977,11 +987,11 @@
         },
         "responses": {
           "200": {
-            "description": "The edit is staged.",
+            "description": "The edit is staged, or, for a dry run, what the review would then show.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StageAnswer"
+                  "$ref": "#/components/schemas/StageResult"
                 },
                 "example": {
                   "staged": [
@@ -1193,20 +1203,35 @@
                       "path": "local.max_loaded_models",
                       "running": 1,
                       "pending": 2,
-                      "applies": "next_load"
+                      "applies": "next_load",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
                     },
                     {
                       "path": "endpoint.openai.api_key",
                       "running": "***",
                       "pending": "***",
                       "applies": "apply",
-                      "secret": true
+                      "secret": true,
+                      "staged_by": {
+                        "kind": "gateway_key",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
                     }
                   ],
                   "restart_required": false,
                   "profile": {
                     "active_profile": "default"
                   },
+                  "file_changed_since_staged": false,
                   "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
                 }
               }
@@ -4656,6 +4681,37 @@
         ],
         "description": "A download to start (S-18.15)."
       },
+      "DryRunAnswer": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "Always true: nothing was staged."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision now, unchanged (E-1.1)."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StagedChange"
+            },
+            "description": "The rows the review would show after the write (E-1.15); keys only\nas \"***\" or null."
+          },
+          "restart_required": {
+            "type": "boolean",
+            "description": "Whether a change would wait for the next start."
+          }
+        },
+        "required": [
+          "dry_run",
+          "revision",
+          "changes",
+          "restart_required"
+        ],
+        "description": "The answer to a dry run (E-1.4)."
+      },
       "EnvAnswer": {
         "type": "object",
         "properties": {
@@ -6071,6 +6127,10 @@
             "$ref": "#/components/schemas/PendingProfile",
             "description": "The saved profile selection, whatever profile is running."
           },
+          "file_changed_since_staged": {
+            "type": "boolean",
+            "description": "Whether `gateway.toml` was changed by hand since the edit was\nstaged, so the apply is refused until it is staged again or reverted\n(E-1.3); false when nothing is staged."
+          },
           "revision": {
             "type": "string",
             "description": "The settings' revision (E-1.1), also in `ETag`."
@@ -6082,6 +6142,7 @@
           "changes",
           "restart_required",
           "profile",
+          "file_changed_since_staged",
           "revision"
         ],
         "description": "`GET /admin/config-pending`'s answer (S-2.8)."
@@ -6485,6 +6546,60 @@
         ],
         "description": "A whole configuration to stage (S-2.7)."
       },
+      "StageResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/StageAnswer",
+            "description": "The edit is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "`PUT /admin/config`'s answers, for the OpenAPI document only: the\nstaged files, or a dry run's changes (E-1.4)."
+      },
+      "StagedBy": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StagedByKind",
+            "description": "`page` for the sign-in cookie, `gateway_key` for the Gateway's own\nkey (which Workshop's panel also uses)."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A named key's name; null for the page and the Gateway's own key."
+          },
+          "via": {
+            "$ref": "#/components/schemas/StagedVia",
+            "description": "How the change came: `admin_api`."
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "via"
+        ],
+        "description": "Who staged a change (E-1.15), as the change log's `by` (E-1.19)."
+      },
+      "StagedByKind": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "page",
+            "description": "The sign-in cookie."
+          },
+          {
+            "type": "string",
+            "const": "gateway_key",
+            "description": "The Gateway's own key."
+          }
+        ],
+        "description": "Who a caller is (E-1.19's `kind`)."
+      },
       "StagedChange": {
         "type": "object",
         "properties": {
@@ -6521,15 +6636,47 @@
           "secret": {
             "type": "boolean",
             "description": "Present and true for a key, whose values show only as \"***\" or\nnull."
+          },
+          "staged_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StagedBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who last staged this change (E-1.15); null for an edit staged\nbefore the Gateway kept it."
+          },
+          "restart_required": {
+            "type": "boolean",
+            "description": "Whether it takes effect only at the next start (E-1.15)."
+          },
+          "needs_secret": {
+            "type": "boolean",
+            "description": "Whether it needs a key not entered yet once applied (E-1.15,\nE-3.5): false until connections' keys are checked (feature 29)."
           }
         },
         "required": [
           "path",
           "running",
           "pending",
-          "applies"
+          "applies",
+          "staged_by",
+          "restart_required",
+          "needs_secret"
         ],
         "description": "One change a staged edit makes (S-2.8)."
+      },
+      "StagedVia": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "admin_api",
+            "description": "The admin routes."
+          }
+        ],
+        "description": "How a change came (E-1.19's `via`)."
       },
       "StatusReport": {
         "type": "object",

@@ -2,7 +2,18 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, ProgressSummary, Ram } from "./api.ts";
+import type { Applies, Card, Cpu, Disk, DryRunAnswer, ProgressSummary, Ram } from "./api.ts";
+
+/** What to preview the removal of (S-19.28). */
+export interface RemovePreviewRequest {
+  repo: string;
+  version?: string | null;
+}
+
+/** The model to remove (S-19.24). */
+export interface RemoveRequest {
+  model: string;
+}
 
 /** `POST /admin/library/remove`'s answer (S-19.24). */
 export interface RemovedModel {
@@ -63,14 +74,33 @@ export interface StageRequest {
   force?: boolean | null;
 }
 
+/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
+export type StageResult = StageAnswer | DryRunAnswer;
+
+/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
+export interface StagedBy {
+  kind: StagedByKind;
+  name: string | null;
+  via: StagedVia;
+}
+
+/** Who a caller is (E-1.19's `kind`). */
+export type StagedByKind = "page" | "gateway_key";
+
 /** One change a staged edit makes (S-2.8). */
 export interface StagedChange {
   path: string;
   running: string | number | boolean | null | unknown[] | Record<string, unknown>;
   pending: string | number | boolean | null | unknown[] | Record<string, unknown>;
   applies: Applies;
+  staged_by: StagedBy | null;
+  restart_required: boolean;
+  needs_secret: boolean;
   secret?: boolean;
 }
+
+/** How a change came (E-1.19's `via`). */
+export type StagedVia = "admin_api";
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
 export interface StatusReport {

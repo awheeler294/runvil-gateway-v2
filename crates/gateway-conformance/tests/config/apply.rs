@@ -141,7 +141,7 @@ fn s2_32_s2_5_old_format_keys_survive_an_apply() {
 }
 
 #[test]
-fn s2_9_a_settings_file_edited_by_hand_since_staging_is_refused() {
+fn s2_9_e1_3_a_settings_file_edited_by_hand_since_staging_is_refused() {
     let (home, gateway, found) = start(
         "s2_9_a_settings_file_edited_by_hand_since_staging_is_refused",
         &file(""),
@@ -158,11 +158,8 @@ fn s2_9_a_settings_file_edited_by_hand_since_staging_is_refused() {
         &revised(&found, "/admin/config-apply"),
         None,
     ));
-    assert_eq!(
-        (status, code.as_str()),
-        (422, "config_changed_since_staging")
-    );
-    assert!(message.contains("edited by hand since"), "{message}");
+    assert_eq!((status, code.as_str()), (409, "config_file_changed"));
+    assert!(message.contains("changed by hand after"), "{message}");
     assert_eq!(read(&settings_path(&home)), hand);
     assert!(dirty(&found));
     // Reverted and staged again from the file as it is now, it applies.

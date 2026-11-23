@@ -305,7 +305,7 @@ fn s2_8_review_and_dirty_answers() {
     assert_eq!(
         bare(get(&found, "/admin/config-pending")),
         json!({"pending": false, "config": null, "changes": [], "restart_required": false,
-               "profile": {"active_profile": null}})
+               "profile": {"active_profile": null}, "file_changed_since_staged": false})
     );
     assert_eq!(
         bare(get(&found, "/admin/config-dirty")),
@@ -321,8 +321,8 @@ fn s2_8_review_and_dirty_answers() {
     assert_eq!(
         pending["changes"],
         json!([
-            {"path": "local.max_loaded_models", "running": 1, "pending": 2, "applies": "next_load"},
-            {"path": "stt.window_seconds", "running": 15, "pending": 20, "applies": "next_start"}
+            {"path": "local.max_loaded_models", "running": 1, "pending": 2, "applies": "next_load", "staged_by": {"kind": "gateway_key", "name": null, "via": "admin_api"}, "restart_required": false, "needs_secret": false},
+            {"path": "stt.window_seconds", "running": 15, "pending": 20, "applies": "next_start", "staged_by": {"kind": "gateway_key", "name": null, "via": "admin_api"}, "restart_required": true, "needs_secret": false}
         ])
     );
     assert_eq!(

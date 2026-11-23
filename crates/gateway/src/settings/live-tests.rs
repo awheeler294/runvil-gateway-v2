@@ -73,13 +73,12 @@ fn s2_9_settings_in_effect_keep_what_waits_for_the_next_start() {
 }
 
 fn change(path: &str, applies: Applies) -> Change {
-    Change {
-        path: path.to_owned(),
-        running: serde_json::Value::Null,
-        pending: serde_json::Value::Null,
+    Change::new(
+        path,
+        (serde_json::Value::Null, serde_json::Value::Null),
         applies,
-        secret: false,
-    }
+        false,
+    )
 }
 
 #[test]

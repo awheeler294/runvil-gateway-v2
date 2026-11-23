@@ -152,7 +152,7 @@ fn s2_9_a_stop_while_staging_never_finishes_an_unapplied_key_only_edit() {
         &home.store,
         ("# newer\n", &staged),
         Some(&newer),
-        Some(StagePoint::Record),
+        (None, Some(StagePoint::Record)),
     );
     assert_eq!(stopped, Ok(None));
     assert_eq!(

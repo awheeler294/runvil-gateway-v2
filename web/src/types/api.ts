@@ -89,6 +89,14 @@ export interface DownloadRequest {
   target_dir?: string | null;
 }
 
+/** The answer to a dry run (E-1.4). */
+export interface DryRunAnswer {
+  dry_run: boolean;
+  revision: string;
+  changes: StagedChange[];
+  restart_required: boolean;
+}
+
 /** `GET /admin/env`'s body (S-2.3). */
 export interface EnvAnswer {
   variables: Variable[];
@@ -398,6 +406,7 @@ export interface PendingConfig {
   changes: StagedChange[];
   restart_required: boolean;
   profile: PendingProfile;
+  file_changed_since_staged: boolean;
   revision: string;
 }
 
@@ -428,17 +437,6 @@ export interface RemovalPreview {
   repo: string;
   version: string | null;
   freed_bytes: number;
-}
-
-/** What to preview the removal of (S-19.28). */
-export interface RemovePreviewRequest {
-  repo: string;
-  version?: string | null;
-}
-
-/** The model to remove (S-19.24). */
-export interface RemoveRequest {
-  model: string;
 }
 
 export * from "./api-2.ts";

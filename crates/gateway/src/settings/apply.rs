@@ -8,13 +8,13 @@
 //! 1. The staged files are read (one that cannot be read is 500
 //!    `pending_config_error`, and kept). A settings file edited by hand
 //!    since the edit was staged (its digest, recorded at staging, differs)
-//!    is 422 `config_changed_since_staging`: hand edits are the owner's
-//!    own, and an apply never undoes one (the conductor's decision, 13.5
-//!    review). The staged file is checked once more as a whole, against
-//!    the disk as it is now ([`stage::recheck`]): every check a load makes,
-//!    the 1 MiB limit (OVERNIGHT-DECISIONS.md 366) and no `"***"` written
-//!    as a key (decision 377). With keys staged, the store must be readable
-//!    and the key file not damaged (S-2.13).
+//!    is 409 `config_file_changed` (E-1.3, decision 390): hand edits are
+//!    the owner's own, and an apply never undoes one. The staged file is
+//!    checked once more as a whole, against the disk as it is now
+//!    ([`stage::recheck`]): every check a load makes, the 1 MiB limit
+//!    (OVERNIGHT-DECISIONS.md 366) and no `"***"` written as a key
+//!    (decision 377). With keys staged, the store must be readable and the
+//!    key file not damaged (S-2.13).
 //! 2. (The home-network listener is part 26f.)
 //! 3. Just before writing, nothing is written when a revert cancelled the
 //!    apply or the request stopped waiting. The files are written as
@@ -47,6 +47,9 @@ mod routes;
 #[cfg(test)]
 pub(crate) mod test_home;
 pub(crate) mod write;
+
+/// E-1.3's message when `gateway.toml` was edited by hand since staging.
+pub(crate) const FILE_CHANGED: &str = "gateway.toml was changed by hand after these changes were staged: stage them again or revert them.";
 
 /// The progress text while an apply runs (C-7.4).
 pub(crate) const APPLYING: &str = "applying settings";
@@ -118,8 +121,8 @@ pub(crate) enum Refusal {
     Pending(String),
     /// 500 `config_write_error`: why the files were not written.
     NotWritten(String),
-    /// 422 `config_changed_since_staging`: the settings file was edited by
-    /// hand since the edit was staged; with the message.
+    /// 409 `config_file_changed`: the settings file was edited by hand
+    /// since the edit was staged (E-1.3); with the message.
     Changed(String),
     /// 503 `apply_cancelled`: a revert came first.
     Cancelled,
@@ -182,10 +185,7 @@ pub(crate) fn apply(
     // A hand edit since staging is the owner's own: an apply never undoes it
     // (the conductor's decision, 13.5 review).
     if !files::staged_from(path, &text, &disk_text).map_err(Refusal::Pending)? {
-        return Err(Refusal::Changed(format!(
-            "the settings file {} was edited by hand since this change was staged, and applying it would undo that edit: revert the staged change, then stage it again",
-            path.display()
-        )));
+        return Err(Refusal::Changed(FILE_CHANGED.to_owned()));
     }
     let mut settings = stage::recheck(place, &text, &disk).map_err(|refusal| match refusal {
         stage::Refusal::Rejected(refused) => Refusal::Rejected(refused),

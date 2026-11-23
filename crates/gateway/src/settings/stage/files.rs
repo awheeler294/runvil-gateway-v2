@@ -19,7 +19,9 @@ use crate::settings::store::{Raw, Store};
 
 mod record;
 
-pub(crate) use record::{base_file, base_text, drop_lone_base, keys_digest, staged_from};
+pub(crate) use record::{base_file, base_text, drop_lone_base, keys_digest, staged_from, who_for};
+
+use crate::settings::stage::review::by::Who;
 
 /// Why a staged edit cannot be used: its keys file is not the one its
 /// record names (a stop while staging, or a revert cut short).
@@ -67,25 +69,40 @@ fn remove(path: &Path) -> io::Result<()> {
 /// Stages `text` as the settings file `settings_file`, made from its text
 /// `from` (recorded in [`base_file`]), and `keys` (when the edit changes
 /// the saved keys) as `store`'s staged store; with no `keys`, an earlier
-/// staged store is deleted. The staged files written, or why not (with the
-/// file's path), the earlier staged edit put back.
+/// staged store is deleted; the record keeps `who` staged what (E-1.15).
+/// The staged files written, or why not (with the file's path), the
+/// earlier staged edit put back.
+pub(crate) fn write_by(
+    settings_file: &Path,
+    store: &Store,
+    (text, from): (&str, &str),
+    keys: Option<&[Raw]>,
+    who: &Who,
+) -> Result<Vec<PathBuf>, String> {
+    write_stopping(settings_file, store, (text, from), keys, (Some(who), None))
+        .map(Option::unwrap_or_default)
+}
+
+/// [`write_by`] with no record of who staged it (tests).
+#[cfg(test)]
 pub(crate) fn write(
     settings_file: &Path,
     store: &Store,
     (text, from): (&str, &str),
     keys: Option<&[Raw]>,
 ) -> Result<Vec<PathBuf>, String> {
-    write_stopping(settings_file, store, (text, from), keys, None).map(Option::unwrap_or_default)
+    write_stopping(settings_file, store, (text, from), keys, (None, None))
+        .map(Option::unwrap_or_default)
 }
 
-/// [`write()`]; with `stop` (tests), it ends as a stopped process would
+/// [`write_by`]; with `stop` (tests), it ends as a stopped process would
 /// before that step: `None`.
 pub(crate) fn write_stopping(
     settings_file: &Path,
     store: &Store,
     (text, from): (&str, &str),
     keys: Option<&[Raw]>,
-    stop: Option<StagePoint>,
+    (who, stop): (Option<&Who>, Option<StagePoint>),
 ) -> Result<Option<Vec<PathBuf>>, String> {
     let next = next_file(settings_file);
     let next_store = store.next_file();
@@ -131,6 +148,7 @@ pub(crate) fn write_stopping(
     let current = bytes(&next).ok().flatten();
     let record = base_text(
         (text, from, &keys_digest(written.as_deref())),
+        who,
         earlier_base.as_deref(),
         current.as_deref(),
     );

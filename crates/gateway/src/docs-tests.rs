@@ -180,3 +180,19 @@ fn e2_1_the_hugging_face_token_header_is_documented_and_write_only() {
         );
     }
 }
+
+#[test]
+fn e2_1_descriptions_have_no_runs_of_spaces() {
+    for route in ROUTES {
+        let doc = &route.doc;
+        let texts = std::iter::once(doc.description).chain(
+            doc.query
+                .iter()
+                .chain(doc.headers)
+                .map(|parameter| parameter.description),
+        );
+        for text in texts {
+            assert!(!text.contains("  "), "{}: {text}", doc.id);
+        }
+    }
+}

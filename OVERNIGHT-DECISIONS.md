@@ -2427,3 +2427,8 @@ The owner is asleep; these are within the spec and easy to change later.
 395. **Left as it is:** a `tools.web_search.default_freshness` value
      taken from `.env` can appear in a refusal's message (it is not a key;
      S-2.12 calls all `.env` values secret). Easy to hide later if wanted.
+396. **Change set and dry runs (37a-c):** who staged each change is kept
+     in the staged edit's record file (not a new file); it reads `null`
+     for edits staged before this build; `?dry_run=` accepts only `true`
+     or `false` (else 400); `file_changed_since_staged` is true when
+     `gateway.toml` can't be read; a dry run never creates `secret.key`.

@@ -45,7 +45,7 @@ fn s2_7_a_stop_between_the_record_and_the_staged_file_keeps_the_older_edit_appli
         &folder.store,
         (newer, DISK),
         None,
-        Some(StagePoint::StagedFile),
+        (None, Some(StagePoint::StagedFile)),
     );
     assert_eq!(stopped, Ok(None));
     assert_eq!(read_next(&folder.settings_file), Ok(Some(older.to_owned())));
@@ -151,7 +151,7 @@ fn s2_7_s2_9_a_stop_anywhere_while_staging_never_leaves_an_edit_without_its_keys
                 &folder.store,
                 (newer, DISK),
                 b.as_deref(),
-                Some(point),
+                (None, Some(point)),
             );
             assert_eq!(stopped, Ok(None));
             // Either the older edit, whole with its own keys, or incomplete.

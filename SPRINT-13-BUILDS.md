@@ -28,3 +28,6 @@ on what's new. Newest last.
 - **1:40 AM, 13.8, feature 37a part a: settings carry a revision number.**
   Two programs changing settings at once can no longer overwrite each other unknowingly: a
   change made from an out-of-date copy is refused. Nothing new on the page.
+- **2:40 AM, 13.9, feature 37a part b: refusals point at the setting they are about.**
+  When a settings change is refused, each problem now names the exact setting it concerns,
+  ready for the page to highlight later. Nothing new on the page yet.

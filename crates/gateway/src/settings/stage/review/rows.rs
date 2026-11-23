@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::by::By;
 use crate::settings::view::config::label;
 use crate::settings::view::entries::{Applies, Entry, SETTINGS, any_json};
 use crate::settings::view::secrets::STARS;
@@ -49,9 +50,53 @@ pub(crate) struct Change {
     /// null.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) secret: bool,
+    /// Who last staged this change (E-1.15); null for an edit staged
+    /// before the Gateway kept it.
+    pub(crate) staged_by: Option<By>,
+    /// Whether it takes effect only at the next start (E-1.15).
+    pub(crate) restart_required: bool,
+    /// Whether it needs a key not entered yet once applied (E-1.15,
+    /// E-3.5): false until connections' keys are checked (feature 29).
+    pub(crate) needs_secret: bool,
+    /// `path` piece by piece, an entry's label one piece even when it
+    /// holds a dot: what tells changes apart (E-1.15).
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) segments: Vec<String>,
 }
 
 impl Change {
+    /// The change at `path` from `running` to `pending`, taking effect as
+    /// `applies` says; `secret` for a key; each dot in `path` separates
+    /// two pieces (tests).
+    #[cfg(test)]
+    pub(crate) fn new(path: &str, values: (Value, Value), applies: Applies, secret: bool) -> Self {
+        let segments = path.split('.').map(str::to_owned).collect();
+        Self::at(segments, values, applies, secret)
+    }
+
+    /// The change at the path of `segments` from `running` to `pending`,
+    /// taking effect as `applies` says; `secret` for a key. Who staged it
+    /// is filled in by the review.
+    pub(crate) fn at(
+        segments: Vec<String>,
+        (running, pending): (Value, Value),
+        applies: Applies,
+        secret: bool,
+    ) -> Self {
+        Self {
+            path: segments.join("."),
+            segments,
+            running,
+            pending,
+            applies,
+            secret,
+            staged_by: None,
+            restart_required: applies == Applies::NextStart,
+            needs_secret: false,
+        }
+    }
+
     /// Whether it takes effect only at the next start.
     pub(crate) fn needs_restart(&self) -> bool {
         self.applies == Applies::NextStart
@@ -156,11 +201,11 @@ fn entry_applies(section: &str, label: &str, key: Option<&str>, context: &Contex
     }
 }
 
-/// Adds the row for `path`, a change from `running` to `pending`; a key
-/// (`secret`) shows only as `"***"` or null.
+/// Adds the row for the path of `segments`, a change from `running` to
+/// `pending`; a key (`secret`) shows only as `"***"` or null.
 fn row(
     rows: &mut Vec<Change>,
-    path: String,
+    segments: Vec<String>,
     (running, pending): (Option<&Value>, Option<&Value>),
     applies: Applies,
     secret: bool,
@@ -171,13 +216,7 @@ fn row(
         let shown = |value: Option<&Value>| value.map_or(Value::Null, scrubbed);
         (shown(running), shown(pending))
     };
-    rows.push(Change {
-        path,
-        running,
-        pending,
-        applies,
-        secret,
-    });
+    rows.push(Change::at(segments, (running, pending), applies, secret));
 }
 
 /// The names in `a`, then those only in `b`.
@@ -198,19 +237,26 @@ fn empty() -> &'static Map<String, Value> {
     EMPTY.get_or_init(Map::new)
 }
 
-/// The rows of the section (or table in one) `path`, from `running` and
+/// The pieces `pieces`, owned.
+fn owned(pieces: &[&str]) -> Vec<String> {
+    pieces.iter().map(|piece| (*piece).to_owned()).collect()
+}
+
+/// The rows of the section (or table in one) at `at`, from `running` and
 /// `pending`; the value in effect of a setting comes from `context`.
 fn section(
     rows: &mut Vec<Change>,
-    path: &str,
+    at: &[String],
     (running, pending): (&Map<String, Value>, &Map<String, Value>),
     context: &Context<'_>,
 ) {
     for key in union(running, pending) {
-        let name = format!("{path}.{key}");
+        let mut segments = at.to_vec();
+        segments.push(key.clone());
+        let name = segments.join(".");
         let (had, has) = (running.get(key), pending.get(key));
         if had.is_none_or(Value::is_object) && has.is_none_or(Value::is_object) {
-            section(rows, &name, (inner(had), inner(has)), context);
+            section(rows, &segments, (inner(had), inner(has)), context);
             continue;
         }
         if had == has {
@@ -225,7 +271,7 @@ fn section(
         let running = in_effect.or(had);
         row(
             rows,
-            name.clone(),
+            segments,
             (running, has),
             section_applies(&name),
             is_key(key),
@@ -264,7 +310,7 @@ fn entries(
         let Some((_, has)) = after.iter().find(|(label, _)| label == named) else {
             let applies = entry_applies(name, named, None, context);
             let had = Value::Object((*had).clone());
-            let path = format!("{name}.{named}");
+            let path = owned(&[name, named]);
             row(rows, path, (Some(&had), None), applies, false);
             continue;
         };
@@ -273,7 +319,7 @@ fn entries(
                 continue;
             }
             let applies = entry_applies(name, named, Some(key), context);
-            let path = format!("{name}.{named}.{key}");
+            let path = owned(&[name, named, key]);
             let values = (had.get(key), has.get(key));
             row(rows, path, values, applies, is_key(key));
         }
@@ -284,7 +330,7 @@ fn entries(
             let has = Value::Object((*has).clone());
             row(
                 rows,
-                format!("{name}.{named}"),
+                owned(&[name, named]),
                 (None, Some(&has)),
                 applies,
                 false,
@@ -307,11 +353,12 @@ pub(crate) fn changes(
         if ENTRIES.contains(&key.as_str()) {
             entries(&mut rows, key, (had, has), context);
         } else if had.is_none_or(Value::is_object) && has.is_none_or(Value::is_object) {
-            section(&mut rows, key, (inner(had), inner(has)), context);
+            let at = [key.clone()];
+            section(&mut rows, &at, (inner(had), inner(has)), context);
         } else if had != has {
             row(
                 &mut rows,
-                key.clone(),
+                vec![key.clone()],
                 (had, has),
                 section_applies(key),
                 false,

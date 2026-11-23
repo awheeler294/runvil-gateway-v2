@@ -8,12 +8,15 @@
 //! stop anywhere leaves the older edit recorded. An apply or a review uses
 //! a staged edit only when the keys file is exactly what its pair records
 //! ([`super::staged_edit`]); else it is incomplete, and nothing is written
-//! or deleted until it is reverted.
+//! or deleted until it is reverted. Each pair also keeps who staged what
+//! ([`Who`], E-1.15), after its digests; a pair written before this build
+//! has none and still pairs as before.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::{bytes, next_file, pairing, remove};
+use crate::settings::stage::review::by::Who;
 
 /// What a pair records for "no staged keys file".
 pub(crate) const NO_KEYS: &str = "none";
@@ -27,6 +30,9 @@ pub(crate) struct Pair {
     pub(crate) from: String,
     /// The staged keys file's digest, or [`NO_KEYS`].
     pub(crate) keys: String,
+    /// Who staged what (E-1.15); `None` in a record written before it
+    /// was kept.
+    pub(crate) who: Option<Who>,
 }
 
 /// `gateway.toml.next.base` beside the settings file `settings_file`.
@@ -48,10 +54,12 @@ pub(crate) fn keys_digest(bytes: Option<&[u8]>) -> String {
 }
 
 /// The text of the record for the staged file `text` made from `from`
-/// with the keys file digest `keys`; then the pair of the record `earlier`
-/// for the staged file there now (`current`), if it has one.
+/// with the keys file digest `keys`, staged as `who` says; then the pair
+/// of the record `earlier` for the staged file there now (`current`), if
+/// it has one.
 pub(crate) fn base_text(
     (text, from, keys): (&str, &str, &str),
+    who: Option<&Who>,
     earlier: Option<&[u8]>,
     current: Option<&[u8]>,
 ) -> String {
@@ -68,20 +76,28 @@ pub(crate) fn base_text(
             record.push_str(value);
             record.push_str("\"\n");
         }
+        if let Some(who) = &pair.who {
+            record.push_str(&who.record());
+        }
     };
     let staged = pairing(text);
     add(&Pair {
         staged: staged.clone(),
         from: pairing(from),
         keys: keys.to_owned(),
+        who: who.cloned(),
     });
     let current = current.map(|bytes| keys_digest(Some(bytes)));
-    if let Some(current) = current.filter(|current| *current != staged)
-        && let Some(pair) = earlier
-            .map_or_else(Vec::new, pairs)
-            .into_iter()
-            .find(|pair| pair.staged == current)
-    {
+    let mut earlier = earlier.map_or_else(Vec::new, pairs).into_iter();
+    // The staged file still there keeps its pair; staging that same file
+    // again keeps the record as it was, so the revision does not move
+    // (decision 392).
+    let kept = match current {
+        Some(current) if current != staged => earlier.find(|pair| pair.staged == current),
+        Some(_) => earlier.find(|pair| pair.staged != staged),
+        None => None,
+    };
+    if let Some(pair) = kept {
         add(&pair);
     }
     record
@@ -107,6 +123,7 @@ pub(crate) fn pairs(bytes: &[u8]) -> Vec<Pair> {
                 staged: digest("staged")?.to_owned(),
                 from: digest("from")?.to_owned(),
                 keys: digest("keys")?.to_owned(),
+                who: Who::from_record(table),
             })
         })
         .collect()
@@ -133,6 +150,13 @@ pub(crate) fn pair_for(settings_file: &Path, text: &str) -> Result<Option<Pair>,
 /// record cannot be read.
 pub(crate) fn staged_from(settings_file: &Path, text: &str, now: &str) -> Result<bool, String> {
     Ok(pair_for(settings_file, text)?.is_some_and(|pair| pair.from == pairing(now)))
+}
+
+/// Who staged what in the staged file `text`, as its pair records; `None`
+/// when there is no pair or it keeps none. Why, when the record cannot be
+/// read.
+pub(crate) fn who_for(settings_file: &Path, text: &str) -> Result<Option<Who>, String> {
+    Ok(pair_for(settings_file, text)?.and_then(|pair| pair.who))
 }
 
 /// Deletes the record when no edit is staged; a failure is logged.

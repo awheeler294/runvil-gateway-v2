@@ -3,13 +3,12 @@ use crate::settings::stage::review::rows::Change;
 use crate::settings::view::entries::Applies;
 
 fn change(path: &str, applies: Applies) -> Change {
-    Change {
-        path: path.to_owned(),
-        running: serde_json::Value::Null,
-        pending: serde_json::Value::Null,
+    Change::new(
+        path,
+        (serde_json::Value::Null, serde_json::Value::Null),
         applies,
-        secret: false,
-    }
+        false,
+    )
 }
 
 #[test]

@@ -105,7 +105,7 @@ fn s2_13_s3_15_an_applied_key_is_saved_not_written_and_hidden_from_the_log() {
 }
 
 #[test]
-fn s2_9_a_settings_file_edited_since_staging_is_refused_until_staged_again() {
+fn s2_9_e1_3_a_settings_file_edited_since_staging_is_refused_until_staged_again() {
     let home = Home::new("hand", BASE);
     home.stage(&base(2));
     // Any hand edit since staging, even a comment, is the owner's own.
@@ -113,9 +113,10 @@ fn s2_9_a_settings_file_edited_since_staging_is_refused_until_staged_again() {
     fs::write(&home.settings_file, &hand).unwrap();
     let before = home.files();
     match home.apply() {
-        Err(Refusal::Changed(message)) => {
-            assert!(message.contains("edited by hand since"), "{message}");
-        }
+        Err(Refusal::Changed(message)) => assert_eq!(
+            message,
+            "gateway.toml was changed by hand after these changes were staged: stage them again or revert them."
+        ),
         other => panic!("not refused: {other:?}"),
     }
     assert_eq!(home.files(), before);

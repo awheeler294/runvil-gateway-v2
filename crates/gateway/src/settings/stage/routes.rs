@@ -1,6 +1,8 @@
 //! The staging routes (part 26d): `PUT /admin/config` stages an edit
 //! (S-2.7), `GET /admin/config-pending` and `GET /admin/config-dirty`
 //! review it (S-2.8), `POST /admin/config-revert` deletes it (S-2.10).
+//! `PUT /admin/config?dry_run=true` makes every check and stages nothing
+//! (E-1.4); each staged change is credited to its caller (E-1.15).
 //! This computer only, with the key or the sign-in cookie (C-10.4); the
 //! cross-site check covers them (S-3.18), and the body is read as every
 //! route reads one (415, 413, 408). Staging, the review and the revert run
@@ -22,15 +24,17 @@ mod answers;
 
 pub(crate) use answers::{late, not_set_up, ok, pending_error, server_error, texts};
 
-use super::review::{self, Dirty, Pending};
-use super::{Place, Refusal, files, stage};
+use super::dry_run::{self, Asked, DryRun, DryRunAnswer};
+use super::review::by::By;
+use super::review::{self, Dirty, Pending, Review};
+use super::{Place, Refusal, files, stage_as};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route};
 use crate::settings::lock::Late;
 use crate::settings::problem::Refused;
 use crate::settings::revision;
@@ -58,14 +62,15 @@ static STAGE: Route = Route {
         description: "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. \
             Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. \
             Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. \
-            Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it.",
+            Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. \
+            With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision.",
         tag: Tag::Settings,
         marks: Marks {
             applies: Applies::Staged,
             restart: true,
             destructive: false,
         },
-        query: &[revision::QUERY],
+        query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
             schema: schema::<StageRequest>,
@@ -73,9 +78,9 @@ static STAGE: Route = Route {
         }),
         answers: &[Answer {
             status: 200,
-            description: "The edit is staged.",
+            description: "The edit is staged, or, for a dry run, what the review would then show.",
             content: Content::Json {
-                schema: schema::<StageAnswer>,
+                schema: schema::<StageResult>,
                 example: include_str!("../examples/stage_config.json"),
             },
         }],
@@ -201,6 +206,30 @@ pub(crate) struct StageAnswer {
     revision: String,
 }
 
+/// `PUT /admin/config`'s answers, for the OpenAPI document only: the
+/// staged files, or a dry run's changes (E-1.4).
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+#[schemars(rename = "StageResult")]
+#[expect(
+    dead_code,
+    reason = "only described in the OpenAPI document; the route answers each kind itself"
+)]
+pub(crate) enum StageResult {
+    /// The edit is staged.
+    Staged(StageAnswer),
+    /// A dry run: nothing is staged.
+    DryRun(DryRunAnswer),
+}
+
+/// What a staging write did.
+enum Outcome {
+    /// The staged files written.
+    Staged(Vec<std::path::PathBuf>),
+    /// A dry run's rows (E-1.4).
+    DryRun(DryRun),
+}
+
 /// `POST /admin/config-revert`'s answer (S-2.10).
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct RevertAnswer {
@@ -214,8 +243,13 @@ pub(crate) struct RevertAnswer {
 fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
-        // A write names the revision it was made from (E-1.2).
-        let asked = match revision::asked(&parts, true) {
+        let caller = By::of(parts.extensions.get::<Credential>());
+        // A write names the revision it was made from (E-1.2); a dry run
+        // needs none, so this is read before the body (E-1.4).
+        let Asked {
+            dry_run: trying,
+            revision: asked,
+        } = match dry_run::asked(&parts) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
         };
@@ -232,36 +266,57 @@ fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         // timed out stages nothing).
         let deadline = Instant::now() + STAGE_WAIT;
         let checked = Arc::clone(&view);
+        let running_profile = gate.profiles.running().map(str::to_owned);
         let staged = view
             .edits()
             .run(STAGE_WAIT, move || {
                 // Under the lock, so nothing changes between the check and
                 // the write.
-                revision::check(asked.as_deref(), &checked.revision())?;
+                let now = checked.revision();
+                revision::check(asked.as_deref(), &now)?;
                 let var = |name: &str| std::env::var(name).ok();
                 let var_os = |name: &str| std::env::var_os(name);
-                let staged = stage(
-                    &Place {
+                let place = Place {
+                    settings_file: &settings_file,
+                    store: &staging.store,
+                    places: &staging.places,
+                    var: &var,
+                    var_os: &var_os,
+                    deadline: Some(deadline),
+                };
+                if trying {
+                    // Nothing is written: the revision stays `now`.
+                    let running = staging.live.get();
+                    let entries = checked.report().settings(&var_os);
+                    let review = Review {
                         settings_file: &settings_file,
                         store: &staging.store,
-                        places: &staging.places,
-                        var: &var,
-                        var_os: &var_os,
-                        deadline: Some(deadline),
-                    },
-                    &body,
-                );
+                        state_file: &staging.state_file,
+                        running: running.written.table(),
+                        settings: &entries,
+                        running_profile: running_profile.as_deref(),
+                    };
+                    let tried = dry_run::dry_run(&place, &body, &caller, &review);
+                    return Ok((tried.map(Outcome::DryRun), now));
+                }
+                let staged = stage_as(&place, &body, &caller).map(Outcome::Staged);
                 Ok::<_, ApiError>((staged, checked.revision()))
             })
             .await;
         match staged {
-            Ok(Ok((Ok(staged), revision))) => {
+            Ok(Ok((Ok(Outcome::Staged(staged)), revision))) => {
                 tracing::info!("staged a settings edit");
                 ok(&StageAnswer {
                     staged: texts(staged),
                     revision,
                 })
             }
+            Ok(Ok((Ok(Outcome::DryRun(run)), revision))) => ok(&DryRunAnswer {
+                dry_run: true,
+                revision,
+                changes: run.changes,
+                restart_required: run.restart_required,
+            }),
             Ok(Ok((Err(refusal), _))) => refused(refusal),
             Ok(Err(error)) => error.structured().into_response(),
             Err(why) => late("staging the settings edit", &why),

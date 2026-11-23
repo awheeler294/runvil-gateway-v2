@@ -185,6 +185,10 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     })
 }
 
+#[cfg(test)]
+#[path = "routes-tests.rs"]
+mod tests;
+
 /// The answer for `refusal` (S-2.9): in each case nothing was written and
 /// the edit stays staged. A 4xx lists its problems (E-1.5).
 fn refused(refusal: Refusal) -> Response {
@@ -209,9 +213,9 @@ fn refused(refusal: Refusal) -> Response {
             format!("the settings were not changed: {reason}"),
         ),
         Refusal::Changed(message) => ApiError::new(
-            StatusCode::UNPROCESSABLE_ENTITY,
+            StatusCode::CONFLICT,
             ErrorType::InvalidRequest,
-            "config_changed_since_staging",
+            "config_file_changed",
             message,
         )
         .structured()

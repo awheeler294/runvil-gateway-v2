@@ -15,7 +15,10 @@
 //! (S-2.4, S-2.5, S-2.17 to S-2.20), every problem in one answer, with
 //! `${NAME}` resolved against the environment and `.env` as they are now.
 //! A refusal stages nothing. Keys are handled as [`secrets`] says; the
-//! staged file is the file on disk edited as [`document`] says.
+//! staged file is the file on disk edited as [`document`] says. Who staged
+//! what is kept with the staged edit ([`review::by`], E-1.15). A dry run
+//! (`?dry_run=true`, E-1.4, [`dry_run`]) makes every check and writes
+//! nothing.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -27,17 +30,22 @@ use super::network::READ_CAP;
 use super::problem::{Place as Spot, Problem, Problems, Refused};
 use super::store::{Raw, Store};
 use super::view::config;
-use super::view::secrets::STARS;
-use super::{Folders, Settings, SettingsError, dot_env, expand, parse_against, unsaved_key};
+use super::{Settings, SettingsError, dot_env, expand, parse_against, unsaved_key};
 use crate::startup::places::Places;
+use review::by::{self, By, Who};
 
+mod checks;
 mod document;
+pub(crate) mod dry_run;
 pub(crate) mod files;
 mod hf_cache;
 mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
 mod secrets;
+
+use checks::overlaps;
+pub(crate) use checks::star_keys;
 
 /// How to fix a document holding `active_profile` (E-1.5).
 const ACTIVE_PROFILE_HINT: &str = "Leave active_profile out of the document.";
@@ -108,9 +116,72 @@ fn document_of(body: &[u8]) -> Result<Map<String, Value>, Refusal> {
     }
 }
 
-/// Stages the edit in `body` (S-2.7): the staged files written, or the
-/// refusal; nothing is staged when refused.
+/// A staging write checked, nothing written yet.
+pub(crate) struct Ready {
+    /// The staged settings file's text.
+    text: String,
+    /// The settings file's text it is made from.
+    disk_text: String,
+    /// The staged keys; `None` when they are the saved keys.
+    keys: Option<Vec<Raw>>,
+    /// The staged settings file.
+    pub(crate) table: Table,
+    /// Every key as it would be once applied.
+    pub(crate) future: Vec<Raw>,
+    /// Who staged what, this write included (E-1.15).
+    pub(crate) who: Who,
+}
+
+/// How the new keys of a staging write are held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Keys {
+    /// Encrypted, to be written (S-2.13).
+    Sealed,
+    /// Stand-ins for a dry run: nothing encrypted, no key file made.
+    StandIn,
+}
+
+/// Stages the edit in `body` (S-2.7) as the Gateway's own key would.
+#[cfg(test)]
 pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refusal> {
+    stage_as(place, body, &By::of(None))
+}
+
+/// Stages the edit in `body` (S-2.7) for `caller`: the staged files
+/// written, or the refusal; nothing is staged when refused.
+pub(crate) fn stage_as(
+    place: &Place<'_>,
+    body: &[u8],
+    caller: &By,
+) -> Result<Vec<PathBuf>, Refusal> {
+    let ready = ready(place, body, caller, Keys::Sealed)?;
+    // A request that stopped waiting stages nothing (decision 13).
+    if place
+        .deadline
+        .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+    {
+        return Err(Refusal::Late);
+    }
+    files::write_by(
+        place.settings_file,
+        place.store,
+        (&ready.text, &ready.disk_text),
+        ready.keys.as_deref(),
+        &ready.who,
+    )
+    .map_err(Refusal::NotWritten)
+}
+
+/// The edit in `body` checked as staging it for `caller` would check it
+/// (a dry run, E-1.4), with nothing written: what would be staged, or the
+/// same refusal.
+pub(crate) fn try_stage(place: &Place<'_>, body: &[u8], caller: &By) -> Result<Ready, Refusal> {
+    ready(place, body, caller, Keys::StandIn)
+}
+
+/// Every check of staging the edit in `body` for `caller`, nothing
+/// written; new keys held as `how` says.
+fn ready(place: &Place<'_>, body: &[u8], caller: &By, how: Keys) -> Result<Ready, Refusal> {
     let sent = document_of(body)?;
     let path = place.settings_file;
     // Each problem points into the document as sent (E-1.5).
@@ -142,10 +213,8 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
         .ok()
         .flatten()
         .and_then(|(_, keys)| keys);
-    let staged_file: Option<Table> = files::read_next(path)
-        .ok()
-        .flatten()
-        .and_then(|text| text.parse().ok());
+    let staged_text = files::read_next(path).ok().flatten();
+    let staged_file: Option<Table> = staged_text.as_deref().and_then(|text| text.parse().ok());
     let mut wanted = sent.clone();
     let plan = secrets::plan(
         &mut wanted,
@@ -187,16 +256,33 @@ pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refu
     if !problems.is_empty() {
         return Err(rejected(problems));
     }
-    let keys = keys_to_stage(place.store, &plan.keys, &applied)?;
-    // A request that stopped waiting stages nothing (decision 13).
-    if place
-        .deadline
-        .is_some_and(|deadline| std::time::Instant::now() >= deadline)
-    {
-        return Err(Refusal::Late);
-    }
-    files::write(path, place.store, (&text, &disk_text), keys.as_deref())
-        .map_err(Refusal::NotWritten)
+    let keys = keys_to_stage(place.store, &plan.keys, &applied, how)?;
+    let saved = applied.unwrap_or_default();
+    let future = keys.clone().unwrap_or_else(|| saved.clone());
+    // Who staged what: the paths this write changes in the staged edit
+    // before it take the caller (E-1.15).
+    // A record written before this build keeps no one: its changes stay
+    // credited to no one until a write changes them.
+    let who = match &staged_file {
+        Some(before) => {
+            let earlier = staged_text
+                .as_deref()
+                .and_then(|text| files::who_for(path, text).ok().flatten())
+                .unwrap_or_else(Who::unknown);
+            let before = review::marked(before, staged_keys.as_deref().unwrap_or(&saved));
+            let after = review::marked(&staged, &future);
+            earlier.after(&by::changed(&before, &after), caller)
+        }
+        None => Who::new(caller),
+    };
+    Ok(Ready {
+        text,
+        disk_text,
+        keys,
+        table: staged,
+        future,
+        who,
+    })
 }
 
 /// S-2.9 step 1: the staged file `text` checked once more as a whole
@@ -305,14 +391,15 @@ fn checked(
     (problems, settings)
 }
 
-/// The staged store for `keys`, new keys encrypted (S-2.13); `None` when
-/// it is the store as applied (`applied`), so no staged store is written.
-/// A store that cannot be read is kept as it is: keys cannot be staged
-/// over it.
+/// The staged store for `keys`, new keys held as `how` says (encrypted,
+/// S-2.13); `None` when it is the store as applied (`applied`), so no
+/// staged store is written. A store that cannot be read is kept as it is:
+/// keys cannot be staged over it.
 fn keys_to_stage(
     store: &Store,
     keys: &[secrets::Key],
     applied: &Result<Vec<Raw>, String>,
+    how: Keys,
 ) -> Result<Option<Vec<Raw>>, Refusal> {
     let unchanged = match applied {
         Ok(applied) => {
@@ -332,10 +419,20 @@ fn keys_to_stage(
             "{why}; it is kept as it is, so keys cannot be staged until it can be read"
         )));
     }
+    // A dry run makes no key file: a damaged one refuses it as sealing
+    // would.
+    let new = keys.iter().any(|key| matches!(key, secrets::Key::New(..)));
+    if let (Keys::StandIn, true, Some(why)) = (how, new, store.key_problem()) {
+        return Err(Refusal::NotWritten(why));
+    }
     keys.iter()
-        .map(|key| match key {
-            secrets::Key::Kept(raw) => Ok(raw.clone()),
-            secrets::Key::New(setting, typed) => store.seal(setting, &typed.0),
+        .enumerate()
+        .map(|(index, key)| match (key, how) {
+            (secrets::Key::Kept(raw), _) => Ok(raw.clone()),
+            (secrets::Key::New(setting, typed), Keys::Sealed) => store.seal(setting, &typed.0),
+            (secrets::Key::New(setting, _), Keys::StandIn) => {
+                Ok(Raw::stand_in(setting, &format!("dry-run-{index}")))
+            }
         })
         .collect::<Result<Vec<_>, _>>()
         .map(Some)
@@ -349,105 +446,3 @@ mod tests;
 #[cfg(test)]
 #[path = "stage/errors-tests.rs"]
 mod errors_tests;
-
-/// S-2.20's problems of the folders the staged file `staged` places, its
-/// references resolved through `var`, each at the folder setting involved.
-fn overlaps(
-    place: &Place<'_>,
-    staged: &Table,
-    var: &dyn Fn(&str) -> Option<String>,
-) -> Vec<Problem> {
-    let mut resolved = staged.clone();
-    expand::expand(&mut resolved, var, &mut Problems::default());
-    let section = |name: &str| resolved.get(name).and_then(toml::Value::as_table);
-    let text = |name: &str, key: &str| {
-        section(name)
-            .and_then(|table| table.get(key))
-            .and_then(toml::Value::as_str)
-            .map(str::to_owned)
-    };
-    let scan_dirs = section("local").and_then(|local| local.get("scan_dirs"));
-    let folders = Folders::checked(
-        text("local", "cache_dir"),
-        text("local", "model_storage_dir"),
-        text("hf", "cache_dir"),
-        scan_dirs,
-        &mut Problems::default(),
-    );
-    let folder = place
-        .settings_file
-        .parent()
-        .unwrap_or_else(|| Path::new(""));
-    let placed = folders.placed(&place.places.home, folder);
-    place
-        .places
-        .clone()
-        .with_folders(&placed)
-        .overlapping(place.var_os)
-        .into_iter()
-        .map(|(key, problem)| {
-            // The folder setting involved that the document gives: the
-            // `[local]` one, else the cache (E-1.5).
-            let written = |name: &str, key: &str| {
-                staged
-                    .get(name)
-                    .and_then(toml::Value::as_table)
-                    .is_some_and(|table| table.contains_key(key))
-            };
-            let at = if written("local", key) {
-                Spot::key(&["local", key])
-            } else if written("hf", "cache_dir") {
-                Spot::key(&["hf", "cache_dir"])
-            } else {
-                Spot::whole()
-            };
-            Problem::at(at, problem)
-        })
-        .collect()
-}
-
-/// A problem for each key in the staged file `staged` written as `"***"`,
-/// which stands for a key and is never one (S-2.7): it would otherwise be
-/// sent to a provider as the key.
-pub(crate) fn star_keys(staged: &Table) -> Problems {
-    let mut found = Problems::default();
-    stars_in(staged, ("", &Spot::whole()), &mut found);
-    found
-}
-
-/// [`star_keys`] for `table`, at `path` (named so in messages) and
-/// `spot`.
-fn stars_in(table: &Table, (path, spot): (&str, &Spot), found: &mut Problems) {
-    for (key, value) in table {
-        let here = if path.is_empty() {
-            key.clone()
-        } else {
-            format!("{path}.{key}")
-        };
-        let at = spot.clone().then(key);
-        match value {
-            toml::Value::String(text)
-                if text == STARS && matches!(key.as_str(), "api_key" | "token") =>
-            {
-                found.at(at, format!(
-                    "{here}: \"***\" stands for a key and is never written as one; send the key itself, or \"***\" only where a key is kept"
-                ));
-            }
-            toml::Value::Table(inner) => stars_in(inner, (&here, &at), found),
-            toml::Value::Array(items) => {
-                for (index, item) in items.iter().enumerate() {
-                    if let Some(inner) = item.as_table() {
-                        let named = config::label(
-                            inner.get("id").and_then(toml::Value::as_str),
-                            inner.get("name").and_then(toml::Value::as_str),
-                            index,
-                        );
-                        let entry = format!("{here}.{named}");
-                        stars_in(inner, (&entry, &at.clone().at(index)), found);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}

@@ -321,3 +321,58 @@ Tests: 4 inside and 1 outside added (duplicates and a dropped entry, the
 overlap and the 401/403 list seen failing first; stars as a key, the
 `env` pointer and "no Gateway key or `.env` value in a refusal" passed at
 once, the code already giving them), the pointer test rewritten.
+
+## Done: 37a-c (milestone 13.10)
+
+Feature 37a, part 37a-c. Built 2026-11-23 (sprint 13) by a build helper;
+not yet reviewed.
+
+- **What the Gateway now does.** `PUT /admin/config?dry_run=true` makes
+  every check of the write and answers `{dry_run, revision, changes,
+  restart_required}` as the review would after it, writing nothing (no
+  key file either: new keys are stand-ins), with the revision unchanged
+  and no log line (E-1.4). It needs no revision (the early 428 skips it)
+  but checks one sent; its refusals are the write's own; `dry_run` other
+  than `true`/`false` is 400. `GET /admin/config-pending` gains
+  `file_changed_since_staged` and, per row, `staged_by` (`{kind:
+  page|gateway_key, name: null, via: admin_api}`), `restart_required` and
+  `needs_secret` (false until 29) (E-1.15). An apply after a hand edit is
+  409 `config_file_changed` with E-1.3's message (decision 390).
+- **Who staged what** is kept in the staged edit's record
+  (`gateway.toml.next.base`): the first stager, then each path a later
+  write changed, with its caller. Records as 13.6 wrote them still pair
+  (decision 386); their rows say `staged_by: null`. Fixed on the way:
+  staging the same edit again after two different stagings no longer
+  drops the record's older pair (the revision moved; decision 392).
+- **Split.** `stage.rs`' overlap and `"***"` checks moved to
+  `stage/checks.rs` (under 500 lines). `settings.rs` untouched.
+- **Tests.** 10 inside (`stage/dry_run-tests.rs`,
+  `stage/review/by-tests.rs`, `apply/routes-tests.rs`, one in
+  `apply-tests.rs` changed), 5 outside (`config/change_set.rs`) plus 2
+  changed (`config/apply.rs` 409, `config/staging.rs` rows); all seen
+  failing first.
+- **Files.** New `stage/dry_run.rs`, `stage/review/by.rs`,
+  `stage/checks.rs`; changed `stage.rs`, `stage/routes.rs`,
+  `stage/review.rs`, `stage/review/rows.rs`, `stage/files.rs`,
+  `stage/files/record.rs`, `store/next.rs`, `apply.rs`,
+  `apply/routes.rs`, `apply/test_home.rs`, the review example,
+  `docs/openapi.json`, the page types, `not-yet-built.txt` (E-1.3 gone;
+  E-1.4, E-1.15, E-1.16 partly built).
+- **Left.** Dry runs on the resource, endpoint and token routes as they
+  are built; `needs_secret` (29); named keys and agents as `staged_by`
+  (27, 39).
+
+### Review fixes (13.10)
+
+1. Who staged what compares paths piece by piece, an entry's label one
+   piece (`local_model`, `llama-3.1-8b`, `context` is not inside
+   `local_model`, `llama-3`); the record keeps each path as a list.
+2. Staging over a record written before this build credits only the
+   paths the new caller changed; the rest stay `staged_by: null`.
+3. The stray spaces in `stage_config`'s description are gone (a docs test
+   now refuses runs of spaces in any description); docs and page types
+   regenerated.
+4. `apply.rs`' module comment rewrapped.
+
+Tests: 3 inside added (the dotted label, the older record, the spaces),
+each seen failing first.

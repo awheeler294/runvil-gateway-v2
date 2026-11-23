@@ -32,6 +32,19 @@ impl Raw {
     pub(crate) fn mark(&self) -> String {
         self.0.nonce.clone().unwrap_or_default()
     }
+
+    /// A stand-in for a key a dry run would save for `setting` (E-1.4):
+    /// nothing is encrypted and no key file is made; its `mark` tells it
+    /// apart from every saved key. Never written.
+    pub(crate) fn stand_in(setting: &str, mark: &str) -> Self {
+        Self(Entry {
+            setting: setting.to_owned(),
+            version: None,
+            nonce: Some(mark.to_owned()),
+            sealed: None,
+            saved: None,
+        })
+    }
 }
 
 impl fmt::Debug for Raw {

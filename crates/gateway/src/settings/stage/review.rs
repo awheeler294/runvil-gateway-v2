@@ -1,7 +1,9 @@
 //! Reviewing a staged edit (S-2.8): `GET /admin/config-pending` shows what
 //! applying would change, one row per changed setting or entry
 //! ([`rows`]), and `GET /admin/config-dirty` cheaply says whether anything
-//! is staged, checking nothing. Keys show only as `"***"` or null.
+//! is staged, checking nothing. Keys show only as `"***"` or null. Each
+//! row says who staged it ([`by`], E-1.15), and the review says whether
+//! `gateway.toml` was edited by hand since the edit was staged (E-1.3).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -19,6 +21,7 @@ use crate::settings::view::entries::Entry;
 use crate::settings::view::secrets::STARS;
 use crate::settings::view::{Staging, View};
 
+pub(crate) mod by;
 pub(crate) mod rows;
 
 /// `GET /admin/config-pending`'s answer, read now (S-2.8), with the
@@ -81,6 +84,10 @@ pub(crate) struct Pending {
     pub(crate) restart_required: bool,
     /// The saved profile selection, whatever profile is running.
     pub(crate) profile: Profile,
+    /// Whether `gateway.toml` was changed by hand since the edit was
+    /// staged, so the apply is refused until it is staged again or reverted
+    /// (E-1.3); false when nothing is staged.
+    pub(crate) file_changed_since_staged: bool,
     /// The settings' revision (E-1.1), also in `ETag`.
     pub(crate) revision: String,
 }
@@ -140,6 +147,34 @@ fn shown(table: &Table, keys: &[Raw], mark: &dyn Fn(&Raw) -> String) -> Map<Stri
     json
 }
 
+/// `table` as `GET /admin/config` shows it, with `keys` marked so two
+/// saves of a key differ: what the rows compare.
+pub(crate) fn marked(table: &Table, keys: &[Raw]) -> Map<String, Value> {
+    shown(table, keys, &Raw::mark)
+}
+
+/// The rows of the staged file `staged` with the keys `future` against
+/// what runs (`review`, with the saved keys `applied`), each credited as
+/// `who` says (E-1.15; null without it).
+pub(crate) fn rows_of(
+    review: &Review<'_>,
+    applied: &[Raw],
+    (staged, future): (&Table, &[Raw]),
+    who: Option<&by::Who>,
+) -> Vec<rows::Change> {
+    let running = marked(review.running, applied);
+    let pending = marked(staged, future);
+    let context = rows::Context {
+        settings: review.settings,
+        running_profile: review.running_profile,
+    };
+    let mut changes = rows::changes(&running, &pending, &context);
+    for change in &mut changes {
+        change.staged_by = who.and_then(|who| who.of(&change.segments));
+    }
+    changes
+}
+
 /// The staged settings file's table, `None` when nothing is staged; why,
 /// when it cannot be read.
 fn staged_table(settings_file: &Path) -> Result<Option<Table>, String> {
@@ -171,24 +206,23 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
             changes: Vec::new(),
             restart_required: false,
             profile,
+            file_changed_since_staged: false,
             revision: String::new(),
         });
     };
     let applied = review.store.raw().unwrap_or_default();
-    let staged_keys =
-        files::staged_edit(review.settings_file, review.store)?.and_then(|(_, keys)| keys);
+    let (text, staged_keys) = files::staged_edit(review.settings_file, review.store)?
+        .map_or((None, None), |(text, keys)| (Some(text), keys));
     let future = staged_keys.as_deref().unwrap_or(&applied);
     let config = shown(&staged, future, &|_| String::new());
-    let running = shown(review.running, &applied, &Raw::mark);
-    let pending = shown(&staged, future, &Raw::mark);
-    let changes = rows::changes(
-        &running,
-        &pending,
-        &rows::Context {
-            settings: review.settings,
-            running_profile: review.running_profile,
-        },
-    );
+    let (who, file_changed_since_staged) = match &text {
+        Some(text) => (
+            files::who_for(review.settings_file, text)?,
+            changed_since(review.settings_file, text)?,
+        ),
+        None => (None, false),
+    };
+    let changes = rows_of(review, &applied, (&staged, future), who.as_ref());
     let restart_required = changes.iter().any(rows::Change::needs_restart);
     Ok(Pending {
         pending: true,
@@ -196,8 +230,20 @@ pub(crate) fn pending(review: &Review<'_>) -> Result<Pending, String> {
         changes,
         restart_required,
         profile,
+        file_changed_since_staged,
         revision: String::new(),
     })
+}
+
+/// Whether `gateway.toml` (`settings_file`) differs from the one the staged
+/// file `text` was made from (E-1.3); a settings file that cannot be read
+/// counts as changed, as the apply cannot be made then either. Why, when
+/// the record cannot be read.
+fn changed_since(settings_file: &Path, text: &str) -> Result<bool, String> {
+    match crate::settings::view::config::read_text(settings_file) {
+        Ok((now, _)) => files::staged_from(settings_file, text, &now).map(|from| !from),
+        Err(_) => Ok(true),
+    }
 }
 
 /// Whether anything is staged, for `settings_file` and `store`, checking

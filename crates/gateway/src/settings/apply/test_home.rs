@@ -12,6 +12,8 @@ use super::{Applied, Job, Refusal, apply};
 use crate::llama::scratch::Scratch;
 use crate::log::Secrets;
 use crate::progress::Progress;
+use crate::settings::stage::review::by::By;
+use crate::settings::stage::review::{self, Pending, Review};
 use crate::settings::stage::{self, Place, files};
 use crate::settings::store::{Raw, Store};
 use crate::startup::places::{HOME_VARIABLE, Places};
@@ -100,6 +102,51 @@ impl Home {
         self.stage_with(config, &[]);
     }
 
+    /// Runs `work` with this home's place, in an empty environment.
+    pub(crate) fn with_place<T>(&self, work: impl FnOnce(&Place<'_>) -> T) -> T {
+        let var = |_: &str| None;
+        let var_os = |_: &str| None;
+        work(&Place {
+            settings_file: &self.settings_file,
+            store: &self.store,
+            places: &self.places,
+            var: &var,
+            var_os: &var_os,
+            deadline: None,
+        })
+    }
+
+    /// Stages `config` for `caller` (E-1.15).
+    pub(crate) fn stage_by(
+        &self,
+        config: &Value,
+        caller: &By,
+    ) -> Result<Vec<PathBuf>, stage::Refusal> {
+        let body = serde_json::to_vec(&json!({"config": config})).unwrap();
+        self.with_place(|place| stage::stage_as(place, &body, caller))
+    }
+
+    /// Runs `work` with a review of this home, [`BASE`] running with no
+    /// profile.
+    pub(crate) fn with_review<T>(&self, work: impl FnOnce(&Review<'_>) -> T) -> T {
+        let running: toml::Table = BASE.parse().unwrap();
+        let settings = std::collections::BTreeMap::new();
+        let state_file = self.settings_file.with_file_name("gateway.state.toml");
+        work(&Review {
+            settings_file: &self.settings_file,
+            store: &self.store,
+            state_file: &state_file,
+            running: &running,
+            settings: &settings,
+            running_profile: None,
+        })
+    }
+
+    /// The review now (S-2.8).
+    pub(crate) fn review(&self) -> Pending {
+        self.with_review(|review| review::pending(review).unwrap())
+    }
+
     /// Applies with `hook`, `cancelled` and the time limit `deadline`.
     pub(crate) fn apply_as(
         &self,
@@ -158,7 +205,7 @@ impl Home {
         fs::write(self.next(), text).unwrap();
         let keys = fs::read(self.store.next_file()).ok();
         let keys = files::keys_digest(keys.as_deref());
-        let base = files::base_text((text, &self.text(), &keys), None, None);
+        let base = files::base_text((text, &self.text(), &keys), None, None, None);
         fs::write(files::base_file(&self.settings_file), base).unwrap();
     }
 

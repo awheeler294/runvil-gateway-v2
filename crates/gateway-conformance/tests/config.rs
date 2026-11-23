@@ -18,7 +18,9 @@
 //! the next start (S-2.9, S-2.13). In `config/revisions.rs` (feature 37a,
 //! part 37a-a): the settings' revision and the revision checks on writes
 //! (E-1.1, E-1.2). In `config/errors.rs` (part 37a-b): the structured list
-//! of a refused settings write (E-1.5).
+//! of a refused settings write (E-1.5). In `config/change_set.rs` (part
+//! 37a-c): dry runs, who staged each change and the apply after a hand
+//! edit (E-1.4, E-1.15, E-1.3).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -51,3 +53,7 @@ mod revisions;
 #[cfg(test)]
 #[path = "config/errors.rs"]
 mod errors;
+
+#[cfg(test)]
+#[path = "config/change_set.rs"]
+mod change_set;

@@ -10,13 +10,7 @@ fn object(value: &Value) -> Map<String, Value> {
 }
 
 fn change(path: &str, running: Value, pending: Value, applies: Applies) -> Change {
-    Change {
-        path: path.to_owned(),
-        running,
-        pending,
-        applies,
-        secret: false,
-    }
+    Change::new(path, (running, pending), applies, false)
 }
 
 /// The file running and the staged one of [`s2_8_rows_name_paths_and_applies`].
@@ -157,17 +151,18 @@ fn s2_8_secret_rows_show_only_stars_or_null() {
         running_profile: None,
     };
     let rows = changes(&running, &pending, &context);
-    let secret = |path: &str, running: Value, pending: Value| Change {
-        secret: true,
-        ..change(path, running, pending, Applies::Apply)
+    let secret = |path: &str, running: Value, pending: Value| {
+        Change::new(path, (running, pending), Applies::Apply, true)
     };
     assert_eq!(
         rows,
         [
-            Change {
-                applies: Applies::NextStart,
-                ..secret("hf.token", json!("***"), json!("***"))
-            },
+            Change::new(
+                "hf.token",
+                (json!("***"), json!("***")),
+                Applies::NextStart,
+                true
+            ),
             secret("endpoint.openai.api_key", json!("***"), Value::Null),
             change(
                 "endpoint.new",
