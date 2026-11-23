@@ -23,7 +23,8 @@ order.
 (Features 1 and 2 were done before: 8.1 to 8.3 were reviewed on 2026-11-20,
 and the browser tests are back in the pre-push checks since 2026-11-21.)
 
-**2. Models already on the computer** (4 to 5 sessions left)
+**2. Models already on the computer** (done in sprints 11 and 12, milestones
+12.1 to 12.6; only the model-folders screen is left, after 34a's bar)
 1. 22 Models already on the computer, the rest, in [PLAN-22.md](PLAN-22.md)'s
    order: 22f Remove from disk, the rest; 22h Suggested folders and the
    folder browser; 22i Cache sizes; 22j Clear. One session each. Also
@@ -31,7 +32,7 @@ and the browser tests are back in the pre-push checks since 2026-11-21.)
    with 23.
    Done: 22a, 22b, 22c, 22d, 22e and 22g.
 
-**3. What old settings need** (3 to 4 sessions)
+**3. What old settings need** (done in sprint 12, milestones 12.7 to 12.11)
 
 Only the parts of features 10, 11 and 12 that a `gateway.toml` written for
 the old Gateway relies on (C-12.3: old settings must keep working; the key
@@ -72,7 +73,8 @@ the picture projector
 embedding and classifier entries actually answering (21), and keeping the
 no-effect keys when an apply rewrites the file (26).
 
-**4. Old bugs, second check** (2 to 3 sessions; your step, 2026-11-22;
+**4. Old bugs, second check** (done in sprint 12, milestones 12.13 and 12.14;
+13 pass, 0 fail, 8 wait; your step, 2026-11-22;
 moved before online models by you, 2026-11-22)
 1. Read the GitHub issues again, open and closed, in
    cppalliance/runvil-gateway and the other public cppalliance repos whose
@@ -96,7 +98,8 @@ test is kept out of the pre-push checks (marked as waiting, with the
 issue's address) so pushes still pass, until you decide what to do.
 
 **5. Online models** (18 to 22 sessions)
-1. 26 Settings: staging, applying, saved keys: large, 4, with 12's checks
+1. 26 Settings: staging, applying, saved keys (milestones 12.15 to 12.17 so
+   far: plan, 26a, 26b): large, 4, with 12's checks
    on staged extra options, `env` and chat templates and 11's "load again"
    flag (problems 2 and 4)
 2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)

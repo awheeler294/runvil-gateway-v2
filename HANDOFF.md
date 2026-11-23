@@ -1,88 +1,53 @@
-# Handoff: end of sprint 11 (2026-11-22, morning)
+# Handoff: end of sprint 12 (2026-11-22, evening)
 
-Read CLAUDE.md first. The order of work is [ROADMAP-ORDER.md](ROADMAP-ORDER.md).
-This is sprint 11, an overnight run on its own until about 7 AM. The
-owner's instructions for the night are copied below; follow them exactly.
+Read CLAUDE.md first (it now also holds: the Gateway and Workshop run
+independently; GitHub access here is limited on purpose; milestone numbers;
+the "Waiting for you" list). The order of work is
+[ROADMAP-ORDER.md](ROADMAP-ORDER.md): groups 1 to 8 with plain names.
+Build notes per milestone: [SPRINT-12-BUILDS.md](SPRINT-12-BUILDS.md).
 
-## The owner's instructions for sprint 11 (copied, 2026-11-21 evening)
+## Sprint 12 (day of 2026-11-22): milestones, all pushed with every check passing
 
-- Conductor session; helpers one at a time; helpers never start their own.
-- The list, in order: (1) finish feature 9 (done); (2) the model-handling
-  group, in ROADMAP-ORDER.md's order of that night: features 22, 10, 11,
-  12, 13, 23, as far as you
-  get; (3) any feature that adds something to the page that isn't in the
-  mock: write the sketch in the mock's style and build only the parts
-  behind the scenes; the owner reviews sketches in the morning.
-- Every feature: the usual routine (tests, behavior note, fresh-helper
-  review, test-first fixes, commit and push), and a fresh release build
-  with a two-line note when it's finished (notes go in SPRINT-11-BUILDS.md).
-- Decisions while the owner sleeps: if within the spec and easy to change
-  later, take the recommendation, write it in OVERNIGHT-DECISIONS.md, keep
-  going. Hard stops: anything touching Windows settings, accounts, any
-  install or the .runvil folder; the alarm going off; a license not on the
-  allowed list; a download over 3 GB; a conflict with COMPATIBILITY.md;
-  failing twice at the same thing. For these, skip that item, write it
-  down, continue with whatever else you can.
-- Past 50% of context: write HANDOFF.md, commit, push, start a fresh
-  session from HANDOFF.md. Stop starting new features at 6 AM.
-- By 7 AM: the final release build, and one short plain-language summary:
-  what got done, decisions to look at, sketches waiting, anything skipped
-  and why, any test that failed only sometimes, and a short checklist for
-  the owner that uses no command line and no typed web addresses.
+Before 12.1 (no code): the owner re-ordered the roadmap (plain group names;
+"what old settings need"; "old bugs, second check" moved before online
+models; "Windows swap installer" added), and approved both sketches.
 
-## Done so far in sprint 11 (all pushed, every check passing)
+- 12.1, feature 22 part f: Remove from disk, the rest; files put in by hand removable (S-19.43).
+- 12.2, features 9 and 22, the page: Settings screen frame, the llama.cpp section, "Show in Explorer".
+- 12.3, feature 22 part h: folder browser and suggested folders; drives checked before any touch.
+- 12.4, feature 22 part i: cache sizes (read only).
+- 12.5, feature 22 part j: Clear (two review rounds; refuses whenever another app's folder could be caught up).
+- 12.6, feature 22, the page: System section with cache sizes and Clear.
+- 12.7, feature 10's part for old settings: the model list fields.
+- 12.8, feature 12's part for old settings: load settings; a clean-stop race fixed.
+- 12.9, feature 12's part for old settings: the chat template file.
+- 12.10, feature 6: the tray icon stays while the Gateway runs (the owner's bug); waiting for the owner's hand try.
+- 12.11, feature 23's part for old settings: a model given as a web link with a checksum.
+- 12.12, features 9 and 22: the owner's small changes (decision 346).
+- 12.13 and 12.14, old bugs, second check: 123 issues read; of 21 Gateway bugs 13 pass, 0 fail, 8 wait (ISSUES-SURVEY.md).
+- 12.15, feature 26: plan (PLAN-26.md, six parts 26a to 26f).
+- 12.16, feature 26 part a: safe writes, encrypted saved keys, the Gateway's own key.
+- 12.17, feature 26 part b, first half: `GET /admin/env` (names only, never values) and the secret hint; `GET /admin/config` is left for sprint 13.
 
-- Owner's answers recorded: building llama.cpp from source stays skipped
-  (SPEC-QUESTIONS.md row 16); decision 196 confirmed.
-- **Feature 9 finished:** 9e (update and switch while running), 9f (the
-  release-notes route; pages of 25 because a real page of 100 is 7.3 MB),
-  9g (processor fallback). PLAN-9.md "Done: 9e/9f/9g".
-- **Feature 22 planned** (PLAN-22.md, ten parts 22a to 22j) and **22a
-  built** (protected places, network scan folders, the safeguard covering
-  other apps' folders). PLAN-22.md "Done: 22a".
-- `url` updated to 2.5.9 for a security advisory published tonight
-  (decision 234).
-- Decisions 200 to 234 in OVERNIGHT-DECISIONS.md. For the owner in
-  particular: 204, 214, 221 (shorter load limits on the automatic Vulkan
-  build, per the spec), 226 (folder browser and network drives), 227
-  (repeated text in one message), 233.
-- Sketches written (for the owner's morning review, listed at the end of
-  SPRINT-11-BUILDS.md): `sketches/llama-cpp.html`,
-  `sketches/models-on-computer.html` (covers all three page pieces
-  feature 22 needs: Show in Explorer, caches and Clear, model folders).
-- KNOWN-PROBLEMS.md: two sprint-11 entries (a test marked LEAK once; a new
-  fallback test that failed once on timing, fixed).
-- Release builds made after each part; the latest is from 2:18 AM.
+Decisions 280 to 362 in OVERNIGHT-DECISIONS.md; SPEC-QUESTIONS.md rows 17 to 23
+added; KNOWN-PROBLEMS.md has the sprint's entries (one test that failed once
+in a push with its name lost, now prevented; the clean-stop race, fixed).
 
-## Done after 2:20 AM (same session: the app would not start a new one
-without the owner there, decision 235)
+## Next (sprint 13)
 
-- Feature 22 parts **22b** (Hugging Face cache, read only), **22c** (hidden
-  helper models, files put in by hand, cache copies, loading found
-  models), **22d** (LM Studio, Ollama, Hermes; Ollama loads through hard
-  links in the Gateway's own folder), **22e** (scan folders, `--scan-dir`),
-  **22g** ("Show in Explorer" and the model-path route). Each built,
-  reviewed, fixed test-first and pushed. PLAN-22.md "Done: 22b" to
-  "Done: 22g". Decisions 235 to 279. Spec questions 17 and 18 added.
-- CHECKLIST-SPRINT-11.md written for the owner.
-
-## Next (sprint 12)
-
-1. The owner's answers on the sketches and the decisions marked "For the
-   owner" (OVERNIGHT-DECISIONS.md 204, 214, 221, 226, 227, 237, 254, 261,
-   263, 271; 233 is a known gap).
-2. Feature 22's remaining parts, in PLAN-22.md's order: **22f** (Remove
-   from disk, the rest; S-19.43 and orphans), **22h** (suggested folders and
-   the folder browser; its outside tests wait for decision 226), **22i**
-   (cache sizes), **22j** (Clear; decision 224). Also S-19.19 (with
-   feature 23) and S-19.41 (slow scan folders; decision 270).
-3. Then the owner's new order of 2026-11-22 (ROADMAP-ORDER.md): the
-   "what old settings need" group (the parts of 10 and 12 that old
-   settings files rely on), then the "online models" group, then "local
-   model extras" (the rest of 10, 11, 12, then 13 and 23), each feature
-   with a planning helper first.
-4. Page work for features 9 and 22 only after the owner's OK on
-   `sketches/llama-cpp.html` and `sketches/models-on-computer.html`.
+1. First, a small fix: the start-up read of the settings file has no drive
+   check yet (decision 365); give it the 22h drive rules and the 1 MiB cap,
+   test-first.
+2. Feature 26's remaining parts in PLAN-26.md's order (26c includes the
+   start-up half of S-11.16, decision 359; 26e includes E-1.22). Each part
+   is a milestone: 13.1, 13.2, …
+3. The owner's three answers from sprint 10 (decisions 161 to 163; 164 waits
+   for feature 36).
+4. Then the rest of "online models" in ROADMAP-ORDER.md's order: 37a, 25,
+   38b, 29a, 34a with the "changes not applied" bar (sketch first, owner's
+   OK), the model-folders screen right after that bar (sketch approved), 31.
+5. Then "Windows swap installer": propose the details in plain language and
+   wait for the owner's OK before building.
 
 ## How the conductor works (keep doing this)
 
@@ -113,13 +78,19 @@ without the owner there, decision 235)
   and record a decision.
 - A test that fails once then passes goes in KNOWN-PROBLEMS.md (test, what
   it printed, what else was running).
+- Keep each push's whole output in a log file in the scratch folder
+  (`git push > <scratch>/push-<milestone>.log 2>&1`), so a failing test's
+  name and text are never lost (sprint 12's lesson, KNOWN-PROBLEMS.md).
+- Helpers sometimes miss the "push done" message and stop after reading:
+  resend it with SendMessage; the helper resumes with its context.
+- Owner-facing words: milestones numbered per sprint (13.1, 13.2…), each
+  naming its feature; never "batch"; every status ends with "Waiting for
+  you" (CLAUDE.md).
 - Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd or the
   release exe. Python is not installed; use node with a heredoc for
   scripted edits.
 
-## Waiting for the owner (older, unchanged from sprint 10)
+## Waiting for the owner
 
-- LATER.md's "also check the pinned digest": drop it? (decision 173)
-- The four answers from sprint 10's evening (decisions 161 to 164) are
-  recorded but not built; build them only when the owner says.
-- SPEC-QUESTIONS.md rows 1, 2, 5, 9 to 16 are open for the spec side.
+- 12.10's hand try of the tray fix (steps in SPRINT-12-BUILDS.md).
+- SPEC-QUESTIONS.md rows 1, 2, 5, 9 to 23 are open for the spec side.

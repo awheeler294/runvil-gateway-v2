@@ -1,5 +1,6 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
-// The Gateway's answers and request bodies (E-2.1), as TypeScript types.
+// The Gateway's answers and request bodies (E-2.1), as TypeScript types;
+// each operation's answer and body are in operations.ts, exported from here too.
 
 /** `DELETE /admin/downloads/{id}`'s body (S-18.17). */
 export interface CancelledDownload {
@@ -58,6 +59,11 @@ export interface DownloadRequest {
   source: string;
   mmproj?: boolean | null;
   target_dir?: string | null;
+}
+
+/** `GET /admin/env`'s body (S-2.3). */
+export interface EnvAnswer {
+  variables: Variable[];
 }
 
 /** The envelope's inner object, in the contract's order. */
@@ -447,51 +453,12 @@ export interface UnloadedModel {
   was_loaded: boolean;
 }
 
-// Each operation's answer when it works, and its request body.
-export type ListCachesAnswer = { caches: ({ key: string; group: string; opt_in: boolean; paths: string[]; measured_paths: string[]; size_bytes: number; entry_count: number; system_disk_bytes: number | null; present: boolean; clearable: boolean; clear_size_bytes: number; clear_entry_count: number; blocked_reason: string | null; })[]; total_bytes: number; clearable_bytes: number; free_bytes: number | null; total_disk_bytes: number | null; refreshing: boolean; };
-export type ClearCachesAnswer = { results: { key: string; freed_bytes: number; removed_entries: number; errors: string[]; }[]; freed_bytes: number; sizes: { caches: ({ key: string; group: string; opt_in: boolean; paths: string[]; measured_paths: string[]; size_bytes: number; entry_count: number; system_disk_bytes: number | null; present: boolean; clearable: boolean; clear_size_bytes: number; clear_entry_count: number; blocked_reason: string | null; })[]; total_bytes: number; clearable_bytes: number; free_bytes: number | null; total_disk_bytes: number | null; refreshing: boolean; }; };
-export type ClearCachesBody = { keys: string[]; };
-export type ListCacheEntriesAnswer = { entries: { name: string; path: string; size_bytes: number; }[]; truncated: boolean; };
-export type ListDownloadsAnswer = DownloadList;
-export type StartDownloadAnswer = Download;
-export type StartDownloadBody = DownloadRequest;
-export type CancelDownloadAnswer = CancelledDownload;
-export type BrowseFoldersAnswer = { current: string; parent: string | null; entries: { name: string; has_models: boolean; hidden: boolean; }[]; suggestions: string[]; truncated: boolean; model_files_here: string[]; };
-export type SuggestFoldersAnswer = { folders: string[]; };
-export type GetHuggingFaceModelAnswer = Record<string, unknown>;
-export type ListModelVersionsAnswer = ModelVersions;
-export type SearchHuggingFaceAnswer = Record<string, unknown>[];
-export type ListLibraryAnswer = LibraryList;
-export type RemoveModelFilesAnswer = RemovedModel;
-export type RemoveModelFilesBody = RemoveRequest;
-export type PreviewModelRemovalAnswer = RemovalPreview;
-export type PreviewModelRemovalBody = RemovePreviewRequest;
-export type GetLlamaBackendAnswer = LlamaBuilds;
-export type SwitchLlamaBackendAnswer = LlamaSwitch;
-export type SwitchLlamaBackendBody = LlamaSwitchRequest;
-export type InstallLlamaCppAnswer = LlamaInstallStarted;
-export type InstallLlamaCppBody = LlamaInstallRequest;
-export type GetLlamaReleaseNotesAnswer = LlamaReleaseNotes;
-export type GetLlamaUpdateAnswer = LlamaUpdate;
-export type UpdateLlamaCppAnswer = LlamaUpdateStarted;
-export type UpdateLlamaCppBody = LlamaUpdateRequest;
-export type LoadModelAnswer = LoadedModel;
-export type LoadModelBody = LoadRequest;
-export type GetLoadProgressAnswer = LoadProgress;
-export type GetModelInfoAnswer = ModelInfo;
-export type GetModelPathAnswer = ModelPath;
-export type ListOrphansAnswer = Orphans;
-export type ListProfilesAnswer = Profiles;
-export type RevealModelAnswer = Revealed;
-export type RevealModelBody = RevealRequest;
-export type GetStatusAnswer = StatusReport;
-export type SwitchProfileAnswer = SwitchAnswer;
-export type SwitchProfileBody = SwitchRequest;
-export type GetSystemReportAnswer = SystemReport;
-export type UnloadModelAnswer = UnloadedModel;
-export type UnloadModelBody = UnloadRequest;
-export type CheckHealthAnswer = Health;
-export type GetOpenapiDocumentAnswer = Record<string, unknown>;
-export type CreateChatCompletionAnswer = Record<string, unknown>;
-export type CreateChatCompletionBody = Record<string, unknown>;
-export type ListModelsAnswer = ModelList;
+/** One variable (S-2.3). */
+export interface Variable {
+  name: string;
+  set: boolean;
+  hint: string | null;
+  used_by: string[];
+}
+
+export * from "./operations.ts";

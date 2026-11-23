@@ -44,3 +44,6 @@ on what's new. Newest last.
 - **4:12 PM, 12.13 and 12.14, old bugs, second check.** 123 GitHub issues read again; of the 21
   old Gateway bugs, 13 are tested and pass, none fail, 8 wait for features not built yet
   (ISSUES-SURVEY.md). Tests only: no new build.
+- **5:31 PM, 12.16, feature 26 part a: saved keys and safe saving.** Saved keys are now kept
+  encrypted, the key file is locked to your account, and a settings file with no Gateway key
+  gets one made and kept. Nothing new to see on the page.

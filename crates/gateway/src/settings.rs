@@ -69,6 +69,7 @@ mod server;
 pub(crate) mod store;
 mod timeouts;
 mod values;
+pub(crate) mod view;
 
 pub(crate) use first_run::Speech;
 #[cfg(test)]

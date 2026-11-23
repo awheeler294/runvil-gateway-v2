@@ -324,3 +324,57 @@ Built 2026-11-22 (sprint 12) by a build helper; not yet reviewed.
   planted at that name makes the write fail rather than be followed, the
   Windows rename is `MoveFileExW` with write-through, and on Linux and
   macOS the folder is synced after the rename.
+
+## Done: 26b (milestone 12.17)
+
+Built 2026-11-22 (sprint 12) by a build helper; not yet reviewed. Only
+part of 26b fits this milestone; the rest is listed below.
+
+- **`GET /admin/env` (S-2.3), built in full:** lists, by name only, every
+  variable in the `.env` beside the settings file (in its order) and every
+  variable a `${NAME}` in the settings file names, each with `set`
+  (a non-empty value now: the Gateway's environment first, then what
+  `.env` holds now), `hint` (S-2.12) and `used_by` (the settings that
+  refer to it; an `[[endpoint]]` entry is named by its `id`, then `name`,
+  so `endpoint.openai.api_key`). Values never appear in the answer or the
+  log. A `.env` that can no longer be read is 500 `env_file_error`; the
+  log names the file and line, the answer names neither. `PUT
+  /admin/env` is 405 (`Allow: GET`) and nothing writes `.env`. This
+  computer only, with the key or the sign-in cookie (C-10.4); the
+  cross-site check covers it. A settings file that cannot be read or is
+  not TOML only drops its references from the list.
+- **The hint (S-2.12):** first 3 characters, `…`, last 4 for a value over
+  10 characters, else `••••`; none when empty or absent. Used by
+  `/admin/env` now and by `/admin/config` later.
+- **Page types split (500-line limit):** `cargo xtask docs` now writes
+  `web/src/types/operations.ts` (each operation's answer and body) beside
+  `api.ts` (the named shapes), which exports both, so the page's imports
+  are unchanged. The web check now lets the generated types import only
+  each other.
+- **Files:** new `settings/view.rs`, `settings/view/` (`env.rs`,
+  `routes.rs`, `secrets.rs` and their tests),
+  `settings/examples/list_env_variables.json`, `web/src/types/
+  operations.ts`, outside `gateway-conformance/tests/config/env.rs`;
+  changed `http/gate.rs`, `http/registry/operation.rs` (a "Settings" tag),
+  `settings.rs`, `startup.rs`, `xtask` `ts_gen.rs` and `web.rs`, the
+  route lists in `http-tests.rs` and `security/cross_site.rs`.
+- **Left for 26b's next session:** `GET /admin/config` itself (S-2.6:
+  `config`, every setting's entry with `source`, `applies`, `changeable`,
+  secrets' `status` and `hint`, `config_read_error`), with S-2.2's
+  `source`, S-2.11, S-11.24, S-2.17's report, S-2.28's `addresses` and
+  S-19.18's report. Checking Workshop's code for calls to these routes
+  was not possible here (no copy on this laptop and GitHub not signed in).
+
+### Review fixes (12.17)
+
+1. `.env` (at start-up and for `GET /admin/env`) and the settings file
+   read for `/admin/env` are never touched on another computer, a device
+   path or a drive with no device now (S-2.18), and are read only up to
+   1 MiB; past either, `.env` "cannot be read" (`env_file_error` on the
+   route, an invalid configuration at start-up) and the settings file
+   adds no names. One helper, `settings/network.rs` `read_capped`. The
+   start-up read of the settings file itself is unchanged (it already
+   skips a drive with no device). Tested with the stand-in drive table.
+2. An empty `${}` names no variable.
+3. The names come from the start-up resolver (`expand.rs` `resolve`),
+   not a copy of it.

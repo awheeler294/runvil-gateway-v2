@@ -4,8 +4,14 @@
 //! saved encrypted and kept across restarts, a key written in the file
 //! later wins, and saved keys that cannot be read never stop the start
 //! (S-2.13 to S-2.15). Every Gateway runs in a temporary home, so
-//! `secret.key` and `gateway.secrets.toml` land there.
+//! `secret.key` and `gateway.secrets.toml` land there. In `config/env.rs`
+//! (part 26b): `GET /admin/env` lists variables by name, never values,
+//! and `PUT /admin/env` is 405 (S-2.3).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
 mod saved_keys;
+
+#[cfg(test)]
+#[path = "config/env.rs"]
+mod env;

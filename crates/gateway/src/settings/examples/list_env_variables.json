@@ -1,0 +1,16 @@
+{
+  "variables": [
+    {
+      "name": "OPENAI_API_KEY",
+      "set": true,
+      "hint": "sk-…6789",
+      "used_by": ["endpoint.openai.api_key"]
+    },
+    {
+      "name": "UNUSED_NAME",
+      "set": false,
+      "hint": null,
+      "used_by": []
+    }
+  ]
+}

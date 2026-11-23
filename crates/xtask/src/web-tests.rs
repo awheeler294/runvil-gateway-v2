@@ -235,3 +235,27 @@ fn core_using_services_fails_and_the_other_directions_pass() {
         );
     }
 }
+
+#[test]
+fn generated_types_import_only_each_other() {
+    let fixture = Fixture::new("web-types");
+    good_page(&fixture)
+        .write(
+            "web/src/types/api.ts",
+            "export interface A { a: string; }\nexport * from \"./operations.ts\";\n",
+        )
+        .write(
+            "web/src/types/operations.ts",
+            "import type { A } from \"./api.ts\";\nexport type GetAAnswer = A;\n",
+        )
+        .write(
+            "web/src/types/bad.ts",
+            "import { m } from \"../services/models.ts\";\n",
+        );
+    let found = run(&fixture);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("web/src/types/bad.ts:1: imports \"../services/models.ts\""),
+        "{found:?}"
+    );
+}

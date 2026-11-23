@@ -1,6 +1,8 @@
 //! The page's types, made from the committed OpenAPI document
 //! `docs/openapi.json` (E-2.5; PLAN-38A.md): `web/src/types/api.ts`, one
-//! TypeScript type per named shape, answer and request body, and
+//! TypeScript type per named shape, `web/src/types/operations.ts`, one per
+//! answer and request body (split for the 500-line limit; `api.ts`
+//! exports both), and
 //! `web/src/types/routes.ts`, the documented paths for each method.
 //!
 //! It accepts only the parts of JSON Schema that `schemars` writes for the
@@ -57,8 +59,10 @@ pub(crate) type Files = Vec<(&'static str, String)>;
 ///
 /// When the document has a shape the generator does not know.
 pub(crate) fn generate(document: &Value) -> Result<Files, String> {
+    let (shapes, operations) = api(document)?;
     Ok(vec![
-        ("api.ts", api(document)?),
+        ("api.ts", shapes),
+        ("operations.ts", operations),
         ("routes.ts", routes(document)?),
     ])
 }
@@ -280,10 +284,15 @@ fn json_schema(holder: &Value) -> Option<&Value> {
         .get("schema")
 }
 
-/// `api.ts`: each named shape, then each operation's answer and body.
-fn api(document: &Value) -> Result<String, String> {
+/// `api.ts`, each named shape, and `operations.ts`, each operation's
+/// answer and body: split for the 500-line limit, with `api.ts`
+/// exporting both, so the page imports from `api.ts` alone.
+fn api(document: &Value) -> Result<(String, String), String> {
     let mut text = String::from(HEADER);
-    text.push_str("// The Gateway's answers and request bodies (E-2.1), as TypeScript types.\n");
+    text.push_str(
+        "// The Gateway's answers and request bodies (E-2.1), as TypeScript types;\n\
+         // each operation's answer and body are in operations.ts, exported from here too.\n",
+    );
     let Some(schemas) = document
         .pointer("/components/schemas")
         .and_then(Value::as_object)
@@ -318,7 +327,8 @@ fn api(document: &Value) -> Result<String, String> {
                 .map_err(|error| error.to_string())?;
         }
     }
-    text.push_str("\n// Each operation's answer when it works, and its request body.\n");
+    text.push_str("\nexport * from \"./operations.ts\";\n");
+    let mut aliases = String::new();
     for (_, path, operation) in operations(document)? {
         let Some(id) = operation.get("operationId").and_then(Value::as_str) else {
             return Err(format!("{path}: an operation has no `operationId`"));
@@ -338,7 +348,7 @@ fn api(document: &Value) -> Result<String, String> {
             });
         if let Some(schema) = answer {
             writeln!(
-                text,
+                aliases,
                 "export type {}Answer = {};",
                 pascal(id),
                 type_of(schema, id)?
@@ -347,7 +357,7 @@ fn api(document: &Value) -> Result<String, String> {
         }
         if let Some(schema) = operation.get("requestBody").and_then(json_schema) {
             writeln!(
-                text,
+                aliases,
                 "export type {}Body = {};",
                 pascal(id),
                 type_of(schema, id)?
@@ -355,7 +365,38 @@ fn api(document: &Value) -> Result<String, String> {
             .map_err(|error| error.to_string())?;
         }
     }
-    Ok(text)
+    let mut sorted: Vec<&String> = schemas.keys().collect();
+    sorted.sort();
+    let used: Vec<&str> = sorted
+        .into_iter()
+        .map(String::as_str)
+        .filter(|name| names_word(&aliases, name))
+        .collect();
+    let mut operations_text = String::from(HEADER);
+    operations_text
+        .push_str("// Each operation's answer when it works, and its request body (E-2.1).\n\n");
+    if !used.is_empty() {
+        writeln!(
+            operations_text,
+            "import type {{ {} }} from \"./api.ts\";\n",
+            used.join(", ")
+        )
+        .map_err(|error| error.to_string())?;
+    }
+    operations_text.push_str(&aliases);
+    Ok((text, operations_text))
+}
+
+/// Whether `text` holds `name` as a whole word (not inside a longer name).
+fn names_word(text: &str, name: &str) -> bool {
+    let is_part = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+    text.match_indices(name).any(|(at, _)| {
+        let before = text.get(..at).and_then(|head| head.chars().next_back());
+        let after = text
+            .get(at + name.len()..)
+            .and_then(|tail| tail.chars().next());
+        !before.is_some_and(is_part) && !after.is_some_and(is_part)
+    })
 }
 
 /// A documented path as a TypeScript type: each `{name}` any text.

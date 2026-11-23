@@ -81,15 +81,24 @@ fn a_document_gives_interfaces_answers_bodies_and_paths() {
     assert_eq!(
         files[0].1,
         format!(
-            "{HEADER}// The Gateway's answers and request bodies (E-2.1), as TypeScript types.\n\n/** What went. */\nexport interface Gone {{\n  z: string;\n  id: number;\n  b?: boolean;\n}}\n\n// Each operation's answer when it works, and its request body.\nexport type ListAAnswer = string[];\nexport type MakeABody = Record<string, unknown>;\nexport type DropBAnswer = Gone;\n"
+            "{HEADER}// The Gateway's answers and request bodies (E-2.1), as TypeScript types;\n// each operation's answer and body are in operations.ts, exported from here too.\n\n/** What went. */\nexport interface Gone {{\n  z: string;\n  id: number;\n  b?: boolean;\n}}\n\nexport * from \"./operations.ts\";\n"
         )
     );
-    assert_eq!(files[1].0, "routes.ts");
+    // The operations' types, split from api.ts for the 500-line limit,
+    // import only the shapes they name.
+    assert_eq!(files[1].0, "operations.ts");
+    assert_eq!(
+        files[1].1,
+        format!(
+            "{HEADER}// Each operation's answer when it works, and its request body (E-2.1).\n\nimport type {{ Gone }} from \"./api.ts\";\n\nexport type ListAAnswer = string[];\nexport type MakeABody = Record<string, unknown>;\nexport type DropBAnswer = Gone;\n"
+        )
+    );
+    assert_eq!(files[2].0, "routes.ts");
     assert!(
-        files[1].1.contains(
+        files[2].1.contains(
             "  GET:\n    | \"/a\";\n  POST:\n    | \"/a\";\n  DELETE:\n    | `/b/${string}`;\n"
         ),
         "{}",
-        files[1].1
+        files[2].1
     );
 }

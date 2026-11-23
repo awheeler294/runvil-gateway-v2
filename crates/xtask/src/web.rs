@@ -169,7 +169,7 @@ pub(crate) fn own_imports(root: &Path, web: &Path, files: &[TsFile]) -> Vec<Stri
 
 /// Imports go one way (OVERNIGHT-DECISIONS.md, entry 2): `core` (the base)
 /// never uses `services`, the shared state; screens and parts use both; the
-/// generated types in `types` (`cargo xtask docs`) import nothing.
+/// generated types in `types` (`cargo xtask docs`) import only each other.
 /// (`core` and `services` reaching into a screen or part is refused by
 /// [`own_imports`].)
 pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
@@ -178,11 +178,18 @@ pub(crate) fn layers(root: &Path, web: &Path, files: &[TsFile]) -> Vec<String> {
     let types = web.join("src").join("types");
     let mut problems = Vec::new();
     for file in files.iter().filter(|file| file.path.starts_with(&types)) {
+        let folder = file.path.parent().unwrap_or(web);
         for (module, line) in imports(&ts_tokens(&file.text)) {
-            problems.push(format!(
-                "{}:{line}: imports {module:?}; the generated types (`cargo xtask docs`) import nothing",
-                shown(root, &file.path)
-            ));
+            // Only one another, in their own folder (`api.ts` and
+            // `operations.ts`, split for the 500-line limit).
+            let own = module.starts_with("./")
+                && normalized(&folder.join(&module)).parent() == Some(types.as_path());
+            if !own {
+                problems.push(format!(
+                    "{}:{line}: imports {module:?}; the generated types (`cargo xtask docs`) import only each other",
+                    shown(root, &file.path)
+                ));
+            }
         }
     }
     for file in files.iter().filter(|file| file.path.starts_with(&core)) {

@@ -16,7 +16,6 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
@@ -38,8 +37,10 @@ pub(crate) fn beside(settings_file: &Path) -> PathBuf {
 }
 
 /// Reads the `.env` file at `path`; one that is not there holds nothing.
+/// A network or device path, a drive with no device now, or a file over
+/// 1 MiB is never read: it cannot be read (S-2.18).
 pub(crate) fn read(path: &Path) -> DotEnv {
-    match fs::read_to_string(path) {
+    match super::network::read_capped(path) {
         Ok(text) => parse(path, &text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => DotEnv::default(),
         Err(error) => DotEnv {

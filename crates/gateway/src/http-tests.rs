@@ -56,6 +56,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             None,
             std::path::PathBuf::new(),
         )),
+        view: Arc::new(crate::settings::view::View::new(std::path::Path::new(""))),
     }
 }
 
@@ -220,6 +221,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/downloads/{id}",
             Access::ThisComputerKeyOrCookie,
         ),
+        ("GET", "/admin/env", Access::ThisComputerKeyOrCookie),
         ("POST", "/shutdown", Access::ThisComputerKeyOrCookie),
         ("GET", "/auth", Access::ThisComputerRouteChecks),
         ("GET", "/config", Access::ThisComputerNoKey),

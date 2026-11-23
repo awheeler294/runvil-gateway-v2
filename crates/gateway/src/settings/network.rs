@@ -26,3 +26,37 @@ pub(crate) fn network_path_problem(setting: &str, path: &Path) -> String {
         path.display()
     )
 }
+
+/// The most bytes read from `.env` or the settings file for the settings
+/// routes and `.env` at start-up: 1 MiB.
+pub(crate) const READ_CAP: usize = 1 << 20;
+
+/// Whether `path` must never be touched: it names another computer or a
+/// device (S-2.18), or its drive letter has no device now (a network drive
+/// not connected, which Windows would reconnect and sign in to).
+pub(crate) fn untouchable(path: &Path) -> bool {
+    is_network_path(&path.to_string_lossy()) || crate::library::browse::drives::without_device(path)
+}
+
+/// The text of the file at `path`, read only when it may be touched
+/// ([`untouchable`]) and holds at most [`READ_CAP`] bytes; else why not.
+pub(crate) fn read_capped(path: &Path) -> std::io::Result<String> {
+    use std::io::{Error, ErrorKind, Read as _};
+    if untouchable(path) {
+        return Err(Error::new(
+            ErrorKind::PermissionDenied,
+            "a network or device path, or a drive with no device now, is never read",
+        ));
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(u64::try_from(READ_CAP).unwrap_or(u64::MAX) + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > READ_CAP {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "the file is larger than 1 MiB",
+        ));
+    }
+    String::from_utf8(bytes).map_err(|_| Error::new(ErrorKind::InvalidData, "not UTF-8 text"))
+}

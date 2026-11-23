@@ -6,6 +6,7 @@ export interface Routes {
     | "/admin/caches"
     | `/admin/caches/${string}`
     | "/admin/downloads"
+    | "/admin/env"
     | "/admin/folders"
     | "/admin/folders/suggested"
     | `/admin/hf/model/${string}/${string}`

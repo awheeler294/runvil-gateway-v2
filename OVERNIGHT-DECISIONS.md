@@ -2211,3 +2211,17 @@ The owner is away; these are within the spec and easy to change later.
      `secret.key` counts as damaged; the install command never saves a key.
 362. **The Hugging Face token is looked for in the settings file, then
      `HF_TOKEN`, then the saved token.**
+
+## Sprint 12, milestone 12.17 (feature 26, part 26b, first half)
+
+363. **`GET /admin/env` says a variable is set by looking at the
+     environment first, then `.env` as it is now**; an `[[endpoint]]` entry
+     is named by its `id`, then its `name`; if the settings file can't be
+     read, the list still answers with `.env`'s names.
+364. **The page's generated types are split into two files in the same
+     folder** (`api.ts` re-exports `operations.ts`) to stay under 500 lines;
+     the page's imports are unchanged.
+365. **`.env` and the settings file read by `/admin/env` are never read on a
+     network, device or no-device drive, nor past 1 MiB** (12.17 review). The
+     start-up read of the settings file itself still lacks the drive check:
+     first thing for sprint 13 (HANDOFF.md).

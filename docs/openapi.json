@@ -10,6 +10,9 @@
       "name": "Starting, running and stopping"
     },
     {
+      "name": "Settings"
+    },
+    {
       "name": "Access and security"
     },
     {
@@ -986,6 +989,70 @@
                 "example": {
                   "cancelled": true,
                   "id": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/env": {
+      "get": {
+        "operationId": "list_env_variables",
+        "description": "Lists, by name only, every variable in the .env file beside the settings file and every variable a ${NAME} in the settings file names: whether each has a value now, a short hint of it, and the settings that use it. Values are never returned, and no route writes .env: it is edited by hand and read at the next start. It changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every variable, by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvAnswer"
+                },
+                "example": {
+                  "variables": [
+                    {
+                      "name": "OPENAI_API_KEY",
+                      "set": true,
+                      "hint": "sk-…6789",
+                      "used_by": [
+                        "endpoint.openai.api_key"
+                      ]
+                    },
+                    {
+                      "name": "UNUSED_NAME",
+                      "set": false,
+                      "hint": null,
+                      "used_by": []
+                    }
+                  ]
                 }
               }
             }
@@ -3948,6 +4015,22 @@
         ],
         "description": "A download to start (S-18.15)."
       },
+      "EnvAnswer": {
+        "type": "object",
+        "properties": {
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "description": "The variables in `.env`, in its order, then those only the settings\nfile names."
+          }
+        },
+        "required": [
+          "variables"
+        ],
+        "description": "`GET /admin/env`'s body (S-2.3)."
+      },
       "ErrorDetail": {
         "type": "object",
         "properties": {
@@ -5625,6 +5708,40 @@
           "was_loaded"
         ],
         "description": "`POST /admin/unload-model`'s answer (S-10.8)."
+      },
+      "Variable": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The variable's name."
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether it has a non-empty value now."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its hint (S-2.12): the first 3 characters, `…` and the last 4 of a\nvalue longer than 10 characters, else `••••`; null when not set."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The settings that refer to it, for example `endpoint.openai.api_key`."
+          }
+        },
+        "required": [
+          "name",
+          "set",
+          "hint",
+          "used_by"
+        ],
+        "description": "One variable (S-2.3)."
       }
     },
     "securitySchemes": {

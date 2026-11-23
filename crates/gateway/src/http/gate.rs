@@ -52,4 +52,6 @@ pub(crate) struct Gate {
     pub(crate) llama: Arc<crate::llama::manage::Manage>,
     /// The profiles and the saved selection (C-7.1 to C-7.3).
     pub(crate) profiles: Arc<crate::settings::profiles::Selection>,
+    /// The settings file the settings routes read (S-2.3, S-2.6).
+    pub(crate) view: Arc<crate::settings::view::View>,
 }

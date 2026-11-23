@@ -31,6 +31,8 @@ pub(crate) fn secret(_: &mut SchemaGenerator) -> Schema {
 pub(crate) enum Tag {
     /// SPEC.md section 1.
     Running,
+    /// SPEC.md section 2.
+    Settings,
     /// SPEC.md section 3.
     Access,
     /// SPEC.md section 4.
@@ -62,6 +64,7 @@ impl Tag {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Running => "Starting, running and stopping",
+            Self::Settings => "Settings",
             Self::Access => "Access and security",
             Self::Serving => "Serving routes for local models",
             Self::ModelList => "The model list and asking about a model",

@@ -68,6 +68,7 @@ use crate::http;
 use crate::log::{Secrets, Sink};
 use crate::progress::Progress;
 use crate::settings::SettingsError;
+use crate::settings::view::View;
 use cli::Launch;
 use places::Places;
 use services::{hf_area, services, start_up};
@@ -378,6 +379,7 @@ async fn serving(
         llama: Arc::clone(&manage),
         downloads: Arc::clone(&downloads),
         profiles: Arc::clone(&profiles),
+        view: Arc::new(View::new(&places.settings_file)),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.
