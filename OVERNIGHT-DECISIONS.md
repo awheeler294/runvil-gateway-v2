@@ -2165,3 +2165,33 @@ The owner is away; these are within the spec and easy to change later.
      never splitting a character and dropping a space before the "…".
 357. **Ollama's and Hermes' 2,000-entry cap applies to each folder on its
      own**, as the owner chose (like LM Studio).
+
+## Sprint 12: the owner's answers on feature 26 (PLAN-26.md) and two others
+
+358. **The owner's answers (2026-11-22):**
+     - New libraries approved: `aws-lc-rs` (already in the build; ISC,
+       Apache-2.0, MIT, BSD-3-Clause, MIT-0) for encrypting saved keys,
+       `toml_edit` (MIT or Apache-2.0) to keep the settings file's comments
+       and layout, `minijinja` (Apache-2.0) to check chat templates.
+     - Saved keys show as `"***"` when the settings are read, so a program
+       that reads and saves them back keeps them (SPEC-QUESTIONS.md row 23).
+     - The secret-key file is locked to the owner's account on Windows too.
+     - A key file that can no longer be read: a new one is made and a
+       warning logged. **If it is the key that protects saved secrets, the
+       warning says plainly which saved keys must be entered again, in the
+       log and on the page.**
+     - Cancelling an apply: 26 builds only the stopping point; the cancel
+       route comes with feature 18.
+     - Feature 12's checks: the staging half of S-11.16 is in 26c; its
+       start-up half (paths on other computers or in private folders in a
+       hand-written `extra_args`) is recommended to come with 26 too (waiting
+       for the owner); `POST /admin/validate-chat-template` (S-11.22) and the
+       template check before each load (S-11.21) stay with feature 12 (not
+       staging checks).
+     - The model-folders screen comes right after 34a's "changes not
+       applied" bar.
+     - E-1.22 (keeping comments) moves from 37a into 26e.
+     - runvil#171: no warning on Discover before download; the idea goes on
+       the later list.
+     - LM Studio's 2,000-entry limit becomes per folder, like Ollama and
+       Hermes.

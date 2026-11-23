@@ -238,3 +238,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143). **Answered by the
 
 - The checksum read after any finished download (Hugging Face too) does not
   notice an unload until it ends; a web-link copy check does (12.11 review).
+
+- Discover could warn before a download when a model's own context is under
+  Workshop's 32,768 tokens (runvil#171; the owner, 2026-11-22: later, not now).
