@@ -225,3 +225,10 @@ lines), `settings/view/entries.rs`, `view/report.rs`, `apply/effects.rs`,
 `Cargo.toml` (`time`'s `parsing` feature), `not-yet-built.txt`.
 
 **Left.** 15.4 (the endpoint routes, models filled from the sheet).
+
+### Review fixes (15.3, decision 442)
+1. The sheet's download follows a redirect only to an `https://` address
+   that passes the provider-redirect checks (or on its own server).
+2. One rule for when `RUNVIL_MODELS_SHEET_URL` counts as set.
+3. The route tests' Gateway never reaches GitHub or writes in the crate.
+4. Outside tests: a body over 4 MiB with no length; two refreshes at once.

@@ -2733,3 +2733,16 @@ The owner is asleep; these are within the spec and easy to change later.
      not a new setting of the fake GitHub; the schema file is committed as
      `docs/sheet.schema.json` and rewritten by its test with
      `RUNVIL_BLESS_SHEET_SCHEMA=1`.
+442. **15.3 review fixes (conductor, 2026-11-24):** (1) each redirect of
+     the cloud sheet's download must be an `https://` address (E-1.23)
+     passing the checks a provider's redirect passes (S-16.24, decision
+     439); only a hop on the start address's own server (scheme, host and
+     port, a local stand-in) may stay `http://`; at most 10 hops; a refused
+     hop fails the download (`cloud_models_unavailable`, naming it). (2) One
+     rule for when `RUNVIL_MODELS_SHEET_URL` counts as set, used by start-up,
+     the download, `GET /admin/config` and staging: its value is text and
+     not all spaces (trimmed); otherwise it is as if unset. (3) The route
+     tests' Gateway keeps its sheet in a temporary folder it never makes,
+     downloading from a local address nothing listens on. (4) Outside
+     tests: a body over 4 MiB with no announced length is refused; two
+     refreshes at once share one download.

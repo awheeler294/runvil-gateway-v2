@@ -98,7 +98,8 @@ pub(crate) fn sheet_address_set_by(
     disk: &Table,
     var_os: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> bool {
-    let decides = var_os(crate::download::sheet::VARIABLE).is_some_and(|value| !value.is_empty());
+    let decides =
+        crate::download::sheet::decided(var_os(crate::download::sheet::VARIABLE)).is_some();
     let shown = config::object(disk, &|text| text.to_owned());
     decides && at(sent, SHEET_ADDRESS) != at(&shown, SHEET_ADDRESS)
 }

@@ -169,6 +169,18 @@ pub(crate) fn rule_answer(rule: &Rule) -> Response {
     answer(rule.status, &headers, rule.body.clone())
 }
 
+/// The answer a [`Rule`] chose, its body sent in pieces with no
+/// `Content-Length`.
+pub(crate) fn unsized_answer(rule: &Rule) -> Response {
+    let headers: Vec<(&str, &str)> = rule
+        .headers
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let body = paced_body(Bytes::from(rule.body.clone()), None, None);
+    answer(rule.status, &headers, body)
+}
+
 /// What a `Range` header asks for, for a file of a given length.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Range {

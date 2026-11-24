@@ -333,7 +333,7 @@ fn sheets(
     places: &Places,
     settings: &crate::settings::Settings,
 ) -> Result<Arc<crate::download::sheet::Sheets>, StartError> {
-    let variable = std::env::var(crate::download::sheet::VARIABLE).ok();
+    let variable = std::env::var_os(crate::download::sheet::VARIABLE);
     crate::download::sheet::Sheets::new(
         &places.state_dir,
         variable,

@@ -43,6 +43,9 @@ pub(crate) const COPY: &str = "cloud-provider-models.json";
 /// The largest body read, in bytes (S-16.29).
 const BODY_LIMIT: usize = 4 * 1024 * 1024;
 
+/// The most redirects a download follows (decision 441).
+const MAX_REDIRECTS: usize = 10;
+
 /// The age after which the copy is downloaded again (S-16.29).
 const MAX_AGE: Duration = Duration::from_hours(7 * 24);
 
@@ -99,11 +102,11 @@ impl fmt::Debug for Sheets {
 }
 
 impl Sheets {
-    /// The sheet kept in `state_dir`, its address `variable`'s when set,
-    /// else `file_address`, else the contract's.
+    /// The sheet kept in `state_dir`, its address `variable`'s when it
+    /// decides ([`decided`]), else `file_address`, else the contract's.
     pub(crate) fn new(
         state_dir: &std::path::Path,
-        variable: Option<String>,
+        variable: Option<std::ffi::OsString>,
         file_address: Option<String>,
     ) -> Result<Self, String> {
         let client = crate::llama::github::outside_client()
@@ -114,19 +117,30 @@ impl Sheets {
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
             .timeout(Duration::from_secs(120))
-            .redirect(reqwest::redirect::Policy::limited(10))
+            .redirect(redirects())
             .build()
             .map_err(|error| format!("cannot make an HTTP client ({error})"))?;
         Ok(Self {
             client,
             copy: state_dir.join(COPY),
-            variable: variable.filter(|text| !text.trim().is_empty()),
+            variable: decided(variable),
             state: Mutex::new(State {
                 file_address,
                 ..State::default()
             }),
             running: Mutex::new(None),
         })
+    }
+
+    /// For the route tests' Gateway: a folder in the temporary folder that
+    /// is never made, and an address on this computer nothing listens on
+    /// (the discard port), so no test can reach GitHub or write into the
+    /// crate's folder (decision 442).
+    #[cfg(test)]
+    pub(crate) fn for_tests() -> Self {
+        let folder = std::env::temp_dir().join(format!("rgw-gate-sheet-{}", std::process::id()));
+        let address = "http://127.0.0.1:9/cloud-provider-models.json";
+        Self::new(&folder, Some(address.into()), None).unwrap_or_else(|why| panic!("{why}"))
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -314,6 +328,48 @@ async fn bounded(mut reply: reqwest::Response) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The address `RUNVIL_MODELS_SHEET_URL`'s value `value` decides, the one
+/// rule for when it counts as set (C-14.1, E-1.23): text that is not all
+/// spaces, trimmed.
+pub(crate) fn decided(value: Option<std::ffi::OsString>) -> Option<String> {
+    let text = value?.into_string().ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// Whether a redirect from the address `start` may go on to `next`
+/// (decision 442): an `https://` address (E-1.23) that passes S-16.24's
+/// checks as a provider's redirect does (decision 439); on the start
+/// address's own server (scheme, host and port), its scheme may stay.
+fn hop_allowed(start: &reqwest::Url, next: &reqwest::Url) -> bool {
+    let same_server = start.scheme() == next.scheme()
+        && start.host_str() == next.host_str()
+        && start.port_or_known_default() == next.port_or_known_default();
+    (next.scheme() == "https" || same_server) && crate::chat::online::allowed(Some(start), next)
+}
+
+/// The redirect rule of a download: at most [`MAX_REDIRECTS`] hops, each
+/// one [`hop_allowed`].
+fn redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let Some(start) = attempt.previous().first().cloned() else {
+            return attempt.stop();
+        };
+        if attempt.previous().len() > MAX_REDIRECTS {
+            let error = format!("more than {MAX_REDIRECTS} redirects");
+            attempt.error(error)
+        } else if hop_allowed(&start, attempt.url()) {
+            attempt.follow()
+        } else {
+            let error = format!(
+                "a redirect to {} is not allowed (only https:// addresses off this computer and the home network)",
+                attempt.url()
+            );
+            attempt.error(error)
+        }
+    })
+}
+
 /// Whether `generated_at` is more than 7 days ago; a time that cannot be
 /// read counts as old.
 fn is_old(generated_at: &str) -> bool {
@@ -325,3 +381,7 @@ fn is_old(generated_at: &str) -> bool {
     let age = time::OffsetDateTime::now_utc() - at;
     age > time::Duration::try_from(MAX_AGE).unwrap_or(time::Duration::MAX)
 }
+
+#[cfg(test)]
+#[path = "sheet-tests.rs"]
+mod tests;

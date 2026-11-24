@@ -257,8 +257,10 @@ fn plain(start: &Start<'_>, setting: &Setting) -> Entry {
         }
         // RUNVIL_MODELS_SHEET_URL decides (E-1.23), shown like RUST_LOG.
         "server.cloud_models_url"
-            if (start.var_os)(crate::download::sheet::VARIABLE)
-                .is_some_and(|value| !value.is_empty()) =>
+            if crate::download::sheet::decided((start.var_os)(
+                crate::download::sheet::VARIABLE,
+            ))
+            .is_some() =>
         {
             entry(setting, Value::Null, default, Source::Environment)
         }

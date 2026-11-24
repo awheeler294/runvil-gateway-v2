@@ -280,4 +280,94 @@ mod tests {
         assert_eq!(fs::read_to_string(copy_path(&setup.home)).unwrap(), first);
         setup.finish();
     }
+
+    #[test]
+    fn s16_29_s16_31_a_body_over_4_mib_without_a_length_is_refused() {
+        let first = sheet(1, NEW, "gpt-1");
+        let setup = Setup::new("s16_29_unsized_body", vec![served(&first)], None);
+        assert_eq!(setup.settled().status, 200);
+        // A body sent in pieces with no Content-Length: refused once read
+        // past the limit, and the sheet in use stays.
+        let big = format!("{}{}", " ".repeat(4 * 1024 * 1024), first);
+        let config = ProviderConfig {
+            rules: vec![served(&big)],
+            rules_unsized: true,
+            ..ProviderConfig::default()
+        };
+        provider::write_config(&setup.home.root().join("stand"), &config).unwrap();
+        let (status, code, message) = refusal(&setup.refresh());
+        assert_eq!((status, code.as_str()), (502, "cloud_models_unavailable"));
+        assert!(message.contains("over 4194304 bytes"), "{message}");
+        assert_eq!(setup.get().text(), first);
+        assert_eq!(fs::read_to_string(copy_path(&setup.home)).unwrap(), first);
+        setup.finish();
+    }
+
+    #[test]
+    fn s16_29_s16_31_two_refreshes_at_once_share_one_download() {
+        let first = sheet(1, NEW, "gpt-1");
+        let setup = Setup::new("s16_31_shared_refresh", vec![served(&first)], None);
+        assert_eq!(setup.settled().status, 200);
+        let before = setup.downloads();
+        let second = sheet(1, NEW, "gpt-2");
+        let config = ProviderConfig {
+            rules: vec![served(&second)],
+            delay_ms: 1500,
+            ..ProviderConfig::default()
+        };
+        provider::write_config(&setup.home.root().join("stand"), &config).unwrap();
+        let (port, key) = (setup.found.port, setup.found.bearer());
+        let refresh = || {
+            let key = key.clone();
+            move || request(port, "POST", "/admin/cloud-models/refresh", &[&key]).unwrap()
+        };
+        let answers = std::thread::scope(|scope| {
+            let waiting: Vec<_> = (0..2).map(|_| scope.spawn(refresh())).collect();
+            waiting
+                .into_iter()
+                .map(|thread| thread.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        for answer in &answers {
+            assert_eq!(answer.status, 200, "{}", answer.text());
+            assert_eq!(answer.text(), second);
+        }
+        assert_eq!(setup.downloads(), before + 1, "one download for both");
+        setup.finish();
+    }
+
+    #[test]
+    fn s16_29_e1_23_d439_redirects_stay_https_and_pass_the_address_checks() {
+        let first = sheet(1, NEW, "gpt-1");
+        let setup = Setup::new("s16_29_redirects", vec![served(&first)], None);
+        assert_eq!(setup.settled().status, 200);
+        let moved = |to: &str| Rule::new("/sheet.json", 302, "").header("location", to);
+        for to in [
+            "http://objects.example.com/sheet.json",
+            "https://169.254.169.254/latest/meta-data",
+            "https://192.168.1.10/sheet.json",
+            "https://localhost/sheet.json",
+        ] {
+            setup.answer(vec![moved(to)]);
+            let (status, code, message) = refusal(&setup.refresh());
+            assert_eq!(
+                (status, code.as_str()),
+                (502, "cloud_models_unavailable"),
+                "{to}"
+            );
+            assert!(message.contains("redirect"), "{to}: {message}");
+            assert_eq!(setup.get().text(), first, "{to}");
+        }
+        // A redirect on the sheet's own server is followed.
+        let second = sheet(1, NEW, "gpt-2");
+        let moved_here = format!("{}/moved.json", setup.stand.as_ref().unwrap().url());
+        setup.answer(vec![
+            moved(&moved_here),
+            Rule::new("/moved.json", 200, &second).header("content-type", "application/json"),
+        ]);
+        let answer = setup.refresh();
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        assert_eq!(answer.text(), second);
+        setup.finish();
+    }
 }

@@ -43,6 +43,8 @@ pub struct ProviderConfig {
     pub redirect_elsewhere: bool,
     /// Chosen answers, checked before anything else, in order.
     pub rules: Vec<Rule>,
+    /// Send the chosen answers' bodies in pieces, with no `Content-Length`.
+    pub rules_unsized: bool,
 }
 
 /// What the routes share.
@@ -109,6 +111,9 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
         .rules
         .pick(&config.rules, &received.method, &received.path)
     {
+        if config.rules_unsized {
+            return crate::http::unsized_answer(&rule);
+        }
         return rule_answer(&rule);
     }
     if received.method != "POST" || !received.path.ends_with("/chat/completions") {

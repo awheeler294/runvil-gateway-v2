@@ -238,8 +238,9 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
 
 /// Whether a provider may redirect to `next` (decision 439): an address
 /// S-16.24 allows, and one on this computer or the home network only on
-/// the server written by hand (`base`'s scheme, host and port).
-fn allowed(base: Option<&Url>, next: &Url) -> bool {
+/// the server written by hand (`base`'s scheme, host and port). The cloud
+/// sheet's redirects use it too (decision 442).
+pub(crate) fn allowed(base: Option<&Url>, next: &Url) -> bool {
     if address(next.as_str()).is_err() {
         return false;
     }
