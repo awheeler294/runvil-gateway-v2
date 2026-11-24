@@ -36,7 +36,7 @@ pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The most redirects one request follows (S-17.4).
-const MAX_REDIRECTS: usize = 20;
+pub(crate) const MAX_REDIRECTS: usize = 20;
 
 /// Which redirects a request follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,24 +192,9 @@ impl Hub {
 
     /// Whether the token may go to `url` (S-17.4).
     pub(crate) fn may_carry_token(&self, url: &Url) -> bool {
-        let Some(base) = &self.base_url else {
-            return false;
-        };
-        let inside = |base_path: &str, path: &str| {
-            let base_path = base_path.trim_end_matches('/');
-            base_path.is_empty()
-                || path == base_path
-                || path
-                    .strip_prefix(base_path)
-                    .is_some_and(|rest| rest.starts_with('/'))
-        };
-        url.scheme() == base.scheme()
-            && url
-                .host_str()
-                .zip(base.host_str())
-                .is_some_and(|(host, base_host)| host.eq_ignore_ascii_case(base_host))
-            && url.port_or_known_default() == base.port_or_known_default()
-            && inside(base.path(), url.path())
+        self.base_url
+            .as_ref()
+            .is_some_and(|base| same_place(base, url))
     }
 
     /// `GET url`, from byte `from` on when given, following redirects
@@ -399,8 +384,29 @@ pub(crate) async fn read_at_most(mut response: Response, max: usize) -> Result<B
     Ok(Body::Whole(body))
 }
 
+/// Whether `url` is in `base`'s place (S-17.4, S-16.12): the same scheme,
+/// host (letter case aside) and port (the scheme's own when none is
+/// written), with a path inside `base`'s path as whole segments.
+pub(crate) fn same_place(base: &Url, url: &Url) -> bool {
+    let inside = |base_path: &str, path: &str| {
+        let base_path = base_path.trim_end_matches('/');
+        base_path.is_empty()
+            || path == base_path
+            || path
+                .strip_prefix(base_path)
+                .is_some_and(|rest| rest.starts_with('/'))
+    };
+    url.scheme() == base.scheme()
+        && url
+            .host_str()
+            .zip(base.host_str())
+            .is_some_and(|(host, base_host)| host.eq_ignore_ascii_case(base_host))
+        && url.port_or_known_default() == base.port_or_known_default()
+        && inside(base.path(), url.path())
+}
+
 /// Where `response` to a request for `url` redirects to, if it does.
-fn redirect(url: &Url, response: &Response) -> Option<Url> {
+pub(crate) fn redirect(url: &Url, response: &Response) -> Option<Url> {
     let redirecting = matches!(
         response.status(),
         StatusCode::MOVED_PERMANENTLY

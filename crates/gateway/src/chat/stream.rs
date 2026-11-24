@@ -144,7 +144,8 @@ enum Early {
     Ending(VecDeque<Bytes>),
 }
 
-/// The body of an early stream for the model `model` (S-8.2): a
+/// The body of an early stream (S-8.2), `model` naming what is reached
+/// (`llama-server for model <name>`, or the provider): a
 /// keep-alive at once and after each keep-alive interval while `pending`
 /// is on its way; then the reply's stream, relayed as [`events`] relays
 /// it, or a reply that is not a stream as its bytes, within `clock`'s
@@ -374,10 +375,7 @@ impl Events {
 
     /// Queues the `upstream_transport` error event (S-8.7).
     fn transport_error(&mut self, detail: &str) {
-        let message = format!(
-            "could not reach llama-server for model {}: {detail}",
-            self.model
-        );
+        let message = format!("could not reach {}: {detail}", self.model);
         self.error_event(&message, "upstream_transport");
     }
 

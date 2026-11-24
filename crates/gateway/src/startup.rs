@@ -332,6 +332,18 @@ fn finish(places: &Places) {
 /// sequence (S-1.24). If serving stops by itself with the tray shown, the
 /// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
 /// The tray, once shown, is put in `shown`, for the exit to remove.
+/// The chat relay, keeping to the settings' limits, with their connections
+/// and online models (S-16).
+fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, String> {
+    let relay = crate::chat::Relay::new(crate::chat::Limits::from_seconds(
+        settings.keepalive_seconds,
+        settings.first_token_seconds,
+        settings.stream_stall_seconds,
+    ))?;
+    relay.providers.set(settings.online.clone());
+    Ok(relay)
+}
+
 async fn serving(
     places: &Places,
     (secrets, level): (&Secrets, &Level),
@@ -369,12 +381,7 @@ async fn serving(
         progress: progress.clone(),
         models: models.clone(),
         stop: stop.clone(),
-        chat: crate::chat::Relay::new(crate::chat::Limits::from_seconds(
-            settings.keepalive_seconds,
-            settings.first_token_seconds,
-            settings.stream_stall_seconds,
-        ))
-        .map_err(StartError::Relay)?,
+        chat: relay(settings).map_err(StartError::Relay)?,
         system: Arc::clone(&system),
         library,
         hf: hf_area(places, settings, token.clone())?,

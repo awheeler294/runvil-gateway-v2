@@ -47,7 +47,7 @@ S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet 
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
-S-2.27  partly built: the sections are read and checked; connections and online models (S-16), web search (S-23.8) and speech (S-23.2, S-23.3) are not built
+S-2.27  partly built: the sections are read and checked; connections and online models taking effect at apply (S-2.9, milestone 15.4), web search (S-23.8) and speech (S-23.2, S-23.3) are not built
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
@@ -58,8 +58,8 @@ S-3.2  partly built: the routes it lists that are not built yet (the other model
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
-S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, online models, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
-S-3.7
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
+S-3.7  partly built: the other model-round routes (`/v1/completions`, `/v1/messages`, `/v1/responses`, embeddings: features 14 and 21); only chats are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26) and S-9.18's question about a repo not on the computer (not built yet)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
@@ -72,7 +72,7 @@ S-3.19
 S-3.20
 S-3.21
 S-3.22
-S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name (aliases, public names, forgiving names, location codes); online models (section 16, S-3.7); a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
+S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name (aliases, public names, forgiving names, location codes); a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
 S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
@@ -90,21 +90,21 @@ S-4.15  partly built: only the relay's tag (S-17.11); `/health`'s full body (`mo
 S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on (the other model routes are not built); the Anthropic routes' shape (S-4.8)
 S-4.19
 S-5.1
-S-5.2
+S-5.2  partly built: local chats (feature 15, decision 430); built for online chats
 S-5.3
 S-5.4
 S-5.5
 S-5.6
 S-5.7
-S-5.8
+S-5.8  partly built: local chats and `/v1/chat/completions/count_tokens` (features 15 and 14, decision 430); built for online chats
 S-5.9
-S-5.10
+S-5.10  partly built: local chats (feature 15, decision 430); built for online chats
 S-5.11
 S-5.12
 S-5.13  partly built: the fields go as sent where the list names other entries: `messages` (S-5.21 to S-5.24), `tools` and `tool_choice` (S-5.17, S-5.18, S-5.25, section 7), `response_format` (S-5.19), `max_tokens` (S-5.14), `seed` and `cache_prompt` (S-5.15), `continue_final_message` and `add_generation_prompt` (S-5.22, never sent), several answers (S-5.27) and section 6's sampling fields
 S-5.14
 S-5.15
-S-5.16  partly built: only chats exist; old-style completions, Anthropic Messages, Responses, embeddings and online models are not built
+S-5.16  partly built: only chats exist; old-style completions, Anthropic Messages, Responses and embeddings are not built
 S-5.17
 S-5.18
 S-5.19
@@ -172,8 +172,8 @@ S-8.1  partly built: online providers' streams (section 16)
 S-8.2  partly built: only on `POST /v1/chat/completions` to local models; `/v1/completions`, `/v1/messages` (Anthropic's `event: error`), `/v1/responses` (`response.failed`) and online models; `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17); the headers of S-3.20
 S-8.3
 S-8.4
-S-8.5  partly built: online providers (section 16) and the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`); time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
-S-8.6  partly built: online providers (section 16) and the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`)
+S-8.5  partly built: the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`); time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
+S-8.6  partly built: the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`)
 S-8.7  partly built: only the `upstream_transport`, first-word and stall rows for local models; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24), the online provider's message and the Anthropic routes' `event: error` (S-4.8)
 S-8.8  partly built: the Anthropic routes' `event: error` (S-4.8); the out-of-room explanation of S-8.25
 S-8.9
@@ -198,10 +198,9 @@ S-8.27
 S-8.28
 S-8.29
 S-8.30
-S-8.31
-S-9.1  partly built: online models, live-transcription models and aliases in the list; a trailing `/`; the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
+S-9.1  partly built: live-transcription models and aliases in the list; a trailing `/`; the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
 S-9.2  partly built: `images` (always `false` until pictures work, feature 19); vision models and `kind` `embedding` by S-9.16's file rules (only the `kind` key counts yet); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9)
-S-9.3
+S-9.3  partly built: live-transcription models' entries (S-23); online models' are built
 S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
 S-9.6
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
@@ -214,7 +213,7 @@ S-9.13
 S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by the model list and loading
-S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); the 400 `model_not_local` (no online models yet); `load_settings` gives only the context
+S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); `load_settings` gives only the context
 S-9.18
 S-9.19
 S-9.20
@@ -225,10 +224,10 @@ S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load 
 S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
-S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); online models (`model_not_local`) and forgiving names (S-9.13, S-9.14); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
+S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); forgiving names (S-9.13, S-9.14); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
 S-10.6
 S-10.7  partly built: the load route starting a ready model again when the settings for its call differ (load settings on the load route, S-10.5, S-10.6); `reload_required` in `/admin/status` (S-10.25)
-S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); online models and forgiving names; `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
+S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); forgiving names; `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
 S-10.9  partly built: `POST /models/unload` does not cancel a load yet; requests waiting on the cancelled load starting a fresh one (S-10.4)
 S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14) and `reload_required` restarts (S-10.7)
 S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
@@ -242,11 +241,11 @@ S-10.18
 S-10.19
 S-10.20
 S-10.21
-S-10.22  partly built: forgiving names (S-9.13, S-9.14) and online models (`model_not_local`); the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
+S-10.22  partly built: forgiving names (S-9.13, S-9.14); the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `version`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
 S-10.27  partly built: remembered load settings (S-10.6) are not built, so there are none to forget
-S-10.28  partly built: the refusals of load settings, chat templates, cards, `co_residency` and engines (S-11, S-12, S-10.12, S-22.14); online models (`model_not_local`); loads by a request (S-10.2), `POST /models/load` and `POST /models/unload` (S-4.13), and the Anthropic shape (S-4.8)
+S-10.28  partly built: the refusals of load settings, chat templates, cards, `co_residency` and engines (S-11, S-12, S-10.12, S-22.14); loads by a request (S-10.2), `POST /models/load` and `POST /models/unload` (S-4.13), and the Anthropic shape (S-4.8)
 S-10.29  partly built: only from a `[[local_model]]` entry (`--fit on` with no layer count, the same options as `"auto"`, OVERNIGHT-DECISIONS.md 332); `gpu_layers = -1` on the load route (S-11.7); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.30  partly built: `POST /models/load` (S-4.13, not built yet)
 S-10.31
@@ -424,19 +423,15 @@ S-15.42
 S-15.43
 S-15.44
 S-15.45
-S-16.1  partly built: the entries are read and checked (empty and repeated ids, `protocol`, `headers`); the address checks of S-16.24 and the connections themselves (S-16) are not built
-S-16.2  partly built: the entries are read and checked except `thinking` only for chat models, the effort fields' rules, `max_output` not above `context` and `voices` only for speech models; online models are not served (S-16)
-S-16.3
+S-16.1  partly built: the `anthropic-version` header (29a-2); changes taking effect at apply (S-2.9, milestone 15.4)
 S-16.4
-S-16.5
-S-16.6
-S-16.7
-S-16.8
-S-16.9
-S-16.10
-S-16.11
-S-16.12
-S-16.13
+S-16.5  partly built: embeddings and rerank (feature 21) and the other chat routes (feature 14); the chat route's kind check is built
+S-16.6  partly built: the `anthropic` and `gemini` key styles (29a-2, 29a-3) and routes other than chat completions (features 14 and 21)
+S-16.7  partly built: the request id (S-8.17, feature 18)
+S-16.8  partly built: the Anthropic `system` turns and the translations (S-5.7, S-16.15, S-16.18: features 14, 29a-2, 29a-3)
+S-16.9  partly built: chats to `anthropic` and `gemini` connections are refused after the checks until 29a-2 and 29a-3; `/v1/messages`'s `system` turns (feature 14)
+S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
+S-16.13  partly built: `GET /admin/endpoints`' `missing` and `reenter` (S-16.26, milestone 15.4)
 S-16.14
 S-16.15
 S-16.16
@@ -444,10 +439,10 @@ S-16.17
 S-16.18
 S-16.19
 S-16.20
-S-16.21
+S-16.21  partly built: the translated replies' rows (`upstream_transport`, `upstream_protocol` for a body that is not JSON: 29a-2, 29a-3)
 S-16.22
 S-16.23
-S-16.24
+S-16.24  partly built: the rule for addresses from a route or a staged edit (milestone 15.4); the file's check is built
 S-16.25
 S-16.26
 S-16.27
@@ -667,8 +662,8 @@ C-3.7  partly built: the 403 for a caller on another computer has only an inside
 C-3.9  partly built: on macOS, not showing in the Dock (stage 6, other platforms)
 C-3.10  partly built: the Linux and macOS login entries (stage 6, other platforms); built and tested for Windows
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
-C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); online models and speech-to-text entries
-C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); only local models' entries exist to check (online and speech-to-text entries, C-5.1)
+C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); speech-to-text entries
+C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); speech-to-text entries are not built (C-5.1)
 C-6.1
 C-6.2
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
@@ -681,8 +676,8 @@ C-9.2
 C-9.3
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
-C-11.3  partly built: 400 `kind_mismatch` for a model of the wrong kind (an entry's `kind` is listed, S-9.2, but requests do not check it yet)
-C-12.3  partly built: its online and speech models (S-16, S-23)
+C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats check it, S-16.5; local requests do not yet)
+C-12.3  partly built: its speech models (S-23)
 C-13.1
 C-13.2
 C-14.1

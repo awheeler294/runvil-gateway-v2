@@ -108,7 +108,11 @@ async fn relay(pieces: Vec<(Duration, Piece)>, keepalive: Duration) -> String {
         first_word: None,
         stall: Duration::from_secs(120),
     };
-    let mut events = Events::new(receiver, Clock::start(limits, Instant::now()), "m");
+    let mut events = Events::new(
+        receiver,
+        Clock::start(limits, Instant::now()),
+        "llama-server for model m",
+    );
     let mut out = Vec::new();
     while let Some(bytes) = events.next().await {
         out.extend_from_slice(&bytes);

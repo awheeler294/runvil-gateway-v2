@@ -279,3 +279,8 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   review): the spec's lines (S-17.6, S-17.7) say "the saved token" and
   "update or clear it in Settings", which could mislead a program that sent
   its own token with a load; kept as the spec says (decision 429).
+- **A separate code area for online providers** (29a-1 plan, decision 435;
+  a question for the owner): the online code now sits in `chat` and
+  `settings`; a top-level `online` area (connections, sending to
+  providers, provider errors, the cloud sheet, the endpoint routes) would
+  keep it together. Moving it needs the owner's OK.

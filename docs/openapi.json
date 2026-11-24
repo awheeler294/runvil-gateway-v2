@@ -6783,7 +6783,7 @@
     "/v1/models": {
       "get": {
         "operationId": "list_models",
-        "description": "Lists the local models that can answer now, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. max_output and default_temperature appear only when the model's settings set them. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        "description": "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. max_output and default_temperature appear only when the model's settings set them. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         "tags": [
           "The model list and asking about a model"
         ],
@@ -6992,6 +6992,19 @@
           "aliases"
         ],
         "description": "The list (E-1.11)."
+      },
+      "AnyModelListEntry": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ModelListEntry",
+            "description": "A local model."
+          },
+          {
+            "$ref": "#/components/schemas/OnlineModelListEntry",
+            "description": "An online model."
+          }
+        ],
+        "description": "One entry of the list: a local model's or an online model's."
       },
       "Applies": {
         "oneOf": [
@@ -9073,7 +9086,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ModelListEntry"
+              "$ref": "#/components/schemas/AnyModelListEntry"
             }
           }
         },
@@ -9295,6 +9308,59 @@
           "pending"
         ],
         "description": "One entry as the settings show it, with how it differs from what runs."
+      },
+      "OnlineModelListEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "created": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
+          },
+          "owned_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the endpoint that serves it."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Left out when its entry sets none."
+          },
+          "thinking": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "kind",
+          "description",
+          "thinking"
+        ],
+        "additionalProperties": true,
+        "description": "An online model's entry (S-9.3): its `[[model]]` entry's fields, with\nthe capability fields it sets."
       },
       "Operation": {
         "oneOf": [

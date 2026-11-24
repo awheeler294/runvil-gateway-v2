@@ -87,18 +87,41 @@ pub(super) async fn send(
         .header(CONTENT_TYPE, "application/json")
         .body(bytes);
     let clock = Clock::start(relay.limits(), started);
-    let fetching = fetch(request, name.to_owned(), clock.clone());
-    if body.get("stream") != Some(&Value::Bool(true)) {
-        return Ok(respond(fetching.await?, clock, name));
+    let fetching = within(fetch_now(request, name.to_owned()), clock.clone());
+    let streamed = body.get("stream") == Some(&Value::Bool(true));
+    relay_reply(
+        fetching,
+        streamed,
+        clock,
+        format!("llama-server for model {name}"),
+    )
+    .await
+}
+
+/// The answer passing on the reply `fetching` gives (S-4.2, S-16.7): at
+/// once for a plain request; for a streamed one (`streamed`), an early
+/// stream (S-8.2) when it has not come within the keep-alive interval.
+/// `reach` names what is reached, for the error event of a broken stream.
+pub(super) async fn relay_reply<F>(
+    fetching: F,
+    streamed: bool,
+    clock: Clock,
+    reach: String,
+) -> Result<Response, ApiError>
+where
+    F: Future<Output = Result<Fetched, ApiError>> + Send + 'static,
+{
+    if !streamed {
+        return Ok(respond(fetching.await?, clock, &reach));
     }
     let mut pending = Pending {
         task: tokio::spawn(fetching),
-        name: name.to_owned(),
+        name: reach.clone(),
     };
     if let Some(fetched) = pending.wait(clock.keepalive()).await {
-        return Ok(respond(fetched?, clock, name));
+        return Ok(respond(fetched?, clock, &reach));
     }
-    let mut response = Response::new(stream::early(pending, clock, name));
+    let mut response = Response::new(stream::early(pending, clock, &reach));
     set_stream_headers(
         response.headers_mut(),
         HeaderValue::from_static("text/event-stream"),
@@ -106,15 +129,12 @@ pub(super) async fn send(
     Ok(response)
 }
 
-/// Sends `request`, for the model `name`: its 2xx reply, or the error
-/// answer for it; the 504 when it has not come by `clock`'s first-word
-/// deadline (S-8.5), the request then dropped.
-async fn fetch(
-    request: reqwest::RequestBuilder,
-    name: String,
-    clock: Clock,
-) -> Result<Fetched, ApiError> {
-    let fetching = fetch_now(request, name);
+/// `fetching`'s reply, or the 504 when it has not come by `clock`'s
+/// first-word deadline (S-8.5), the request then dropped.
+pub(super) async fn within<F>(fetching: F, clock: Clock) -> Result<Fetched, ApiError>
+where
+    F: Future<Output = Result<Fetched, ApiError>>,
+{
     match clock.first_by() {
         Some(by) => tokio::time::timeout_at(by, fetching)
             .await
@@ -181,13 +201,14 @@ fn set_stream_headers(headers: &mut HeaderMap, content_type: HeaderValue) {
     headers.insert("x-accel-buffering", HeaderValue::from_static("no"));
 }
 
-/// The 502 `upstream_transport` with `detail`.
-fn transport(name: &str, detail: &str) -> ApiError {
+/// The 502 `upstream_transport` with `detail`, `reach` naming what
+/// could not be reached.
+fn transport(reach: &str, detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,
         "upstream_transport",
-        format!("could not reach llama-server for model {name}: {detail}"),
+        format!("could not reach {reach}: {detail}"),
     )
 }
 

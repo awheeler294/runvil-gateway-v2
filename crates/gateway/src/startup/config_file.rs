@@ -230,8 +230,17 @@ pub(crate) fn read_settings(
         &|| first_run_speech(registry),
         &mut || settings::own_key(&store, &saved),
     )?;
+    settings.online.fill_saved(&saved);
     settings.saved = saved;
     secrets.hide(settings.api_key.as_str());
+    for key in settings
+        .online
+        .endpoints
+        .iter()
+        .filter_map(|e| e.api_key.as_deref())
+    {
+        secrets.hide(key);
+    }
     for note in &settings.notes {
         tracing::info!("{note}");
     }

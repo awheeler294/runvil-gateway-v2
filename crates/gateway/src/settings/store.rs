@@ -81,6 +81,18 @@ pub(crate) struct Saved {
 }
 
 impl Saved {
+    /// Saved keys that were all read, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn for_tests(keys: &[(&str, &str)]) -> Self {
+        Self {
+            keys: keys
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), Status::Set(Secret((*value).to_owned()))))
+                .collect(),
+            problem: None,
+        }
+    }
+
     /// The saved key of `setting`, as read; `None` when there is none.
     pub(crate) fn status(&self, setting: &str) -> Option<&Status> {
         self.keys

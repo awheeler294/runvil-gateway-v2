@@ -1,15 +1,18 @@
 //! What `GET /v1/models` lists (S-9.1, S-9.2, S-9.5, C-5.1, C-5.2): the
 //! ready models with a known context, in the entries' order, one entry per
-//! name, each with its entry's own fields ([`super::fields`]).
+//! name, each with its entry's own fields ([`super::fields`]); then the
+//! online models in `[[model]]` order (S-9.3, S-16.3).
 
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
 
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use super::{Listing, Models, State};
 use crate::llama::template::Thinking;
+use crate::settings::online::OnlineModel;
 
 /// Above this many bytes the list leaves out the fields beyond the
 /// contract's (S-9.5).
@@ -47,13 +50,51 @@ pub(crate) struct ListEntry<'a> {
     default_temperature: Option<f64>,
 }
 
+/// An online model's entry (S-9.3): its `[[model]]` entry's fields, with
+/// the capability fields it sets.
+#[derive(JsonSchema)]
+#[schemars(rename = "OnlineModelListEntry")]
+#[derive(Serialize)]
+pub(crate) struct OnlineEntry<'a> {
+    id: &'a str,
+    object: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    created: Option<u64>,
+    /// The id of the endpoint that serves it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    owned_by: Option<&'a str>,
+    kind: &'a str,
+    description: &'a str,
+    /// Left out when its entry sets none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context: Option<u64>,
+    thinking: &'a str,
+    /// `max_output`, `default_temperature`, `images`,
+    /// `parallel_tool_calls`, `effort_levels`, `default_effort`,
+    /// `adaptive_thinking`, `voices` and `provider`, those set.
+    #[serde(flatten)]
+    capabilities: &'a Map<String, Value>,
+}
+
+/// One entry of the list: a local model's or an online model's.
+#[derive(JsonSchema)]
+#[schemars(rename = "AnyModelListEntry")]
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(crate) enum Entry<'a> {
+    /// A local model.
+    Local(ListEntry<'a>),
+    /// An online model.
+    Online(OnlineEntry<'a>),
+}
+
 /// The model list (C-5.1).
 #[derive(JsonSchema)]
 #[schemars(rename = "ModelList")]
 #[derive(Serialize)]
 pub(crate) struct List<'a> {
     object: &'static str,
-    data: Vec<ListEntry<'a>>,
+    data: Vec<Entry<'a>>,
 }
 
 impl Models {
@@ -84,30 +125,50 @@ impl Models {
     /// The body of `GET /v1/models` (C-5.1, S-9.1, S-9.2): the extra fields
     /// left out when it would be over 48 KiB, and a warning, once per
     /// start, when it is still over 64 KiB (S-9.5).
+    #[cfg(test)]
     pub(crate) fn list_body(&self) -> Vec<u8> {
+        self.list_with(&[])
+    }
+
+    /// The body of `GET /v1/models` (C-5.1, S-9.1 to S-9.3): the local
+    /// models, then the online models `online`; the extra fields left out
+    /// when it would be over 48 KiB, and a warning, once per start, when it
+    /// is still over 64 KiB (S-9.5).
+    pub(crate) fn list_with(&self, online: &[OnlineModel]) -> Vec<u8> {
         let listed = self.listed();
         let body = |extras: bool| {
-            let data = listed
-                .iter()
-                .map(|(name, context, listing)| {
-                    let fields = &listing.fields;
-                    ListEntry {
-                        id: name,
-                        object: "model",
-                        created: extras.then_some(self.0.created),
-                        owned_by: extras.then_some("runvil-gateway"),
-                        kind: fields.kind.name(),
-                        description: &fields.description,
-                        context: *context,
-                        thinking: listing.thinking,
-                        // Pictures are not built yet (feature 19).
-                        images: false,
-                        parallel_tool_calls: fields.parallel_tool_calls,
-                        max_output: fields.max_output,
-                        default_temperature: fields.default_temperature,
-                    }
+            let local = listed.iter().map(|(name, context, listing)| {
+                let fields = &listing.fields;
+                Entry::Local(ListEntry {
+                    id: name,
+                    object: "model",
+                    created: extras.then_some(self.0.created),
+                    owned_by: extras.then_some("runvil-gateway"),
+                    kind: fields.kind.name(),
+                    description: &fields.description,
+                    context: *context,
+                    thinking: listing.thinking,
+                    // Pictures are not built yet (feature 19).
+                    images: false,
+                    parallel_tool_calls: fields.parallel_tool_calls,
+                    max_output: fields.max_output,
+                    default_temperature: fields.default_temperature,
                 })
-                .collect();
+            });
+            let online = online.iter().map(|model| {
+                Entry::Online(OnlineEntry {
+                    id: &model.name,
+                    object: "model",
+                    created: extras.then_some(self.0.created),
+                    owned_by: extras.then_some(model.endpoint.as_str()),
+                    kind: &model.kind,
+                    description: &model.description,
+                    context: model.context,
+                    thinking: &model.thinking,
+                    capabilities: &model.capabilities,
+                })
+            });
+            let data = local.chain(online).collect();
             serde_json::to_vec(&List {
                 object: "list",
                 data,

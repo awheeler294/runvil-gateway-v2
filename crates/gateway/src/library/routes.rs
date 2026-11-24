@@ -124,6 +124,9 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let Some(given) = given else {
             return ApiError::malformed("`model` is required").into_response();
         };
+        if gate.chat.providers.has(&given) {
+            return crate::chat::online::not_local(&given, false).into_response();
+        }
         match Arc::clone(&gate.library).details(given.clone()).await {
             Ok(Some(details)) => json(
                 StatusCode::OK,

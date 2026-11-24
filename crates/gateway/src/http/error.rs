@@ -32,8 +32,9 @@ pub(crate) struct ApiError {
     kind: ErrorType,
     code: &'static str,
     message: String,
-    /// Whether the answer carries `Retry-After: 5` (C-11.3).
-    retry_after: bool,
+    /// The answer's `Retry-After`: `5` for a model not ready (C-11.3), or
+    /// a provider's own (S-8.31).
+    retry_after: Option<Box<HeaderValue>>,
     /// The field the refusal is about, where the spec names one (S-5.1).
     param: Option<&'static str>,
     /// The configuration's current revision, on a refusal for a stale one
@@ -117,7 +118,7 @@ impl ApiError {
             kind,
             code,
             message: message.into(),
-            retry_after: false,
+            retry_after: None,
             param: None,
             revision: None,
             errors: None,
@@ -159,7 +160,14 @@ impl ApiError {
 
     /// The same failure, answered with `Retry-After: 5` (C-11.3).
     pub(crate) fn retry_after(mut self) -> Self {
-        self.retry_after = true;
+        self.retry_after = Some(Box::new(HeaderValue::from_static("5")));
+        self
+    }
+
+    /// The same failure, answered with `Retry-After: <value>` (a
+    /// provider's own, S-8.31).
+    pub(crate) fn with_retry_after(mut self, value: HeaderValue) -> Self {
+        self.retry_after = Some(Box::new(value));
         self
     }
 
@@ -291,10 +299,8 @@ impl ApiError {
                 .headers_mut()
                 .insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
         }
-        if self.retry_after {
-            response
-                .headers_mut()
-                .insert(RETRY_AFTER, HeaderValue::from_static("5"));
+        if let Some(value) = self.retry_after {
+            response.headers_mut().insert(RETRY_AFTER, *value);
         }
         response
     }

@@ -65,6 +65,7 @@ mod model;
 mod model_edits;
 mod model_paths;
 mod network;
+pub(crate) mod online;
 mod own_key;
 mod pins;
 pub(crate) mod problem;
@@ -199,6 +200,8 @@ pub(crate) struct Settings {
     /// `[server] log_level` (E-1.23): how much the log records unless
     /// `RUST_LOG` decides.
     pub(crate) log_level: tracing::level_filters::LevelFilter,
+    /// The connections and online models (S-16.1, S-16.2).
+    pub(crate) online: online::Online,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -287,6 +290,10 @@ struct Document {
     local_model: Vec<LocalModel>,
     #[serde(default)]
     profile: Vec<profiles::Profile>,
+    #[serde(default)]
+    endpoint: Vec<toml::Table>,
+    #[serde(default)]
+    model: Vec<toml::Table>,
 }
 
 /// `[hf]` as written.
@@ -453,6 +460,7 @@ pub(crate) fn parse_against(
             saved: store::Saved::default(),
             written,
             log_level: server.log_level,
+            online: online::Online::of(&document.endpoint, &document.model),
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

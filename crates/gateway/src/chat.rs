@@ -20,10 +20,12 @@
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
-//! (S-8.3), aliases and other names (S-9.10), and online models.
+//! (S-8.3), and aliases and other names (S-9.10). A chat naming an online
+//! model goes to its provider instead ([`online`]).
 
 mod body;
 mod limits;
+pub(crate) mod online;
 mod routes;
 mod sse;
 mod stream;
@@ -43,6 +45,7 @@ use serde_json::{Map, Value};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
+use crate::http::registry::Credential;
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 
@@ -62,6 +65,9 @@ pub(crate) struct Relay {
     /// The keep-alive interval and the reply limits (S-8.1, S-8.5, S-8.6),
     /// replaced at apply and read at each request (S-2.9).
     limits: std::sync::RwLock<Limits>,
+    /// The connections and online models, and the client for providers
+    /// (section 16).
+    pub(crate) providers: online::Providers,
 }
 
 impl Relay {
@@ -77,6 +83,7 @@ impl Relay {
         Ok(Self {
             client,
             limits: std::sync::RwLock::new(limits),
+            providers: online::Providers::new()?,
         })
     }
 
@@ -107,12 +114,20 @@ async fn completions(gate: &Gate, request: Request) -> Response {
 
 /// The answer, or the failure before any reply started.
 async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
+    let keyless = request.extensions().get::<Credential>() == Some(&Credential::Nothing);
     let bytes = read_body(request).await?;
     let request: Value = serde_json::from_slice(&bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
     let Value::Object(request) = request else {
         return Err(ApiError::malformed("request body must be a JSON object"));
     };
+    if let Some(Value::String(name)) = request.get("model")
+        && gate.chat.providers.has(name)
+    {
+        let name = name.clone();
+        let started = tokio::time::Instant::now();
+        return online::answer(&gate.chat, &name, request, keyless, started).await;
+    }
     let name = choose(&gate.models, &request)?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);

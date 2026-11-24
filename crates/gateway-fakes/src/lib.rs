@@ -30,6 +30,7 @@ pub mod hf;
 mod http;
 pub mod llama;
 mod process;
+pub mod provider;
 pub mod record;
 pub mod rule;
 mod testdir;

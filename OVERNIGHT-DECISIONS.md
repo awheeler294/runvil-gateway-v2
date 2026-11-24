@@ -2653,3 +2653,46 @@ The owner is asleep; these are within the spec and easy to change later.
      too); S-17.6 and S-17.7 apply to a caller's token as written;
      `/models/load` (S-4.13) is not built yet, so S-10.30 stays partly
      built.
+430. **Problem 5's three checks (29a-1 plan, accepted by the conductor,
+     2026-11-24):** `n`, `logprobs` and unknown content parts run on online
+     chats now (S-16.9); local chats get them with feature 15, which reuses
+     the same code. So an unknown model with a bad `n` gets 404 (it is not
+     an online chat).
+431. **S-8.17's fields (29a-1 plan):** `cancel_token`, `conversation_id`,
+     `client_thread_id` and `client_run_id` are removed from what a provider
+     gets now (S-16.6); the request id itself waits for feature 18.
+432. **Redirects from a provider (29a-1 plan):** followed by the Gateway, at
+     most 20 (the Hugging Face rule, S-17.4); 307 and 308 keep the `POST`
+     and its body, 301, 302 and 303 become a `GET` without one; once a
+     redirect leaves the endpoint's place, the key and the endpoint's
+     headers are not sent again for that request (S-16.12).
+433. **The cloud sheet's schema (29a-1 plan):** a saved copy of
+     `runvil-cloud-providers`' schema is kept in the repo with the commit it
+     came from; where their pin points is decided at release (R-69).
+434. **Hand edits (29a-1 plan):** a hand edit of `gateway.toml` takes effect
+     at the next start, as for every hand edit; changes made through the
+     routes take effect at apply (milestone 15.4).
+435. **No new code area (conductor, 2026-11-24, as the owner said never
+     wait):** the online code goes into existing areas: sending chats to
+     providers under `chat` (`chat/online.rs`, `chat/online/checks.rs`),
+     connections and online models under `settings` (`settings/online.rs`),
+     the cloud sheet in whichever existing area fits best (15.3). A separate
+     `online` area is on LATER.md as a question for the owner.
+436. **Scope of 29a-1 (conductor, 2026-11-24):** S-16.33 to S-16.35 (the
+     provider catalogue, prices, suggested models) and E-1.9, E-1.10 and
+     E-1.14 (online model entries, more endpoint routes, `/admin/secrets`)
+     move to 29a-2; they stay inside feature 29a.
+437. **A hand-written `[[model]]` with no `thinking` or `context`
+     (provisional, conductor, 2026-11-24; SPEC-QUESTIONS.md 38):** listed
+     with `thinking: "never"`; with no `context`, listed without it (callers
+     skip it).
+438. **Smaller choices in 15.2 (the builder):** an empty `voices = []` on a
+     chat model names no voices and is accepted (a file the old format wrote
+     may carry it, C-12.3); an `[[endpoint]]` without `base_url` is not
+     checked by S-16.24 (its chats fail to connect); a chat with no `model`
+     still picks among local models only (S-4.1's online part waits); a
+     `[[model]]` naming an `anthropic` or `gemini` connection answers 400
+     `route_unsupported` after S-16.9's checks until 29a-2 and 29a-3; a
+     provider's reply stream goes through the same relay as a model
+     server's (keep-alive comments, error events in the contract's shape, a
+     stream ending without `data: [DONE]` gets S-8.7's event).

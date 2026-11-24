@@ -27,7 +27,7 @@ static MODELS: Route = Route {
     lists_problems: false,
     doc: Operation {
         id: "list_models",
-        description: "Lists the local models that can answer now, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. \
+        description: "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. \
             max_output and default_temperature appear only when the model's settings set them. \
             It changes nothing and starts no model. \
             A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
@@ -49,5 +49,8 @@ static MODELS: Route = Route {
 
 /// `GET /v1/models`: the models that can answer now (C-5.1, S-9.1).
 fn models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
-    Box::pin(async move { json(StatusCode::OK, gate.models.list_body()) })
+    Box::pin(async move {
+        let online = gate.chat.providers.get();
+        json(StatusCode::OK, gate.models.list_with(&online.models))
+    })
 }

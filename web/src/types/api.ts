@@ -2,7 +2,7 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { LocalModelRemovedStaged, NamedEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-2.ts";
+import type { LocalModelRemovedStaged, ModelListEntry, NamedEntry, OnlineModelListEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-2.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -44,6 +44,9 @@ export interface Aliases {
   revision: string;
   aliases: NamedEntry[];
 }
+
+/** One entry of the list: a local model's or an online model's. */
+export type AnyModelListEntry = ModelListEntry | OnlineModelListEntry;
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";

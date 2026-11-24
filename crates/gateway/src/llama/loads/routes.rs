@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use super::Loads;
 use crate::auth::query_value;
+use crate::chat::online::not_local;
 use crate::hf::{TOKEN_PARAMETER, Whose};
 use crate::http::Gate;
 use crate::http::body::read_json;
@@ -302,6 +303,9 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             let whose = whose(&request)?;
             let (bytes, cookie) = read(request).await?;
             let (model, flags) = parse(&bytes, &["reload", "keep_loaded", "allow_partial_fit"])?;
+            if gate.chat.providers.has(&model) {
+                return Err(not_local(&model, true));
+            }
             let reload = flags.first().copied().unwrap_or_default();
             let loaded = loads.load(&model, reload, whose).await?;
             Ok::<_, ApiError>(Loaded {
@@ -328,6 +332,9 @@ fn unload_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respons
         let unloaded = async {
             let (bytes, cookie) = read(request).await?;
             let (model, flags) = parse(&bytes, &["force"])?;
+            if gate.chat.providers.has(&model) {
+                return Err(not_local(&model, true));
+            }
             let force = flags.first().copied().unwrap_or_default();
             let (name, was_loaded) = loads.unload(&model, force).await?;
             Ok::<_, ApiError>(Unloaded {
@@ -364,6 +371,12 @@ fn load_progress(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respon
     let given = query_value(parts.uri.query().unwrap_or_default(), "model")
         .filter(|model| !model.is_empty());
     Box::pin(async move {
+        if let Some(model) = given
+            .as_deref()
+            .filter(|model| gate.chat.providers.has(model))
+        {
+            return not_local(model, false).into_response();
+        }
         let loads: &Arc<Loads> = &gate.loads;
         match loads.progress(given.as_deref()).await {
             Ok((name, progress)) => {

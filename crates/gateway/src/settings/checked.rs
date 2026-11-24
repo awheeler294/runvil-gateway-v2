@@ -42,6 +42,7 @@ pub(super) fn checked_document(
         .is_some_and(|server| server.contains_key("api_key"));
     let kept = schema::check(&mut table, problems, notes);
     rules::check(&table, &kept, problems);
+    super::online::check(&table, &kept, problems);
     model_edits::check(&table, on_disk, &kept, problems);
     // Read after the references are resolved: the message quotes them as
     // written (S-2.12).

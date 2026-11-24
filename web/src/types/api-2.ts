@@ -2,7 +2,7 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry } from "./api.ts";
+import type { AnyModelListEntry, Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry } from "./api.ts";
 
 /** What removing an entry removed with it (E-1.8). */
 export interface LocalModelRemoved {
@@ -63,7 +63,7 @@ export interface ModelInfo {
 /** The model list (C-5.1). */
 export interface ModelList {
   object: string;
-  data: ModelListEntry[];
+  data: AnyModelListEntry[];
 }
 
 /** One entry of the list, in S-9.2's order. */
@@ -116,6 +116,18 @@ export interface ModelVersions {
 /** One entry as the settings show it, with how it differs from what runs. */
 export interface NamedEntry {
   pending: EntryPending | null;
+}
+
+/** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
+export interface OnlineModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+  description: string;
+  thinking: string;
+  context?: number | null;
+  created?: number | null;
+  owned_by?: string | null;
 }
 
 /** What the job does. */
