@@ -809,3 +809,22 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   `.home.arpa`) still passes both.
 - **Until:** S-16.42 (looking the name up and pinning it), feature 30;
   not-yet-built.txt keeps S-16.42. Not a test failure.
+
+## Connections reset during the full pre-push run (2026-11-24, sprint 15)
+
+What happened: the push of f8425a5 (text-only changes to HANDOFF.md,
+LATER.md, OVERNIGHT-DECISIONS.md, SPEC-QUESTIONS.md) failed 3 of 2160
+tests, all with Windows error 10054 ("An existing connection was forcibly
+closed by the remote host") on a connection to the test Gateway:
+- `gateway-conformance::hf tests::s17_13_c11_2_hugging_face_s_refusals_and_failures`
+  (hf.rs:129, reading a response), at 5.4 s;
+- `gateway-conformance::hf token_check::s17_9_s17_10_a_check_hugging_face_holds_ends_unavailable_after_10_seconds`
+  (token_check.rs:238, reading a response), at 7.0 s;
+- `gateway-conformance::security tests::a_client_that_stops_half_way_through_its_headers_is_cut_off`
+  (security.rs:374, sending a request), at 97 s instead of the usual ~122 s.
+The same code passed every check in the two pushes just before
+(c1180ac, 5f32240). What else was running: no helpers, no other cargo; a
+`runvil-gateway.exe` not started by these sessions (pid 21744), left alone.
+Not yet explained. First job of sprint 16: find why the test Gateway (or
+Windows) resets these connections, for example a connection limit or
+cut-off firing early under the full run's load.

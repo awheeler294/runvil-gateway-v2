@@ -24,7 +24,9 @@ the end). 38b moved after the online models group (the owner, 2026-11-24).
 
 ## Next (sprint 16)
 
-First, decision 449: in `POST /admin/endpoints/{id}`, an existing
+First, find the cause of the connection resets in KNOWN-PROBLEMS.md
+(2026-11-24: 3 tests failed once in a full run, error 10054). Then
+decision 449: in `POST /admin/endpoints/{id}`, an existing
 connection keeps its own address when no `base_url` is sent (test-first;
 SPEC-QUESTIONS.md row 40). Then 34a (the Remote page, with the approved bar), then 29a-2 (it now also
 holds S-16.33 to S-16.35 and E-1.9, E-1.10, E-1.14; decision 436), 29a-3,
