@@ -33,3 +33,6 @@ on what's new. Newest last.
 - **4:48 PM, 14.10, feature 25 part d: if Hugging Face refuses the saved token, public models still load and download.**
   The Gateway reads again without the token, logs a line asking you to update or clear it, and a model
   load says so in its warning. Nothing new on the page.
+- **5:29 PM, 14.11, feature 25 part e: a program can send its own Hugging Face token with a model load (final build of the day).**
+  That token is used for that one load only, never saved or shown. Feature 25 is now built, apart
+  from the pieces that wait for later features. Nothing new on the page.
