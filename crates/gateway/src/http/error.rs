@@ -35,6 +35,9 @@ pub(crate) struct ApiError {
     /// The answer's `Retry-After`: `5` for a model not ready (C-11.3), or
     /// a provider's own (S-8.31).
     retry_after: Option<Box<HeaderValue>>,
+    /// Whether a 401 carries `WWW-Authenticate: Bearer`: the Gateway's own
+    /// refusals do, an upstream's passed on does not (S-3.12).
+    challenge: bool,
     /// The field the refusal is about, where the spec names one (S-5.1).
     param: Option<&'static str>,
     /// The configuration's current revision, on a refusal for a stale one
@@ -119,6 +122,7 @@ impl ApiError {
             code,
             message: message.into(),
             retry_after: None,
+            challenge: true,
             param: None,
             revision: None,
             errors: None,
@@ -161,6 +165,13 @@ impl ApiError {
     /// The same failure, answered with `Retry-After: 5` (C-11.3).
     pub(crate) fn retry_after(mut self) -> Self {
         self.retry_after = Some(Box::new(HeaderValue::from_static("5")));
+        self
+    }
+
+    /// The same failure without the Gateway's `WWW-Authenticate` challenge:
+    /// an upstream's own refusal passed on (S-3.12).
+    pub(crate) fn without_challenge(mut self) -> Self {
+        self.challenge = false;
         self
     }
 
@@ -294,7 +305,7 @@ impl ApiError {
         };
         let body = serde_json::to_vec(&envelope).unwrap_or_default();
         let mut response = json(self.status, body);
-        if self.status == StatusCode::UNAUTHORIZED {
+        if self.status == StatusCode::UNAUTHORIZED && self.challenge {
             response
                 .headers_mut()
                 .insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));

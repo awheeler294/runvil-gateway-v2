@@ -118,9 +118,11 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     let bytes = read_body(request).await?;
     let request: Value = serde_json::from_slice(&bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
-    let Value::Object(request) = request else {
+    let Value::Object(mut request) = request else {
         return Err(ApiError::malformed("request body must be a JSON object"));
     };
+    // `n` comes right after the body, before the model (S-5.2).
+    online::count(&mut request)?;
     if let Some(Value::String(name)) = request.get("model")
         && gate.chat.providers.has(name)
     {

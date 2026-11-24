@@ -96,9 +96,9 @@ E-1.10, E-1.14 (29a-2, decision 436); S-16.36 to S-16.54 (feature 30). Their lin
 
 ## Decisions proposed (numbered after decision 429)
 
-430. Problem 5's three checks (`n`, `logprobs`, unknown content parts) run on
-     online chats now; local chats get them with feature 15, which reuses
-     the same code.
+430. `n` is read on every chat before the model is chosen (S-5.2, as
+     changed by decision 439); `logprobs` and unknown content parts run on
+     online chats now, on local chats with feature 15.
 431. S-8.17's four fields (`cancel_token`, `conversation_id`,
      `client_thread_id`, `client_run_id`) are removed from what a provider
      gets now (S-16.6); the request id itself waits for feature 18.
@@ -183,3 +183,14 @@ generated types, `not-yet-built.txt`.
 **Left.** 15.3 (the cloud sheet) and 15.4 (the endpoint routes, changes at
 apply). Anthropic and Gemini connections are refused until 29a-2 and
 29a-3.
+
+### Review fixes (15.2, decision 439)
+1. Staged edits refuse an endpoint address on this computer or the home
+   network unless it is the connection's address already in the file.
+2. A provider's redirect to a forbidden address is refused (502), never
+   followed.
+3. A huge `n` is "must be at most 128".
+4. A passed-on 401 has no `WWW-Authenticate` of the Gateway's.
+5. `n` is checked before the unknown-model 404, for every chat.
+6. `relay` moved in `startup.rs`. Also: the relay test's all-digit tag
+   (KNOWN-PROBLEMS.md, 2026-11-24).

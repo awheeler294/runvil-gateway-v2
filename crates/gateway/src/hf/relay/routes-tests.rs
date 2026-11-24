@@ -199,17 +199,21 @@ pub(super) fn header<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
 async fn s17_11_a_tag_that_is_not_current_is_409_and_nothing_is_sent() {
     let stand = Stand::new(|_| ok()).await;
     let tag = tag_of(&KEY, &stand.address);
-    for (method, path) in [
+    // The tag in capitals differs from it only when it holds a letter; a
+    // tag of digits alone (about 1 start in 280) has no capital form
+    // (KNOWN-PROBLEMS.md, 2026-11-24).
+    let upper = tag.to_ascii_uppercase();
+    let mut paths = vec![
         ("GET", "/admin/hf/relay/000000000000/api/models".to_owned()),
         ("HEAD", "/admin/hf/relay/000000000000/api/models".to_owned()),
-        (
-            "GET",
-            format!("/admin/hf/relay/{}/api/models", tag.to_ascii_uppercase()),
-        ),
         ("GET", format!("/admin/hf/relay/{tag}0/api/models")),
         // The tag is checked first.
         ("GET", "/admin/hf/relay/000000000000/api/../x".to_owned()),
-    ] {
+    ];
+    if upper != tag {
+        paths.push(("GET", format!("/admin/hf/relay/{upper}/api/models")));
+    }
+    for (method, path) in paths {
         let answer = call(hf(&stand.address), method, &path, &[], Credential::Key).await;
         assert_eq!(answer.status(), StatusCode::CONFLICT, "{method} {path}");
         assert_eq!(header(&answer, "x-runvil-hf-upstream"), None);

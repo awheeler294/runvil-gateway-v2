@@ -256,7 +256,7 @@ pub(super) fn own_error(status: StatusCode, body: &[u8]) -> ApiError {
         400..=499 => (ErrorType::InvalidRequest, "upstream_client_error"),
         _ => (ErrorType::Server, "upstream_error"),
     };
-    ApiError::new(status, kind, code, message)
+    ApiError::new(status, kind, code, message).without_challenge()
 }
 
 /// At most `limit` bytes of `reply`'s body; the rest is not read.

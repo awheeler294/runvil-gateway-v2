@@ -70,6 +70,15 @@ mod tests {
             }
         }
 
+        /// Makes the fake provider answer by `rules` from now on.
+        fn provide(&self, rules: Vec<Rule>) {
+            let config = ProviderConfig {
+                rules,
+                ..ProviderConfig::default()
+            };
+            provider::write_config(&self.home.root().join("provider"), &config).unwrap();
+        }
+
         /// The requests the fake provider received.
         fn sent(&self) -> Vec<RequestRecord> {
             record::requests(&self.home.root().join("provider")).unwrap()
@@ -225,8 +234,11 @@ mod tests {
         let bearer = setup.found.bearer();
         let key = [bearer.as_str()];
         let user = json!([{"role": "user", "content": "hi"}]);
-        let cases: [(bool, Value, u16, &str, &str); 11] = [
-            (true, json!({"model": "nope", "n": "x", "messages": user}), 404, "model_not_found", "The model `nope` does not exist."),
+        let cases: [(bool, Value, u16, &str, &str); 14] = [
+            (true, json!({"model": "nope", "n": "x", "messages": user}), 400, "malformed_request", "n: must be a whole number"),
+            (true, json!({"model": "nope", "n": 2, "messages": user}), 404, "model_not_found", "The model `nope` does not exist."),
+            (true, json!({"model": "fake/chat", "n": 1e20}), 400, "malformed_request", "n: must be at most 128"),
+            (true, json!({"model": "fake/chat", "n": 9_223_372_036_854_775_808_u64}), 400, "malformed_request", "n: must be at most 128"),
             (true, json!({"model": "fake/chat", "n": "x", "messages": user}), 400, "malformed_request", "n: must be a whole number"),
             (true, json!({"model": "fake/chat", "n": 2.5}), 400, "malformed_request", "n: must be a whole number, not a fraction"),
             (true, json!({"model": "fake/chat", "n": 0, "logprobs": true}), 400, "malformed_request", "n: must be at least 1"),
@@ -306,6 +318,8 @@ mod tests {
                 "bad key".into()
             )
         );
+        // The provider's own refusal is not a challenge for the Gateway's key.
+        assert!(refused.header("www-authenticate").is_none());
         setup.finish();
     }
 
@@ -333,11 +347,18 @@ mod tests {
 
     #[test]
     fn s16_12_a_redirect_elsewhere_never_carries_the_key() {
-        let config = ProviderConfig {
-            redirect_elsewhere: true,
-            ..ProviderConfig::default()
-        };
-        let setup = Setup::new("s16_12_redirect_elsewhere", &config, &key_line(), "");
+        let setup = Setup::new(
+            "s16_12_redirect_elsewhere",
+            &ProviderConfig::default(),
+            &key_line(),
+            "",
+        );
+        // The same server, outside the endpoint's path: another place.
+        let url = setup.provider.as_ref().unwrap().url();
+        let moved = Rule::new("/v1/chat", 307, "")
+            .header("Location", &format!("{url}/other/chat/completions"))
+            .times(1);
+        setup.provide(vec![moved]);
         let answer = setup.chat(
             &[&setup.found.bearer()],
             &json!({"model": "fake/chat", "messages": []}),
@@ -346,10 +367,49 @@ mod tests {
         let sent = setup.sent();
         assert_eq!(sent.len(), 2);
         assert!(sent[0].header("authorization").is_some());
-        assert_ne!(sent[1].port, sent[0].port);
+        assert_eq!(sent[1].path(), "/other/chat/completions");
         assert!(sent[1].header("authorization").is_none());
         assert!(sent[1].header("x-endpoint").is_none());
         assert!(sent[1].body.contains("real-model-1"));
+        setup.finish();
+    }
+
+    #[test]
+    fn s16_12_s16_24_a_redirect_to_a_forbidden_address_is_refused() {
+        let setup = Setup::new(
+            "s16_12_redirect_forbidden",
+            &ProviderConfig::default(),
+            &key_line(),
+            "",
+        );
+        let bearer = setup.found.bearer();
+        let body = json!({"model": "fake/chat", "messages": []});
+        // A cloud metadata address.
+        let metadata = Rule::new("/v1/chat", 307, "")
+            .header("Location", "http://169.254.169.254/latest/meta-data")
+            .times(1);
+        setup.provide(vec![metadata]);
+        let answer = setup.chat(&[&bearer], &body);
+        let (status, _, code, message) = refusal(&answer);
+        assert_eq!(
+            (status, code.as_str()),
+            (502, "upstream_connect"),
+            "{message}"
+        );
+        assert!(message.starts_with("could not reach the provider for model fake/chat: "));
+        // Another server on this computer than the one written by hand.
+        let elsewhere = ProviderConfig {
+            redirect_elsewhere: true,
+            ..ProviderConfig::default()
+        };
+        provider::write_config(&setup.home.root().join("provider"), &elsewhere).unwrap();
+        let answer = setup.chat(&[&bearer], &body);
+        assert_eq!(refusal(&answer).2, "upstream_connect");
+        assert_eq!(
+            setup.sent().len(),
+            2,
+            "nothing is sent past either redirect"
+        );
         setup.finish();
     }
 

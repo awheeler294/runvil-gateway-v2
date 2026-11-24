@@ -2654,10 +2654,11 @@ The owner is asleep; these are within the spec and easy to change later.
      `/models/load` (S-4.13) is not built yet, so S-10.30 stays partly
      built.
 430. **Problem 5's three checks (29a-1 plan, accepted by the conductor,
-     2026-11-24):** `n`, `logprobs` and unknown content parts run on online
-     chats now (S-16.9); local chats get them with feature 15, which reuses
-     the same code. So an unknown model with a bad `n` gets 404 (it is not
-     an online chat).
+     2026-11-24; changed by 439):** `n` is read on every chat right after
+     the body, before the model is chosen (S-5.2, S-16.9), so a bad `n`
+     with an unknown model is 400, not 404; `logprobs` and unknown content
+     parts run on online chats now, and on local chats with feature 15,
+     which reuses the same code.
 431. **S-8.17's fields (29a-1 plan):** `cancel_token`, `conversation_id`,
      `client_thread_id` and `client_run_id` are removed from what a provider
      gets now (S-16.6); the request id itself waits for feature 18.
@@ -2696,3 +2697,19 @@ The owner is asleep; these are within the spec and easy to change later.
      provider's reply stream goes through the same relay as a model
      server's (keep-alive comments, error events in the contract's shape, a
      stream ending without `data: [DONE]` gets S-8.7's event).
+439. **15.2 review fixes (conductor, 2026-11-24):** (1) a staged edit
+     (`PUT /admin/config` and every staging route) refuses an
+     `[[endpoint]] base_url` on this computer or the home network (S-16.24:
+     `localhost`, `.localhost` and `.local` names, loopback, private,
+     shared, unspecified, link-local and unique-local addresses) unless it
+     is that connection's address already in `gateway.toml`, unchanged;
+     the metadata checks already applied to staged edits. Done now, not in
+     15.4. (2) A provider's redirect to an address S-16.24 forbids
+     (metadata), or to one on this computer or the home network other
+     than the server written by hand (same scheme, host and port), is
+     refused with 502 `upstream_connect` and not followed. (3) A whole
+     `n` too large to hold (`1e20`, `9223372036854775808`) is "must be
+     at most 128". (4) A provider's or model server's own 401 passed on no
+     longer carries the Gateway's `WWW-Authenticate: Bearer` (S-3.12).
+     (5) `n` before the unknown-model 404, as the spec orders it (430
+     changed). (6) `relay` moved out from under `serving`'s comment.

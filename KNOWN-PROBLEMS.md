@@ -784,3 +784,18 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
 - **Fix:** the relay's client never adds `Accept-Encoding` or decompresses,
   whatever features are on; helpers now run nextest with `--all-features`,
   as the push does. Not rerun-and-ignored.
+
+## 2026-11-24 (sprint 15, 15.2's push): a relay test failed once
+
+- **Test:** `hf::relay::routes::tests::s17_11_a_tag_that_is_not_current_is_409_and_nothing_is_sent`.
+- **What it printed:** `GET /admin/hf/relay/209620914820/api/models` got
+  200, expected 409 (`routes-tests.rs:214`).
+- **What else was running:** the full pre-push run (nextest of the whole
+  workspace, 2127 tests; 2126 passed).
+- **Cause:** the test, not the Gateway. It sends the current tag in
+  capitals and expects 409, but the tag is 12 hexadecimal digits of an HMAC
+  of the stand-in's address (a new port each run), and when all 12 are
+  decimal digits (about 1 run in 280) the capital form is the tag itself,
+  so the relay rightly answers 200.
+- **Fix:** the capitals case is sent only when it differs from the tag.
+  Not rerun-and-ignored.

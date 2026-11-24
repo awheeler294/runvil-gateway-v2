@@ -17,6 +17,8 @@
 
 mod checks;
 
+pub(super) use checks::count;
+
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
@@ -32,7 +34,7 @@ use super::limits::Clock;
 use super::upstream::{self, Fetched};
 use crate::download::hub::{MAX_REDIRECTS, redirect, same_place};
 use crate::http::error::{ApiError, ErrorType};
-use crate::settings::online::{Endpoint, Online, OnlineModel, Protocol};
+use crate::settings::online::{Endpoint, Online, OnlineModel, Protocol, address, is_nearby};
 use crate::startup::causes;
 
 /// How long connecting to a provider may take (S-16.6).
@@ -117,7 +119,7 @@ pub(crate) fn not_local(name: &str, nothing: bool) -> ApiError {
 pub(super) async fn answer(
     relay: &Relay,
     name: &str,
-    mut request: Map<String, Value>,
+    request: Map<String, Value>,
     keyless: bool,
     started: Instant,
 ) -> Result<Response, ApiError> {
@@ -125,7 +127,7 @@ pub(super) async fn answer(
     let Some((model, endpoint)) = online.find(name) else {
         return Err(checks::not_found(name));
     };
-    checks::check(&mut request, model, keyless)?;
+    checks::check(&request, model, keyless)?;
     if endpoint.protocol != Protocol::OpenAi {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
@@ -214,6 +216,12 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
             .await
             .map_err(|error| failed(&name, &error))?;
         if let Some(next) = redirect(&url, &reply) {
+            if !allowed(base.as_ref(), &next) {
+                return Err(unreachable(
+                    &name,
+                    "it redirected to an address that is not allowed",
+                ));
+            }
             if !matches!(reply.status().as_u16(), 307 | 308) {
                 (method, body) = (Method::GET, None);
             }
@@ -226,6 +234,21 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
         &name,
         &format!("more than {MAX_REDIRECTS} redirects"),
     ))
+}
+
+/// Whether a provider may redirect to `next` (decision 439): an address
+/// S-16.24 allows, and one on this computer or the home network only on
+/// the server written by hand (`base`'s scheme, host and port).
+fn allowed(base: Option<&Url>, next: &Url) -> bool {
+    if address(next.as_str()).is_err() {
+        return false;
+    }
+    !is_nearby(next.as_str())
+        || base.is_some_and(|base| {
+            base.scheme() == next.scheme()
+                && base.host_str() == next.host_str()
+                && base.port_or_known_default() == next.port_or_known_default()
+        })
 }
 
 /// `reply`, when 2xx; else the provider's error answer (S-16.21, S-8.31).

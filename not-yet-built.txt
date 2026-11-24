@@ -90,7 +90,6 @@ S-4.15  partly built: only the relay's tag (S-17.11); `/health`'s full body (`mo
 S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on (the other model routes are not built); the Anthropic routes' shape (S-4.8)
 S-4.19
 S-5.1
-S-5.2  partly built: local chats (feature 15, decision 430); built for online chats
 S-5.3
 S-5.4
 S-5.5

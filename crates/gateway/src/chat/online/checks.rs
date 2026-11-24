@@ -1,9 +1,10 @@
-//! S-16.9's checks on a chat to an online model, after the model is
-//! chosen, in order: `n` (S-5.2, S-5.6), `logprobs` and `top_logprobs`
+//! The number of answers, `n`, read on every chat right after its body
+//! (S-5.2, S-5.6; [`answers`]), and S-16.9's checks on a chat to an online
+//! model once it is chosen, in order: `logprobs` and `top_logprobs`
 //! (S-5.10), the key (S-3.7), `n` above 1, content parts the Gateway does
 //! not know (S-5.8), and the model's kind (S-16.5). The first problem is
 //! the answer, and nothing is sent before all pass. Local chats get the
-//! same checks with feature 15 (decision 430).
+//! checks after `n` with feature 15 (decision 430, as changed by 439).
 
 use axum::http::StatusCode;
 use serde_json::{Map, Number, Value};
@@ -36,17 +37,23 @@ pub(super) fn not_found(name: &str) -> ApiError {
     )
 }
 
-/// Checks `request` for `model`, `keyless` when the caller has neither the
-/// key nor the cookie; `n` is written back as a plain whole number.
+/// Reads `request`'s `n` (S-5.2) and writes it back as a plain whole
+/// number; the refusal when it is not one from 1 to 128.
+pub(crate) fn count(request: &mut Map<String, Value>) -> Result<(), ApiError> {
+    if let Some(n) = answers(request.get("n"))? {
+        request.insert("n".to_owned(), Value::Number(Number::from(n)));
+    }
+    Ok(())
+}
+
+/// Checks `request` (its `n` already read by [`count`]) for `model`,
+/// `keyless` when the caller has neither the key nor the cookie.
 pub(super) fn check(
-    request: &mut Map<String, Value>,
+    request: &Map<String, Value>,
     model: &OnlineModel,
     keyless: bool,
 ) -> Result<(), ApiError> {
-    let n = answers(request.get("n"))?;
-    if let Some(n) = n {
-        request.insert("n".to_owned(), Value::Number(Number::from(n)));
-    }
+    let n = request.get("n").and_then(Value::as_i64);
     if !matches!(
         request.get("logprobs"),
         None | Some(Value::Null | Value::Bool(false))
@@ -105,8 +112,15 @@ fn answers(value: Option<&Value>) -> Result<Option<i64>, ApiError> {
         Some(Value::Bool(flag)) => i64::from(*flag),
         Some(Value::Number(number)) => match number.as_i64() {
             Some(n) => n,
+            // Too large for i64: far above the limit.
+            None if number.as_u64().is_some() => i64::MAX,
             None => match number.as_f64() {
-                Some(float) if float.fract() == 0.0 && float.abs() < 1e15 => {
+                Some(float) if float.fract() != 0.0 => {
+                    return refused("must be a whole number, not a fraction");
+                }
+                // A whole number written as a float; only its side of the
+                // limits matters beyond them.
+                Some(float) if float.abs() < 1e15 => {
                     #[expect(
                         clippy::cast_possible_truncation,
                         reason = "a whole number well inside i64's range"
@@ -114,10 +128,9 @@ fn answers(value: Option<&Value>) -> Result<Option<i64>, ApiError> {
                     let n = float as i64;
                     n
                 }
-                Some(float) if float.is_finite() && float.fract() != 0.0 => {
-                    return refused("must be a whole number, not a fraction");
-                }
-                _ => return refused("must be a whole number"),
+                Some(float) if float > 0.0 => i64::MAX,
+                Some(_) => i64::MIN,
+                None => return refused("must be a whole number"),
             },
         },
         Some(Value::String(text)) => match whole_text(text.trim()) {

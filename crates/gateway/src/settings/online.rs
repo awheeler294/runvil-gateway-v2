@@ -197,15 +197,35 @@ fn model(entry: &Table) -> OnlineModel {
 }
 
 /// Adds the problems of S-16.2's rules inside one `[[model]]` entry and of
-/// S-16.24's address check of each `[[endpoint]]` (written by hand, so
-/// addresses on this computer and the home network are allowed).
-pub(super) fn check(document: &Table, kept: &Kept, problems: &mut Problems) {
+/// S-16.24's address check of each `[[endpoint]]`. In a staged edit
+/// (`on_disk`, the file on disk now), an address on this computer or the
+/// home network is refused too, unless it is that connection's address
+/// already in the file (decision 439).
+pub(super) fn check(
+    document: &Table,
+    on_disk: Option<&Table>,
+    kept: &Kept,
+    problems: &mut Problems,
+) {
     for (index, endpoint) in entries(document, "endpoint") {
         let id = text(endpoint, "id").unwrap_or_default();
         let Some(value) = text(endpoint, "base_url").map(str::trim) else {
             continue;
         };
-        if let Err(reason) = address(value) {
+        let in_file = on_disk.is_none_or(|disk| {
+            entries(disk, "endpoint").any(|(_, entry)| {
+                text(entry, "id") == Some(id)
+                    && text(entry, "base_url").map(str::trim) == Some(value)
+            })
+        });
+        let checked = address(value).and_then(|()| {
+            if !in_file && is_nearby(value) {
+                Err("is on this computer or the home network: such an address can only be written in gateway.toml by hand")
+            } else {
+                Ok(())
+            }
+        });
+        if let Err(reason) = checked {
             problems.at(
                 kept.item("endpoint", index).then("base_url"),
                 format!("endpoint \"{id}\".base_url: {value} {reason}"),
@@ -315,6 +335,42 @@ pub(crate) fn address(value: &str) -> Result<(), &'static str> {
         return Err("points at a cloud metadata address, which is not allowed");
     }
     Ok(())
+}
+
+/// Whether the address `value` (already a URL) names this computer or the
+/// home network (S-16.24): `localhost`, a `.localhost` or `.local` name,
+/// or a loopback, private, shared, unspecified or unique-local address.
+pub(crate) fn is_nearby(value: &str) -> bool {
+    let Some(host) = Url::parse(value)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+    else {
+        return false;
+    };
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    match bare.parse::<IpAddr>().map(|ip| ip.to_canonical()) {
+        Ok(IpAddr::V4(ip)) => {
+            ip.is_loopback()
+                || ip.is_private()
+                || ip.is_unspecified()
+                || ip.is_link_local()
+                || (ip.octets()[0] == 100 && (ip.octets()[1] & 0xc0) == 64)
+        }
+        Ok(IpAddr::V6(ip)) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || (ip.segments()[0] & 0xfe00) == 0xfc00
+                || (ip.segments()[0] & 0xffc0) == 0xfe80
+        }
+        Err(_) => {
+            let name = bare.trim_end_matches('.').to_ascii_lowercase();
+            name == "localhost"
+                || [".localhost", ".local"].iter().any(|suffix| {
+                    name.strip_suffix(suffix)
+                        .is_some_and(|rest| !rest.is_empty())
+                })
+        }
+    }
 }
 
 /// Whether `ip` is a cloud metadata address (S-16.24).

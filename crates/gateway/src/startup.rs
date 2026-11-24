@@ -327,11 +327,6 @@ fn finish(places: &Places) {
     }
 }
 
-/// Reads the settings, binds, publishes the discovery file and serves until
-/// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
-/// sequence (S-1.24). If serving stops by itself with the tray shown, the
-/// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
-/// The tray, once shown, is put in `shown`, for the exit to remove.
 /// The chat relay, keeping to the settings' limits, with their connections
 /// and online models (S-16).
 fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, String> {
@@ -344,6 +339,11 @@ fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, Str
     Ok(relay)
 }
 
+/// Reads the settings, binds, publishes the discovery file and serves until
+/// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
+/// sequence (S-1.24). If serving stops by itself with the tray shown, the
+/// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
+/// The tray, once shown, is put in `shown`, for the exit to remove.
 async fn serving(
     places: &Places,
     (secrets, level): (&Secrets, &Level),

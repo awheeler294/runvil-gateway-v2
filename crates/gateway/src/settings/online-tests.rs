@@ -125,3 +125,56 @@ fn s2_2_an_endpoint_takes_its_saved_key_when_the_file_has_none() {
     online.fill_saved(&saved);
     assert_eq!(online.endpoints[0].api_key.as_deref(), Some("sk-saved"));
 }
+
+/// The problems the staged settings `text` gives against `disk`.
+fn staged_problems(text: &str, disk: &str) -> Vec<String> {
+    let disk: Table = toml::from_str(disk).unwrap();
+    let var = |_: &str| None;
+    let parsed = crate::settings::parse_against(
+        Path::new("gateway.toml"),
+        text,
+        &var,
+        Vec::new(),
+        &mut crate::settings::unsaved_key,
+        Some(&disk),
+    );
+    match parsed {
+        Err(SettingsError::Invalid { problems, .. }) => problems.messages(),
+        Ok(_) => Vec::new(),
+        Err(other) => vec![other.to_string()],
+    }
+}
+
+#[test]
+fn s16_24_a_staged_address_here_or_on_the_home_network_is_refused() {
+    let endpoint = |url: &str| format!("{KEY}[[endpoint]]\nid = \"e\"\nbase_url = \"{url}\"\n");
+    for url in [
+        "http://localhost:11434/v1",
+        "http://127.0.0.1:1234/v1",
+        "http://192.168.1.10:1234/v1",
+        "http://10.0.0.2/v1",
+        "http://[::1]:8080/v1",
+        "http://my-box.local/v1",
+    ] {
+        assert_eq!(
+            staged_problems(&endpoint(url), KEY),
+            vec![format!(
+                "endpoint \"e\".base_url: {url} is on this computer or the home network: such an address can only be written in gateway.toml by hand"
+            )],
+            "{url}"
+        );
+    }
+    // The connection's address already in the file, left unchanged, stays.
+    let here = endpoint("http://localhost:11434/v1");
+    assert!(staged_problems(&here, &here).is_empty());
+    // A metadata address is refused in a staged edit too.
+    assert_eq!(
+        staged_problems(&endpoint("http://169.254.169.254/"), KEY),
+        vec![
+            "endpoint \"e\".base_url: http://169.254.169.254/ points at a cloud metadata address, which is not allowed"
+                .to_owned()
+        ]
+    );
+    // An address outside is fine.
+    assert!(staged_problems(&endpoint("https://api.openai.com/v1"), KEY).is_empty());
+}
