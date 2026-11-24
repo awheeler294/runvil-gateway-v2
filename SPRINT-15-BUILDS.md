@@ -15,3 +15,8 @@ on what's new. Newest last.
   A program (and later the Remote page, 34a) can now connect a provider with only its key, add its models
   (filled in from the cloud model sheet) or disconnect it; after Apply the change works at once, with no
   restart. Your key is saved encrypted and only ever shown as `sk-…6789`. Nothing new on the page.
+
+## Final build of sprint 15 (after 15.4 fixes, c1180ac)
+
+Release build `target/release/runvil-gateway.exe`, 2026-11-24 07:08: 29a-1
+is done; try it with the steps in PLAN-29a-1.md ("How you try it").

@@ -114,7 +114,7 @@ issue's address) so pushes still pass, until you decide what to do.
    answers and the three request checks of problem 5. Ends with a build you
    can try. 29a in all: large, 4 to 5, with the pieces of 10, 11 and 15 it
    needs (problem 5); built one provider type at a time (your order,
-   2026-11-23).
+   2026-11-23). (29a-1 done: 15.1 to 15.4, sprint 15.)
 5. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
    bar (problem 3; the bar is not in your mock, so a sketch first). Moved
    right after 29a-1 (your order, 2026-11-23) so you add providers through
