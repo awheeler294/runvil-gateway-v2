@@ -267,3 +267,37 @@ fn s19_2_an_unload_when_idle_leaves_a_loading_or_busy_model_alone() {
     assert!(matches!(models.unload_if_idle("c"), Some(Unload::Nothing)));
     assert!(models.state("c").is_none());
 }
+
+#[test]
+fn s17_7_a_load_read_without_the_token_ends_its_memory_warning_with_the_notice() {
+    let notice = crate::llama::models::READ_WITHOUT_TOKEN;
+    let models = Models::new(["a".to_owned(), "b".to_owned()], 0);
+    models.try_begin("a", State::Downloading);
+    models.read_without_token("a");
+    // Only while it runs.
+    assert_eq!(models.memory_warning("a"), None);
+    assert!(ready(&models, "a"));
+    assert_eq!(models.memory_warning("a").as_deref(), Some(notice));
+    // After the load's own warnings, with one space between.
+    models.try_begin("b", State::Downloading);
+    models.read_without_token("b");
+    let listing = Listing {
+        context: Some(4096),
+        thinking: Thinking::Never,
+        own_limit: Some(8192),
+        fields: Fields::default(),
+    };
+    let upstream = Upstream {
+        port: 2,
+        key: "k".to_owned(),
+        template: None,
+    };
+    assert!(models.ready("b", listing, upstream));
+    let own = crate::library::short_context_note(8192);
+    assert_eq!(models.memory_warning("b"), Some(format!("{own} {notice}")));
+    // Forgotten at its next load.
+    assert!(matches!(models.unload("a", false), Unload::Nothing));
+    models.try_begin("a", State::Loading);
+    assert!(ready(&models, "a"));
+    assert_eq!(models.memory_warning("a"), None);
+}

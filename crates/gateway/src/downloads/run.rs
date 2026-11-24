@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use super::job::{Job, Jobs, Status};
 use crate::download::fetch::{self, part_path};
-use crate::download::hub::Hub;
+use crate::download::hub::{Hub, Retry};
 use crate::download::list::{self, RepoFile};
 use crate::download::mark;
 use crate::download::pick::{self, HfSource};
@@ -241,7 +241,9 @@ async fn fetch_all(
 ) -> Result<(), String> {
     let source: &HfSource = &job.parsed;
     let repo = source.repo_name();
-    let hub = Hub::new(&work.base_url, work.token.as_deref())?;
+    // A token Hugging Face refuses is dropped for the rest of the download
+    // (S-18.14).
+    let hub = Hub::new(&work.base_url, work.token.as_deref())?.retrying(Retry::Download);
     let listed = list::list(&hub, &source.org, &source.repo)
         .await
         .map_err(|error| error.text(&repo))?;

@@ -97,6 +97,13 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         Ok(config) => config,
         Err(answer) => return *answer,
     };
+    let refused = received
+        .header(header::AUTHORIZATION)
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .is_some_and(|token| config.refused_tokens.iter().any(|known| known == token));
+    if refused {
+        return hf_error(401, None, "Invalid credentials in Authorization header");
+    }
     let parts = path_parts(&received);
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
     let read = matches!(received.method.as_str(), "GET" | "HEAD");

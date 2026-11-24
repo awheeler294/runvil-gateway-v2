@@ -10,9 +10,14 @@
 //! sent again for that request, so a file host never sees it. A pinned
 //! link's request (S-18.37) follows a redirect only to an `https` address
 //! in the real Gateway, and only to this computer in a test build
-//! ([`Redirects`]); one it refuses is never requested.
+//! ([`Redirects`]); one it refuses is never requested. A load's, a
+//! download's or a version list's reads may be sent again without a token
+//! Hugging Face refuses ([`mod@refused`], S-17.6).
+
+mod refused;
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue, LOCATION, RANGE, USER_AGENT};
@@ -20,6 +25,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Method, Response, StatusCode, Url};
 
 use crate::llama::github::{chain, outside_client, user_agent};
+pub(crate) use refused::{Noted, Retry};
 
 /// How long making a connection may take (S-18.1).
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -90,6 +96,9 @@ pub(crate) struct Hub {
     base_url: Option<Url>,
     token: Option<String>,
     client: Client,
+    /// The record of a refused token (S-17.6), for a load's, a download's
+    /// or a version list's reads only.
+    record: Option<Arc<refused::Record>>,
 }
 
 impl fmt::Debug for Hub {
@@ -141,7 +150,22 @@ impl Hub {
                 .filter(|token| !token.is_empty())
                 .map(str::to_owned),
             client,
+            record: None,
         }
+    }
+
+    /// The same, whose reads go again without a token Hugging Face refuses
+    /// as S-17.6 says for `mode`, with a record of their own.
+    pub(crate) fn retrying(mut self, mode: Retry) -> Self {
+        self.record = Some(Arc::new(refused::Record::new(mode)));
+        self
+    }
+
+    /// What the record of a refused token notes (S-17.6).
+    pub(crate) fn noted(&self) -> Noted {
+        self.record
+            .as_ref()
+            .map_or(Noted::Nothing, |record| record.get())
     }
 
     /// `[hf] base_url`, without a trailing `/`.
@@ -190,9 +214,35 @@ impl Hub {
         from: Option<u64>,
         rule: Redirects,
     ) -> Result<Response, GetError> {
-        let mut url = Url::parse(url)
-            .map_err(|error| GetError::NoAnswer(format!("{url} is not an address ({error})")))?;
-        let mut token_allowed = true;
+        match &self.record {
+            Some(record) if self.token.is_some() => {
+                refused::get(self, record, url, from, rule).await
+            }
+            _ => self
+                .send(url, from, rule, true)
+                .await
+                .map(|(response, _)| response)
+                .map_err(|(error, _)| error),
+        }
+    }
+
+    /// One read of `url`, with the token where S-17.4 allows it when
+    /// `with_token`, else without any: the answer and whether the request
+    /// that got it carried the token; or why there was none and its kind
+    /// (S-17.6's `timeout`, `connection error` or `request error`).
+    async fn send(
+        &self,
+        url: &str,
+        from: Option<u64>,
+        rule: Redirects,
+        with_token: bool,
+    ) -> Result<(Response, bool), (GetError, &'static str)> {
+        const OTHER: &str = "request error";
+        let mut url = Url::parse(url).map_err(|error| {
+            let reason = format!("{url} is not an address ({error})");
+            (GetError::NoAnswer(reason), OTHER)
+        })?;
+        let mut token_allowed = with_token;
         for _ in 0..=MAX_REDIRECTS {
             token_allowed = token_allowed && self.may_carry_token(&url);
             let mut request = self
@@ -202,24 +252,28 @@ impl Hub {
             if let Some(from) = from.filter(|from| *from > 0) {
                 request = request.header(RANGE, format!("bytes={from}-"));
             }
-            if let Some(token) = self.token.as_deref().filter(|_| token_allowed) {
+            let token = self.token.as_deref().filter(|_| token_allowed);
+            if let Some(token) = token {
                 request = request.header(AUTHORIZATION, format!("Bearer {token}"));
             }
-            let response = request
-                .send()
-                .await
-                .map_err(|error| GetError::NoAnswer(chain(&error)))?;
+            let response = request.send().await.map_err(|error| {
+                let kind = match (error.is_timeout(), error.is_connect()) {
+                    (true, _) => "timeout",
+                    (false, true) => "connection error",
+                    (false, false) => OTHER,
+                };
+                (GetError::NoAnswer(chain(&error)), kind)
+            })?;
             let Some(next) = redirect(&url, &response) else {
-                return Ok(response);
+                return Ok((response, token.is_some()));
             };
             if let Some(reason) = refused(rule, &next) {
-                return Err(GetError::Refused(reason.to_owned()));
+                return Err((GetError::Refused(reason.to_owned()), OTHER));
             }
             url = next;
         }
-        Err(GetError::NoAnswer(format!(
-            "more than {MAX_REDIRECTS} redirects"
-        )))
+        let reason = format!("more than {MAX_REDIRECTS} redirects");
+        Err((GetError::NoAnswer(reason), OTHER))
     }
 
     /// `method url` with only `accept` (else `*/*`), `User-Agent` and the

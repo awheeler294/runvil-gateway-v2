@@ -8735,7 +8735,7 @@
               "string",
               "null"
             ],
-            "description": "The load report's warning (S-12.37): in this version only the note\non a model found on disk whose own limit is below the 32,768 tokens\nWorkshop's chat needs (S-11.4); else null."
+            "description": "The load report's warning (S-12.37): in this version the note on a\nmodel found on disk whose own limit is below the 32,768 tokens\nWorkshop's chat needs (S-11.4), then, when the load read its public\nmodel without a token Hugging Face refused, S-17.7's notice, one\nspace between; else null."
           },
           "cpu_fallback": {
             "type": [

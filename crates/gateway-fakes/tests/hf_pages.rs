@@ -154,4 +154,39 @@ mod tests {
         server.stop().unwrap();
         dir.remove().unwrap();
     }
+
+    #[tokio::test]
+    async fn a_refused_token_is_answered_401_everywhere_on_hugging_face() {
+        let dir = TestDir::new("hf-refused-token").unwrap();
+        let root = dir.path();
+        hf::add_file(root, "Qwen/Qwen3-4B-GGUF", "Qwen3-4B-Q4_K_M.gguf", b"four").unwrap();
+        let config = HfConfig {
+            refused_tokens: vec!["expired".to_owned()],
+            ..HfConfig::default()
+        };
+        hf::write_config(root, &config).unwrap();
+        let server = FakeServer::start(Path::new(env!("CARGO_BIN_EXE_fake-hf")), root).unwrap();
+        let base = server.url();
+        let tree = format!("{base}/api/models/Qwen/Qwen3-4B-GGUF/tree/main?recursive=true");
+        let file = format!("{base}/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf");
+        for url in [&tree, &file] {
+            let refused = client()
+                .get(url)
+                .bearer_auth("expired")
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(refused.status().as_u16(), 401, "{url}");
+            assert_eq!(
+                refused.headers()["x-error-message"],
+                "Invalid credentials in Authorization header"
+            );
+            let anonymous = client().get(url).send().await.unwrap();
+            assert_eq!(anonymous.status().as_u16(), 200, "{url}");
+            let other = client().get(url).bearer_auth("fine").send().await.unwrap();
+            assert_eq!(other.status().as_u16(), 200, "{url}");
+        }
+        server.stop().unwrap();
+        dir.remove().unwrap();
+    }
 }

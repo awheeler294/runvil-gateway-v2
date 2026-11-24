@@ -8,12 +8,26 @@
 
 use std::path::PathBuf;
 
+use axum::http::StatusCode;
+
 use super::Loads;
 use crate::download::link::{Pinned, check_path};
-use crate::download::{self, Place, What};
+use crate::download::{self, Place, TOKEN_REJECTED, What};
+use crate::http::error::{ApiError, ErrorType};
 use crate::library::target::{Source, Target};
 use crate::llama::load::Outcome;
 use crate::llama::server::CANCELLED;
+
+/// 400 `hf_token_rejected` (S-17.7): Hugging Face refused the token, and
+/// the read without it failed too.
+pub(super) fn token_rejected() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_REQUEST,
+        ErrorType::InvalidRequest,
+        "hf_token_rejected",
+        TOKEN_REJECTED.to_owned(),
+    )
+}
 
 impl Loads {
     /// The model file and projector `target`'s load starts with, on the
@@ -40,6 +54,7 @@ impl Loads {
         let fetched = |what: What<'_>| match download::for_load(&place, &self.loader, name, what) {
             Ok(file) => Ok((file, target.projector.clone())),
             Err(reason) if reason == CANCELLED => Err(Outcome::Cancelled),
+            Err(reason) if reason == TOKEN_REJECTED => Err(Outcome::TokenRejected),
             Err(reason) => Err(Outcome::Failed(format!("model \"{name}\": {reason}"))),
         };
         let model = &target.model;

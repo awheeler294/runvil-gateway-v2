@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use super::upstream::{MAX_BODY, Purpose, pass_on};
 use super::versions::VersionList;
 use super::{Hf, TOKEN_PARAMETER, names, readme, search, versions};
-use crate::download::hub::{Hub, encode_part};
+use crate::download::hub::{Hub, Retry, encode_part};
 use crate::download::list::{self, ListError};
 use crate::download::record::Copies;
 use crate::http::Gate;
@@ -293,7 +293,10 @@ fn model_card(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
 fn version_list(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
     let (owner, name) = owner_and_name(&parts);
-    let hub = names::version_list(&owner, &name).and_then(|()| hub_for(&gate.hf, &parts));
+    // A refused token is read again without it (S-17.6).
+    let hub = names::version_list(&owner, &name)
+        .and_then(|()| hub_for(&gate.hf, &parts))
+        .map(|hub| hub.retrying(Retry::Load));
     Box::pin(async move {
         let hub = match hub {
             Ok(hub) => hub,

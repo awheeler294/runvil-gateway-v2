@@ -27,3 +27,6 @@ on what's new. Newest last.
 - **2:34 PM, 14.8, feature 25 part b: the Gateway can check whether a Hugging Face token works.**
   At most 3 checks an hour, answers kept in memory only, the token never shown. Also: a tool that
   freezes (like nvidia-smi) is now stopped with everything it started. Nothing new on the page.
+- **4:03 PM, 14.9, feature 25 part c: the Gateway can pass Hugging Face pages through to the Settings page.**
+  Only to Hugging Face's own address, never anywhere else, with the token kept hidden; nothing uses it
+  yet (it waits for the full status answer, feature 14). Nothing new on the page.

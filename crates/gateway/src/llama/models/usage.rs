@@ -137,6 +137,7 @@ impl Models {
             }
             entry.state = state;
             entry.error = None;
+            entry.read_without_token = false;
             entry.listing = None;
             entry.server = None;
             entry.upstream = None;
@@ -283,16 +284,30 @@ impl Models {
 
     /// The load report's `memory_warning` of `name` while it is ready
     /// (S-12.37): S-11.4's note on a model's own limit below 32,768 tokens
-    /// (D-122); `None` otherwise.
+    /// (D-122), then S-17.7's notice when its load read without a refused
+    /// token, one space between; `None` when there is neither.
     pub(crate) fn memory_warning(&self, name: &str) -> Option<String> {
-        self.read(|entries| {
+        let (own_limit, without) = self.read(|entries| {
             entries
                 .iter()
                 .find(|entry| entry.name == name && entry.state == State::Ready)
-                .and_then(|entry| entry.listing.as_ref())
-                .and_then(|listing| listing.own_limit)
-        })
-        .map(crate::library::short_context_note)
+                .map(|entry| {
+                    let limit = entry.listing.as_ref().and_then(|listing| listing.own_limit);
+                    (limit, entry.read_without_token)
+                })
+        })?;
+        let notes: Vec<String> = own_limit
+            .map(crate::library::short_context_note)
+            .into_iter()
+            .chain(without.then(|| super::READ_WITHOUT_TOKEN.to_owned()))
+            .collect();
+        (!notes.is_empty()).then(|| notes.join(" "))
+    }
+
+    /// `name`'s load read its files without a refused token (S-17.7),
+    /// noted until its next load.
+    pub(crate) fn read_without_token(&self, name: &str) {
+        self.change(name, |entry| entry.read_without_token = true);
     }
 
     /// A request on `name` is in progress until what this gives is dropped

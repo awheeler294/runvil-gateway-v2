@@ -466,3 +466,8 @@ mod link;
 #[cfg(test)]
 #[path = "download/hf_token.rs"]
 mod hf_token;
+
+// Milestone 14.10: a token Hugging Face refuses (S-17.6, S-17.7, S-18.14).
+#[cfg(test)]
+#[path = "download/hf_refused.rs"]
+mod hf_refused;

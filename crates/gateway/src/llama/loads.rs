@@ -347,6 +347,7 @@ impl Loads {
                 }),
                 Outcome::Failed(reason) => Err(load_failed(reason)),
                 Outcome::Cancelled => Err(load_cancelled(&name)),
+                Outcome::TokenRejected => Err(files::token_rejected()),
                 Outcome::Stopping => Err(load_failed(format!(
                     "model \"{name}\": the Gateway is stopping"
                 ))),

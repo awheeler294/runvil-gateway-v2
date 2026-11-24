@@ -244,3 +244,63 @@ Seen failing first: `s17_11_s17_12_a_caller_that_reads_nothing_is_cut_off_at_the
 `s17_12_the_document_says_the_answer_may_be_any_content_type`. Passed at
 once, the behaviour being already right: the limits, connect-limit,
 `HEAD` headers and outside-address tests.
+
+## Done: 25d (milestone 14.10)
+
+**What the Gateway now does.** When Hugging Face answers 401 to a read
+that carried the token (an expired or revoked one), the read is sent once
+more at once without `Authorization`, same range, with the same limits (15
+seconds to connect and 60 for each read; nothing whole to share). This
+happens in a load of `org/repo:QUANT` (its file list and each file), a
+download from the download routes and a version list. Each has its own
+record, forgotten when it ends. An answer below 400, or a 404
+`EntryNotFound`, is used and noted "read without the token" (with S-17.6's
+warning, except for `EntryNotFound`). Anything else uses the first 401 and
+notes "failed too", with the info line naming `HTTP <status>`, `timeout`,
+`connection error` or `request error`. After "read without": a load or a
+version list reads without the token first and sends a read again with it
+only after a 401 (a 401 then notes "failed too", decision 428). A download
+never sends the token again and logs once that it downloads without it.
+Other statuses, reads with no token, and the relay, token check, search,
+model pages and pinned links are sent once. A load that read without the
+token ends its `memory_warning` with S-17.7's notice (load route answer and
+library row) until its next load. A load that failed too answers 400
+`hf_token_rejected`, logs `Load of <repo>:<quant> failed: Hugging Face
+rejected the token`, and downloads nothing. A download's row shows nothing
+more. No line or answer names the token.
+
+**Decisions (accepted by the conductor).** A 401 counts only when the
+request that got it carried the token (a 401 from past a redirect off the
+Hugging Face address is not read again). A download's "downloading without
+it" line is logged when it first reads without the token.
+
+**Files.** New: `download/hub/refused.rs` and its tests (split out of
+`hub.rs` to stay small), conformance `tests/download/hf_refused.rs`.
+Changed: `download/hub.rs`, `download.rs`, `downloads/run.rs`,
+`hf/routes.rs`, `llama/load.rs`, `llama/loads.rs`, `llama/loads/files.rs`,
+`llama/loads/routes.rs` (doc), `llama/models.rs`, `llama/models/usage.rs`
+and its tests, `docs/openapi.json`, `not-yet-built.txt` (S-17.6, S-17.7,
+S-18.14 partly built; S-17.3, S-17.17, S-18.4, S-18.15 narrowed). Fake
+Hugging Face: `refused_tokens` (401 `Invalid credentials in Authorization
+header` for those tokens), with a test.
+
+**Left.** S-9.18's repo question, the Xet check (S-18.10), `/admin/status`
+(S-10.25), the fallback to the files on the computer (S-18.7) and downloads
+started by a request (S-18.31, S-18.32) come with their features. 25e as
+planned.
+
+### Review fixes (14.10)
+1. In a download, once Hugging Face has refused the token, no later read
+   sends it again, even after "failed too" (S-18.14).
+2. New tests by their exact log text: S-17.6's info line for each kind
+   (`HTTP 403`, `timeout`, `connection error`, `request error`), and no
+   warning for a 404 `EntryNotFound`.
+3. New test: after "read without", a read that gets 401 without the token
+   and 200 with it uses the 200, and the record stays "read without".
+4. The token-hiding test now runs real refused reads in a load and a
+   download and checks both the log and `Debug` (`hub/refused-logs-tests.rs`,
+   a new file beside `refused-tests.rs`).
+
+Seen failing first: `s18_14_a_download_never_sends_the_token_again_after_failing_too`
+(the code was wrong); the seven others failed against a deliberate break,
+then passed once it was undone.

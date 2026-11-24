@@ -41,6 +41,9 @@
 //!   <token>` naming one of [`HfConfig::tokens`], else 401 with
 //!   `{"error": "Invalid credentials in Authorization header"}`; held while
 //!   [`HfConfig::whoami_wait_for`] says so.
+//! - Any request to Hugging Face itself naming one of
+//!   [`HfConfig::refused_tokens`] in `Authorization`: 401, `Invalid
+//!   credentials in Authorization header` (an expired or revoked token).
 //!
 //! The search and model pages take each repo's details from
 //! [`HfConfig::models`]; a repo with a `.gguf` file has the tag `gguf`.
@@ -108,6 +111,11 @@ pub struct HfConfig {
     /// The tokens `GET /api/whoami-v2` accepts (S-17.9): 200 with
     /// `Authorization: Bearer <token>` for one of them, else 401.
     pub tokens: Vec<String>,
+    /// Tokens Hugging Face no longer accepts (expired or revoked): every
+    /// request to Hugging Face itself with `Authorization: Bearer <token>`
+    /// naming one is answered 401 with `X-Error-Message: Invalid credentials
+    /// in Authorization header`, as Hugging Face answers them (S-17.6).
+    pub refused_tokens: Vec<String>,
     /// Hold each `GET /api/whoami-v2` until a file of this name exists in
     /// the fake's folder, so a test decides when the check answers; at most
     /// a minute, then it goes on anyway.

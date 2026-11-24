@@ -71,6 +71,9 @@ pub(crate) enum Outcome {
     Cancelled,
     /// The Gateway is stopping.
     Stopping,
+    /// Hugging Face refused the token, and the read without it failed too
+    /// (S-17.7); the model is `failed`.
+    TokenRejected,
 }
 
 /// A split model's first file name `<prefix>-00001-of-<NNNNN>.gguf` (any

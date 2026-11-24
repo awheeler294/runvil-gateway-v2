@@ -29,6 +29,10 @@ use super::template::{Template, Thinking};
 /// The error of a ready model whose model server died (S-1.18).
 pub(crate) const DIED: &str = "llama-server exited unexpectedly; the next request starts it again";
 
+/// S-17.7's notice that a load read its public model without a token
+/// Hugging Face refused.
+pub(crate) const READ_WITHOUT_TOKEN: &str = "Hugging Face rejected the saved token (it may be expired or revoked), so this public model was read without it. Update or clear the token in Settings to keep access to gated and private models.";
+
 /// A local model's state (S-10.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum State {
@@ -138,6 +142,8 @@ struct Entry {
     launched: Option<crate::settings::LocalModel>,
     /// Removed by an apply, waiting to be unloaded (S-10.27): not found.
     removed: bool,
+    /// Whether its load read without a refused token (S-17.7).
+    read_without_token: bool,
 }
 
 impl Entry {
@@ -163,6 +169,7 @@ impl Entry {
             cpu_fallback: None,
             launched: None,
             removed: false,
+            read_without_token: false,
         }
     }
 }

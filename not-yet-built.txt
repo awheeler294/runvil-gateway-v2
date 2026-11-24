@@ -480,13 +480,13 @@ S-16.53
 S-16.54
 S-17.1
 S-17.2
-S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); a refused token read again without it (S-17.6); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
+S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
 S-17.5  partly built: S-9.18's question is not built yet
-S-17.6
-S-17.7
+S-17.6  partly built: questions about a repo not on the computer (S-9.18) and the Xet check (S-18.10), not built yet
+S-17.7  partly built: the notice in `/admin/status` (S-10.25); falling back to the files on the computer (S-18.7); a repo question (S-9.18)
 S-17.15  partly built: ModelScope's fields (S-17.29) are not built yet
 S-17.16  partly built: calibration files other than names starting `imatrix`
-S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1); a refused token read again without it (S-17.6)
+S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1)
 S-17.18  partly built: downloads do not yet use copies in the Hugging Face cache to decide what to fetch (S-18.2); the version list and the library do
 S-17.19  partly built: the 99% rule looks only in the models folder, not in a cache snapshot; helper files (S-15.28: `missing_helper_file` is always null and `missing_helper_bytes` 0)
 S-17.20  partly built: the transport written in a download mark (S-18.29)
@@ -507,7 +507,7 @@ S-17.34
 S-17.35
 S-18.1  partly built: `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
 S-18.2  partly built: only start-up loads download (the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22); a cancel by an unload or the stop sequence; S-18.7; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
-S-18.4  partly built: a refused token first going through S-17.6; the advice text for a download made with a caller's own token (S-18.13)
+S-18.4  partly built: the advice text for a download made with a caller's own token (S-18.13)
 S-18.6  partly built: `helpers` is always empty (no helper files yet, S-15.27); a load's own download records no projector (`mmproj` null; the download manager records it); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
 S-18.7
 S-18.8
@@ -516,8 +516,8 @@ S-18.10
 S-18.11
 S-18.12
 S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`), by the load route (that token for the sign-in cookie, none for the key) and the download routes; downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
-S-18.14
-S-18.15  partly built: `target_dir` (S-18.22): any folder other than the models folder is refused with 400 `invalid_folder`; a token Hugging Face refuses is not tried again without it (S-18.14, S-17.6)
+S-18.14  partly built: the Xet check (S-18.10); downloads started by a request (S-18.31, S-18.32)
+S-18.15  partly built: `target_dir` (S-18.22): any folder other than the models folder is refused with 400 `invalid_folder`
 S-18.19  partly built: the helper files (S-15.28)
 S-18.22
 S-18.23

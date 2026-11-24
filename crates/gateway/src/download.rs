@@ -53,8 +53,12 @@ use crate::llama::models::State;
 use crate::llama::server::CANCELLED;
 use crate::progress::Summary;
 use crate::settings::LocalModel;
-use hub::Hub;
+use hub::{Hub, Noted, Retry};
 use pick::HfSource;
+
+/// S-17.7's refusal of a load whose token Hugging Face refused while the
+/// read without it failed too; also the reason the model is `failed` with.
+pub(crate) const TOKEN_REJECTED: &str = "Hugging Face rejected the saved token (HTTP 401); it may be expired or revoked. Update or clear it in Settings, then try again.";
 
 /// What the start-up downloads and loads need.
 #[derive(Debug)]
@@ -244,9 +248,21 @@ pub(crate) fn for_load(
         busy: true,
         text: progress_text(&what.shown(name), 0, None),
     });
-    let fetched = in_runtime(place, loader, name, what);
+    let (fetched, noted) = in_runtime(place, loader, name, what);
+    let fetched = match (fetched, noted, what) {
+        (Err(reason), Noted::FailedToo, What::Hub(source)) if reason != CANCELLED => {
+            // S-17.7: the load failed on Hugging Face's 401 after "failed
+            // too"; nothing more was downloaded.
+            tracing::warn!("Load of {source} failed: Hugging Face rejected the token");
+            Err(TOKEN_REJECTED.to_owned())
+        }
+        (fetched, _, _) => fetched,
+    };
     match &fetched {
         Ok(file) => {
+            if noted == Noted::ReadWithout {
+                loader.models.read_without_token(name);
+            }
             tracing::info!("model \"{name}\": its file is ready at {}", file.display());
         }
         Err(reason) if reason == CANCELLED => {
@@ -270,8 +286,26 @@ enum Fetching<'a> {
 }
 
 /// [`for_load`]'s download, on a runtime of its own, unless an unload
-/// cancels it first.
+/// cancels it first; with what the record of a refused token notes (a
+/// Hugging Face model's reads only, S-17.6).
 fn in_runtime(
+    place: &Place<'_>,
+    loader: &Loader,
+    name: &str,
+    what: What<'_>,
+) -> (Result<PathBuf, String>, Noted) {
+    let hub = match Hub::new(place.hf_base_url, place.token) {
+        Ok(hub) if matches!(what, What::Hub(_)) => hub.retrying(Retry::Load),
+        Ok(hub) => hub,
+        Err(reason) => return (Err(reason), Noted::Nothing),
+    };
+    let fetched = fetch_in_runtime(&hub, place, loader, name, what);
+    (fetched, hub.noted())
+}
+
+/// [`in_runtime`]'s work through `hub`.
+fn fetch_in_runtime(
+    hub: &Hub,
     place: &Place<'_>,
     loader: &Loader,
     name: &str,
@@ -281,7 +315,6 @@ fn in_runtime(
         What::Hub(source) => Fetching::Hub(pick::parse_source(source)?),
         What::Link(pinned) => Fetching::Link(pinned, link::fetch_address(pinned.link)?),
     };
-    let hub = Hub::new(place.hf_base_url, place.token)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -306,12 +339,12 @@ fn in_runtime(
         let fetched = async {
             match &wanted {
                 Fetching::Hub(source) => {
-                    ensure_files(&hub, place.models_dir, source, &mut on_progress).await
+                    ensure_files(hub, place.models_dir, source, &mut on_progress).await
                 }
                 Fetching::Link(pinned, address) => {
                     let stop = || loader.models.is_cancelled(name);
                     link::ensure(
-                        &hub,
+                        hub,
                         place.models_dir,
                         *pinned,
                         address,

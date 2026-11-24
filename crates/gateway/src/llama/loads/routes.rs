@@ -197,9 +197,11 @@ pub(crate) struct Loaded {
     context: Option<u32>,
     /// Always null in this version.
     max_context: Option<u32>,
-    /// The load report's warning (S-12.37): in this version only the note
-    /// on a model found on disk whose own limit is below the 32,768 tokens
-    /// Workshop's chat needs (S-11.4); else null.
+    /// The load report's warning (S-12.37): in this version the note on a
+    /// model found on disk whose own limit is below the 32,768 tokens
+    /// Workshop's chat needs (S-11.4), then, when the load read its public
+    /// model without a token Hugging Face refused, S-17.7's notice, one
+    /// space between; else null.
     memory_warning: Option<String>,
     /// Why it runs on the processor after its graphics driver crashed
     /// while it started (S-13.40): `vulkan_startup_crash` in this version

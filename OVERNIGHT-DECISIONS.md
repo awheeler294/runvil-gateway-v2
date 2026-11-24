@@ -2637,3 +2637,11 @@ The owner is asleep; these are within the spec and easy to change later.
      address); `Link` is built only from a well-formed `Host`, else left
      out. The 30-second total (426) stays; look at it again when feature
      14 lets the page use the relay.
+428. **Reading again without a refused token (25d plan, accepted by the
+     conductor):** S-17.6 is followed word for word (in a load, a repo
+     question or a version list, later reads go without the token first,
+     and only a 401 sends one read again with it; in a download, never
+     again with it); a 401 counts only when that read carried the token
+     (one from past a redirect off Hugging Face's address is not sent
+     again); a download's "downloading without it" line is logged when it
+     first reads without the token; the resend keeps S-17.6's own limits.
