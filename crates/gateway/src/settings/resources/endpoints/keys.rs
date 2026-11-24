@@ -34,9 +34,8 @@ pub(crate) fn of(
     if let Some(value) = written {
         return (Status::Set, hint(Some(value.trim())));
     }
-    if entry.is_some_and(|entry| entry.contains_key("api_key")) {
-        return (Status::Missing, None);
-    }
+    // A blank or unresolved value falls through to the saved key, as a
+    // chat finds it (S-2.2; decision 448).
     match saved.status(&format!("endpoint.{id}.api_key")) {
         Some(Stored::Set(key)) => (Status::Set, hint(Some(key.as_str()))),
         Some(Stored::Reenter(_)) => (Status::Reenter, None),

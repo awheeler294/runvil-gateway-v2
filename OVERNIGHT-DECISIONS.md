@@ -2784,3 +2784,16 @@ The owner is asleep; these are within the spec and easy to change later.
      refusals point at the request as a whole; an apply hides the
      connections' keys from the log and swaps the connections and online
      models in at once (`reloaded: true`, no restart).
+448. **15.4 review fixes (conductor, 2026-11-24):** (1) a model's keys from
+     the sheet are added only where they fit what the item gave: its
+     thinking and effort fields only on a chat model that can think (the
+     item's `kind` and `thinking` count), `default_effort` only with the
+     sheet's own `effort_levels`, `max_output` only within the context;
+     the item's keys always win (decision 445). (2) A connection's key
+     reads as chats find it: a blank or unresolved value in the file falls
+     through to the saved key, in `GET /admin/endpoints` and in the
+     connect's "an API key is needed" check. (3) The hand-written address
+     counts as unchanged with or without a trailing `/`. (4) `"***"` sent
+     as `api_key` is no new key: it keeps the current one, so with a new
+     address it is "changing the address … enter the key again", and on a
+     new connection "an API key is needed".

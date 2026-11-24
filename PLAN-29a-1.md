@@ -258,3 +258,9 @@ page's generated types, `not-yet-built.txt`.
 
 **Left.** The `stage` scope's `missing` key (E-3.5, feature 27); the Remote
 page (34a); Anthropic and Gemini (29a-2, 29a-3).
+
+### Review fixes (15.4, decision 448)
+1. Sheet values never conflict with a model's own keys.
+2. A blank or unresolved key in the file falls through to the saved key.
+3. A trailing `/` doesn't change the hand-written address.
+4. `"***"` as `api_key` is no new key.

@@ -26,7 +26,7 @@ use serde_json::{Map, Value, json};
 use crate::download::sheet::types::Sheet;
 use crate::http::error::{ApiError, ErrorItem};
 use crate::settings::online::{address, is_nearby};
-use crate::settings::view::secrets::Status;
+use crate::settings::view::secrets::{STARS, Status};
 
 /// The built-in list of providers (S-16.25): `id`, `protocol`, `base_url`.
 pub(crate) const BUILT_IN: [(&str, &str, &str); 15] = [
@@ -139,7 +139,9 @@ pub(crate) fn connect_body(sent: &Map<String, Value>) -> Result<Connect, ApiErro
         match (key.as_str(), value) {
             ("api_key" | "base_url", Value::Null) => {}
             ("api_key", Value::String(text)) => {
-                body.api_key = Some(text.trim().to_owned()).filter(|key| !key.is_empty());
+                // `"***"` is no new key: it keeps the current one, if any (decision 448).
+                body.api_key =
+                    Some(text.trim().to_owned()).filter(|key| !key.is_empty() && key != STARS);
             }
             ("base_url", Value::String(text)) => body.base_url = Some(text.clone()),
             ("api_key" | "base_url", _) => {
@@ -319,7 +321,7 @@ fn address_for(
         .filter_map(Value::as_object)
         .any(|entry| {
             text(entry, "id") == Some(id)
-                && text(entry, "base_url").map(str::trim) == Some(base_url.as_str())
+                && text(entry, "base_url").map(bare) == Some(bare(&base_url))
         });
     let checked = address(&base_url).and_then(|()| {
         if is_nearby(&base_url) && !in_file {

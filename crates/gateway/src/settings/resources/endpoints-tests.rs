@@ -350,3 +350,75 @@ fn s16_28_a_disconnect_removes_the_connection_its_own_models_and_their_aliases()
         !doc.contains_key("endpoint") && !doc.contains_key("model") && !doc.contains_key("alias")
     );
 }
+
+#[test]
+fn s16_27_s16_32_d445_the_item_s_keys_win_and_sheet_extras_never_conflict() {
+    let disk = Map::new();
+    let sheet = sheet();
+    let mut with_sheet = given("openai", &disk, KeyNow::Missing);
+    with_sheet.sheet = Some(&sheet);
+    let mut doc = Map::new();
+    let cases = [
+        (
+            json!({"upstream": "gpt-think", "thinking": "never"}),
+            json!({"name": "openai/gpt-think", "upstream": "gpt-think", "endpoints": ["openai"],
+                "thinking": "never", "kind": "chat", "description": "GPT Think",
+                "context": 200_000, "images": true, "max_output": 32_000}),
+        ),
+        (
+            json!({"upstream": "gpt-think", "kind": "embedding"}),
+            json!({"name": "openai/gpt-think", "upstream": "gpt-think", "endpoints": ["openai"],
+                "kind": "embedding", "description": "GPT Think", "context": 200_000,
+                "images": true, "max_output": 32_000}),
+        ),
+        (
+            json!({"upstream": "gpt-think", "context": 1000}),
+            json!({"name": "openai/gpt-think", "upstream": "gpt-think", "endpoints": ["openai"],
+                "context": 1000, "kind": "chat", "description": "GPT Think", "images": true,
+                "thinking": "switchable", "adaptive_thinking": true,
+                "effort_levels": ["low", "high"], "default_effort": "high"}),
+        ),
+        (
+            json!({"upstream": "gpt-think", "effort_levels": ["max"]}),
+            json!({"name": "openai/gpt-think", "upstream": "gpt-think", "endpoints": ["openai"],
+                "effort_levels": ["max"], "kind": "chat", "description": "GPT Think",
+                "context": 200_000, "images": true, "max_output": 32_000,
+                "thinking": "switchable", "adaptive_thinking": true}),
+        ),
+    ];
+    for (item, expected) in cases {
+        doc.clear();
+        let sent = body(json!({"api_key": "k", "models": [item.clone()]}));
+        connect(&mut doc, sent, &with_sheet).unwrap();
+        assert_eq!(doc["model"][0], expected, "{item}");
+    }
+}
+
+#[test]
+fn s16_27_stars_are_no_new_key_and_a_trailing_slash_is_the_same_address() {
+    assert_eq!(body(json!({"api_key": "***"})).api_key, None);
+    let disk =
+        object(json!({"endpoint": [{"id": "local", "base_url": "http://127.0.0.1:11434/v1/"}]}));
+    // The hand-written address, sent without its trailing `/`, is the
+    // connection's own: allowed.
+    let mut doc = disk.clone();
+    let sent = body(json!({"base_url": "http://127.0.0.1:11434/v1",
+                           "models": [{"upstream": "m", "context": 5}]}));
+    connect(&mut doc, sent, &given("local", &disk, KeyNow::Set)).unwrap();
+    assert_eq!(doc["endpoint"], disk["endpoint"]);
+    // "***" keeps nothing across a new address, and gives no key to a new
+    // connection.
+    let refusal = |doc: &mut Map<String, Value>, id: &str, sent: Value, key: KeyNow| {
+        let error = connect(doc, body(sent), &given(id, &disk, key)).unwrap_err();
+        refused(&error).2
+    };
+    let moved = json!({"base_url": "https://proxy.example/v1", "api_key": "***"});
+    assert_eq!(
+        refusal(&mut doc, "local", moved, KeyNow::Set),
+        "changing the address of `local` clears its saved API key: enter the key again"
+    );
+    assert_eq!(
+        refusal(&mut doc, "openai", json!({"api_key": "***"}), KeyNow::Set),
+        "an API key is needed to connect this provider"
+    );
+}

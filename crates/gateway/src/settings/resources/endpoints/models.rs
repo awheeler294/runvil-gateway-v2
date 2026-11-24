@@ -8,7 +8,11 @@ use super::{ModelItem, text};
 use crate::download::sheet::types::{ModelEntry, ModelKind};
 
 /// A new `[[model]]` named `name` for the item `item` on the connection
-/// `id`: the item's keys, then the sheet's `entry` (S-16.32), then
+/// `id`: the item's keys first; then each key the item leaves out from
+/// the sheet's `entry` (S-16.32) where it fits what the item gave
+/// (decision 448): the thinking and effort fields only on a chat model
+/// that can think, `default_effort` only with the sheet's own
+/// `effort_levels`, `max_output` only within the context; then
 /// `kind = "chat"`, `description = ""` and, for a chat model,
 /// `thinking = "never"`.
 ///
@@ -25,9 +29,34 @@ pub(super) fn filled(
     model.insert("name".to_owned(), Value::String(name.to_owned()));
     model.insert("upstream".to_owned(), Value::String(item.upstream.clone()));
     model.insert("endpoints".to_owned(), json!([id]));
-    let sheet = entry.map_or_default(from_sheet);
-    for (key, value) in item.keys.iter().chain(sheet.iter()) {
+    for (key, value) in &item.keys {
         model.entry(key.clone()).or_insert_with(|| value.clone());
+    }
+    let sheet = entry.map_or_default(from_sheet);
+    let fill = |model: &mut Map<String, Value>, key: &str| {
+        if let Some(value) = sheet.get(key) {
+            model.entry(key.to_owned()).or_insert_with(|| value.clone());
+        }
+    };
+    for key in ["kind", "description", "context", "images"] {
+        fill(&mut model, key);
+    }
+    let kind = text(&model, "kind").unwrap_or("chat").to_owned();
+    if kind == "chat" {
+        fill(&mut model, "thinking");
+    }
+    let thinking = text(&model, "thinking").unwrap_or("never").to_owned();
+    if kind == "chat" && thinking != "never" {
+        fill(&mut model, "adaptive_thinking");
+        if !model.contains_key("effort_levels") {
+            fill(&mut model, "effort_levels");
+            fill(&mut model, "default_effort");
+        }
+    }
+    let context = model.get("context").and_then(Value::as_u64);
+    let most = sheet.get("max_output").and_then(Value::as_u64);
+    if most.is_some_and(|most| context.is_none_or(|context| most <= context)) {
+        fill(&mut model, "max_output");
     }
     model
         .entry("kind")
@@ -35,7 +64,7 @@ pub(super) fn filled(
     model
         .entry("description")
         .or_insert_with(|| Value::String(String::new()));
-    if text(&model, "kind") == Some("chat") {
+    if kind == "chat" {
         model
             .entry("thinking")
             .or_insert_with(|| Value::String("never".to_owned()));
@@ -48,9 +77,8 @@ pub(super) fn filled(
     Ok(model)
 }
 
-/// The `[[model]]` keys the sheet's `entry` gives (S-16.32). The effort
-/// fields only for a model that can think, so a model that cannot is
-/// never refused for them (S-16.2).
+/// Every `[[model]]` key the sheet's `entry` gives (S-16.32); [`filled`]
+/// takes those that fit.
 fn from_sheet(entry: &ModelEntry) -> Map<String, Value> {
     let mut model = Map::new();
     let kind = match entry.kind {
@@ -74,14 +102,12 @@ fn from_sheet(entry: &ModelEntry) -> Map<String, Value> {
     } else {
         "always"
     };
-    if kind == "chat" {
-        model.insert("thinking".to_owned(), json!(thinking));
-    }
+    model.insert("thinking".to_owned(), json!(thinking));
     model.insert("images".to_owned(), json!(entry.images));
     if let Some(most) = entry.max_output {
         model.insert("max_output".to_owned(), json!(most));
     }
-    if kind == "chat" && thinking != "never" {
+    if entry.thinking.supported {
         model.insert(
             "adaptive_thinking".to_owned(),
             json!(entry.thinking.adaptive),
