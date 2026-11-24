@@ -2797,3 +2797,11 @@ The owner is asleep; these are within the spec and easy to change later.
      as `api_key` is no new key: it keeps the current one, so with a new
      address it is "changing the address … enter the key again", and on a
      new connection "an API key is needed".
+
+449. **The owner's answers to sprint 15's questions (2026-11-24):** keep
+   437 and 443 as built (no longer provisional). Replace 444: in
+   `POST /admin/endpoints/{id}`, an existing connection keeps its own
+   address when the body sends no `base_url` (so no new key is asked for);
+   the code changes first thing in sprint 16, before 34a (SPEC-QUESTIONS.md
+   row 40). Keep the code layout as it is (decision 435): no separate
+   `online` area.

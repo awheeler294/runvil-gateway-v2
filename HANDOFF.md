@@ -22,9 +22,11 @@ the end). 38b moved after the online models group (the owner, 2026-11-24).
 - Online code lives in the existing chat, settings and download areas
   (decision 435); a separate `online` area is an owner question on LATER.md.
 
-## Next
+## Next (sprint 16)
 
-34a (the Remote page, with the approved bar), then 29a-2 (it now also
+First, decision 449: in `POST /admin/endpoints/{id}`, an existing
+connection keeps its own address when no `base_url` is sent (test-first;
+SPEC-QUESTIONS.md row 40). Then 34a (the Remote page, with the approved bar), then 29a-2 (it now also
 holds S-16.33 to S-16.35 and E-1.9, E-1.10, E-1.14; decision 436), 29a-3,
 31, then 38b. Each needs a plan helper first.
 
@@ -49,7 +51,6 @@ built (KNOWN-PROBLEMS.md).
 ## Waiting for the owner
 
 - Try 29a-1 (steps in PLAN-29a-1.md, "How you try it").
-- SPEC-QUESTIONS.md rows 38 to 40 (built provisionally; see the summary).
-- A separate `online` code area (recommendation: keep it inside the
-  existing areas, as built).
+- Answered 2026-11-24 (decision 449): rows 38 and 39 kept as built; row 40
+  changes (above); the code layout stays as it is.
 - Still open from before: 12.10's tray fix try; the Stop button sketch.
