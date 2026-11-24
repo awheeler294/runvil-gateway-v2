@@ -88,6 +88,11 @@ fn folder_variables(root: &Path, home: &Path) -> Vec<(&'static str, PathBuf)> {
 /// never reach the real internet.
 pub const NO_GITHUB: &str = "http://127.0.0.1:0";
 
+/// Where `RUNVIL_MODELS_SHEET_URL` points unless a test names its own
+/// stand-in: an address no connection can be made to, so a test Gateway
+/// never downloads the real cloud model sheet (decision 440).
+pub const NO_SHEET: &str = "http://127.0.0.1:0/cloud-provider-models.json";
+
 /// Where `RUNVIL_NVIDIA_SMI` points unless a test names the fake graphics
 /// tool: this file, which is never there, inside the test folder.
 pub const NO_NVIDIA_SMI: &str = "no-nvidia-smi.exe";
@@ -145,6 +150,10 @@ pub fn gateway_environment(home: &TestHome) -> Vec<(OsString, OsString)> {
     vars.push((
         OsString::from("RUNVIL_GITHUB_API_URL"),
         OsString::from(NO_GITHUB),
+    ));
+    vars.push((
+        OsString::from("RUNVIL_MODELS_SHEET_URL"),
+        OsString::from(NO_SHEET),
     ));
     vars.push((
         OsString::from("RUNVIL_NVIDIA_SMI"),

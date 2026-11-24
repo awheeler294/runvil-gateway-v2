@@ -799,3 +799,13 @@ about one minute of it): 53 passed; alarm quiet.** The push went through.
   so the relay rightly answers 200.
 - **Fix:** the capitals case is sent only when it differs from the tag.
   Not rerun-and-ignored.
+
+## 2026-11-24 (sprint 15, 15.2 re-check): names that look up to nearby addresses
+
+- **What:** the staged-address check and the provider-redirect check
+  (decision 439) judge an address by what is written. A name that only
+  looks up to a metadata or home-network address (`169.254.169.254.nip.io`,
+  `localtest.me`, a single-label name such as `http://router/`, `.lan`,
+  `.home.arpa`) still passes both.
+- **Until:** S-16.42 (looking the name up and pinning it), feature 30;
+  not-yet-built.txt keeps S-16.42. Not a test failure.

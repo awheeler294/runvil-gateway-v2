@@ -58,4 +58,6 @@ pub(crate) struct Gate {
     /// How much the log records (`[server] log_level`, E-1.23), changed at
     /// apply unless `RUST_LOG` decides.
     pub(crate) log_level: crate::log::Level,
+    /// The Runvil cloud model sheet (`/admin/cloud-models`, S-16.29).
+    pub(crate) sheets: Arc<crate::download::sheet::Sheets>,
 }

@@ -7,3 +7,7 @@ on what's new. Newest last.
   A connection and its models added to gateway.toml in Notepad (PLAN-29a-1.md, "How you try it")
   appear in Workshop's model list and answer chats; your provider key goes only to that provider and is
   never shown or logged. Nothing new on the page.
+- **15.3, feature 29a part b: the Runvil cloud model sheet.**
+  The Gateway keeps the cloud model sheet (the list of online providers and their models) in
+  cloud-provider-models.json in your .runvil folder and downloads it again in the background when it is
+  over a week old; the Remote page (34a) will use it. Nothing new on the page.

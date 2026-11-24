@@ -9,8 +9,10 @@
 use serde_json::{Map, Value};
 use toml::Table;
 
+use super::{DOCUMENT, Place as Staging, Refusal, SET_BY_ENVIRONMENT_HINT};
 use crate::settings::model_edits;
 use crate::settings::problem::Place;
+use crate::settings::problem::{Problem, Problems, Refused};
 use crate::settings::view::config;
 use crate::settings::view::entries::SETTINGS;
 use crate::settings::view::hf_cache;
@@ -89,6 +91,21 @@ pub(crate) fn log_level_set_by(
     decides && at(sent, LOG_LEVEL) != at(&shown, LOG_LEVEL)
 }
 
+/// Whether `sent` changes `[server] cloud_models_url` from `disk` while
+/// `RUNVIL_MODELS_SHEET_URL` (read through `var_os`) decides it (E-1.23).
+pub(crate) fn sheet_address_set_by(
+    sent: &Map<String, Value>,
+    disk: &Table,
+    var_os: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> bool {
+    let decides = var_os(crate::download::sheet::VARIABLE).is_some_and(|value| !value.is_empty());
+    let shown = config::object(disk, &|text| text.to_owned());
+    decides && at(sent, SHEET_ADDRESS) != at(&shown, SHEET_ADDRESS)
+}
+
+/// The cloud model sheet's address setting (E-1.23).
+pub(crate) const SHEET_ADDRESS: &str = "server.cloud_models_url";
+
 /// The log level's setting (E-1.23).
 pub(crate) const LOG_LEVEL: &str = "server.log_level";
 
@@ -100,6 +117,47 @@ pub(crate) fn token_set_by(disk: &Table, var: &dyn Fn(&str) -> Option<String>) -
         .and_then(|text| crate::settings::expand::resolve(text, var).ok())
         .is_some_and(|token| !token.trim().is_empty());
     !in_file && var("HF_TOKEN").is_some_and(|token| !token.trim().is_empty())
+}
+
+/// The 422 `set_by_environment` with `message`, pointing at `at`.
+pub(super) fn one(at: Place, message: String) -> Refusal {
+    let mut problems = Problems::default();
+    problems.add(Problem::at(at, message.clone()).hinted(SET_BY_ENVIRONMENT_HINT));
+    Refusal::SetByEnvironment(Refused {
+        message,
+        errors: problems.listed(Some(DOCUMENT)),
+    })
+}
+
+/// S-2.7's refusals of a change to a setting an environment variable
+/// decides: `[hf] cache_dir`, the log level and the cloud model sheet's
+/// address (E-1.23).
+pub(super) fn set_by_environment(
+    sent: &Map<String, Value>,
+    disk: &Table,
+    place: &Staging<'_>,
+) -> Option<Refusal> {
+    if let Some(name) = cache_set_by(sent, disk, place.var) {
+        return Some(one(
+            Place::key(&["hf", "cache_dir"]),
+            format!("The Hugging Face cache location is set by the environment variable {name}."),
+        ));
+    }
+    if log_level_set_by(sent, disk, place.var_os) {
+        let message = "The log level is set by the environment variable RUST_LOG.";
+        return Some(one(
+            Place::key(&["server", "log_level"]),
+            message.to_owned(),
+        ));
+    }
+    if sheet_address_set_by(sent, disk, place.var_os) {
+        let message = "The cloud model sheet's address is set by the environment variable RUNVIL_MODELS_SHEET_URL.";
+        return Some(one(
+            Place::key(&["server", "cloud_models_url"]),
+            message.to_owned(),
+        ));
+    }
+    None
 }
 
 #[cfg(test)]

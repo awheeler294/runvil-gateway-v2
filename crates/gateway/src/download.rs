@@ -41,6 +41,7 @@ pub(crate) mod list;
 pub(crate) mod mark;
 pub(crate) mod pick;
 pub(crate) mod record;
+pub(crate) mod sheet;
 
 use std::fmt;
 use std::fs;

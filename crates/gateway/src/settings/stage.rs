@@ -226,11 +226,6 @@ fn ready(
         };
         Refusal::Rejected(listed(message.to_string(), &problems))
     };
-    let one = |at: Spot, message: String| {
-        let mut problems = Problems::default();
-        problems.add(Problem::at(at, message.clone()).hinted(SET_BY_ENVIRONMENT_HINT));
-        Refusal::SetByEnvironment(listed(message, &problems))
-    };
     if sent.contains_key("active_profile") {
         let mut problems = Problems::default();
         let at = Spot::key(&["active_profile"]);
@@ -274,18 +269,11 @@ fn ready(
     if let Some(refused) = hand_edited(&refusals::hand_edits(&sent, &disk, &staged)) {
         return Err(Refusal::Rejected(refused));
     }
-    if let Some(name) = refusals::cache_set_by(&sent, &disk, place.var) {
-        return Err(one(
-            Spot::key(&["hf", "cache_dir"]),
-            format!("The Hugging Face cache location is set by the environment variable {name}."),
-        ));
-    }
-    if refusals::log_level_set_by(&sent, &disk, place.var_os) {
-        let message = "The log level is set by the environment variable RUST_LOG.";
-        return Err(one(Spot::key(&["server", "log_level"]), message.to_owned()));
+    if let Some(refused) = refusals::set_by_environment(&sent, &disk, place) {
+        return Err(refused);
     }
     if plan.new_hf_token && refusals::token_set_by(&disk, place.var) {
-        return Err(one(
+        return Err(refusals::one(
             Spot::key(&["hf", "token"]),
             "The Hugging Face token is set by the environment variable HF_TOKEN.".to_owned(),
         ));

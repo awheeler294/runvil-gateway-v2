@@ -25,6 +25,7 @@ pub(super) struct Server {
     lan_access: Option<bool>,
     lan_port: Option<u16>,
     log_level: Option<String>,
+    cloud_models_url: Option<String>,
 }
 
 /// `[server]` defaulted and checked; `bind` and `api_key` are `None` when
@@ -40,6 +41,8 @@ pub(super) struct Checked {
     pub(super) home_network: Option<u16>,
     /// How much the log records (E-1.23).
     pub(super) log_level: LevelFilter,
+    /// `cloud_models_url`, when written and not blank (E-1.23).
+    pub(super) cloud_models_url: Option<String>,
 }
 
 impl Server {
@@ -81,6 +84,10 @@ impl Server {
         };
         Checked {
             log_level,
+            cloud_models_url: self
+                .cloud_models_url
+                .map(|url| url.trim().to_owned())
+                .filter(|url| !url.is_empty()),
             bind,
             api_key,
             request_limit: usize::try_from(request_limit).unwrap_or(usize::MAX),

@@ -58,6 +58,9 @@ pub(crate) fn gate(check_host: bool) -> Gate {
         )),
         view: Arc::new(crate::settings::view::View::new(std::path::Path::new(""))),
         log_level: crate::log::Level::default(),
+        sheets: Arc::new(
+            crate::download::sheet::Sheets::new(std::path::Path::new(""), None, None).unwrap(),
+        ),
     }
 }
 
@@ -186,6 +189,16 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             Access::ThisComputerKeyOrCookie,
         ),
         ("GET", "/admin/caches", Access::ThisComputerKeyOrCookie),
+        (
+            "GET",
+            "/admin/cloud-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "POST",
+            "/admin/cloud-models/refresh",
+            Access::ThisComputerKeyOrCookie,
+        ),
         (
             "GET",
             "/admin/caches/{key}",

@@ -28,7 +28,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub use env::{CLEARED, NO_GITHUB, NO_NVIDIA_SMI, gateway_environment, github_is_local};
+pub use env::{CLEARED, NO_GITHUB, NO_NVIDIA_SMI, NO_SHEET, gateway_environment, github_is_local};
 pub use exe::{fake_exe, gateway_exe};
 pub use home::{TestHome, rename_folder};
 pub use launch::{Finished, GatewayCommand, NETWORK_VARIABLE, RunningGateway, run_program};
@@ -73,6 +73,12 @@ pub enum HarnessError {
         "refusing to start a Gateway: its RUNVIL_GITHUB_API_URL ({0:?}) is not an address on this computer, so it could reach the real GitHub"
     )]
     GithubOffThisComputer(String),
+    /// The Gateway's `RUNVIL_MODELS_SHEET_URL` is missing, empty or off
+    /// this computer, so it was not started (decision 440).
+    #[error(
+        "refusing to start a Gateway: its RUNVIL_MODELS_SHEET_URL ({0:?}) is not an address on this computer, so it could download the real cloud model sheet"
+    )]
+    SheetOffThisComputer(String),
     /// The Gateway's `[hf] base_url` is unset, empty or off this computer,
     /// so it was not started.
     #[error(

@@ -64,7 +64,7 @@ rand = { version = "0.10.4", default-features = false, features = ["std", "sys_r
 # BSD-3-Clause. Constant-time key comparison (PLAN.md list).
 subtle = { version = "2.6.1", default-features = false }
 # MIT OR Apache-2.0. The `started_at` timestamp of gateway.json (PLAN.md list).
-time = { version = "0.3.55", default-features = false, features = ["std", "formatting"] }
+time = { version = "0.3.55", default-features = false, features = ["std", "formatting", "parsing"] }
 # MIT OR Apache-2.0. Data formats (PLAN.md list).
 serde = { version = "1.0.229", features = ["derive"] }
 # MIT OR Apache-2.0. JSON (PLAN.md list).

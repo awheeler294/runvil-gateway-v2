@@ -194,3 +194,34 @@ apply). Anthropic and Gemini connections are refused until 29a-2 and
 5. `n` is checked before the unknown-model 404, for every chat.
 6. `relay` moved in `startup.rs`. Also: the relay test's all-digit tag
    (KNOWN-PROBLEMS.md, 2026-11-24).
+
+## Done: 29a-1 part b (milestone 15.3)
+
+**What the Gateway now does.** Once serving, it reads
+`<home>/.runvil/cloud-provider-models.json`, uses it when it parses with
+`schema_version` 1, and downloads the sheet in the background (anonymous,
+one at a time, at most 4 MiB, checked, written by a temporary file renamed)
+when the copy is missing, unreadable, of another version or over 7 days
+old. `GET /admin/cloud-models` answers it as published (503
+`cloud_models_loading` before the first, 502 `cloud_models_unavailable`
+after a failed one); `POST /admin/cloud-models/refresh` downloads again and
+waits (502 `cloud_models_body_too_large`, `cloud_models_schema_version`,
+`cloud_models_unavailable`); a failed download keeps the sheet in use. The
+address is `RUNVIL_MODELS_SHEET_URL`, else `[server] cloud_models_url`
+(applied at the next download), else the contract's. The sheet's types make
+`docs/sheet.schema.json`, whose `$defs` equal the publisher's (checked by a
+test against a saved copy). Also: site-local and IPv4-compatible IPv6
+addresses count as nearby (15.2 re-check).
+
+**Files.** New: `download/sheet.rs`, `download/sheet/types.rs`,
+`download/sheet/routes.rs`, the publisher's schema copy and tests,
+`docs/sheet.schema.json`, conformance `tests/cloud_sheet.rs` and
+`tests/config/sheet_address.rs`. Changed: `settings.rs`,
+`settings/server.rs`, `settings/online.rs`, `settings/stage.rs` and
+`stage/refusals.rs` (the environment refusals moved there to stay under 500
+lines), `settings/view/entries.rs`, `view/report.rs`, `apply/effects.rs`,
+`http/gate.rs`, `http/registry/operation.rs`, `startup.rs`, the harness
+(`env.rs`, `launch.rs`, `lib.rs`), the docs and the page's generated types,
+`Cargo.toml` (`time`'s `parsing` feature), `not-yet-built.txt`.
+
+**Left.** 15.4 (the endpoint routes, models filled from the sheet).

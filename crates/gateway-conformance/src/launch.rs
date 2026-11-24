@@ -227,6 +227,7 @@ impl<'home> GatewayCommand<'home> {
         } else {
             check_github(&vars)?;
         }
+        check_sheet(&vars)?;
         if self.home_folder == HomeFolder::Missing {
             let temporary: Vec<_> = gateway_places(&vars)
                 .into_iter()
@@ -304,6 +305,22 @@ fn check_github(vars: &[(OsString, OsString)]) -> Result<(), HarnessError> {
     match api {
         Some(api) if github_is_local(&api) => Ok(()),
         other => Err(HarnessError::GithubOffThisComputer(
+            other.unwrap_or_default(),
+        )),
+    }
+}
+
+/// Refuses an environment whose `RUNVIL_MODELS_SHEET_URL` is missing, empty
+/// or off this computer, so a test Gateway never downloads the real cloud
+/// model sheet (decision 440), even with the real network allowed.
+fn check_sheet(vars: &[(OsString, OsString)]) -> Result<(), HarnessError> {
+    let url = vars
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("RUNVIL_MODELS_SHEET_URL"))
+        .map(|(_, value)| value.to_string_lossy().into_owned());
+    match url {
+        Some(url) if github_is_local(&url) => Ok(()),
+        other => Err(HarnessError::SheetOffThisComputer(
             other.unwrap_or_default(),
         )),
     }

@@ -202,6 +202,8 @@ pub(crate) struct Settings {
     pub(crate) log_level: tracing::level_filters::LevelFilter,
     /// The connections and online models (S-16.1, S-16.2).
     pub(crate) online: online::Online,
+    /// `[server] cloud_models_url` (E-1.23).
+    pub(crate) cloud_models_url: Option<String>,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -461,6 +463,7 @@ pub(crate) fn parse_against(
             written,
             log_level: server.log_level,
             online: online::Online::of(&document.endpoint, &document.model),
+            cloud_models_url: server.cloud_models_url,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

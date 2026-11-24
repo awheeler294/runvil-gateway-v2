@@ -446,9 +446,6 @@ S-16.25
 S-16.26
 S-16.27
 S-16.28
-S-16.29
-S-16.30
-S-16.31
 S-16.32
 S-16.33
 S-16.34
@@ -673,14 +670,12 @@ C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET
 C-9.1
 C-9.2
 C-9.3
-C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/cloud-models*`, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
+C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats check it, S-16.5; local requests do not yet)
 C-12.3  partly built: its speech models (S-23)
 C-13.1
 C-13.2
-C-14.1
-C-14.2
 C-15.1
 C-15.2
 C-15.3
@@ -707,7 +702,6 @@ E-1.17
 E-1.18
 E-1.19  partly built: the named keys' entries (api_key_create, api_key_revoke), named_key callers and the read scope (feature 27); via mcp (E-3.1, feature 39)
 E-1.20
-E-1.23  partly built: `[server] cloud_models_url` as a setting (feature 29); the log level is built
 E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet)
 E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet
 E-2.3

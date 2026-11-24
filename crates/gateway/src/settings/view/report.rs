@@ -255,6 +255,13 @@ fn plain(start: &Start<'_>, setting: &Setting) -> Entry {
         {
             entry(setting, Value::Null, default, Source::Environment)
         }
+        // RUNVIL_MODELS_SHEET_URL decides (E-1.23), shown like RUST_LOG.
+        "server.cloud_models_url"
+            if (start.var_os)(crate::download::sheet::VARIABLE)
+                .is_some_and(|value| !value.is_empty()) =>
+        {
+            entry(setting, Value::Null, default, Source::Environment)
+        }
         "local.scan_dirs" => {
             // The folders in use; each one's own source is S-19.18's.
             let folders = start

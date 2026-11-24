@@ -7,6 +7,7 @@ export interface Routes {
     | `/admin/aliases/${string}`
     | "/admin/caches"
     | `/admin/caches/${string}`
+    | "/admin/cloud-models"
     | "/admin/config"
     | "/admin/config-dirty"
     | "/admin/config-log"
@@ -46,6 +47,7 @@ export interface Routes {
   POST:
     | "/admin/aliases"
     | "/admin/caches/clear"
+    | "/admin/cloud-models/refresh"
     | "/admin/config-apply"
     | "/admin/config-revert"
     | "/admin/downloads"

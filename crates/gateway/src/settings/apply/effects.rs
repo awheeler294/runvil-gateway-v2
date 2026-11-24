@@ -95,6 +95,7 @@ pub(crate) fn take_effect(
         .store(after.request_limit, Ordering::Relaxed);
     gate.profiles.set_defined(&after.profiles);
     gate.log_level.set(after.log_level);
+    gate.sheets.set_file_address(after.cloud_models_url.clone());
     gate.view.applied(&after);
     removed
 }

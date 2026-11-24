@@ -2713,3 +2713,23 @@ The owner is asleep; these are within the spec and easy to change later.
      longer carries the Gateway's `WWW-Authenticate: Bearer` (S-3.12).
      (5) `n` before the unknown-model 404, as the spec orders it (430
      changed). (6) `relay` moved out from under `serving`'s comment.
+440. **The cloud sheet's copy and tests (15.3 plan, accepted by the
+     conductor, 2026-11-24):** the copy is
+     `<home>/.runvil/cloud-provider-models.json` (S-16.29). A test Gateway
+     never downloads the real sheet: the harness always gives it
+     `RUNVIL_MODELS_SHEET_URL` (an address on this computer, by default one
+     nothing listens on) and refuses to start a Gateway whose variable is
+     missing or off this computer, even with the real network allowed.
+441. **Smaller choices in 15.3 (the builder):** the sheet's download has 10
+     seconds to connect, 30 for each read and 120 in all, and follows up
+     to 10 redirects itself (the release file is served from another host;
+     the request is anonymous, so nothing can leak); the code is in the
+     `download` area (`download/sheet.rs`, `download/sheet/types.rs`,
+     `download/sheet/routes.rs`); `RUNVIL_MODELS_SHEET_URL` is read from the
+     process's environment at start, and while it decides,
+     `server.cloud_models_url` shows `value: null` like the log level;
+     the routes sit under a new "Online providers" tag in the docs; the
+     tests' stand-in for the sheet is the fake provider's chosen answers,
+     not a new setting of the fake GitHub; the schema file is committed as
+     `docs/sheet.schema.json` and rewritten by its test with
+     `RUNVIL_BLESS_SHEET_SCHEMA=1`.

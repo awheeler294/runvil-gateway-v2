@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-24T06:00:00Z",
+  "providers": {
+    "openai": {
+      "display_name": "OpenAI",
+      "tier": "prime",
+      "status": "ok",
+      "fetched_at": "2026-11-24T06:00:00Z",
+      "openai_base_url": "https://api.openai.com/v1",
+      "env_vars": [{"name": "OPENAI_API_KEY", "role": "key", "default": null}],
+      "models": [
+        {
+          "id": "gpt-4o-mini",
+          "display_name": "GPT-4o mini",
+          "family": "gpt-4o",
+          "variant_of": null,
+          "variant": null,
+          "kind": "chat",
+          "context_window": 128000,
+          "max_output": 16384,
+          "languages": [],
+          "images": true,
+          "pdf_input": false,
+          "video_input": false,
+          "audio_input": false,
+          "batch": true,
+          "citations": false,
+          "code_execution": false,
+          "structured_outputs": true,
+          "tool_calling": true,
+          "thinking": {"supported": false, "enabled": false, "adaptive": false},
+          "effort_levels": [],
+          "default_effort": null,
+          "pricing": null,
+          "deprecation": null,
+          "released_at": null
+        }
+      ]
+    }
+  }
+}

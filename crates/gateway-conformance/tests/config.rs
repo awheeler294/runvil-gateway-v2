@@ -95,6 +95,10 @@ mod sections;
 mod log_level;
 
 #[cfg(test)]
+#[path = "config/sheet_address.rs"]
+mod sheet_address;
+
+#[cfg(test)]
 #[path = "config/local_models.rs"]
 mod local_models;
 

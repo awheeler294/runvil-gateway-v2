@@ -327,6 +327,22 @@ fn finish(places: &Places) {
     }
 }
 
+/// The cloud model sheet, kept in the state folder, its address from
+/// `RUNVIL_MODELS_SHEET_URL`, else the settings (E-1.23).
+fn sheets(
+    places: &Places,
+    settings: &crate::settings::Settings,
+) -> Result<Arc<crate::download::sheet::Sheets>, StartError> {
+    let variable = std::env::var(crate::download::sheet::VARIABLE).ok();
+    crate::download::sheet::Sheets::new(
+        &places.state_dir,
+        variable,
+        settings.cloud_models_url.clone(),
+    )
+    .map(Arc::new)
+    .map_err(StartError::Relay)
+}
+
 /// The chat relay, keeping to the settings' limits, with their connections
 /// and online models (S-16).
 fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, String> {
@@ -392,12 +408,14 @@ async fn serving(
         profiles: Arc::clone(&profiles),
         view: Arc::new(view),
         log_level: level.started(settings.log_level),
+        sheets: sheets(places, settings)?,
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.
     let home = home_network::listen(settings.home_network, address, home_network::address).await;
     let (close, mut server) = home_network::spawn((listener, app), home, &gate)?;
     discovery::publish(places, &published)?;
+    gate.sheets.start();
     tracing::info!(
         "runvil-gateway {} serving on http://{address}",
         env!("CARGO_PKG_VERSION")

@@ -155,6 +155,9 @@ fn s16_24_a_staged_address_here_or_on_the_home_network_is_refused() {
         "http://10.0.0.2/v1",
         "http://[::1]:8080/v1",
         "http://my-box.local/v1",
+        "http://[fec0::1]/v1",
+        "http://[::127.0.0.1]/v1",
+        "http://[::10.0.0.2]/v1",
     ] {
         assert_eq!(
             staged_problems(&endpoint(url), KEY),

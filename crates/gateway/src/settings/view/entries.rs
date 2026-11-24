@@ -157,6 +157,11 @@ pub(crate) const SETTINGS: &[Setting] = &[
     plain("server.public_tunnel", "false", "Apply"),
     plain("server.cors_origins", "[]", "Apply"),
     plain("server.log_level", "\"info\"", "Apply"),
+    plain(
+        "server.cloud_models_url",
+        "\"https://github.com/cppalliance/runvil-cloud-providers/releases/download/models/cloud-provider-models.json\"",
+        "Next download",
+    ),
     plain("timeouts.load_stall_seconds", "600", "Next load"),
     plain("timeouts.load_max_seconds", "3600", "Next load"),
     plain("timeouts.first_token_seconds", "1200", "Next request"),

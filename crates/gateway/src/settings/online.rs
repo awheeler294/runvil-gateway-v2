@@ -339,7 +339,9 @@ pub(crate) fn address(value: &str) -> Result<(), &'static str> {
 
 /// Whether the address `value` (already a URL) names this computer or the
 /// home network (S-16.24): `localhost`, a `.localhost` or `.local` name,
-/// or a loopback, private, shared, unspecified or unique-local address.
+/// or a loopback, private, shared, unspecified, link-local, site-local or
+/// unique-local address, an IPv4 one written as IPv6 included. Names that
+/// only look up to such addresses pass until S-16.42 (KNOWN-PROBLEMS.md).
 pub(crate) fn is_nearby(value: &str) -> bool {
     let Some(host) = Url::parse(value)
         .ok()
@@ -357,10 +359,23 @@ pub(crate) fn is_nearby(value: &str) -> bool {
                 || (ip.octets()[0] == 100 && (ip.octets()[1] & 0xc0) == 64)
         }
         Ok(IpAddr::V6(ip)) => {
+            // An IPv4-compatible address (`::a.b.c.d`) counts as its IPv4
+            // address.
+            let segments = ip.segments();
+            let compatible = segments[..6].iter().all(|part| *part == 0)
+                && segments[6] != 0
+                && is_nearby(&format!(
+                    "http://{}/",
+                    std::net::Ipv4Addr::from(
+                        u32::try_from(ip.to_bits() & 0xffff_ffff).unwrap_or_default()
+                    )
+                ));
             ip.is_loopback()
                 || ip.is_unspecified()
-                || (ip.segments()[0] & 0xfe00) == 0xfc00
-                || (ip.segments()[0] & 0xffc0) == 0xfe80
+                || compatible
+                || (segments[0] & 0xfe00) == 0xfc00
+                || (segments[0] & 0xffc0) == 0xfe80
+                || (segments[0] & 0xffc0) == 0xfec0
         }
         Err(_) => {
             let name = bare.trim_end_matches('.').to_ascii_lowercase();
