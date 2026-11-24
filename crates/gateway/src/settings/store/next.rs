@@ -90,6 +90,12 @@ impl Store {
         self.file.with_file_name(name)
     }
 
+    /// Every key of the staged store, read as [`Store::read`] reads the
+    /// store (S-2.14): how the keys will read once the edit is applied.
+    pub(crate) fn read_next(&self) -> super::Saved {
+        Self::new(self.next_file(), self.key_file.clone()).read()
+    }
+
     /// The entries of the store as applied; none when there is no store.
     pub(crate) fn raw(&self) -> Result<Vec<Raw>, String> {
         read(&self.file).map(|read| read.map_or_else(Vec::new, |(list, _)| list))

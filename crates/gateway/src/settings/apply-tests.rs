@@ -427,3 +427,22 @@ fn e1_22_removed_entries_take_their_comments_and_new_ones_go_last() {
     );
     drop(home.scratch);
 }
+
+#[test]
+fn s2_9_s2_13_s16_1_connections_and_their_saved_keys_are_in_the_applied_settings() {
+    let home = Home::new("online", BASE);
+    let mut config = base(1);
+    config["endpoint"] = json!([{"id": "openai", "base_url": "https://api.openai.com/v1",
+                                 "api_key": "sk-applied-key-0001"}]);
+    config["model"] = json!([{"name": "openai/m", "endpoints": ["openai"], "context": 4096}]);
+    home.stage(&config);
+    let settings = home.applied_settings().unwrap();
+    let online = &settings.online;
+    assert_eq!(
+        online.endpoints[0].api_key.as_deref(),
+        Some("sk-applied-key-0001")
+    );
+    assert_eq!(online.models[0].name, "openai/m");
+    assert!(!home.text().contains("sk-applied-key-0001"));
+    drop(home.scratch);
+}

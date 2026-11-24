@@ -2746,3 +2746,41 @@ The owner is asleep; these are within the spec and easy to change later.
      downloading from a local address nothing listens on. (4) Outside
      tests: a body over 4 MiB with no announced length is refused; two
      refreshes at once share one download.
+443. **The name of a model added by the endpoint route (provisional,
+     conductor, 2026-11-24; SPEC-QUESTIONS.md 39):** always
+     `<id>/<upstream>` (S-16.27), served by that connection only; a model
+     item giving its own `name` or `endpoints` is refused (400
+     `malformed_request`, pointing at the key). A model already named so on
+     that connection is skipped.
+444. **The address order of `POST /admin/endpoints/{id}` (provisional,
+     conductor, 2026-11-24; SPEC-QUESTIONS.md 40):** the body's `base_url`,
+     else the built-in list's, else the connection's own, as S-16.27 step
+     2 says, even when that changes a hand-written connection's address
+     (which then needs its key again). S-16.32's endpoint part (the
+     sheet's `openai_base_url` and `${NAME}` key) is the Settings page's
+     (34a), sent to the route as `base_url` and `api_key`.
+445. **Filling a model from the sheet (conductor, 2026-11-24):** the sheet's
+     provider is the one named as the connection's `id`, its model the
+     one whose `id` is the upstream name; with no sheet yet, only the
+     defaults. The item's keys win over the sheet's, the sheet's over the
+     defaults; `thinking = "never"` and the sheet's thinking and effort
+     fields go only on chat models, and `adaptive_thinking`,
+     `effort_levels` and `default_effort` only on models that can think
+     (S-16.2 refuses them otherwise).
+446. **The models a connection lists (conductor, 2026-11-24):** in `GET
+     /admin/endpoints` and the connect's answer, the models whose first
+     connection it is (the one that serves them, S-16.2), never speech
+     models (S-16.3).
+447. **Smaller choices in 15.4 (the builder):** the routes are in the
+     `settings` area (`settings/resources/endpoints.rs` and its child
+     files `keys.rs`, `models.rs`, `remove.rs`, `routes.rs`, `views.rs`),
+     under the "Online providers" tag; `GET /admin/endpoints` takes its
+     key `status` and `hint` from the settings in effect (the file's key,
+     a `${NAME}` key resolved, else the saved one), and the connect's
+     answer from the staged files and staged keys; a connect's body takes
+     only `api_key`, `base_url` and `models` (any other field is 400); a
+     staged refusal points at `/base_url`, `/api_key` or the model's item
+     in `models`, else at the request as a whole; a disconnect's
+     refusals point at the request as a whole; an apply hides the
+     connections' keys from the log and swaps the connections and online
+     models in at once (`reloaded: true`, no restart).

@@ -13,6 +13,7 @@ export interface Routes {
     | "/admin/config-log"
     | "/admin/config-pending"
     | "/admin/downloads"
+    | "/admin/endpoints"
     | "/admin/env"
     | "/admin/folders"
     | "/admin/folders/suggested"
@@ -51,6 +52,7 @@ export interface Routes {
     | "/admin/config-apply"
     | "/admin/config-revert"
     | "/admin/downloads"
+    | `/admin/endpoints/${string}`
     | "/admin/hf/token/validate"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
@@ -80,6 +82,7 @@ export interface Routes {
   DELETE:
     | `/admin/aliases/${string}`
     | `/admin/downloads/${string}`
+    | `/admin/endpoints/${string}`
     | "/admin/hf/token"
     | "/admin/local-models"
     | `/admin/profiles/${string}`;

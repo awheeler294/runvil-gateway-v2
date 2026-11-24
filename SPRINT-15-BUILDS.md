@@ -11,3 +11,7 @@ on what's new. Newest last.
   The Gateway keeps the cloud model sheet (the list of online providers and their models) in
   cloud-provider-models.json in your .runvil folder and downloads it again in the background when it is
   over a week old; the Remote page (34a) will use it. Nothing new on the page.
+- **15.4, feature 29a part c: connecting and disconnecting online providers through the Gateway's routes.**
+  A program (and later the Remote page, 34a) can now connect a provider with only its key, add its models
+  (filled in from the cloud model sheet) or disconnect it; after Apply the change works at once, with no
+  restart. Your key is saved encrypted and only ever shown as `sk-…6789`. Nothing new on the page.

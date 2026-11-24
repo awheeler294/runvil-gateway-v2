@@ -2,7 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { LocalModelRemovedStaged, ModelListEntry, NamedEntry, OnlineModelListEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-2.ts";
+import type { ModelListEntry, NamedEntry, OnlineModelListEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia } from "./api-2.ts";
+import type { Variable } from "./api-3.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -163,6 +164,63 @@ export interface DryRunAnswer {
   restart_required: boolean;
   kept_from_disk?: string[];
   secrets_missing?: string[];
+}
+
+/** One connection (S-16.26), its key only as `status` and `hint`. */
+export interface Endpoint {
+  id: string;
+  protocol: string;
+  base_url: string;
+  status: SecretStatus;
+  hint: string | null;
+  models: EndpointModel[];
+}
+
+/** `POST /admin/endpoints/{id}`'s body (S-16.27), for the OpenAPI document only: the route reads the body itself. */
+export interface EndpointConnect {
+  api_key?: string | null;
+  base_url?: string | null;
+  models?: unknown[] | null;
+}
+
+/** A connect's answers, for the OpenAPI document only. */
+export type EndpointConnectResult = EndpointStaged | DryRunAnswer;
+
+/** A disconnect's answers, for the OpenAPI document only. */
+export type EndpointDisconnectResult = EndpointRemoved | DryRunAnswer;
+
+/** `GET /admin/endpoints`' answer (S-16.26, E-1.1). */
+export interface EndpointList {
+  revision: string;
+  supported: Record<string, string>;
+  endpoints: Endpoint[];
+}
+
+/** One online model of a connection. */
+export interface EndpointModel {
+  name: string;
+  upstream: string;
+}
+
+/** A disconnect's answer (S-16.28). */
+export interface EndpointRemoved {
+  staged: string[];
+  revision: string;
+  removed: EndpointRemovedItems;
+}
+
+/** What a disconnect removes. */
+export interface EndpointRemovedItems {
+  endpoint: string;
+  models: string[];
+  aliases: string[];
+}
+
+/** A connect's answer (S-16.27). */
+export interface EndpointStaged {
+  staged: string[];
+  revision: string;
+  endpoint: Endpoint;
 }
 
 /** How an entry differs from what runs (E-1.6). */
@@ -386,62 +444,6 @@ export interface LlamaUpdateStarted {
   job: LlamaJob;
 }
 
-/** `GET /admin/load-progress`'s answer (S-10.22). */
-export interface LoadProgress {
-  model: string;
-  phase: string;
-  bytes_loaded: number;
-  bytes_total: number;
-  fraction: number | null;
-  error: string | null;
-}
-
-/** The model to load (S-10.5). */
-export interface LoadRequest {
-  model: string;
-  allow_partial_fit?: boolean;
-  keep_loaded?: boolean;
-  reload?: boolean;
-}
-
-/** What a model would load with now (S-9.17): the MVP's entries set only the context. */
-export interface LoadSettings {
-  context: number | null;
-  gpu_layers: number | null;
-  parallel: number | null;
-  extra_args: string[];
-  gpus: number[] | null;
-  tensor_split: number[] | null;
-}
-
-/** `POST /admin/load-model`'s answer (S-10.5). */
-export interface LoadedModel {
-  status: string;
-  model: string;
-  evicted: string[];
-  context: number | null;
-  max_context: number | null;
-  memory_warning: string | null;
-  cpu_fallback: string | null;
-}
-
-/** One entry (E-1.8). */
-export interface LocalModel {
-  revision: string;
-  local_model: LocalModelEntry;
-  running: Record<string, unknown> | null;
-}
-
-/** One entry as the settings show it (`env` values as `"***"`, references as written), with how it differs from what runs. */
-export interface LocalModelEntry {
-  pending: LocalModelPending | null;
-}
-
-/** How an entry differs from what runs (E-1.6). */
-export type LocalModelPending = "added" | "changed" | "removed";
-
-/** A removal's answers, for the OpenAPI document only. */
-export type LocalModelRemoveResult = LocalModelRemovedStaged | DryRunAnswer;
-
 export * from "./api-2.ts";
+export * from "./api-3.ts";
 export * from "./operations.ts";

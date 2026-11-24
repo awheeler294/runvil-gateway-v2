@@ -1,0 +1,10 @@
+{
+  "api_key": "sk-proj-0123456789",
+  "models": [
+    "gpt-4o-mini",
+    {
+      "upstream": "gpt-4.1",
+      "context": 1047576
+    }
+  ]
+}

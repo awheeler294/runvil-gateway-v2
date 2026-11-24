@@ -1,0 +1,16 @@
+{
+  "staged": [
+    "/home/me/.runvil/gateway.toml.next",
+    "/home/me/.runvil/gateway.secrets.toml.next"
+  ],
+  "revision": "9d2e3f4a5b6c7d8e4a3b0c1d52c8f7b6",
+  "removed": {
+    "endpoint": "openai",
+    "models": [
+      "openai/gpt-4o-mini"
+    ],
+    "aliases": [
+      "mini"
+    ]
+  }
+}

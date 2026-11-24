@@ -2442,6 +2442,317 @@
         }
       }
     },
+    "/admin/endpoints": {
+      "get": {
+        "operationId": "list_endpoints",
+        "description": "Lists the online provider connections in effect ([[endpoint]]), by id, each with its protocol, address, the online models it serves and its key only as status (set, missing or reenter) and hint, never the key itself. supported is the built-in list of providers that connect_endpoint can connect with only a key. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connections in effect.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointList"
+                },
+                "example": {
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "supported": {
+                    "anthropic": "anthropic",
+                    "cohere": "openai",
+                    "deepseek": "openai",
+                    "gemini": "openai",
+                    "groq": "openai",
+                    "meta": "openai",
+                    "minimax": "openai",
+                    "mistral": "openai",
+                    "moonshot": "openai",
+                    "nvidia": "openai",
+                    "openai": "openai",
+                    "openrouter": "openai",
+                    "qwen": "openai",
+                    "stepfun": "openai",
+                    "xai": "openai"
+                  },
+                  "endpoints": [
+                    {
+                      "id": "openai",
+                      "protocol": "openai",
+                      "base_url": "https://api.openai.com/v1",
+                      "status": "set",
+                      "hint": "sk-…6789",
+                      "models": [
+                        {
+                          "name": "openai/gpt-4o-mini",
+                          "upstream": "gpt-4o-mini"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/endpoints/{id}": {
+      "post": {
+        "operationId": "connect_endpoint",
+        "description": "Stages a provider connection, or new models on one, on top of the staged edit when there is one; the address is base_url when sent, else the built-in list's (list_endpoints' supported), else the connection's own; addresses on this computer or the home network can only be written in gateway.toml by hand. api_key is a new key, saved encrypted; without one the current key is kept, except when the address changes, which clears it. Each model is named <id>/<upstream> and served by this connection; its missing keys come from the cloud model sheet, and it needs a context from the item or the sheet. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointConnect"
+              },
+              "example": {
+                "api_key": "sk-proj-0123456789",
+                "models": [
+                  "gpt-4o-mini",
+                  {
+                    "upstream": "gpt-4.1",
+                    "context": 1047576
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection as it will be once applied, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointConnectResult"
+                },
+                "example": {
+                  "staged": [
+                    "/home/me/.runvil/gateway.toml.next",
+                    "/home/me/.runvil/gateway.secrets.toml.next"
+                  ],
+                  "revision": "9d2e3f4a5b6c7d8e4a3b0c1d52c8f7b6",
+                  "endpoint": {
+                    "id": "openai",
+                    "protocol": "openai",
+                    "base_url": "https://api.openai.com/v1",
+                    "status": "set",
+                    "hint": "sk-…6789",
+                    "models": [
+                      {
+                        "name": "openai/gpt-4o-mini",
+                        "upstream": "gpt-4o-mini"
+                      },
+                      {
+                        "name": "openai/gpt-4.1",
+                        "upstream": "gpt-4.1"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "disconnect_endpoint",
+        "description": "Stages the removal of a provider connection, on top of the staged edit when there is one: its entry and saved key, every online model only it serves (a model that names other connections keeps them) and every alias naming a removed model. No such connection is 404 endpoint_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the removal staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointDisconnectResult"
+                },
+                "example": {
+                  "staged": [
+                    "/home/me/.runvil/gateway.toml.next",
+                    "/home/me/.runvil/gateway.secrets.toml.next"
+                  ],
+                  "revision": "9d2e3f4a5b6c7d8e4a3b0c1d52c8f7b6",
+                  "removed": {
+                    "endpoint": "openai",
+                    "models": [
+                      "openai/gpt-4o-mini"
+                    ],
+                    "aliases": [
+                      "mini"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/env": {
       "get": {
         "operationId": "list_env_variables",
@@ -7753,6 +8064,232 @@
           "restart_required"
         ],
         "description": "The answer to a dry run (E-1.4)."
+      },
+      "Endpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`id`."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "`openai`, `anthropic` or `gemini`."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "The address, without a trailing `/`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "The key's state."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The key's hint (`sk-…6789`), or null."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EndpointModel"
+            },
+            "description": "The online models it serves."
+          }
+        },
+        "required": [
+          "id",
+          "protocol",
+          "base_url",
+          "status",
+          "hint",
+          "models"
+        ],
+        "description": "One connection (S-16.26), its key only as `status` and `hint`."
+      },
+      "EndpointConnect": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new key, saved encrypted; left out to keep the current one."
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The connection's address; left out for a listed provider or to keep\nthe current one."
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": true,
+            "description": "Models to add: the provider's name for each (text), or an object with\n`upstream` and any other `[[model]]` keys."
+          }
+        },
+        "description": "`POST /admin/endpoints/{id}`'s body (S-16.27), for the OpenAPI\ndocument only: the route reads the body itself."
+      },
+      "EndpointConnectResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EndpointStaged",
+            "description": "Staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A connect's answers, for the OpenAPI document only."
+      },
+      "EndpointDisconnectResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EndpointRemoved",
+            "description": "Staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A disconnect's answers, for the OpenAPI document only."
+      },
+      "EndpointList": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "supported": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The built-in list of providers, `id` to `protocol` (S-16.25)."
+          },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Endpoint"
+            },
+            "description": "The connections in effect, by `id`."
+          }
+        },
+        "required": [
+          "revision",
+          "supported",
+          "endpoints"
+        ],
+        "description": "`GET /admin/endpoints`' answer (S-16.26, E-1.1)."
+      },
+      "EndpointModel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its public name."
+          },
+          "upstream": {
+            "type": "string",
+            "description": "The provider's name for it."
+          }
+        },
+        "required": [
+          "name",
+          "upstream"
+        ],
+        "description": "One online model of a connection."
+      },
+      "EndpointRemoved": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/EndpointRemovedItems",
+            "description": "What the removal takes away."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A disconnect's answer (S-16.28)."
+      },
+      "EndpointRemovedItems": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "The connection's `id`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models only it served."
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The aliases naming a removed model."
+          }
+        },
+        "required": [
+          "endpoint",
+          "models",
+          "aliases"
+        ],
+        "description": "What a disconnect removes."
+      },
+      "EndpointStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/Endpoint",
+            "description": "The connection as it will be once applied."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "endpoint"
+        ],
+        "description": "A connect's answer (S-16.27)."
       },
       "EntryPending": {
         "oneOf": [

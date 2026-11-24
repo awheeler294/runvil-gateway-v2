@@ -109,3 +109,7 @@ mod aliases;
 #[cfg(test)]
 #[path = "config/profile_entries.rs"]
 mod profile_entries;
+
+#[cfg(test)]
+#[path = "config/endpoints.rs"]
+mod endpoints;

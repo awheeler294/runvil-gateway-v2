@@ -70,15 +70,22 @@ impl Failed {
     /// body as the route took it (`from` taken off); a problem elsewhere
     /// is about the request as a whole (`""`; decision 414).
     #[must_use]
-    pub(crate) fn repointed(mut self, from: &str) -> Self {
+    pub(crate) fn repointed(self, from: &str) -> Self {
+        self.repointed_by(&|pointer| match pointer.strip_prefix(from) {
+            Some(rest) if rest.is_empty() || rest.starts_with('/') => rest.to_owned(),
+            _ => String::new(),
+        })
+    }
+
+    /// This refusal with each problem's pointer replaced by what `moved`
+    /// makes of it (E-1.5).
+    #[must_use]
+    pub(crate) fn repointed_by(mut self, moved: &dyn Fn(&str) -> String) -> Self {
         if let Self::Refused(Refusal::Rejected(refused) | Refusal::SetByEnvironment(refused)) =
             &mut self
         {
             for item in &mut refused.errors {
-                item.pointer = match item.pointer.strip_prefix(from) {
-                    Some(rest) if rest.is_empty() || rest.starts_with('/') => rest.to_owned(),
-                    _ => String::new(),
-                };
+                item.pointer = moved(&item.pointer);
             }
         }
         self

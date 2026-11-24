@@ -35,6 +35,7 @@ use crate::settings::view::config;
 use crate::settings::view::entries::SETTINGS;
 
 pub(crate) mod aliases;
+pub(crate) mod endpoints;
 pub(crate) mod local_models;
 pub(crate) mod named;
 pub(crate) mod profiles;

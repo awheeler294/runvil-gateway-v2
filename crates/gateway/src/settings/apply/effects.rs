@@ -12,6 +12,8 @@
 //! - the Gateway's own Hugging Face token (S-2.2's order: the file, then
 //!   `HF_TOKEN`, then the saved token), hidden from the log and used from
 //!   the next request to Hugging Face (S-2.25);
+//! - the connections and online models, with their keys (S-16, S-2.13),
+//!   hidden from the log and used from the next request;
 //! - the defined profiles, so one an apply added can be switched to
 //!   (C-7.3); the running profile's models wait for the next start;
 //! - `GET /admin/config`'s values in effect (S-2.6).
@@ -67,6 +69,15 @@ pub(crate) fn take_effect(
         secrets.hide(token);
     }
     gate.hf.own_token().set(token);
+    for key in after
+        .online
+        .endpoints
+        .iter()
+        .filter_map(|e| e.api_key.as_deref())
+    {
+        secrets.hide(key);
+    }
+    gate.chat.providers.set(after.online.clone());
     gate.library.set_local_models(after.local_models.clone());
     for model in &after.local_models {
         gate.models.know(&model.name);

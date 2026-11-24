@@ -232,6 +232,8 @@ pub(crate) fn apply(
     for warning in saved.warnings() {
         tracing::warn!("{warning}");
     }
+    // Each connection with no key in the file uses its saved one (S-2.2).
+    settings.online.fill_saved(&saved);
     settings.saved = saved;
     let (reloaded, restart_required) = match &changes {
         Some(changes) => effects::answer(changes),

@@ -147,6 +147,27 @@ impl Home {
         self.with_review(|review| review::pending(review).unwrap())
     }
 
+    /// Applies the staged edit; the settings it gives, saved keys read again.
+    pub(crate) fn applied_settings(&self) -> Option<crate::settings::Settings> {
+        let var = |_: &str| None;
+        let var_os = |_: &str| None;
+        let job = Job {
+            place: Place {
+                settings_file: &self.settings_file,
+                store: &self.store,
+                places: &self.places,
+                var: &var,
+                var_os: &var_os,
+                deadline: None,
+            },
+            progress: &self.progress,
+            secrets: &self.secrets,
+            cancelled: &|| false,
+            running: None,
+        };
+        apply(&job, &write::go).unwrap().settings
+    }
+
     /// Applies with `hook`, `cancelled` and the time limit `deadline`.
     pub(crate) fn apply_as(
         &self,

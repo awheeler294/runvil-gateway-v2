@@ -1,0 +1,35 @@
+{
+  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+  "supported": {
+    "anthropic": "anthropic",
+    "cohere": "openai",
+    "deepseek": "openai",
+    "gemini": "openai",
+    "groq": "openai",
+    "meta": "openai",
+    "minimax": "openai",
+    "mistral": "openai",
+    "moonshot": "openai",
+    "nvidia": "openai",
+    "openai": "openai",
+    "openrouter": "openai",
+    "qwen": "openai",
+    "stepfun": "openai",
+    "xai": "openai"
+  },
+  "endpoints": [
+    {
+      "id": "openai",
+      "protocol": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "status": "set",
+      "hint": "sk-…6789",
+      "models": [
+        {
+          "name": "openai/gpt-4o-mini",
+          "upstream": "gpt-4o-mini"
+        }
+      ]
+    }
+  ]
+}

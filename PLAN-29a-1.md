@@ -232,3 +232,29 @@ lines), `settings/view/entries.rs`, `view/report.rs`, `apply/effects.rs`,
 2. One rule for when `RUNVIL_MODELS_SHEET_URL` counts as set.
 3. The route tests' Gateway never reaches GitHub or writes in the crate.
 4. Outside tests: a body over 4 MiB with no length; two refreshes at once.
+
+## Done: 29a-1 part c (milestone 15.4)
+
+**What the Gateway now does.** `GET /admin/endpoints` lists the built-in
+providers and the connections in effect, each key only as `status` and
+`hint`, with the revision. `POST /admin/endpoints/{id}` stages a
+connection, a new key (saved encrypted) and new models named
+`<id>/<upstream>`, filled from the cloud sheet, on top of any staged edit;
+`DELETE /admin/endpoints/{id}` stages the removal of a connection, its
+key, the models only it serves and their aliases. Both take the revision
+and `?dry_run=true`, refuse as S-16.24 and S-16.27 say (addresses on this
+computer or the home network only by hand), and point refusals into the
+body. After the apply, connections, online models and their saved keys
+take effect at once, with no restart.
+
+**Files.** New: `settings/resources/endpoints.rs` and its tests,
+`endpoints/keys.rs`, `models.rs`, `remove.rs`, `routes.rs`, `views.rs`
+(and tests), four examples, conformance `tests/config/endpoints.rs`,
+`http-routes-tests.rs` (split from `http-tests.rs`). Changed:
+`settings/apply.rs`, `apply/effects.rs`, `apply/test_home.rs`,
+`apply-tests.rs`, `stage/routes/write.rs` (`repointed_by`),
+`store/next.rs` (`read_next`), `resources.rs`, `http.rs`, the docs and the
+page's generated types, `not-yet-built.txt`.
+
+**Left.** The `stage` scope's `missing` key (E-3.5, feature 27); the Remote
+page (34a); Anthropic and Gemini (29a-2, 29a-3).

@@ -248,3 +248,7 @@ mod origin_tests;
 #[cfg(test)]
 #[path = "http-keyless-tests.rs"]
 mod keyless_tests;
+
+#[cfg(test)]
+#[path = "http-routes-tests.rs"]
+mod routes_tests;

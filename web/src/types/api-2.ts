@@ -2,7 +2,65 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending, LoadSettings, LocalModel, LocalModelEntry } from "./api.ts";
+import type { AnyModelListEntry, Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending } from "./api.ts";
+import type { Thinking } from "./api-3.ts";
+
+/** `GET /admin/load-progress`'s answer (S-10.22). */
+export interface LoadProgress {
+  model: string;
+  phase: string;
+  bytes_loaded: number;
+  bytes_total: number;
+  fraction: number | null;
+  error: string | null;
+}
+
+/** The model to load (S-10.5). */
+export interface LoadRequest {
+  model: string;
+  allow_partial_fit?: boolean;
+  keep_loaded?: boolean;
+  reload?: boolean;
+}
+
+/** What a model would load with now (S-9.17): the MVP's entries set only the context. */
+export interface LoadSettings {
+  context: number | null;
+  gpu_layers: number | null;
+  parallel: number | null;
+  extra_args: string[];
+  gpus: number[] | null;
+  tensor_split: number[] | null;
+}
+
+/** `POST /admin/load-model`'s answer (S-10.5). */
+export interface LoadedModel {
+  status: string;
+  model: string;
+  evicted: string[];
+  context: number | null;
+  max_context: number | null;
+  memory_warning: string | null;
+  cpu_fallback: string | null;
+}
+
+/** One entry (E-1.8). */
+export interface LocalModel {
+  revision: string;
+  local_model: LocalModelEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** One entry as the settings show it (`env` values as `"***"`, references as written), with how it differs from what runs. */
+export interface LocalModelEntry {
+  pending: LocalModelPending | null;
+}
+
+/** How an entry differs from what runs (E-1.6). */
+export type LocalModelPending = "added" | "changed" | "removed";
+
+/** A removal's answers, for the OpenAPI document only. */
+export type LocalModelRemoveResult = LocalModelRemovedStaged | DryRunAnswer;
 
 /** What removing an entry removed with it (E-1.8). */
 export interface LocalModelRemoved {
@@ -383,28 +441,4 @@ export interface SystemReport {
   gpu_note: string | null;
   gpus: Card[];
   hub: string;
-}
-
-/** `thinking` in the model list (S-6.21, C-5.1). */
-export type Thinking = "never" | "always" | "switchable";
-
-/** The model to unload (S-10.8). */
-export interface UnloadRequest {
-  model: string;
-  force?: boolean;
-}
-
-/** `POST /admin/unload-model`'s answer (S-10.8). */
-export interface UnloadedModel {
-  status: string;
-  model: string;
-  was_loaded: boolean;
-}
-
-/** One variable (S-2.3). */
-export interface Variable {
-  name: string;
-  set: boolean;
-  hint: string | null;
-  used_by: string[];
 }
