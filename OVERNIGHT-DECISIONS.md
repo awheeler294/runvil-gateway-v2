@@ -2645,3 +2645,11 @@ The owner is asleep; these are within the spec and easy to change later.
      (one from past a redirect off Hugging Face's address is not sent
      again); a download's "downloading without it" line is logged when it
      first reads without the token; the resend keeps S-17.6's own limits.
+429. **The load route's own token header (25e plan, accepted by the
+     conductor):** one shared choice of token (the caller's header, else
+     the Gateway's own for the page's cookie, else none); a bad header is
+     a 400 even when the model's files are already on the computer;
+     S-18.4's advice text applies wherever S-18.4 says (the download routes
+     too); S-17.6 and S-17.7 apply to a caller's token as written;
+     `/models/load` (S-4.13) is not built yet, so S-10.30 stays partly
+     built.

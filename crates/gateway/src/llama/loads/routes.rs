@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use super::Loads;
 use crate::auth::query_value;
+use crate::hf::{TOKEN_PARAMETER, Whose};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, json as answer};
@@ -44,11 +45,12 @@ static LOAD_MODEL: Route = Route {
         description: "Loads a local model so it can answer chats, and answers once it is ready. \
             Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. \
             A model already ready is left as it is unless `reload` is true. \
+            A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. \
             To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         tag: Tag::Loading,
         marks: Marks::AT_ONCE,
         query: &[],
-        headers: &[],
+        headers: &[TOKEN_PARAMETER],
         body: Some(RequestBody {
             schema: schema::<LoadRequest>,
             example: include_str!("examples/load_model-request.json"),
@@ -278,6 +280,12 @@ async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
     Ok((read_json(&parts, body).await?, cookie))
 }
 
+/// Whose Hugging Face token a load's download uses (S-10.30, S-18.13): the
+/// caller's header, checked before anything starts, else as S-3.8 says.
+fn whose(request: &Request) -> Result<Whose, ApiError> {
+    Whose::of(request.headers(), request.extensions().get::<Credential>())
+}
+
 /// `value` as a JSON answer with 200.
 fn ok(value: &impl Serialize) -> Response {
     answer(
@@ -291,10 +299,11 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
     Box::pin(async move {
         let loads: &Arc<Loads> = &gate.loads;
         let loaded = async {
+            let whose = whose(&request)?;
             let (bytes, cookie) = read(request).await?;
             let (model, flags) = parse(&bytes, &["reload", "keep_loaded", "allow_partial_fit"])?;
             let reload = flags.first().copied().unwrap_or_default();
-            let loaded = loads.load(&model, reload, cookie).await?;
+            let loaded = loads.load(&model, reload, whose).await?;
             Ok::<_, ApiError>(Loaded {
                 status: "loaded",
                 model: loads.shown(&loaded.name, cookie),

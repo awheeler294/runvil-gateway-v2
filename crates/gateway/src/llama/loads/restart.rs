@@ -12,6 +12,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::{Loads, load_failed};
+use crate::hf::Whose;
 use crate::http::error::ApiError;
 use crate::llama::models::Models;
 
@@ -26,7 +27,7 @@ impl Loads {
             let models = loads.loader.models.clone();
             let began = || noted.began(&models, &owned);
             loads
-                .load_noting(&owned, (false, false), &began)
+                .load_noting(&owned, (false, Whose::Nobody), &began)
                 .await
                 .map(|_| ())
         });

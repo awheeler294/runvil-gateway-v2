@@ -103,7 +103,11 @@ issue's address) so pushes still pass, until you decide what to do.
    on staged extra options, `env` and chat templates and 11's "load again"
    flag (problems 2 and 4)
 2. 37a The complete admin API, core: large, 3 to 4 (see problem 6)
+   (done: 13.8 to 13.10 and 14.3 to 14.6; access by a key's scope waits
+   for 27)
 3. 25 Hugging Face token, gated and private models: medium, 2
+   (done: 14.7 to 14.11; the parts waiting for 10, 11, 14 and 23 stay
+   listed in not-yet-built.txt)
 4. 38b Docs made from the code, second part: small to medium, 1 to 2
 5. 29a-1 Online providers, OpenAI-style (OpenAI and the many providers
    that use the same style), with what every provider type shares:

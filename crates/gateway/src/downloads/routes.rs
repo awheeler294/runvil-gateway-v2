@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use super::{Asked, Row};
 use crate::download::pick::parse_source;
-use crate::hf::TOKEN_PARAMETER;
+use crate::hf::{TOKEN_PARAMETER, Whose};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
@@ -293,10 +293,10 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
     let credential = parts.extensions.get::<Credential>().copied();
     let paths = credential == Some(Credential::Cookie);
     // The token header first (S-18.13).
-    let token = gate.hf.token(&parts.headers, credential.as_ref());
+    let whose = Whose::of(&parts.headers, credential.as_ref());
     Box::pin(async move {
         let started = async {
-            let token = token?;
+            let whose = whose?;
             let sent = parse(&read_json(&parts, body).await?)?;
             let parsed = parse_source(&sent.source).map_err(ApiError::malformed)?;
             gate.downloads.start(Asked {
@@ -304,7 +304,8 @@ fn start_download(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Respo
                 parsed,
                 mmproj: sent.mmproj,
                 target_dir: folder(sent.target_dir.as_ref(), gate.downloads.models_dir()),
-                token,
+                token: whose.token(&gate.hf.own_token()),
+                advice: whose.advice(),
             })
         };
         match started.await {

@@ -28,7 +28,7 @@ use std::sync::Arc;
 use super::job::{Job, Jobs, Status};
 use crate::download::fetch::{self, part_path};
 use crate::download::hub::{Hub, Retry};
-use crate::download::list::{self, RepoFile};
+use crate::download::list::{self, Advice, RepoFile};
 use crate::download::mark;
 use crate::download::pick::{self, HfSource};
 use crate::download::record::{self, Copies, inside};
@@ -52,6 +52,9 @@ pub(crate) struct Work {
     pub(crate) base_url: String,
     /// The token the download uses (S-18.13), if any.
     pub(crate) token: Option<String>,
+    /// The advice ending a refusal of access: the header's for a caller's
+    /// own token (S-18.4).
+    pub(crate) advice: Advice,
     /// `mmproj` as sent (S-18.19).
     pub(crate) mmproj: Option<bool>,
     /// The `[[local_model]]` entries, for the model a job becomes.
@@ -69,6 +72,17 @@ impl fmt::Debug for Work {
             .field("token", &self.token.as_ref().map(|_| "<hidden>"))
             .field("mmproj", &self.mmproj)
             .finish_non_exhaustive()
+    }
+}
+
+impl Work {
+    /// Hugging Face for this download: a token it refuses is dropped for
+    /// the rest of the download (S-18.14), and a refusal of access ends
+    /// with the work's advice (S-18.4).
+    fn hub(&self) -> Result<Hub, String> {
+        Ok(Hub::new(&self.base_url, self.token.as_deref())?
+            .retrying(Retry::Download)
+            .advising(self.advice))
     }
 }
 
@@ -241,12 +255,10 @@ async fn fetch_all(
 ) -> Result<(), String> {
     let source: &HfSource = &job.parsed;
     let repo = source.repo_name();
-    // A token Hugging Face refuses is dropped for the rest of the download
-    // (S-18.14).
-    let hub = Hub::new(&work.base_url, work.token.as_deref())?.retrying(Retry::Download);
+    let hub = work.hub()?;
     let listed = list::list(&hub, &source.org, &source.repo)
         .await
-        .map_err(|error| error.text(&repo))?;
+        .map_err(|error| error.text(&repo, hub.advice()))?;
     let version = pick::version_files(&listed, &source.quant)?;
     let projector = chosen_projector(&listed, work.mmproj)?;
     let _ = picked.set(version.clone());

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::run::{Work, chosen_projector, guarded, part_length, space_refusal};
 use super::{Asked, Downloads, Jobs};
-use crate::download::list::RepoFile;
+use crate::download::list::{Advice, RepoFile};
 use crate::download::pick::parse_source;
 use crate::library::Library;
 use crate::llama::models::{Models, State};
@@ -66,6 +66,7 @@ fn manager(
         models_dir: dir.path().to_path_buf(),
         base_url: format!("http://{}", silent.local_addr().unwrap()),
         token: None,
+        advice: Advice::Settings,
         mmproj: None,
         local_models: Arc::new(local),
         library: None,
@@ -80,6 +81,7 @@ fn asked(source: &str) -> Asked {
         mmproj: None,
         target_dir: Ok(()),
         token: None,
+        advice: Advice::Settings,
     }
 }
 
@@ -240,6 +242,7 @@ fn s3_15_the_token_never_shows_in_debug_output() {
         models_dir: dir.path().to_path_buf(),
         base_url: "http://127.0.0.1:9".to_owned(),
         token: Some("hf_secret_token".to_owned()),
+        advice: Advice::Header,
         mmproj: None,
         local_models: Arc::new(Vec::new()),
         library: None,
@@ -330,6 +333,7 @@ async fn s19_2_a_finished_download_brings_the_library_up_to_date() {
         models_dir: dir.path().to_path_buf(),
         base_url: address,
         token: None,
+        advice: Advice::Settings,
         mmproj: None,
         local_models: Arc::new(Vec::new()),
         library: None,

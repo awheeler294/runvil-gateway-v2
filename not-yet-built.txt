@@ -60,7 +60,7 @@ S-3.4  partly built: the routes it lists that are not built yet join as they are
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
 S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, online models, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7
-S-3.8  partly built: the load route's download (the sign-in cookie gets the Gateway's own token, the key none) without its `X-Runvil-HF-Token` header; the download routes, the Hugging Face relay, the token check, the progress routes and S-9.18's question
+S-3.8  partly built: `GET /admin/download-progress` (S-18.26) and S-9.18's question about a repo not on the computer (not built yet)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
@@ -248,7 +248,7 @@ S-10.25
 S-10.27  partly built: remembered load settings (S-10.6) are not built, so there are none to forget
 S-10.28  partly built: the refusals of load settings, chat templates, cards, `co_residency` and engines (S-11, S-12, S-10.12, S-22.14); online models (`model_not_local`); loads by a request (S-10.2), `POST /models/load` and `POST /models/unload` (S-4.13), and the Anthropic shape (S-4.8)
 S-10.29  partly built: only from a `[[local_model]]` entry (`--fit on` with no layer count, the same options as `"auto"`, OVERNIGHT-DECISIONS.md 332); `gpu_layers = -1` on the load route (S-11.7); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
-S-10.30
+S-10.30  partly built: `POST /models/load` (S-4.13, not built yet)
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
 S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_predict` and `chat_template_file` reach the model server; the others (`n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `chat_template`, `extra_args`, `env` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
@@ -507,7 +507,6 @@ S-17.34
 S-17.35
 S-18.1  partly built: `.xet.part` files (S-18.10); a chosen folder (S-18.22); `[local] model_storage_dir` (the MVP uses `.runvil/gateway-v2/models`); ModelScope; copies in the Hugging Face cache used where they are
 S-18.2  partly built: only start-up loads download (the adapter check S-15.7 and helper files S-15.27 come later); the projector; copies in the Hugging Face cache; load progress (S-10.22); a cancel by an unload or the stop sequence; S-18.7; the 502 `model_load_failed` answer; a bad `source` makes the load fail instead of making the configuration invalid at start-up
-S-18.4  partly built: the advice text for a download made with a caller's own token (S-18.13)
 S-18.6  partly built: `helpers` is always empty (no helper files yet, S-15.27); a load's own download records no projector (`mmproj` null; the download manager records it); the record is not yet rewritten after an update (S-18.30) or written for files found in the Hugging Face cache
 S-18.7
 S-18.8
@@ -515,7 +514,7 @@ S-18.9
 S-18.10
 S-18.11
 S-18.12
-S-18.13  partly built: only a load started by the Gateway itself (the start-up profile, with `[hf] token`, else `HF_TOKEN`), by the load route (that token for the sign-in cookie, none for the key) and the download routes; downloads started by a request, the load route's and requests' `X-Runvil-HF-Token` header and its check (S-17.5)
+S-18.13  partly built: loads started by a request (S-10.2) and the default embedding model; downloads started by a request (S-18.31) and their `X-Runvil-HF-Token` header
 S-18.14  partly built: the Xet check (S-18.10); downloads started by a request (S-18.31, S-18.32)
 S-18.15  partly built: `target_dir` (S-18.22): any folder other than the models folder is refused with 400 `invalid_folder`
 S-18.19  partly built: the helper files (S-15.28)

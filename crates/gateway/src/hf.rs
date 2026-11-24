@@ -41,7 +41,7 @@ use axum::http::HeaderMap;
 use reqwest::Client;
 
 use crate::download::hub;
-use crate::download::list::RepoFile;
+use crate::download::list::{Advice, RepoFile};
 use crate::http::error::ApiError;
 use crate::http::registry::Credential;
 use crate::http::registry::operation::{Parameter, secret};
@@ -156,13 +156,66 @@ impl Hf {
         headers: &HeaderMap,
         credential: Option<&Credential>,
     ) -> Result<Option<String>, ApiError> {
+        Ok(Whose::of(headers, credential)?.token(&self.own_token))
+    }
+}
+
+/// Whose Hugging Face token a request uses (S-3.8, S-17.5, S-18.13). Its
+/// `Debug` never shows the caller's token (S-3.15).
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Whose {
+    /// The caller's own, from its `X-Runvil-HF-Token` header.
+    Caller(String),
+    /// The Gateway's own (the sign-in cookie), read when it is used, so
+    /// one applied meanwhile counts (S-2.25).
+    Own,
+    /// None (the key, or no credential).
+    Nobody,
+}
+
+impl fmt::Debug for Whose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Caller(_) => "Caller(<hidden>)",
+            Self::Own => "Own",
+            Self::Nobody => "Nobody",
+        })
+    }
+}
+
+impl Whose {
+    /// Whose token a request with `headers`, let in by `credential`, uses:
+    /// the caller's non-empty header, else the Gateway's own for the
+    /// sign-in cookie, else none; or S-17.5's 400 for a bad header.
+    pub(crate) fn of(
+        headers: &HeaderMap,
+        credential: Option<&Credential>,
+    ) -> Result<Self, ApiError> {
         if let Some(token) = caller_token(headers)? {
-            return Ok(Some(token));
+            return Ok(Self::Caller(token));
         }
         Ok(match credential {
-            Some(Credential::Cookie) => self.own_token.get(),
-            _ => None,
+            Some(Credential::Cookie) => Self::Own,
+            _ => Self::Nobody,
         })
+    }
+
+    /// The token itself now, the Gateway's own read from `own`.
+    pub(crate) fn token(&self, own: &OwnToken) -> Option<String> {
+        match self {
+            Self::Caller(token) => Some(token.clone()),
+            Self::Own => own.get(),
+            Self::Nobody => None,
+        }
+    }
+
+    /// The advice ending a download's refusal of access: the header's for
+    /// a caller's own token (S-18.4), else S-17.3's.
+    pub(crate) fn advice(&self) -> Advice {
+        match self {
+            Self::Caller(_) => Advice::Header,
+            Self::Own | Self::Nobody => Advice::Settings,
+        }
     }
 }
 

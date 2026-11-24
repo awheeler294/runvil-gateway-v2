@@ -17,7 +17,7 @@ use super::upstream::{MAX_BODY, Purpose, pass_on};
 use super::versions::VersionList;
 use super::{Hf, TOKEN_PARAMETER, names, readme, search, versions};
 use crate::download::hub::{Hub, Retry, encode_part};
-use crate::download::list::{self, ListError};
+use crate::download::list::{self, Advice, ListError};
 use crate::download::record::Copies;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
@@ -373,7 +373,7 @@ pub(super) fn list_refused(repo: &str, error: &ListError) -> ApiError {
         error_message,
     } = error
     else {
-        return lookup_failed(repo, &error.text(repo));
+        return lookup_failed(repo, &error.text(repo, Advice::Settings));
     };
     let code = error_code.as_deref();
     let message = format!("Hugging Face answered {} for {repo}", status.as_u16());
@@ -407,6 +407,6 @@ pub(super) fn list_refused(repo: &str, error: &ListError) -> ApiError {
             "upstream_client_error",
             message,
         ),
-        _ => lookup_failed(repo, &error.text(repo)),
+        _ => lookup_failed(repo, &error.text(repo, Advice::Settings)),
     }
 }

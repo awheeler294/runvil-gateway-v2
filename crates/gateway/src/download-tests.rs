@@ -3,7 +3,7 @@ use std::fs;
 use reqwest::{StatusCode, Url};
 
 use super::hub::{Hub, encode_part, encode_path};
-use super::list::{RepoFile, next_link, status_text};
+use super::list::{Advice, RepoFile, next_link, status_text};
 use super::record::{self, Record, has_counted_copy, record_path};
 use super::{fetch, is_path_or_link, progress_text};
 use crate::llama::scratch::Scratch;
@@ -89,7 +89,7 @@ fn s17_3_error_texts() {
     let repo = "Qwen/Qwen3-4B-GGUF";
     for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
         assert_eq!(
-            status_text(repo, status),
+            status_text(repo, status, Advice::Settings),
             format!(
                 "Hugging Face refused access to {repo} ({}). If it is gated or private, accept its license on huggingface.co and save a Hugging Face token in Settings or set HF_TOKEN.",
                 status.as_u16()
@@ -97,13 +97,31 @@ fn s17_3_error_texts() {
         );
     }
     assert_eq!(
-        status_text(repo, StatusCode::NOT_FOUND),
+        status_text(repo, StatusCode::NOT_FOUND, Advice::Header),
         format!("{repo} was not found on Hugging Face (404)")
     );
     assert_eq!(
-        status_text(repo, StatusCode::BAD_GATEWAY),
+        status_text(repo, StatusCode::BAD_GATEWAY, Advice::Header),
         format!("Hugging Face answered 502 for {repo}")
     );
+}
+
+#[test]
+fn s18_4_a_download_with_the_caller_s_own_token_advises_the_header() {
+    let repo = "acme/Locked-GGUF";
+    for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+        assert_eq!(
+            status_text(repo, status, Advice::Header),
+            format!(
+                "Hugging Face refused access to {repo} ({}). If it is gated or private, accept its license on huggingface.co and send a Hugging Face access token in the X-Runvil-HF-Token header.",
+                status.as_u16()
+            )
+        );
+    }
+    // A hub advises Settings unless told the token is the caller's own.
+    let hub = Hub::new("http://127.0.0.1:9", Some("t")).unwrap();
+    assert_eq!(hub.advice(), Advice::Settings);
+    assert_eq!(hub.advising(Advice::Header).advice(), Advice::Header);
 }
 
 #[test]
@@ -192,4 +210,17 @@ async fn s18_17_s18_5_a_checked_file_is_not_placed_once_its_download_is_cancelle
         .unwrap();
     assert_eq!(fs::read(&target).unwrap(), b"abc");
     assert!(!part.exists());
+}
+
+#[test]
+fn s3_15_a_place_never_shows_its_token() {
+    let place = super::Place {
+        models_dir: std::path::Path::new("models"),
+        hf_base_url: "http://127.0.0.1:9",
+        token: Some("hf_place_secret"),
+        advice: super::list::Advice::Header,
+    };
+    let shown = format!("{place:?}");
+    assert!(!shown.contains("hf_place_secret"), "{shown}");
+    assert!(shown.contains("<hidden>"), "{shown}");
 }

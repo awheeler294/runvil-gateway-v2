@@ -189,6 +189,7 @@ pub(super) fn services(
             models_dir: places.models_dir.clone(),
             base_url: settings.hf_base_url.clone(),
             token: None,
+            advice: crate::download::list::Advice::Settings,
             mmproj: None,
             local_models: Arc::new(settings.local_models.clone()),
             library: None,

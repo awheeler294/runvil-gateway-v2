@@ -142,9 +142,11 @@ fn e2_1_the_key_in_the_sign_in_link_is_marked_write_only() {
 }
 
 /// Whether `route` reads the caller's Hugging Face token header (S-3.8,
-/// S-18.13): the download route and every Hugging Face route.
+/// S-18.13): the download route, the load route (S-10.30) and every
+/// Hugging Face route.
 fn reads_the_token(route: &Route) -> bool {
-    (route.method == "POST" && route.pattern == "/admin/downloads")
+    (route.method == "POST"
+        && matches!(route.pattern, "/admin/downloads" | "/admin/load-model"))
         // Saving the owner's token asks nothing of Hugging Face (S-17.8).
         || (route.pattern.starts_with("/admin/hf/") && route.pattern != "/admin/hf/token")
 }

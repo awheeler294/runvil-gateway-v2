@@ -24,6 +24,7 @@ use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderValue, LOCATION, RANGE, USER_
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method, Response, StatusCode, Url};
 
+use super::list::Advice;
 use crate::llama::github::{chain, outside_client, user_agent};
 pub(crate) use refused::{Noted, Retry};
 
@@ -99,6 +100,8 @@ pub(crate) struct Hub {
     /// The record of a refused token (S-17.6), for a load's, a download's
     /// or a version list's reads only.
     record: Option<Arc<refused::Record>>,
+    /// The advice ending a refusal of access (S-18.4).
+    advice: Advice,
 }
 
 impl fmt::Debug for Hub {
@@ -151,7 +154,21 @@ impl Hub {
                 .map(str::to_owned),
             client,
             record: None,
+            advice: Advice::Settings,
         }
+    }
+
+    /// The same, whose refusals of access end with `advice` (S-18.4: the
+    /// header's, when the token is the caller's own).
+    #[must_use]
+    pub(crate) fn advising(mut self, advice: Advice) -> Self {
+        self.advice = advice;
+        self
+    }
+
+    /// The advice ending a refusal of access (S-17.3, S-18.4).
+    pub(crate) fn advice(&self) -> Advice {
+        self.advice
     }
 
     /// The same, whose reads go again without a token Hugging Face refuses

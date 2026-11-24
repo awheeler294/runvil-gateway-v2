@@ -13,6 +13,7 @@ use axum::http::StatusCode;
 use super::Loads;
 use crate::download::link::{Pinned, check_path};
 use crate::download::{self, Place, TOKEN_REJECTED, What};
+use crate::hf::Whose;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::target::{Source, Target};
 use crate::llama::load::Outcome;
@@ -31,12 +32,12 @@ pub(super) fn token_rejected() -> ApiError {
 
 impl Loads {
     /// The model file and projector `target`'s load starts with, on the
-    /// load's thread; `own_token` lets a download use the Gateway's own
-    /// Hugging Face token. Else how the load ended.
+    /// load's thread; a download uses `whose` Hugging Face token (S-10.30,
+    /// S-18.13). Else how the load ended.
     pub(super) fn files(
         &self,
         target: &Target,
-        own_token: bool,
+        whose: &Whose,
     ) -> Result<(PathBuf, Option<PathBuf>), Outcome> {
         let name = &target.name;
         let failed = |reason: String| {
@@ -45,11 +46,12 @@ impl Loads {
             Err(Outcome::Failed(reason))
         };
         // The token now: one an apply saved is used from this load on.
-        let token = self.hub.own_token.get().filter(|_| own_token);
+        let token = whose.token(&self.hub.own_token);
         let place = Place {
             models_dir: &self.hub.models_dir,
             hf_base_url: &self.hub.base_url,
             token: token.as_deref(),
+            advice: whose.advice(),
         };
         let fetched = |what: What<'_>| match download::for_load(&place, &self.loader, name, what) {
             Ok(file) => Ok((file, target.projector.clone())),

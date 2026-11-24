@@ -471,3 +471,8 @@ mod hf_token;
 #[cfg(test)]
 #[path = "download/hf_refused.rs"]
 mod hf_refused;
+
+// Milestone 14.11: the load route's own token header (S-10.30, S-18.13).
+#[cfg(test)]
+#[path = "download/load_token.rs"]
+mod load_token;

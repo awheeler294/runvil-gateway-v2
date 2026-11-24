@@ -30,3 +30,6 @@ on what's new. Newest last.
 - **4:03 PM, 14.9, feature 25 part c: the Gateway can pass Hugging Face pages through to the Settings page.**
   Only to Hugging Face's own address, never anywhere else, with the token kept hidden; nothing uses it
   yet (it waits for the full status answer, feature 14). Nothing new on the page.
+- **4:48 PM, 14.10, feature 25 part d: if Hugging Face refuses the saved token, public models still load and download.**
+  The Gateway reads again without the token, logs a line asking you to update or clear it, and a model
+  load says so in its warning. Nothing new on the page.

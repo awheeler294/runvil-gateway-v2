@@ -275,3 +275,7 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 - **A second `<...>` inside a `Link` parameter** (14.9 re-check): the relay
   rewrites only the first `<...>` in each `Link` part; only Hugging Face or a
   mirror could send a second one, never a caller.
+- **Wording when a program's own Hugging Face token is refused** (14.11
+  review): the spec's lines (S-17.6, S-17.7) say "the saved token" and
+  "update or clear it in Settings", which could mislead a program that sent
+  its own token with a load; kept as the spec says (decision 429).

@@ -42,6 +42,7 @@ pub(crate) mod mark;
 pub(crate) mod pick;
 pub(crate) mod record;
 
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -180,6 +181,7 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             models_dir: &start.models_dir,
             hf_base_url: &start.hf_base_url,
             token: token.as_deref(),
+            advice: list::Advice::Settings,
         };
         let file = if on_disk {
             let file = PathBuf::from(&model.source);
@@ -220,8 +222,9 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
     }
 }
 
-/// Where a load's files come from.
-#[derive(Debug, Clone, Copy)]
+/// Where a load's files come from. Its `Debug` never shows the token
+/// (S-3.15).
+#[derive(Clone, Copy)]
 pub(crate) struct Place<'a> {
     /// The models folder.
     pub(crate) models_dir: &'a Path,
@@ -229,6 +232,20 @@ pub(crate) struct Place<'a> {
     pub(crate) hf_base_url: &'a str,
     /// The Hugging Face token the download uses (S-18.13), if any.
     pub(crate) token: Option<&'a str>,
+    /// The advice ending a refusal of access: the header's when the token
+    /// is the caller's own (S-18.4).
+    pub(crate) advice: list::Advice,
+}
+
+impl fmt::Debug for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Place")
+            .field("models_dir", &self.models_dir)
+            .field("hf_base_url", &self.hf_base_url)
+            .field("token", &self.token.map(|_| "<hidden>"))
+            .field("advice", &self.advice)
+            .finish()
+    }
 }
 
 /// Makes sure of `what`'s files for the model `name`, `downloading`, on a
@@ -294,7 +311,7 @@ fn in_runtime(
     name: &str,
     what: What<'_>,
 ) -> (Result<PathBuf, String>, Noted) {
-    let hub = match Hub::new(place.hf_base_url, place.token) {
+    let hub = match Hub::new(place.hf_base_url, place.token).map(|hub| hub.advising(place.advice)) {
         Ok(hub) if matches!(what, What::Hub(_)) => hub.retrying(Retry::Load),
         Ok(hub) => hub,
         Err(reason) => return (Err(reason), Noted::Nothing),
@@ -374,7 +391,7 @@ pub(crate) async fn ensure_files(
     let repo = source.repo_name();
     let files = list::list(hub, &source.org, &source.repo)
         .await
-        .map_err(|error| error.text(&repo))?;
+        .map_err(|error| error.text(&repo, hub.advice()))?;
     let version = pick::version_files(&files, &source.quant)?;
     let repo_dir = models_dir.join(&source.org).join(&source.repo);
     let total: u64 = version.iter().map(|file| file.size).sum();

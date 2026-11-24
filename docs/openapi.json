@@ -4182,7 +4182,7 @@
     "/admin/load-model": {
       "post": {
         "operationId": "load_model",
-        "description": "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
+        "description": "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         "tags": [
           "Loading and unloading models"
         ],
@@ -4199,6 +4199,19 @@
           },
           {
             "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
           }
         ],
         "requestBody": {

@@ -29,7 +29,7 @@ use reqwest::header::CONTENT_RANGE;
 use sha2::{Digest as _, Sha256};
 
 use super::hub::{GetError, Hub, Redirects, encode_path};
-use super::list::{RepoFile, no_answer, status_text};
+use super::list::{Advice, RepoFile, no_answer, status_text};
 use crate::llama::github::chain;
 use crate::llama::place::retried;
 use crate::llama::server::CANCELLED;
@@ -90,10 +90,11 @@ pub(crate) struct Job<'a> {
 }
 
 impl Job<'_> {
-    /// The text of an HTTP error `status`.
-    fn status_text(&self, status: StatusCode) -> String {
+    /// The text of an HTTP error `status`, a refusal of access ending
+    /// with `advice`.
+    fn status_text(&self, status: StatusCode, advice: Advice) -> String {
         match self.origin {
-            Origin::Hub { repo } => status_text(repo, status),
+            Origin::Hub { repo } => status_text(repo, status, advice),
             Origin::Link { host } => {
                 format!("{host} answered {} for {}", status.as_u16(), self.shown)
             }
@@ -269,12 +270,12 @@ async fn try_once(
             }
             drop(response);
             fs::remove_file(&part).map_err(saving)?;
-            return Err(Failure::Retry(job.status_text(status)));
+            return Err(Failure::Retry(job.status_text(status, hub.advice())));
         }
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
-            return Err(Failure::Final(job.status_text(status)));
+            return Err(Failure::Final(job.status_text(status, hub.advice())));
         }
-        _ => return Err(Failure::Retry(job.status_text(status))),
+        _ => return Err(Failure::Retry(job.status_text(status, hub.advice()))),
     };
     let mut out = out.map_err(saving)?;
     progress(have, Some(size));

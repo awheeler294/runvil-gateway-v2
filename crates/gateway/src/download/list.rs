@@ -45,10 +45,10 @@ pub(crate) enum ListError {
 }
 
 impl ListError {
-    /// S-17.3's text for `repo`.
-    pub(crate) fn text(&self, repo: &str) -> String {
+    /// S-17.3's text for `repo`, a refusal ending with `advice`.
+    pub(crate) fn text(&self, repo: &str, advice: Advice) -> String {
         match self {
-            Self::Refused { status, .. } => status_text(repo, *status),
+            Self::Refused { status, .. } => status_text(repo, *status, advice),
             Self::NoAnswer(text) => text.clone(),
         }
     }
@@ -84,18 +84,34 @@ struct Lfs {
     size: u64,
 }
 
-/// S-17.3's refusal text for `repo` answered `status`.
-pub(crate) fn refused(repo: &str, status: u16) -> String {
+/// Which advice ends a refusal of access (S-17.3, S-18.4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Advice {
+    /// S-17.3's: save a token in Settings or set `HF_TOKEN`.
+    #[default]
+    Settings,
+    /// S-18.4's, for a download made with a caller's own token (S-18.13):
+    /// send one in the `X-Runvil-HF-Token` header.
+    Header,
+}
+
+/// S-17.3's refusal text for `repo` answered `status`, ending with
+/// `advice`.
+pub(crate) fn refused(repo: &str, status: u16, advice: Advice) -> String {
+    let advice = match advice {
+        Advice::Settings => "save a Hugging Face token in Settings or set HF_TOKEN",
+        Advice::Header => "send a Hugging Face access token in the X-Runvil-HF-Token header",
+    };
     format!(
-        "Hugging Face refused access to {repo} ({status}). If it is gated or private, accept its license on huggingface.co and save a Hugging Face token in Settings or set HF_TOKEN."
+        "Hugging Face refused access to {repo} ({status}). If it is gated or private, accept its license on huggingface.co and {advice}."
     )
 }
 
-/// S-17.3's text for `repo` answered `status`: a refusal, not found, or
-/// another status.
-pub(crate) fn status_text(repo: &str, status: StatusCode) -> String {
+/// S-17.3's text for `repo` answered `status`: a refusal (ending with
+/// `advice`), not found, or another status.
+pub(crate) fn status_text(repo: &str, status: StatusCode, advice: Advice) -> String {
     match status.as_u16() {
-        code @ (401 | 403) => refused(repo, code),
+        code @ (401 | 403) => refused(repo, code, advice),
         404 => format!("{repo} was not found on Hugging Face (404)"),
         code => format!("Hugging Face answered {code} for {repo}"),
     }

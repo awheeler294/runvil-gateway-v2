@@ -41,6 +41,7 @@ use tokio::sync::{Mutex, oneshot, watch};
 use super::load::{Loader, Outcome};
 use super::models::{LoadProgress, State, Unload};
 use super::server::Server;
+use crate::hf::Whose;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
 use crate::library::target::{Named, Source, Target};
@@ -237,15 +238,15 @@ impl Loads {
     }
 
     /// Loads the model `given` names (S-10.5); `reload` starts a ready one
-    /// again (S-10.7); `own_token` lets a download use the Gateway's own
-    /// Hugging Face token (the sign-in cookie, S-3.8).
+    /// again (S-10.7); a download uses `whose` Hugging Face token (S-3.8,
+    /// S-10.30, S-18.13).
     pub(crate) async fn load(
         self: &Arc<Self>,
         given: &str,
         reload: bool,
-        own_token: bool,
+        whose: Whose,
     ) -> Result<Loaded, ApiError> {
-        self.load_noting(given, (reload, own_token), &|| {}).await
+        self.load_noting(given, (reload, whose), &|| {}).await
     }
 
     /// [`Self::load`], calling `began` once this very call has begun the
@@ -253,7 +254,7 @@ impl Loads {
     pub(crate) async fn load_noting(
         self: &Arc<Self>,
         given: &str,
-        (reload, own_token): (bool, bool),
+        (reload, whose): (bool, Whose),
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
         let name = self.find(Some(given)).await?.name;
@@ -335,7 +336,7 @@ impl Loads {
                 models.downloading(&name);
             }
             drop(room);
-            return match self.run(target, program, own_token).await {
+            return match self.run(target, program, whose).await {
                 Outcome::Ready => Ok(Loaded {
                     context: models.context(&name),
                     memory_warning: models.memory_warning(&name),
@@ -376,14 +377,14 @@ impl Loads {
 
     /// Runs the load of `target` with `program` on a thread of its own,
     /// downloading its files first when they are missing; how it ended.
-    async fn run(self: &Arc<Self>, target: Target, program: PathBuf, own_token: bool) -> Outcome {
+    async fn run(self: &Arc<Self>, target: Target, program: PathBuf, whose: Whose) -> Outcome {
         let (done, ended) = oneshot::channel();
         let loads = Arc::clone(self);
         let name = target.name.clone();
         let started = std::thread::Builder::new()
             .name("load".to_owned())
             .spawn(move || {
-                let outcome = loads.blocking_load(&target, &program, own_token);
+                let outcome = loads.blocking_load(&target, &program, &whose);
                 let _ = done.send(outcome);
             });
         if let Err(error) = started {
@@ -397,12 +398,7 @@ impl Loads {
     }
 
     /// [`Loads::run`]'s work, on its thread.
-    fn blocking_load(
-        &self,
-        target: &Target,
-        program: &std::path::Path,
-        own_token: bool,
-    ) -> Outcome {
+    fn blocking_load(&self, target: &Target, program: &std::path::Path, whose: &Whose) -> Outcome {
         // A version the download manager writes (S-18.21).
         if let Source::Hub(source) = &target.source
             && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
@@ -411,7 +407,7 @@ impl Loads {
             self.loader.fail(&target.name, &reason);
             return Outcome::Failed(reason);
         }
-        let (file, projector) = match self.files(target, own_token) {
+        let (file, projector) = match self.files(target, whose) {
             Ok(files) => files,
             Err(outcome) => return outcome,
         };

@@ -304,3 +304,60 @@ planned.
 Seen failing first: `s18_14_a_download_never_sends_the_token_again_after_failing_too`
 (the code was wrong); the seven others failed against a deliberate break,
 then passed once it was undone.
+
+## Done: 25e (milestone 14.11)
+
+**What the Gateway now does.** `POST /admin/load-model` reads the caller's
+`X-Runvil-HF-Token` header (surrounding spaces removed; empty counts as not
+sent). When the load must download its files, that token is used for the
+download in place of the Gateway's own (the sign-in cookie) or none (the
+key) (S-10.30, S-18.13). A load whose files are already on the computer asks
+Hugging Face nothing and ignores the header. A header that is not text or
+is over 512 characters is S-17.5's 400, checked before the body and before
+anything starts, also for a model already on the computer. The header is
+never saved, logged or answered, and goes only to Hugging Face's own address
+(never past a redirect off it, S-17.4). A refused caller's token goes
+through S-17.6 and S-17.7 like the Gateway's own, with the spec's words
+unchanged. A refusal of access (401 or 403) in a download made with a
+caller's own token, on the load route or the download routes, ends with
+S-18.4's advice: `... accept its license on huggingface.co and send a
+Hugging Face access token in the X-Runvil-HF-Token header.` Time limits are
+unchanged. The load route's document lists the header (write-only).
+
+**Decisions (accepted by the conductor).** 1. A bad header is a 400 even
+when the files are on the computer. 2. The advice applies to the download
+routes as far as S-18.4's wording covers them, ending with a full stop. 3.
+S-17.6 and S-17.7 apply to a caller's token with the spec's wording. 4.
+`POST /models/load` (S-4.13) is not built, so S-10.30 stays partly built.
+
+**Files.** `hf.rs` (`Whose`: whose token a request uses, its `Debug` hiding
+the token; `Hf::token` now uses it), `download/list.rs` (`Advice`),
+`download/hub.rs` (a hub's advice), `download/fetch.rs`, `download.rs`
+(`Place.advice`), `downloads.rs`, `downloads/run.rs` (`Work::hub`, split out
+to keep `fetch_all` under clippy's length), `downloads/routes.rs`,
+`llama/loads.rs`, `llama/loads/files.rs`, `llama/loads/routes.rs`,
+`llama/loads/restart.rs`, `hf/routes.rs`, `startup/services.rs`, tests
+(`hf-tests.rs`, `download-tests.rs`, `downloads-tests.rs`, `docs-tests.rs`,
+`llama/loads/gate.rs`, `llama/loads/hold.rs`), `docs/openapi.json`,
+`not-yet-built.txt` (S-18.4 done; S-3.8, S-10.30, S-18.13 narrowed).
+Conformance: new `tests/download/load_token.rs`.
+
+**Left.** `POST /models/load` (S-4.13), downloads started by a request and
+their header (S-18.31), S-9.18's question. Feature 25 is otherwise done.
+
+### Review fixes (14.11)
+1. The "files on the computer ignore the header" check now unloads the
+   model first, so the load really starts it from its files and asks
+   Hugging Face nothing.
+2. New test: a file download refused (403) after the list was read ends
+   with S-18.4's header advice (`load_token.rs`, a fake rule refusing the
+   file).
+3. `not-yet-built.txt`: S-3.8 still lists `GET /admin/download-progress`
+   (S-18.26); S-18.13 still lists loads started by a request (S-10.2) and
+   the default embedding model.
+4. `Place` now has a `Debug` that hides the token, with a test.
+
+Seen failing first: `s3_15_a_place_never_shows_its_token` (the code was
+wrong); fixes 1 and 2 failed against deliberate breaks (a load downloading
+a model already on the computer; a refused file giving S-17.3's advice),
+then passed once they were undone.

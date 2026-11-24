@@ -29,6 +29,7 @@ use std::time::Duration;
 
 use axum::http::StatusCode;
 
+use crate::download::list::Advice;
 use crate::download::pick::{HfSource, parse_source};
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
@@ -72,6 +73,9 @@ pub(crate) struct Asked {
     pub(crate) target_dir: Result<(), ApiError>,
     /// The token the download uses (S-18.13).
     pub(crate) token: Option<String>,
+    /// The advice ending a refusal of access: the header's for a caller's
+    /// own token (S-18.4).
+    pub(crate) advice: Advice,
 }
 
 impl fmt::Debug for Asked {
@@ -128,6 +132,7 @@ impl Downloads {
             models_dir,
             base_url: "http://127.0.0.1:9".to_owned(),
             token: None,
+            advice: Advice::Settings,
             mmproj: None,
             local_models: Arc::new(Vec::new()),
             library: None,
@@ -181,6 +186,7 @@ impl Downloads {
         tracing::info!("download {} of {} started", job.id, job.source);
         let work = Work {
             token: asked.token,
+            advice: asked.advice,
             mmproj: asked.mmproj,
             library: Some(Arc::clone(&self.library)),
             ..self.work.clone()

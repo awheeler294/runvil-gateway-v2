@@ -73,6 +73,44 @@ fn s17_5_s3_8_the_token_is_the_caller_s_then_the_owner_s_for_the_cookie_only() {
 }
 
 #[test]
+fn s10_30_s18_13_whose_token_a_load_s_download_uses() {
+    use super::Whose;
+    use crate::download::list::Advice;
+    let own = crate::hf::OwnToken::new(Some("owner-token".to_owned()));
+    let none = HeaderMap::new();
+    let cookie = Some(&Credential::Cookie);
+    let key = Some(&Credential::Key);
+    let caller = headers(b"  caller-token  ");
+    // The caller's header wins, for the key and the cookie alike.
+    for credential in [key, cookie, None] {
+        let whose = Whose::of(&caller, credential).unwrap();
+        assert_eq!(whose, Whose::Caller("caller-token".to_owned()));
+        assert_eq!(whose.token(&own).as_deref(), Some("caller-token"));
+        assert_eq!(whose.advice(), Advice::Header);
+    }
+    // Else the Gateway's own for the cookie, read when used (S-2.25).
+    let whose = Whose::of(&none, cookie).unwrap();
+    assert_eq!(whose, Whose::Own);
+    own.set(Some("applied-token".to_owned()));
+    assert_eq!(whose.token(&own).as_deref(), Some("applied-token"));
+    assert_eq!(whose.advice(), Advice::Settings);
+    // Else none, also with an empty header.
+    for credential in [key, None] {
+        assert_eq!(Whose::of(&none, credential).unwrap(), Whose::Nobody);
+        assert_eq!(
+            Whose::of(&headers(b"   "), credential).unwrap(),
+            Whose::Nobody
+        );
+    }
+    assert_eq!(Whose::Nobody.token(&own), None);
+    let error = Whose::of(&headers(&b"t".repeat(513)), key).unwrap_err();
+    assert_eq!(error.status(), StatusCode::BAD_REQUEST);
+    // Never shown (S-3.15).
+    let shown = format!("{:?}", Whose::of(&caller, key).unwrap());
+    assert!(!shown.contains("caller-token"), "{shown}");
+}
+
+#[test]
 fn s17_13_s17_14_calls_to_hugging_face_have_a_30_second_limit() {
     assert_eq!(LIMIT, Duration::from_secs(30));
     assert_eq!(hf().limit, LIMIT);
