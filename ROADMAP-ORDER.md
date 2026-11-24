@@ -108,15 +108,14 @@ issue's address) so pushes still pass, until you decide what to do.
 3. 25 Hugging Face token, gated and private models: medium, 2
    (done: 14.7 to 14.11; the parts waiting for 10, 11, 14 and 23 stay
    listed in not-yet-built.txt)
-4. 38b Docs made from the code, second part: small to medium, 1 to 2
-5. 29a-1 Online providers, OpenAI-style (OpenAI and the many providers
+4. 29a-1 Online providers, OpenAI-style (OpenAI and the many providers
    that use the same style), with what every provider type shares:
    connections, online models, the cloud sheet, the `model_not_local`
    answers and the three request checks of problem 5. Ends with a build you
    can try. 29a in all: large, 4 to 5, with the pieces of 10, 11 and 15 it
    needs (problem 5); built one provider type at a time (your order,
    2026-11-23).
-6. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
+5. 34a The Remote page: medium, 3 to 4, with the "changes not applied"
    bar (problem 3; the bar is not in your mock, so a sketch first). Moved
    right after 29a-1 (your order, 2026-11-23) so you add providers through
    the page, not by editing the settings file. The bar's sketch is approved
@@ -125,11 +124,14 @@ issue's address) so pushes still pass, until you decide what to do.
    model-folders screen follows the bar (sketch approved). Until 29a-2 and
    29a-3, the page offers only OpenAI-style providers; each later part
    adds its provider type to the page. Ends with a build you can try.
-7. 29a-2 Online providers, Anthropic, with its translation. Ends with a
+6. 29a-2 Online providers, Anthropic, with its translation. Ends with a
    build you can try.
-8. 29a-3 Online providers, Gemini, with its translation. Ends with a build
+7. 29a-3 Online providers, Gemini, with its translation. Ends with a build
    you can try.
-9. 31 Web search: small to medium, 1
+8. 31 Web search: small to medium, 1
+
+**After online models:** 38b Docs made from the code, second part: small
+to medium, 1 to 2 (moved here from before 29a-1 by you, 2026-11-24).
 
 **6. Windows swap installer** (2 to 3 sessions; your step, 2026-11-22;
 Windows only for now)
