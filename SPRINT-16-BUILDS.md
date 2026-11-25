@@ -9,3 +9,6 @@ on what's new. Newest last.
 - **16.2, feature 29a (question 40): a connection keeps its own address.**
   Adding models to a provider you set up with your own address (a proxy, say) keeps that address and its
   saved key; before, it switched to the provider's usual address and asked for the key again.
+- **16.3, feature 34a part a: the Remote page's workings, behind the scenes.**
+  The page learned to read your connections, the cloud model sheet and the waiting changes, and to apply or
+  revert them; nothing you can see changes yet (the screens follow your OK on the sketch).

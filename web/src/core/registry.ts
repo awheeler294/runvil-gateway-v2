@@ -45,6 +45,12 @@ export interface Screen {
    */
   readonly back?: string;
   /**
+   * The screens it may be opened from: when the screen shown before it is
+   * one of these, "← Back" returns there instead of to `back` (S-20.7,
+   * decision 458), and that screen's rail entry is lit.
+   */
+  readonly backFrom?: readonly string[];
+  /**
    * The names under its address it also shows in `mode`, such as `system`
    * for `#/settings/system` (S-20.7); none when left out.
    */

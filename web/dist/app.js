@@ -40,6 +40,67 @@
     return ordered(parts.filter((part) => part.slot === "settings" && part.modes.includes(mode2)));
   }
 
+  // src/core/router.ts
+  var HOME = "#/local";
+  function backFor(screen, previous) {
+    if (screen?.back === void 0) {
+      return void 0;
+    }
+    return previous !== void 0 && (screen.backFrom ?? []).includes(previous) ? previous : screen.back;
+  }
+  function litEntry(entries2, address2) {
+    if (address2 === void 0) {
+      return void 0;
+    }
+    return entries2.find((entry) => address2 === entry || address2.startsWith(`${entry}/`));
+  }
+  function answers(screen, hash, mode2) {
+    if (screen.hash === hash) {
+      return true;
+    }
+    const prefix = `${screen.hash}/`;
+    return hash.startsWith(prefix) && (screen.subpages?.(mode2) ?? []).includes(hash.slice(prefix.length));
+  }
+  function findScreen(hash, mode2) {
+    const screens2 = screensFor(mode2);
+    const screen = screens2.find((known) => answers(known, hash, mode2));
+    if (screen !== void 0) {
+      return { screen, hash };
+    }
+    return { screen: screens2.find((known) => known.hash === HOME), hash: HOME };
+  }
+  var Router = class {
+    leave;
+    current;
+    // Plain fields, not constructor parameter properties: the Node tests'
+    // type check reaches this file and accepts only erasable syntax.
+    context;
+    outlet;
+    constructor(context, outlet) {
+      this.context = context;
+      this.outlet = outlet;
+      window.addEventListener("hashchange", () => this.show(window.location.hash));
+    }
+    /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
+    show(hash) {
+      const found = findScreen(hash, this.context.mode);
+      if (window.location.hash !== found.hash) {
+        history.replaceState(history.state, "", found.hash);
+      }
+      if (this.current === found.hash) {
+        return;
+      }
+      const previous = this.current;
+      this.current = found.hash;
+      this.leave?.();
+      this.leave = void 0;
+      this.outlet.host.replaceChildren();
+      this.outlet.shown(found.screen, backFor(found.screen, previous));
+      const left = found.screen?.render(this.outlet.host, this.context, found.hash);
+      this.leave = typeof left === "function" ? left : void 0;
+    }
+  };
+
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
   function element(tag, className, text8) {
@@ -123,11 +184,11 @@
     return {
       host,
       slot: (slot) => slots[slot],
-      shown(screen) {
+      shown(screen, backTo) {
         screenName.textContent = screen?.title ?? "";
-        back.hidden = screen?.back === void 0;
-        back.href = screen?.back ?? "";
-        const lit = screen?.menu === void 0 ? screen?.back : screen.hash;
+        back.hidden = backTo === void 0;
+        back.href = backTo ?? "";
+        const lit = litEntry([...entries2.keys()], screen?.menu === void 0 ? backTo : screen.hash);
         for (const [hash, entry] of entries2) {
           const active = lit === hash;
           entry.classList.toggle("rv-active", active);
@@ -8046,54 +8107,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const bridge = query.get("bridge");
     return { mode: "panel", bridge: bridge === null ? null : loopbackOrigin(bridge) };
   }
-
-  // src/core/router.ts
-  var HOME = "#/local";
-  function answers(screen, hash, mode2) {
-    if (screen.hash === hash) {
-      return true;
-    }
-    const prefix = `${screen.hash}/`;
-    return hash.startsWith(prefix) && (screen.subpages?.(mode2) ?? []).includes(hash.slice(prefix.length));
-  }
-  function findScreen(hash, mode2) {
-    const screens2 = screensFor(mode2);
-    const screen = screens2.find((known) => answers(known, hash, mode2));
-    if (screen !== void 0) {
-      return { screen, hash };
-    }
-    return { screen: screens2.find((known) => known.hash === HOME), hash: HOME };
-  }
-  var Router = class {
-    leave;
-    current;
-    // Plain fields, not constructor parameter properties: the Node tests'
-    // type check reaches this file and accepts only erasable syntax.
-    context;
-    outlet;
-    constructor(context, outlet) {
-      this.context = context;
-      this.outlet = outlet;
-      window.addEventListener("hashchange", () => this.show(window.location.hash));
-    }
-    /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
-    show(hash) {
-      const found = findScreen(hash, this.context.mode);
-      if (window.location.hash !== found.hash) {
-        history.replaceState(history.state, "", found.hash);
-      }
-      if (this.current === found.hash) {
-        return;
-      }
-      this.current = found.hash;
-      this.leave?.();
-      this.leave = void 0;
-      this.outlet.host.replaceChildren();
-      this.outlet.shown(found.screen);
-      const left = found.screen?.render(this.outlet.host, this.context, found.hash);
-      this.leave = typeof left === "function" ? left : void 0;
-    }
-  };
 
   // src/core/index.ts
   var WAITING = "Waiting for Workshop: the Gateway's data isn't available here.";

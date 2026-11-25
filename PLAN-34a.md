@@ -176,6 +176,8 @@ the 412 message with the typed key kept, Remove asking first then staging
 (S-16.28). Key rules of S-20.29 checked by browser tests: the key only in
 the call's body, the box hidden-text with autofill off and cleared on the
 answer, never in an address, browser storage or the page's text.
+The screen drops the connect step and clears the key box after Connect
+or Cancel, and keeps the typed key only on a 412 (16.3 review).
 
 ### 16.8, feature 34a (part f): Settings > Endpoints, and the build to try
 Needs your OK on sketch part 7. The Endpoints section (S-20.26): each
@@ -265,3 +267,48 @@ provider (OpenAI, Groq, Mistral, OpenRouter, DeepSeek and others).
    reopen Workshop's model menu.
 To undo: Settings, Endpoints, Remove, then Apply; or double-click
 `SWITCH-BACK-GATEWAY.cmd`.
+
+## Done: 34a part a (milestone 16.3)
+
+Feature 34a, part a. Built 2026-11-25 (sprint 16) by a build helper; not
+yet reviewed. Nothing on the page changes: the new services are not used
+by any screen yet, so the built page does not include them.
+
+**What the page now has behind the scenes:**
+- The cloud model sheet (`services/sheet.ts`, `sheet-read.ts`): read field
+  by field; asked every second only while it is still downloading and a
+  screen watches; "no sheet" kept with its message; Refresh one at a time,
+  a failed one shown as a red notice with the sheet kept.
+- Connections (`services/endpoints.ts`): read every 5 seconds while
+  watched; a connect or removal staged with `?revision=` from the latest
+  read, the key only in the body; a 412 reads again and gives "The
+  settings changed since you opened this. Check your change and save
+  again."; refusals kept with where they point (`services/refusals.ts`).
+- The changes (`services/changes.ts`, `review.ts`): the dirty check every
+  5 seconds while watched and after each staging; the review in words;
+  Apply and Revert with the review's revision, one at a time, every
+  refusal of S-20.21 and E-1.3 given back for the review; `apply` and
+  `revert` told to Workshop's panel; "Settings applied", "Changes
+  reverted.", the restart flag.
+- Online models (`services/online.ts`): `[[model]]` entries with their
+  connection's key status and hint.
+- Plain rules (`services/providers.ts`, `sheet-words.ts`): providers
+  offered (decision 451, with `HIDE_ANTHROPIC` and `OFFER_GEMINI` as one
+  constant each, pending the owner's questions 2 and 3), kind and tier
+  words, "<n>K ctx", "Sheet generated <date> <time> UTC", newest first,
+  families, snapshot groups, "✓ Added", "✓ Key set", "connected"
+  (decision 452), the connect's body, where a refusal shows (decision 455).
+- "← Back" (`core/router.ts`): a screen may list the screens it is opened
+  from (`backFrom`); Back returns to the one shown before it, else its
+  own `back`; the rail lights the entry the address is under.
+
+**Files:** `web/src/services/` changes, endpoints, fields, online,
+providers, refusals, review, sheet, sheet-read, sheet-words (each with its
+`.test.ts` but fields); `web/src/core/` router (and `router.test.ts`),
+registry, frame; `web/dist/app.js` rebuilt; `not-yet-built.txt` (C-8.5
+line brought up to date).
+
+**Left:** the bar (16.4), the providers screen (16.5), the Remote page
+(16.6), connecting and removing on screen (16.7), Settings > Endpoints
+(16.8). The S-20.14, S-20.19, S-20.20, S-20.21 and S-20.26 lines stay
+plain: the ID check counts only Rust and browser tests.

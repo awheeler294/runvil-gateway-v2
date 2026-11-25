@@ -4,7 +4,7 @@
 // and the screen. Built from the registries; it names no screen or part.
 
 import { type Context, type FrameSlot, type Screen, partsFor, screensFor } from "./registry.ts";
-import type { Outlet } from "./router.ts";
+import { type Outlet, litEntry } from "./router.ts";
 
 /** The product's name in the title bar (S-20.7). */
 export const PRODUCT = "Runvil Gateway";
@@ -109,11 +109,11 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
   return {
     host,
     slot: (slot) => slots[slot],
-    shown(screen) {
+    shown(screen, backTo) {
       screenName.textContent = screen?.title ?? "";
-      back.hidden = screen?.back === undefined;
-      back.href = screen?.back ?? "";
-      const lit = screen?.menu === undefined ? screen?.back : screen.hash;
+      back.hidden = backTo === undefined;
+      back.href = backTo ?? "";
+      const lit = litEntry([...entries.keys()], screen?.menu === undefined ? backTo : screen.hash);
       for (const [hash, entry] of entries) {
         const active = lit === hash;
         entry.classList.toggle("rv-active", active);

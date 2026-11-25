@@ -2812,3 +2812,12 @@ The owner is asleep; these are within the spec and easy to change later.
    written with no `base_url` as having none of its own, so it takes the
    list's address as it did before. Found by 16.2's review; keeps the old
    behaviour for that case and adds nothing new.
+
+451-459. **Feature 34a's plan decisions (16.3, the conductor, 2026-11-25):**
+   as written in PLAN-34a.md, accepted for building. 451's two choices
+   (Anthropic hidden, Gemini offered at its OpenAI-style address) are one
+   constant each in `web/src/services/providers.ts`, set to the plan's
+   recommendations until the owner answers PLAN-34a.md's questions 2 and 3.
+   Small refinements made while building 16.3 (providers in the sheet's
+   order; "connected" follows a waiting change; context shown in
+   thousands; singular words) are noted in PLAN-34a.md's "Done" note.

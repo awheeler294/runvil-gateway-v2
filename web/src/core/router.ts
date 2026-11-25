@@ -12,8 +12,31 @@ export const HOME = "#/local";
 export interface Outlet {
   /** The element a screen is drawn into. */
   readonly host: HTMLElement;
-  /** Told the screen shown, or `undefined` when none fits. */
-  shown(screen: Screen | undefined): void;
+  /**
+   * Told the screen shown, or `undefined` when none fits, and the address
+   * its "← Back" returns to (none for a screen without one).
+   */
+  shown(screen: Screen | undefined, back: string | undefined): void;
+}
+
+/**
+ * Where "← Back" on `screen` returns to (S-20.7, decision 458): the screen
+ * shown before it (`previous`) when it is one `screen` may be opened from,
+ * else its own `back`.
+ */
+export function backFor(screen: Pick<Screen, "back" | "backFrom"> | undefined, previous: string | undefined): string | undefined {
+  if (screen?.back === undefined) {
+    return undefined;
+  }
+  return previous !== undefined && (screen.backFrom ?? []).includes(previous) ? previous : screen.back;
+}
+
+/** The rail entry (of `entries`' addresses) of the screen at `address`: its own, or the one it is a sub-address of. */
+export function litEntry(entries: readonly string[], address: string | undefined): string | undefined {
+  if (address === undefined) {
+    return undefined;
+  }
+  return entries.find((entry) => address === entry || address.startsWith(`${entry}/`));
 }
 
 /** Whether `screen` answers `hash` in `mode`: its own address, or one of its sub-addresses. */
@@ -60,11 +83,12 @@ export class Router {
     if (this.current === found.hash) {
       return;
     }
+    const previous = this.current;
     this.current = found.hash;
     this.leave?.();
     this.leave = undefined;
     this.outlet.host.replaceChildren();
-    this.outlet.shown(found.screen);
+    this.outlet.shown(found.screen, backFor(found.screen, previous));
     const left = found.screen?.render(this.outlet.host, this.context, found.hash);
     this.leave = typeof left === "function" ? left : undefined;
   }
