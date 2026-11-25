@@ -1,0 +1,267 @@
+# Plan for feature 34a: the Remote page, with the "changes not applied" bar
+
+Sprint 16, milestones 16.3 to 16.8 (16.1 and 16.2 were decision 449's fix).
+Page work mostly; no new Gateway routes are expected. Ends with a release
+build in which you add one OpenAI-style provider on the page, with no
+Notepad, and chat with its model in Workshop (see "How you try it").
+S-20.43 ("more controls for connections") is 34b, with feature 30.
+
+## In short (for the owner)
+
+The Settings page gets a Remote page: the online models you have, a list
+of online providers (from the Runvil cloud model sheet) to pick models
+from, a box for the provider's key, and Settings > Endpoints listing your
+connections. Nothing you change there is used at once: it waits in the
+orange "changes not applied" bar (your approved sketch) until you press
+Apply, or Revert to throw it away. Keys go only to the Gateway, which keeps
+them encrypted and never shows them again. Until the Anthropic part
+(29a-2), the page offers only providers that speak OpenAI's style.
+
+Some parts are not in your mock, so they are drawn in a new sketch for
+your OK first: `sketches/remote-page.html` (questions below).
+
+## Already built (no work)
+
+- **Gateway routes** (29a-1, features 26 and 37a): `GET /admin/endpoints`
+  (connections, key `status` and `hint`, the built-in provider list as
+  `supported`, the revision), `POST` and `DELETE /admin/endpoints/{id}`
+  (staged, with `?revision=` and refusals pointing at `/api_key`,
+  `/base_url` or a model), `GET /admin/cloud-models` and its refresh,
+  `GET /admin/config`, `GET /admin/config-pending` (review rows, keys only
+  as `***`, `restart_required`, `file_changed_since_staged`), `GET
+  /admin/config-dirty`, `POST /admin/config-apply` and `-revert` (with
+  revisions, 409 after a hand edit, E-1.3), applied with no restart. All
+  have the cross-site check (S-3.18), safe writes (S-2.33) and their time
+  limits (the sheet: 10 s to connect, 30 s between reads, 120 s in all).
+- **The page:** frame, rail, router, screen and part registries, notices
+  (red, green, "can't reach"), the API client with Workshop's bridge,
+  polling only while showing, the Settings screen with its side list, and
+  the Local and Discover screens to copy from. The page's route list
+  (`web/src/types/routes.ts`) already has every route 34a calls.
+- **Sketches:** the bar's, approved (decision 405).
+- No new libraries are expected.
+
+## What is in your mock, in the approved bar sketch, or needs the new sketch
+
+**In your mock** (built as the mock shows, with the spec's words):
+- Remote's list and panel (the mock's Model hub, Remote tab): kind filters
+  with counts, rows (name, "<connection> · key set", context), the panel
+  (name, context/Vision/kind tags, "API", the provider's model name). The
+  mock's "Use model" button is left out (the spec).
+- "＋ Add a model" on Remote, opening Add a model (Remote).
+- Add a model (Remote): "Sheet generated …" with Refresh; kind chips with
+  counts; provider rows (mark, name, tier chip, "<n> models", "· stale",
+  "No models yet"); "Select a provider"; a provider's panel (tier, count,
+  live or stale, the stale note, the type and family boxes, model rows with
+  tick, kind, date, context and ability chips, "+<n> snapshots",
+  "✓ Added", "＋ Add selected (<n> of <m>)"); the key box (label, hidden
+  box, Connect, Cancel, "Enter a key to connect.", the note in the spec's
+  words: "The key is kept by the Gateway, encrypted, and never shown
+  again."); "✓ Key set" with Remove.
+- Settings' side list with "Endpoints".
+
+**In the approved bar sketch** (decision 405): the bar with its count,
+Review (now, after, when, keys as "(new key)", "(removed)" or
+"(unchanged)", the restart line), "Applying…", "Settings applied", a
+refused apply (hand edit, failed checks) shown in the review, Revert's
+question and "Changes reverted.", the restart notice.
+
+**Needs the new sketch** (`sketches/remote-page.html`, numbered as on the
+sketch):
+1. Local and Remote as two rail items; Add a model without the mock's
+   Local/Remote tabs, "← Back" returning to where it was opened.
+2. The sheet's states: "Loading the cloud model sheet…", no sheet (the
+   message with Refresh), a failed Refresh (red notice, sheet kept).
+3. Anthropic left out until 29a-2 (hidden or greyed: your pick); a
+   provider with no OpenAI-style address listed, and refused with the
+   spec's message when you try to add it.
+4. Connect and "＋ Add selected" only stage: the box closes, the ticks
+   clear, the bar counts the change; "✓ Added" and "✓ Key set" appear
+   after Apply.
+5. Refusals: under the key box when it is open, else as a red notice;
+   "The settings changed since you opened this. Check your change and save
+   again." keeping the typed key.
+6. Remove asks first, in the page's own panel, then stages.
+7. Settings > Endpoints: each connection with its address, key chip and
+   hint, its models, Remove and "＋ Add".
+8. "＋ Add API key" on Remote is left out until Secrets (your answer to
+   problem 3); shown on the sketch as a note only.
+
+## Scope by spec ID
+
+- **Remote page:** S-20.14 (without "＋ Add API key", which opens Secrets:
+  feature 35), S-20.7 (`#/remote`, `#/providers`, their rail entry and
+  "← Back").
+- **Add a model, Remote:** S-20.19, S-20.20, S-16.32 (the page's part:
+  the address from the sheet; see question 6), S-20.29 (the key box).
+- **The bar:** S-20.21 (not the profile-switch restart notice: S-20.22,
+  feature 35), S-20.6 (the green notice for an applied edit), S-20.4,
+  S-20.2 and C-8.2 (the `apply` and `revert` actions in Workshop's panel),
+  E-1.3 and S-2.8 to S-2.10 as the page shows them.
+- **Settings > Endpoints:** S-20.26.
+- **Routes the page now calls:** S-20.5 and C-8.5 (cloud models and
+  refresh, endpoints, config, config-pending, config-dirty, apply,
+  revert).
+- **Required in every feature (R-7, D-108):** no new route is expected;
+  the page calls only its own address (S-3.18, checked by the browser
+  tests: no request leaves the page's origin, no key in an address or in
+  browser storage); every write goes through the Gateway's staging (S-2.33
+  already built); the routes' time limits are already built (S-8.5, the
+  sheet's own). The page sets no time limit of its own in Workshop's panel
+  (S-20.4).
+
+**Not in 34a:** S-20.43 (34b); Secrets and "＋ Add API key" (S-20.23,
+feature 35); Profiles, the other Settings sections, About and the stop
+button (S-20.22, S-20.24, S-20.25, S-20.27, S-20.28: feature 35); a box
+for a model's context size (LATER.md, decision 408); who staged a change
+and the stage-scope key (E-3.4, E-3.5: features 27 and 39); Anthropic's
+and Gemini's own formats (29a-2, 29a-3). Their lines stay in
+not-yet-built.txt.
+
+## The milestones, in build order
+
+Each ends with the page's unit tests and type check passing (`npm run
+test:unit`, `npm run typecheck`; no browser) and browser test files
+written; the conductor runs the browser tests in the push (one Chrome,
+alarm on). Test names start with the spec ID (`s20_19_...`).
+
+### 16.3, feature 34a (part a): the page's data and rules, behind the scenes
+No screen changes. Under `web/src/services/` and `web/src/core/`:
+- Connections: read `GET /admin/endpoints`; stage a connect or a removal
+  with `?revision=`; on 412, read again and report "changed since you
+  opened this"; refusals kept with where they point.
+- The sheet: read it, ask again every second while it answers 503 and a
+  screen watches it; 502 kept as "no sheet" with its message; Refresh
+  (one at a time), a failed one keeping the sheet. Read field by field: a
+  bad entry never breaks the list.
+- The changes: `GET /admin/config-dirty` every 5 seconds while showing
+  and after each staging; review, Apply and Revert with the revision;
+  every refusal code of S-20.21 and E-1.3; the `apply` and `revert`
+  actions to Workshop.
+- Online models: `GET /admin/config`'s `[[model]]` entries with their
+  connection's key status.
+- Plain rules with unit tests: which providers are offered (decision 451),
+  kind and tier words, "<n>K ctx", "Sheet generated <date, time> UTC",
+  newest first, families, snapshot groups, "✓ Added", the connect's body
+  (S-20.20, S-16.32), where a refusal is shown (decision 455).
+- "← Back" returns to the screen that opened it (S-20.7).
+
+### 16.4, feature 34a (part b): the "changes not applied" bar
+As the approved sketch shows, on every screen, in a browser and in
+Workshop's panel: the bar and count, Review, Apply with "Applying…" and
+"Settings applied" (screens read again), refusals in the review (422 with
+every problem, 409 hand edit, 500, 503), a 412 on Apply showing the new
+review, Revert's question and "Changes reverted.", the restart notice
+until the page is reopened. Browser tests with the test's own answers,
+both modes. It already shows changes staged by Workshop or a program.
+
+### 16.5, feature 34a (part c): Add a model, Remote: browsing the sheet
+Needs your OK on sketch parts 1 to 3. `#/providers` ("Add a model",
+"← Back"): the sheet's states, the kind chips, the provider list (decision
+451), a provider's panel, type and family boxes, model ticks, snapshot
+groups, "✓ Added" and "✓ Key set" as in effect. Nothing is staged yet.
+(If the OK is not in yet, only the mock's parts are built and parts 2 and
+3 move to 16.7.)
+
+### 16.6, feature 34a (part d): the Remote page
+Needs your OK on sketch part 1. `#/remote` with its rail item: kind
+filters with counts, the list and panel (S-20.14), "＋ Add a model"
+opening the providers list, asked again every 5 seconds while showing and
+after Apply or Revert.
+
+### 16.7, feature 34a (part e): connecting, adding models, removing
+Needs your OK on sketch parts 4 to 6. The key box, Connect and
+"＋ Add selected" staging (S-20.20), refusals placed as decision 455 says,
+the 412 message with the typed key kept, Remove asking first then staging
+(S-16.28). Key rules of S-20.29 checked by browser tests: the key only in
+the call's body, the box hidden-text with autofill off and cleared on the
+answer, never in an address, browser storage or the page's text.
+
+### 16.8, feature 34a (part f): Settings > Endpoints, and the build to try
+Needs your OK on sketch part 7. The Endpoints section (S-20.26): each
+connection's id, kind, address, key chip and hint, its models; Remove
+(asks first, staged); "＋ Add" opening the providers list, "← Back"
+returning here. One end-to-end browser test with the real Gateway and the
+fake provider: connect, Apply, the model is in `/v1/models` and answers a
+chat. Then the release build for you to try.
+
+## Decisions proposed (numbered after decision 450)
+
+451. **The providers the page offers until 29a-2:** every provider of the
+     sheet except Anthropic, whose built-in connection uses Anthropic's own
+     format (S-16.25). Google Gemini is offered, connected at Google's
+     OpenAI-style address as S-16.25 does (question 3). A provider with no
+     OpenAI-style address stays listed (S-20.19) and is refused when added
+     (S-16.32's message, shown at once without asking for a key).
+452. **What "connected" means for "＋ Add selected":** a connection in
+     effect or already staged, so a second "Add selected" before Apply
+     sends only the models; "✓ Key set" and "✓ Added" follow only what is
+     in effect (S-20.20).
+453. **The revision each call carries:** the one from the page's latest
+     read of what it builds on: `GET /admin/endpoints` for Connect, Add
+     selected and Remove; `GET /admin/config-pending` for Apply and Revert.
+454. **How often lists are asked:** Remote and Endpoints every 5 seconds
+     while showing, like Local, and after each Apply or Revert; the sheet
+     every second only while it is still downloading.
+455. **Where a refusal shows:** under the key box when it is open (the
+     spec's "in the key field"), else as a red notice; nothing is staged
+     and a typed key is never shown back.
+456. **The sheet is read field by field by the page,** as the library
+     list is; the page's generated types keep the sheet "as published" (no
+     change to the type generator).
+457. **"stale" for a provider only when the sheet says `stale`;** every
+     other status reads "live" (the spec's two words). Easy to change.
+458. **"← Back" on Add a model** returns to the screen that opened it
+     (Remote or Settings > Endpoints), else Remote.
+459. **No new code area:** new folders `screens/remote`,
+     `screens/providers`, `parts/changes` and `parts/endpoints` (a Settings
+     section), and new files in `services/`, all inside the page's
+     existing areas.
+
+## Questions for the owner
+
+1. OK to build the parts in `sketches/remote-page.html` as sketched? Recommend: yes.
+2. Before the Anthropic part, should Anthropic be hidden from the providers list or shown greyed? Recommend: hidden.
+3. Offer Google Gemini now, through its OpenAI-style address (it works today)? Recommend: yes.
+4. Provider marks: plain two-letter marks instead of the mock's company logos (PLAN.md question 9, still open)? Recommend: plain marks for now.
+5. Of the Settings sections, 34a builds only Endpoints; the rest come with feature 35 (PLAN.md question 1). Recommend: yes.
+6. The spec lets a new connection's key point to an environment variable, but your decision 398 allows that only by editing the file; the page offers only a typed key. Recommend: keep it so, and close that part of S-16.32.
+
+## Things to watch
+
+- Inside Workshop's panel, Workshop waits 30 seconds for an answer
+  (C-8.4) while a sheet Refresh may take up to 120: a very slow Refresh
+  there shows "Can't reach the Gateway" until the next answer. Nothing to
+  build; noted for the spec side.
+- A second Remove of a connection whose removal is already staged gets the
+  Gateway's "no endpoint" message as a red notice.
+- not-yet-built.txt's C-8.5 line still says `POST /admin/config-apply`
+  comes "with part 26e"; the conductor checks it is current.
+
+## How you try it (after 16.8)
+
+No command line, no Notepad. You need an API key from an OpenAI-style
+provider (OpenAI, Groq, Mistral, OpenRouter, DeepSeek and others).
+1. Quit the Gateway from the Runvil tray icon (right-click, Quit). Then
+   double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before, and start Workshop
+   (it starts the Gateway).
+2. Right-click the Runvil tray icon and choose Settings. The page opens in
+   your browser.
+3. If you added OpenAI in Notepad for 29a-1: click Settings, then
+   Endpoints, then Remove beside `openai`, Remove again to confirm, then
+   Apply in the orange bar. (Adding it again below keeps the key encrypted
+   instead of in the file.)
+4. Click Remote in the left rail, then "＋ Add a model". Wait until the
+   providers list shows (a moment the first time).
+5. Click your provider, tick one chat model whose size says at least
+   "32K ctx" (Workshop needs that), and click "＋ Add selected".
+6. Paste your key into the box and click Connect. The orange bar says
+   "Changes not applied yet". Click Review if you want to see the change
+   (the key shows only as "(new key)"), then Apply. A green "Settings
+   applied" appears.
+7. Click "← Back": the model is on the Remote page, "· key set".
+8. In Workshop, pick the model (its name starts with the provider's name,
+   for example `groq/...`) and chat. If it isn't listed yet, close and
+   reopen Workshop's model menu.
+To undo: Settings, Endpoints, Remove, then Apply; or double-click
+`SWITCH-BACK-GATEWAY.cmd`.
