@@ -15,3 +15,6 @@ on what's new. Newest last.
 - **16.4, feature 34a part b: the "changes not applied" bar (your approved sketch).**
   When a setting is changed but not yet in use (for now, by Workshop or a program), every screen shows the orange
   bar with Review, Apply and Revert; keys show only as "(new key)", and a change needing a restart says so.
+- **16.9, feature 29a part 29a-2 a: the Anthropic translation, behind the scenes.**
+  The Gateway can now turn a chat into Anthropic's own format and turn Anthropic's answers (whole or streamed)
+  back; nothing uses it yet, so Anthropic chats come with 16.10.

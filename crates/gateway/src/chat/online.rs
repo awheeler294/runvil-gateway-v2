@@ -15,7 +15,17 @@
 //! No request slot or line is taken (S-16.10). Anthropic and Gemini
 //! connections are 29a-2's and 29a-3's: their chats are refused for now.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the relay uses the translation from 16.10")
+)]
+mod anthropic;
 mod checks;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the relay uses the reader from 16.10")
+)]
+mod events;
 
 pub(super) use checks::count;
 

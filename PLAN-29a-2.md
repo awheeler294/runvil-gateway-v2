@@ -301,3 +301,44 @@ To undo: Settings, Endpoints, Remove beside `anthropic`, then Apply; or
    try another Claude model (see "Things to watch"). To undo: put the copy
    back, or `SWITCH-BACK-GATEWAY.cmd`. The key is plain text in the file
    until you connect Anthropic on the page instead.
+
+## Done: 29a-2 (a), the translation behind the scenes (milestone 16.9)
+
+What the Gateway now has, behind the scenes (nothing uses it yet; chats
+to Anthropic are still refused until 16.10):
+- The request: an OpenAI-style chat becomes Anthropic's body, every row of
+  S-16.15 (system turns joined, tool calls and results, pictures, merging,
+  the 4096 default, stops, tools, the four tool choices, other fields left
+  out).
+- The plain reply: Anthropic's message becomes a chat completion (S-16.16).
+- The stream reader, for any provider (S-16.23), with characters split
+  across pieces arriving whole and bad bytes as U+FFFD (S-8.9).
+- The stream translation (S-16.17), and Anthropic's `error` event as one
+  error event in the contract's shape with no `[DONE]` (S-16.22).
+
+Files (all inside the `chat` area, decision 435): `chat/online.rs` (two
+module lines), new `chat/online/events.rs`, `chat/online/anthropic.rs`,
+`chat/online/anthropic/reply.rs`, `chat/online/anthropic/stream.rs`, and
+their test files beside them. not-yet-built.txt: S-8.9, S-16.15, S-16.16,
+S-16.17, S-16.22 and S-16.23 are now "partly built" (what is left: using
+them in the relay, 16.10; Gemini's halves, 29a-3; S-8.9's local uses).
+
+Decisions taken (proposed, easy to change):
+469. An assistant message whose content is a list goes through the part
+     rows like any other (text and picture parts become blocks).
+470. In a provider's stream, a line with no colon (a bare `data`) is
+     ignored; only `data:` lines carry data. An empty `event:` name counts
+     as no name (review fix).
+471. `content` is `null` when the joined text is empty and there are tool
+     calls (S-16.16).
+472. Tool-call `arguments` that are not a JSON string become `{}`; a
+     missing tool-call `id` or `name` is sent as `null`.
+
+Open point (a question for the owner): a user turn whose content is `""`
+becomes an empty text block, since S-16.15 drops empty strings only for
+the assistant; Anthropic may refuse such a block.
+
+Left for 16.10: sending the body to `<base_url>/messages` with the headers,
+reading replies through these functions within the time limits, the
+`upstream_transport` and `upstream_protocol` errors, the fake's Anthropic
+mode and the outside tests.
