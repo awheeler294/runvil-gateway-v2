@@ -18,3 +18,6 @@ on what's new. Newest last.
 - **16.9, feature 29a part 29a-2 a: the Anthropic translation, behind the scenes.**
   The Gateway can now turn a chat into Anthropic's own format and turn Anthropic's answers (whole or streamed)
   back; nothing uses it yet, so Anthropic chats come with 16.10.
+- **16.10, feature 29a part 29a-2 b: chats with Anthropic's own models.**
+  A connection written with `protocol = "anthropic"` (PLAN-29a-2.md, "Done" note) now answers chats from Workshop,
+  plain or streamed; your key goes only to Anthropic, once, and never to another address a redirect points at.

@@ -12,28 +12,27 @@
 //! decision 432). The provider's reply is passed on as S-16.7 says, within
 //! the keep-alive and time limits (S-8.1, S-8.2, S-8.5, S-8.6); its error
 //! answer as S-16.21 says, with its `Retry-After` on a 429 or 503 (S-8.31).
-//! No request slot or line is taken (S-16.10). Anthropic and Gemini
-//! connections are 29a-2's and 29a-3's: their chats are refused for now.
+//! No request slot or line is taken (S-16.10).
+//!
+//! On an `anthropic` connection the chat is translated ([`translate`],
+//! S-16.15 to S-16.17) and sent to `<base_url>/messages` with the key as
+//! `x-api-key` and `anthropic-version` (S-16.1, S-16.6, S-16.14's headers);
+//! the version names the format, so it goes on every hop, while a value from
+//! the endpoint's own `headers` stays inside its place (decision 461).
+//! Gemini connections are 29a-3's: their chats are refused for now.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the relay uses the translation from 16.10")
-)]
 mod anthropic;
 mod checks;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the relay uses the reader from 16.10")
-)]
 mod events;
+mod translate;
 
 pub(super) use checks::count;
 
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
-use axum::http::header::{CONTENT_TYPE, RETRY_AFTER};
-use axum::http::{HeaderName, HeaderValue, Method, StatusCode};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use reqwest::Url;
 use serde_json::{Map, Value};
@@ -52,6 +51,10 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
 /// The most of a provider's error answer that is read, in bytes.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
+
+/// Anthropic's API version, sent unless the endpoint's `headers` set one
+/// (S-16.1).
+const ANTHROPIC_VERSION: &str = "2023-06-01";
 
 /// S-8.17's fields, removed before the request is sent (decision 431).
 const OWN_FIELDS: [&str; 4] = [
@@ -138,32 +141,46 @@ pub(super) async fn answer(
         return Err(checks::not_found(name));
     };
     checks::check(&request, model, keyless)?;
-    if endpoint.protocol != Protocol::OpenAi {
-        return Err(ApiError::new(
+    let streamed = request.get("stream") == Some(&Value::Bool(true));
+    let clock = Clock::start(relay.limits(), started);
+    let reach = format!("the provider for model {name}");
+    let job = |address, body: &Map<String, Value>| Job {
+        client: relay.providers.client.clone(),
+        endpoint: endpoint.clone(),
+        name: name.to_owned(),
+        address,
+        bytes: serde_json::to_vec(body).unwrap_or_default(),
+    };
+    let base = &endpoint.base_url;
+    match endpoint.protocol {
+        Protocol::OpenAi => {
+            let job = job(
+                format!("{base}/chat/completions"),
+                &outgoing(request, model),
+            );
+            let fetching = upstream::within(fetch(job), clock.clone());
+            upstream::relay_reply(fetching, streamed, clock, reach).await
+        }
+        Protocol::Anthropic => {
+            let job = job(
+                format!("{base}/messages"),
+                &anthropic::request(&request, &model.upstream),
+            );
+            let fetching = translate::anthropic(
+                upstream::within(fetch(job), clock.clone()),
+                clock.clone(),
+                name.to_owned(),
+                anthropic::wants_usage(&request),
+            );
+            upstream::relay_reply(fetching, streamed, clock, reach).await
+        }
+        Protocol::Gemini => Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
             "route_unsupported",
             format!("`/v1/chat/completions` is not available for the online model `{name}`"),
-        ));
+        )),
     }
-    let body = outgoing(request, model);
-    let streamed = body.get("stream") == Some(&Value::Bool(true));
-    let bytes = serde_json::to_vec(&body).unwrap_or_default();
-    let clock = Clock::start(relay.limits(), started);
-    let job = Job {
-        client: relay.providers.client.clone(),
-        endpoint: endpoint.clone(),
-        name: name.to_owned(),
-        bytes,
-    };
-    let fetching = upstream::within(fetch(job), clock.clone());
-    upstream::relay_reply(
-        fetching,
-        streamed,
-        clock,
-        format!("the provider for model {name}"),
-    )
-    .await
 }
 
 /// The body sent: `model` replaced by `upstream`, S-8.17's fields removed,
@@ -185,6 +202,8 @@ struct Job {
     client: reqwest::Client,
     endpoint: Endpoint,
     name: String,
+    /// Where it goes: `base_url` and the path, such as `/messages`.
+    address: String,
     bytes: Vec<u8>,
 }
 
@@ -194,32 +213,19 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
         client,
         endpoint,
         name,
+        address,
         bytes,
     } = job;
-    let address = format!("{}/chat/completions", endpoint.base_url);
     let base = Url::parse(&endpoint.base_url).ok();
     let mut url = Url::parse(&address).map_err(|error| unreachable(&name, &error.to_string()))?;
     let (mut method, mut body, mut carry) = (Method::POST, Some(bytes), true);
     for _ in 0..=MAX_REDIRECTS {
         carry = carry && base.as_ref().is_some_and(|base| same_place(base, &url));
-        let mut request = client.request(method.clone(), url.clone());
+        let mut request = client
+            .request(method.clone(), url.clone())
+            .headers(outgoing_headers(&endpoint, carry, body.is_some()));
         if let Some(body) = &body {
-            request = request
-                .header(CONTENT_TYPE, "application/json")
-                .body(body.clone());
-        }
-        if carry {
-            for (header, value) in &endpoint.headers {
-                if let (Ok(header), Ok(value)) = (
-                    HeaderName::from_bytes(header.as_bytes()),
-                    HeaderValue::from_str(value),
-                ) {
-                    request = request.header(header, value);
-                }
-            }
-            if let Some(key) = &endpoint.api_key {
-                request = request.bearer_auth(key);
-            }
+            request = request.body(body.clone());
         }
         let reply = request
             .send()
@@ -244,6 +250,52 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
         &name,
         &format!("more than {MAX_REDIRECTS} redirects"),
     ))
+}
+
+/// The headers of one request to `endpoint` (S-16.6, S-16.14), `carry`
+/// when it goes to the endpoint's own place (S-16.12), `body` when it has
+/// one: `Content-Type`; inside the place, the endpoint's `headers` and its
+/// key in its style, marked sensitive; for Anthropic, `anthropic-version`
+/// (S-16.1). The Gateway's `Content-Type` and the endpoint's key replace a
+/// header of the same name in `headers`, so each goes once (decision 476);
+/// an `anthropic-version` in `headers` replaces the default inside the
+/// place only (decision 461). Gemini's chats are refused before anything is
+/// sent (29a-3).
+fn outgoing_headers(endpoint: &Endpoint, carry: bool, body: bool) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    if carry {
+        for (name, value) in &endpoint.headers {
+            if let (Ok(name), Ok(value)) = (
+                HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                headers.append(name, value);
+            }
+        }
+        let key = endpoint.api_key.as_deref().and_then(|key| {
+            let (name, value) = match endpoint.protocol {
+                Protocol::Anthropic => (HeaderName::from_static("x-api-key"), key.to_owned()),
+                Protocol::OpenAi | Protocol::Gemini => (AUTHORIZATION, format!("Bearer {key}")),
+            };
+            // A key no header can carry is not sent; the provider refuses.
+            let mut value = HeaderValue::from_str(&value).ok()?;
+            value.set_sensitive(true);
+            Some((name, value))
+        });
+        if let Some((name, value)) = key {
+            headers.insert(name, value);
+        }
+    }
+    if body {
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    }
+    if endpoint.protocol == Protocol::Anthropic && !headers.contains_key("anthropic-version") {
+        headers.insert(
+            "anthropic-version",
+            HeaderValue::from_static(ANTHROPIC_VERSION),
+        );
+    }
+    headers
 }
 
 /// Whether a provider may redirect to `next` (decision 439): an address
@@ -285,7 +337,7 @@ async fn checked(reply: reqwest::Response, name: &str) -> Result<Fetched, ApiErr
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.starts_with("text/event-stream"));
-    Ok(Fetched { reply, streamed })
+    Ok(Fetched::Passed { reply, streamed })
 }
 
 /// The 502 for a request that failed: `upstream_connect` when no
@@ -314,3 +366,7 @@ fn unreachable(name: &str, detail: &str) -> ApiError {
         format!("could not reach the provider for model {name}: {detail}"),
     )
 }
+
+#[cfg(test)]
+#[path = "online-tests.rs"]
+mod tests;

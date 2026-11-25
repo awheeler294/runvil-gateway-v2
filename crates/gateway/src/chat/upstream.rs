@@ -17,6 +17,7 @@
 
 use std::time::Duration;
 
+use axum::body::{Body, Bytes};
 use axum::http::header::{CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
@@ -25,6 +26,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::limits::Clock;
+use super::stream::Translation;
 use super::{Relay, stream};
 use crate::http::error::{ApiError, ErrorType};
 use crate::llama::models::Upstream;
@@ -38,13 +40,26 @@ const MESSAGE_LIMIT: usize = 4096;
 /// plenty for the message kept.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
-/// A model server's 2xx reply, its body not read yet.
+/// A model server's or provider's 2xx reply.
 #[derive(Debug)]
-pub(super) struct Fetched {
-    /// The reply.
-    pub(super) reply: reqwest::Response,
-    /// Whether it is an event stream.
-    pub(super) streamed: bool,
+pub(super) enum Fetched {
+    /// Passed on as it arrives, its body not read yet.
+    Passed {
+        /// The reply.
+        reply: reqwest::Response,
+        /// Whether it is an event stream.
+        streamed: bool,
+    },
+    /// An event stream translated as it arrives (S-16.17).
+    Translated {
+        /// The reply, its body not read yet.
+        reply: reqwest::Response,
+        /// The translation its stream goes through.
+        translation: Box<dyn Translation>,
+    },
+    /// A plain reply read whole and translated (S-16.16): the JSON sent
+    /// with status 200.
+    Whole(Bytes),
 }
 
 /// A request to a model server still on its way, on a task of its own; it
@@ -162,18 +177,36 @@ async fn fetch_now(request: reqwest::RequestBuilder, name: String) -> Result<Fet
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.starts_with("text/event-stream"));
-    Ok(Fetched { reply, streamed })
+    Ok(Fetched::Passed { reply, streamed })
 }
 
 /// The answer passing `fetched` on with its own status and headers, its
 /// body within `clock`'s limits.
 fn respond(fetched: Fetched, clock: Clock, name: &str) -> Response {
-    let Fetched { reply, streamed } = fetched;
+    let (reply, streamed) = match fetched {
+        Fetched::Passed { reply, streamed } => (reply, streamed),
+        Fetched::Translated { reply, translation } => {
+            let body = stream::events(reply, clock, name, Some(translation));
+            let mut response = Response::new(body);
+            set_stream_headers(
+                response.headers_mut(),
+                HeaderValue::from_static("text/event-stream"),
+            );
+            return response;
+        }
+        Fetched::Whole(bytes) => {
+            let mut response = Response::new(Body::from(bytes));
+            response
+                .headers_mut()
+                .insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+            return response;
+        }
+    };
     let status = reply.status();
     let content_type = reply.headers().get(CONTENT_TYPE).cloned();
     let length = reply.headers().get(CONTENT_LENGTH).cloned();
     let mut response = if streamed {
-        Response::new(stream::events(reply, clock, name))
+        Response::new(stream::events(reply, clock, name, None))
     } else {
         Response::new(stream::plain(reply, clock))
     };

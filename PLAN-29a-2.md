@@ -342,3 +342,86 @@ Left for 16.10: sending the body to `<base_url>/messages` with the headers,
 reading replies through these functions within the time limits, the
 `upstream_transport` and `upstream_protocol` errors, the fake's Anthropic
 mode and the outside tests.
+
+## Done: 29a-2 (b), chats reach Anthropic end to end (milestone 16.10)
+
+What the Gateway now does:
+- A chat to a model on an `anthropic` connection is no longer refused.
+  After S-16.9's checks, the translated body goes to `<base_url>/messages`
+  with the key as `x-api-key`, `anthropic-version: 2023-06-01` (or the
+  endpoint's own), the endpoint's `headers`, and nothing of the caller's;
+  no `Authorization`. On a redirect that leaves the endpoint's place, the
+  key and the endpoint's headers stay behind; the default version goes on
+  every hop (decision 461).
+- The answer comes back in OpenAI's shape: a plain reply read whole
+  (at most 16 MiB) and translated; a stream translated chunk by chunk
+  through the same relay as passed-on streams, so it gets the same
+  keep-alives, early stream, first-word and stall limits, caller-gone
+  stop and error events. A long steady thinking phase is never cut
+  (bug report runvil#70). Thinking text arrives as `reasoning_content`.
+- Errors: Anthropic's own error answers keep their status, its words and
+  `Retry-After`; a reply that breaks off is 502 `upstream_transport`; one
+  that is not JSON is 502 `upstream_protocol`; an `error` event in the
+  stream ends it with one error event, no `[DONE]`.
+- Keys are never logged (tested with the log at `debug`).
+
+Files: `chat/online.rs` (the address, key style and version),
+new `chat/online/translate.rs` (+ tests), `chat/upstream.rs` (`Fetched`
+is now passed on, translated stream, or whole translated reply),
+`chat/stream.rs` (the translation step; split: its error-event helpers
+moved to new `chat/stream/errors.rs`), new `chat/stream-translate-tests.rs`;
+the fake: `gateway-fakes/src/provider.rs` and new `provider/anthropic.rs`;
+outside tests: new `tests/online_anthropic.rs` with its parts in
+`tests/online_anthropic/` (split to stay under 500 lines).
+not-yet-built.txt: S-16.1, S-16.15 and S-16.16 go; S-16.17 keeps only the
+request id (feature 18, like S-16.7's line); S-8.7, S-8.9, S-16.6, S-16.8,
+S-16.9, S-16.14, S-16.21, S-16.22 and S-16.23 keep only their Gemini or
+other-feature parts.
+
+Decisions taken (proposed, easy to change):
+473. A plain reply whose first bytes are late is 504 `first_token_timeout`
+     (S-8.5's rule for late headers); one that stalls while it is read
+     whole is 504 `stream_stall_timeout` ("the reply stalled for N s").
+     The spec is silent here: S-8.6 says a plain reply is cut off, but a
+     translated one has sent nothing yet, and S-16.21 names no status for
+     it.
+474. When the endpoint's `headers` set `anthropic-version`, a redirect
+     outside its place sends the default `2023-06-01` instead (decision
+     461's reading).
+475. A key that no header can carry is not sent; the provider then refuses
+     (S-16.13's path).
+476. When a connection's own `headers` name the key's header (`x-api-key`
+     for Anthropic, `Authorization` for OpenAI-style) or `Content-Type`,
+     the Gateway's value replaces it, so each goes once; without a usable
+     key, such a header is sent as written. An `anthropic-version` in
+     `headers` replaces the default (S-16.1). The spec (S-16.6, S-16.13,
+     S-16.14) is silent on a header named twice. Review fix.
+
+Review fixes (after the first review): outside tests for decision 473
+(late and stalled plain bodies), for redirects (a same-place 307 and 308
+send the key and body again; a 301 and 302 become a `GET` without a body;
+a metadata address, `localhost` by another name and another port are
+refused with `upstream_connect`), and for decision 476. A redirect to
+another host or from `https` to `http` can't be faked from outside (the
+fake serves plain `http` on this computer), so inside tests in
+`chat/online-tests.rs` cover the headers sent there. The headers of a
+request are now built in one place (`outgoing_headers` in
+`chat/online.rs`). The fake got `first_pause_ms`.
+
+Known, not changed: a `"stream": true` chat whose provider answers with a
+plain (not event-stream) reply after the early stream has opened (S-8.2)
+gets that reply's JSON inside the event stream, as on the OpenAI-style
+path. Anthropic answers a streamed request with an event stream, so this
+needs a provider that ignores `stream`.
+
+What's left: the admin routes (16.11, 16.12) and the page (16.13).
+
+### How you try it (Notepad build, after 16.10)
+As "Before the page exists" above: swap in the new build with
+`SWAP-IN-NEW-GATEWAY.cmd`; copy `%USERPROFILE%\.runvil\gateway.toml`
+somewhere safe; in Notepad add the `[[endpoint]]` (`protocol =
+"anthropic"`, your `sk-ant-...` key) and the `[[model]]` shown there;
+save, quit the Gateway from its tray icon, start Workshop, pick
+`anthropic/claude-sonnet-5-5` and chat. Thinking text, if any, shows
+apart from the answer. To undo: put the copy back, or
+`SWITCH-BACK-GATEWAY.cmd`.

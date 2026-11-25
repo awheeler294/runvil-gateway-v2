@@ -172,9 +172,9 @@ S-8.3
 S-8.4
 S-8.5  partly built: the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`); time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
 S-8.6  partly built: the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`)
-S-8.7  partly built: only the `upstream_transport`, first-word and stall rows for local models; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24), the online provider's message and the Anthropic routes' `event: error` (S-4.8)
+S-8.7  partly built: only the `upstream_transport`, first-word and stall rows; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24) and the Anthropic routes' `event: error` (S-4.8)
 S-8.8  partly built: the Anthropic routes' `event: error` (S-4.8); the out-of-room explanation of S-8.25
-S-8.9  partly built: the reader for translated online streams only (16.9), not yet used by the relay (16.10); the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
+S-8.9  partly built: Gemini's translated streams (29a-3); the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
 S-8.10
 S-8.11
 S-8.12
@@ -421,24 +421,21 @@ S-15.42
 S-15.43
 S-15.44
 S-15.45
-S-16.1  partly built: the `anthropic-version` header (29a-2)
 S-16.4
 S-16.5  partly built: embeddings and rerank (feature 21) and the other chat routes (feature 14); the chat route's kind check is built
-S-16.6  partly built: the `anthropic` and `gemini` key styles (29a-2, 29a-3) and routes other than chat completions (features 14 and 21)
+S-16.6  partly built: the `gemini` key style (29a-3) and routes other than chat completions (features 14 and 21)
 S-16.7  partly built: the request id (S-8.17, feature 18)
-S-16.8  partly built: the Anthropic `system` turns and the translations (S-5.7, S-16.15, S-16.18: features 14, 29a-2, 29a-3)
-S-16.9  partly built: chats to `anthropic` and `gemini` connections are refused after the checks until 29a-2 and 29a-3; `/v1/messages`'s `system` turns (feature 14)
+S-16.8  partly built: the Anthropic `system` turns of `/v1/messages` and Gemini's translation (S-5.7, S-16.18: features 14 and 29a-3)
+S-16.9  partly built: chats to `gemini` connections are refused after the checks until 29a-3; `/v1/messages`'s `system` turns (feature 14)
 S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
-S-16.14
-S-16.15  partly built: the body as a plain function only (16.9); sending it to `<base_url>/messages` with S-16.14's headers (16.10)
-S-16.16  partly built: the translation as a plain function only (16.9); used on Anthropic's replies, and a body that is not JSON (16.10)
-S-16.17  partly built: the translation as a plain function only (16.9); used on Anthropic's streams with S-16.7's headers and the request id (16.10, feature 18)
+S-16.14  partly built: the route (feature 14); only its header rule is built, used by S-16.15
+S-16.17  partly built: the request id (S-8.17, feature 18)
 S-16.18
 S-16.19
 S-16.20
-S-16.21  partly built: the translated replies' rows (`upstream_transport`, `upstream_protocol` for a body that is not JSON: 29a-2, 29a-3)
-S-16.22  partly built: Anthropic's `error` event as a plain function only (16.9), used from 16.10; Gemini's (29a-3)
-S-16.23  partly built: the reader as a plain function only (16.9); used on Anthropic's streams (16.10) and Gemini's (29a-3)
+S-16.21  partly built: Gemini's translated replies (29a-3); `/v1/messages` (S-16.14, feature 14)
+S-16.22  partly built: Gemini's error events (29a-3)
+S-16.23  partly built: Gemini's streams (29a-3)
 S-16.27  partly built: a key with the `stage` scope staging the connection with its key `missing` (E-3.5, feature 27)
 S-16.32  partly built: the Settings page's part (S-20, feature 34a): offering the sheet's providers and models, and a new connection's address and `${NAME}` key from the sheet (`openai_base_url`, `env_vars`; decision 444)
 S-16.33

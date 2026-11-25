@@ -21,13 +21,21 @@
 //! A plain reply is passed on as it arrives; one that breaks, or runs out
 //! of time the same way, is cut off. A streamed request whose reply is slow
 //! gets an early stream first ([`early`], S-8.2).
+//!
+//! A provider's stream in another format goes through a [`Translation`]
+//! instead of being split and passed on (S-16.17, S-16.23): its chunks get
+//! the same keep-alives, time limits, caller-gone stop and error events. Any
+//! whole event from the provider is its first word (decision 464); a stream
+//! the translation ends (its ending, or the provider's error event) ends
+//! well, and one that breaks ends with `upstream_transport` (S-8.7).
 
 use std::collections::VecDeque;
 use std::convert::Infallible;
+use std::fmt;
 use std::io;
 
 use axum::body::{Body, Bytes};
-use serde_json::{Map, Value, json};
+use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
@@ -35,6 +43,21 @@ use super::limits::{Clock, Expired, sleep_until};
 use super::sse::{Splitter, data};
 use super::upstream::{Fetched, Pending};
 use crate::startup::causes;
+
+mod errors;
+
+use errors::error_event;
+
+/// A provider's stream translated into OpenAI chunks as it arrives.
+pub(super) trait Translation: Send + fmt::Debug {
+    /// Takes the provider's `bytes`: whether they completed any event, and
+    /// the text to send.
+    fn push(&mut self, bytes: &[u8]) -> (bool, Vec<String>);
+    /// The provider's stream ended: the text left to send.
+    fn end(&mut self) -> Vec<String>;
+    /// Whether the translated stream is over, so nothing more is read.
+    fn finished(&self) -> bool;
+}
 
 /// The comment sent while the model server is silent (S-8.1).
 const KEEP_ALIVE: &[u8] = b": keep-alive\n\n";
@@ -168,14 +191,18 @@ pub(super) fn early(pending: Pending, clock: Clock, model: &str) -> Body {
                             let next = Early::Waiting(pending, clock, model);
                             return Some((Ok(Bytes::from_static(KEEP_ALIVE)), Some(next)));
                         }
-                        Some(Ok(Fetched {
+                        Some(Ok(Fetched::Passed {
                             reply,
                             streamed: true,
                         })) => Early::Events(Events::new(read(reply), clock, &model)),
-                        Some(Ok(Fetched { reply, .. })) => Early::Plain(Plain {
+                        Some(Ok(Fetched::Passed { reply, .. })) => Early::Plain(Plain {
                             pieces: read(reply),
                             clock,
                         }),
+                        Some(Ok(Fetched::Translated { reply, translation })) => Early::Events(
+                            Events::new(read(reply), clock, &model).translating(translation),
+                        ),
+                        Some(Ok(Fetched::Whole(bytes))) => Early::Ending(VecDeque::from([bytes])),
                         Some(Err(error)) => {
                             let event = json!({"error": error.object()});
                             Early::Ending(VecDeque::from([
@@ -206,9 +233,15 @@ pub(super) fn early(pending: Pending, clock: Clock, model: &str) -> Body {
 }
 
 /// An event-stream reply's body for the model `model`, within `clock`'s
-/// limits (S-8.1, S-8.5 to S-8.8).
-pub(super) fn events(reply: reqwest::Response, clock: Clock, model: &str) -> Body {
-    let state = Events::new(read(reply), clock, model);
+/// limits (S-8.1, S-8.5 to S-8.8), through `translation` when given.
+pub(super) fn events(
+    reply: reqwest::Response,
+    clock: Clock,
+    model: &str,
+    translation: Option<Box<dyn Translation>>,
+) -> Body {
+    let mut state = Events::new(read(reply), clock, model);
+    state.translation = translation;
     let stream = futures_util::stream::unfold(state, |mut state| async move {
         let bytes = state.next().await?;
         Some((Ok::<Bytes, Infallible>(bytes), state))
@@ -232,6 +265,8 @@ struct Events {
     ended_well: bool,
     /// Whether nothing more is to be read.
     finished: bool,
+    /// The translation the provider's stream goes through, if any.
+    translation: Option<Box<dyn Translation>>,
 }
 
 impl Events {
@@ -246,7 +281,14 @@ impl Events {
             at_boundary: true,
             ended_well: false,
             finished: false,
+            translation: None,
         }
+    }
+
+    /// The same stream, through `translation`.
+    fn translating(mut self, translation: Box<dyn Translation>) -> Self {
+        self.translation = Some(translation);
+        self
     }
 
     /// The next bytes to send; `None` at the end.
@@ -298,11 +340,32 @@ impl Events {
             return;
         }
         self.clock.piece(now);
+        if let Some(translation) = self.translation.as_mut() {
+            let (any, sent) = translation.push(bytes);
+            let over = translation.finished();
+            if any {
+                self.clock.first_word(now);
+            }
+            self.send_all(sent);
+            if over {
+                self.ended_well = true;
+                self.finished = true;
+                self.pieces.close();
+            }
+            return;
+        }
         for event in self.splitter.push(bytes) {
             self.event(event, now);
             if self.finished {
                 break;
             }
+        }
+    }
+
+    /// Queues each of `texts` to be sent.
+    fn send_all(&mut self, texts: Vec<String>) {
+        for text in texts {
+            self.send(Bytes::from(text));
         }
     }
 
@@ -349,6 +412,14 @@ impl Events {
     /// The model server's body ended: what is left is passed on, then the
     /// Gateway's error event when it ended without `data: [DONE]` (S-8.7).
     fn end(&mut self) {
+        if let Some(translation) = self.translation.as_mut() {
+            // A translated stream's ending is the translation's (S-16.17).
+            let sent = translation.end();
+            self.send_all(sent);
+            self.ended_well = true;
+            self.finished = true;
+            return;
+        }
         let rest = self.splitter.take();
         if !rest.is_empty() {
             self.event(rest, Instant::now());
@@ -399,71 +470,6 @@ impl Events {
     }
 }
 
-/// `event` with its data `data` in the contract's shape, when it is the
-/// model server's error event (S-8.8); `None` otherwise. Its other lines
-/// keep their places, and its data becomes one line.
-fn error_event(event: &[u8], data: &str) -> Option<Vec<u8>> {
-    let Ok(Value::Object(mut object)) = serde_json::from_str::<Value>(data) else {
-        return None;
-    };
-    let error = object.get_mut("error")?;
-    *error = contract_error(error);
-    let mut out = String::new();
-    let mut placed = false;
-    for line in String::from_utf8_lossy(event).lines() {
-        if line.is_empty() {
-            continue;
-        }
-        if line.starts_with("data:") {
-            if !placed {
-                out.push_str("data: ");
-                out.push_str(&Value::Object(object.clone()).to_string());
-                out.push('\n');
-                placed = true;
-            }
-        } else {
-            out.push_str(line);
-            out.push('\n');
-        }
-    }
-    out.push('\n');
-    Some(out.into_bytes())
-}
-
-/// The model server's error object `error` in the contract's shape
-/// (S-8.8): its own message, `type` and `code` by S-4.18's rule read from
-/// its numeric `code` (else its `type`), its other fields kept.
-pub(super) fn contract_error(error: &Value) -> Value {
-    let mut object = match error {
-        Value::Object(object) => object.clone(),
-        other => {
-            let mut object = Map::new();
-            object.insert("message".to_owned(), other.clone());
-            object
-        }
-    };
-    let numeric = object.get("code").and_then(Value::as_u64);
-    let named = object.get("type").and_then(Value::as_str);
-    let (kind, code) = match (numeric, named) {
-        (Some(429), _) => ("rate_limit_error", "upstream_rate_limited"),
-        (Some(401 | 403), _) => ("authentication_error", "upstream_client_error"),
-        (Some(400..=499), _)
-        | (None, Some("invalid_request_error" | "exceed_context_size_error")) => {
-            ("invalid_request_error", "upstream_client_error")
-        }
-        _ => ("server_error", "upstream_error"),
-    };
-    let message = match object.get("message") {
-        Some(Value::String(message)) => message.clone(),
-        Some(other) => other.to_string(),
-        None => error.to_string(),
-    };
-    object.insert("message".to_owned(), Value::String(message));
-    object.insert("type".to_owned(), Value::String(kind.to_owned()));
-    object.insert("code".to_owned(), Value::String(code.to_owned()));
-    Value::Object(object)
-}
-
 #[cfg(test)]
 #[path = "stream-tests.rs"]
 mod tests;
@@ -471,3 +477,7 @@ mod tests;
 #[cfg(test)]
 #[path = "stream-limits-tests.rs"]
 mod limits_tests;
+
+#[cfg(test)]
+#[path = "stream-translate-tests.rs"]
+mod translate_tests;

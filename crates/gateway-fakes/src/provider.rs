@@ -11,6 +11,13 @@
 //! which answers normally. [`Rule`]s give any other status, such as a rate
 //! limit with `Retry-After`. Every request is recorded in
 //! `<folder>/requests.jsonl`, with its port, before it is answered.
+//!
+//! `POST <any>/messages` answers as Anthropic does ([`AnthropicConfig`],
+//! chosen by `anthropic` in the settings file).
+
+mod anthropic;
+
+pub use anthropic::{AnthropicConfig, FakeToolUse};
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -45,6 +52,8 @@ pub struct ProviderConfig {
     pub rules: Vec<Rule>,
     /// Send the chosen answers' bodies in pieces, with no `Content-Length`.
     pub rules_unsized: bool,
+    /// What `POST <any>/messages` answers (Anthropic's format).
+    pub anthropic: AnthropicConfig,
 }
 
 /// What the routes share.
@@ -115,6 +124,10 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
             return crate::http::unsized_answer(&rule);
         }
         return rule_answer(&rule);
+    }
+    if received.method == "POST" && received.path.ends_with("/messages") {
+        let body: Value = serde_json::from_slice(&received.body).unwrap_or(Value::Null);
+        return anthropic::answer_messages(&config.anthropic, &body);
     }
     if received.method != "POST" || !received.path.ends_with("/chat/completions") {
         return answer(404, &[], "not found");
