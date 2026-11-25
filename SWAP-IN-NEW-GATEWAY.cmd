@@ -2,7 +2,8 @@
 rem Puts the new Gateway (this folder's target\release\runvil-gateway.exe)
 rem in place of Workshop's own, for the owner to double-click (PLAN.md,
 rem "Each time the owner tries the new Gateway"). It never ends a program:
-rem if a Gateway is still running it stops and says so. The first time, it
+rem if the Gateway in Workshop's folder still runs it stops and says so
+rem (test Gateways elsewhere are left alone). The first time, it
 rem keeps Workshop's own Gateway as runvil-gateway.exe.original, so
 rem SWITCH-BACK-GATEWAY.cmd can put it back. It can also back up the .runvil
 rem folder first, without its downloaded models. Only the owner runs this;
@@ -28,12 +29,15 @@ if not exist "%INSTALL%\" (
   echo Workshop's folder %INSTALL% is not there. Is Workshop installed?
   goto :end
 )
-tasklist /FI "IMAGENAME eq runvil-gateway.exe" /NH 2>nul | find /I "runvil-gateway.exe" >nul
-if not errorlevel 1 (
-  echo A Gateway is still running. In Workshop choose "Quit everything",
-  echo check Task Manager shows no runvil-gateway.exe, then try again.
-  goto :end
-)
+call :installed_running
+if not defined RUNNING goto :not_running
+echo The Gateway in Workshop's folder is still running ^(or its file is in
+echo use^). Quit it from the
+echo Runvil tray icon ^(right-click it, then Quit^), then try again.
+echo Any other runvil-gateway.exe in Task Manager is a test Gateway from the
+echo gateway-v2 folder: leave them running, they are not in the way.
+goto :end
+:not_running
 
 if not exist "%HOMEDIR%\.runvil\" goto :swap
 choice /C YN /M "Back up your .runvil folder first (recommended before trying new settings work)"
@@ -65,6 +69,18 @@ if errorlevel 8 (
 )
 echo Backed up to %BACKUP%.
 set "BACKED_UP=1"
+exit /b 0
+
+:installed_running
+rem Sets RUNNING while Workshop's runvil-gateway.exe (OLD) is running: a
+rem running program's file cannot be opened for writing, however its path
+rem is written. Test Gateways run under the same name from this folder's target
+rem folder: they are left out, and never ended
+rem (KNOWN-PROBLEMS.md, the connection resets of 2026-11-24). If the file
+rem cannot be checked at all, it counts as running.
+set "RUNNING="
+powershell -NoProfile -Command "try { if (Test-Path -LiteralPath $env:OLD) { [IO.File]::Open($env:OLD, 'Open', 'ReadWrite', 'None').Close() }; exit 0 } catch { exit 1 }"
+if errorlevel 1 set "RUNNING=1"
 exit /b 0
 
 :end

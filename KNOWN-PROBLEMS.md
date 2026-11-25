@@ -825,6 +825,18 @@ closed by the remote host") on a connection to the test Gateway:
 The same code passed every check in the two pushes just before
 (c1180ac, 5f32240). What else was running: no helpers, no other cargo; a
 `runvil-gateway.exe` not started by these sessions (pid 21744), left alone.
-Not yet explained. First job of sprint 16: find why the test Gateway (or
-Windows) resets these connections, for example a connection limit or
-cut-off firing early under the full run's load.
+**Cause (sprint 16, milestone 16.1; the owner confirmed it, 2026-11-25):**
+not the Gateway. At that moment the owner was swapping in the new Gateway.
+SWAP-IN-NEW-GATEWAY.cmd refused while *any* `runvil-gateway.exe` ran, and the
+test Gateways (dozens during a full run, started from `target\debug` under
+that same name) counted; it told the owner to make Task Manager show none,
+so the owner ended them there, cutting off the three tests mid-request.
+Nothing else clashes: test builds show no tray icon, use a stand-in for the
+registry, never touch the real `.runvil` folder (the safeguard), bind a
+port of their own (`127.0.0.1:0`), and Workshop only ever stops the
+Gateway named in the real `.runvil\run\gateway.json` (`POST /shutdown`;
+its code never ends a program by name).
+**Fix:** both swap files now wait only for a Gateway running from
+Workshop's folder, and say to leave other `runvil-gateway.exe` alone
+(tests in `crates/xtask/src/swap_scripts-tests.rs`, written first). Not
+rerun-and-ignored.

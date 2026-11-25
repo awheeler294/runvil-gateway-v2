@@ -22,6 +22,7 @@ mod lexer;
 mod openapi_check;
 mod outside_only;
 mod registry;
+mod swap_scripts;
 mod ts;
 mod ts_gen;
 mod web;
