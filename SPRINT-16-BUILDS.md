@@ -12,3 +12,6 @@ on what's new. Newest last.
 - **16.3, feature 34a part a: the Remote page's workings, behind the scenes.**
   The page learned to read your connections, the cloud model sheet and the waiting changes, and to apply or
   revert them; nothing you can see changes yet (the screens follow your OK on the sketch).
+- **16.4, feature 34a part b: the "changes not applied" bar (your approved sketch).**
+  When a setting is changed but not yet in use (for now, by Workshop or a program), every screen shows the orange
+  bar with Review, Apply and Revert; keys show only as "(new key)", and a change needing a restart says so.

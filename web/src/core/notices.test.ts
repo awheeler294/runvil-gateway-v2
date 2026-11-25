@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Shown, dismiss, notify, watch } from "./notices.ts";
+import { type Shown, clearNotices, dismiss, notify, setRestart, watch } from "./notices.ts";
 
 test("s20_6_a_notices_watcher_hears_changes_until_its_stop", () => {
   const heard: Shown[] = [];
@@ -21,4 +21,28 @@ test("s20_6_a_notices_watcher_hears_changes_until_its_stop", () => {
   }
   notify("error", "later");
   assert.equal(heard.length, 2, "nothing is heard after the stop");
+});
+
+test("s20_21_the_restart_notice_stays_and_cannot_be_closed", () => {
+  const heard: Shown[] = [];
+  const stop = watch((now) => heard.push(now));
+  assert.equal(heard[0]?.restart, null, "none at first");
+  setRestart("Restart the Gateway for these changes: Quit it from the tray and start it again.");
+  setRestart("Restart the Gateway for these changes: Quit it from the tray and start it again.");
+  assert.equal(heard.length, 2, "told once");
+  assert.equal(heard[1]?.restart, "Restart the Gateway for these changes: Quit it from the tray and start it again.");
+  assert.deepEqual(heard[1]?.notices, heard[0]?.notices, "it is not one of the notices that close");
+  stop();
+});
+
+test("s20_6_the_notices_are_cleared_but_not_the_restart_notice_or_banner", () => {
+  const heard: Shown[] = [];
+  const stop = watch((now) => heard.push(now));
+  notify("error", "an old refusal");
+  setRestart("Restart the Gateway for these changes: Quit it from the tray and start it again.");
+  clearNotices();
+  const now = heard.at(-1);
+  assert.deepEqual(now?.notices, []);
+  assert.equal(now?.restart, "Restart the Gateway for these changes: Quit it from the tray and start it again.");
+  stop();
 });

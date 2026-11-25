@@ -16,6 +16,10 @@ function line(className: string, role: "alert" | "status", text: string): HTMLEl
 /** Everything in `now`, in order of weight. */
 function lines(now: Shown): HTMLElement[] {
   const drawn: HTMLElement[] = [];
+  // The restart notice first; it has no close (S-20.21).
+  if (now.restart !== null) {
+    drawn.push(line("rv-restart", "status", now.restart));
+  }
   if (now.waiting !== null) {
     drawn.push(line("rv-waiting", "status", now.waiting));
   }

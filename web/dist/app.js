@@ -103,11 +103,11 @@
 
   // src/core/frame.ts
   var PRODUCT = "Runvil Gateway";
-  function element(tag, className, text8) {
+  function element(tag, className, text9) {
     const made = document.createElement(tag);
     made.className = className;
-    if (text8 !== void 0) {
-      made.textContent = text8;
+    if (text9 !== void 0) {
+      made.textContent = text9;
     }
     return made;
   }
@@ -204,7 +204,7 @@
 
   // src/core/notices.ts
   var UNREACHABLE = "Can't reach the Gateway. Is it running?";
-  var shown = { notices: [], unreachable: false, alert: null, waiting: null };
+  var shown = { notices: [], unreachable: false, alert: null, waiting: null, restart: null };
   var watchers = /* @__PURE__ */ new Set();
   function change(next) {
     shown = next;
@@ -212,11 +212,16 @@
       watcher(shown);
     }
   }
-  function notify(kind, text8) {
-    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text8)) {
+  function notify(kind, text9) {
+    if (shown.notices.some((notice) => notice.kind === kind && notice.text === text9)) {
       return;
     }
-    change({ ...shown, notices: [...shown.notices, { kind, text: text8 }] });
+    change({ ...shown, notices: [...shown.notices, { kind, text: text9 }] });
+  }
+  function clearNotices() {
+    if (shown.notices.length > 0) {
+      change({ ...shown, notices: [] });
+    }
   }
   function dismiss(notice) {
     change({ ...shown, notices: shown.notices.filter((known) => known !== notice) });
@@ -229,11 +234,16 @@
   function isUnreachable() {
     return shown.unreachable;
   }
-  function setAlert(text8) {
-    change({ ...shown, alert: text8, unreachable: false });
+  function setAlert(text9) {
+    change({ ...shown, alert: text9, unreachable: false });
   }
-  function setWaiting(text8) {
-    change({ ...shown, waiting: text8 });
+  function setWaiting(text9) {
+    change({ ...shown, waiting: text9 });
+  }
+  function setRestart(text9) {
+    if (shown.restart !== text9) {
+      change({ ...shown, restart: text9 });
+    }
   }
   function watch(watcher) {
     const own = (now) => watcher(now);
@@ -295,9 +305,9 @@
     const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     return type === "application/json" || type.endsWith("+json");
   }
-  function parsed(text8) {
+  function parsed(text9) {
     try {
-      return JSON.parse(text8);
+      return JSON.parse(text9);
     } catch {
       return void 0;
     }
@@ -464,7 +474,7 @@
   // src/core/store.ts
   function makeStore(initial, start2) {
     let value = initial;
-    let text8 = JSON.stringify(initial);
+    let text9 = JSON.stringify(initial);
     const watchers2 = /* @__PURE__ */ new Set();
     let working;
     return {
@@ -489,17 +499,554 @@
       },
       set(next) {
         const nextText = JSON.stringify(next);
-        if (nextText === text8) {
+        if (nextText === text9) {
           return;
         }
         value = next;
-        text8 = nextText;
+        text9 = nextText;
         for (const watcher of [...watchers2]) {
           watcher(value);
         }
       }
     };
   }
+
+  // src/services/fields.ts
+  function at(value, key) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
+  }
+  function objectOf(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function text(value, fallback) {
+    return typeof value === "string" ? value : fallback;
+  }
+  function filled(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function list(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  // src/services/refusals.ts
+  var STALE = "The settings changed since you opened this. Check your change and save again.";
+  function isJson2(contentType) {
+    const type = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    return type === "application/json" || type.endsWith("+json");
+  }
+  function jsonBody(answer) {
+    if (answer === void 0 || !isJson2(answer.contentType)) {
+      return void 0;
+    }
+    try {
+      return JSON.parse(answer.body);
+    } catch {
+      return void 0;
+    }
+  }
+  function readRefusal(answer) {
+    if (answer === void 0 || answer.status < 400 || answer.status === 401) {
+      return void 0;
+    }
+    const error = at(jsonBody(answer), "error");
+    const message = at(error, "message");
+    if (typeof message !== "string") {
+      return void 0;
+    }
+    const problems = list(at(error, "errors")).filter((problem) => objectOf(problem) !== void 0).map((problem) => ({ pointer: text(at(problem, "pointer"), ""), message: text(at(problem, "message"), "") }));
+    return { status: answer.status, code: text(at(error, "code"), ""), message, problems };
+  }
+
+  // src/services/review.ts
+  var RESTART_LINE = "Some of these take effect when the Gateway restarts.";
+  var RESTART_NOTICE = "Restart the Gateway for these changes: Quit it from the tray and start it again.";
+  var WHEN = {
+    apply: "at once",
+    next_request: "next request",
+    next_load: "next load",
+    next_download: "next download",
+    next_start: "next start"
+  };
+  function whenWord(applies) {
+    return WHEN[applies] ?? applies;
+  }
+  function valueText(value) {
+    if (value === null || value === void 0) {
+      return "—";
+    }
+    if (typeof value === "string") {
+      return value === "" ? '""' : value;
+    }
+    return JSON.stringify(value);
+  }
+  function readRow(value) {
+    const path = filled(at(value, "path"));
+    if (path === null) {
+      return void 0;
+    }
+    const applies = text(at(value, "applies"), "");
+    const secret = at(value, "secret") === true;
+    const running = at(value, "running");
+    const pending = at(value, "pending");
+    return {
+      path,
+      now: secret ? running === null || running === void 0 ? "—" : "(unchanged)" : valueText(running),
+      after: secret ? pending === null || pending === void 0 ? "(removed)" : "(new key)" : valueText(pending),
+      when: whenWord(applies),
+      secret,
+      restart: applies === "next_start" || at(value, "restart_required") === true
+    };
+  }
+  function readReview(value) {
+    const changes2 = at(value, "changes");
+    if (!Array.isArray(changes2)) {
+      return void 0;
+    }
+    return {
+      pending: at(value, "pending") === true,
+      revision: filled(at(value, "revision")),
+      restartRequired: at(value, "restart_required") === true,
+      fileChanged: at(value, "file_changed_since_staged") === true,
+      config: objectOf(at(value, "config")) ?? null,
+      rows: list(changes2).map(readRow).filter((row2) => row2 !== void 0)
+    };
+  }
+
+  // src/services/changes.ts
+  var DIRTY = "/admin/config-dirty";
+  var PENDING = "/admin/config-pending";
+  var APPLY = "/admin/config-apply";
+  var REVERT = "/admin/config-revert";
+  var READ_AGAIN = ["/admin/config", "/admin/endpoints", "/admin/library"];
+  var DIRTY_EVERY_MS = 5e3;
+  var APPLIED = "Settings applied";
+  var REVERTED = "Changes reverted.";
+  function readDirty(value) {
+    if (at(value, "dirty") === void 0) {
+      return void 0;
+    }
+    return { dirty: at(value, "dirty") === true, revision: filled(at(value, "revision")) };
+  }
+  function changesStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    let revision = null;
+    let failed2 = null;
+    const made = makeStore(
+      { known: false, dirty: false, busy: null, restart: false, review: null },
+      () => deps.every(DIRTY_EVERY_MS, () => ask(false))
+    );
+    const change2 = (next) => made.set({ ...made.store.now(), ...next });
+    async function ask(fresh) {
+      asked2 += 1;
+      const mine = asked2;
+      const value = await deps.ask(fresh);
+      if (value === void 0 || mine < used) {
+        return;
+      }
+      const read2 = readDirty(value);
+      if (read2 === void 0) {
+        deps.unreadable();
+        return;
+      }
+      used = mine;
+      change2({ known: true, dirty: read2.dirty });
+      const now = made.store.now();
+      if (now.busy !== null) {
+        return;
+      }
+      const newer = read2.revision !== null && read2.revision !== revision;
+      if (read2.dirty && (now.review === null || newer)) {
+        if (read2.revision !== null && read2.revision === failed2) {
+          return;
+        }
+        failed2 = await review() === void 0 ? read2.revision : null;
+      } else if (!read2.dirty && now.review !== null) {
+        change2({ review: null });
+      }
+    }
+    async function review() {
+      const value = deps.report(await deps.send("GET", PENDING, null));
+      if (value === void 0) {
+        return void 0;
+      }
+      const read2 = readReview(value);
+      if (read2 === void 0) {
+        deps.unreadable();
+        return void 0;
+      }
+      revision = read2.revision;
+      change2({ review: read2 });
+      return read2;
+    }
+    async function write(path) {
+      if (revision === null && await review() === void 0) {
+        return { kind: "failed" };
+      }
+      if (revision === null) {
+        return { kind: "failed" };
+      }
+      const answer = await deps.send("POST", `${path}?revision=${encodeURIComponent(revision)}`, null);
+      if (answer !== void 0 && answer.status === 200) {
+        return answer;
+      }
+      const refusal = readRefusal(answer);
+      if (refusal === void 0) {
+        deps.report(answer);
+        return { kind: "failed" };
+      }
+      if (refusal.status === 412) {
+        return { kind: "stale", review: await review() };
+      }
+      return { kind: "refused", refusal };
+    }
+    async function done(action, answer, words) {
+      revision = filled(at(jsonBody(answer), "revision")) ?? revision;
+      change2({ review: null });
+      deps.announce(action);
+      deps.notify("success", words);
+      deps.settled();
+      await ask(true);
+    }
+    async function alone(which, run) {
+      if (made.store.now().busy !== null) {
+        return { kind: "busy" };
+      }
+      change2({ busy: which });
+      try {
+        return await run();
+      } finally {
+        change2({ busy: null });
+      }
+    }
+    return {
+      ...made.store,
+      refresh: () => ask(true),
+      review,
+      apply: () => alone("apply", async () => {
+        const answer = await write(APPLY);
+        if (!("status" in answer)) {
+          return answer;
+        }
+        const body = jsonBody(answer);
+        const applied = at(body, "applied");
+        if (typeof applied !== "boolean") {
+          deps.unreadable();
+          return { kind: "failed" };
+        }
+        if (!applied) {
+          revision = filled(at(body, "revision")) ?? revision;
+          await ask(true);
+          return { kind: "nothing" };
+        }
+        const restartRequired = at(body, "restart_required") === true;
+        if (restartRequired) {
+          change2({ restart: true });
+        }
+        await done("apply", answer, APPLIED);
+        return { kind: "applied", restartRequired };
+      }),
+      revert: () => alone("revert", async () => {
+        const answer = await write(REVERT);
+        if (!("status" in answer)) {
+          return answer;
+        }
+        await done("revert", answer, REVERTED);
+        return { kind: "reverted" };
+      })
+    };
+  }
+  var changes = changesStore({
+    ask(fresh) {
+      if (fresh) {
+        forget(DIRTY);
+      }
+      return get(DIRTY);
+    },
+    send,
+    report,
+    every: (intervalMs, task) => every(intervalMs, task, DIRTY),
+    notify,
+    announce,
+    settled() {
+      for (const route of READ_AGAIN) {
+        askAgain(route);
+      }
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/parts/changes/controller.ts
+  var BAR_TITLE = "Changes not applied yet";
+  var APPLYING = "Applying…";
+  var REVIEW = "Review";
+  var HIDE_REVIEW = "Hide review";
+  var HAND_EDIT = "gateway.toml was changed by hand after these changes were staged: stage them again or revert them.";
+  function countText(count4) {
+    return `· ${count4} change${count4 === 1 ? "" : "s"}`;
+  }
+  function revertQuestion(count4) {
+    const stay = "and the settings in use stay as they are.";
+    if (count4 === 1) {
+      return `Revert this change? It is thrown away, ${stay}`;
+    }
+    if (count4 === null || count4 === 0) {
+      return `Revert the changes? They are thrown away, ${stay}`;
+    }
+    return `Revert all ${count4} changes? They are thrown away, ${stay}`;
+  }
+  function openBar(deps, show) {
+    const { store } = deps;
+    let open = false;
+    let asking = false;
+    let problem = null;
+    let problemAt = null;
+    let closed = false;
+    const rows = (now) => {
+      const count4 = now.review?.rows.length ?? 0;
+      return count4 === 0 ? null : count4;
+    };
+    const view = (now) => {
+      const count4 = rows(now);
+      const fileChanged = now.review?.fileChanged === true;
+      return {
+        shown: now.dirty,
+        count: count4 === null ? null : countText(count4),
+        applying: now.busy === "apply",
+        busy: now.busy !== null,
+        reviewButton: open ? HIDE_REVIEW : REVIEW,
+        question: asking ? revertQuestion(count4) : null,
+        review: open ? {
+          problem: problem ?? (fileChanged ? HAND_EDIT : null),
+          rows: now.review?.rows ?? [],
+          restartLine: now.review?.restartRequired === true ? RESTART_LINE : null
+        } : null
+      };
+    };
+    const render = () => {
+      if (!closed) {
+        show(view(store.now()));
+      }
+    };
+    const unwatch = store.watch((now) => {
+      if (now.restart) {
+        deps.restart(RESTART_NOTICE);
+      }
+      if (problem !== null && (now.review?.revision ?? null) !== problemAt) {
+        problem = null;
+      }
+      if (!now.dirty) {
+        open = false;
+        asking = false;
+        problem = null;
+      }
+      render();
+    });
+    const outcome2 = (done, staleWords) => {
+      switch (done.kind) {
+        case "refused":
+          problem = done.refusal.message;
+          open = true;
+          break;
+        case "stale":
+          problem = staleWords;
+          open = true;
+          break;
+        case "applied":
+        case "reverted":
+          open = false;
+          break;
+        default:
+          break;
+      }
+      problemAt = store.now().review?.revision ?? null;
+    };
+    const idle = () => !closed && store.now().busy === null;
+    return {
+      async press({ does }) {
+        if (closed) {
+          return;
+        }
+        switch (does) {
+          case "review":
+            open = !open;
+            render();
+            if (open && store.now().review === null) {
+              await store.review();
+            }
+            break;
+          case "apply":
+            if (!idle()) {
+              return;
+            }
+            asking = false;
+            problem = null;
+            deps.clearNotices();
+            render();
+            outcome2(await store.apply(), null);
+            break;
+          case "revert":
+            if (!idle()) {
+              return;
+            }
+            asking = true;
+            break;
+          case "no":
+            asking = false;
+            break;
+          case "yes":
+            if (!idle()) {
+              return;
+            }
+            asking = false;
+            problem = null;
+            render();
+            outcome2(await store.revert(), STALE);
+            break;
+        }
+        render();
+      },
+      stop() {
+        closed = true;
+        unwatch();
+      }
+    };
+  }
+
+  // src/parts/changes/draw.ts
+  function button(className, words, focus, act, disabled = false) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.disabled = disabled;
+    made.dataset["focus"] = focus;
+    made.addEventListener("click", act);
+    return made;
+  }
+  function line(className, role, cells) {
+    const made = element("div", className);
+    made.setAttribute("role", "row");
+    for (const [cellClass, words] of cells) {
+      const cell = element("span", cellClass, words);
+      cell.setAttribute("role", role);
+      made.append(cell);
+    }
+    return made;
+  }
+  function reviewBox(review, busy, act) {
+    const box = element("div", "rv-review");
+    if (review.problem !== null) {
+      const problem = element("div", "rv-review-problem");
+      problem.setAttribute("role", "alert");
+      problem.append(
+        element("span", "rv-review-problem-text", review.problem),
+        button("rv-review-revert rv-cbar-danger", "Revert", "problem-revert", () => act({ does: "revert" }), busy)
+      );
+      box.append(problem);
+    }
+    const table = element("div", "rv-review-table");
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", "Changes not applied");
+    table.append(
+      line("rv-review-head", "columnheader", [
+        ["rv-review-h", "Setting"],
+        ["rv-review-h", "Now"],
+        ["rv-review-h", "After"],
+        ["rv-review-h", "Takes effect"]
+      ])
+    );
+    for (const row2 of review.rows) {
+      const shown2 = line("rv-review-row", "cell", [
+        ["rv-review-path", row2.path],
+        [`rv-review-now${row2.secret ? " rv-review-key" : ""}`, row2.now],
+        [`rv-review-after${row2.secret ? " rv-review-key" : ""}`, row2.after],
+        [`rv-review-when${row2.restart ? " rv-review-restart" : ""}`, row2.when]
+      ]);
+      table.append(shown2);
+    }
+    box.append(table);
+    if (review.restartLine !== null) {
+      box.append(element("div", "rv-review-foot", review.restartLine));
+    }
+    return box;
+  }
+  function barParts(view, act) {
+    if (!view.shown) {
+      return [];
+    }
+    const bar = element("div", "rv-cbar");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", BAR_TITLE);
+    const dot = element("span", "rv-cbar-dot");
+    dot.setAttribute("aria-hidden", "true");
+    const words = element("div", "rv-cbar-text");
+    words.append(element("b", "rv-cbar-title", BAR_TITLE));
+    if (view.count !== null) {
+      words.append(" ", element("span", "rv-cbar-count", view.count));
+    }
+    const actions = element("div", "rv-cbar-actions");
+    if (view.applying) {
+      const spin = element("span", "rv-cbar-spin");
+      spin.setAttribute("aria-hidden", "true");
+      const applying = element("span", "rv-cbar-applying", APPLYING);
+      applying.setAttribute("role", "status");
+      actions.append(spin, applying);
+    }
+    actions.append(
+      button("rv-cbar-review rv-cbar-btn2", view.reviewButton, "review", () => act({ does: "review" }), view.busy),
+      button("rv-cbar-apply rv-cbar-btn", "Apply", "apply", () => act({ does: "apply" }), view.busy),
+      button("rv-cbar-revert rv-cbar-btn2", "Revert", "revert", () => act({ does: "revert" }), view.busy)
+    );
+    bar.append(dot, words, actions);
+    const drawn = [bar];
+    if (view.question !== null) {
+      const ask = element("div", "rv-cbar-confirm");
+      const buttons = element("div", "rv-cbar-confirm-actions");
+      buttons.append(
+        button("rv-cbar-yes rv-cbar-danger", "Revert", "yes", () => act({ does: "yes" })),
+        button("rv-cbar-no rv-cbar-btn2", "Cancel", "no", () => act({ does: "no" }))
+      );
+      ask.append(element("span", "rv-cbar-question", view.question), buttons);
+      drawn.push(ask);
+    }
+    if (view.review !== null) {
+      drawn.push(reviewBox(view.review, view.busy, act));
+    }
+    return drawn;
+  }
+  function focused(place2) {
+    const now = document.activeElement;
+    return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
+  }
+  function draw(host) {
+    const place2 = element("div", "rv-cbar-wrap");
+    place2.hidden = true;
+    host.append(place2);
+    let wanted;
+    const show = (view) => {
+      const now = document.activeElement;
+      if (now !== null && now !== document.body && !place2.contains(now)) {
+        wanted = void 0;
+      } else {
+        wanted = focused(place2) ?? wanted;
+      }
+      place2.replaceChildren(...barParts(view, (press) => void bar.press(press)));
+      place2.hidden = !view.shown;
+      const again = wanted === void 0 ? null : place2.querySelector(`[data-focus="${CSS.escape(wanted)}"]`);
+      if (again !== null && !again.disabled) {
+        again.focus();
+      }
+    };
+    const bar = openBar({ store: changes, restart: setRestart, clearNotices }, show);
+    return () => bar.stop();
+  }
+
+  // src/parts/changes/register.ts
+  registerPart({
+    slot: "screen.top",
+    modes: ["browser", "panel"],
+    order: 10,
+    mount: draw
+  });
 
   // src/core/hardware.ts
   var SYSTEM = "/admin/system";
@@ -531,16 +1078,16 @@
     const value = element("b", "rv-pill-value", NOT_YET);
     shown2.append(icon, value, element("span", "rv-pill-unit", look.unit));
     host.append(shown2);
-    return (text8) => {
-      value.textContent = text8;
+    return (text9) => {
+      value.textContent = text9;
     };
   }
   function hardwarePill(host, look, read2) {
     const set = pill(host, look);
     systemAnswers.watch((system) => {
-      const text8 = system === void 0 ? void 0 : read2(system);
-      if (text8 !== void 0) {
-        set(text8);
+      const text9 = system === void 0 ? void 0 : read2(system);
+      if (text9 !== void 0) {
+        set(text9);
       }
     });
   }
@@ -595,42 +1142,42 @@
   // src/services/library.ts
   var LIBRARY = "/admin/library";
   var LIST_EVERY_MS = 5e3;
-  function at(value, key) {
+  function at2(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function text(value, fallback) {
+  function text2(value, fallback) {
     return typeof value === "string" ? value : fallback;
   }
-  function readRow(value) {
-    const name = at(value, "name");
+  function readRow2(value) {
+    const name = at2(value, "name");
     if (typeof name !== "string" || name === "") {
       return void 0;
     }
-    const title = text(at(value, "title"), "");
-    const size2 = at(value, "size_bytes");
-    const files = at(value, "files");
+    const title = text2(at2(value, "title"), "");
+    const size2 = at2(value, "size_bytes");
+    const files = at2(value, "files");
     const first = Array.isArray(files) ? files[0] : void 0;
     return {
       name,
       title: title === "" ? name : title,
-      author: text(at(value, "author"), ""),
-      quant: text(at(value, "quant"), ""),
-      repo: text(at(value, "repo"), null),
-      downloaded: at(value, "downloaded") === true,
+      author: text2(at2(value, "author"), ""),
+      quant: text2(at2(value, "quant"), ""),
+      repo: text2(at2(value, "repo"), null),
+      downloaded: at2(value, "downloaded") === true,
       sizeBytes: typeof size2 === "number" && Number.isFinite(size2) && size2 > 0 ? size2 : 0,
-      state: text(at(value, "state"), "unloaded"),
-      error: text(at(value, "error"), null),
-      loaded: at(value, "loaded") === true,
-      removable: at(value, "removable") === true,
+      state: text2(at2(value, "state"), "unloaded"),
+      error: text2(at2(value, "error"), null),
+      loaded: at2(value, "loaded") === true,
+      removable: at2(value, "removable") === true,
       file: typeof first === "string" && first !== "" ? first : null
     };
   }
   function readLibrary(value) {
-    const models = at(value, "models");
+    const models = at2(value, "models");
     if (!Array.isArray(models)) {
       return void 0;
     }
-    return models.map(readRow).filter((row2) => row2 !== void 0);
+    return models.map(readRow2).filter((row2) => row2 !== void 0);
   }
   function libraryStore(deps) {
     let asked2 = 0;
@@ -668,32 +1215,32 @@
   var DOWNLOADS = "/admin/downloads";
   var RUNNING_EVERY_MS = 1e3;
   var IDLE_EVERY_MS = 5e3;
-  function at2(value, key) {
+  function at3(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function text2(value, fallback) {
+  function text3(value, fallback) {
     return typeof value === "string" ? value : fallback;
   }
-  function readRow2(value) {
-    const source = at2(value, "source");
+  function readRow3(value) {
+    const source = at3(value, "source");
     if (typeof source !== "string" || source === "") {
       return void 0;
     }
-    const id = at2(value, "id");
-    const fraction = at2(value, "fraction");
+    const id = at3(value, "id");
+    const fraction = at3(value, "fraction");
     return {
       id: typeof id === "number" && Number.isInteger(id) && id >= 0 ? id : null,
       source,
-      status: text2(at2(value, "status"), ""),
-      error: text2(at2(value, "error"), null),
+      status: text3(at3(value, "status"), ""),
+      error: text3(at3(value, "error"), null),
       fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
-      model: text2(at2(value, "model"), null),
-      startedBy: text2(at2(value, "started_by"), "download")
+      model: text3(at3(value, "model"), null),
+      startedBy: text3(at3(value, "started_by"), "download")
     };
   }
   function readDownloads(value) {
-    const rows = at2(value, "downloads");
-    return Array.isArray(rows) ? rows.map(readRow2).filter((row2) => row2 !== void 0) : void 0;
+    const rows = at3(value, "downloads");
+    return Array.isArray(rows) ? rows.map(readRow3).filter((row2) => row2 !== void 0) : void 0;
   }
   function dueToAsk(rows, sinceMs) {
     return sinceMs >= (rows.some((row2) => row2.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
@@ -799,7 +1346,7 @@
         try {
           const answer = await deps.send("POST", DOWNLOADS, JSON.stringify({ source }));
           const job = deps.report(answer);
-          const id = at2(job, "id");
+          const id = at3(job, "id");
           if (answer !== void 0 && (answer.status === 200 || answer.status === 202)) {
             if (typeof id === "number" && Number.isInteger(id)) {
               seen.add(id);
@@ -879,7 +1426,7 @@
   });
 
   // src/parts/llama-cpp/cards.ts
-  function button(className, words, act, busy = false) {
+  function button2(className, words, act, busy = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = busy;
@@ -905,8 +1452,8 @@
     box.setAttribute("role", "alertdialog");
     const actions = element("div", "rv-llama-question-actions");
     actions.append(
-      button(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
-      button("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
+      button2(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
+      button2("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
     );
     box.append(element("span", "rv-llama-question-text", asked2.text), actions);
     return [box];
@@ -926,7 +1473,7 @@
     if (view.outcome !== null) {
       const shown2 = element("div", `rv-llama-outcome ${view.outcome.kind === "ok" ? "rv-llama-done" : "rv-llama-failed"}`);
       shown2.setAttribute("role", "status");
-      shown2.append(...view.outcome.lines.map((line2) => element("div", "rv-llama-outcome-line", line2)));
+      shown2.append(...view.outcome.lines.map((line3) => element("div", "rv-llama-outcome-line", line3)));
       return [shown2];
     }
     return [];
@@ -935,7 +1482,7 @@
     if (view.notes === null) {
       return [];
     }
-    const list = element("ul", "rv-llama-notes");
+    const list2 = element("ul", "rv-llama-notes");
     for (const change2 of view.notes.items) {
       const item = element("li", "rv-llama-change");
       if (change2.tag !== null) {
@@ -949,14 +1496,14 @@
         anchor.rel = "noopener noreferrer";
         item.append(" ", anchor);
       }
-      list.append(item);
+      list2.append(item);
     }
-    for (const line2 of [view.notes.more, view.notes.problem]) {
-      if (line2 !== null) {
-        list.append(element("li", "rv-llama-more", line2));
+    for (const line3 of [view.notes.more, view.notes.problem]) {
+      if (line3 !== null) {
+        list2.append(element("li", "rv-llama-more", line3));
       }
     }
-    return [list];
+    return [list2];
   }
   function mainCard(view, act) {
     if (view.installed !== null) {
@@ -979,9 +1526,9 @@
         shown2.append(row(element("span", "rv-llama-problem", now.problem)));
       }
       if (now.updateButton !== null) {
-        const actions = row(button("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
+        const actions = row(button2("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
         if (now.notesButton !== null) {
-          actions.append(button("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
+          actions.append(button2("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
         }
         actions.classList.add("rv-llama-actions");
         shown2.append(actions);
@@ -1001,7 +1548,7 @@
         pick.append(option);
       }
       pick.addEventListener("change", () => act({ does: "pick", backend: pick.value }));
-      const actions = row(pick, button("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
+      const actions = row(pick, button2("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
       actions.classList.add("rv-llama-actions");
       shown2.append(row(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
       return [shown2];
@@ -1029,18 +1576,18 @@
     }
     const table = element("table", "rv-llama-table");
     for (const build of now.rows) {
-      const line2 = element("tr", "rv-llama-build-row");
-      line2.dataset["backend"] = build.backend;
+      const line3 = element("tr", "rv-llama-build-row");
+      line3.dataset["backend"] = build.backend;
       const name = element("td", "rv-llama-build-label", build.label);
       if (build.installed) {
         name.append(" ", element("span", "rv-llama-pill rv-llama-good", "installed"));
       }
       const action = element("td", "rv-llama-r");
       if (build.canSwitch) {
-        action.append(button("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
+        action.append(button2("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
       }
-      line2.append(element("td", "rv-llama-key", build.backend), name, element("td", "rv-llama-size", build.size), action);
-      table.append(line2);
+      line3.append(element("td", "rv-llama-key", build.backend), name, element("td", "rv-llama-size", build.size), action);
+      table.append(line3);
     }
     shown2.append(table, ...question(view, "switch", act));
     return [shown2];
@@ -1054,7 +1601,7 @@
   function fields(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text3(value) {
+  function text4(value) {
     return typeof value === "string" ? value : null;
   }
   function count(value) {
@@ -1072,10 +1619,10 @@
     return {
       state: oneOf(job.state, STATES) ?? "idle",
       operation: oneOf(job.operation, OPERATIONS),
-      message: text3(job.message),
-      toTag: text3(job.to_tag),
+      message: text4(job.message),
+      toTag: text4(job.to_tag),
       reloadRequired: job.reload_required === true,
-      error: text3(job.error),
+      error: text4(job.error),
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null
     };
   }
@@ -1085,30 +1632,30 @@
       return void 0;
     }
     return {
-      source: text3(answer.source) ?? "none",
-      reason: text3(answer.reason),
-      installedTag: text3(answer.installed_tag),
-      backend: text3(answer.backend),
-      latestTag: text3(answer.latest_tag),
+      source: text4(answer.source) ?? "none",
+      reason: text4(answer.reason),
+      installedTag: text4(answer.installed_tag),
+      backend: text4(answer.backend),
+      latestTag: text4(answer.latest_tag),
       updateAvailable: answer.update_available === true,
       ageDays: count(answer.age_days),
       updateSize: count(answer.update_size_bytes),
-      error: text3(answer.error),
+      error: text4(answer.error),
       job: readJob(answer.job)
     };
   }
   function readOption(value) {
     const option = fields(value);
-    const backend = text3(option?.backend);
+    const backend = text4(option?.backend);
     if (option === void 0 || backend === null || backend === "") {
       return void 0;
     }
     return {
       backend,
       available: option.available === true,
-      reason: text3(option.unavailable_reason),
-      tag: text3(option.release_tag) ?? "",
-      asset: text3(option.asset),
+      reason: text4(option.unavailable_reason),
+      tag: text4(option.release_tag) ?? "",
+      asset: text4(option.asset),
       size: count(option.download_size_bytes)
     };
   }
@@ -1119,11 +1666,11 @@
     }
     const options = Array.isArray(answer.options) ? answer.options : [];
     return {
-      source: text3(answer.source) ?? "none",
-      backend: text3(answer.backend),
-      automatic: text3(answer.automatic) ?? "auto",
+      source: text4(answer.source) ?? "none",
+      backend: text4(answer.backend),
+      automatic: text4(answer.automatic) ?? "auto",
       options: options.map(readOption).filter((option) => option !== void 0),
-      error: text3(answer.error),
+      error: text4(answer.error),
       job: readJob(answer.job)
     };
   }
@@ -1132,7 +1679,7 @@
   }
   function readChange(value) {
     const change2 = fields(value);
-    const summary = text3(change2?.summary);
+    const summary = text4(change2?.summary);
     if (change2 === void 0 || summary === null) {
       return void 0;
     }
@@ -1140,7 +1687,7 @@
     return {
       summary,
       links: links.flatMap((link) => {
-        const label = text3(fields(link)?.label);
+        const label = text4(fields(link)?.label);
         return label === null ? [] : [{ label, url: github(fields(link)?.url) }];
       })
     };
@@ -1150,20 +1697,20 @@
     if (answer === void 0) {
       return void 0;
     }
-    const changes = Array.isArray(answer.changes) ? answer.changes : [];
+    const changes2 = Array.isArray(answer.changes) ? answer.changes : [];
     return {
       matched: answer.matched === true,
-      changes: changes.map(readChange).filter((change2) => change2 !== void 0),
+      changes: changes2.map(readChange).filter((change2) => change2 !== void 0),
       total: count(answer.total_changes) ?? 0,
       truncated: answer.truncated === true,
       releaseUrl: github(answer.release_url),
-      error: text3(answer.error)
+      error: text4(answer.error)
     };
   }
-  function readRefusal(value) {
+  function readRefusal2(value) {
     const error = fields(fields(value)?.error);
-    const message = text3(error?.message);
-    return message === null ? void 0 : { code: text3(error?.code) ?? "", message };
+    const message = text4(error?.message);
+    return message === null ? void 0 : { code: text4(error?.code) ?? "", message };
   }
 
   // src/parts/llama-cpp/words.ts
@@ -1219,7 +1766,7 @@
   }
   function outcome(job) {
     if (job.state === "error") {
-      const lines2 = [job.message, job.error].filter((line2) => line2 !== null && line2 !== "");
+      const lines2 = [job.message, job.error].filter((line3) => line3 !== null && line3 !== "");
       return { kind: "error", lines: lines2.length > 0 ? lines2 : ["The llama.cpp job failed."] };
     }
     const tag = job.toTag === null ? "llama.cpp" : `llama.cpp ${job.toTag}`;
@@ -1558,7 +2105,7 @@
         return { ok: true, value };
       }
       if (answer !== void 0 && (answer.status === 400 || answer.status === 409)) {
-        const refusal = readRefusal(parsed(answer.body));
+        const refusal = readRefusal2(parsed(answer.body));
         if (refusal !== void 0) {
           return { ok: false, ...refusal };
         }
@@ -1571,15 +2118,15 @@
   };
   function place(host) {
     let shown2;
-    return (key, draw7) => {
-      const text8 = JSON.stringify(key);
-      if (text8 !== shown2) {
-        shown2 = text8;
-        host.replaceChildren(...draw7());
+    return (key, draw8) => {
+      const text9 = JSON.stringify(key);
+      if (text9 !== shown2) {
+        shown2 = text9;
+        host.replaceChildren(...draw8());
       }
     };
   }
-  function draw(host) {
+  function draw2(host) {
     const note = element("p", "rv-llama-page-note", "The program that runs local models.");
     const job = element("div", "rv-llama-place");
     const main = element("div", "rv-llama-place");
@@ -1602,28 +2149,31 @@
     label: "llama.cpp",
     order: 30,
     modes: ["browser", "panel"],
-    mount: draw
+    mount: draw2
   });
 
   // src/parts/notices/draw.ts
-  function line(className, role, text8) {
+  function line2(className, role, text9) {
     const shown2 = element("div", `rv-notice ${className}`);
     shown2.setAttribute("role", role);
-    shown2.append(element("span", "rv-notice-text", text8));
+    shown2.append(element("span", "rv-notice-text", text9));
     return shown2;
   }
   function lines(now) {
     const drawn = [];
+    if (now.restart !== null) {
+      drawn.push(line2("rv-restart", "status", now.restart));
+    }
     if (now.waiting !== null) {
-      drawn.push(line("rv-waiting", "status", now.waiting));
+      drawn.push(line2("rv-waiting", "status", now.waiting));
     }
     if (now.alert !== null) {
-      drawn.push(line("rv-signed-out", "alert", now.alert));
+      drawn.push(line2("rv-signed-out", "alert", now.alert));
     } else if (now.unreachable) {
-      drawn.push(line("rv-unreachable", "alert", UNREACHABLE));
+      drawn.push(line2("rv-unreachable", "alert", UNREACHABLE));
     }
     for (const notice of now.notices) {
-      const shown2 = line(notice.kind === "error" ? "rv-error" : "rv-success", notice.kind === "error" ? "alert" : "status", notice.text);
+      const shown2 = line2(notice.kind === "error" ? "rv-error" : "rv-success", notice.kind === "error" ? "alert" : "status", notice.text);
       const close = element("button", "rv-notice-close", "✕");
       close.type = "button";
       close.title = "Close";
@@ -1634,7 +2184,7 @@
     }
     return drawn;
   }
-  function draw2(host) {
+  function draw3(host) {
     host.classList.add("rv-notices");
     watch((now) => host.replaceChildren(...lines(now)));
   }
@@ -1643,7 +2193,7 @@
   registerPart({
     slot: "screen.top",
     modes: ["browser", "panel"],
-    mount: draw2
+    mount: draw3
   });
 
   // src/parts/ram/register.ts
@@ -1661,7 +2211,7 @@
   });
 
   // src/parts/system/caches-card.ts
-  function button2(className, words, focus, act, disabled = false) {
+  function button3(className, words, focus, act, disabled = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = disabled;
@@ -1670,22 +2220,22 @@
     return made;
   }
   function contentsList(contents) {
-    const list = element("ul", "rv-cache-entries");
+    const list2 = element("ul", "rv-cache-entries");
     for (const item of contents.items) {
-      const line2 = element("li", "rv-cache-entry");
+      const line3 = element("li", "rv-cache-entry");
       const name = element("span", "rv-cache-entry-name", item.name);
       name.title = item.path;
-      line2.append(name, element("span", "rv-cache-entry-size", item.size));
-      list.append(line2);
+      line3.append(name, element("span", "rv-cache-entry-size", item.size));
+      list2.append(line3);
     }
     for (const words of contents.lines) {
-      list.append(element("li", "rv-cache-entries-note", words));
+      list2.append(element("li", "rv-cache-entries-note", words));
     }
-    return list;
+    return list2;
   }
   function rowLines(row2, busy, act) {
-    const line2 = element("tr", "rv-cache-row");
-    line2.dataset["key"] = row2.key;
+    const line3 = element("tr", "rv-cache-row");
+    line3.dataset["key"] = row2.key;
     const tick = element("td", "rv-cache-tick");
     if (row2.tickable) {
       const box = element("input", "rv-cache-box");
@@ -1717,11 +2267,11 @@
     const size2 = element("td", "rv-cache-r");
     size2.append(element("span", "rv-cache-size", row2.size));
     if (row2.contentsButton !== null) {
-      size2.append(" ", button2("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
+      size2.append(" ", button3("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
     }
-    line2.append(tick, name, size2);
+    line3.append(tick, name, size2);
     if (row2.contents === null) {
-      return [line2];
+      return [line3];
     }
     const more = element("tr", "rv-cache-contents-row");
     more.dataset["key"] = row2.key;
@@ -1729,24 +2279,24 @@
     cell.colSpan = 3;
     cell.append(contentsList(row2.contents));
     more.append(cell);
-    return [line2, more];
+    return [line3, more];
   }
   function question2(asked2, act) {
     const box = element("div", "rv-caches-question");
     box.setAttribute("role", "alertdialog");
     const said = element("div", "rv-caches-question-text", asked2.text);
-    const list = element("ul", "rv-caches-question-list");
+    const list2 = element("ul", "rv-caches-question-list");
     for (const item of asked2.items) {
-      list.append(element("li", "rv-caches-question-item", item));
+      list2.append(element("li", "rv-caches-question-item", item));
     }
-    said.append(list);
+    said.append(list2);
     if (asked2.note !== null) {
       said.append(element("div", "rv-caches-question-note", asked2.note));
     }
     const actions = element("div", "rv-caches-question-actions");
     actions.append(
-      button2("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
-      button2("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
+      button3("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
+      button3("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
     );
     box.append(said, actions);
     return box;
@@ -1758,7 +2308,7 @@
     if (view.free !== null) {
       title.append(element("span", "rv-caches-pill rv-caches-free", view.free));
     }
-    title.append(button2("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
+    title.append(button3("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
     card2.append(title);
     for (const words of [view.status, view.refreshing]) {
       if (words !== null) {
@@ -1782,7 +2332,7 @@
       card2.append(table);
     }
     const actions = element("div", "rv-caches-actions");
-    actions.append(button2("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
+    actions.append(button3("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
     card2.append(actions);
     if (view.question !== null) {
       card2.append(question2(view.question, act));
@@ -1790,7 +2340,7 @@
     if (view.outcome !== null) {
       const shown2 = element("div", `rv-caches-outcome ${view.outcome.kind === "ok" ? "rv-caches-done" : "rv-caches-warn"}`);
       shown2.setAttribute("role", "status");
-      shown2.append(...view.outcome.lines.map((line2) => element("div", "rv-caches-outcome-line", line2)));
+      shown2.append(...view.outcome.lines.map((line3) => element("div", "rv-caches-outcome-line", line3)));
       card2.append(shown2);
     }
     return card2;
@@ -1800,7 +2350,7 @@
   function fields2(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text4(value) {
+  function text5(value) {
     return typeof value === "string" ? value : null;
   }
   function count2(value) {
@@ -1809,15 +2359,15 @@
   function texts(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
-  function readRow3(value) {
+  function readRow4(value) {
     const row2 = fields2(value);
-    const key = text4(row2?.key);
+    const key = text5(row2?.key);
     if (row2 === void 0 || key === null || key === "") {
       return void 0;
     }
     return {
       key,
-      group: text4(row2.group) ?? "",
+      group: text5(row2.group) ?? "",
       paths: texts(row2.paths),
       measuredPaths: texts(row2.measured_paths),
       size: count2(row2.size_bytes) ?? 0,
@@ -1825,7 +2375,7 @@
       present: row2.present === true,
       clearable: row2.clearable === true,
       clearSize: count2(row2.clear_size_bytes) ?? 0,
-      blocked: text4(row2.blocked_reason)
+      blocked: text5(row2.blocked_reason)
     };
   }
   function readCaches(value) {
@@ -1835,7 +2385,7 @@
     }
     const rows = Array.isArray(answer.caches) ? answer.caches : [];
     return {
-      rows: rows.map(readRow3).filter((row2) => row2 !== void 0),
+      rows: rows.map(readRow4).filter((row2) => row2 !== void 0),
       total: count2(answer.total_bytes),
       free: count2(answer.free_bytes),
       refreshing: answer.refreshing === true
@@ -1843,11 +2393,11 @@
   }
   function readEntry(value) {
     const entry = fields2(value);
-    const name = text4(entry?.name);
+    const name = text5(entry?.name);
     if (entry === void 0 || name === null) {
       return void 0;
     }
-    return { name, path: text4(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
+    return { name, path: text5(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
   }
   function readEntries(value) {
     const answer = fields2(value);
@@ -1859,7 +2409,7 @@
   }
   function readResult(value) {
     const result = fields2(value);
-    const key = text4(result?.key);
+    const key = text5(result?.key);
     if (result === void 0 || key === null) {
       return void 0;
     }
@@ -1924,8 +2474,8 @@
   var QUESTION = "Delete these? This cannot be undone.";
   var MODELS_NOTE = "Models named by their own path in the settings are kept.";
   function questionLine(key, bytes) {
-    const line2 = `${cacheName(key)} (${sizeText2(bytes)})`;
-    return key === MODELS_KEY ? `${line2}, files you put there by hand included` : line2;
+    const line3 = `${cacheName(key)} (${sizeText2(bytes)})`;
+    return key === MODELS_KEY ? `${line3}, files you put there by hand included` : line3;
   }
   function freedText(bytes, caches, errors) {
     const freed = `Freed ${sizeText2(bytes)} from ${caches} cache${caches === 1 ? "" : "s"}.`;
@@ -1944,8 +2494,8 @@
   // src/parts/system/caches-controller.ts
   var GROUPS = ["gateway", "models"];
   function rank(row2) {
-    const at6 = GROUPS.indexOf(row2.group);
-    return at6 === -1 ? GROUPS.length : at6;
+    const at7 = GROUPS.indexOf(row2.group);
+    return at7 === -1 ? GROUPS.length : at7;
   }
   function tickable(row2) {
     return row2.clearable && row2.blocked === null;
@@ -2178,11 +2728,11 @@
       return refused ? "refused" : "unknown";
     }
   };
-  function focused(place2) {
+  function focused2(place2) {
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw3(host) {
+  function draw4(host) {
     const place2 = element("div", "rv-caches-place");
     host.append(place2);
     let wanted;
@@ -2191,7 +2741,7 @@
       if (now !== null && now !== document.body && !place2.contains(now)) {
         wanted = void 0;
       } else {
-        wanted = focused(place2) ?? wanted;
+        wanted = focused2(place2) ?? wanted;
       }
       place2.replaceChildren(card2);
       const again = wanted === void 0 ? null : place2.querySelector(`[data-focus="${CSS.escape(wanted)}"]`);
@@ -2210,7 +2760,7 @@
     label: "System",
     order: 10,
     modes: ["browser", "panel"],
-    mount: draw3
+    mount: draw4
   });
 
   // src/parts/vram/register.ts
@@ -2308,90 +2858,90 @@
   // src/screens/discover/label.ts
   var digit = (code) => code !== void 0 && code >= "0" && code <= "9";
   var word = (code) => code !== void 0 && /^[A-Za-z0-9_]$/.test(code);
-  function literal(text8, at6, wanted) {
-    return text8.slice(at6, at6 + wanted.length).toLowerCase() === wanted ? at6 + wanted.length : void 0;
+  function literal(text9, at7, wanted) {
+    return text9.slice(at7, at7 + wanted.length).toLowerCase() === wanted ? at7 + wanted.length : void 0;
   }
-  function digits(text8, at6) {
-    if (at6 === void 0) {
+  function digits(text9, at7) {
+    if (at7 === void 0) {
       return void 0;
     }
-    let end = at6;
-    while (digit(text8[end])) {
+    let end = at7;
+    while (digit(text9[end])) {
       end += 1;
     }
-    return end > at6 ? end : void 0;
+    return end > at7 ? end : void 0;
   }
-  function rest(text8, at6) {
-    let end = at6;
-    while (word(text8[end])) {
+  function rest(text9, at7) {
+    let end = at7;
+    while (word(text9[end])) {
       end += 1;
     }
     return end;
   }
-  function someRest(text8, at6) {
-    if (at6 === void 0) {
+  function someRest(text9, at7) {
+    if (at7 === void 0) {
       return void 0;
     }
-    const end = rest(text8, at6);
-    return end > at6 ? end : void 0;
+    const end = rest(text9, at7);
+    return end > at7 ? end : void 0;
   }
-  var starts = (text8, at6) => at6 === 0 || "-_./\\ ".includes(text8[at6 - 1] ?? "");
-  var ends = (text8, at6) => at6 === text8.length || "-./\\".includes(text8[at6] ?? "");
-  function bpw(text8, at6) {
-    let end = digits(text8, literal(text8, at6, "-"));
+  var starts = (text9, at7) => at7 === 0 || "-_./\\ ".includes(text9[at7 - 1] ?? "");
+  var ends = (text9, at7) => at7 === text9.length || "-./\\".includes(text9[at7] ?? "");
+  function bpw(text9, at7) {
+    let end = digits(text9, literal(text9, at7, "-"));
     if (end === void 0) {
       return void 0;
     }
-    const dot = literal(text8, end, ".");
+    const dot = literal(text9, end, ".");
     if (dot !== void 0) {
-      end = digits(text8, dot);
+      end = digits(text9, dot);
     }
-    return end === void 0 ? void 0 : literal(text8, end, "bpw");
+    return end === void 0 ? void 0 : literal(text9, end, "bpw");
   }
-  function forms(text8, at6) {
-    const whole = (end) => end === text8.length ? end : void 0;
-    const after = (end, wanted) => end === void 0 ? void 0 : literal(text8, end, wanted);
-    const q2 = digits(text8, literal(text8, at6, "q"));
-    const mx = literal(text8, at6, "mxfp");
-    const nv = literal(text8, at6, "nvfp");
+  function forms(text9, at7) {
+    const whole = (end) => end === text9.length ? end : void 0;
+    const after = (end, wanted) => end === void 0 ? void 0 : literal(text9, end, wanted);
+    const q2 = digits(text9, literal(text9, at7, "q"));
+    const mx = literal(text9, at7, "mxfp");
+    const nv = literal(text9, at7, "nvfp");
     const found = [
-      [whole(mx === void 0 ? void 0 : rest(text8, mx)), false],
-      [whole(nv === void 0 ? void 0 : rest(text8, nv)), false],
-      [someRest(text8, after(digits(text8, literal(text8, at6, "iq")), "_")), false],
-      [digits(text8, after(digits(text8, literal(text8, at6, "tq")), "_")), false],
-      [someRest(text8, after(q2, "_k_")), false],
-      [digits(text8, after(q2, "_")), false],
+      [whole(mx === void 0 ? void 0 : rest(text9, mx)), false],
+      [whole(nv === void 0 ? void 0 : rest(text9, nv)), false],
+      [someRest(text9, after(digits(text9, literal(text9, at7, "iq")), "_")), false],
+      [digits(text9, after(digits(text9, literal(text9, at7, "tq")), "_")), false],
+      [someRest(text9, after(q2, "_k_")), false],
+      [digits(text9, after(q2, "_")), false],
       [after(q2, "_k"), false],
-      [literal(text8, at6, "bf16"), true],
-      [literal(text8, at6, "f16"), true],
-      [literal(text8, at6, "f32"), true]
+      [literal(text9, at7, "bf16"), true],
+      [literal(text9, at7, "f16"), true],
+      [literal(text9, at7, "f32"), true]
     ];
     return found.filter((one) => one[0] !== void 0);
   }
-  function quantAt(text8, at6) {
+  function quantAt(text9, at7) {
     const tryFrom = (core2) => {
-      for (const [end, float] of forms(text8, core2)) {
-        const suffix = bpw(text8, end);
-        const last = suffix !== void 0 && ends(text8, suffix) ? suffix : end;
-        if (ends(text8, last)) {
+      for (const [end, float] of forms(text9, core2)) {
+        const suffix = bpw(text9, end);
+        const last = suffix !== void 0 && ends(text9, suffix) ? suffix : end;
+        if (ends(text9, last)) {
           return [last, float];
         }
       }
       return void 0;
     };
-    const core = literal(text8, at6, "ud-") ?? at6;
-    return tryFrom(core) ?? (core !== at6 ? tryFrom(at6) : void 0);
+    const core = literal(text9, at7, "ud-") ?? at7;
+    return tryFrom(core) ?? (core !== at7 ? tryFrom(at7) : void 0);
   }
-  function firstQuant(text8) {
+  function firstQuant(text9) {
     const found = [];
-    let at6 = 0;
-    while (at6 < text8.length) {
-      const quant = starts(text8, at6) ? quantAt(text8, at6) : void 0;
+    let at7 = 0;
+    while (at7 < text9.length) {
+      const quant = starts(text9, at7) ? quantAt(text9, at7) : void 0;
       if (quant === void 0) {
-        at6 += 1;
+        at7 += 1;
       } else {
-        found.push({ text: text8.slice(at6, quant[0]), float: quant[1] });
-        at6 = quant[0];
+        found.push({ text: text9.slice(at7, quant[0]), float: quant[1] });
+        at7 = quant[0];
       }
     }
     return (found.find((one) => !one.float) ?? found[0])?.text;
@@ -2437,8 +2987,8 @@
   var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
   var named = (part) => part !== void 0 && part !== "" && !/^\.+$/.test(part);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
-  function parseInput(text8) {
-    const trimmed = text8.trim();
+  function parseInput(text9) {
+    const trimmed = text9.trim();
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
       const parts2 = (link[1] ?? "").split("/").filter((part) => part !== "");
@@ -2491,7 +3041,7 @@
     const base = `/admin/hf/search?${query.toString()}`;
     return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
   }
-  function at3(value, key) {
+  function at4(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
   function count3(value) {
@@ -2508,7 +3058,7 @@
     return value === null ? null : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   function readResult2(value) {
-    const raw = at3(value, "id") ?? at3(value, "modelId");
+    const raw = at4(value, "id") ?? at4(value, "modelId");
     const pair = typeof raw === "string" ? /^([^/]+)\/([^/]+)$/.exec(raw) : null;
     if (pair === null || !named(pair[1]) || !named(pair[2])) {
       return void 0;
@@ -2517,9 +3067,9 @@
       id: pair[0],
       owner: pair[1],
       name: pair[2],
-      likes: count3(at3(value, "likes")),
-      downloads: count3(at3(value, "downloads")),
-      updated: dateText(at3(value, "lastModified"))
+      likes: count3(at4(value, "likes")),
+      downloads: count3(at4(value, "downloads")),
+      updated: dateText(at4(value, "lastModified"))
     };
   }
   function mergeResults(answers2) {
@@ -2577,7 +3127,7 @@
     return Number.isFinite(billions) && billions > 0 ? billions * GUESS_PER_BILLION : null;
   }
   function sizeOf(file) {
-    for (const size2 of [at3(file, "size"), at3(at3(file, "lfs"), "size")]) {
+    for (const size2 of [at4(file, "size"), at4(at4(file, "lfs"), "size")]) {
       if (typeof size2 === "number" && Number.isFinite(size2) && size2 >= 0) {
         return size2;
       }
@@ -2585,13 +3135,13 @@
     return void 0;
   }
   function smallestVersion(page) {
-    const files = at3(page, "siblings");
+    const files = at4(page, "siblings");
     if (!Array.isArray(files)) {
       return null;
     }
     const byLabel = /* @__PURE__ */ new Map();
     for (const file of files) {
-      const path = at3(file, "rfilename");
+      const path = at4(file, "rfilename");
       const size2 = sizeOf(file);
       if (typeof path === "string" && size2 !== void 0 && isModelFile(path)) {
         const label = fileLabel(path).toLowerCase();
@@ -2636,24 +3186,24 @@
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
   }
   function readVersions(value) {
-    const rows = at3(value, "versions");
+    const rows = at4(value, "versions");
     if (!Array.isArray(rows)) {
       return void 0;
     }
     const versions = [];
     for (const row2 of rows) {
-      const quant = at3(row2, "quant");
-      const sizeBytes = size(at3(row2, "size_bytes"));
+      const quant = at4(row2, "quant");
+      const sizeBytes = size(at4(row2, "size_bytes"));
       if (typeof quant !== "string" || quant === "" || sizeBytes === void 0) {
         continue;
       }
-      const file = at3(row2, "file");
+      const file = at4(row2, "file");
       versions.push({
         file: typeof file === "string" ? file : "",
         quant,
         sizeBytes,
-        downloadBytes: size(at3(row2, "download_bytes")) ?? sizeBytes,
-        downloaded: at3(row2, "downloaded") === true
+        downloadBytes: size(at4(row2, "download_bytes")) ?? sizeBytes,
+        downloaded: at4(row2, "downloaded") === true
       });
     }
     return versions.sort((a, b) => a.sizeBytes - b.sizeBytes);
@@ -2772,8 +3322,8 @@
         return;
       }
       cards.set(id, null);
-      void sources.readme(result.owner, result.name).then((text8) => {
-        cards.set(id, text8);
+      void sources.readme(result.owner, result.name).then((text9) => {
+        cards.set(id, text9);
         update();
       });
     }
@@ -2822,7 +3372,7 @@
     function details(result, mine) {
       const value = pageValues.get(key(result.id));
       const fresh = value === void 0 ? void 0 : readResult2(value);
-      const tags = at3(value, "tags");
+      const tags = at4(value, "tags");
       const state2 = versions.get(key(result.id)) ?? { kind: "loading" };
       const downloads2 = sources.downloads.now();
       let shown2;
@@ -2919,7 +3469,7 @@
           update();
         }
       };
-      for (let at6 = 0; at6 < AT_A_TIME; at6 += 1) {
+      for (let at7 = 0; at7 < AT_A_TIME; at7 += 1) {
         void worker();
       }
     }
@@ -2949,11 +3499,11 @@
     stops.push(sources.library.watch(update), sources.memory.watch(update), sources.diskFree.watch(update), sources.downloads.watch(downloadsChanged));
     search2();
     return {
-      type(text8) {
+      type(text9) {
         if (!open) {
           return;
         }
-        box = text8;
+        box = text9;
         searchSoon(TYPE_WAIT_MS);
       },
       sort(value) {
@@ -3530,7 +4080,7 @@
     "mprescripts",
     "none"
   ]);
-  var text5 = freeze(["#text"]);
+  var text6 = freeze(["#text"]);
   var html = freeze([
     "accept",
     "action",
@@ -4073,7 +4623,7 @@
       ...svg$1,
       ...svgFilters,
       ...mathMl$1,
-      ...text5
+      ...text6
     ]);
     let ALLOWED_ATTR = null;
     const DEFAULT_ALLOWED_ATTR = addToSet({}, [
@@ -4263,7 +4813,7 @@
       if (RETURN_DOM_FRAGMENT) RETURN_DOM = true;
       if (USE_PROFILES) {
         if ((objectHasOwnProperty(cfg, "ALLOWED_TAGS") || objectHasOwnProperty(cfg, "ALLOWED_ATTR")) && typeof console !== "undefined" && typeof console.warn === "function") console.warn("DOMPurify: USE_PROFILES overrides ALLOWED_TAGS and ALLOWED_ATTR. Do not use these options together.");
-        ALLOWED_TAGS = addToSet({}, text5);
+        ALLOWED_TAGS = addToSet({}, text6);
         ALLOWED_ATTR = create(null);
         if (USE_PROFILES.html === true) {
           addToSet(ALLOWED_TAGS, html$1);
@@ -4709,9 +5259,9 @@
         return true;
       }
       if (SAFE_FOR_TEMPLATES && nodeType === NODE_TYPE.text) {
-        const text8 = currentNode.textContent;
-        const content = _stripTemplateExpressions(text8);
-        if (text8 !== content) {
+        const text9 = currentNode.textContent;
+        const content = _stripTemplateExpressions(text9);
+        if (text9 !== content) {
           arrayPush(DOMPurify.removed, { element: currentNode.cloneNode() });
           currentNode.textContent = content;
         }
@@ -5096,7 +5646,7 @@
   var N = /[\s\p{P}\p{S}]/u;
   var Y = /[^\s\p{P}\p{S}]/u;
   var ot = g(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, N).getRegex();
-  var at4 = /[\p{Pi}\p{Ps}"']/u;
+  var at5 = /[\p{Pi}\p{Ps}"']/u;
   var Ae = /(?!~)[\p{P}\p{S}]/u;
   var lt = /(?!~)[\s\p{P}\p{S}]/u;
   var ut = /(?:[^\s\p{P}\p{S}]|~)/u;
@@ -5105,7 +5655,7 @@
   var ct = g(Ee, "u").replace(/punct/g, L).getRegex();
   var ht = g(Ee, "u").replace(/punct/g, Ae).getRegex();
   var dt = /^(?:\*+(?:((?!\*)(?!openQuote)punct)|([^\s*]))?)|^_+(?:((?!_)(?!openQuote)punct)|([^\s_]))?/;
-  var gt = g(dt, "u").replace(/openQuote/g, at4).replace(/punct/g, L).getRegex();
+  var gt = g(dt, "u").replace(/openQuote/g, at5).replace(/punct/g, L).getRegex();
   var ze = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)";
   var kt = g(ze, "gu").replace(/notPunctSpace/g, Y).replace(/punctSpace/g, N).replace(/punct/g, L).getRegex();
   var ft = g(ze, "gu").replace(/notPunctSpace/g, ut).replace(/punctSpace/g, lt).replace(/punct/g, Ae).getRegex();
@@ -6567,13 +7117,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var SIDEWAYS = "Scroll sideways for more";
   var BASE = "http://page.invalid/config/";
   var LINK_SCHEMES = /* @__PURE__ */ new Set(["http:", "https:", "mailto:"]);
-  function withoutFrontMatter(text8) {
-    const body = text8.startsWith("\uFEFF") ? text8.slice(1) : text8;
+  function withoutFrontMatter(text9) {
+    const body = text9.startsWith("\uFEFF") ? text9.slice(1) : text9;
     const lines2 = body.split("\n");
     if (lines2[0]?.trimEnd() !== "---") {
       return body;
     }
-    const end = lines2.findIndex((line2, at6) => at6 > 0 && line2.trimEnd() === "---");
+    const end = lines2.findIndex((line3, at7) => at7 > 0 && line3.trimEnd() === "---");
     return end === -1 ? body : lines2.slice(end + 1).join("\n");
   }
   function markdownToHtml(markdown) {
@@ -6683,8 +7233,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/core/card-anchors.ts
-  function headingName(text8) {
-    return text8.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+  function headingName(text9) {
+    return text9.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
   }
   function headingNames(card2) {
     const names = /* @__PURE__ */ new Map();
@@ -6858,9 +7408,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       note.hidden = view.list.kind !== "note";
       note.textContent = view.list.kind === "note" ? view.list.text : "";
       head.hidden = view.list.kind === "note";
-      const text8 = JSON.stringify(shown2);
-      if (text8 !== drawn) {
-        drawn = text8;
+      const text9 = JSON.stringify(shown2);
+      if (text9 !== drawn) {
+        drawn = text9;
         const ids = new Set(shown2.map((row2) => row2.id));
         for (const id of [...marks.keys()].filter((one) => !ids.has(one))) {
           marks.delete(id);
@@ -6876,7 +7426,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     none: "No GGUF files listed in this repo.",
     failed: "Could not load quant sizes for this repo."
   };
-  function text6(shown2, words) {
+  function text7(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -6911,11 +7461,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button4 = element("button", "rv-q-download", "↓ Download");
-    button4.type = "button";
-    button4.disabled = action.busy;
-    button4.addEventListener("click", () => act.download(source));
-    return button4;
+    const button5 = element("button", "rv-q-download", "↓ Download");
+    button5.type = "button";
+    button5.disabled = action.busy;
+    button5.addEventListener("click", () => act.download(source));
+    return button5;
   }
   function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
@@ -6938,9 +7488,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           name.append(element("span", "rv-q-parts", next.parts));
         }
       }
-      text6(size2, next.size);
+      text7(size2, next.size);
       fit.hidden = next.fit === null;
-      text6(fit, next.fit?.label ?? "");
+      text7(fit, next.fit?.label ?? "");
       fit.className = next.fit === null ? "rv-q-fit" : `rv-q-fit rv-q-fit-${next.fit.tone}`;
       const action = next.action;
       const bar = cell.querySelector("progress");
@@ -6948,7 +7498,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const progressKey = action.kind === "progress" ? `progress ${action.cancel} ${action.cancelling}` : "";
       if (action.kind === "progress" && actionShown === progressKey && bar !== null && pct !== null) {
         bar.value = action.percent;
-        text6(pct, `${action.percent}%`);
+        text7(pct, `${action.percent}%`);
       } else {
         const actionText = action.kind === "progress" ? progressKey : JSON.stringify(action);
         if (actionText !== actionShown) {
@@ -6981,11 +7531,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       table.hidden = versions.kind !== "table";
       section.hidden = versions.kind !== "table";
       if (versions.kind !== "table") {
-        text6(note, NOTES[versions.kind]);
+        text7(note, NOTES[versions.kind]);
         return;
       }
       hiddenNote.hidden = versions.hidden === 0;
-      text6(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
+      text7(hiddenNote, versions.hidden === 0 ? "" : `${versions.hidden} too large, hidden`);
       const elements = [tableHead];
       const keep = /* @__PURE__ */ new Set();
       for (const row2 of versions.rows) {
@@ -7148,17 +7698,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function draw4(host) {
+  function draw5(host) {
     const top = element("div", "rv-disc-controls");
-    const list = element("div", "rv-disc-list");
-    list.setAttribute("aria-label", "Hugging Face models");
+    const list2 = element("div", "rv-disc-list");
+    list2.setAttribute("aria-label", "Hugging Face models");
     const details = element("div", "rv-disc-details");
     const split = element("div", "rv-disc-split");
-    split.append(list, details);
+    split.append(list2, details);
     host.append(top, split);
     let screen;
     const showControls = controls(top, () => screen);
-    const showList = drawList(list, (id) => screen?.choose(id));
+    const showList = drawList(list2, (id) => screen?.choose(id));
     const showDetails = drawDetails(details, {
       download: (source) => screen?.download(source),
       cancel: (id) => screen?.cancel(id)
@@ -7198,23 +7748,23 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw4
+    render: draw5
   });
 
   // src/services/loads.ts
   var PROGRESS_EVERY_MS = 700;
   var REFRESH_WAIT_MS = 1e4;
   var ACTIVE = /* @__PURE__ */ new Set(["loading", "downloading"]);
-  function at5(value, key) {
+  function at6(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
   function readProgress(value) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       return void 0;
     }
-    const phase = at5(value, "phase");
-    const fraction = at5(value, "fraction");
-    const error = at5(value, "error");
+    const phase = at6(value, "phase");
+    const fraction = at6(value, "fraction");
+    const error = at6(value, "error");
     return {
       phase: typeof phase === "string" ? phase : "loading",
       fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
@@ -7229,11 +7779,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { phase: read2.phase, fraction };
   }
   function readEvicted(value) {
-    const evicted = at5(value, "evicted");
+    const evicted = at6(value, "evicted");
     return Array.isArray(evicted) ? evicted.filter((name) => typeof name === "string" && name !== "") : [];
   }
   function readFreed(value) {
-    const freed = at5(value, "freed_bytes");
+    const freed = at6(value, "freed_bytes");
     return typeof freed === "number" && Number.isFinite(freed) && freed >= 0 ? freed : void 0;
   }
   function gbText(bytes) {
@@ -7252,7 +7802,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function isEnvelope(answer) {
     try {
-      return typeof at5(at5(JSON.parse(answer.body), "error"), "message") === "string";
+      return typeof at6(at6(JSON.parse(answer.body), "error"), "message") === "string";
     } catch {
       return false;
     }
@@ -7475,7 +8025,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
   var NO_REMOVAL = { frees: void 0, confirming: false };
-  function button3(row2, pending) {
+  function button4(row2, pending) {
     if (pending?.kind === "load") {
       return { label: progressText(pending.progress), does: null };
     }
@@ -7528,7 +8078,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       quant: row2.quant,
       size: sizeText4(size2),
       fit: fitFor(size2, memory2) ?? null,
-      button: button3(row2, pending),
+      button: button4(row2, pending),
       note: !row2.downloaded && row2.repo === null ? "File not found" : null,
       unload: unloadButton(row2, pending),
       error: row2.state === "failed" ? row2.error : null,
@@ -7550,7 +8100,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return rows.filter((row2) => row2.downloaded === (filter === "downloaded"));
   }
-  function countText(count4) {
+  function countText2(count4) {
     return `${count4} ${count4 === 1 ? "model" : "models"}`;
   }
   var TITLE_MAX = 30;
@@ -7622,7 +8172,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       show({
         known: library2.known,
         filter,
-        count: countText(rows.length),
+        count: countText2(rows.length),
         rows: rowViews(rows, selected, loads2),
         details: row2 === void 0 ? null : detailsView(row2, info2, loads2[row2.name], sources.memory.now(), removal, offered ? reveal2 : null)
       });
@@ -7733,17 +8283,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button4) {
-        showIf(made, button4 !== null);
-        does = button4?.does ?? null;
+      set(button5) {
+        showIf(made, button5 !== null);
+        does = button5?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button4?.label ?? "")) {
-          made.textContent = button4?.label ?? "";
+        if (made.textContent !== (button5?.label ?? "")) {
+          made.textContent = button5?.label ?? "";
         }
       }
     };
   }
-  function text7(shown2, words) {
+  function text8(shown2, words) {
     if (shown2.textContent !== words) {
       shown2.textContent = words;
     }
@@ -7797,8 +8347,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (host.firstChild !== head) {
         host.replaceChildren(...parts2);
       }
-      text7(title, view.title);
-      text7(author, view.author);
+      text8(title, view.title);
+      text8(author, view.author);
       const tagText = JSON.stringify(view.tags);
       if (tagText !== tagsShown) {
         tagsShown = tagText;
@@ -7807,31 +8357,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         );
       }
       showIf(tags, view.tags.length > 0);
-      text7(q2, view.quant);
-      text7(size2, view.size ?? "—");
+      text8(q2, view.quant);
+      text8(size2, view.size ?? "—");
       showIf(fit, view.fit !== null);
-      text7(fit, view.fit?.label ?? "");
+      text8(fit, view.fit?.label ?? "");
       fit.className = view.fit === null ? "rv-fit" : `rv-fit rv-fit-${view.fit.tone}`;
       action.set(view.button);
       action.element.classList.toggle("rv-on", view.button?.does === "unload" || view.button?.label === "✓ Loaded");
       showIf(note, view.button === null && view.note !== null);
-      text7(note, view.note ?? "");
+      text8(note, view.note ?? "");
       unload.set(view.unload);
       reveal2.set(view.reveal);
       showIf(revealed, view.revealed !== null);
-      text7(revealed, view.revealed ?? "");
+      text8(revealed, view.revealed ?? "");
       remove.set(view.remove);
       showIf(frees2, view.frees !== null);
-      text7(frees2, view.frees ?? "");
+      text8(frees2, view.frees ?? "");
       showIf(removeNote, view.removeNote !== null);
-      text7(removeNote, view.removeNote ?? "");
+      text8(removeNote, view.removeNote ?? "");
       showIf(manage, view.unload !== null || view.reveal !== null || view.remove !== null);
       showIf(confirm, view.confirm !== null);
-      text7(question3, view.confirm ?? "");
+      text8(question3, view.confirm ?? "");
       yes.set(view.confirm === null ? null : { label: "Remove", does: "confirm-remove" });
       no.set(view.confirm === null ? null : { label: "Cancel", does: "cancel-remove" });
       showIf(error, view.error !== null);
-      text7(error, view.error ?? "");
+      text8(error, view.error ?? "");
     };
   }
 
@@ -7878,11 +8428,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button4 = element("button", "rv-local-filter", filter.label);
-      button4.type = "button";
-      button4.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button4);
-      group.append(button4);
+      const button5 = element("button", "rv-local-filter", filter.label);
+      button5.type = "button";
+      button5.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button5);
+      group.append(button5);
     }
     controls2.append(group);
     const head = element("div", "rv-local-head");
@@ -7892,14 +8442,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head, rows);
     let drawn = "";
     return (view) => {
-      for (const [id, button4] of buttons) {
-        button4.classList.toggle("rv-on", id === view.filter);
-        button4.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button5] of buttons) {
+        button5.classList.toggle("rv-on", id === view.filter);
+        button5.setAttribute("aria-pressed", String(id === view.filter));
       }
       count4.textContent = view.known ? view.count : "";
-      const text8 = JSON.stringify(view.rows);
-      if (text8 !== drawn) {
-        drawn = text8;
+      const text9 = JSON.stringify(view.rows);
+      if (text9 !== drawn) {
+        drawn = text9;
         rows.replaceChildren(...view.rows.map((row2) => rowElement2(row2, actions)));
       }
     };
@@ -7919,16 +8469,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function reveal(body) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
-  function draw5(host, context) {
+  function draw6(host, context) {
     const controls2 = element("div", "rv-local-controls");
-    const list = element("div", "rv-local-list");
-    list.setAttribute("aria-label", "Models on this computer");
+    const list2 = element("div", "rv-local-list");
+    list2.setAttribute("aria-label", "Models on this computer");
     const details = element("div", "rv-local-details");
     const split = element("div", "rv-local-split");
-    split.append(list, details);
+    split.append(list2, details);
     host.append(controls2, split);
     let local;
-    const showList = drawList2(controls2, list, {
+    const showList = drawList2(controls2, list2, {
       filter: (filter) => local?.filter(filter),
       choose: (name) => local?.choose(name)
     });
@@ -7963,14 +8513,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦" },
     modes: ["browser", "panel"],
-    render: draw5
+    render: draw6
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw6(host, context, shown2) {
+  function draw7(host, context, shown2) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown2) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -8003,7 +8553,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙" },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw6
+    render: draw7
   });
 
   // src/core/bridge.ts
@@ -8085,14 +8635,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const parts2 = host.split(".");
     return parts2.length === 4 && parts2[0] === "127" && parts2.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
   }
-  function loopbackOrigin(text8) {
-    const afterScheme = text8.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
-    if (afterScheme === text8 || /[/?#@\\]/.test(afterScheme)) {
+  function loopbackOrigin(text9) {
+    const afterScheme = text9.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+    if (afterScheme === text9 || /[/?#@\\]/.test(afterScheme)) {
       return null;
     }
     let url;
     try {
-      url = new URL(text8);
+      url = new URL(text9);
     } catch {
       return null;
     }

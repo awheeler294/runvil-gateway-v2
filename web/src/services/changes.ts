@@ -1,7 +1,8 @@
 // The changes waiting to be applied (S-20.21, S-2.8 to S-2.10), for the
 // changes bar on every screen: `GET /admin/config-dirty` asked every 5
 // seconds while the bar watches and the page is showing, and afresh after
-// each staging; the review (`GET /admin/config-pending`); Apply and Revert
+// each staging; the review (`GET /admin/config-pending`), kept while
+// something is staged and read again when it was staged again; Apply and Revert
 // with the revision of the latest review (decision 453, E-1.2), one at a
 // time. A 412 reads the review again and gives it back (E-3.4); every other
 // refusal (S-20.21's 422, 500 and 503, E-1.3's 409) is given back for the
@@ -111,6 +112,11 @@ export function changesStore(deps: ChangesDeps): ChangesStore {
   let used = 0;
   /** The revision Apply and Revert carry: the latest review's, or the last write's answer. */
   let revision: string | null = null;
+  /**
+   * The dirty check's revision whose review could not be read: not asked
+   * again until staged again, so a closed red notice stays closed (S-20.6).
+   */
+  let failed: string | null = null;
   const made = makeStore<Changes>({ known: false, dirty: false, busy: null, restart: false, review: null }, () =>
     deps.every(DIRTY_EVERY_MS, () => ask(false)),
   );
@@ -130,12 +136,22 @@ export function changesStore(deps: ChangesDeps): ChangesStore {
     }
     used = mine;
     change({ known: true, dirty: read.dirty });
-    // Something was staged since the open review was read: read it again,
-    // so it shows the current changes and Apply and Revert carry their
-    // revision (E-1.2).
+    // While something is staged the review is kept, so the bar can count
+    // the changes; staged again since it was read (by the page, Workshop
+    // or a program), it is read again, so it shows the current changes
+    // and Apply and Revert carry their revision (E-1.2).
     const now = made.store.now();
-    if (read.revision !== null && read.revision !== revision && now.review !== null && now.busy === null) {
-      await review();
+    if (now.busy !== null) {
+      return;
+    }
+    const newer = read.revision !== null && read.revision !== revision;
+    if (read.dirty && (now.review === null || newer)) {
+      if (read.revision !== null && read.revision === failed) {
+        return;
+      }
+      failed = (await review()) === undefined ? read.revision : null;
+    } else if (!read.dirty && now.review !== null) {
+      change({ review: null });
     }
   }
 

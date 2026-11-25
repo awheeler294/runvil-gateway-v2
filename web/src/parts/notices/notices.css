@@ -44,6 +44,12 @@
   background: rgba(75, 191, 115, 0.08);
 }
 
+.rv-restart {
+  color: #e8b06a;
+  border-color: rgba(232, 161, 58, 0.35);
+  background: rgba(232, 161, 58, 0.08);
+}
+
 .rv-waiting {
   color: var(--dim);
   border-style: dashed;

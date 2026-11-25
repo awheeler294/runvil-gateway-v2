@@ -312,3 +312,40 @@ line brought up to date).
 (16.6), connecting and removing on screen (16.7), Settings > Endpoints
 (16.8). The S-20.14, S-20.19, S-20.20, S-20.21 and S-20.26 lines stay
 plain: the ID check counts only Rust and browser tests.
+
+## Done: 34a part b (milestone 16.4)
+
+Feature 34a, part b. Built 2026-11-25 (sprint 16) by a build helper; not
+yet reviewed; browser tests written, not yet run (the conductor runs them).
+
+**What the page now does:** while anything is staged (by the page, Workshop
+or a program), every screen shows the orange bar from the approved sketch,
+in a browser and in Workshop's panel: "Changes not applied yet · <n>
+changes", Review, Apply, Revert. Review lists each change (setting, now,
+after, when; a key only as "(new key)", "(removed)" or "(unchanged)"), the
+restart line, and the hand-edit line when gateway.toml was changed since.
+Apply shows "Applying…", then "Settings applied" (screens read again,
+`apply` told to Workshop); a refusal (422, 409, 500, 503) shows in the
+review and the edit stays staged; a 412 shows the new review. Revert asks
+in the page's own panel, then "Changes reverted." (`revert` told to
+Workshop); a 412 there says "The settings changed since you opened this…".
+After an apply needing a restart, an amber restart notice with no close
+stays until the page is reopened.
+
+**Files:** new `web/src/parts/changes/` (register, controller with its
+test, draw, bar.css); `web/src/core/notices.ts` (the restart notice) and
+its test; `web/src/parts/notices/` (draws it first); `web/src/services/changes.ts`
+(the review is kept while something is staged, for the count) and its
+test; `web/tests/changes-bar.spec.ts` (8 browser tests, both modes, two of
+them on the real Gateway); `web/dist/` rebuilt; `not-yet-built.txt` (C-8.2
+done; S-20.21 now "partly built").
+
+**Left:** S-20.21's staging through `PUT /admin/config` (feature 35) and
+the profile switch's restart notice (S-20.22); 16.5 to 16.8.
+
+**After the review (16.4):** a review that cannot be read is not asked
+again until something is staged again (no red notice coming back every 5
+seconds); a refusal shown in the review goes when the review is read again
+for a new staging; Apply clears the old notices first, as the sketch does;
+the browser test's key check now covers every attribute, form value, the
+console and the call addresses; S-20.2 and S-20.4 lines trimmed.

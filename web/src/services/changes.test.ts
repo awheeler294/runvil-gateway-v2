@@ -102,12 +102,13 @@ test("s20_21_s20_5_the_dirty_check_is_asked_every_5_seconds_while_watched_and_af
   const f = fake();
   assert.equal(f.timers(), 0);
   f.dirty.push({ dirty: true, revision: "r1" });
+  f.answers.push(json(200, pending("r1")));
   const stop = f.store.watch(() => undefined);
   await settle();
   assert.equal(f.store.now().dirty, true);
   f.dirty.push({ odd: 1 });
   await f.tick();
-  assert.deepEqual(f.told, ["unreadable"]);
+  assert.deepEqual(f.told, ["report 200", "unreadable"]);
   assert.equal(f.store.now().dirty, true, "an unreadable answer changes nothing");
   f.dirty.push({ dirty: false, revision: "r2" });
   await f.store.refresh();
@@ -258,4 +259,43 @@ test("s20_21_a_done_apply_or_revert_leaves_no_old_review", async () => {
   f.dirty.push({ dirty: false, revision: "r4" });
   await f.store.revert();
   assert.equal(f.store.now().review, null);
+});
+
+test("s20_21_s2_8_while_something_is_staged_the_review_is_kept_so_the_bar_can_count", async () => {
+  const f = fake();
+  f.dirty.push({ dirty: true, revision: "r1" });
+  f.answers.push(json(200, pending("r1")));
+  const stop = f.store.watch(() => undefined);
+  await settle();
+  assert.equal(f.store.now().review?.rows.length, 1, "read once something is staged");
+  f.dirty.push({ dirty: true, revision: "r1" });
+  await f.tick();
+  assert.deepEqual(f.sent, ["GET /admin/config-pending"], "the same revision: not read again");
+  f.dirty.push({ dirty: true, revision: "r2" });
+  f.answers.push(json(200, pending("r2")));
+  await f.tick();
+  assert.equal(f.store.now().review?.revision, "r2", "staged again (by Workshop or a program): read again");
+  f.dirty.push({ dirty: false, revision: "r3" });
+  await f.tick();
+  assert.equal(f.store.now().review, null, "nothing staged: no review kept");
+  assert.equal(f.sent.length, 2);
+  stop();
+});
+
+test("s20_6_s2_8_a_review_that_cannot_be_read_is_not_asked_again_until_staged_again", async () => {
+  const f = fake();
+  f.dirty.push({ dirty: true, revision: "r1" });
+  f.answers.push(json(500, { error: { message: "gateway.toml.next could not be read", type: "server_error", code: "pending_config_error" } }));
+  const stop = f.store.watch(() => undefined);
+  await settle();
+  assert.deepEqual(f.told, ["report 500"]);
+  f.dirty.push({ dirty: true, revision: "r1" });
+  await f.tick();
+  assert.equal(f.sent.length, 1, "the same revision: not read, so a closed notice stays closed");
+  f.dirty.push({ dirty: true, revision: "r2" });
+  f.answers.push(json(200, pending("r2")));
+  await f.tick();
+  assert.equal(f.sent.length, 2, "staged again: read again");
+  assert.equal(f.store.now().review?.revision, "r2");
+  stop();
 });

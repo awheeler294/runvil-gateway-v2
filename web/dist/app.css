@@ -1,3 +1,214 @@
+/* src/parts/changes/bar.css */
+.rv-cbar-wrap {
+  padding: 12px 20px 0;
+}
+.rv-cbar-wrap[hidden] {
+  display: none;
+}
+.rv-cbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid rgba(255, 138, 30, 0.4);
+  background: rgba(255, 138, 30, 0.07);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.rv-cbar-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(255, 138, 30, 0.7);
+  flex: none;
+}
+.rv-cbar-text {
+  flex: 1;
+  min-width: 180px;
+  font-size: 13.5px;
+}
+.rv-cbar-title {
+  font-weight: 650;
+}
+.rv-cbar-count {
+  color: var(--dim);
+}
+.rv-cbar-actions,
+.rv-cbar-confirm-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rv-cbar-applying {
+  font-size: 13px;
+  color: var(--accent);
+}
+.rv-cbar-spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  animation: rv-cbar-spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes rv-cbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rv-cbar-btn {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  padding: 8px 15px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--accent-dim);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 138, 30, 0.18),
+      rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+  font-weight: 600;
+  font-family: inherit;
+}
+.rv-cbar-btn2 {
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 15px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.rv-cbar-btn2:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.rv-cbar-danger {
+  font-size: 13px;
+  color: #e06a6a;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  border-radius: 9px;
+  padding: 8px 15px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.rv-cbar-danger:hover {
+  background: rgba(224, 106, 106, 0.14);
+}
+.rv-cbar-btn:disabled,
+.rv-cbar-btn2:disabled,
+.rv-cbar-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rv-cbar-confirm {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rv-cbar-question {
+  font-size: 13.5px;
+  color: var(--text);
+  line-height: 1.5;
+}
+.rv-review {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  overflow: hidden;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.rv-review-head,
+.rv-review-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1.3fr 110px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 15px;
+}
+.rv-review-head {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint2);
+  border-bottom: 1px solid var(--line);
+}
+.rv-review-row {
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+.rv-review-row:last-child {
+  border-bottom: none;
+}
+.rv-review-path {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rv-review-now {
+  color: var(--faint2);
+  overflow-wrap: anywhere;
+}
+.rv-review-after {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rv-review-key {
+  font-style: italic;
+  color: #e8b06a;
+}
+.rv-review-when {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  justify-self: start;
+  white-space: nowrap;
+}
+.rv-review-when.rv-review-restart {
+  color: #e8b06a;
+  border-color: rgba(232, 161, 58, 0.35);
+  background: rgba(232, 161, 58, 0.08);
+}
+.rv-review-foot {
+  padding: 10px 15px;
+  font-size: 12.5px;
+  color: #e8b06a;
+  border-top: 1px solid var(--line);
+}
+.rv-review-problem {
+  padding: 11px 15px;
+  font-size: 12.5px;
+  color: #f0a0a0;
+  background: rgba(224, 106, 106, 0.08);
+  border-bottom: 1px solid rgba(224, 106, 106, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rv-review-problem-text {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
 /* src/parts/downloads/downloads.css */
 .rv-dl-bar {
   display: flex;
@@ -291,6 +502,11 @@
   color: #5fd08a;
   border-color: rgba(75, 191, 115, 0.35);
   background: rgba(75, 191, 115, 0.08);
+}
+.rv-restart {
+  color: #e8b06a;
+  border-color: rgba(232, 161, 58, 0.35);
+  background: rgba(232, 161, 58, 0.08);
 }
 .rv-waiting {
   color: var(--dim);

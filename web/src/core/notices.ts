@@ -1,7 +1,8 @@
 // What the page tells the owner about its calls (S-20.3, S-20.4, S-20.6):
 // red and green notices, the "can't reach the Gateway" banner, the one
-// "not signed in" alert and the note shown while waiting for Workshop. The
-// core keeps them here; a part of the frame draws them.
+// "not signed in" alert, the note shown while waiting for Workshop and the
+// restart notice (S-20.21). The core keeps them here; a part of the frame
+// draws them.
 
 import type { Stop } from "./store.ts";
 
@@ -22,12 +23,14 @@ export interface Shown {
   readonly alert: string | null;
   /** The note shown in Workshop's panel without a good bridge (S-20.4). */
   readonly waiting: string | null;
+  /** The restart notice (S-20.21): it stays, with no close, until the page is reopened. */
+  readonly restart: string | null;
 }
 
 /** S-20.6's banner while no answer arrives. */
 export const UNREACHABLE = "Can't reach the Gateway. Is it running?";
 
-let shown: Shown = { notices: [], unreachable: false, alert: null, waiting: null };
+let shown: Shown = { notices: [], unreachable: false, alert: null, waiting: null, restart: null };
 const watchers = new Set<(now: Shown) => void>();
 
 function change(next: Shown): void {
@@ -43,6 +46,13 @@ export function notify(kind: Notice["kind"], text: string): void {
     return;
   }
   change({ ...shown, notices: [...shown.notices, { kind, text }] });
+}
+
+/** Removes every red and green notice (not the banner, the alert or the restart notice). */
+export function clearNotices(): void {
+  if (shown.notices.length > 0) {
+    change({ ...shown, notices: [] });
+  }
 }
 
 /** Removes a notice the owner closed. */
@@ -70,6 +80,13 @@ export function setAlert(text: string): void {
 /** Shows the note for a page waiting for Workshop. */
 export function setWaiting(text: string): void {
   change({ ...shown, waiting: text });
+}
+
+/** Shows the restart notice (S-20.21) until the page is reopened. */
+export function setRestart(text: string): void {
+  if (shown.restart !== text) {
+    change({ ...shown, restart: text });
+  }
 }
 
 /** Calls `watcher` now and at every change, until the stop it gives. */
