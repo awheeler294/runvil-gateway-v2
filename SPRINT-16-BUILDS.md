@@ -1,0 +1,11 @@
+# Sprint 16 builds (day of 2026-11-25)
+
+Each finished piece gets a fresh release build (try it with
+SWAP-IN-NEW-GATEWAY.cmd; go back with SWITCH-BACK-GATEWAY.cmd) and two lines
+on what's new. Newest last.
+- **16.1 (test clean-up, no feature): the swap files no longer count test Gateways.**
+  SWAP-IN-NEW-GATEWAY.cmd and SWITCH-BACK-GATEWAY.cmd now wait only for the Gateway in Workshop's folder;
+  any other runvil-gateway.exe in Task Manager is a test Gateway: leave it running. Nothing changes in the Gateway.
+- **16.2, feature 29a (question 40): a connection keeps its own address.**
+  Adding models to a provider you set up with your own address (a proxy, say) keeps that address and its
+  saved key; before, it switched to the provider's usual address and asked for the key again.

@@ -93,7 +93,7 @@ static CONNECT: Route = Route {
     doc: Operation {
         id: "connect_endpoint",
         description: concat!(
-            "Stages a provider connection, or new models on one, on top of the staged edit when there is one; the address is base_url when sent, else the built-in list's (list_endpoints' supported), else the connection's own; addresses on this computer or the home network can only be written in gateway.toml by hand. \
+            "Stages a provider connection, or new models on one, on top of the staged edit when there is one; the address is base_url when sent, else the connection's own, else the built-in list's (list_endpoints' supported); addresses on this computer or the home network can only be written in gateway.toml by hand. \
              api_key is a new key, saved encrypted; without one the current key is kept, except when the address changes, which clears it. \
              Each model is named <id>/<upstream> and served by this connection; its missing keys come from the cloud model sheet, and it needs a context from the item or the sheet. ",
             staging_words!()

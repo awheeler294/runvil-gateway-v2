@@ -8,8 +8,10 @@
 //! - A new model is always named `<id>/<upstream>` (S-16.27; decision 443,
 //!   provisional); a model item naming its own `name` or `endpoints` is
 //!   refused.
-//! - The address is taken in S-16.27 step 2's order: the body's, the
-//!   built-in list's, the connection's own (decision 444, provisional).
+//! - The address is the body's, else the connection's own, else the
+//!   built-in list's (S-16.27 step 2, with the owner's change of decision
+//!   449, which replaced decision 444). An entry with no address of its
+//!   own takes the list's, as before.
 //! - A model's missing keys come from the sheet's provider named as the
 //!   connection, its model whose `id` is the upstream name (decision 445);
 //!   with no sheet yet, only the defaults.
@@ -287,8 +289,9 @@ pub(crate) struct Given<'a> {
 
 /// The address and protocol of a connect (S-16.27 step 2): `sent`, with
 /// the built-in list's protocol for a listed `id`, else `openai`; else the
-/// list's entry; else the connection's `current` one; checked as S-16.24
-/// says for a route, `disk` being the file on disk.
+/// connection's `current` one (the owner's answer to SPEC-QUESTIONS.md row
+/// 40, decision 449); else the list's entry;
+/// checked as S-16.24 says for a route, `disk` being the file on disk.
 fn address_for(
     id: &str,
     sent: Option<&str>,
@@ -303,10 +306,10 @@ fn address_for(
             protocol.to_owned(),
             pointer(&["base_url"]),
         )
+    } else if let Some((address, protocol)) = current.filter(|(address, _)| !address.is_empty()) {
+        (address.clone(), protocol.clone(), String::new())
     } else if let Some((_, protocol, address)) = listed {
         ((*address).to_owned(), (*protocol).to_owned(), String::new())
-    } else if let Some((address, protocol)) = current {
-        (address.clone(), protocol.clone(), String::new())
     } else {
         return Err(malformed(
             "",

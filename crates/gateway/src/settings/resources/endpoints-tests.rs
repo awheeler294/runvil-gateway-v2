@@ -422,3 +422,44 @@ fn s16_27_stars_are_no_new_key_and_a_trailing_slash_is_the_same_address() {
         "an API key is needed to connect this provider"
     );
 }
+
+#[test]
+fn s16_27_d449_an_existing_connection_keeps_its_own_address_when_none_is_sent() {
+    // SPEC-QUESTIONS.md row 40, the owner's answer (decision 449): a listed
+    // provider written by hand with its own address (`openai` through a
+    // proxy) keeps that address and its key when models are added.
+    let disk = object(json!({"endpoint": [
+        {"id": "openai", "base_url": "https://proxy.example/v1"},
+    ]}));
+    let mut doc = disk.clone();
+    let models = json!({"models": [{"upstream": "gpt-x", "context": 8192}]});
+    let done = connect(&mut doc, body(models), &given("openai", &disk, KeyNow::Set)).unwrap();
+    assert_eq!(done.models, vec![(0, 0)]);
+    assert_eq!(doc["endpoint"], disk["endpoint"], "the entry is unchanged");
+    // A key that can't be read must still be entered again.
+    let error = connect(
+        &mut doc,
+        body(json!({"models": []})),
+        &given("openai", &disk, KeyNow::Reenter),
+    )
+    .unwrap_err();
+    assert_eq!(
+        refused(&error).2,
+        "the saved API key for `openai` can't be read and must be entered again"
+    );
+    // An entry with no address of its own takes the list's, as before.
+    let disk = object(json!({"endpoint": [{"id": "groq"}]}));
+    let mut doc = disk.clone();
+    connect(
+        &mut doc,
+        body(json!({"api_key": "gsk-new"})),
+        &given("groq", &disk, KeyNow::Missing),
+    )
+    .unwrap();
+    let listed = BUILT_IN
+        .iter()
+        .find(|(id, _, _)| *id == "groq")
+        .map(|(_, _, address)| *address)
+        .unwrap();
+    assert_eq!(doc["endpoint"][0]["base_url"], listed);
+}

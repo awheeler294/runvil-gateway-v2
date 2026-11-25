@@ -2805,3 +2805,10 @@ The owner is asleep; these are within the spec and easy to change later.
    the code changes first thing in sprint 16, before 34a (SPEC-QUESTIONS.md
    row 40). Keep the code layout as it is (decision 435): no separate
    `online` area.
+
+450. **An entry with no address of its own (16.2, the conductor,
+   2026-11-25):** decision 449's order (the body's address, else the
+   connection's own, else the built-in list's) treats an `[[endpoint]]`
+   written with no `base_url` as having none of its own, so it takes the
+   list's address as it did before. Found by 16.2's review; keeps the old
+   behaviour for that case and adds nothing new.
