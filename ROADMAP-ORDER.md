@@ -124,6 +124,8 @@ issue's address) so pushes still pass, until you decide what to do.
    model-folders screen follows the bar (sketch approved). Until 29a-2 and
    29a-3, the page offers only OpenAI-style providers; each later part
    adds its provider type to the page. Ends with a build you can try.
+   (16.3 and 16.4 done in sprint 16: the page's data and the bar; 16.5
+   to 16.8 wait for your OK on `sketches/remote-page.html`.)
 6. 29a-2 Online providers, Anthropic, with its translation. Ends with a
    build you can try.
 7. 29a-3 Online providers, Gemini, with its translation. Ends with a build

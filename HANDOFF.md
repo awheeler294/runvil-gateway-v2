@@ -1,58 +1,55 @@
-# Handoff: end of sprint 15 (2026-11-24)
+# Handoff: sprint 16 (2026-11-25), in progress
 
 Read CLAUDE.md first. The order of work is
 [ROADMAP-ORDER.md](ROADMAP-ORDER.md). Build notes per milestone:
-[SPRINT-15-BUILDS.md](SPRINT-15-BUILDS.md). Plan: [PLAN-29a-1.md](PLAN-29a-1.md).
+[SPRINT-16-BUILDS.md](SPRINT-16-BUILDS.md). Plan: [PLAN-34a.md](PLAN-34a.md).
 
-## Sprint 15: 29a-1 done, all pushed with every check passing
+## Sprint 16 so far: all pushed with every check passing
 
-A short run (the weekly usage was nearly gone: 89% at the start, 93% at
-the end). 38b moved after the online models group (the owner, 2026-11-24).
+Weekly usage 94% at the start, 96% at this note; the owner said to keep
+going past 95% (they reset at 98%).
 
-- 15.1, feature 29a part 29a-1: the plan (decisions 430 to 437).
-- 15.2: chats to OpenAI-style providers set up in gateway.toml; online
-  models in /v1/models; S-16.9's checks; `model_not_local`. Fixes after
-  review (decision 439): S-16.24's address checks on staged endpoints and
-  on provider redirects; the flaky relay tag test (KNOWN-PROBLEMS.md).
-- 15.3: the cloud sheet (download, copy, /admin/cloud-models, refresh;
-  decisions 440, 441). Fixes (442): sheet redirects stay https and pass
-  the address checks.
-- 15.4: /admin/endpoints (list, connect, disconnect), applied with no
-  restart (443 to 447; 443 and 444 provisional). Fixes (448).
-- Online code lives in the existing chat, settings and download areas
-  (decision 435); a separate `online` area is an owner question on LATER.md.
+- 16.1 (test clean-up): the connection resets of 2026-11-24 were the owner
+  ending test Gateways in Task Manager, because SWAP-IN-NEW-GATEWAY.cmd
+  counted every `runvil-gateway.exe` (the owner confirmed). Both swap files
+  now check only whether Workshop's own `runvil-gateway.exe` file is in
+  use. Nothing else clashes (KNOWN-PROBLEMS.md).
+- 16.2, feature 29a: an existing connection keeps its own address
+  (decision 449, SPEC-QUESTIONS.md row 40); decision 450 for an entry with
+  no address.
+- 16.3, feature 34a part a: the page's services and rules for the Remote
+  page, behind the scenes (decisions 451 to 459, PLAN-34a.md).
+- 16.4, feature 34a part b: the "changes not applied" bar (approved
+  sketch). Its first push failed 10 browser tests, all test mistakes,
+  fixed in 74648f6.
 
-## Next (sprint 16)
+## Next
 
-First, find the cause of the connection resets in KNOWN-PROBLEMS.md
-(2026-11-24: 3 tests failed once in a full run, error 10054). Then
-decision 449: in `POST /admin/endpoints/{id}`, an existing
-connection keeps its own address when no `base_url` is sent (test-first;
-SPEC-QUESTIONS.md row 40). Then 34a (the Remote page, with the approved bar), then 29a-2 (it now also
-holds S-16.33 to S-16.35 and E-1.9, E-1.10, E-1.14; decision 436), 29a-3,
-31, then 38b. Each needs a plan helper first.
+1. The owner's review of `sketches/remote-page.html` and PLAN-34a.md's
+   questions 1 to 6, plus one wording question (a 412 on Revert; see
+   below). With the OK: 16.5 to 16.8 as PLAN-34a.md says, ending with the
+   release build and the owner's "How you try it" steps (fix step 5's
+   "32K ctx": Workshop needs 32,768, the page shows 32,000 as 32K).
+2. 29a-2 (Anthropic), then 29a-3, 31, 38b. Each needs a plan helper first.
 
 ## How the conductor works (keep doing this)
 
-Same as sprint 14's handoff: helper rules are copied into the scratchpad
-(last copy:
-`C:\Users\CLEANR~1\AppData\Local\Temp\claude\8be2b686ffbd089c\6918406d-4d9b-4985-85f3-5a51a6515bf6\scratchpad\helper-rules.md`);
-a fresh reviewer per milestone, security fixes re-checked by the same
-reviewer; while a push runs, the next builder only reads and plans until
-"push done"; push in the background to a log and read its tail; then
+Helper rules: copy
+`C:\Users\CLEANR~1\AppData\Local\Temp\claude\6d0a90a459365fa2\157b0c47-3d7b-47f7-88dd-58921aa5208a\scratchpad\helper-rules.md`
+into the new scratchpad. A fresh reviewer per milestone; fixes go back to
+the builder; while a push runs, the next helper only reads. Push in the
+background to a log and read its tail; then
 `cargo build --release --locked -p gateway --bin runvil-gateway`.
+Helpers never run browser tests; the conductor reruns failing browser
+files with `node test.ts --owner-approved tests/<file>.spec.ts` in `web/`.
 Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd or the
 release exe.
 
-## Known gap
-
-Names that resolve to metadata or home-network addresses still pass the
-redirect and staged-address checks until S-16.42's look-up-and-pin is
-built (KNOWN-PROBLEMS.md).
-
 ## Waiting for the owner
 
-- Try 29a-1 (steps in PLAN-29a-1.md, "How you try it").
-- Answered 2026-11-24 (decision 449): rows 38 and 39 kept as built; row 40
-  changes (above); the code layout stays as it is.
+- The Remote page sketch and PLAN-34a.md questions 1 to 6 (recommended:
+  yes; hidden; yes; yes; yes; yes).
+- Revert after someone else changed the settings: recommended words "The
+  settings changed since you opened this. Look over the changes and choose
+  Revert again." (today it says "... Check your change and save again.").
 - Still open from before: 12.10's tray fix try; the Stop button sketch.
