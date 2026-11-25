@@ -33,10 +33,12 @@ interface Calls {
 
 /**
  * Answers the page's `/admin/system` calls (direct, or through the
- * stand-in). The Local screen's list (`/admin/library`, S-20.9) and the
+ * stand-in). The Local screen's list (`/admin/library`, S-20.9), the
  * downloads list (`/admin/downloads`, S-20.8: the downloads bar asks it in
- * a browser; the panel asks it only while a download runs) are answered
- * empty. While the Gateway is down, every one of them finds no Gateway.
+ * a browser; the panel asks it only while a download runs) and the changes
+ * bar's dirty check (`/admin/config-dirty`, S-20.21) are answered empty.
+ * While the Gateway is down, every one of them finds no Gateway: an answer
+ * to any of them would rightly take the banner away (S-20.6).
  */
 async function calls(page: Page): Promise<Calls> {
   const planned: Planned[] = [];
@@ -61,6 +63,7 @@ async function calls(page: Page): Promise<Calls> {
   for (const [path, empty] of [
     ["**/admin/library", { models: [] }],
     ["**/admin/downloads", { downloads: [] }],
+    ["**/admin/config-dirty", { dirty: false, files: [], sections: [], revision: "r1" }],
   ] as const) {
     await page.route(path, async (route: Route) => {
       if (down) {

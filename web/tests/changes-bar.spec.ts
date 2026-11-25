@@ -286,7 +286,7 @@ async function applyAndRefusals(page: Page, open: Open): Promise<void> {
   // Applied, needing a restart: the notices, the bar goes, Workshop is told.
   fake.replies.apply.push({ status: 200, body: { applied: true, reloaded: true, restart_required: true } });
   await apply.click();
-  await expect(root.locator(".rv-notice.rv-success")).toHaveText("Settings applied");
+  await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Settings applied");
   const restart = root.locator(".rv-notice.rv-restart");
   await expect(restart).toHaveText("Restart the Gateway for these changes: Quit it from the tray and start it again.");
   await expect(restart.locator("button")).toHaveCount(0);
@@ -349,7 +349,7 @@ async function revertAsksFirst(page: Page, open: Open): Promise<void> {
   fake.replies.revert.push({ status: 200, body: { reverted: ["gateway.toml.next"] } });
   await bar(root).locator(".rv-cbar-revert").click();
   await question.locator(".rv-cbar-yes").click();
-  await expect(root.locator(".rv-notice.rv-success")).toHaveText("Changes reverted.");
+  await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Changes reverted.");
   await expect(bar(root)).toHaveCount(0);
   expect(fake.calls.filter((call) => call.route === "revert").map((call) => call.search)).toEqual([
     "?revision=r1",
@@ -411,7 +411,7 @@ async function stagedByAProgram(gateway: TestGateway, open: Open): Promise<void>
   await expect(row.locator(".rv-review-when")).toHaveText("next load");
 
   await bar(root).locator(".rv-cbar-apply").click();
-  await expect(root.locator(".rv-notice.rv-success")).toHaveText("Settings applied");
+  await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Settings applied");
   await expect(bar(root)).toHaveCount(0);
   await expect(root.locator(".rv-notice.rv-restart")).toHaveCount(0);
   expect((await program(gateway, "GET", "/admin/config-dirty"))["dirty"]).toBe(false);
