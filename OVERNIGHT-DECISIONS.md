@@ -2821,3 +2821,38 @@ The owner is asleep; these are within the spec and easy to change later.
    Small refinements made while building 16.3 (providers in the sheet's
    order; "connected" follows a waiting change; context shown in
    thousands; singular words) are noted in PLAN-34a.md's "Done" note.
+
+477. **The owner's answers of 2026-11-26 (sprint 16):** PLAN-34a.md
+   questions 1 to 6 as recommended (build the Remote sketch as drawn;
+   Anthropic hidden until 29a-2; Gemini offered at its OpenAI-style
+   address; Endpoints only, the other Settings sections with 35; a typed
+   key only), except question 4: **providers show their real logos**, each
+   from an allowed source (the company's official brand page, or an icon
+   collection under an allowed license such as CC0), used as the company's
+   brand guidelines say, each recorded for the legal check (R-94) and in
+   SPEC-QUESTIONS.md; a provider with no logo from an allowed source keeps
+   the two-letter mark, and the owner is told. This answers PLAN.md
+   question 9. The Revert-after-a-change words: "The settings changed since
+   you opened this. Look over the changes and choose Revert again."
+   PLAN-29a-2.md questions 1 to 3 as recommended (Anthropic added at its
+   own address in its own format; E-1.14 refuses a `${NAME}` reference;
+   S-16.33 to S-16.35 wait for the spec side), and a user's empty message
+   is left out of an Anthropic chat (the spec says to keep it). Each spec
+   difference is a row in SPEC-QUESTIONS.md. R-94 is in the spec, which
+   sessions never edit: the logos are listed in LEGAL-LIST.md for the spec
+   side to copy into R-94. 12.10's tray try and the Stop button sketch stay
+   open for later.
+
+478. **Provider logos (the conductor, 2026-11-26, following decision
+   477):** real logos for OpenAI, OpenRouter, Mistral AI, ElevenLabs,
+   Deepgram, Soniox and Baidu (web/src/icons/providers/README.md, sources
+   and rules; LEGAL-LIST.md rows 1 to 7). Every other provider keeps the
+   two-letter mark: Anthropic, Gemini, Groq, DeepSeek, Moonshot, NVIDIA,
+   MiniMax, Meta, Cohere, Azure Speech, Azure AI Foundry, Amazon Bedrock
+   and Qwen, because their terms forbid this use or ask for consent; xAI,
+   StepFun and Leonardo, because no allowed source was settled. Each logo
+   sits on the tile its guidelines need: OpenAI's black logo (no white
+   version allowed) and Baidu's blue on a light tile, the white logos on
+   the mock's dark tile; no logo is recoloured, stretched or framed.
+   Mistral's "partners and collaborators" wording and Baidu's missing
+   guidelines are for the legal check.

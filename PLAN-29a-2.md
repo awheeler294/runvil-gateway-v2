@@ -232,6 +232,9 @@ No new screen: Anthropic is in your mock's providers list.
 
 ## Questions for the owner
 
+**Answered by the owner, 2026-11-26 (decision 477):** 1 to 3 as
+recommended; a user's empty message is left out of an Anthropic chat.
+
 1. When you add Anthropic on the page, use its own format at its usual address (as the built-in list says), not the sheet's OpenAI-style address (as S-16.32 words it)? Recommend: its own format; the spec side is told.
 2. The secrets route (E-1.14) can write a `${NAME}` variable reference, but your decision 398 allows references only by editing the file: refuse it there too? Recommend: refuse, as everywhere else.
 3. S-16.33 to S-16.35 (provider abilities and suggested models, prices, the models.dev catalogue) say neither where the facts come from nor what the answers look like, and no screen shows them: build them now? Recommend: no; ask the spec side, and keep their lines in not-yet-built.txt.

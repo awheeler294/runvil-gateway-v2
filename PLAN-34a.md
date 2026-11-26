@@ -222,6 +222,10 @@ chat. Then the release build for you to try.
 
 ## Questions for the owner
 
+**Answered by the owner, 2026-11-26 (decision 477):** 1 to 6 as
+recommended, except 4: real logos from allowed sources (LEGAL-LIST.md);
+the two-letter mark only where no allowed logo exists.
+
 1. OK to build the parts in `sketches/remote-page.html` as sketched? Recommend: yes.
 2. Before the Anthropic part, should Anthropic be hidden from the providers list or shown greyed? Recommend: hidden.
 3. Offer Google Gemini now, through its OpenAI-style address (it works today)? Recommend: yes.
