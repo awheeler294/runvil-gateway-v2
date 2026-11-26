@@ -11,9 +11,11 @@
 //! `POST /shutdown`, S-1.26, C-3.7). The status line is `Starting` while
 //! the start-up work runs (S-1.1 steps 6 to 8), `Running - ready` when
 //! nothing is busy, `Running - <text>` while the progress summary is busy
-//! (C-7.4), and `Error - serving stopped` once serving stopped by itself;
-//! the icon then stays, with Settings greyed, until Quit (the owner's
-//! answer, 2026-11-21: B; OVERNIGHT-DECISIONS.md 113 to 119, 126). Once a
+//! (C-7.4), and `Error - serving stopped` once serving stopped on an error,
+//! with a second disabled line right below it giving the reason in one
+//! short plain line, such as `Port 52011 is in use` (S-1.28, D-133); the
+//! icon then stays, with Settings greyed, until Quit (D-135,
+//! [`super::stopped`]; OVERNIGHT-DECISIONS.md 113 to 119, 126). Once a
 //! stop has begun, the icon stays with its status line and menu as they
 //! were (C-3.9 has no other line) and goes only as the process exits, so a
 //! Gateway still running is never left without it (the owner's bug of
@@ -22,14 +24,16 @@
 //!
 //! What is here decides the menu and the actions; [`icon`] shows it with
 //! `tray-icon` on Windows. Test builds (the test safeguard's, R-41) never
-//! show an icon: they log that it is left out.
+//! show an icon: they log that it is left out, and keep a stand-in tray
+//! with no icon that stays as the real one does until the process exits,
+//! so a stopped test build stays in it too (S-1.28; 16.23).
 
 mod icon;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
+use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -113,6 +117,9 @@ impl Choice {
 pub(crate) enum Entry {
     /// The disabled status line.
     Status(String),
+    /// A disabled line right under it: the reason serving stopped
+    /// (S-1.28).
+    Note(String),
     /// A plain item.
     Item {
         /// What it does.
@@ -137,19 +144,27 @@ pub(crate) enum Entry {
     Separator,
 }
 
-/// The menu, top to bottom (C-3.9), with `status` on its first line,
-/// Workshop enabled when `workshop` is beside the Gateway, Settings enabled
+/// The menu, top to bottom (C-3.9), with `status` on its first line, the
+/// `reason` serving stopped, when it did, on a disabled line right under it
+/// (S-1.28), Workshop enabled when `workshop` is beside the Gateway, Settings enabled
 /// while `serving` (its page is not served once serving stopped,
 /// OVERNIGHT-DECISIONS.md 126) and Launch at Login ticked when `login` (the
 /// login entry is there, C-3.10).
-pub(crate) fn layout(status: String, workshop: bool, login: bool, serving: bool) -> Vec<Entry> {
+pub(crate) fn layout(
+    status: String,
+    reason: Option<String>,
+    workshop: bool,
+    login: bool,
+    serving: bool,
+) -> Vec<Entry> {
     let item = |choice, text, enabled| Entry::Item {
         choice,
         text,
         enabled,
     };
-    vec![
-        Entry::Status(status),
+    let mut entries = vec![Entry::Status(status)];
+    entries.extend(reason.map(Entry::Note));
+    entries.extend([
         item(Choice::Workshop, "Workshop", workshop),
         item(Choice::Settings, "Settings", serving),
         Entry::Separator,
@@ -161,7 +176,8 @@ pub(crate) fn layout(status: String, workshop: bool, login: bool, serving: bool)
         },
         Entry::Separator,
         item(Choice::Quit, "Quit", true),
-    ]
+    ]);
+    entries
 }
 
 /// Workshop's program in `dir`, when that is a file there.
@@ -273,7 +289,8 @@ impl Actions for Gateway {
 pub(crate) struct Feed {
     progress: watch::Receiver<Summary>,
     starting: Arc<AtomicBool>,
-    failed: Arc<AtomicBool>,
+    /// Why serving stopped, once it did.
+    stopped: Arc<OnceLock<String>>,
     closed: Arc<AtomicBool>,
 }
 
@@ -283,7 +300,7 @@ impl Feed {
         Self {
             progress: progress.watch(),
             starting: Arc::new(AtomicBool::new(true)),
-            failed: Arc::new(AtomicBool::new(false)),
+            stopped: Arc::new(OnceLock::new()),
             closed: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -293,21 +310,28 @@ impl Feed {
         StartedMark(Arc::clone(&self.starting))
     }
 
-    /// Serving stopped by itself.
-    pub(crate) fn serving_stopped(&self) {
-        self.failed.store(true, Ordering::Relaxed);
+    /// Why serving stopped, for the line under the status line (S-1.28);
+    /// `None` while it serves.
+    pub(crate) fn reason(&self) -> Option<String> {
+        self.stopped.get().cloned()
+    }
+
+    /// Serving stopped on an error, for `reason` (one short plain line);
+    /// the first reason stays.
+    pub(crate) fn serving_stopped(&self, reason: String) {
+        let _ = self.stopped.set(reason);
     }
 
     /// Whether the Gateway still serves (it has not stopped by itself), so
     /// the Settings page can be opened.
     pub(crate) fn serving(&self) -> bool {
-        !self.failed.load(Ordering::Relaxed)
+        self.stopped.get().is_none()
     }
 
     /// The status line now. A stop under way leaves it as it was (C-3.9
     /// has no line for it).
     pub(crate) fn line(&self) -> String {
-        let phase = if self.failed.load(Ordering::Relaxed) {
+        let phase = if self.stopped.get().is_some() {
             Phase::Stopped
         } else if self.starting.load(Ordering::Relaxed) {
             Phase::Starting
@@ -347,8 +371,9 @@ impl Drop for StartedMark {
 /// itself ([`icon`]), so this is only a backstop.
 const GONE_WITHIN: Duration = Duration::from_secs(2);
 
-/// How often a held error looks whether the icon's thread has ended.
-const LOOK_EVERY: Duration = Duration::from_millis(100);
+/// How often a held error looks whether the icon's thread has ended, and
+/// the test builds' stand-in whether the process is exiting.
+pub(crate) const LOOK_EVERY: Duration = Duration::from_millis(100);
 
 /// The tray icon's thread, while it is shown.
 #[derive(Debug)]
@@ -380,29 +405,15 @@ impl Tray {
         })
     }
 
-    /// Serving stopped by itself: shows `Error - serving stopped` (and
-    /// greys Settings), runs the stop's `work` meanwhile, then keeps the
-    /// icon until `asked` ends, which is the owner choosing Quit, or Ctrl+C
-    /// or the console closing (the owner's answer, 2026-11-21: B;
-    /// OVERNIGHT-DECISIONS.md 116). No time limit ends it, but an icon
-    /// whose thread has ended (it could not be shown, so no Quit can come)
-    /// ends it at once.
-    pub(crate) async fn hold_error(
-        &self,
-        work: impl Future<Output = ()>,
-        asked: impl Future<Output = ()>,
-    ) {
-        self.feed.serving_stopped();
-        work.await;
-        let gone = async {
-            while !self.thread.is_finished() {
-                tokio::time::sleep(LOOK_EVERY).await;
-            }
-        };
-        tokio::select! {
-            () = asked => {}
-            () = gone => tracing::warn!("the tray icon is gone, so no Quit can come: stopping"),
-        }
+    /// The status line's feed.
+    pub(crate) fn feed(&self) -> &Feed {
+        &self.feed
+    }
+
+    /// Whether the icon's thread has ended: it could not be shown, so no
+    /// Quit can come.
+    pub(crate) fn icon_gone(&self) -> bool {
+        self.thread.is_finished()
     }
 
     /// Removes the icon as the process exits, once the async runtime has
@@ -431,7 +442,7 @@ impl Tray {
 
 /// Shows the tray for `launch`, reading `feed` and acting through
 /// `gateway`, unless the launch serves headless. Test builds log that the
-/// icon is left out instead (R-41).
+/// icon is left out instead (R-41), and keep a stand-in with no icon.
 pub(crate) fn show(launch: Launch, feed: &Feed, gateway: Gateway) -> Option<Tray> {
     if !shows_tray(launch) {
         let why = if launch.no_tray {
@@ -444,14 +455,24 @@ pub(crate) fn show(launch: Launch, feed: &Feed, gateway: Gateway) -> Option<Tray
     }
     if cfg!(debug_assertions) {
         tracing::info!("the tray icon is left out in test builds (R-41)");
-        return None;
+        drop(gateway);
+        return shown(Tray::spawn(feed, stand_in));
     }
-    match Tray::spawn(feed, move |feed| icon::run(feed, &gateway)) {
-        Ok(tray) => Some(tray),
-        Err(error) => {
-            tracing::warn!("cannot show the tray icon: {error}");
-            None
-        }
+    shown(Tray::spawn(feed, move |feed| icon::run(feed, &gateway)))
+}
+
+/// The tray, when its thread started.
+fn shown(spawned: std::io::Result<Tray>) -> Option<Tray> {
+    spawned
+        .inspect_err(|error| tracing::warn!("cannot show the tray icon: {error}"))
+        .ok()
+}
+
+/// Test builds' tray: no icon, no menu; it stays until the process exits,
+/// as the real one does.
+fn stand_in(feed: &Feed) {
+    while !feed.closing() {
+        std::thread::sleep(LOOK_EVERY);
     }
 }
 

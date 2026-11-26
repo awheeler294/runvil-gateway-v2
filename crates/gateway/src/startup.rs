@@ -9,7 +9,9 @@
 //! file (C-1.2). A failure before
 //! the discovery file is written goes to the log with its causes (to
 //! standard error only, before logging starts), and the
-//! process exits with a non-zero status. A launch that loses the lock
+//! process exits with a non-zero status; but a listener that cannot be
+//! bound keeps a Gateway showing a tray in it until Quit ([`stopped`],
+//! S-1.28), as does serving that stops by itself later. A launch that loses the lock
 //! never touches the running Gateway's log. Once the discovery file is
 //! written, the Settings URL is printed or opened as the command line asks
 //! ([`hand_off`], C-3.6; S-1.1 step 5) and the tray appears unless the
@@ -49,6 +51,7 @@ pub(crate) mod safeguard;
 pub(crate) mod second;
 mod services;
 pub(crate) mod stop;
+mod stopped;
 pub(crate) mod tray;
 
 use std::error::Error;
@@ -269,16 +272,29 @@ fn hand_over(
         );
     }));
     let feed = tray::Feed::new(progress);
-    let gateway = tray::Gateway {
+    let settings_url = crate::auth::settings_url(port, key);
+    let gateway = tray_gateway(stop, settings_url, places, registry);
+    let tray = tray::show(launch, &feed, gateway);
+    (feed, tray)
+}
+
+/// The tray's actions (C-3.9): `stop` for Quit, `settings_url` for
+/// Settings, Workshop beside the Gateway, and the login entry in
+/// `registry` (C-3.10).
+fn tray_gateway(
+    stop: &Stop,
+    settings_url: String,
+    places: &Places,
+    registry: Arc<dyn registry::Registry>,
+) -> tray::Gateway {
+    tray::Gateway {
         stop: stop.clone(),
-        settings_url: crate::auth::settings_url(port, key),
+        settings_url,
         places: places.clone(),
         workshop: tray::workshop_beside_gateway(),
         registry,
         program: std::env::current_exe().ok(),
-    };
-    let tray = tray::show(launch, &feed, gateway);
-    (feed, tray)
+    }
 }
 
 /// The stop sequence's work before `gateway.json` goes (S-1.24): no new
@@ -357,8 +373,9 @@ fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, Str
 
 /// Reads the settings, binds, publishes the discovery file and serves until
 /// the stop is asked for (Ctrl+C or `POST /shutdown`), then runs the stop
-/// sequence (S-1.24). If serving stops by itself with the tray shown, the
-/// stop's work runs, then the exit waits for Quit ([`tray::Tray::hold_error`]).
+/// sequence (S-1.24). If the listener cannot be bound, or serving stops by
+/// itself, with the tray shown, the stop's work runs, then the exit waits
+/// for Quit ([`stopped`], S-1.28).
 /// The tray, once shown, is put in `shown`, for the exit to remove.
 async fn serving(
     places: &Places,
@@ -371,12 +388,14 @@ async fn serving(
     let (settings, places) = &config_file::read_settings(places, secrets, registry.as_ref(), pid)?;
     // S-1.1 step 4: the profile is chosen (C-12.2).
     let (profiles, start_up_models) = config_file::selection(settings, places, profile)?;
-    let listener = TcpListener::bind(settings.bind)
-        .await
-        .map_err(|source| StartError::Bind {
-            address: settings.bind,
-            source,
-        })?;
+    let listener = match TcpListener::bind(settings.bind).await {
+        Ok(listener) => listener,
+        Err(source) => {
+            let address = settings.bind;
+            let error = StartError::Bind { address, source };
+            return stopped::bind_failed(error, launch, places, registry, shown).await;
+        }
+    };
     let address = listener.local_addr().map_err(StartError::LocalAddress)?;
     let published = Published::new(
         address.port(),
@@ -447,18 +466,13 @@ async fn serving(
             stop.request();
             stop_work(&downloads, &models, close, Some(&mut server), STOP_GRACE).await;
         }
-        // The stop's work is done with the error shown, and the tray keeps
-        // it until Quit (the owner's answer, 2026-11-21: B;
-        // OVERNIGHT-DECISIONS.md 116, 126); then event streams end and the
-        // icon goes as the process exits. Without a tray the Gateway ends
-        // at once, as before.
+        // The stop's work is done with the error and its reason shown, and
+        // the tray keeps them until Quit (S-1.28, D-135); then event streams
+        // end and the icon goes as the process exits. Without a tray the
+        // Gateway ends at once.
         (Err(error), Some(tray)) => {
-            tracing::error!(
-                "{}; shutting down, the tray shows it until Quit",
-                causes(error)
-            );
             let work = stop_work(&downloads, &models, close, None, STOP_GRACE);
-            tray.hold_error(work, stop_asked(&stop)).await;
+            stopped::hold(tray, error, work, stop_asked(&stop)).await;
             stop.request();
         }
         (Err(_), None) => {}

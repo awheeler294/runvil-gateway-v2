@@ -74,7 +74,12 @@ mod tests {
             format!("config-version = 0\n[server]\nbind = \"127.0.0.1:{port}\"\napi_key = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n[hf]\nbase_url = \"http://127.0.0.1:0\"\n"),
         )
         .unwrap();
-        let finished = GatewayCommand::new(&home).run(EXIT_TIMEOUT).unwrap();
+        // Without a tray: a Gateway showing one stays in it (S-1.28,
+        // tests/serving_stopped.rs).
+        let finished = GatewayCommand::new(&home)
+            .arg("--no-tray")
+            .run(EXIT_TIMEOUT)
+            .unwrap();
         drop(taken);
         assert!(!finished.status.success());
         let log = fs::read_to_string(log_path(&home)).unwrap();

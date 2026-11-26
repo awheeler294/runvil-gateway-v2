@@ -1,11 +1,10 @@
 use std::cell::RefCell;
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use super::{
-    Actions, Choice, Entry, Feed, Gateway, Phase, Tray, WORKSHOP_PROGRAM, layout, react,
+    Actions, Choice, Entry, Feed, Gateway, Phase, Tray, WORKSHOP_PROGRAM, layout, react, show,
     shows_tray, status_line, workshop_beside,
 };
 use crate::llama::scratch::Scratch;
@@ -38,7 +37,7 @@ fn c3_9_c3_10_the_menu_has_the_contracts_items_in_its_order() {
         .flat_map(|case| [(case, true), (case, false)])
     {
         assert_eq!(
-            layout("Running - ready".to_owned(), workshop, login, serving),
+            layout("Running - ready".to_owned(), None, workshop, login, serving),
             [
                 Entry::Status("Running - ready".to_owned()),
                 item(Choice::Workshop, "Workshop", workshop),
@@ -58,6 +57,85 @@ fn c3_9_c3_10_the_menu_has_the_contracts_items_in_its_order() {
             ]
         );
     }
+}
+
+#[test]
+fn s1_28_c3_9_after_a_serving_error_a_greyed_line_under_the_status_gives_the_reason() {
+    // D-133: the status line stays exactly as C-3.9 has it, and a second
+    // disabled line right below it gives the reason; Settings is greyed.
+    for (workshop, login) in [(true, false), (false, true)] {
+        assert_eq!(
+            layout(
+                "Error - serving stopped".to_owned(),
+                Some("Port 52011 is in use".to_owned()),
+                workshop,
+                login,
+                false
+            ),
+            [
+                Entry::Status("Error - serving stopped".to_owned()),
+                Entry::Note("Port 52011 is in use".to_owned()),
+                item(Choice::Workshop, "Workshop", workshop),
+                item(Choice::Settings, "Settings", false),
+                Entry::Separator,
+                Entry::Check {
+                    choice: Choice::LaunchAtLogin,
+                    text: "Launch at Login",
+                    enabled: true,
+                    checked: login,
+                },
+                Entry::Separator,
+                item(Choice::Quit, "Quit", true),
+            ]
+        );
+    }
+}
+
+#[test]
+fn s1_28_the_feed_has_no_reason_while_serving_and_the_reason_once_stopped() {
+    let feed = Feed::new(&Progress::new());
+    feed.started().done();
+    assert_eq!(feed.reason(), None);
+    assert!(feed.serving());
+    feed.serving_stopped("Port 52011 is in use".to_owned());
+    assert_eq!(feed.reason().as_deref(), Some("Port 52011 is in use"));
+    assert_eq!(feed.line(), "Error - serving stopped");
+    assert!(!feed.serving());
+    // The first reason stays.
+    feed.serving_stopped("something else".to_owned());
+    assert_eq!(feed.reason().as_deref(), Some("Port 52011 is in use"));
+    // A clone reads the same.
+    assert_eq!(
+        feed.clone().reason().as_deref(),
+        Some("Port 52011 is in use")
+    );
+}
+
+#[test]
+fn s1_28_c3_9_test_builds_keep_a_stand_in_tray_without_an_icon() {
+    // So a stopped test build stays as the real one does, and the outside
+    // tests can see it (16.23; the conductor's OK). No icon is shown.
+    let folder = Scratch::new("s1_28_stand_in_tray");
+    let gateway = |stop: &Stop| Gateway {
+        stop: stop.clone(),
+        settings_url: String::new(),
+        places: places_in(&folder),
+        workshop: None,
+        registry: Arc::new(StandIn::default()),
+        program: None,
+    };
+    let stop = Stop::new();
+    let feed = Feed::new(&Progress::new());
+    let tray = show(Launch::default(), &feed, gateway(&stop)).expect("a stand-in tray");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!tray.icon_gone(), "the stand-in ended by itself");
+    assert!(tray.end_now(Duration::from_secs(5)));
+    // A headless launch has none.
+    let headless = Launch {
+        no_tray: true,
+        ..Launch::default()
+    };
+    assert!(show(headless, &feed, gateway(&stop)).is_none());
 }
 
 #[test]
@@ -167,7 +245,7 @@ fn c3_9_c7_4_the_feed_reads_the_progress_the_start_up_and_a_failure() {
     assert_eq!(feed.line(), "Running - Starting Qwen3 12%");
     assert!(!feed.closing());
     assert!(feed.serving());
-    feed.serving_stopped();
+    feed.serving_stopped("Port 52011 is in use".to_owned());
     assert_eq!(feed.line(), "Error - serving stopped");
     assert!(!feed.serving());
     // The icon stays with the error (the owner's answer, 2026-11-21: B).
@@ -385,69 +463,4 @@ fn s1_24_c3_9_a_stop_goes_on_when_the_icon_does_not_go_in_time() {
     assert!(!tray.end_now(Duration::from_millis(200)));
     assert!(began.elapsed() < Duration::from_secs(3));
     drop(release);
-}
-
-#[tokio::test]
-async fn c3_9_s1_24_after_serving_stops_the_stop_work_runs_and_the_error_stays_until_quit() {
-    // The owner's answer, 2026-11-21: B (OVERNIGHT-DECISIONS.md 116).
-    let folder = Scratch::new("c3_9_error_stays_until_quit");
-    let stop = Stop::new();
-    let feed = Feed::new(&Progress::new());
-    let tray = Tray::spawn(&feed, |feed| {
-        while !feed.closing() {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-    })
-    .unwrap();
-    let gateway = Gateway {
-        stop: stop.clone(),
-        settings_url: "http://127.0.0.1:1/auth?key=k".to_owned(),
-        places: places_in(&folder),
-        workshop: None,
-        registry: Arc::new(StandIn::default()),
-        program: None,
-    };
-    let worked = AtomicBool::new(false);
-    {
-        // Stands in for the stop's work: downloads cancelled, model
-        // servers and start-up loads stopped. It runs with the error shown.
-        let work = async {
-            assert_eq!(feed.line(), "Error - serving stopped");
-            worked.store(true, Ordering::Relaxed);
-        };
-        let held = tray.hold_error(work, stop.requested());
-        tokio::pin!(held);
-        // It stays: no time limit ends it.
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut held).await;
-        assert!(waited.is_err(), "the error did not stay");
-        assert!(
-            worked.load(Ordering::Relaxed),
-            "the stop's work did not run"
-        );
-        assert_eq!(feed.line(), "Error - serving stopped");
-        assert!(!feed.serving());
-        assert!(!feed.closing());
-        // Quit ends it with the usual stop, and the icon goes.
-        react(Choice::Quit, &gateway);
-        tokio::time::timeout(Duration::from_secs(5), held)
-            .await
-            .unwrap();
-    }
-    // The icon stays, unchanged, until the process exits (12.10).
-    assert!(!feed.closing());
-    assert_eq!(feed.line(), "Error - serving stopped");
-    assert!(tray.end_now(Duration::from_secs(5)));
-}
-
-#[tokio::test]
-async fn c3_9_s1_24_a_serving_error_does_not_wait_for_an_icon_that_is_gone() {
-    // The icon's thread ended (it could not be shown): no Quit can come,
-    // so the Gateway goes on to exit instead of waiting unseen.
-    let feed = Feed::new(&Progress::new());
-    let tray = Tray::spawn(&feed, |_| {}).unwrap();
-    let never = std::future::pending::<()>();
-    tokio::time::timeout(Duration::from_secs(5), tray.hold_error(async {}, never))
-        .await
-        .unwrap();
-    assert!(tray.end_now(Duration::from_secs(5)));
 }

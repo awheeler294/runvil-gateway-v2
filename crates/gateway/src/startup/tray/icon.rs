@@ -2,7 +2,8 @@
 //! library, muda) on Windows, on a thread of its own: Windows sends the
 //! icon's clicks to the thread that made it, so this thread runs a message
 //! loop. Every [`TICK`] it also acts on chosen items, refreshes the status
-//! line and checks whether the icon should go (only as the process exits);
+//! line (adding the reason line right under it once serving stopped,
+//! S-1.28) and checks whether the icon should go (only as the process exits);
 //! the icon is removed when the loop ends. Its window refuses another
 //! program's request to close it ([`keep_open`]), and `tray-icon` adds the
 //! icon back when Explorer starts again (`TaskbarCreated`). While the menu
@@ -83,6 +84,7 @@ mod windows {
         let mut shown = feed.line();
         let entries = layout(
             shown.clone(),
+            feed.reason(),
             gateway.workshop.is_some(),
             gateway.launches_at_login(),
             feed.serving(),
@@ -91,11 +93,17 @@ mod windows {
         let mut status = None;
         let mut login = None;
         let mut settings = None;
+        let mut note = None;
         for entry in entries {
             let item: Box<dyn IsMenuItem> = match entry {
                 Entry::Status(text) => {
                     let line = MenuItem::new(menu_text(&text), false, None);
                     status = Some(line.clone());
+                    Box::new(line)
+                }
+                Entry::Note(text) => {
+                    let line = MenuItem::new(menu_text(&text), false, None);
+                    note = Some(line.clone());
                     Box::new(line)
                 }
                 Entry::Item {
@@ -129,7 +137,7 @@ mod windows {
         // The icon's own clicks are not needed: its menu opens by itself.
         TrayIconEvent::set_event_handler(Some(|_: TrayIconEvent| {}));
         let tray = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(menu.clone()))
             .with_tooltip(TOOLTIP)
             .with_icon(icon)
             .build()
@@ -163,6 +171,10 @@ mod windows {
                 if let Some(settings) = &settings {
                     settings.set_enabled(feed.serving());
                 }
+                // The reason right under the status line (S-1.28, D-133).
+                if let (None, Some(reason)) = (&note, feed.reason()) {
+                    note = add_note(&menu, &reason);
+                }
                 shown = line;
             }
             wait();
@@ -170,6 +182,19 @@ mod windows {
         drop(closer);
         drop(tray);
         Ok(())
+    }
+
+    /// Adds `reason` as a disabled line right under the status line of
+    /// `menu`; the line, or `None` (logged) when it cannot be added.
+    fn add_note(menu: &Menu, reason: &str) -> Option<MenuItem> {
+        let line = MenuItem::new(menu_text(reason), false, None);
+        match menu.insert(&line, 1) {
+            Ok(()) => Some(line),
+            Err(error) => {
+                tracing::warn!("cannot add the reason line to the tray menu: {error}");
+                None
+            }
+        }
     }
 
     std::thread_local! {

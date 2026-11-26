@@ -416,3 +416,48 @@ at), new `http-own-names-tests.rs`, `http-keyless-tests.rs`,
 new `tests/security/own_names.rs`. `not-yet-built.txt` unchanged.
 
 What's left: milestones 16.23 and 16.24 (section 5).
+
+## Done: 16.23 The tray after a serving error, part a (milestone 16.23)
+
+What the Gateway now does (item 1, S-1.28, S-1.1's errors, D-133):
+- **The reason line.** When serving stops on an error with the tray
+  shown, the status line still reads exactly `Error - serving stopped`,
+  and a second greyed line right below it gives the reason in one short
+  plain line: `Port 52011 is in use`, `The address <ip> is not on this
+  computer`, `Port <n> cannot be used: access denied`, `Cannot listen on
+  <address>` or `The listener stopped unexpectedly`. It never names a
+  file path or a key. The full reason, with its causes, is in the log
+  (`...; serving stopped, the tray shows it until Quit (<reason>)`).
+  Settings stays greyed.
+- **A bind failure at start-up shows the tray.** If the address cannot
+  be bound (S-1.1 step 5), a launch that shows the tray (no arguments,
+  `--browser`, `--login`) now shows it with those two lines and stays
+  until Quit (or Ctrl+C or the console closing), then exits with a
+  non-zero status. No `gateway.json` is written. With `--no-tray` or
+  `--print-url` it still exits at once, non-zero.
+- **Test builds** still show no icon, but keep a stand-in tray with no
+  icon that stays as the real one does (accepted), so the outside tests
+  see the stopped Gateway stay.
+- Still as before (16.24 changes it): while it stays, the instance lock
+  is kept until Quit.
+
+Check by hand (the tray is an inside-tested exception): in a console
+whose `USERPROFILE` is an empty temporary folder (so the real settings
+are not touched), write `<that folder>\.runvil\gateway.toml` holding
+`config-version = 0`, then `[server]` and `bind = "127.0.0.1:<port>"`
+with a port another program already uses, and start the release build
+there with no arguments.
+The tray icon appears; its menu reads `Error - serving stopped`, then
+`Port <n> is in use` greyed, with Settings greyed. Quit ends it.
+
+Files: `crates/gateway/src/startup.rs`, `startup/tray.rs`,
+`tray-tests.rs`, `startup/tray/icon.rs`, new `startup/stopped.rs` and
+`stopped-tests.rs` (split inside the startup area; the hold moved there
+from `tray.rs`, with its two tests); `crates/gateway/README.md`;
+`crates/gateway-conformance/tests/startup.rs` (its bind-failure test now
+runs with `--no-tray`), new `tests/serving_stopped.rs`;
+`not-yet-built.txt` (S-1.28 partly built).
+
+What's left: milestone 16.24 (letting go of the lock and `gateway.json`,
+leaving when another Gateway starts), after the owner's answer on a
+llama.cpp install still running.

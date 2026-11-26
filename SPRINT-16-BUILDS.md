@@ -46,3 +46,5 @@ on what's new. Newest last.
   A key box holding `${...}` anywhere (like `sk-${X}`) is now refused instead of being saved as a key, with the spec's words; references still go only into gateway.toml by hand (your decision 485).
 - **16.22, spec update fixes part 5: trust when the Gateway is shared on your network.**
   When the Gateway listens beyond this computer, a request only counts as coming from the Gateway's own address if it names this computer; a website using another name can never borrow that trust. Nothing changes for Workshop or for the usual setup on this computer only.
+- **16.23, spec update fixes part 6a: the tray says why serving stopped.**
+  After a serving error the tray shows a second line with the reason (like "Port 52011 is in use"); if the port can't be used at start, the Gateway now stays in the tray to tell you, instead of vanishing. Pushed together with 16.24.
