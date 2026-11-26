@@ -6,6 +6,11 @@ build in which you add one OpenAI-style provider on the page, with no
 Notepad, and chat with its model in Workshop (see "How you try it").
 S-20.43 ("more controls for connections") is 34b, with feature 30.
 
+**Decision 479 (the owner, 2026-11-26):** endpoints go on the Remote page,
+not under Settings. 16.8 builds them there, after a quick updated sketch
+(`sketches/remote-page.html`, part 7) for the owner's OK. "Settings >
+Endpoints" below now means that part of Remote.
+
 ## In short (for the owner)
 
 The Settings page gets a Remote page: the online models you have, a list

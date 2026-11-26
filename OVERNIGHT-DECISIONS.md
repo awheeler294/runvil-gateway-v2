@@ -2856,3 +2856,17 @@ The owner is asleep; these are within the spec and easy to change later.
    the mock's dark tile; no logo is recoloured, stretched or framed.
    Mistral's "partners and collaborators" wording and Baidu's missing
    guidelines are for the legal check.
+
+479. **The page's menu and structure (the owner's decision, 2026-11-26):**
+   the left menu is Local, Remote, Profiles, Logs, Settings, top to bottom.
+   Local holds the model list, model details, Add a model (Discover) and
+   Model folders; Remote holds providers and endpoints together (custom
+   ones too) with their models; Profiles (35) and Logs (28, with links from
+   error messages to the relevant log) are their own items; Settings holds
+   System, Engines (llama.cpp now, others with 33), Secrets, Security,
+   Gateway (Stop button, Launch at Login) and a new API section (the admin
+   API's docs made from the code; a sketch first). Now: Endpoints go on
+   Remote (16.8, after a quick updated sketch), and the llama.cpp section
+   becomes Engines (16.14). Recorded in ROADMAP-ORDER.md, ROADMAP-MENU.md
+   (features 22, 28, 33, 34, 35, 38), PLAN-34a.md,
+   sketches/MISSING-FROM-MOCK.md and SPEC-QUESTIONS.md row 46.

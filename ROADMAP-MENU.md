@@ -296,6 +296,8 @@ answers match Studio's.
 ## D. Finding and downloading models
 
 ### 22. Models already on the computer
+
+*Page placement (decision 479, 2026-11-26): Model folders sit under Local, not Settings > System.*
 - **What:** lists, and can load, models already in the Hugging Face cache,
   LM Studio, Ollama, Hermes and folders you choose to scan; a folder
   browser; cache sizes and clearing the Gateway's own caches; "Show in
@@ -361,6 +363,8 @@ answers match Studio's.
 - **Before:** 7 and 26.
 
 ### 28. Logs and the request monitor
+
+*Page placement (decision 479, 2026-11-26): Logs is its own menu item (the Gateway's log and the request monitor); error messages on the page link straight to the relevant log.*
 - **What:** read, follow and export the logs, with keys hidden; a monitor
   of recent requests with their prompt, reply and speed; the log viewer
   page.
@@ -415,6 +419,8 @@ answers match Studio's.
   page, the old Gateway's repo. Both need your decision first.
 
 ### 33. Other engines (SGLang, vLLM, AMD NPU)
+
+*Page placement (decision 479, 2026-11-26): each engine gets its place inside Settings > Engines, beside llama.cpp.*
 - **What:** one-click install of SGLang and vLLM (through WSL on Windows)
   and AMD's NPU engine, then loading models on them.
 - **From:** spec section 22 (S-22.1 to S-22.25), S-18.43. Vinnie asked for
@@ -428,6 +434,8 @@ answers match Studio's.
 ## G. The web page: the rest
 
 ### 34. The Remote page
+
+*Page placement (decision 479, 2026-11-26): providers and endpoints together on Remote, custom ones too (a local server, a proxy); endpoints are not under Settings.*
 - **What:** the Remote page for online providers: the providers list,
   connecting one and adding its models, the Endpoints settings.
 - **From:** spec S-20.14, S-20.19, S-20.20, S-20.26, S-20.43, S-20.7.
@@ -435,6 +443,8 @@ answers match Studio's.
 - **Before:** 29.
 
 ### 35. Settings, Secrets and Profiles screens
+
+*Page placement (decision 479, 2026-11-26): Profiles is its own menu item; Settings holds System, Engines, Secrets, Security and Gateway (the Stop button, Launch at Login).*
 - **What:** the "changes not applied" bar with review, apply and revert;
   Profiles; Secrets; the Settings screens (System, Gateway, Workshop,
   Dominions, Tools, About); the stop button in a browser.
@@ -475,6 +485,8 @@ none as a must-have.
 - **Before:** 26 and 27; 29 and 32 for their entries.
 
 ### 38. Docs made from the code
+
+*Page placement (decision 479, 2026-11-26): a new Settings > API section shows the admin API's docs made from the code (38b); it needs a sketch first.*
 - **What:** an OpenAPI description, a settings schema and a docs page, made
   from the routes themselves so they never drift. WHAT-TO-STEAL item 5:
   the page's TypeScript types made from the same source.

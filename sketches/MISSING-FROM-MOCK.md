@@ -1,5 +1,10 @@
 # Page parts the remaining roadmap needs that your mock does not have
 
+**Decision 479 (2026-11-26):** endpoints live on the Remote page (written
+below as "Remote > Endpoints"); Model folders live under Local; Settings
+holds System, Engines, Secrets, Security, Gateway and API. Profiles and Logs
+are their own menu items. The API section needs a sketch first.
+
 Written 2026-11-23 (sprint 14) for your review. It lists every screen, menu
 item or control that the features still to come need on the Settings page
 and that your mock (promptforge_gateway_ui.html) does not show. Each one
@@ -49,7 +54,7 @@ section in Settings, "Show in Explorer", and cache sizes with Clear
 - A provider's panel: refusals shown in the key box or as a notice, for example a model the sheet gives no context size for (S-20.20).
 - A provider's panel: "Remove" asks first in the page's own panel (S-20.20; the mock removes at once).
 - Possibly a box to type a model's context size when the sheet gives none: S-16.32 allows the owner to give one, but S-20.20 gives the page no such box. A question for you before any sketch.
-- Settings > Endpoints: the connections in use, each with its id, kind, address, key chip and hint, and its models; "Remove" (asks first, staged) and "＋ Add" (opens the providers list) (S-20.26; the mock has only a placeholder line).
+- Remote > Endpoints: the connections in use, each with its id, kind, address, key chip and hint, and its models; "Remove" (asks first, staged) and "＋ Add" (opens the providers list) (S-20.26; the mock has only a placeholder line).
 
 **31, web search**
 - Nothing new on the page of its own. Its key row comes with Secrets (35) and its settings with Settings > Tools (35).
@@ -90,11 +95,11 @@ section in Settings, "Show in Explorer", and cache sizes with Clear
 - When connecting: what each provider can do (pictures, tools, streamed replies), short notes, and suggested models (S-20.43, S-16.33).
 - Prices beside each online model (S-20.43, S-16.34).
 - The sheet's context sizes and abilities beside each model when connecting (S-20.43, S-16.35).
-- Settings > Endpoints: change a connection in place, with its key asked for again when its address changes (S-20.43, S-16.36).
-- Settings > Endpoints: add, change and remove a connection's extra headers (S-20.43, S-16.38).
-- Settings > Endpoints: turn a connection off and on (S-20.43, S-16.39).
-- Settings > Endpoints: remove one model from a connection (S-20.43, S-16.40).
-- Settings > Endpoints: clear or replace a connection's key on its own (S-20.43, S-16.41).
+- Remote > Endpoints: change a connection in place, with its key asked for again when its address changes (S-20.43, S-16.36).
+- Remote > Endpoints: add, change and remove a connection's extra headers (S-20.43, S-16.38).
+- Remote > Endpoints: turn a connection off and on (S-20.43, S-16.39).
+- Remote > Endpoints: remove one model from a connection (S-20.43, S-16.40).
+- Remote > Endpoints: clear or replace a connection's key on its own (S-20.43, S-16.41).
 
 **35, Settings, Secrets and Profiles screens**
 - Profiles: "Starts next time" on the profile chosen for the next start, when it differs from the running one (S-20.22).

@@ -182,6 +182,32 @@ How it is done:
 18. 41 Releases and last checks: medium, 2
 19. 42 The spec's own "later" items: small, 1
 
+## The page's menu and structure (the owner's decision, 2026-11-26)
+
+Decision 479 (OVERNIGHT-DECISIONS.md). The left menu, top to bottom:
+**Local, Remote, Profiles, Logs, Settings** (Settings at the bottom).
+- **Local:** the model list, model details, Add a model (Discover) and
+  Model folders (moved here from Settings > System; its approved sketch
+  gets a quick update first if the move changes it noticeably).
+- **Remote:** providers and endpoints together, custom ones included (a
+  local server, a proxy); adding a provider or endpoint; their models.
+  Endpoints are on Remote, not under Settings (34a, milestone 16.8; a quick
+  updated sketch first, since the approved Remote sketch drew them in
+  Settings).
+- **Profiles** (feature 35): its own menu item, built with 35.
+- **Logs** (feature 28): its own menu item, the Gateway's log and the
+  request monitor; error messages on the page link straight to the
+  relevant log. Built with 28.
+- **Settings:** System, Engines (llama.cpp now; SGLang and others with
+  33), Secrets, Security, Gateway (the Stop button and Launch at Login) and
+  a new API section with the admin API's docs made from the code (38b;
+  a sketch first).
+- Now: the llama.cpp section is renamed Engines, with llama.cpp inside
+  (milestone 16.14, a small change).
+
+The spec (S-20.7, S-20.24 to S-20.27, S-20.31) still describes the old
+arrangement: SPEC-QUESTIONS.md row 46.
+
 ## Order change of 2026-11-22
 
 **What you changed.** The rest of 22 now comes first, on its own. Then only
