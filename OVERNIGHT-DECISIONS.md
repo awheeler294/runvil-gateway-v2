@@ -2870,3 +2870,13 @@ The owner is asleep; these are within the spec and easy to change later.
    becomes Engines (16.14). Recorded in ROADMAP-ORDER.md, ROADMAP-MENU.md
    (features 22, 28, 33, 34, 35, 38), PLAN-34a.md,
    sketches/MISSING-FROM-MOCK.md and SPEC-QUESTIONS.md row 46.
+
+480. **The Remote sketch, version 2 (the owner, 2026-11-26):** approved,
+   with the sketch's own small choices (rail icons ☁, ☺ and ☰;
+   "Refreshing…"; the Remove question's words; "No connections yet.";
+   connections as heading rows in Remote's list with their models under
+   them; one "＋ Add a model" button that also adds connections). It
+   follows decision 479 (endpoints on Remote; Engines). The sketch still
+   draws two-letter marks; the page uses decision 478's logos. Adding a
+   connection by its own address (a local server, a proxy) waits for
+   feature 30 (S-20.43, 34b).

@@ -6,6 +6,8 @@ build in which you add one OpenAI-style provider on the page, with no
 Notepad, and chat with its model in Workshop (see "How you try it").
 S-20.43 ("more controls for connections") is 34b, with feature 30.
 
+**Decision 480 (the owner, 2026-11-26):** `sketches/remote-page-v2.html`
+is approved; 16.6 to 16.8 build from it.
 **Decision 479 (the owner, 2026-11-26):** endpoints go on the Remote page,
 not under Settings. 16.8 builds them there, after a quick updated sketch
 (`sketches/remote-page.html`, part 7) for the owner's OK. "Settings >

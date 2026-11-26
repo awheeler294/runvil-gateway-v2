@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: the Remote page, v2 (feature 34a)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html),
+     and the bar's pieces from the approved sketch (changes-not-applied-bar.html). */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe;
+    --r:14px; --r-sm:9px;
+    font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; color:var(--text); padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);
+  }
+  button{font-family:inherit;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-new{outline:2px dashed rgba(232,176,106,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#e8b06a;}
+  .legend-ok{outline:2px dashed rgba(110,166,255,.6);outline-offset:2px;border-radius:4px;padding:0 4px;color:#8fb4ff;}
+  /* a new part, waiting for the owner's OK */
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:3px;border-radius:10px;}
+  /* a part from the approved bar sketch */
+  .approved{outline:2px dashed rgba(110,166,255,.45);outline-offset:3px;border-radius:12px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;color:#e8b06a;background:rgba(232,161,58,.07);border:1px dashed rgba(232,176,106,.5);border-radius:7px;padding:3px 8px;margin:6px 0;max-width:560px;}
+  .snote b{background:#e8b06a;color:#1a1308;border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .snote.ok{color:#8fb4ff;background:rgba(77,141,254,.07);border-color:rgba(110,166,255,.45);}
+  .snote.ok b{background:#8fb4ff;}
+  .hide-notes .snote{display:none;}
+  /* v2: parts changed by decision 479 */
+  .legend-chg{outline:2px dashed rgba(196,140,255,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#c9a0ff;}
+  .chg{outline:2px dashed rgba(196,140,255,.55);outline-offset:3px;border-radius:10px;}
+  .snote.chgn{color:#c9a0ff;background:rgba(160,100,255,.07);border-color:rgba(196,140,255,.5);}
+  .snote.chgn b{background:#c9a0ff;}
+  .snote.later{color:var(--faint2);background:rgba(255,255,255,.03);border-color:#3a4058;}
+  .snote.later b{background:#697082;color:#10121b;}
+  .rail a.later,.set-item.later{opacity:.42;cursor:default;}
+  .rail a.later:hover,.set-item.later:hover{background:none;color:var(--dim);}
+  .later-tag{font-size:9.5px;border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:auto;}
+  .row.conn{background:rgba(255,255,255,.025);border-top:1px solid var(--line-soft);}
+  .row.conn.sel{background:var(--panel-2);}
+  .row.under{padding-left:30px;}
+  .conn-id{font-family:ui-monospace,Menlo,monospace;}
+  .sub-url{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--faint2);overflow-wrap:anywhere;}
+
+  /* ---------- the window, as in the mock ---------- */
+  .win{height:740px;margin:0 12px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:18px;font-weight:650;white-space:nowrap;}
+  .tb-back{background:none;border:none;color:var(--dim);font-size:17px;cursor:pointer;padding:2px 8px;border-radius:7px;line-height:1;}
+  .tb-back:hover{color:var(--text);background:var(--panel-2);}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;
+    background:radial-gradient(circle at 50% 38%,#2a2622,#141210);border:1.5px solid #3a3d42;
+    box-shadow:0 0 12px rgba(255,122,26,.4), inset 0 0 7px rgba(0,0,0,.6);
+    color:#ff8a1e;font-weight:800;display:grid;place-items:center;font-family:Georgia,"Times New Roman",serif;font-size:24px;
+    text-shadow:0 0 9px rgba(255,138,30,.9),0 0 2px rgba(255,200,120,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;overflow-y:auto;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);text-decoration:none;font-size:13px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .ri-icon{width:18px;text-align:center;flex:none;}
+  .content{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+  .screen{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+  .screen.scrolls{overflow-y:auto;}
+
+  .controls{padding:16px 20px 12px;}
+  .controls-top{display:flex;align-items:center;gap:10px;}
+  .controls-sub{margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .add-model{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:8px 15px;border-radius:9px;cursor:pointer;border:1px solid #3a4152;background:#2a3040;color:#e7e9ee;}
+  .add-model:hover{background:#333b4d;}
+  .subfilter{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line-soft);border-radius:20px;padding:3px;flex-wrap:wrap;}
+  .subf{border:none;background:none;font-size:12px;padding:6px 13px;border-radius:18px;cursor:pointer;color:var(--faint2);}
+  .subfilter.fam-remote .subf.on{background:rgba(77,141,254,.14);color:#6ea6ff;}
+  .subfilter.fam-disc .subf.on{background:rgba(255,138,30,.14);color:var(--accent);}
+
+  .split{display:flex;flex:1;border-top:1px solid var(--line);min-height:0;}
+  .list{width:38.2%;flex:none;border-right:1px solid var(--line);overflow-y:auto;min-height:0;}
+  .list.prov{width:320px;}
+  .list-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;}
+  .lh-title{font-size:12px;color:var(--faint2);letter-spacing:.03em;}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;cursor:pointer;border-left:2px solid transparent;}
+  .row:hover{background:var(--panel-2);}
+  .row.sel{background:var(--panel-2);border-left-color:var(--accent);}
+  .list.fam-remote .row.sel{border-left-color:#4d8dfe;}
+  .row.greyed{opacity:.42;cursor:default;}
+  .row.greyed:hover{background:none;}
+  .mlogo{width:46px;height:46px;flex:none;border-radius:10px;background:#0c0e14;border:1px solid var(--line-soft);display:grid;place-items:center;overflow:hidden;}
+  .mono{font-weight:600;font-size:14px;color:var(--dim);letter-spacing:.02em;}
+  .rmeta{min-width:0;flex:1;}
+  .rname{font-size:13.5px;display:flex;align-items:center;gap:6px;}
+  .rauthor{font-size:12.5px;color:var(--dim);margin-top:2px;}
+  .rtags{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;}
+  .rmuted{font-size:11.5px;color:var(--faint2);}
+  .rstats{text-align:right;font-size:11px;color:var(--faint2);white-space:nowrap;}
+  .tier-chip{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .tier-chip.prime{color:var(--good);border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .tier-chip.aggregator{color:#8fb4ff;border-color:rgba(77,141,254,.35);background:rgba(77,141,254,.08);}
+
+  .detail{flex:1;min-width:0;overflow-y:auto;min-height:0;padding:22px 24px;}
+  .d-head{display:flex;align-items:center;gap:14px;}
+  .d-head-main{flex:1;min-width:0;}
+  .d-logo{width:56px;height:56px;border-radius:12px;background:#0c0e14;border:1px solid var(--line-soft);display:grid;place-items:center;flex:none;}
+  .d-logo .mono{font-size:18px;}
+  .d-title{font-size:22px;font-weight:650;margin:0;display:flex;align-items:center;gap:8px;}
+  .d-author{font-size:13px;color:var(--dim);margin-top:3px;}
+  .d-sub{font-size:13px;color:var(--dim);margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .tags{display:flex;gap:7px;margin:16px 0;flex-wrap:wrap;}
+  .tag{font-size:12px;padding:5px 11px;border-radius:18px;border:1px solid var(--line);color:var(--dim);}
+  .tag.gen{color:#cfd4e0;}
+  .tag.vis{color:#8fb4ff;border-color:rgba(77,141,254,.35);background:rgba(77,141,254,.08);}
+  .specs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px;}
+  .spec{font-size:12px;color:var(--faint2);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;}
+  .spec b{color:var(--text);font-weight:600;}
+  .quant{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:6px 0 18px;background:var(--panel-2);}
+  .quant .qname{font-size:15px;font-weight:600;font-family:ui-monospace,Menlo,monospace;}
+  .quant .qsize{font-size:13px;color:var(--dim);}
+  .dl{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13.5px;padding:9px 16px;border-radius:9px;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;cursor:pointer;}
+  .dl.small{font-size:12.5px;padding:6px 13px;margin-left:0;}
+  .dl[disabled]{opacity:.5;cursor:not-allowed;}
+  .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;min-height:360px;color:var(--faint2);text-align:center;gap:12px;padding:60px 24px;}
+  .ph b{color:var(--dim);font-weight:600;font-size:14px;}
+  .ph span{font-size:12.5px;max-width:380px;line-height:1.5;}
+  .empty-tab{padding:40px 16px;text-align:center;color:var(--faint2);font-size:12.5px;}
+  .action-row{display:flex;align-items:center;gap:12px;margin:18px 0 8px;flex-wrap:wrap;}
+  .stale-note{font-size:12px;color:#e8b06a;background:rgba(232,161,58,.08);border:1px solid rgba(232,161,58,.3);border-radius:8px;padding:8px 12px;margin:6px 0 4px;}
+  .pick-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 8px;}
+  .prov-sort{background:var(--panel-2);border:1px solid var(--line);border-radius:20px;color:var(--dim);font-size:12px;padding:7px 10px;cursor:pointer;outline:none;}
+  .mtbl{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .mtbl.scroll{max-height:300px;overflow-y:auto;}
+  .mrow{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:start;padding:11px 15px;border-bottom:1px solid var(--line-soft);}
+  .mrow:last-child{border-bottom:none;}
+  .mrow.pick{grid-template-columns:auto 1fr auto;gap:12px;align-items:center;cursor:pointer;}
+  .mrow.pick input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0;}
+  .mrow.is-added{opacity:.55;cursor:default;}
+  .mrow.variant{padding-left:40px;background:rgba(255,255,255,.02);}
+  .mrow.variant .mname{font-weight:500;color:var(--dim);}
+  .mname{font-size:13.5px;font-weight:600;}
+  .mmeta{font-size:11.5px;color:var(--faint2);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;}
+  .mright{text-align:right;}
+  .mctx{font-size:12.5px;color:var(--dim);white-space:nowrap;}
+  .mctx b{color:var(--text);font-weight:600;}
+  .mcaps{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;}
+  .mcap{font-size:10px;padding:2px 7px;border-radius:14px;border:1px solid var(--line);color:var(--dim);}
+  .mrow-added{font-size:10.5px;font-weight:600;color:var(--good);border:1px solid rgba(75,191,115,.35);background:rgba(75,191,115,.08);border-radius:20px;padding:2px 8px;white-space:nowrap;}
+  .snap-toggle{font-size:10.5px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:2px 9px;cursor:pointer;margin-left:9px;}
+  .keyfield{display:flex;flex-direction:column;gap:9px;max-width:520px;width:100%;}
+  .kf-label{font-size:12.5px;color:var(--dim);}
+  .kf-input{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:13.5px;padding:11px 13px;font-family:ui-monospace,Menlo,monospace;outline:none;letter-spacing:.05em;}
+  .kf-input:focus{border-color:#33405e;}
+  .kf-input.err{border-color:rgba(224,106,106,.6);}
+  .kf-actions{display:flex;gap:10px;align-items:center;}
+  .kf-cancel{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 15px;cursor:pointer;}
+  .kf-cancel:hover{background:var(--panel-3);color:var(--text);}
+  .kf-cancel[disabled]{opacity:.5;cursor:not-allowed;}
+  .kf-err{font-size:12px;color:#e06a6a;line-height:1.5;}
+  .kf-note{font-size:12px;color:var(--faint2);border-left:2px solid var(--accent-dim);padding-left:11px;line-height:1.5;}
+  .added-badge{font-size:12.5px;font-weight:600;color:var(--good);border:1px solid rgba(75,191,115,.35);background:rgba(75,191,115,.08);border-radius:20px;padding:5px 13px;}
+  .added-manage{font-size:12.5px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;}
+  .added-manage:hover{background:var(--panel-3);color:var(--text);}
+  .danger-btn{font-size:13px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 15px;cursor:pointer;}
+  .danger-btn:hover{background:rgba(224,106,106,.14);}
+  .sheet-meta{font-size:12px;color:var(--faint2);margin-left:auto;}
+  .sheet-refresh{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:6px 13px;cursor:pointer;}
+  .sheet-refresh[disabled]{opacity:.6;cursor:default;}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .confirm{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px 16px;max-width:560px;}
+  .confirm .kf-label{font-size:13.5px;color:var(--text);line-height:1.5;}
+  .confirm .kf-actions{margin-top:10px;}
+
+  /* settings */
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 14px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 16px;max-width:640px;line-height:1.6;}
+  .settings-body{display:flex;padding:0 20px 20px;}
+  .settings-nav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px;}
+  .set-item{font-size:13px;color:var(--dim);padding:8px 12px;border-radius:8px;cursor:pointer;}
+  .set-item:hover{background:var(--panel-2);color:var(--text);}
+  .set-item.active{background:rgba(255,138,30,.1);color:var(--accent);}
+  .settings-content{flex:1;min-width:0;padding-left:24px;}
+  .ep-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;max-width:720px;}
+  .ep-head .lh{font-size:15px;font-weight:600;flex:1;}
+  .ep-card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px 16px;margin-bottom:12px;max-width:720px;}
+  .ep-top{display:flex;align-items:center;gap:12px;}
+  .ep-main{flex:1;min-width:0;}
+  .ep-name{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:8px;font-family:ui-monospace,Menlo,monospace;}
+  .ep-proto{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim);}
+  .ep-url{font-size:12px;color:var(--faint2);margin-top:3px;font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere;}
+  .ep-right{display:flex;align-items:center;gap:10px;}
+  .keychip{font-size:11.5px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .keychip.set{color:var(--good);border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .keychip.reenter{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .ep-hint{font-size:12px;color:var(--faint2);font-family:ui-monospace,Menlo,monospace;}
+  .ep-models{margin-top:10px;border-top:1px solid var(--line-soft);padding-top:8px;display:flex;flex-direction:column;gap:4px;}
+  .ep-model{font-size:12.5px;display:flex;gap:8px;}
+  .ep-model .n{font-family:ui-monospace,Menlo,monospace;}
+  .ep-model .u{color:var(--faint2);}
+  .ep-confirm{margin-top:12px;}
+
+  /* notices and the bar (from the approved sketch) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span{flex:1;overflow-wrap:anywhere;}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .notice.err{color:#f0a0a0;border-color:rgba(224,106,106,.35);background:rgba(224,106,106,.08);}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;}
+  .cbar-wrap{padding:12px 20px 0;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:10px 14px;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text b{font-weight:650;}
+  .cbar-text span{color:var(--dim);}
+  .cbar-actions{display:flex;gap:8px;align-items:center;}
+  .cbar .dl{margin-left:0;font-size:13px;padding:8px 15px;}
+  .review{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;max-height:220px;overflow-y:auto;}
+  .rv-head,.rv-row{display:grid;grid-template-columns:1.4fr 1fr 1.3fr 110px;gap:12px;align-items:center;padding:9px 15px;}
+  .rv-head{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint2);border-bottom:1px solid var(--line);}
+  .rv-row{border-bottom:1px solid var(--line-soft);font-size:12.5px;}
+  .rv-row:last-child{border-bottom:none;}
+  .rv-path{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere;}
+  .rv-now{color:var(--faint2);overflow-wrap:anywhere;}
+  .rv-after{overflow-wrap:anywhere;}
+  .rv-key{font-style:italic;color:#e8b06a;}
+  .when{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);justify-self:start;white-space:nowrap;}
+  .cbar-confirm{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px 16px;}
+  .cbar-confirm .kf-label{font-size:13.5px;color:var(--text);}
+  .cbar-confirm .kf-actions{margin-top:10px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>The Remote page (feature 34a), version 2: your new menu, and connections on Remote</h2>
+  <b>Sketch only: fake providers, fake models, nothing is saved or sent anywhere.</b>
+  You approved version 1 (decision 477). This version changes only what your page-structure decision (479) changes;
+  those parts are outlined in <span class="legend-chg">purple dashes</span> with a purple "Changed" label. Everything else is as you approved it.
+  <ul>
+    <li><b>Changed: the left menu</b> is Local, Remote, Profiles, Logs, Settings. Profiles and Logs are drawn greyed with "later" (built with features 35 and 28).</li>
+    <li><b>Changed: your connections are on the Remote page</b>, not under Settings. Each connection is a row in Remote's list with its models under it; click it to see its address, key and Remove in the right panel.</li>
+    <li><b>Changed: Settings' side list</b> is System and Engines (the llama.cpp section, renamed); the other sections are shown greyed as "later".</li>
+    <li><b>Later, not in 34a:</b> adding a connection of your own by its address (a local server or proxy). The spec gives 34a only providers from the cloud model sheet; a local server such as LM Studio can still be written into gateway.toml by hand (the spec allows such addresses only by hand), and then shows here like any connection.</li>
+  </ul>
+  Parts outlined in <span class="legend-new">amber dashes</span> are from version 1 (numbered labels). Parts outlined in
+  <span class="legend-ok">blue dashes</span> are the "changes not applied" bar you already approved (2026-11-23).
+  The numbers match the questions in the plan (PLAN-34a.md):
+  <ol>
+    <li>Local and Remote are two items in the left rail; "Add a model" has no Local/Remote tabs, and "← Back" goes back where you came from.</li>
+    <li>The cloud model sheet's states: still downloading, no sheet, a failed Refresh.</li>
+    <li>Anthropic is left out until the Anthropic part (hidden or greyed: <b>your pick</b>, switch below). A provider with no OpenAI-style address is listed but refused when you add it.</li>
+    <li>Connect and "＋ Add selected" don't connect at once: the change waits in the orange bar until Apply. "✓ Added" and "✓ Key set" appear after Apply.</li>
+    <li>When the Gateway refuses something, the message shows under the key box (if open) or as a red notice; nothing is saved, and the key you typed stays in the box.</li>
+    <li>Remove asks first.</li>
+    <li><b>Changed:</b> your connections, with Remove and "＋ Add a model", now on the Remote page (was Settings > Endpoints).</li>
+    <li>Remote's "＋ Add API key" button waits for the Secrets screen (feature 35).</li>
+  </ol>
+  <b>Try:</b> click Remote, then "＋ Add a model", pick Groq, tick a model, "＋ Add selected", type anything as a key, Connect, then Apply in the orange bar. Or jump to a state:
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="remote">Remote page</button>
+    <button class="sbtn" data-act="jump" data-a="remote-empty">Remote, no online models yet</button>
+    <button class="sbtn" data-act="jump" data-a="loading">2 Sheet still downloading</button>
+    <button class="sbtn" data-act="jump" data-a="nosheet">2 No sheet</button>
+    <button class="sbtn" data-act="jump" data-a="refreshfail">2 Refresh failed</button>
+    <button class="sbtn" data-act="jump" data-a="nourl">3 Provider with no OpenAI-style address</button>
+    <button class="sbtn" data-act="jump" data-a="key">4 Key box for Groq</button>
+    <button class="sbtn" data-act="jump" data-a="staged">4 Groq waiting to be applied</button>
+    <button class="sbtn" data-act="jump" data-a="stale412">5 Someone else changed the settings</button>
+    <button class="sbtn" data-act="jump" data-a="noctx">5 A model with no context size</button>
+    <button class="sbtn" data-act="jump" data-a="remove">6 Remove asks first</button>
+    <button class="sbtn" data-act="jump" data-a="endpoints">7 A connection on Remote</button>
+    <button class="sbtn" data-act="jump" data-a="removeconn">7 Removing a connection on Remote</button>
+    <button class="sbtn" data-act="jump" data-a="settings">Settings (System, Engines)</button>
+  </div>
+  <div class="sketch-controls">
+    <span class="lbl">Anthropic until the Anthropic part:</span>
+    <label><input type="radio" name="anth" value="hidden" checked data-change="anth"> hidden (recommended)</label>
+    <label><input type="radio" name="anth" value="greyed" data-change="anth"> shown greyed</label>
+  </div>
+  <div class="sketch-controls">
+    <label><input type="checkbox" id="c-412" data-change="flag412"> Pretend someone else changes the settings before your next Connect, "＋ Add selected" or Remove</label>
+    <label><input type="checkbox" id="c-refresh" data-change="flagRefresh"> Pretend the next Refresh fails</label>
+    <label><input type="checkbox" id="c-notes" checked data-change="notes"> Show the amber, blue and purple labels</label>
+  </div>
+  <span class="mine">My choices (each easy to change): the Remote rail icon ☁; "Refreshing…" on the button while a Refresh runs;
+  the Remove question's words; "No connections yet." on an empty connections list; plain two-letter marks instead of company logos (open question 9).
+  New in version 2: the Profiles ☺ and Logs ☰ icons; connections as header rows in Remote's list (not a separate box), so the page keeps your mock's list-and-panel look;
+  the one "＋ Add a model" button also adds connections (the spec's "＋ Add" opens the same providers screen).</span>
+</div>
+
+<div class="win" id="win">
+  <div class="titlebar">
+    <div class="pmark">R</div><div class="title">Runvil Gateway</div>
+    <div class="titlebar-section"><button class="tb-back" id="tb-back" data-act="back" hidden>← Back</button><span id="section-name">Remote</span></div>
+  </div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content">
+      <div id="top"></div>
+      <div class="screen" id="screen"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ const d=document.createElement('div'); d.textContent=String(t); return d.innerHTML; }
+function note(n, text, ok){ return `<div class="snote${ok?' ok':''}"><b>${esc(n)}</b><span>${esc(text)}</span></div>`; }
+// v2 labels: "Changed" (decision 479) and "Later" (not part of 34a).
+function chg(text){ return `<div class="snote chgn"><b>Changed</b><span>${esc(text)}</span></div>`; }
+function later(text){ return `<div class="snote later"><b>Later</b><span>${esc(text)}</span></div>`; }
+
+// ---------- fake data ----------
+const KINDS = [['all','All'],['chat','Chat'],['image','Image'],['video','Video'],['transcription','Speech to text'],['speech','Text to speech'],['embedding','Embedding'],['classifier','Classify']];
+const KIND_WORD = Object.fromEntries(KINDS.slice(1));
+const TIER_WORD = {prime:'Prime', subprime:'Subprime', niche:'Niche', aggregator:'Aggregator'};
+// The Gateway's built-in list (S-16.25): only Anthropic uses its own format.
+const BUILT_IN_PROTOCOL = {anthropic:'anthropic'};
+const SHEET_URL = 'https://raw.githubusercontent.com/…/cloud-provider-models.json';
+
+function m(id, kind, ctx, rel, extra){ return Object.assign({id, display_name:id, family:id.split('-').slice(0,2).join('-'), kind, context_window:ctx, released_at:rel, variant_of:null, variant:null, images:false, pdf_input:false, audio_input:false, tool_calling:false, thinking:false}, extra||{}); }
+const SHEET = {
+  generated_at:'2026-11-24T19:03:46Z',
+  providers:{
+    anthropic:{display_name:'Anthropic', tier:'prime', status:'ok', openai_base_url:'https://api.anthropic.com/v1/', models:[
+      m('claude-model-a','chat',200000,'2026-09-30',{images:true,tool_calling:true,thinking:true}),
+      m('claude-model-b','chat',200000,'2026-08-12',{images:true,tool_calling:true}),
+    ]},
+    deepseek:{display_name:'DeepSeek', tier:'subprime', status:'stale', openai_base_url:'https://api.deepseek.com/v1', models:[
+      m('deepseek-chat','chat',131072,'2026-06-01',{tool_calling:true}),
+      m('deepseek-reasoner','chat',131072,'2026-06-01',{thinking:true}),
+    ]},
+    examplelabs:{display_name:'Example Labs', tier:'niche', status:'ok', openai_base_url:null, models:[
+      m('example-chat-1','chat',65536,'2026-10-20'),
+    ]},
+    gemini:{display_name:'Google Gemini', tier:'prime', status:'ok', openai_base_url:'https://generativelanguage.googleapis.com/v1beta/openai', models:[
+      m('gemini-model-pro','chat',1048576,'2026-10-14',{images:true,pdf_input:true,audio_input:true,tool_calling:true,thinking:true,family:'gemini-model'}),
+      m('gemini-model-flash','chat',1048576,'2026-10-14',{images:true,audio_input:true,tool_calling:true,family:'gemini-model'}),
+      m('gemini-embedding-2','embedding',8192,'2026-07-01',{family:'gemini-embedding'}),
+    ]},
+    groq:{display_name:'Groq', tier:'subprime', status:'ok', openai_base_url:'https://api.groq.com/openai/v1', models:[
+      m('llama-4-scout','chat',131072,'2026-04-05',{images:true,tool_calling:true,family:'llama-4'}),
+      m('llama-4-maverick','chat',131072,'2026-04-05',{images:true,tool_calling:true,family:'llama-4'}),
+      m('qwen3-32b','chat',131072,'2026-05-01',{tool_calling:true,thinking:true,family:'qwen3'}),
+      m('whisper-large-v3','transcription',null,'2025-02-01',{family:'whisper'}),
+    ]},
+    mistral:{display_name:'Mistral', tier:'subprime', status:'ok', openai_base_url:'https://api.mistral.ai/v1', models:[
+      m('mistral-medium-3','chat',131072,'2026-05-07',{images:true,tool_calling:true,family:'mistral-medium'}),
+      m('pixtral-next','chat',null,'2026-11-02',{images:true,family:'pixtral'}),
+      m('codestral-embed','embedding',8192,'2026-05-28',{family:'codestral'}),
+    ]},
+    openai:{display_name:'OpenAI', tier:'prime', status:'ok', openai_base_url:'https://api.openai.com/v1', models:[
+      m('gpt-5.2','chat',400000,'2026-10-02',{images:true,pdf_input:true,tool_calling:true,thinking:true,family:'gpt-5.2'}),
+      m('gpt-5.2-mini','chat',400000,'2026-10-02',{images:true,tool_calling:true,thinking:true,family:'gpt-5.2'}),
+      m('gpt-5.2-mini-2026-10-02','chat',400000,'2026-10-02',{images:true,tool_calling:true,thinking:true,family:'gpt-5.2',variant_of:'gpt-5.2-mini',variant:'2026-10-02'}),
+      m('gpt-5.2-mini-2026-08-14','chat',400000,'2026-08-14',{images:true,tool_calling:true,family:'gpt-5.2',variant_of:'gpt-5.2-mini',variant:'2026-08-14'}),
+      m('gpt-4.1-nano','chat',1047576,'2025-04-14',{tool_calling:true,family:'gpt-4.1'}),
+      m('gpt-image-2','image',null,'2026-06-10',{family:'gpt-image'}),
+      m('text-embedding-4-small','embedding',8192,'2026-03-01',{family:'text-embedding'}),
+    ]},
+    openrouter:{display_name:'OpenRouter', tier:'aggregator', status:'ok', openai_base_url:'https://openrouter.ai/api/v1', models:[
+      m('router-auto','chat',2000000,'2026-11-01',{tool_calling:true,family:'router'}),
+      m('router-free','chat',131072,'2026-10-01',{family:'router'}),
+    ]},
+    quietai:{display_name:'Quiet AI', tier:'niche', status:'ok', openai_base_url:'https://api.quiet.example/v1', models:[]},
+  }
+};
+
+// What is in effect (GET /admin/endpoints and GET /admin/config): two connections.
+const START_EFFECT = () => ({
+  openai:{protocol:'openai', base_url:'https://api.openai.com/v1', status:'set', hint:'sk-…7f3a', models:[
+    {name:'openai/gpt-5.2-mini', upstream:'gpt-5.2-mini', kind:'chat', context:400000, images:true}]},
+  lmstudio:{protocol:'openai', base_url:'http://localhost:1234/v1', status:'missing', hint:null, models:[
+    {name:'lmstudio/qwen3-8b', upstream:'qwen3-8b', kind:'chat', context:32768, images:false}]},
+});
+
+// ---------- state ----------
+const S = {
+  view:'remote', backTo:'remote', section:'system',
+  effect:START_EFFECT(), staged:[],
+  sheet:'ok', sheetGenerated:SHEET.generated_at, refreshing:false,
+  anthropic:'hidden', flag412:false, flagRefresh:false,
+  remoteSub:'all', remoteSel:null, remoteConn:null,
+  bucket:'all', selKey:null, kind:null, family:null, sel:{}, expanded:new Set(),
+  entering:null, typed:'', keyMsg:null, actionMsg:null, asking:null,
+  notices:[],
+  bar:{open:false, phase:'idle'},
+};
+
+// ---------- helpers ----------
+function mark(text){ return `<span class="mono">${esc(text.replace(/[^A-Za-z0-9]/g,'').slice(0,2).toUpperCase())}</span>`; }
+function fmtCtx(n){ if(!n) return ''; if(n>=1000000) return (Math.round(n/100000)/10)+'M'; return Math.round(n/1000)+'K'; }
+function sheetDate(iso){ return iso.replace('T',' ').replace(/:\d\dZ$/,' UTC'); }
+function offered(){
+  return Object.entries(SHEET.providers).map(([key,p])=>Object.assign({key},p))
+    .filter(p => BUILT_IN_PROTOCOL[p.key]!=='anthropic' || S.anthropic==='greyed');
+}
+function isLeftOut(p){ return BUILT_IN_PROTOCOL[p.key]==='anthropic'; }
+function kindsOf(p){ const k=new Set(p.models.map(x=>x.kind)); return KINDS.slice(1).map(x=>x[0]).filter(x=>k.has(x)); }
+function provider(key){ return Object.assign({key}, SHEET.providers[key]); }
+function stagedConnect(id){ return S.staged.find(o=>o.op==='connect' && o.id===id); }
+function stagedRemove(id){ return S.staged.find(o=>o.op==='remove' && o.id===id); }
+function connectedForAdd(id){ return (S.effect[id] || stagedConnect(id)) && !stagedRemove(id); }
+function isAdded(id, upstream){ const e=S.effect[id]; return !!e && e.models.some(x=>x.upstream===upstream); }
+function caps(x){ const c=[]; if(x.images)c.push('Vision'); if(x.pdf_input)c.push('Docs'); if(x.audio_input)c.push('Audio'); if(x.tool_calling)c.push('Tools'); if(x.thinking)c.push('Thinking'); return c; }
+function allOnlineModels(){ const out=[]; for(const [id,e] of Object.entries(S.effect)) for(const x of e.models) out.push(Object.assign({endpoint:id, keySet:e.status==='set'}, x)); return out; }
+function notify(kind, text){ S.notices=[{kind, text}]; }
+const STALE_412 = 'The settings changed since you opened this. Check your change and save again.';
+function maybe412(){ if(!S.flag412) return false; S.flag412=false; $('c-412').checked=false; return true; }
+// Where a refusal shows (decision 455): under the key box when open, else a red notice.
+function refuse(text){ if(S.entering) S.keyMsg=text; else notify('err', text); }
+
+// ---------- the changes bar (approved sketch) ----------
+function changeRows(){
+  const rows=[];
+  for(const o of S.staged){
+    if(o.op==='connect'){
+      if(o.isNew){
+        rows.push({path:`endpoint.${o.id}`, now:'—', after:`added: ${o.base_url}`});
+        rows.push({path:`endpoint.${o.id}.api_key`, now:'—', after:'(new key)', key:true});
+      }
+      for(const up of o.models) rows.push({path:`model.${o.id}/${up}`, now:'—', after:'added'});
+    } else {
+      const e=S.effect[o.id];
+      rows.push({path:`endpoint.${o.id}`, now:e.base_url, after:'removed'});
+      if(e.status==='set') rows.push({path:`endpoint.${o.id}.api_key`, now:'(unchanged)', after:'(removed)', key:true});
+      for(const x of e.models) rows.push({path:`model.${x.name}`, now:`${o.id} · ${x.upstream}`, after:'removed'});
+    }
+  }
+  return rows;
+}
+function barHTML(){
+  let out='<div class="notices">';
+  S.notices.forEach((x,i)=>{ out+=`<div class="notice ${x.kind}"><span>${esc(x.text)}</span><button class="nclose" title="Close" data-act="dismiss" data-a="${i}">✕</button></div>`; });
+  out+='</div>';
+  const rows=changeRows();
+  if(!rows.length) return out;
+  const busy=S.bar.phase==='applying';
+  out+=`<div class="cbar-wrap"><div class="approved">
+    <div class="cbar">
+      <span class="cbar-dot"></span>
+      <div class="cbar-text"><b>Changes not applied yet</b> <span>· ${rows.length} change${rows.length===1?'':'s'}</span></div>
+      <div class="cbar-actions">
+        ${busy?'<span class="spin"></span><span style="font-size:13px;color:var(--accent)">Applying…</span>':''}
+        <button class="kf-cancel" ${busy?'disabled':''} data-act="review">${S.bar.open?'Hide review':'Review'}</button>
+        <button class="dl" ${busy?'disabled':''} data-act="apply">Apply</button>
+        <button class="kf-cancel" ${busy?'disabled':''} data-act="askRevert">Revert</button>
+      </div>
+    </div>`;
+  if(S.bar.phase==='asking'){
+    out+=`<div class="cbar-confirm"><span class="kf-label">Revert ${rows.length===1?'this change':'all '+rows.length+' changes'}? ${rows.length===1?'It is':'They are'} thrown away, and the settings in use stay as they are.</span>
+      <div class="kf-actions"><button class="danger-btn" data-act="revert">Revert</button><button class="kf-cancel" data-act="cancelRevert">Cancel</button></div></div>`;
+  }
+  if(S.bar.open){
+    out+=`<div class="review"><div class="rv-head"><span>Setting</span><span>Now</span><span>After</span><span>Takes effect</span></div>
+      ${rows.map(r=>`<div class="rv-row"><span class="rv-path">${esc(r.path)}</span><span class="rv-now ${r.key?'rv-key':''}">${esc(r.now)}</span><span class="rv-after ${r.key?'rv-key':''}">${esc(r.after)}</span><span class="when">at once</span></div>`).join('')}
+    </div>`;
+  }
+  out+=note('Approved','The bar from your approved sketch: it appears on every screen while a change waits.',true);
+  out+='</div></div>';
+  return out;
+}
+function applyStaged(){
+  for(const o of S.staged){
+    if(o.op==='connect'){
+      const p=SHEET.providers[o.id];
+      if(o.isNew) S.effect[o.id]={protocol:'openai', base_url:o.base_url, status:'set', hint:o.hint, models:[]};
+      const e=S.effect[o.id];
+      for(const up of o.models){
+        if(e.models.some(x=>x.upstream===up)) continue;
+        const sm=p.models.find(x=>x.id===up);
+        e.models.push({name:`${o.id}/${up}`, upstream:up, kind:sm.kind, context:sm.context_window, images:sm.images});
+      }
+    } else delete S.effect[o.id];
+  }
+  S.staged=[];
+}
+
+// ---------- rail and title bar ----------
+// v2 (decision 479): Local, Remote, Profiles, Logs, Settings; Profiles and Logs come later.
+const RAIL=[['local','▦','Local'],['remote','☁','Remote'],['profiles','☺','Profiles',true],['logs','☰','Logs',true],['settings','⚙','Settings']];
+function railHTML(){
+  const lit = S.view==='providers' ? 'remote' : S.view;
+  return `<div class="chg" style="padding:4px 0">${RAIL.map(([k,i,t,isLater])=>isLater
+      ? `<a class="later" title="Comes later"><span class="ri-icon">${i}</span><span>${t}</span><span class="later-tag">later</span></a>`
+      : `<a class="${k===lit?'active':''}" data-act="go" data-a="${k}"><span class="ri-icon">${i}</span><span>${t}</span></a>`).join('')}</div>`
+    + chg('The menu is Local, Remote, Profiles, Logs, Settings. Profiles (feature 35) and Logs (feature 28) are greyed until they are built.');
+}
+
+// ---------- Local (already built) ----------
+function localHTML(){
+  return `<div class="topbar"><p class="page-note">(Your Local page, already built. Click Remote in the rail.)</p></div>`;
+}
+
+// ---------- Remote page (S-20.14) ----------
+function remoteHTML(){
+  const all=allOnlineModels();
+  const count=k=> k==='all'?all.length:all.filter(x=>x.kind===k).length;
+  const data= S.remoteSub==='all'?all:all.filter(x=>x.kind===S.remoteSub);
+  // v2 (decision 479): the connections sit in this list, each a header row with its models under it.
+  const ids=Object.keys(S.effect).sort();
+  const conn = S.remoteConn && S.effect[S.remoteConn] ? S.remoteConn : null;
+  let sel = conn ? null : (data.find(x=>x.name===S.remoteSel)||data[0]);
+  const subs=KINDS.map(([k,w])=>`<button class="subf ${S.remoteSub===k?'on':''}" data-act="remoteSub" data-a="${k}">${w} ${count(k)}</button>`).join('');
+  const modelRow=x=>`<div class="row under ${sel&&x.name===sel.name?'sel':''}" data-act="remoteSel" data-a="${esc(x.name)}">
+      <div class="mlogo">${mark(x.endpoint)}</div>
+      <div class="rmeta"><div class="rname">${esc(x.name.length>30?x.name.slice(0,30)+'…':x.name)}</div>
+        <div class="rauthor">${esc(x.endpoint)}${x.keySet?' · key set':''}</div></div>
+      <div class="rstats">${x.context?esc(fmtCtx(x.context))+' ctx':''}</div></div>`;
+  const rows=ids.map(id=>{
+    const e=S.effect[id];
+    return `<div class="row conn ${conn===id?'sel':''}" data-act="remoteConn" data-a="${esc(id)}">
+        <div class="mlogo">${mark(id)}</div>
+        <div class="rmeta"><div class="rname"><span class="conn-id">${esc(id)}</span><span class="ep-proto">${esc(e.protocol)}</span></div>
+          <div class="sub-url">${esc(e.base_url)}</div></div>
+        <div class="rstats">${keyChip(e)}</div></div>`
+      + data.filter(x=>x.endpoint===id).map(modelRow).join('');
+  }).join('');
+  let detail='';
+  if(conn) detail=connPanelHTML(conn);
+  else if(sel){
+    detail=`<div class="d-head"><div class="d-logo">${mark(sel.endpoint)}</div><div class="d-head-main">
+        <h1 class="d-title">${esc(sel.name)}</h1><div class="d-author">${esc(sel.endpoint)}${sel.keySet?' · key set':''}</div></div></div>
+      <div class="tags">${sel.context?`<span class="tag">${esc(fmtCtx(sel.context))} context</span>`:''}${sel.images?'<span class="tag vis">Vision</span>':''}<span class="tag gen">${esc(KIND_WORD[sel.kind]||sel.kind)}</span></div>
+      <div class="specs"><span class="spec">API</span></div>
+      <div class="quant"><span class="qname">${esc(sel.upstream)}</span></div>
+      ${sel.keySet?'':note('8','This connection has no key. Your mock puts "＋ Add API key" here; it opens Secrets, so it waits for feature 35.')}`;
+  }
+  return `<div class="controls"><div class="controls-top">
+      <button class="add-model" style="margin-left:auto" data-act="openProviders" data-a="remote">＋ Add a model</button></div>
+      <div class="controls-sub"><div class="subfilter fam-remote">${subs}</div>
+        ${later('Adding a connection of your own by its address (a local server or a proxy) is not part of 34a; it comes with feature 30. A local server can be written into gateway.toml by hand meanwhile.')}</div></div>
+    <div class="split"><div class="list fam-remote"><div class="list-head"><span class="lh-title">${ids.length} connection${ids.length===1?'':'s'} · ${data.length} models</span></div>
+      <div class="chg" style="margin:2px 6px 6px">${rows||'<div class="empty-tab">No connections yet.</div>'}</div>
+      <div style="padding:0 12px">${chg('Your connections (was Settings > Endpoints) are header rows in this list, with their models under them. Click one to see it on the right. "＋ Add a model" adds a provider or more of its models.')}</div></div>
+      <div class="detail">${detail}</div></div>`;
+}
+function keyChip(e){ return e.status==='set'?'<span class="keychip set">Key set</span>':e.status==='reenter'?'<span class="keychip reenter">Enter again</span>':'<span class="keychip">No key</span>'; }
+// v2: what was the Settings > Endpoints card, now Remote's right-hand panel (S-20.26's content).
+function connPanelHTML(id){
+  const e=S.effect[id];
+  const asking = S.asking && S.asking.where==='ep' && S.asking.id===id;
+  return `<div class="chg" style="padding:10px">
+    <div class="d-head"><div class="d-logo">${mark(id)}</div><div class="d-head-main">
+      <h1 class="d-title"><span class="conn-id">${esc(id)}</span><span class="ep-proto">${esc(e.protocol)}</span></h1>
+      <div class="d-author sub-url">${esc(e.base_url)}</div></div></div>
+    <div class="tags">${keyChip(e)}${e.hint?`<span class="ep-hint">${esc(e.hint)}</span>`:''}</div>
+    <div class="action-row"><button class="danger-btn" data-act="askRemove" data-a="ep" data-b="${esc(id)}">Remove</button></div>
+    ${asking?`<div class="confirm"><span class="kf-label">Remove ${esc(id)}? Its key and its ${e.models.length} model${e.models.length===1?'':'s'} are removed when you apply the changes.</span>
+      <div class="kf-actions"><button class="danger-btn" data-act="doRemove" data-a="${esc(id)}">Remove</button><button class="kf-cancel" data-act="cancelAsk">Cancel</button></div></div>`:''}
+    <div class="ep-models">${e.models.map(x=>`<div class="ep-model"><span class="n">${esc(x.name)}</span><span class="u">← ${esc(x.upstream)}</span></div>`).join('')||'<span class="rmuted">No models.</span>'}</div>
+    ${chg('Moved here from Settings > Endpoints, same content: its name, kind, address, key chip ("Key set", "No key" or "Enter again") with the key\'s hint, and its models (name ← the provider\'s name). Remove asks first and waits in the orange bar. A connection added or removed shows here after Apply.')}
+    ${later('Changing a connection in place, its extra headers, turning it off, removing single models, and its key on its own (spec S-20.43) come later.')}
+  </div>`;
+}
+
+// ---------- Add a model, Remote (S-20.19, S-20.20) ----------
+function providersHTML(){
+  const top=`<div class="controls"><div class="controls-top">
+      ${S.sheet==='ok'?`<span class="sheet-meta">Sheet generated ${esc(sheetDate(S.sheetGenerated))}</span>`:'<span class="sheet-meta"></span>'}
+      <button class="sheet-refresh ${S.refreshing?'new':''}" ${S.refreshing||S.sheet==='loading'?'disabled':''} data-act="refresh">${S.refreshing?'Refreshing…':'Refresh'}</button>
+    </div>
+    ${S.sheet==='ok'?`<div class="controls-sub"><div class="subfilter fam-disc">${KINDS.map(([k,w])=>`<button class="subf ${S.bucket===k?'on':''}" data-act="bucket" data-a="${k}">${w} ${bucketCount(k)}</button>`).join('')}</div></div>`:''}
+    ${note('1','No Local/Remote tabs here (as you chose for Discover); "← Back" in the title bar returns to where you opened this.')}
+  </div>`;
+  if(S.sheet==='loading'){
+    return top+`<div class="split"><div class="ph new" style="flex:1;margin:12px"><span class="spin"></span><b>Loading the cloud model sheet…</b>
+      ${note('2','The first time, the Gateway is still downloading the sheet. The page asks again every second and shows the list as soon as it comes.')}</div></div>`;
+  }
+  if(S.sheet==='missing'){
+    return top+`<div class="split"><div class="ph new" style="flex:1;margin:12px"><b>${esc('cloud model sheet download from '+SHEET_URL+' failed: could not connect')}</b>
+      <span>(The Gateway's own message.)</span><button class="sheet-refresh" data-act="refresh">Refresh</button>
+      ${note('2','No sheet at all (the download failed and there is no saved copy): the Gateway\'s message, with Refresh.')}</div></div>`;
+  }
+  const list=offered().filter(p=>S.bucket==='all'||kindsOf(p).includes(S.bucket));
+  const rows=list.map(p=>{
+    const grey=isLeftOut(p);
+    return `<div class="row ${p.key===S.selKey?'sel':''} ${grey?'greyed new':''}" ${grey?'':`data-act="selectProv" data-a="${p.key}"`}>
+      <div class="mlogo">${mark(p.display_name)}</div>
+      <div class="rmeta"><div class="rname">${esc(p.display_name)}</div>
+        ${grey?'<div class="rtags"><span class="rmuted">Comes with a later Gateway build</span></div>':(p.models.length?'':'<div class="rtags"><span class="rmuted">No models yet</span></div>')}</div>
+      <div class="rstats"><span class="tier-chip ${p.tier}">${TIER_WORD[p.tier]}</span>
+        <div style="margin-top:5px">${p.models.length?p.models.length+' models':'no models'}${p.status==='stale'?' · stale':''}</div></div></div>`;
+  }).join('');
+  const greyNote = S.anthropic==='greyed' ? note('3','Shown greyed: Anthropic is listed but can\'t be picked until the Anthropic part is built.') : note('3','Hidden: Anthropic is not listed (and not counted) until the Anthropic part is built. Switch to "greyed" above to compare.');
+  return top+`<div class="split"><div class="list prov"><div class="list-head"><span class="lh-title">${list.length} provider${list.length===1?'':'s'}</span></div>${rows}<div style="padding:0 12px">${greyNote}</div></div>
+    <div class="detail">${provDetailHTML()}</div></div>`;
+}
+function bucketCount(k){ const l=offered().filter(p=>!isLeftOut(p)); return k==='all'?l.length:l.filter(p=>kindsOf(p).includes(k)).length; }
+function visibleModels(p){
+  let arr=p.models.slice();
+  if(S.kind) arr=arr.filter(x=>x.kind===S.kind);
+  if(S.family) arr=arr.filter(x=>x.family===S.family);
+  arr.sort((a,b)=>(b.released_at||'').localeCompare(a.released_at||''));
+  return arr;
+}
+function pickRow(p,x,isVariant,snaps,open){
+  const added=isAdded(p.key,x.id), c=fmtCtx(x.context_window), sel=(S.sel[p.key]||new Set()).has(x.id);
+  const box = added ? '<span class="mrow-added">✓ Added</span>' : `<input type="checkbox" ${sel?'checked':''} data-change="pick" data-a="${p.key}" data-b="${esc(x.id)}">`;
+  const snap = snaps ? `<button class="snap-toggle" data-act="snap" data-a="${esc(x.id)}">${open?'−':'+'}${snaps} snapshots</button>` : '';
+  return `<label class="mrow pick${isVariant?' variant':''}${added?' is-added':''}">${box}
+    <div><div class="mname">${esc(isVariant?(x.variant||x.display_name):x.display_name)}${snap}</div>
+      <div class="mmeta"><span>${esc(KIND_WORD[x.kind]||x.kind)}</span>${x.released_at?`<span>· ${esc(x.released_at)}</span>`:''}</div></div>
+    <div class="mright">${c?`<div class="mctx"><b>${esc(c)}</b> ctx</div>`:''}${caps(x).length?`<div class="mcaps">${caps(x).map(t=>`<span class="mcap">${t}</span>`).join('')}</div>`:''}</div></label>`;
+}
+function provDetailHTML(){
+  if(!S.selKey) return `<div class="ph"><b>Select a provider</b><span>Pick a provider on the left to see its models and add it.</span></div>`;
+  const p=provider(S.selKey);
+  const inEffect=!!S.effect[p.key] && !stagedRemove(p.key);
+  const kinds=kindsOf(p).sort((a,b)=>(a==='chat'?-1:b==='chat'?1:0));
+  if(!S.kind || !kinds.includes(S.kind)) S.kind = (S.bucket!=='all'&&kinds.includes(S.bucket))?S.bucket:(kinds[0]||null);
+  const fams=[...new Set(p.models.filter(x=>!S.kind||x.kind===S.kind).map(x=>x.family))].sort();
+  const sel=S.sel[p.key]||(S.sel[p.key]=new Set());
+  let action='';
+  if(S.entering===p.key){
+    action=`<div class="keyfield">
+      <span class="kf-label">${esc(p.display_name)} API key</span>
+      <input id="kf-input" class="kf-input ${S.keyMsg?'err':''}" type="password" autocomplete="off" placeholder="Paste your ${esc(p.display_name)} API key" value="${esc(S.typed)}" data-input="typed">
+      ${S.keyMsg?`<span class="kf-err new">${esc(S.keyMsg)}</span>`:''}
+      ${S.keyMsg&&S.keyMsg!=='Enter a key to connect.'?note('5','The Gateway refused, so nothing waits in the bar. The key you typed stays in the box (hidden) so you can try again.'):''}
+      <div class="kf-actions"><button class="dl small" data-act="connect" data-a="${p.key}">Connect</button><button class="kf-cancel" data-act="cancelKey">Cancel</button></div>
+      <div class="kf-note">The key is kept by the Gateway, encrypted, and never shown again.</div>
+      ${note('4','Connect does not connect at once: the connection, its key and the ticked models wait in the orange bar until you press Apply.')}
+    </div>`;
+  }
+  if(S.actionMsg) action+=`<div class="new" style="padding:4px 8px"><span class="kf-err">${esc(S.actionMsg)}</span></div>`
+    + note('3','This provider has no OpenAI-style address in the sheet, so the Gateway can\'t use it: the spec\'s message shows at once, without asking for a key.');
+  if(S.asking && S.asking.where==='prov' && S.asking.id===p.key){
+    const e=S.effect[p.key];
+    action+=`<div class="confirm new"><span class="kf-label">Remove ${esc(p.display_name)}? Its key and its ${e.models.length} model${e.models.length===1?'':'s'} are removed when you apply the changes.</span>
+      <div class="kf-actions"><button class="danger-btn" data-act="doRemove" data-a="${p.key}">Remove</button><button class="kf-cancel" data-act="cancelAsk">Cancel</button></div></div>`
+      + note('6','Your mock removes at once; here Remove asks first, then waits in the orange bar like every change.');
+  }
+  const waiting = !inEffect && stagedConnect(p.key);
+  const list = (S.entering===p.key || !p.models.length) ? '' : `
+    <div class="pick-bar">
+      <select class="prov-sort" data-change="kind">${kinds.map(k=>`<option value="${k}" ${S.kind===k?'selected':''}>${KIND_WORD[k]}</option>`).join('')}</select>
+      <select class="prov-sort" data-change="family"><option value="" ${S.family?'':'selected'}>All families</option>${fams.map(f=>`<option value="${esc(f)}" ${S.family===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
+      <button class="dl small" ${sel.size?'':'disabled'} data-act="addSelected" data-a="${p.key}">＋ Add selected (${sel.size} of ${p.models.length})</button>
+      ${inEffect?`${S.effect[p.key].status==='set'?'<span class="added-badge">✓ Key set</span>':''}<button class="added-manage" data-act="askRemove" data-a="prov" data-b="${p.key}">Remove</button>`:''}
+    </div>
+    ${waiting?note('4',p.display_name+' waits in the orange bar: no "✓ Key set" or "✓ Added" until you Apply. Ticking more models and "＋ Add selected" now adds them to the same waiting change, without asking for the key again.'):''}
+    <div class="mtbl scroll">${modelRowsHTML(p)}</div>`;
+  return `<div class="d-head"><div class="d-logo">${mark(p.display_name)}</div><div class="d-head-main">
+      <h1 class="d-title">${esc(p.display_name)}</h1>
+      <div class="d-sub"><span class="tier-chip ${p.tier}">${TIER_WORD[p.tier]}</span><span>${p.models.length?p.models.length+' models':'no models yet'}</span><span>· ${p.status==='stale'?'stale':'live'}</span></div></div></div>
+    <div class="action-row">${action}</div>
+    ${p.status==='stale'?'<div class="stale-note">Catalog is stale. Models will populate once this provider is refreshed.</div>':''}
+    ${list}`;
+}
+function modelRowsHTML(p){
+  const vis=visibleModels(p);
+  const ids=new Set(vis.filter(x=>!x.variant_of).map(x=>x.id));
+  const byCanon=new Map();
+  for(const x of vis) if(x.variant_of && ids.has(x.variant_of)){ const l=byCanon.get(x.variant_of)||[]; l.push(x); byCanon.set(x.variant_of,l); }
+  const rows=[];
+  for(const x of vis){
+    if(x.variant_of && ids.has(x.variant_of)) continue;
+    const vs=byCanon.get(x.id)||[], open=S.expanded.has(x.id);
+    rows.push(pickRow(p,x,false,vs.length,open));
+    if(open) for(const v of vs) rows.push(pickRow(p,v,true,0,false));
+  }
+  return rows.length?rows.join(''):'<div class="empty-tab">No models.</div>';
+}
+
+// ---------- Settings (v2, decision 479: System and Engines; no Endpoints) ----------
+const SET_LATER=[['Secrets','feature 35'],['Security','later'],['Gateway','later'],['API','feature 38b']];
+function settingsHTML(){
+  const nav=`<div class="chg" style="padding:4px">`
+    + [['system','System'],['engines','Engines']].map(([k,w])=>`<a class="set-item ${S.section===k?'active':''}" data-act="section" data-a="${k}">${w}</a>`).join('')
+    + SET_LATER.map(([w,when])=>`<a class="set-item later" title="Comes with ${esc(when)}">${w}<span class="later-tag" style="margin-left:6px">later</span></a>`).join('')
+    + `</div>`;
+  const body = S.section==='engines'
+    ? `<p class="page-note">(Already built: the llama.cpp section, now inside Engines. SGLang and other engines join it with feature 33.)</p>${chg('"llama.cpp" is renamed "Engines", with llama.cpp inside (milestone 16.14).')}`
+    : `<p class="page-note">(Already built.)</p>`;
+  return `<div class="topbar"><div class="htitle"><h1>Settings</h1></div></div>
+    <div class="settings-body"><nav class="settings-nav">${nav}${chg('Endpoints left Settings: your connections are on the Remote page now. Settings shows System and Engines (was llama.cpp); Secrets, Security, Gateway (Stop, Launch at Login) and API come later.')}</nav><div class="settings-content">${body}</div></div>`;
+}
+
+// ---------- drawing ----------
+function render(){
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  const names={local:'Local', remote:'Remote', providers:'Add a model', settings:'Settings'};
+  $('section-name').textContent=names[S.view];
+  $('tb-back').hidden = S.view!=='providers';
+  $('top').innerHTML=barHTML();
+  const scr=$('screen');
+  scr.className='screen'+(S.view==='settings'||S.view==='local'?' scrolls':'');
+  scr.innerHTML = S.view==='remote'?remoteHTML():S.view==='providers'?providersHTML():S.view==='settings'?settingsHTML():localHTML();
+  const box=$('kf-input'); if(box && S.focusKey){ box.focus(); S.focusKey=false; }
+}
+
+function resetProv(){ S.entering=null; S.typed=''; S.keyMsg=null; S.actionMsg=null; S.asking=null; }
+
+// ---------- actions ----------
+const ACT={
+  go(v){ resetProv(); S.notices=[]; S.view=v; render(); },
+  back(){ resetProv(); S.view=S.backTo; render(); },
+  openProviders(from){ resetProv(); S.notices=[]; S.backTo=from; S.view='providers'; render(); },
+  section(k){ S.section=k; S.asking=null; render(); },
+  dismiss(i){ S.notices.splice(Number(i),1); render(); },
+  remoteSub(k){ S.remoteSub=k; S.remoteSel=null; render(); },
+  remoteSel(n){ S.remoteSel=n; S.remoteConn=null; S.asking=null; render(); },
+  remoteConn(id){ S.remoteConn=id; S.asking=null; render(); },
+  bucket(k){ S.bucket=k; render(); },
+  selectProv(k){ resetProv(); S.selKey=k; S.kind=null; S.family=null; S.expanded=new Set(); render(); },
+  snap(id){ S.expanded.has(id)?S.expanded.delete(id):S.expanded.add(id); render(); },
+  refresh(){
+    if(S.refreshing) return;
+    if(S.sheet!=='ok'){ S.sheet='loading'; render(); setTimeout(()=>{ S.sheet='ok'; render(); },1500); return; }
+    S.refreshing=true; render();
+    setTimeout(()=>{
+      S.refreshing=false;
+      if(S.flagRefresh){ S.flagRefresh=false; $('c-refresh').checked=false;
+        notify('err','cloud model sheet download from '+SHEET_URL+' failed: timed out'); }
+      else S.sheetGenerated=new Date().toISOString().replace(/\.\d+Z$/,'Z');
+      render();
+    },1200);
+  },
+  addSelected(k){
+    const p=provider(k); S.keyMsg=null; S.actionMsg=null;
+    if(!p.openai_base_url){ S.actionMsg=`${p.display_name} has no OpenAI-compatible endpoint`; render(); return; }
+    if(connectedForAdd(k)){ stage(k, null); return; }
+    S.entering=k; S.typed=''; S.focusKey=true; render();
+  },
+  connect(k){ if(!S.typed.trim()){ S.keyMsg='Enter a key to connect.'; S.focusKey=true; render(); return; } stage(k, S.typed.trim()); },
+  cancelKey(){ resetProv(); render(); },
+  askRemove(where,id){ S.asking={where,id}; S.entering=null; render(); },
+  cancelAsk(){ S.asking=null; render(); },
+  doRemove(id){
+    S.asking=null;
+    if(maybe412()){ notify('err', STALE_412); render(); return; }
+    S.staged=S.staged.filter(o=>o.id!==id); S.staged.push({op:'remove', id}); render();
+  },
+  review(){ S.bar.open=!S.bar.open; render(); },
+  apply(){
+    S.bar.phase='applying'; S.notices=[]; render();
+    setTimeout(()=>{ applyStaged(); S.bar={open:false, phase:'idle'}; S.sel={}; notify('ok','Settings applied'); render(); },1300);
+  },
+  askRevert(){ S.bar.phase='asking'; render(); },
+  cancelRevert(){ S.bar.phase='idle'; render(); },
+  revert(){ S.staged=[]; S.bar={open:false, phase:'idle'}; notify('ok','Changes reverted.'); render(); },
+  jump(s){ jump(s); },
+};
+// Stages a connect or more models (S-20.20). key: the typed key for a new connection, else null.
+function stage(k, key){
+  const p=provider(k), sel=S.sel[k]||new Set();
+  if(maybe412()){ refuse(STALE_412); render(); return; }
+  for(const up of sel){
+    const sm=p.models.find(x=>x.id===up);
+    if(!sm.context_window){ refuse(`\`${k}/${up}\`: context is required (the cloud model sheet gives none for this model)`); render(); return; }
+  }
+  const existing=stagedConnect(k);
+  if(existing) for(const up of sel){ if(!existing.models.includes(up)) existing.models.push(up); }
+  else S.staged.push({op:'connect', id:k, isNew:!S.effect[k], base_url:p.openai_base_url, hint:key?(key.length>7?key.slice(0,3)+'…'+key.slice(-4):'****'):null, models:[...sel]});
+  S.sel[k]=new Set(); S.entering=null; S.typed=''; S.keyMsg=null;
+  render();
+}
+const CHANGE={
+  anth(el){ S.anthropic=el.value; if(S.anthropic==='hidden' && S.selKey==='anthropic') S.selKey=null; render(); },
+  flag412(el){ S.flag412=el.checked; },
+  flagRefresh(el){ S.flagRefresh=el.checked; },
+  notes(){ render(); },
+  pick(el){ const s=S.sel[el.dataset.a]||(S.sel[el.dataset.a]=new Set()); el.checked?s.add(el.dataset.b):s.delete(el.dataset.b); render(); },
+  kind(el){ S.kind=el.value; S.family=null; render(); },
+  family(el){ S.family=el.value||null; render(); },
+};
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-act]'); if(!t) return; if(t.tagName==='BUTTON') e.preventDefault(); ACT[t.dataset.act](t.dataset.a,t.dataset.b); });
+document.addEventListener('change',e=>{ const t=e.target.closest('[data-change]'); if(t) CHANGE[t.dataset.change](t); });
+document.addEventListener('input',e=>{ if(e.target.dataset && e.target.dataset.input==='typed') S.typed=e.target.value; });
+
+// ---------- jumps ----------
+function fresh(){
+  S.effect=START_EFFECT(); S.staged=[]; S.sheet='ok'; S.refreshing=false; S.notices=[]; S.bar={open:false,phase:'idle'};
+  S.sel={}; S.expanded=new Set(); S.bucket='all'; S.kind=null; S.family=null; S.selKey=null; S.remoteSub='all'; S.remoteSel=null; S.remoteConn=null;
+  resetProv(); S.backTo='remote';
+}
+function jump(s){
+  fresh();
+  const prov=(k)=>{ S.view='providers'; S.selKey=k; };
+  switch(s){
+    case 'remote': S.view='remote'; break;
+    case 'remote-empty': S.effect={}; S.view='remote'; break;
+    case 'loading': S.view='providers'; S.sheet='loading'; render(); setTimeout(()=>{ if(S.sheet==='loading'){ S.sheet='ok'; render(); } },3000); return;
+    case 'nosheet': S.view='providers'; S.sheet='missing'; break;
+    case 'refreshfail': prov('openai'); notify('err','cloud model sheet download from '+SHEET_URL+' failed: timed out'); break;
+    case 'nourl': prov('examplelabs'); S.sel.examplelabs=new Set(['example-chat-1']); S.actionMsg='Example Labs has no OpenAI-compatible endpoint'; break;
+    case 'key': prov('groq'); S.sel.groq=new Set(['llama-4-scout']); S.entering='groq'; break;
+    case 'staged': prov('groq'); S.staged=[{op:'connect', id:'groq', isNew:true, base_url:SHEET.providers.groq.openai_base_url, hint:'gsk…9b2c', models:['llama-4-scout']}]; break;
+    case 'stale412': prov('groq'); S.sel.groq=new Set(['llama-4-scout']); S.entering='groq'; S.typed='gsk_pretend_key_1234'; S.keyMsg=STALE_412; break;
+    case 'noctx': prov('mistral'); S.sel.mistral=new Set(['pixtral-next']); S.entering='mistral'; S.typed='pretend-key'; S.keyMsg='`mistral/pixtral-next`: context is required (the cloud model sheet gives none for this model)'; break;
+    case 'remove': prov('openai'); S.asking={where:'prov', id:'openai'}; break;
+    case 'endpoints': S.view='remote'; S.remoteConn='openai'; break;
+    case 'removeconn': S.view='remote'; S.remoteConn='lmstudio'; S.asking={where:'ep', id:'lmstudio'}; break;
+    case 'settings': S.view='settings'; S.section='engines'; break;
+  }
+  render();
+}
+
+S.view='remote';
+render();
+</script>
+</body>
+</html>
