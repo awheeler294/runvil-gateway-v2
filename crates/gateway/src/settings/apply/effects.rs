@@ -14,6 +14,8 @@
 //!   the next request to Hugging Face (S-2.25);
 //! - the connections and online models, with their keys (S-16, S-2.13),
 //!   hidden from the log and used from the next request;
+//! - the web search's settings and its key (S-23.8, S-2.13), the key hidden
+//!   from the log, read from the settings in effect at each search;
 //! - the defined profiles, so one an apply added can be switched to
 //!   (C-7.3); the running profile's models wait for the next start;
 //! - `GET /admin/config`'s values in effect (S-2.6).
@@ -69,12 +71,7 @@ pub(crate) fn take_effect(
         secrets.hide(token);
     }
     gate.hf.own_token().set(token);
-    for key in after
-        .online
-        .endpoints
-        .iter()
-        .filter_map(|e| e.api_key.as_deref())
-    {
+    for key in after.provider_keys() {
         secrets.hide(key);
     }
     gate.chat.providers.set(after.online.clone());

@@ -37,7 +37,8 @@
 //! `[timeouts] load_stall_seconds` and `load_max_seconds` (S-1.11),
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
 //! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
-//! one chosen at start loads its models ([`profiles`]). The other keys are read
+//! one chosen at start loads its models ([`profiles`]), and the web search's
+//! section with its key ([`web_search`], S-23.8). The other keys are read
 //! and checked, and used as their features are built.
 
 use std::fmt;
@@ -84,6 +85,7 @@ pub(crate) mod store;
 mod timeouts;
 mod values;
 pub(crate) mod view;
+pub(crate) mod web_search;
 
 pub(crate) use first_run::Speech;
 #[cfg(test)]
@@ -204,6 +206,8 @@ pub(crate) struct Settings {
     pub(crate) online: online::Online,
     /// `[server] cloud_models_url` (E-1.23).
     pub(crate) cloud_models_url: Option<String>,
+    /// The web search `[tools.web_search]` sets up (S-23.8); `None` without it.
+    pub(crate) web_search: Option<web_search::WebSearch>,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -296,6 +300,7 @@ struct Document {
     endpoint: Vec<toml::Table>,
     #[serde(default)]
     model: Vec<toml::Table>,
+    tools: Option<toml::Table>,
 }
 
 /// `[hf]` as written.
@@ -464,6 +469,7 @@ pub(crate) fn parse_against(
             log_level: server.log_level,
             online: online::Online::of(&document.endpoint, &document.model),
             cloud_models_url: server.cloud_models_url,
+            web_search: web_search::WebSearch::of(document.tools.as_ref()),
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

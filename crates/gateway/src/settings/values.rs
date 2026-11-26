@@ -76,23 +76,9 @@ pub(super) fn count(value: &Value) -> Option<String> {
 /// `[tools.web_search] default_freshness` (S-23.8).
 pub(super) fn freshness(value: &Value) -> Option<String> {
     let text = value.as_str().unwrap_or("?");
-    let range = |text: &str| {
-        text.split_once("to")
-            .is_some_and(|(from, to)| is_date(from) && is_date(to))
-    };
-    (!(matches!(text, "" | "pd" | "pw" | "pm" | "py") || range(text))).then(|| {
+    (!(text.is_empty() || super::web_search::is_freshness(text))).then(|| {
         format!("tools.web_search.default_freshness \"{text}\" is not one of pd, pw, pm, py or a date range")
     })
-}
-
-/// Whether `text` is written `YYYY-MM-DD`.
-fn is_date(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10
-        && bytes.iter().enumerate().all(|(index, byte)| match index {
-            4 | 7 => *byte == b'-',
-            _ => byte.is_ascii_digit(),
-        })
 }
 
 /// `[tools.web_search] default_safesearch` (S-23.8).

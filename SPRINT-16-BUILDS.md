@@ -58,3 +58,5 @@ on what's new. Newest last.
   Behind the scenes, the Gateway can list all its saved keys (only "set", "missing" and a short hint, never the key) and set or clear each one; keys are kept exactly as typed. No screen yet.
 - **16.13, feature 29a part 29a-2: Anthropic on the Remote page.**
   Anthropic is now offered in "＋ Add a model": tick its models, paste your key, Connect and Apply, and chat with it in Workshop like the others. An empty message you send is left out of an Anthropic chat (your decision 477).
+- **16.25, feature 31 part a: web search settings.**
+  Behind the scenes, the Gateway now reads the web search settings and key (re-read at each Apply, never written to the log) and checks a search request's values; the search itself comes in 16.27.

@@ -31,6 +31,7 @@ mod sse;
 mod stream;
 mod thinking;
 mod upstream;
+pub(crate) mod web_search;
 
 use std::fmt::Write as _;
 use std::time::Duration;

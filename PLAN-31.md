@@ -286,3 +286,31 @@ yourself). Nothing on the page changes.
 To undo: put the copy back, or double-click `SWITCH-BACK-GATEWAY.cmd`.
 The key stays plain text in the file until Secrets (feature 35) lets you
 enter it on the page, where it is kept encrypted.
+
+## Done: 31 part (milestone 16.25)
+
+**What the Gateway now does (behind the scenes; no route yet):**
+- With a `[tools.web_search]` section, the settings in effect carry the
+  search: Brave, its address (default Brave's, trailing `/` dropped), the
+  counts, the default freshness and safe search, `strip_tracking`, and the
+  key in effect: the file's (written, or from `${NAME}`), else the key saved
+  from the page; an empty or unreadable one counts as none. Worked out at
+  start-up and again at each apply, so a changed section or key takes effect
+  at apply with no restart. Without the section there is no search.
+- The key joins the keys hidden from the log (at start-up and at apply) and
+  is never shown when the settings are printed for debugging.
+- The request checks of S-23.9 steps 1 and 2 as plain rules: unknown fields,
+  `query` (trimmed, 1 to 512 characters), `freshness`, `safesearch`,
+  `country`, `search_lang`, the domain lists, `count` (a number, held to 1
+  to `max_count`), the defaults; every refusal starts `web_search: `.
+
+**Files:** new `settings/web_search.rs` (+ tests), `chat/web_search.rs`,
+`chat/web_search/request.rs` (+ tests); `settings.rs`, `settings/values.rs`
+(the freshness rule shared), `settings/apply.rs`, `settings/apply/effects.rs`,
+`startup/config_file.rs`, `chat.rs`; tests added to `settings/apply-tests.rs`
+and `settings/live-tests.rs`; `not-yet-built.txt` (S-23.8, S-23.9, C-6.2
+lines say what is left).
+
+**Left:** 16.26 to 16.29 as planned; Brave's own `count` waits for
+question 1. No outside test yet: nothing is visible from outside until the
+route (16.27).

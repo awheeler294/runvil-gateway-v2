@@ -446,3 +446,19 @@ fn s2_9_s2_13_s16_1_connections_and_their_saved_keys_are_in_the_applied_settings
     assert!(!home.text().contains("sk-applied-key-0001"));
     drop(home.scratch);
 }
+
+#[test]
+fn s2_9_s2_13_s23_8_the_search_and_its_saved_key_are_in_the_applied_settings() {
+    let home = Home::new("web-search", BASE);
+    let mut config = base(1);
+    config["tools"] = json!({"web_search": {"provider": "brave", "default_count": 7, "max_count": 7,
+                                            "api_key": "BSA-applied-key-0001"}});
+    home.stage(&config);
+    let settings = home.applied_settings().unwrap();
+    let search = settings.web_search.as_ref().unwrap();
+    assert_eq!(search.max_count, 7);
+    // Saved encrypted by the apply, and read again (S-2.13).
+    assert_eq!(search.api_key.as_deref(), Some("BSA-applied-key-0001"));
+    assert!(!home.text().contains("BSA-applied-key-0001"));
+    drop(home.scratch);
+}

@@ -230,15 +230,9 @@ pub(crate) fn read_settings(
         &|| first_run_speech(registry),
         &mut || settings::own_key(&store, &saved),
     )?;
-    settings.online.fill_saved(&saved);
-    settings.saved = saved;
+    settings.fill_saved(saved);
     secrets.hide(settings.api_key.as_str());
-    for key in settings
-        .online
-        .endpoints
-        .iter()
-        .filter_map(|e| e.api_key.as_deref())
-    {
+    for key in settings.provider_keys() {
         secrets.hide(key);
     }
     for note in &settings.notes {

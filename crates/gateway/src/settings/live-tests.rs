@@ -124,3 +124,23 @@ fn s2_25_the_hf_token_takes_effect_at_the_next_request() {
     assert_eq!(after.hf_base_url, before.hf_base_url);
     assert!(!not_yet_live("hf.token"));
 }
+
+#[test]
+fn s2_9_s23_8_a_changed_search_section_takes_effect_at_apply() {
+    let path = Path::new("gateway.toml");
+    let running = format!(
+        "{RUNNING}[tools.web_search]\nprovider = \"brave\"\ndefault_count = 5\nmax_count = 5\napi_key = \"BSA-running-0001\"\n"
+    );
+    let applied = format!(
+        "{APPLIED}[tools.web_search]\nprovider = \"brave\"\ndefault_count = 5\nmax_count = 9\napi_key = \"BSA-applied-0001\"\n"
+    );
+    let live = Live::new(parse(path, &running).unwrap());
+    let (_, after) = live.apply(parse(path, &applied).unwrap());
+    let search = after.web_search.as_ref().unwrap();
+    assert_eq!(search.max_count, 9);
+    assert_eq!(search.api_key.as_deref(), Some("BSA-applied-0001"));
+    assert!(!not_yet_live("tools.web_search.max_count"));
+    // A removed section: no search from the apply on.
+    let (_, after) = live.apply(parse(path, APPLIED).unwrap());
+    assert_eq!(after.web_search, None);
+}
