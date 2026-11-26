@@ -29,7 +29,9 @@ in web/src/core), 482 (Gemini later), 484 (Opus work first, then Fable).
 SPEC-QUESTIONS.md rows 41 to 46 are new, for the spec side. R-94 is in the
 spec: logos are listed in LEGAL-LIST.md for the spec side to copy.
 
-. **First, the waiting-launch race** (KNOWN-PROBLEMS.md, 2026-11-26):
+## Next, in order
+
+0. **First, the waiting-launch race** (KNOWN-PROBLEMS.md, 2026-11-26):
    test-first fix in `crates/gateway/src/main.rs` `second_launch` and
    `startup/second.rs` (decide "live at once" before the waiting message),
    its own milestone (16.15, test clean-up), reviewed and pushed.
