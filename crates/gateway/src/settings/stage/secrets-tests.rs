@@ -154,7 +154,8 @@ fn s2_7_a_reference_is_written_as_a_reference() {
     let scratch = Scratch::new("stage-secrets-reference");
     let store = store(&scratch);
     let applied = sealed(&store, "hf.token", "hf_applied_token_1234");
-    // A new reference replaces the saved key.
+    // A new reference (refused by `super::references`) is not written to
+    // the document either, nor kept as a key (16.21 review).
     let (plan, config) = planned(
         json!({"hf": {"token": "${MY_TOKEN}"}}),
         "",
@@ -162,7 +163,7 @@ fn s2_7_a_reference_is_written_as_a_reference() {
         None,
         None,
     );
-    assert_eq!(config, json!({"hf": {"token": "${MY_TOKEN}"}}));
+    assert_eq!(config.pointer("/hf/token"), None, "{config}");
     assert!(plan.keys.is_empty());
     assert!(!plan.new_hf_token);
     // The file's own reference sent back keeps everything as it is.
@@ -175,6 +176,29 @@ fn s2_7_a_reference_is_written_as_a_reference() {
     );
     assert_eq!(config, json!({"hf": {"token": "${MY_TOKEN}"}}));
     assert_eq!(plan.keys, [kept(&applied)]);
+}
+
+#[test]
+fn s2_7_key_text_holding_a_reference_is_never_a_new_key() {
+    // D-147: text holding a `${...}` is no new key (`super::references`
+    // refuses it unless the file holds it); the file's own sent back
+    // unchanged stays in the file as written (decision 485), and any other
+    // is not written to the document either (16.21 review).
+    let disk = "[hf]\ntoken = \"pre-${MY_TOKEN}\"\n";
+    for (sent, written, stays) in [
+        ("pre-${MY_TOKEN}", disk, true),
+        ("sk-${MY_TOKEN}", disk, false),
+        ("sk-${OTHER}", "", false),
+    ] {
+        let (plan, config) = planned(json!({"hf": {"token": sent}}), written, &[], None, None);
+        let kept = stays.then(|| json!(sent));
+        assert_eq!(config.pointer("/hf/token"), kept.as_ref(), "{sent}");
+        assert!(plan.keys.is_empty());
+        assert!(!plan.new_hf_token);
+    }
+    // `$${` is a `$`: still a new key.
+    let (plan, _) = planned(json!({"hf": {"token": "sk-$${X}"}}), "", &[], None, None);
+    assert!(plan.new_hf_token);
 }
 
 #[test]

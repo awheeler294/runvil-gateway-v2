@@ -1680,7 +1680,7 @@
       },
       "put": {
         "operationId": "stage_config",
-        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision; with ?import=true it stages an export (get_config's config, also from another computer), staging keys it cannot keep without one and keeping settings only a hand edit may change as they are, each listed in the answer.",
+        "description": "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, text holding a ${...} reference, anywhere in it, is kept as written only where it already is (one can only be added by editing gateway.toml), other text is a new key saved encrypted, and a key left out or null is removed. Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision; with ?import=true it stages an export (get_config's config, also from another computer), staging keys it cannot keep without one and keeping settings only a hand edit may change as they are, each listed in the answer.",
         "tags": [
           "Settings"
         ],
@@ -3651,7 +3651,7 @@
       },
       "put": {
         "operationId": "set_hf_token",
-        "description": "Stages a new Hugging Face token, saved encrypted at the apply and used from the next request to Hugging Face after it; on top of the staged edit when there is one. Surrounding spaces and quotes are removed; what is left must be 1 to 512 characters. A ${NAME} reference can only be written by hand. Refused with 422 set_by_environment while HF_TOKEN decides the token. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "description": "Stages a new Hugging Face token, saved encrypted at the apply and used from the next request to Hugging Face after it; on top of the staged edit when there is one. Surrounding spaces and quotes are removed; what is left must be 1 to 512 characters. Text holding a ${...} reference can only be added by editing gateway.toml. Refused with 422 set_by_environment while HF_TOKEN decides the token. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         "tags": [
           "Settings"
         ],
@@ -6367,7 +6367,7 @@
       },
       "put": {
         "operationId": "replace_settings_section",
-        "description": "Stages one settings section replaced whole, on top of the staged edit when there is one: a setting left out returns to its default, except those only a hand edit may change, which keep their value. A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; a ${NAME} reference may only be kept where it already is. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.",
+        "description": "Stages one settings section replaced whole, on top of the staged edit when there is one: a setting left out returns to its default, except those only a hand edit may change, which keep their value. A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml). Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.",
         "tags": [
           "Settings"
         ],
@@ -6491,7 +6491,7 @@
       },
       "patch": {
         "operationId": "update_settings_section",
-        "description": "Stages a change to some settings of one section, on top of the staged edit when there is one, as a JSON merge patch: a setting left out is unchanged, one set to null returns to its default. A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; a ${NAME} reference may only be kept where it already is, and settings only a hand edit may change are refused. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "description": "Stages a change to some settings of one section, on top of the staged edit when there is one, as a JSON merge patch: a setting left out is unchanged, one set to null returns to its default. A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml), and settings only a hand edit may change are refused. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         "tags": [
           "Settings"
         ],

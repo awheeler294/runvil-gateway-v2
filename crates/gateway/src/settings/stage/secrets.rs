@@ -11,9 +11,11 @@
 //!   the connection or web search section is not in the current settings
 //!   at all (a saved key left behind by a hand edit is never handed on),
 //!   it is a problem: `<setting>: there is no saved key to keep`.
-//! - One `${NAME}` reference is written to the file as a reference (only
-//!   one the current settings already hold there: `super::references`
-//!   refuses any other).
+//! - Text holding a `${NAME}` reference (a lone one, or inside other text:
+//!   `sk-${X}`) is written to the file as written (only text the current
+//!   settings already hold there: `super::references` refuses any other,
+//!   and it is left out of the document too; D-147, OVERNIGHT-DECISIONS.md
+//!   485).
 //! - Other text is a new key: saved encrypted in the staged store, and the
 //!   file gets no value for it. Blank text is written as it is, and counts
 //!   as no key.
@@ -36,10 +38,11 @@ use std::sync::OnceLock;
 use serde_json::{Map, Value};
 use toml::{Table, Value as Toml};
 
+use super::references::names_a_variable;
 use crate::settings::problem::{Place, Problem, Problems};
 use crate::settings::store::{HF_TOKEN, OWN_KEY, Raw};
 use crate::settings::view::config::{json, label};
-use crate::settings::view::secrets::{STARS, is_reference};
+use crate::settings::view::secrets::STARS;
 
 /// The setting of the web search's key (S-23.8).
 const SEARCH_KEY: &str = "tools.web_search.api_key";
@@ -371,13 +374,14 @@ pub(crate) fn plan_as(
                 let missing = import.then_some(&mut plan.missing);
                 keep(&mut slot, keys, &mut plan.problems, missing)
             }
-            Some(Value::String(text)) if is_reference(&text) => {
-                if slot.moved {
-                    slot.parent.remove(slot.key);
-                    None
-                } else if slot.current.and_then(Toml::as_str) == Some(text.as_str()) {
+            Some(Value::String(text)) if names_a_variable(&text) => {
+                let same = slot.current.and_then(Toml::as_str) == Some(text.as_str());
+                if same && !slot.moved {
                     find(keys, &slot.setting).cloned().map(Key::Kept)
                 } else {
+                    // Moved, or new (`super::references` refuses it): never
+                    // written, whatever else checks it.
+                    slot.parent.remove(slot.key);
                     None
                 }
             }

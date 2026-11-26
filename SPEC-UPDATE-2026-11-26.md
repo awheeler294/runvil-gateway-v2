@@ -345,3 +345,35 @@ Files: `crates/gateway/src/chat.rs`, `chat-tests.rs`, `chat/body.rs`,
 `models/old_list.rs`, `models/old_template.rs`, `download/link.rs`.
 
 What's left: milestones 16.21 to 16.24 (section 5).
+
+## Done: 16.21 Staged references (milestone 16.21)
+
+What the Gateway now does:
+- **The spec's words (item 8, S-2.7, D-147).** A refused reference now
+  reads `<setting>: a ${...} reference can only be added by editing
+  gateway.toml`, in `PUT /admin/config` (and its dry run), the section,
+  endpoint and Hugging Face token routes, and imports. The hint is
+  unchanged.
+- **A reference inside other text in a key field is refused (item 8).**
+  `sk-${X}` in `hf.token`, `tools.web_search.api_key` or a connection's
+  `api_key` is no longer saved encrypted as a key: it is refused like any
+  other new reference, and nothing is staged. `$${` is a `$` (S-2.3), so
+  `sk-$${X}` is still a key. Text the settings already hold (written by
+  hand, e.g. `pre-${X}`) sent back unchanged stays in the file as written
+  (accepted by the conductor). The stricter rule stays: references are
+  refused in every setting, not only keys and headers (decision 485;
+  SPEC-QUESTIONS.md row 48).
+- The page shows the Gateway's refusal message as it comes; no page
+  change. The API descriptions of the token route, `stage_config` and the
+  two section routes state the new rule (`docs/openapi.json`).
+- After the review: key text holding a new or moved reference is also
+  left out of the document to be staged, so nothing relies on the
+  reference check alone (the import path included).
+
+Files: `crates/gateway/src/settings/stage/references.rs`,
+`references-tests.rs`, `secrets.rs`, `secrets-tests.rs`, `import-tests.rs`;
+`crates/gateway/src/hf/token/routes.rs`, `settings/stage/routes.rs`,
+`settings/resources/routes.rs`; `docs/openapi.json`;
+`crates/gateway-conformance/tests/config/references.rs`.
+
+What's left: milestones 16.22 to 16.24 (section 5).

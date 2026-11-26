@@ -55,7 +55,7 @@ static STAGE: Route = Route {
     doc: Operation {
         id: "stage_config",
         description: "Checks an edited configuration and keeps it as a staged edit; nothing takes effect until it is applied. \
-            Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, a ${NAME} reference is written as a reference, other text is a new key saved encrypted, and a key left out or null is removed. \
+            Send the whole configuration as get_config's config: a key as \"***\" keeps the current one, text holding a ${...} reference, anywhere in it, is kept as written only where it already is (one can only be added by editing gateway.toml), other text is a new key saved encrypted, and a key left out or null is removed. \
             Settings only a hand edit may change, and a value an environment variable decides, are refused; every other problem comes in one answer, and a refusal stages nothing. \
             Send the revision of the read the edit was made from (?revision= or If-Match); staging again replaces the staged edit, review_staged_config shows it and revert_staged_config drops it. \
             With ?dry_run=true it stages nothing and answers the changes the review would then show, needing no revision; with ?import=true it stages an export (get_config's config, also from another computer), staging keys it cannot keep without one and keeping settings only a hand edit may change as they are, each listed in the answer.",

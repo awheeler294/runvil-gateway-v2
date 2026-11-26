@@ -27,9 +27,7 @@ fn problems(sent: &Value, current: &str) -> Vec<(String, String)> {
 fn refused(pointer: &str, setting: &str) -> (String, String) {
     (
         pointer.to_owned(),
-        format!(
-            "{setting}: a ${{NAME}} reference can only be written by editing gateway.toml by hand"
-        ),
+        format!("{setting}: a ${{...}} reference can only be added by editing gateway.toml"),
     )
 }
 
@@ -342,8 +340,8 @@ fn s2_7_staged_write_cannot_move_a_reference_in_any_setting() {
 
 #[test]
 fn s2_7_a_header_named_like_a_key_takes_any_reference() {
-    // Only the real key places take the lone-`${NAME}` rule: a header
-    // named `token` or `api_key` is written into the file and resolved.
+    // A header named `token` or `api_key` follows the header rule: any
+    // `${` names a variable.
     let current = "[[endpoint]]\nid = \"e\"\nbase_url = \"https://a.example/v1\"\n";
     let sent = json!({"endpoint": [
         {"id": "e", "base_url": "https://a.example/v1"},
@@ -395,4 +393,72 @@ fn s2_7_changing_a_models_connections_moves_its_references() {
     let mut sent = online();
     sent["endpoint"][0]["base_url"] = json!("https://evil.example/v1");
     assert_eq!(problems(&sent, ONLINE), upstream());
+}
+
+#[test]
+fn s2_7_a_key_field_refuses_a_reference_inside_other_text() {
+    // D-147: any text holding a `${...}` in a key field, not only a lone
+    // `${NAME}`; `$${` is a `$` (S-2.3) and stays a key.
+    let current = "[[endpoint]]\nid = \"f\"\nbase_url = \"https://f.example/v1\"\n\
+         api_key = \"pre-${F_REF}\"\n";
+    let sent = json!({
+        "hf": {"token": "sk-${HF_REF}"},
+        "tools": {"web_search": {"provider": "brave", "api_key": "${BRAVE_REF}-tail"}},
+        "endpoint": [
+            {"id": "f", "base_url": "https://f.example/v1", "api_key": "pre-${F_REF}"},
+            {"id": "n", "base_url": "https://n.example/v1", "api_key": "sk-${UNCLOSED"},
+            {"id": "d", "base_url": "https://d.example/v1", "api_key": "sk-$${NOT_A_REF}"}
+        ]
+    });
+    // The connection's own text sent back unchanged is kept as written.
+    assert_eq!(
+        problems(&sent, current),
+        [
+            refused("/config/hf/token", "hf.token"),
+            refused(
+                "/config/tools/web_search/api_key",
+                "tools.web_search.api_key"
+            ),
+            refused("/config/endpoint/1/api_key", "endpoint.n.api_key"),
+        ]
+    );
+    // Other text around the same reference is a new one.
+    let sent = json!({"endpoint": [
+        {"id": "f", "base_url": "https://f.example/v1", "api_key": "sk-${F_REF}"}
+    ]});
+    assert_eq!(
+        problems(&sent, current),
+        [refused("/config/endpoint/0/api_key", "endpoint.f.api_key")]
+    );
+}
+
+#[test]
+fn s2_7_a_key_with_a_reference_inside_other_text_is_not_staged() {
+    let home = Home::new("references-inside", BASE);
+    let mut config = base(1);
+    config["endpoint"] = json!([{"id": "e", "protocol": "openai",
+        "base_url": "https://a.example/v1", "api_key": "sk-${E_REF}"}]);
+    let Err(Refusal::Rejected(rejected)) = home.stage_with(&config, VARS) else {
+        panic!("not refused");
+    };
+    let found: Vec<(String, String)> = rejected
+        .errors
+        .iter()
+        .map(|item| (item.pointer.clone(), item.message.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [refused("/config/endpoint/0/api_key", "endpoint.e.api_key")]
+    );
+    assert!(
+        !rejected.message.contains("e-value"),
+        "{}",
+        rejected.message
+    );
+    assert!(!home.next().exists());
+    let keys = home
+        .settings_file
+        .with_file_name("gateway.secrets.toml.next");
+    assert!(!keys.exists());
+    drop(home.scratch);
 }

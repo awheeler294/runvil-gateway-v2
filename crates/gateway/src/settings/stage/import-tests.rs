@@ -121,7 +121,13 @@ fn e1_21_decision_406_an_import_may_not_add_a_reference() {
     let Err(Refusal::Rejected(refused)) = refused else {
         panic!("{refused:?}");
     };
-    assert!(refused.message.contains("${NAME}"), "{}", refused.message);
+    assert!(
+        refused
+            .message
+            .contains("a ${...} reference can only be added by editing gateway.toml"),
+        "{}",
+        refused.message
+    );
     assert!(!files::next_file(&home.settings_file).exists());
 }
 

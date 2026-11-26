@@ -16,13 +16,12 @@
 //! of whose connections is at another address: its references would follow
 //! it to another connection.
 //!
-//! At the three key places (`hf.token`, `tools.web_search.api_key`, each
-//! connection's `api_key`) only one `${NAME}` and nothing else is a
-//! reference: other text there is a new key, saved encrypted and never
-//! resolved. Everywhere else, header values included, any `${` not written
-//! `$${` names a variable (S-2.3). A model's `env` and the settings only a
-//! hand edit changes are refused before this when changed (S-2.11,
-//! S-11.24).
+//! Everywhere, the three key places (`hf.token`, `tools.web_search.api_key`,
+//! each connection's `api_key`) and header values included, any text
+//! holding a `${` not written `$${` names a variable (S-2.3; D-147), not
+//! only a lone `${NAME}`: `sk-${X}` in a key field is refused, not saved
+//! as a key. A model's `env` and the settings only a hand edit changes are
+//! refused before this when changed (S-2.11, S-11.24).
 
 use serde_json::{Map, Value};
 use toml::{Table, Value as Toml};
@@ -31,7 +30,6 @@ use super::secrets::address;
 use crate::settings::expand::resolve;
 use crate::settings::problem::{Place, Problem, Problems};
 use crate::settings::view::config::label;
-use crate::settings::view::secrets::is_reference;
 
 /// How to fix a reference a staged write may not write (E-1.5).
 pub(crate) const HINT: &str =
@@ -39,7 +37,7 @@ pub(crate) const HINT: &str =
 
 /// Whether `text` names a variable as the file's values are read (S-2.3):
 /// a `${` not written `$${`, closed or not.
-fn names_a_variable(text: &str) -> bool {
+pub(crate) fn names_a_variable(text: &str) -> bool {
     resolve(text, &|_| None).is_err()
 }
 
@@ -57,8 +55,6 @@ enum Within {
 /// The rules of a table (or of each entry of a list of entries).
 #[derive(Debug, Clone, Copy, Default)]
 struct Rules {
-    /// Its key place, where only a lone `${NAME}` is a reference.
-    key: Option<&'static str>,
     /// Whether its `base_url` must be the current one for a reference in
     /// it to be kept.
     addressed: bool,
@@ -69,18 +65,13 @@ struct Rules {
 /// The kind of the value at `key` in a table that is `within`, and its
 /// rules.
 fn rules_of(within: Within, key: &str) -> (Within, Rules) {
-    let rules = |key, addressed, online| Rules {
-        key,
-        addressed,
-        online,
-    };
+    let rules = |addressed, online| Rules { addressed, online };
     match (within, key) {
         (Within::Top, "tools") => (Within::Tools, Rules::default()),
-        (Within::Top, "hf") => (Within::Other, rules(Some("token"), false, false)),
         (Within::Tools, "web_search") | (Within::Top, "endpoint") => {
-            (Within::Other, rules(Some("api_key"), true, false))
+            (Within::Other, rules(true, false))
         }
-        (Within::Top, "model") => (Within::Other, rules(None, false, true)),
+        (Within::Top, "model") => (Within::Other, rules(false, true)),
         _ => (Within::Other, Rules::default()),
     }
 }
@@ -193,43 +184,37 @@ impl Walk<'_> {
         Some(had)
     }
 
-    /// Each reference in the table `sent`, with `rules`, that `had` (the
-    /// current table at the same place) does not hold.
+    /// Each reference in the table `sent`, which is `within`, that `had`
+    /// (the current table at the same place) does not hold.
     fn table(
         &mut self,
         sent: &Map<String, Value>,
         had: Option<&Table>,
-        (within, rules): (Within, Rules),
+        within: Within,
         (name, place): At<'_>,
     ) {
         for (key, value) in sent {
             let here = joined(name, key);
             let at = place.clone().then(key);
-            let lone = rules.key == Some(key.as_str());
             let had = had.and_then(|had| had.get(key));
-            self.value(value, (had, lone), rules_of(within, key), (&here, &at));
+            self.value(value, had, rules_of(within, key), (&here, &at));
         }
     }
 
     /// [`Walk::table`] for `value`, where the current settings hold `had`;
-    /// a key place when `lone`; its kind and rules.
+    /// its kind and rules.
     fn value(
         &mut self,
         value: &Value,
-        (had, lone): (Option<&Toml>, bool),
+        had: Option<&Toml>,
         (within, rules): (Within, Rules),
         (name, place): At<'_>,
     ) {
         match value {
             Value::String(text) => {
-                let writes = if lone {
-                    is_reference(text)
-                } else {
-                    names_a_variable(text)
-                };
-                if writes && had.and_then(Toml::as_str) != Some(text.as_str()) {
+                if names_a_variable(text) && had.and_then(Toml::as_str) != Some(text.as_str()) {
                     let message = format!(
-                        "{name}: a ${{NAME}} reference can only be written by editing gateway.toml by hand"
+                        "{name}: a ${{...}} reference can only be added by editing gateway.toml"
                     );
                     self.problems
                         .add(Problem::at(place.clone(), message).hinted(HINT));
@@ -237,7 +222,7 @@ impl Walk<'_> {
             }
             Value::Object(sent) => {
                 let had = self.kept(had.and_then(Toml::as_table), sent, rules);
-                self.table(sent, had, (within, rules), (name, place));
+                self.table(sent, had, within, (name, place));
             }
             Value::Array(items) => {
                 let had = had.and_then(Toml::as_array);
@@ -254,12 +239,12 @@ impl Walk<'_> {
                             .and_then(Toml::as_table);
                         let before = self.kept(before, entry, rules);
                         let here = joined(name, &named);
-                        self.table(entry, before, (Within::Other, rules), (&here, &at));
+                        self.table(entry, before, Within::Other, (&here, &at));
                     } else {
                         let here = format!("{name}[{}]", index + 1);
                         let had = had.and_then(|had| had.get(index));
                         let plain = (Within::Other, Rules::default());
-                        self.value(item, (had, false), plain, (&here, &at));
+                        self.value(item, had, plain, (&here, &at));
                     }
                 }
             }
@@ -276,12 +261,7 @@ pub(crate) fn added(sent: &Map<String, Value>, current: &Table) -> Problems {
         current,
         problems: Problems::default(),
     };
-    walk.table(
-        sent,
-        Some(current),
-        (Within::Top, Rules::default()),
-        ("", &Place::whole()),
-    );
+    walk.table(sent, Some(current), Within::Top, ("", &Place::whole()));
     walk.problems
 }
 

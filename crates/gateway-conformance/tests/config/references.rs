@@ -23,6 +23,9 @@ const VALUES: [&str; 3] = [
     "hdr-ref-marker-9c8b7a",
 ];
 
+/// The end of each reference problem's message (S-2.7, D-147).
+const ADDED_BY_HAND: &str = "a ${...} reference can only be added by editing gateway.toml";
+
 /// The settings file: the Hugging Face token, a favourite, a connection's
 /// key and one of its headers, and an online model's `upstream` written by
 /// hand as references.
@@ -63,11 +66,7 @@ fn refused(answer: &RawResponse) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|item| {
-            item["message"].as_str().unwrap().ends_with(
-                "a ${NAME} reference can only be written by editing gateway.toml by hand",
-            )
-        })
+        .filter(|item| item["message"].as_str().unwrap().ends_with(ADDED_BY_HAND))
         .map(|item| {
             let hint = item["hint"].as_str().unwrap();
             assert!(hint.contains("editing gateway.toml by hand"), "{hint}");
@@ -223,6 +222,66 @@ fn s2_7_a_header_or_an_online_model_cannot_move_a_reference() {
             "/config/model/0/upstream"
         ]
     );
+    assert!(!dirty(&found) && !next(&home).exists());
+    finish(home, gateway);
+}
+
+#[test]
+fn s2_7_a_key_with_a_reference_inside_other_text_is_refused() {
+    // D-147: `sk-${NAME}` in a key field is refused, not saved as a key,
+    // through the settings document, the endpoint route and the token route.
+    let (home, gateway, found) =
+        started("s2_7_a_key_with_a_reference_inside_other_text_is_refused");
+    let mut sent = config(&found);
+    sent["endpoint"][0]["api_key"] = json!("sk-${RGW_KEY}");
+    sent["hf"]["token"] = json!("${RGW_HF}-tail");
+    assert_eq!(
+        both_refused(&found, &sent),
+        ["/config/endpoint/0/api_key", "/config/hf/token"]
+    );
+    // `$$` is a `$` (S-2.3): that text is a key like any other.
+    let mut sent = config(&found);
+    sent["endpoint"][0]["api_key"] = json!("sk-$${NOT_A_REF}");
+    let body = json!({ "config": sent }).to_string();
+    let answer = send(&found, "PUT", "/admin/config?dry_run=true", Some(&body));
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let routes = [
+        (
+            "POST",
+            "/admin/endpoints/custom",
+            json!({"api_key": "sk-${RGW_KEY}", "models": [{"upstream": "x", "context": 5}]}),
+            ("/api_key", "endpoint.custom.api_key"),
+        ),
+        (
+            "PUT",
+            "/admin/hf/token",
+            json!({"token": "sk-${RGW_HF}"}),
+            ("/token", "hf.token"),
+        ),
+    ];
+    for (method, path, body, (pointer, setting)) in routes {
+        let answer = send(
+            &found,
+            method,
+            &revised(&found, path),
+            Some(&body.to_string()),
+        );
+        let text = answer.text();
+        assert_eq!(answer.status, 422, "{path}: {text}");
+        for value in VALUES {
+            assert!(!text.contains(value), "{value} in {text}");
+        }
+        let error = answer.json().unwrap()["error"].clone();
+        assert_eq!(error["code"], "config_write_rejected", "{error}");
+        let message = format!("{setting}: {ADDED_BY_HAND}");
+        let listed = error["errors"].as_array().unwrap();
+        assert!(
+            listed
+                .iter()
+                .any(|item| item["pointer"] == pointer && item["message"] == message.as_str()),
+            "{path}: {error}"
+        );
+    }
     assert!(!dirty(&found) && !next(&home).exists());
     finish(home, gateway);
 }

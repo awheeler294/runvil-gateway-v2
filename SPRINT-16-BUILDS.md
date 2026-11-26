@@ -42,3 +42,5 @@ on what's new. Newest last.
   Blank or empty events a model server sends before it starts answering no longer start the 2-minute stall clock early; the first-word limit still applies, so a silent server can't hang a request.
 - **16.20, spec update fixes part 3: model entries.**
   A model's "several tool calls" setting is now used (on by default for chat models); a chat template path starting with `~` means your home folder; a checksum with spaces around it is accepted.
+- **16.21, spec update fixes part 4: references in keys.**
+  A key box holding `${...}` anywhere (like `sk-${X}`) is now refused instead of being saved as a key, with the spec's words; references still go only into gateway.toml by hand (your decision 485).

@@ -92,7 +92,7 @@ static PUT: Route = Route {
     doc: Operation {
         id: "replace_settings_section",
         description: "Stages one settings section replaced whole, on top of the staged edit when there is one: a setting left out returns to its default, except those only a hand edit may change, which keep their value. \
-            A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; a ${NAME} reference may only be kept where it already is. \
+            A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml). \
             Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. \
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.",
         tag: Tag::Settings,
@@ -128,7 +128,7 @@ static PATCH: Route = Route {
     doc: Operation {
         id: "update_settings_section",
         description: "Stages a change to some settings of one section, on top of the staged edit when there is one, as a JSON merge patch: a setting left out is unchanged, one set to null returns to its default. \
-            A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; a ${NAME} reference may only be kept where it already is, and settings only a hand edit may change are refused. \
+            A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml), and settings only a hand edit may change are refused. \
             Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. \
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         tag: Tag::Settings,

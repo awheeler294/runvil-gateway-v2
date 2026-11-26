@@ -97,7 +97,7 @@ static PUT: Route = Route {
     doc: Operation {
         id: "set_hf_token",
         description: "Stages a new Hugging Face token, saved encrypted at the apply and used from the next request to Hugging Face after it; on top of the staged edit when there is one. \
-            Surrounding spaces and quotes are removed; what is left must be 1 to 512 characters. A ${NAME} reference can only be written by hand. \
+            Surrounding spaces and quotes are removed; what is left must be 1 to 512 characters. Text holding a ${...} reference can only be added by editing gateway.toml. \
             Refused with 422 set_by_environment while HF_TOKEN decides the token. \
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         tag: Tag::Settings,
