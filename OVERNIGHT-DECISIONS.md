@@ -2886,3 +2886,10 @@ The owner is asleep; these are within the spec and easy to change later.
    `web/src/screens/providers/` to `web/src/core/logos.ts` and
    `core/mark.ts`, since the Remote page needs them too and one screen
    never imports another (16.6).
+
+482. **Gemini later (the owner, 2026-11-26):** 29a-3 (Gemini with its own
+   translation) moves to "everything else", built in a Fable sprint;
+   Gemini stays reachable through its OpenAI-style connection (decision
+   451). After the Remote page (16.5 to 16.8), the Engines rename (16.14)
+   and Anthropic's remaining parts (16.11 to 16.13), the next feature is
+   web search (31). ROADMAP-ORDER.md updated.

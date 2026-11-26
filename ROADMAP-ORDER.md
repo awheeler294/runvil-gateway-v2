@@ -125,12 +125,17 @@ issue's address) so pushes still pass, until you decide what to do.
    29a-3, the page offers only OpenAI-style providers; each later part
    adds its provider type to the page. Ends with a build you can try.
    (16.3 and 16.4 done in sprint 16: the page's data and the bar; 16.5
-   to 16.8 wait for your OK on `sketches/remote-page.html`.)
+   to 16.8 build from the approved `sketches/remote-page-v2.html`, decision
+   480; then the Engines rename, 16.14, decision 479.)
 6. 29a-2 Online providers, Anthropic, with its translation. Ends with a
    build you can try.
-7. 29a-3 Online providers, Gemini, with its translation. Ends with a build
-   you can try.
-8. 31 Web search: small to medium, 1
+7. 31 Web search: small to medium, 1 (next after the Remote page, the
+   Engines rename and Anthropic's remaining parts; your order, 2026-11-26)
+
+29a-3 (Gemini with its own translation) moved to "everything else", to be
+built in a Fable sprint (your decision, 2026-11-26, decision 482). Until
+then Gemini stays reachable through its OpenAI-style connection (decision
+451).
 
 **After online models:** 38b Docs made from the code, second part: small
 to medium, 1 to 2 (moved here from before 29a-1 by you, 2026-11-24).
@@ -181,6 +186,11 @@ How it is done:
 17. 40 Linux and macOS: large, 3 to 4
 18. 41 Releases and last checks: medium, 2
 19. 42 The spec's own "later" items: small, 1
+
+20. 29a-3 Online providers, Gemini, with its translation (moved here from
+    "online models" by you, 2026-11-26; built in a Fable sprint). Ends
+    with a build you can try. Gemini works meanwhile through its
+    OpenAI-style connection.
 
 ## The page's menu and structure (the owner's decision, 2026-11-26)
 
