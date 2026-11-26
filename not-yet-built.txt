@@ -11,7 +11,9 @@
 # spec adds IDs (below). It is empty before the final release.
 # When the spec moves on, review the IDs it added or changed, list the new
 # ones that are not fully built, and record the new commit below.
-# spec commit: 4a7197d39c05f297eed6627b23ee2ba667ccbdd7
+# spec commit: 04416499b7f6c456f69795b493c2fc24b1677ab3
+# (pulled 2026-11-26: S-1.28 added; the review of the IDs D-126 to D-153
+# changed is pending, milestone 16.16, HANDOFF.md)
 
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
@@ -30,6 +32,7 @@ S-1.21
 S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
+S-1.28
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`
 S-2.7  partly built: `force` is not read (choosing the embedding model, S-15.39, is not built); the page's new entry for a model found on disk (S-20.30) comes with the page

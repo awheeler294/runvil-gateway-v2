@@ -32,6 +32,14 @@ developer: report briefly and in plain language. The current plan is
   COMPATIBILITY.md and Workshop's own code (cppalliance/runvil-workshop).
   If those leave a gap, stop and ask the owner; do not look at the old
   Gateway. A later sprint may compare against it, only when the owner says so.
+- The one exception to start fresh (the owner, 2026-11-26; spec D-153,
+  R-95): for dictation (feature 32) only, you may read and port exactly the
+  paths listed in R-95, from cppalliance/runvil-gateway at commit
+  52fd92dbf53d3f5f513ceb8cb05ddfd51de1688d, and nothing else from the old
+  Gateway. Read nothing before dictation starts. When it starts, before
+  reading any other file: list every file outside those paths that the
+  R-95 code names or depends on, and ask the owner before reading any of
+  them. Record every file read, with the commit, in OLD-GATEWAY-READS.md.
 - GitHub issues (the owner's OK, 2026-11-21), to check old bugs against
   the new Gateway: the issues, open and closed, of cppalliance/runvil-gateway
   and of the other public cppalliance repos whose names start with "runvil"
