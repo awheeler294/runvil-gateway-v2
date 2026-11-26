@@ -6,13 +6,17 @@
 // model, a typed test key, Connect, Apply in the orange bar; then, from the
 // test itself, the model is in the Gateway's `/v1/models`, a chat to it
 // gets the fake provider's answer, and the fake provider got the typed key.
+// Then the same for Anthropic (milestone 16.13, feature 29a part 29a-2;
+// decision 477): connected with its key and models only, no address, so
+// the Gateway keeps the connection's own address in Anthropic's format;
+// a streamed chat gets the fake Anthropic's answer, translated.
 //
 // The fake provider is on this computer, and S-16.24 refuses such an
 // address from a route unless that connection's address is already in
 // gateway.toml, written by hand. So the harness writes the connection's
 // address (no key, no models) into gateway.toml once the Gateway is live,
 // as an owner writes a local server's by hand (`browser-gateway
-// --fake-provider`; the conductor's OK, 2026-11-26). The Gateway does not
+// --fake-provider`; the conductor's OK, 2026-11-26), for both providers. The Gateway does not
 // read the file again by itself, so the connection is not in effect and
 // the page still asks for its key, as for any provider not yet connected.
 
@@ -21,7 +25,7 @@ import { basename, join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./harness/fixtures.ts";
-import { FAKE_REPLY, type FakeProvider, type TestGateway, filesHolding, providerRequests } from "./harness/gateway.ts";
+import { FAKE_ANTHROPIC_REPLY, FAKE_REPLY, type FakeProvider, type TestGateway, filesHolding, providerRequests } from "./harness/gateway.ts";
 import { type Opened, type Root, inBrowser } from "./harness/open.ts";
 
 /** The typed test key, looked for everywhere it must never be. */
@@ -32,6 +36,12 @@ const PROVIDER = "fakeai";
 
 /** The model as the Gateway names it once added (S-16.27 step 4). */
 const MODEL = "fakeai/fake-chat-1";
+
+/** The key typed for Anthropic. */
+const ANTHROPIC_KEY = "sk-ant-test-key-end-to-end-9Lp3";
+
+/** Anthropic's model as the Gateway names it once added. */
+const ANTHROPIC_MODEL = "anthropic/claude-test-1";
 
 /** How long the cloud model sheet may take to arrive from the fake provider. */
 const SHEET_WAIT_MS = 30_000;
@@ -74,8 +84,8 @@ async function program(gateway: TestGateway, method: string, path: string, body?
   return { status: answer.status, json: (await answer.json()) as Record<string, unknown> };
 }
 
-/** Checks the key is nowhere in the page, its storage or the addresses it called (S-20.29). */
-async function keyNowhere(page: Page, opened: Opened, calls: readonly Call[], logged: readonly string[]): Promise<void> {
+/** Checks `key` is nowhere in the page, its storage or the addresses it called, but the connect of `id` (S-20.29). */
+async function keyNowhere(page: Page, opened: Opened, calls: readonly Call[], logged: readonly string[], key = KEY, id = PROVIDER): Promise<void> {
   const shown = await opened.frame().evaluate(() => {
     const found = [document.body.innerText, document.cookie];
     for (const element of Array.from(document.querySelectorAll("*"))) {
@@ -88,17 +98,17 @@ async function keyNowhere(page: Page, opened: Opened, calls: readonly Call[], lo
     }
     return found;
   });
-  expect(shown.filter((text) => text.includes(KEY)), "never in the page").toEqual([]);
-  expect(logged.filter((text) => text.includes(KEY)), "never in the console").toEqual([]);
-  expect(calls.filter((call) => call.url.includes(KEY)), "never in an address").toEqual([]);
-  const withKey = calls.filter((call) => call.body?.includes(KEY) === true);
+  expect(shown.filter((text) => text.includes(key)), "never in the page").toEqual([]);
+  expect(logged.filter((text) => text.includes(key)), "never in the console").toEqual([]);
+  expect(calls.filter((call) => call.url.includes(key)), "never in an address").toEqual([]);
+  const withKey = calls.filter((call) => call.body?.includes(key) === true);
   expect(withKey.map((call) => `${call.method} ${new URL(call.url).pathname}`), "only in the connect's body").toEqual([
-    `POST /admin/endpoints/${PROVIDER}`,
+    `POST /admin/endpoints/${id}`,
   ]);
   const kept = await opened.frame().evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length]);
   expect(kept, "nothing kept in the browser's storage").toEqual([0, 0, 0]);
   const cookies = await page.context().cookies();
-  expect(cookies.filter((cookie) => cookie.value.includes(KEY)), "nor in a cookie").toEqual([]);
+  expect(cookies.filter((cookie) => cookie.value.includes(key)), "nor in a cookie").toEqual([]);
 }
 
 test("s20_20_s20_21_s16_27_s16_32_a_provider_connected_on_the_page_and_applied_is_listed_and_answers_a_chat", async ({ page, providerGateway }) => {
@@ -178,5 +188,85 @@ test("s20_20_s20_21_s16_27_s16_32_a_provider_connected_on_the_page_and_applied_i
   expect(await config.text(), "never shown by GET /admin/config").not.toContain(KEY);
 
   // Chrome's own line for each 503 while the sheet was still downloading is not the page's.
+  expect(opened.errors.filter((error) => !error.includes("Failed to load resource"))).toEqual([]);
+});
+
+/** A streamed chat to `model` from the test itself: the joined `content` pieces, and whether `[DONE]` came. */
+async function streamed(gateway: TestGateway, model: string): Promise<{ status: number; text: string; done: boolean }> {
+  const answer = await fetch(`${gateway.origin}/v1/chat/completions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${gateway.apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({ model, stream: true, messages: [{ role: "user", content: "Hello?" }] }),
+  });
+  let text = "";
+  let done = false;
+  for (const line of (await answer.text()).split("\n")) {
+    const data = line.startsWith("data: ") ? line.slice("data: ".length).trim() : null;
+    if (data === "[DONE]") {
+      done = true;
+    } else if (data !== null && data !== "") {
+      const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[] };
+      text += chunk.choices?.[0]?.delta?.content ?? "";
+    }
+  }
+  return { status: answer.status, text, done };
+}
+
+test("s20_19_s20_20_s16_27_s16_25_anthropic_connected_on_the_page_answers_a_streamed_chat_in_its_own_format", async ({ page, providerGateway }) => {
+  const gateway = providerGateway;
+  const provider = providerOf(gateway);
+  const logged: string[] = [];
+  page.on("console", (message) => logged.push(message.text()));
+  const calls = recordCalls(page);
+  const opened = await inBrowser(page, gateway);
+  const { root } = opened;
+
+  // Remote, "＋ Add a model", Anthropic: offered (16.13), two letters (decision 478).
+  await root.locator(".rv-rail-item", { hasText: "Remote" }).click();
+  await root.locator(".rv-remote-add").click();
+  const row = rows(root).filter({ hasText: "Anthropic" });
+  await expect(row).toBeVisible({ timeout: SHEET_WAIT_MS });
+  await expect(row.locator(".rv-prov-letters")).toHaveText("AN");
+  await row.locator("button").click();
+
+  // Tick the model, "＋ Add selected": no OpenAI-compatible refusal, the key box opens.
+  await models(root).filter({ hasText: "Claude Test 1" }).locator("input").check();
+  await expect(models(root).filter({ hasText: "Claude Test 1" })).toContainText("200K ctx");
+  await panel(root).locator(".rv-prov-add").click();
+  await expect(panel(root).locator(".rv-prov-message")).toHaveCount(0);
+  await expect(keyBox(root).locator(".rv-prov-kf-label")).toHaveText("Anthropic API key");
+  await keyInput(root).fill(ANTHROPIC_KEY);
+  await keyBox(root).locator(".rv-prov-connect").click();
+
+  // Staged with the key and the model only: no address (decision 477, question 1).
+  await expect(keyBox(root)).toHaveCount(0);
+  await expect(root.locator(".rv-cbar")).toBeVisible();
+  const connect = calls.find((call) => call.method === "POST" && new URL(call.url).pathname === "/admin/endpoints/anthropic");
+  expect(JSON.parse(connect?.body ?? "null")).toEqual({ api_key: ANTHROPIC_KEY, models: ["claude-test-1"] });
+
+  // Apply: "Settings applied", "✓ Key set", "✓ Added", and the model on the Remote page.
+  await root.locator(".rv-cbar-apply").click();
+  await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Settings applied");
+  await expect(root.locator(".rv-notice.rv-error")).toHaveCount(0);
+  await expect(panel(root).locator(".rv-prov-keyset")).toHaveText("✓ Key set");
+  await expect(models(root).filter({ hasText: "Claude Test 1" }).locator(".rv-prov-added")).toHaveText("✓ Added");
+  await root.locator(".rv-back").click();
+  await expect(root.locator(".rv-remote-model", { hasText: ANTHROPIC_MODEL }).locator(".rv-remote-sub")).toHaveText("anthropic · key set");
+
+  // From the test: listed, and a streamed chat gets the fake Anthropic's answer, translated.
+  const listed = await program(gateway, "GET", "/v1/models");
+  expect((listed.json["data"] as { id: string }[]).map((one) => one.id)).toContain(ANTHROPIC_MODEL);
+  const chat = await streamed(gateway, ANTHROPIC_MODEL);
+  expect(chat).toEqual({ status: 200, text: FAKE_ANTHROPIC_REPLY, done: true });
+
+  // The fake Anthropic got its own format with the typed key; the key went nowhere else.
+  const sent = providerRequests(provider).filter((one) => one.method === "POST" && one.target.endsWith("/messages"));
+  expect(sent.map((one) => [one.headers["x-api-key"], one.headers["anthropic-version"], one.headers["authorization"]])).toEqual([
+    [ANTHROPIC_KEY, "2023-06-01", undefined],
+  ]);
+  expect(JSON.parse(sent[0]?.body ?? "null")).toMatchObject({ model: "claude-test-1", stream: true });
+  await keyNowhere(page, opened, calls, logged, ANTHROPIC_KEY, "anthropic");
+  const scanned = filesHolding(gateway.root, ANTHROPIC_KEY, [join(provider.root, "requests.jsonl")]);
+  expect(scanned.holding, "never in the Gateway's files in plain text").toEqual([]);
   expect(opened.errors.filter((error) => !error.includes("Failed to load resource"))).toEqual([]);
 });

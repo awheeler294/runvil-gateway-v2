@@ -31,13 +31,13 @@
 //! build's safeguard still runs, and its downloads land in the test folder,
 //! removed and checked gone as above.
 //!
-//! With `--fake-provider` (milestone 16.8: the end-to-end test of
-//! connecting on the page) it also starts `fake-provider` (the fake
-//! OpenAI-style provider of `gateway-fakes`) in the test folder. That fake
-//! serves the Gateway's cloud model sheet, `RUNVIL_MODELS_SHEET_URL`, with
-//! one provider, [`PROVIDER_ID`], whose `openai_base_url` is the fake
-//! itself, and answers every chat with [`REPLY`]. Once the Gateway is
-//! live, the connection's address is written into `gateway.toml`, as an
+//! With `--fake-provider` (milestones 16.8 and 16.13: the end-to-end tests
+//! of connecting on the page) it also starts `fake-provider` (the fake
+//! provider of `gateway-fakes`, [`fake_provider`]) in the test folder.
+//! That fake serves the Gateway's cloud model sheet,
+//! `RUNVIL_MODELS_SHEET_URL`, with an OpenAI-style provider and Anthropic,
+//! and answers their chats. Once the Gateway is
+//! live, the connections' address is written into `gateway.toml`, as an
 //! owner writes a local server's by hand: S-16.24 refuses an address on
 //! this computer from a route unless that connection's address is already
 //! in the file, and the Gateway does not read the file again, so the
@@ -46,16 +46,16 @@
 //! address and its folder, whose `requests.jsonl` records every request it
 //! got. It is stopped before the folder is removed.
 
-use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitCode, Stdio};
-use std::sync::mpsc;
-use std::time::{Duration, Instant};
+#[path = "browser-gateway/fake_provider.rs"]
+mod fake_provider;
 
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Command, ExitCode, Stdio};
+
+use fake_provider::FakeProvider;
 use gateway_conformance::discovery::{settings_path, start_live};
 use gateway_conformance::{
-    GatewayCommand, HarnessError, NETWORK_VARIABLE, NO_GITHUB, TestHome, fake_exe,
-    test_settings_text,
+    GatewayCommand, HarnessError, NETWORK_VARIABLE, NO_GITHUB, TestHome, test_settings_text,
 };
 
 /// The flag that makes this program the copy that serves.
@@ -66,17 +66,6 @@ const REAL_HF: &str = "--real-hf";
 
 /// The flag that adds the fake provider.
 const FAKE_PROVIDER: &str = "--fake-provider";
-
-/// The fake provider's name in the sheet, which the page uses as the
-/// connection's id (S-20.20).
-const PROVIDER_ID: &str = "fakeai";
-
-/// The fake provider's answer to every chat.
-const REPLY: &str = "Hello from the fake provider.";
-
-/// How long the fake provider may take to say where it listens, and to
-/// stop once its input ends.
-const PROVIDER_WAIT: Duration = Duration::from_secs(20);
 
 /// The flags of the command line.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -114,163 +103,6 @@ fn flags_of(args: &[String]) -> (Flags, Vec<String>) {
         }
     }
     (flags, rest)
-}
-
-/// The cloud model sheet the fake provider serves (S-16.29, C-14.1): the
-/// one provider, at `base_url`, with one chat model of 128K.
-fn sheet_text(base_url: &str) -> String {
-    let at = "2026-11-26T00:00:00Z";
-    serde_json::json!({
-        "schema_version": 1,
-        "generated_at": at,
-        "providers": {PROVIDER_ID: {
-            "display_name": "Fake AI", "tier": "niche", "status": "ok",
-            "fetched_at": at, "openai_base_url": base_url,
-            "env_vars": [{"name": "FAKEAI_API_KEY", "role": "key", "default": null}],
-            "models": [{
-                "id": "fake-chat-1", "display_name": "Fake Chat 1", "family": "fake",
-                "variant_of": null, "variant": null, "kind": "chat",
-                "context_window": 131_072, "max_output": 8_192, "languages": [],
-                "images": false, "pdf_input": false, "video_input": false,
-                "audio_input": false, "batch": false, "citations": false,
-                "code_execution": false, "structured_outputs": false,
-                "tool_calling": false,
-                "thinking": {"supported": false, "enabled": false, "adaptive": false},
-                "effort_levels": [], "default_effort": null, "pricing": null,
-                "deprecation": null, "released_at": "2026-11-01"
-            }]
-        }}
-    })
-    .to_string()
-}
-
-/// A file error at `path`.
-fn io_error(action: &'static str, path: &Path, source: std::io::Error) -> HarnessError {
-    HarnessError::Io {
-        action,
-        path: path.to_owned(),
-        source,
-    }
-}
-
-/// The running fake provider.
-struct FakeProvider {
-    /// Its process; its input ending stops it.
-    child: Child,
-    /// `http://127.0.0.1:<port>`.
-    url: String,
-    /// Its folder, inside the test folder.
-    root: PathBuf,
-}
-
-impl FakeProvider {
-    /// Starts it in `<test folder>/provider` and gives it its settings.
-    fn start(home: &TestHome) -> Result<Self, HarnessError> {
-        let root = home.root().join("provider");
-        std::fs::create_dir_all(&root).map_err(|source| io_error("make", &root, source))?;
-        let exe = fake_exe("fake-provider")?;
-        let mut child = Command::new(&exe)
-            .arg("--root")
-            .arg(&root)
-            .args(["--port", "0"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .map_err(|source| io_error("start", &exe, source))?;
-        let (send, receive) = mpsc::channel();
-        if let Some(output) = child.stdout.take() {
-            std::thread::spawn(move || {
-                // The first line says where it listens; the rest is read
-                // only so that its output never fills up.
-                for line in BufReader::new(output).lines().map_while(Result::ok) {
-                    let _ = send.send(line);
-                }
-            });
-        }
-        let first = receive.recv_timeout(PROVIDER_WAIT).unwrap_or_default();
-        let Some(port) = first
-            .strip_prefix("listening on http://127.0.0.1:")
-            .and_then(|port| port.trim().parse::<u16>().ok())
-        else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(HarnessError::Executable(format!(
-                "{} printed {first:?} instead of where it listens",
-                exe.display()
-            )));
-        };
-        let provider = Self {
-            child,
-            url: format!("http://127.0.0.1:{port}"),
-            root,
-        };
-        let settings = serde_json::json!({
-            "reply": REPLY,
-            "rules": [{
-                "method": "GET", "path_prefix": "/sheet.json", "status": 200,
-                "headers": {"content-type": "application/json"},
-                "body": sheet_text(&provider.base_url()),
-            }],
-        });
-        let file = provider.root.join("fake-provider.json");
-        if let Err(source) = std::fs::write(&file, settings.to_string()) {
-            let _ = provider.stop();
-            return Err(io_error("write", &file, source));
-        }
-        Ok(provider)
-    }
-
-    /// Its OpenAI-style address, as the sheet and `gateway.toml` name it.
-    fn base_url(&self) -> String {
-        format!("{}/v1", self.url)
-    }
-
-    /// Where the Gateway downloads the sheet from.
-    fn sheet_url(&self) -> String {
-        format!("{}/sheet.json", self.url)
-    }
-
-    /// Writes the connection's address into `home`'s `gateway.toml`, as an
-    /// owner writes a local server's by hand (S-16.24), with no key and no
-    /// models: the page connects it.
-    fn write_by_hand(&self, home: &TestHome) -> Result<(), HarnessError> {
-        let settings = settings_path(home);
-        let text = std::fs::read_to_string(&settings)
-            .map_err(|source| io_error("read", &settings, source))?;
-        let text = format!(
-            "{text}\n[[endpoint]]\nid = \"{PROVIDER_ID}\"\nprotocol = \"openai\"\nbase_url = \"{}\"\n",
-            self.base_url()
-        );
-        std::fs::write(&settings, text).map_err(|source| io_error("write", &settings, source))
-    }
-
-    /// Stops it: its input ends, and if it is still running after
-    /// [`PROVIDER_WAIT`], it is ended by its handle.
-    fn stop(mut self) -> Result<(), HarnessError> {
-        drop(self.child.stdin.take());
-        let deadline = Instant::now() + PROVIDER_WAIT;
-        let stopped = || {
-            io_error(
-                "stop",
-                Path::new("fake-provider"),
-                std::io::Error::other("it did not stop"),
-            )
-        };
-        loop {
-            match self.child.try_wait() {
-                Ok(Some(_)) => return Ok(()),
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                _ => {
-                    let _ = self.child.kill();
-                    let _ = self.child.wait();
-                    return Err(stopped());
-                }
-            }
-        }
-    }
 }
 
 /// The real Hugging Face, as the settings name it.
@@ -439,7 +271,7 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{Flags, PROVIDER_ID, flags_of, sheet_text};
+    use super::{Flags, flags_of};
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|one| (*one).to_owned()).collect()
@@ -459,16 +291,5 @@ mod tests {
         let (flags, rest) = flags_of(&args(&["--serve", "name"]));
         assert_eq!(flags, Flags::default());
         assert_eq!(rest, args(&["--serve", "name"]));
-    }
-
-    #[test]
-    fn the_fake_sheet_names_the_fake_providers_address() {
-        let sheet: serde_json::Value =
-            serde_json::from_str(&sheet_text("http://127.0.0.1:5/v1")).unwrap();
-        assert_eq!(sheet["schema_version"], 1);
-        let provider = &sheet["providers"][PROVIDER_ID];
-        assert_eq!(provider["openai_base_url"], "http://127.0.0.1:5/v1");
-        assert_eq!(provider["models"][0]["kind"], "chat");
-        assert!(provider["models"][0]["context_window"].as_u64().unwrap() >= 32_768);
     }
 }

@@ -2115,10 +2115,6 @@
 .rv-prov-row.rv-selected .rv-prov-pick {
   border-left-color: var(--accent);
 }
-.rv-prov-row.rv-greyed .rv-prov-pick {
-  opacity: 0.42;
-  cursor: default;
-}
 .rv-prov-meta {
   flex: 1;
   min-width: 0;

@@ -1,5 +1,6 @@
 // The providers list's plain rules (providers.ts, S-20.19, S-20.20,
-// S-16.32): which providers are offered (decision 451), newest first,
+// S-16.32): which providers are offered (decision 451, Anthropic since
+// 16.13), newest first,
 // families, snapshot groups, "✓ Added" and "✓ Key set" as in effect,
 // what "connected" means (decision 452) and the connect's body. Node's own
 // test runner.
@@ -9,7 +10,6 @@ import { test } from "node:test";
 
 import {
   EMPTY_KEY,
-  HIDE_ANTHROPIC,
   KEY_NOTE,
   OFFER_GEMINI,
   type Model,
@@ -17,6 +17,7 @@ import {
   canRemove,
   connectStep,
   familiesOf,
+  formatOf,
   groupSnapshots,
   isAdded,
   isConnected,
@@ -65,21 +66,22 @@ function provider(name: string, extra: Partial<Provider> = {}): Provider {
 
 const SUPPORTED = { anthropic: "anthropic", gemini: "openai", groq: "openai", openai: "openai" };
 
-test("s20_19_s16_25_providers_offered_until_the_anthropic_part", () => {
-  assert.equal(HIDE_ANTHROPIC, true, "the owner's answer to question 2 (decision 477)");
+test("s20_19_s16_25_d477_providers_offered_anthropic_included", () => {
   assert.equal(OFFER_GEMINI, true, "the owner's answer to question 3 (decision 477)");
   assert.equal(offerOf(provider("groq"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("openai"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("examplelabs", { openaiBaseUrl: null }), SUPPORTED), "offered", "listed, refused when added");
-  assert.equal(offerOf(provider("anthropic"), SUPPORTED), "hidden");
-  assert.equal(offerOf(provider("anthropic"), {}), "hidden", "known by name before the endpoints are read");
-  assert.equal(offerOf(provider("anthropic"), SUPPORTED, { hideAnthropic: false, offerGemini: true }), "greyed");
+  assert.equal(offerOf(provider("anthropic"), SUPPORTED), "offered", "Anthropic, in its own format (16.13)");
+  assert.equal(offerOf(provider("anthropic", { openaiBaseUrl: null }), SUPPORTED), "offered", "it needs no OpenAI-style address");
+  assert.equal(offerOf(provider("anthropic"), {}), "offered", "known by name before the endpoints are read");
   assert.equal(offerOf(provider("gemini"), SUPPORTED), "offered");
   const google = provider("google", { openaiBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/" });
   assert.equal(offerOf(google, {}), "offered");
-  assert.equal(offerOf(google, {}, { hideAnthropic: true, offerGemini: false }), "hidden");
-  assert.equal(offerOf(provider("gemini"), SUPPORTED, { hideAnthropic: true, offerGemini: false }), "hidden");
-  assert.equal(offerOf(provider("other"), { other: "gemini" }), "hidden", "any provider whose built-in format isn't OpenAI's");
+  assert.equal(offerOf(google, {}, { offerGemini: false }), "hidden");
+  assert.equal(offerOf(provider("gemini"), SUPPORTED, { offerGemini: false }), "hidden");
+  // A format of its own the page can't connect, with an OpenAI-style address: offered the OpenAI way (decision 482).
+  assert.equal(offerOf(provider("skyai"), { skyai: "gemini" }), "offered");
+  assert.equal(offerOf(provider("skyai", { openaiBaseUrl: null }), { skyai: "gemini" }), "hidden", "the Gateway can't talk to it at all");
 });
 
 test("s20_19_models_newest_first_with_undated_ones_last_in_sheet_order", () => {
@@ -210,6 +212,48 @@ test("s20_20_s16_32_the_connects_body", () => {
   });
   assert.equal(noOpenAiAddress(none), "Example Labs has no OpenAI-compatible endpoint");
   assert.equal(noOpenAiAddress(groq), null);
+});
+
+test("s20_20_s16_27_s16_25_d477_anthropic_connects_in_its_own_format_with_no_address", () => {
+  const anthropic = provider("anthropic", { displayName: "Anthropic", openaiBaseUrl: null, models: [model("claude-a"), model("claude-b")] });
+  assert.deepEqual(connectStep(anthropic, ["claude-a"], false, null, SUPPORTED), { kind: "ask-key" }, "no OpenAI-compatible refusal");
+  assert.deepEqual(connectStep(anthropic, ["claude-a"], false, " ", SUPPORTED), { kind: "refused", message: EMPTY_KEY });
+  assert.deepEqual(connectStep(anthropic, ["claude-b", "claude-a"], false, "sk-ant-1", SUPPORTED), {
+    kind: "send",
+    id: "anthropic",
+    body: { api_key: "sk-ant-1", models: ["claude-b", "claude-a"] },
+  });
+  const listed = { ...anthropic, openaiBaseUrl: "https://api.anthropic.com/v1/" };
+  assert.deepEqual(
+    connectStep(listed, ["claude-a"], false, "sk-ant-1"),
+    { kind: "send", id: "anthropic", body: { api_key: "sk-ant-1", models: ["claude-a"] } },
+    "the sheet's OpenAI-style address is not sent (decision 477, question 1); known by name with no list",
+  );
+  assert.deepEqual(connectStep(anthropic, ["claude-b"], true, null, SUPPORTED), { kind: "send", id: "anthropic", body: { models: ["claude-b"] } });
+});
+
+test("s20_19_s16_25_only_real_entries_of_the_built_in_list_count", () => {
+  for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    assert.equal(formatOf(provider(name), {}), "openai", name);
+    assert.equal(offerOf(provider(name), {}), "offered", name);
+    assert.deepEqual(connectStep(provider(name, { models: [model("m")] }), ["m"], false, "k", {}), {
+      kind: "send",
+      id: name,
+      body: { base_url: `https://api.${name}.example/v1`, api_key: "k", models: ["m"] },
+    });
+  }
+  assert.equal(formatOf(provider("anthropic"), { anthropic: "anthropic" }), "anthropic");
+});
+
+test("s20_20_s16_32_d482_a_provider_with_its_own_format_and_an_openai_style_address_connects_the_openai_way", () => {
+  const sky = provider("skyai", { displayName: "Sky AI", openaiBaseUrl: "https://sky.example/v1beta/openai", models: [model("sky-pro")] });
+  const supported = { skyai: "gemini" };
+  assert.equal(offerOf(sky, supported), "offered");
+  assert.deepEqual(connectStep(sky, ["sky-pro"], false, "k1", supported), {
+    kind: "send",
+    id: "skyai",
+    body: { base_url: "https://sky.example/v1beta/openai", api_key: "k1", models: ["sky-pro"] },
+  });
 });
 
 test("s20_20_s20_29_the_key_boxs_words", () => {

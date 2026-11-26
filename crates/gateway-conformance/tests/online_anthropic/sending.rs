@@ -90,6 +90,29 @@ fn s16_15_s16_14_s16_1_s16_6_s16_11_s16_8_anthropic_receives_its_own_format() {
     setup.finish();
 }
 
+/// Decision 477 (SPEC-QUESTIONS.md row 44): a user's empty message is left
+/// out of what Anthropic receives.
+#[test]
+fn s16_15_a_users_empty_message_never_reaches_anthropic() {
+    let setup = Setup::keyed("s16_15_empty_user", &AnthropicConfig::default(), "");
+    let body = json!({"model": "claude/chat", "messages": [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello"},
+        {"role": "user", "content": ""},
+        {"role": "user", "content": "again"}]});
+    let answer = setup.chat(&[&setup.found.bearer()], &body);
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    assert_eq!(
+        setup.sent()[0].json().unwrap()["messages"],
+        json!([
+            {"role": "user", "content": [{"type": "text", "text": "hi"}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "hello"}]},
+            {"role": "user", "content": [{"type": "text", "text": "again"}]},
+        ])
+    );
+    setup.finish();
+}
+
 #[test]
 fn s16_1_s16_13_the_endpoints_own_version_and_no_key() {
     let setup = Setup::new(

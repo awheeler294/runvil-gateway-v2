@@ -56,3 +56,5 @@ on what's new. Newest last.
   Behind the scenes, the Gateway can now list, add, change and remove model entries one at a time, and read or change one connection; moving a connection to a new address always asks for its key again. No screens yet.
 - **16.12, feature 29a part 29a-2: every saved key in one place.**
   Behind the scenes, the Gateway can list all its saved keys (only "set", "missing" and a short hint, never the key) and set or clear each one; keys are kept exactly as typed. No screen yet.
+- **16.13, feature 29a part 29a-2: Anthropic on the Remote page.**
+  Anthropic is now offered in "＋ Add a model": tick its models, paste your key, Connect and Apply, and chat with it in Workshop like the others. An empty message you send is left out of an Anthropic chat (your decision 477).

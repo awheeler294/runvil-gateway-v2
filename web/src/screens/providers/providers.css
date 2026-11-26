@@ -196,11 +196,6 @@
   border-left-color: var(--accent);
 }
 
-.rv-prov-row.rv-greyed .rv-prov-pick {
-  opacity: 0.42;
-  cursor: default;
-}
-
 /* The marks' tiles are in core/mark.css. */
 
 .rv-prov-meta {

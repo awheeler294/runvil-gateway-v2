@@ -3,7 +3,7 @@
 // decisions 451, 477, 478 and 479): the sheet's states ("Loading the cloud
 // model sheet…" asked again every second, no sheet with Refresh, a failed
 // Refresh keeping the sheet), "Sheet generated …", the kind chips with
-// their counts, the providers (Anthropic hidden, Gemini offered, the real
+// their counts, the providers (Anthropic and Gemini offered, the real
 // logos where allowed, two letters elsewhere), a provider's panel with the
 // type and family boxes, ticks, snapshots, "✓ Added" and "✓ Key set" as in
 // effect, and "← Back" to Remote. Nothing is staged here (connecting,
@@ -27,7 +27,6 @@ const model = (id: string, more: Json = {}): Json => ({ id, display_name: id, ki
 const SHEET: Json = {
   generated_at: "2026-11-24T19:03:46Z",
   providers: {
-    anthropic: { display_name: "Anthropic", tier: "prime", status: "ok", openai_base_url: "https://api.anthropic.com/v1/", models: [model("claude-a")] },
     openai: {
       display_name: "OpenAI",
       tier: "prime",
@@ -43,6 +42,7 @@ const SHEET: Json = {
     gemini: { display_name: "Google Gemini", tier: "prime", status: "ok", openai_base_url: "https://generativelanguage.googleapis.com/v1beta/openai", models: [model("gemini-pro")] },
     soniox: { display_name: "Soniox", tier: "niche", status: "stale", openai_base_url: null, models: [model("stt-rt", { kind: "transcription" })] },
     evil: { display_name: MARKUP, tier: "niche", status: "ok", openai_base_url: "https://evil.example/v1", models: [] },
+    anthropic: { display_name: "Anthropic", tier: "prime", status: "ok", openai_base_url: "https://api.anthropic.com/v1/", models: [model("claude-a")] },
   },
 };
 
@@ -138,8 +138,8 @@ async function browsingTheSheet(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-prov-generated")).toHaveText("Sheet generated 2026-11-24 19:03 UTC");
   await expect(root.locator(".rv-prov-top .rv-prov-refresh")).toHaveText("Refresh");
   await expect(root.locator(".rv-prov-chip")).toHaveText([
-    "All 4",
-    "Chat 2",
+    "All 5",
+    "Chat 3",
     "Image 1",
     "Video 0",
     "Speech to text 1",
@@ -147,11 +147,11 @@ async function browsingTheSheet(page: Page, open: Open): Promise<void> {
     "Embedding 0",
     "Classify 0",
   ]);
-  await expect(root.locator(".rv-prov-head")).toHaveText("4 providers");
-  // Anthropic is hidden (decision 477); Gemini is offered; outside text is text.
-  await expect(rows(root).locator(".rv-prov-name")).toHaveText(["OpenAI", "Google Gemini", "Soniox", MARKUP]);
-  await expect(rows(root).locator(".rv-prov-count")).toHaveText(["4 models", "1 model", "1 model · stale", "no models"]);
-  await expect(rows(root).locator(".rv-prov-tier")).toHaveText(["Prime", "Prime", "Niche", "Niche"]);
+  await expect(root.locator(".rv-prov-head")).toHaveText("5 providers");
+  // Anthropic is offered since 16.13 (decision 477); Gemini is offered; outside text is text.
+  await expect(rows(root).locator(".rv-prov-name")).toHaveText(["OpenAI", "Google Gemini", "Soniox", MARKUP, "Anthropic"]);
+  await expect(rows(root).locator(".rv-prov-count")).toHaveText(["4 models", "1 model", "1 model · stale", "no models", "1 model"]);
+  await expect(rows(root).locator(".rv-prov-tier")).toHaveText(["Prime", "Prime", "Niche", "Niche", "Prime"]);
   await expect(rows(root).nth(3).locator(".rv-prov-none")).toHaveText("No models yet");
   // The real logos where allowed (decision 478), each the page's own file; two letters elsewhere.
   await expect(rows(root).nth(0).locator("img")).toHaveAttribute("src", "icons/providers/openai.svg");
@@ -160,6 +160,8 @@ async function browsingTheSheet(page: Page, open: Open): Promise<void> {
   await expect.poll(() => loaded(opened, ".rv-prov-row img[src='icons/providers/openai.svg']")).toBe(true);
   await expect.poll(() => loaded(opened, ".rv-prov-row img[src='icons/providers/soniox.svg']")).toBe(true);
   await expect(rows(root).nth(1).locator(".rv-prov-letters")).toHaveText("GO");
+  await expect(rows(root).nth(4).locator(".rv-prov-letters")).toHaveText("AN");
+  await expect(rows(root).nth(4).locator("button")).toBeEnabled();
   await expect(rows(root).locator("img")).toHaveCount(2);
   await expect(panel(root).locator(".rv-prov-ph b")).toHaveText("Select a provider");
 
@@ -254,7 +256,7 @@ async function sheetStates(page: Page, open: Open): Promise<void> {
   // Refresh brings the sheet.
   fake.refresh.push({ status: 200, body: SHEET });
   await root.locator(".rv-prov-again").click();
-  await expect(rows(root)).toHaveCount(4);
+  await expect(rows(root)).toHaveCount(5);
   await expect(root.locator(".rv-prov-state")).toBeHidden();
   await expect(root.locator(".rv-prov-generated")).toHaveText("Sheet generated 2026-11-24 19:03 UTC");
 
@@ -262,7 +264,7 @@ async function sheetStates(page: Page, open: Open): Promise<void> {
   fake.refresh.push(refusal(502, "cloud_models_unavailable", "cloud model sheet download from x failed: timed out"));
   await root.locator(".rv-prov-top .rv-prov-refresh").click();
   await expect(root.locator(".rv-notice.rv-error .rv-notice-text")).toHaveText("cloud model sheet download from x failed: timed out");
-  await expect(rows(root)).toHaveCount(4);
+  await expect(rows(root)).toHaveCount(5);
   await expect(root.locator(".rv-prov-top .rv-prov-refresh")).toHaveText("Refresh");
   expect(fake.count("POST /admin/cloud-models/refresh")).toBe(2);
   expect(pageErrors(opened)).toEqual([]);

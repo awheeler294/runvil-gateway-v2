@@ -41,13 +41,15 @@ export interface TestGateway {
 }
 
 /**
- * The fake OpenAI-style provider `browser-gateway --fake-provider` starts
- * in the test folder (milestone 16.8): it serves the Gateway's cloud model
- * sheet, with one provider, `fakeai` ("Fake AI"), whose address is the
- * fake itself, and answers every chat with `FAKE_REPLY`. Its address is
- * written into the Gateway's gateway.toml once the Gateway is live, as an
- * owner writes a local server's by hand (S-16.24); see that program's own
- * description.
+ * The fake provider `browser-gateway --fake-provider` starts in the test
+ * folder (milestones 16.8 and 16.13): it serves the Gateway's cloud model
+ * sheet, with `fakeai` ("Fake AI"), whose address is the fake itself,
+ * answering every OpenAI-style chat with `FAKE_REPLY`, and `anthropic`
+ * ("Anthropic", no OpenAI-style address), answering `/messages` as
+ * Anthropic does with `FAKE_ANTHROPIC_REPLY`. Both connections' address
+ * (the fake's) is written into the Gateway's gateway.toml once the Gateway
+ * is live, as an owner writes a local server's by hand (S-16.24); see that
+ * program's own description (`browser-gateway/fake_provider.rs`).
  */
 export interface FakeProvider {
   /** `http://127.0.0.1:<port>`. */
@@ -58,6 +60,9 @@ export interface FakeProvider {
 
 /** The fake provider's answer to every chat. */
 export const FAKE_REPLY = "Hello from the fake provider.";
+
+/** The fake Anthropic's answer to every chat, sent in two pieces when streamed. */
+export const FAKE_ANTHROPIC_REPLY = "Hello from the fake Anthropic.";
 
 /** One request the fake provider got (gateway-fakes' `RequestRecord`). */
 export interface ProviderRequest {

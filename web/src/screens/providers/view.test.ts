@@ -1,6 +1,6 @@
 // What Add a model, Remote shows (view.ts; S-20.19, S-20.20, decisions 451,
 // 457, 477 and 478): the sheet's states, the kind chips with their counts,
-// the provider rows (Anthropic hidden, Gemini offered), a provider's panel
+// the provider rows (Anthropic offered since 16.13, Gemini offered), a provider's panel
 // with its type and family boxes, its models newest first with ticks,
 // snapshot groups, "✓ Added" and "✓ Key set" as in effect. Node's own
 // test runner.
@@ -92,16 +92,17 @@ test("s20_19_the_sheets_states_loading_no_sheet_and_refreshing", () => {
   const busy = providersView({ ...SHEET, refreshing: true }, EFFECT, NONE);
   assert.deepEqual(busy.refresh, { label: REFRESHING, enabled: false });
   assert.equal(REFRESHING, "Refreshing…");
-  assert.equal(busy.rows.length, 5, "the sheet in use stays while a Refresh runs");
+  assert.equal(busy.rows.length, 6, "the sheet in use stays while a Refresh runs");
   assert.equal(providersView(SHEET, EFFECT, NONE).generated, "Sheet generated 2026-11-24 19:03 UTC");
 });
 
-test("s20_19_d451_the_list_leaves_anthropic_out_offers_gemini_and_counts_by_kind", () => {
+test("s20_19_d477_the_list_offers_anthropic_and_gemini_and_counts_by_kind", () => {
   const view = providersView(SHEET, EFFECT, NONE);
-  assert.equal(view.head, "5 providers");
+  assert.equal(view.head, "6 providers");
   assert.deepEqual(
     view.rows.map((row) => [row.displayName, row.tierWord, row.count, row.stale, row.noModels]),
     [
+      ["Anthropic", "Prime", "1 model", false, false],
       ["OpenAI", "Prime", "6 models", false, false],
       ["Google Gemini", "Prime", "1 model", false, false],
       ["DeepSeek", "Subprime", "1 model", true, false],
@@ -109,11 +110,12 @@ test("s20_19_d451_the_list_leaves_anthropic_out_offers_gemini_and_counts_by_kind
       ["<b>Whisper</b>", "odd-tier", "1 model", false, false],
     ],
   );
-  assert.deepEqual(view.rows[0]?.mark, { kind: "logo", file: "icons/providers/openai.svg", tile: "light", rounded: false });
-  assert.deepEqual(view.rows[1]?.mark, { kind: "letters", text: "GO" });
+  assert.deepEqual(view.rows[0]?.mark, { kind: "letters", text: "AN" }, "no allowed logo (decision 478)");
+  assert.deepEqual(view.rows[1]?.mark, { kind: "logo", file: "icons/providers/openai.svg", tile: "light", rounded: false });
+  assert.deepEqual(view.rows[2]?.mark, { kind: "letters", text: "GO" });
   assert.deepEqual(
     view.chips.map((chip) => `${chip.label} ${chip.count}${chip.on ? " on" : ""}`),
-    ["All 5 on", "Chat 3", "Image 1", "Video 0", "Speech to text 1", "Text to speech 0", "Embedding 1", "Classify 0"],
+    ["All 6 on", "Chat 4", "Image 1", "Video 0", "Speech to text 1", "Text to speech 0", "Embedding 1", "Classify 0"],
   );
   const images = providersView(SHEET, EFFECT, { ...NONE, bucket: "image" });
   assert.equal(images.head, "1 provider");
@@ -130,7 +132,10 @@ test("s20_19_nothing_chosen_shows_select_a_provider", () => {
   assert.deepEqual(NOTHING_CHOSEN, { title: SELECT_TITLE, text: SELECT_TEXT });
   assert.equal(SELECT_TITLE, "Select a provider");
   assert.equal(SELECT_TEXT, "Pick a provider on the left to see its models and add it.");
-  assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "anthropic" }).panel, null, "a hidden provider can't be chosen");
+  assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "anthropic" }).panel?.displayName, "Anthropic", "Anthropic can be chosen (16.13)");
+  const own: SheetView = { ...SHEET, sheet: { generatedAt: "2026-11-24T19:03:46Z", providers: [provider("skyai", [model("sky")], { openaiBaseUrl: null })] } };
+  const unreachable = providersView(own, { ...EFFECT, supported: { skyai: "gemini" } }, { ...NONE, selected: "skyai" });
+  assert.deepEqual([unreachable.rows, unreachable.panel], [[], null], "a provider the Gateway can't talk to at all is hidden");
   assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "gone" }).panel, null);
 });
 

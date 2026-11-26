@@ -14,10 +14,8 @@ import type { ProviderRow, ProvidersView } from "./view.ts";
 function rowElement(row: ProviderRow, choose: (name: string) => void): HTMLLIElement {
   const item = element("li", "rv-prov-row");
   item.classList.toggle("rv-selected", row.selected);
-  item.classList.toggle("rv-greyed", row.greyed);
   const pick = element("button", "rv-prov-pick");
   pick.type = "button";
-  pick.disabled = row.greyed;
   if (row.selected) {
     pick.setAttribute("aria-current", "true");
   }

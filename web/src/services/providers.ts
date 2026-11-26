@@ -1,5 +1,6 @@
 // The plain rules of Add a model, Remote (S-20.19, S-20.20, S-16.32): which
-// providers the page offers until the Anthropic part (decision 451), a
+// providers the page offers (decision 451; Anthropic, in its own format,
+// since 16.13, decision 477), a
 // provider's models newest first, its type and family boxes, snapshot
 // groups, "✓ Added" and "✓ Key set" as in effect, what "connected" means
 // (decision 452), and the connect's body. No call and no page.
@@ -12,27 +13,19 @@ export type Model = SheetModel;
 export type Provider = SheetProvider;
 
 /**
- * Whether Anthropic is hidden from the providers list (true) or shown
- * greyed (false) until the Anthropic part (29a-2): hidden, the owner's
- * answer to PLAN-34a.md question 2 (decision 477).
- */
-export const HIDE_ANTHROPIC = true;
-
-/**
  * Whether Google Gemini is offered now, connected at its OpenAI-style
  * address (S-16.25): offered, the owner's answer to PLAN-34a.md question 3
  * (decision 477).
  */
 export const OFFER_GEMINI = true;
 
-/** The two choices above, for the tests to try either answer. */
+/** The choice above, for the tests to try either answer. */
 export interface OfferChoices {
-  readonly hideAnthropic: boolean;
   readonly offerGemini: boolean;
 }
 
-/** How a provider is listed: offered, shown greyed, or left out. */
-export type Offer = "offered" | "greyed" | "hidden";
+/** How a provider is listed: offered, or left out. */
+export type Offer = "offered" | "hidden";
 
 /** Google's OpenAI-style address's host (S-16.25). */
 const GEMINI_HOST = "generativelanguage.googleapis.com";
@@ -50,25 +43,37 @@ function isGemini(provider: Provider): boolean {
 }
 
 /**
- * How `provider` is listed (decision 451): every provider of the sheet,
- * except one whose built-in connection (`supported`, S-16.25) uses a
- * format of its own: Anthropic, also known by name before the connections
- * are read. Gemini is offered at its OpenAI-style address. A provider with
- * no OpenAI-style address stays listed and is refused when added.
+ * The format of `provider`'s built-in connection (`supported`, S-16.25):
+ * Anthropic's also known by name before the connections are read; a
+ * provider not in the list connects the OpenAI way. Only the list's own
+ * entries count (a provider named `constructor` is not in it).
  */
-export function offerOf(
-  provider: Provider,
-  supported: Readonly<Record<string, string>>,
-  choices: OfferChoices = { hideAnthropic: HIDE_ANTHROPIC, offerGemini: OFFER_GEMINI },
-): Offer {
+export function formatOf(provider: Provider, supported: Readonly<Record<string, string>>): string {
+  const listed = Object.hasOwn(supported, provider.name) ? supported[provider.name] : undefined;
+  return typeof listed === "string" ? listed : provider.name === "anthropic" ? "anthropic" : "openai";
+}
+
+/** Whether `provider` connects in Anthropic's own format, at its built-in address (decision 477). */
+function ownFormat(provider: Provider, supported: Readonly<Record<string, string>>): boolean {
+  return formatOf(provider, supported) === "anthropic";
+}
+
+/**
+ * How `provider` is listed (decision 451, 16.13): every provider of the
+ * sheet the page can connect. Anthropic is offered in its own format
+ * (decision 477, question 1); Gemini at its OpenAI-style address (decision
+ * 482). A provider whose built-in format is OpenAI's stays listed with no
+ * OpenAI-style address, and is refused when added (S-16.32). One whose
+ * built-in format is another of its own is offered the OpenAI way when the
+ * sheet gives an OpenAI-style address, else left out: the Gateway can't
+ * talk to it at all.
+ */
+export function offerOf(provider: Provider, supported: Readonly<Record<string, string>>, choices: OfferChoices = { offerGemini: OFFER_GEMINI }): Offer {
   if (isGemini(provider)) {
     return choices.offerGemini ? "offered" : "hidden";
   }
-  const builtIn = supported[provider.name] ?? (provider.name === "anthropic" ? "anthropic" : "openai");
-  if (builtIn !== "openai") {
-    return choices.hideAnthropic ? "hidden" : "greyed";
-  }
-  return "offered";
+  const format = formatOf(provider, supported);
+  return format === "openai" || format === "anthropic" || provider.openaiBaseUrl !== null ? "offered" : "hidden";
 }
 
 /** A release date's text when it is one (`YYYY-MM-DD`), else `null`. */
@@ -233,10 +238,19 @@ export type ConnectStep =
  * S-16.32): a provider already connected (decision 452) gets only the
  * models; otherwise a provider with no OpenAI-style address is refused at
  * once, the key box opens (`key` null), an empty key is refused, and a
- * typed key goes with the address and the models. Only the provider's own
- * models are sent, each once.
+ * typed key goes with the address and the models. Anthropic (its built-in
+ * format in `supported`) needs no OpenAI-style address and is sent none,
+ * so the Gateway connects it at its own address in its own format
+ * (decision 477, question 1). Only the provider's own models are sent,
+ * each once.
  */
-export function connectStep(provider: Provider, ticked: readonly string[], connected: boolean, key: string | null): ConnectStep {
+export function connectStep(
+  provider: Provider,
+  ticked: readonly string[],
+  connected: boolean,
+  key: string | null,
+  supported: Readonly<Record<string, string>> = {},
+): ConnectStep {
   const ids = new Set(provider.models.map((model) => model.id));
   const models = [...new Set(ticked)].filter((id) => ids.has(id));
   if (models.length === 0) {
@@ -245,7 +259,8 @@ export function connectStep(provider: Provider, ticked: readonly string[], conne
   if (connected) {
     return { kind: "send", id: provider.name, body: { models } };
   }
-  if (provider.openaiBaseUrl === null) {
+  const own = ownFormat(provider, supported);
+  if (!own && provider.openaiBaseUrl === null) {
     return { kind: "refused", message: `${provider.displayName} has no OpenAI-compatible endpoint` };
   }
   if (key === null) {
@@ -253,6 +268,9 @@ export function connectStep(provider: Provider, ticked: readonly string[], conne
   }
   if (key.trim() === "") {
     return { kind: "refused", message: EMPTY_KEY };
+  }
+  if (own || provider.openaiBaseUrl === null) {
+    return { kind: "send", id: provider.name, body: { api_key: key, models } };
   }
   return { kind: "send", id: provider.name, body: { base_url: provider.openaiBaseUrl, api_key: key, models } };
 }

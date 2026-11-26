@@ -185,6 +185,7 @@ const CONNECT_SHEET: SheetView = {
       { name: "groq", displayName: "Groq", tier: "subprime", status: "ok", openaiBaseUrl: "https://api.groq.com/openai/v1", models: [model("llama"), model("qwen")] },
       { name: "openai", displayName: "OpenAI", tier: "prime", status: "ok", openaiBaseUrl: "https://api.openai.com/v1", models: [model("gpt"), model("mini")] },
       { name: "soniox", displayName: "Soniox", tier: "niche", status: "ok", openaiBaseUrl: null, models: [model("stt", { kind: "transcription" })] },
+      { name: "anthropic", displayName: "Anthropic", tier: "prime", status: "ok", openaiBaseUrl: null, models: [model("claude-a"), model("claude-b")] },
     ],
   },
 };
@@ -287,6 +288,18 @@ test("s20_20_s20_29_add_selected_opens_the_key_box_and_connect_stages_with_the_k
     f.shown.every((view) => !JSON.stringify(view).includes(KEY)),
     "the key is never in what the screen shows",
   );
+});
+
+test("s20_20_s16_27_d477_anthropic_opens_the_key_box_and_connects_with_no_address", async () => {
+  const f = connecting({ supported: { anthropic: "anthropic", groq: "openai" }, rows: [] });
+  f.screen.choose("anthropic");
+  f.screen.tick("claude-b", true);
+  await f.screen.add();
+  assert.equal(f.panel().message, null, "no OpenAI-compatible refusal for Anthropic");
+  assert.equal(f.panel().keyBox?.label, "Anthropic API key");
+  assert.equal(await f.screen.connect(KEY), "clear");
+  assert.deepEqual(f.calls, [{ method: "POST", id: "anthropic", body: { api_key: KEY, models: ["claude-b"] } }], "its built-in connection, in its own format");
+  assert.equal(f.panel().keyBox, null);
 });
 
 test("s20_20_e1_2_a_412_keeps_the_typed_key_and_says_the_settings_changed", async () => {

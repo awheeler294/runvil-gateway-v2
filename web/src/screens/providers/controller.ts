@@ -10,7 +10,8 @@
 // into the call's body, S-20.29); a refusal shows under the key box when it
 // is open, else as a red notice (decision 455); a provider with no
 // OpenAI-style address is refused at once in the panel (S-16.32, as the
-// approved sketch draws it); Remove asks first. One staging at a time.
+// approved sketch draws it), except Anthropic, connected in its own format
+// with no address sent (16.13, decision 477); Remove asks first. One staging at a time.
 // Closing the screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 
@@ -248,7 +249,7 @@ export function openProviders(sources: Sources, show: (view: ProvidersView) => v
         }
       }
       const connected = isConnected(now.provider.name, sources.endpoints.now().rows, staged);
-      const step = connectStep(now.provider, now.ticked, connected, null);
+      const step = connectStep(now.provider, now.ticked, connected, null, sources.endpoints.now().supported);
       message = null;
       asking = false;
       if (step.kind === "refused") {
@@ -270,7 +271,7 @@ export function openProviders(sources: Sources, show: (view: ProvidersView) => v
       if (busy) {
         return "keep";
       }
-      const step = connectStep(now.provider, now.ticked, false, key);
+      const step = connectStep(now.provider, now.ticked, false, key, sources.endpoints.now().supported);
       if (step.kind !== "send") {
         keyMessage = step.kind === "refused" ? step.message : keyMessage;
         update();

@@ -617,7 +617,6 @@
   }
 
   // src/services/providers.ts
-  var HIDE_ANTHROPIC = true;
   var OFFER_GEMINI = true;
   var GEMINI_HOST = "generativelanguage.googleapis.com";
   function isGemini(provider) {
@@ -630,15 +629,19 @@
       return false;
     }
   }
-  function offerOf(provider, supported, choices = { hideAnthropic: HIDE_ANTHROPIC, offerGemini: OFFER_GEMINI }) {
+  function formatOf(provider, supported) {
+    const listed = Object.hasOwn(supported, provider.name) ? supported[provider.name] : void 0;
+    return typeof listed === "string" ? listed : provider.name === "anthropic" ? "anthropic" : "openai";
+  }
+  function ownFormat(provider, supported) {
+    return formatOf(provider, supported) === "anthropic";
+  }
+  function offerOf(provider, supported, choices = { offerGemini: OFFER_GEMINI }) {
     if (isGemini(provider)) {
       return choices.offerGemini ? "offered" : "hidden";
     }
-    const builtIn = supported[provider.name] ?? (provider.name === "anthropic" ? "anthropic" : "openai");
-    if (builtIn !== "openai") {
-      return choices.hideAnthropic ? "hidden" : "greyed";
-    }
-    return "offered";
+    const format = formatOf(provider, supported);
+    return format === "openai" || format === "anthropic" || provider.openaiBaseUrl !== null ? "offered" : "hidden";
   }
   function dateOf(model) {
     return model.releasedAt !== null && /^\d{4}-\d{2}-\d{2}/.test(model.releasedAt) ? model.releasedAt : null;
@@ -715,7 +718,7 @@
     return staged === null ? effect.some((one) => one.id === provider) : staged.includes(provider);
   }
   var EMPTY_KEY = "Enter a key to connect.";
-  function connectStep(provider, ticked, connected, key) {
+  function connectStep(provider, ticked, connected, key, supported = {}) {
     const ids = new Set(provider.models.map((model) => model.id));
     const models = [...new Set(ticked)].filter((id) => ids.has(id));
     if (models.length === 0) {
@@ -724,7 +727,8 @@
     if (connected) {
       return { kind: "send", id: provider.name, body: { models } };
     }
-    if (provider.openaiBaseUrl === null) {
+    const own = ownFormat(provider, supported);
+    if (!own && provider.openaiBaseUrl === null) {
       return { kind: "refused", message: `${provider.displayName} has no OpenAI-compatible endpoint` };
     }
     if (key === null) {
@@ -732,6 +736,9 @@
     }
     if (key.trim() === "") {
       return { kind: "refused", message: EMPTY_KEY };
+    }
+    if (own || provider.openaiBaseUrl === null) {
+      return { kind: "send", id: provider.name, body: { api_key: key, models } };
     }
     return { kind: "send", id: provider.name, body: { base_url: provider.openaiBaseUrl, api_key: key, models } };
   }
@@ -9118,22 +9125,18 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (sheet2.phase !== "ready" || sheet2.sheet === null) {
       return base;
     }
-    const listed = sheet2.sheet.providers.flatMap((provider) => {
-      const offer = offerOf(provider, effect.supported);
-      return offer === "hidden" ? [] : [{ provider, offer }];
-    });
-    const offered = listed.filter((one) => one.offer === "offered");
-    const counts = kindCounts(offered.map((one) => kindsHad(one.provider)));
+    const offered = sheet2.sheet.providers.filter((provider) => offerOf(provider, effect.supported) === "offered");
+    const counts = kindCounts(offered.map(kindsHad));
     const chips = KINDS.map((chip) => ({ kind: chip.kind, label: chip.label, count: counts[chip.kind ?? "all"] ?? 0, on: chip.kind === choices.bucket }));
     const bucket = choices.bucket;
-    const shown2 = listed.filter((one) => bucket === null || kindsHad(one.provider).includes(bucket));
-    const chosen = offered.find((one) => one.provider.name === choices.selected)?.provider;
+    const shown2 = offered.filter((provider) => bucket === null || kindsHad(provider).includes(bucket));
+    const chosen = offered.find((provider) => provider.name === choices.selected);
     return {
       ...base,
       generated: generatedLabel(sheet2.sheet.generatedAt),
       chips,
       head: shown2.length === 1 ? "1 provider" : `${shown2.length} providers`,
-      rows: shown2.map(({ provider, offer }) => ({
+      rows: shown2.map((provider) => ({
         name: provider.name,
         displayName: provider.displayName,
         mark: markOf(provider.name, provider.displayName),
@@ -9142,7 +9145,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         count: modelCount(provider.models.length),
         stale: liveWord(provider.status) === "stale",
         noModels: provider.models.length === 0,
-        greyed: offer === "greyed",
         selected: provider.name === chosen?.name
       })),
       empty: shown2.length === 0 ? `No providers serve ${chips.find((chip) => chip.on)?.label ?? "All"} yet.` : null,
@@ -9306,7 +9308,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           }
         }
         const connected = isConnected(now.provider.name, sources.endpoints.now().rows, staged);
-        const step = connectStep(now.provider, now.ticked, connected, null);
+        const step = connectStep(now.provider, now.ticked, connected, null, sources.endpoints.now().supported);
         message = null;
         asking = false;
         if (step.kind === "refused") {
@@ -9328,7 +9330,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (busy) {
           return "keep";
         }
-        const step = connectStep(now.provider, now.ticked, false, key);
+        const step = connectStep(now.provider, now.ticked, false, key, sources.endpoints.now().supported);
         if (step.kind !== "send") {
           keyMessage = step.kind === "refused" ? step.message : keyMessage;
           update();
@@ -9402,10 +9404,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function rowElement3(row2, choose2) {
     const item = element("li", "rv-prov-row");
     item.classList.toggle("rv-selected", row2.selected);
-    item.classList.toggle("rv-greyed", row2.greyed);
     const pick2 = element("button", "rv-prov-pick");
     pick2.type = "button";
-    pick2.disabled = row2.greyed;
     if (row2.selected) {
       pick2.setAttribute("aria-current", "true");
     }

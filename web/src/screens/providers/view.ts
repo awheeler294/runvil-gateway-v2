@@ -3,7 +3,7 @@
 // no call and no page: the sheet's states ("Loading the cloud model
 // sheet…", no sheet with Refresh, "Refreshing…"), "Sheet generated …",
 // the kind chips with the number of providers of each kind, the provider
-// rows (decision 451: Anthropic hidden until 29a-2, Gemini offered), and
+// rows (decision 451: Anthropic offered since 16.13, Gemini offered), and
 // the chosen provider's panel: tier, count, "live" or "stale" (decision
 // 457), the stale note, the type and family boxes, "＋ Add selected (<n>
 // of <m>)", "✓ Key set" with Remove, and its models newest first with
@@ -14,7 +14,6 @@
 import {
   type InEffect,
   KEY_NOTE,
-  type Offer,
   canRemove,
   familiesOf,
   groupSnapshots,
@@ -124,8 +123,6 @@ export interface ProviderRow {
   readonly stale: boolean;
   /** "No models yet". */
   readonly noModels: boolean;
-  /** Listed but not offered (decision 451's other answer). */
-  readonly greyed: boolean;
   readonly selected: boolean;
 }
 
@@ -202,12 +199,6 @@ export interface ProvidersView {
   /** Shown in place of the rows when none fits the chip. */
   readonly empty: string | null;
   readonly panel: PanelView | null;
-}
-
-/** A provider listed (not hidden), with how. */
-interface Listed {
-  readonly provider: SheetProvider;
-  readonly offer: Exclude<Offer, "hidden">;
 }
 
 /** The kinds `provider` has a model of. */
@@ -311,22 +302,18 @@ export function providersView(sheet: SheetView, effect: Effect, choices: Choices
   if (sheet.phase !== "ready" || sheet.sheet === null) {
     return base;
   }
-  const listed: Listed[] = sheet.sheet.providers.flatMap((provider) => {
-    const offer = offerOf(provider, effect.supported);
-    return offer === "hidden" ? [] : [{ provider, offer }];
-  });
-  const offered = listed.filter((one) => one.offer === "offered");
-  const counts = kindCounts(offered.map((one) => kindsHad(one.provider)));
+  const offered = sheet.sheet.providers.filter((provider) => offerOf(provider, effect.supported) === "offered");
+  const counts = kindCounts(offered.map(kindsHad));
   const chips = KINDS.map((chip) => ({ kind: chip.kind, label: chip.label, count: counts[chip.kind ?? "all"] ?? 0, on: chip.kind === choices.bucket }));
   const bucket = choices.bucket;
-  const shown = listed.filter((one) => bucket === null || kindsHad(one.provider).includes(bucket));
-  const chosen = offered.find((one) => one.provider.name === choices.selected)?.provider;
+  const shown = offered.filter((provider) => bucket === null || kindsHad(provider).includes(bucket));
+  const chosen = offered.find((provider) => provider.name === choices.selected);
   return {
     ...base,
     generated: generatedLabel(sheet.sheet.generatedAt),
     chips,
     head: shown.length === 1 ? "1 provider" : `${shown.length} providers`,
-    rows: shown.map(({ provider, offer }) => ({
+    rows: shown.map((provider) => ({
       name: provider.name,
       displayName: provider.displayName,
       mark: markOf(provider.name, provider.displayName),
@@ -335,7 +322,6 @@ export function providersView(sheet: SheetView, effect: Effect, choices: Choices
       count: modelCount(provider.models.length),
       stale: liveWord(provider.status) === "stale",
       noModels: provider.models.length === 0,
-      greyed: offer === "greyed",
       selected: provider.name === chosen?.name,
     })),
     empty: shown.length === 0 ? `No providers serve ${chips.find((chip) => chip.on)?.label ?? "All"} yet.` : null,

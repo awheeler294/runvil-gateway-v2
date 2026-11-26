@@ -75,6 +75,26 @@ fn s16_15_an_empty_assistant_string_is_dropped() {
     );
 }
 
+/// The owner's answer of 2026-11-26 (decision 477, SPEC-QUESTIONS.md row
+/// 44): a user's empty message is left out, as an assistant's is, since
+/// Anthropic refuses an empty text block.
+#[test]
+fn s16_15_a_users_empty_message_is_left_out() {
+    let body = translated(json!([
+        {"role": "user", "content": ""},
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello"},
+        {"role": "user", "content": ""},
+    ]));
+    assert_eq!(
+        body["messages"],
+        json!([
+            {"role": "user", "content": [{"type": "text", "text": "hi"}]},
+            {"role": "assistant", "content": [{"type": "text", "text": "hello"}]},
+        ])
+    );
+}
+
 #[test]
 fn s16_15_tool_turns_become_tool_results_in_a_user_message() {
     let body = translated(json!([

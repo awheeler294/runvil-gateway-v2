@@ -9,9 +9,10 @@
 //!
 //! One module per part: `setup.rs` (the Gateway and fake each test
 //! starts), `sending.rs` (what Anthropic receives), `replies.rs` (the
-//! translated answers), `failures.rs` (S-16.21's errors), `redirects.rs` (S-16.12) and `limits.rs`
+//! translated answers), `failures.rs` (S-16.21's errors), `redirects.rs` (S-16.12), `limits.rs`
 //! (the time limits, the bug report runvil#70, and the key kept out of the
-//! log).
+//! log) and `connect.rs` (Anthropic connected as the page connects it,
+//! milestone 16.13).
 
 #[cfg(test)]
 #[path = "online_anthropic/setup.rs"]
@@ -36,3 +37,7 @@ mod limits;
 #[cfg(test)]
 #[path = "online_anthropic/redirects.rs"]
 mod redirects;
+
+#[cfg(test)]
+#[path = "online_anthropic/connect.rs"]
+mod connect;

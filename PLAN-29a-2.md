@@ -559,3 +559,49 @@ without one would be dropped silently by the next write. Clearing it is
 still staged.
 
 What's left: the page (16.13).
+
+## Done: 29a-2 part (milestone 16.13)
+
+Feature 29a, part 29a-2 (e). Built 2026-11-26 (sprint 16) by a build
+helper; not yet reviewed; browser tests written, not yet run (the
+conductor runs them).
+
+What the Gateway and the page now do:
+- **Anthropic is offered on Add a model, Remote** (decision 451 ends;
+  `HIDE_ANTHROPIC` and the greyed state are gone). Its mark stays two
+  letters (decision 478). "＋ Add selected" opens the same key box; Connect
+  stages `POST /admin/endpoints/anthropic` with only the typed key and the
+  ticked models, no address, so the Gateway connects it at its own address
+  (or the connection's own, when gateway.toml already has one) in
+  Anthropic's format (decision 477, question 1). The "no OpenAI-compatible
+  endpoint" refusal no longer applies to Anthropic. No new control.
+- Which providers are offered: every provider whose built-in format is
+  OpenAI's (as before: one with no OpenAI-style address stays listed and
+  is refused when added) or Anthropic's; a provider whose built-in format
+  is another of its own is offered the OpenAI way when the sheet gives an
+  OpenAI-style address (decision 482: Gemini keeps working through its
+  OpenAI-style connection), else left out, as 16.7 did.
+- **A user's empty message is left out of an Anthropic chat** (decision
+  477, SPEC-QUESTIONS.md row 44), as an assistant's already was.
+
+Files: `crates/gateway/src/chat/online/anthropic.rs` (+ tests);
+`web/src/services/providers.ts` (`formatOf`, `offerOf`, `connectStep`)
+and its test; `web/src/screens/providers/` controller, view, draw-list,
+providers.css, with the controller and view tests; `web/dist/` rebuilt;
+outside tests: `tests/online_anthropic/sending.rs` (the empty message) and
+new `tests/online_anthropic/connect.rs` (Anthropic connected exactly as
+the page sends it, applied, listed, a streamed chat answered); the
+browser tests' harness: `browser-gateway.rs` split (its fake provider
+moved to new `browser-gateway/fake_provider.rs`, to stay under 500
+lines), whose sheet now also has Anthropic (no OpenAI-style address),
+written by hand into gateway.toml like Fake AI, answered as Anthropic;
+`web/tests/harness/gateway.ts` (`FAKE_ANTHROPIC_REPLY`); browser tests:
+`providers.spec.ts` (Anthropic listed), `connect.spec.ts` (2 new, both
+modes: connected with no address), `connect-end-to-end.spec.ts` (1 new:
+connect Anthropic on the page, Apply, `/v1/models`, a streamed chat,
+what the fake Anthropic got). PLAN-34a.md's "How you try it" lists
+Anthropic. not-yet-built.txt: unchanged (S-20.19 and S-20.20 wait for
+the browser run).
+
+What's left: the browser run (the conductor), the review, and the release
+build for the owner to try ("How you try it", after 16.13, above).

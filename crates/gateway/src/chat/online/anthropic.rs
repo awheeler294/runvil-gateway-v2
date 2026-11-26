@@ -5,7 +5,8 @@
 //! The request (S-16.15): `model` is the model's `upstream`; `system` and
 //! `developer` turns are joined into `system`; assistant turns keep their
 //! text and their tool calls as `tool_use` blocks; `tool` turns become
-//! `tool_result` blocks in a user message; other turns are user messages.
+//! `tool_result` blocks in a user message; other turns are user messages
+//! (a user's empty message is left out, the owner's decision 477).
 //! Text and picture parts become blocks, other known parts are dropped
 //! (S-5.8); messages left without blocks are skipped, and neighbours of
 //! the same role are merged. `max_tokens` is 4096 unless the chat gives
@@ -87,6 +88,8 @@ fn messages(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
             }
             Some("assistant") => ("assistant", assistant(turn)),
             Some("tool") => ("user", vec![tool_result(turn)]),
+            // A user's empty message is left out (decision 477).
+            _ if content.and_then(Value::as_str) == Some("") => continue,
             _ => ("user", blocks(content)),
         };
         if blocks.is_empty() {

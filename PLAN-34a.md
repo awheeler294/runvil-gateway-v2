@@ -256,7 +256,9 @@ the two-letter mark only where no allowed logo exists.
 Everything is done on the page: no command line, no Notepad. You need an
 API key from an online provider that works the OpenAI way (OpenAI,
 Mistral, OpenRouter, DeepSeek or xAI work now; Groq has no models in
-today's cloud sheet; Anthropic is not offered yet).
+today's cloud sheet), or from Anthropic, which is offered too since
+16.13 and connects the same way, in its own format (PLAN-29a-2.md, "How
+you try it").
 1. Quit the Gateway: right-click the Runvil tray icon and choose Quit.
    Then double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before, and start
    Workshop (it starts the Gateway).

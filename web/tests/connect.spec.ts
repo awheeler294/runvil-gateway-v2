@@ -9,7 +9,9 @@
 // and "✓ Added" only after Apply), a provider already staged getting only
 // its models, a provider with no OpenAI-style address refused at once in
 // the panel, Cancel, a refusal as a red notice, and Remove asking first
-// then staging, on Add a model and on the Remote page's connection panel.
+// then staging, on Add a model and on the Remote page's connection panel;
+// Anthropic (16.13, decision 477) connected with its key and models only,
+// no address, so the Gateway uses its own address and format.
 // The typed key goes only into the call's body: never in an address, the
 // page's text, an attribute, the console or the browser's storage. The
 // test answers the routes itself (directly in a browser, through the
@@ -37,10 +39,12 @@ const SHEET: Json = {
     openai: { display_name: "OpenAI", tier: "prime", status: "ok", openai_base_url: "https://api.openai.com/v1", models: [model("gpt-5.2"), model("gpt-mini")] },
     groq: { display_name: "Groq", tier: "subprime", status: "ok", openai_base_url: "https://api.groq.com/openai/v1", models: [model("llama"), model("qwen")] },
     soniox: { display_name: "Soniox", tier: "niche", status: "ok", openai_base_url: null, models: [model("stt", { kind: "transcription" })] },
+    anthropic: { display_name: "Anthropic", tier: "prime", status: "ok", openai_base_url: "https://api.anthropic.com/v1/", models: [model("claude-a"), model("claude-b")] },
   },
 };
 
 const OPENAI = { id: "openai", protocol: "openai", base_url: "https://api.openai.com/v1", status: "set", hint: "sk-…7f3a", models: [{ name: "openai/gpt-5.2", upstream: "gpt-5.2" }] };
+const ANTHROPIC = { id: "anthropic", protocol: "anthropic", base_url: "https://api.anthropic.com/v1", status: "set", hint: "sk-…Qz9", models: [{ name: "anthropic/claude-b", upstream: "claude-b" }] };
 const GROQ = { id: "groq", protocol: "openai", base_url: "https://api.groq.com/openai/v1", status: "set", hint: "gsk…Qz9", models: [{ name: "groq/llama", upstream: "llama" }] };
 
 /** One call the page made. */
@@ -100,7 +104,7 @@ async function fakeGateway(page: Page): Promise<Fake> {
       const revision = `r${fake.revision}`;
       const id = decodeURIComponent(path.slice("/admin/endpoints/".length));
       if (method === "GET" && path === "/admin/endpoints") {
-        await json(200, { revision, supported: { openai: "openai", groq: "openai" }, endpoints: fake.inEffect });
+        await json(200, { revision, supported: { anthropic: "anthropic", openai: "openai", groq: "openai" }, endpoints: fake.inEffect });
       } else if (method === "GET" && path === "/admin/config") {
         const models = fake.inEffect.flatMap((one) => (one["models"] as Json[]).map((x) => ({ ...x, kind: "chat", context: 131072, endpoints: [one["id"]] })));
         await json(200, { revision, settings: {}, config: { endpoint: fake.inEffect.map((one) => ({ id: one["id"] })), model: models } });
@@ -366,6 +370,54 @@ test("s20_20_s20_29_s16_27_s16_32_e1_5_connecting_and_adding_models_with_the_key
 
 test("s20_20_s20_29_s16_27_s16_32_e1_5_connecting_and_adding_models_with_the_key_only_in_the_body_in_workshops_panel", async ({ page, standIn }) => {
   await connecting(page, panelOpen(page, standIn));
+});
+
+async function connectingAnthropic(page: Page, open: Open): Promise<void> {
+  const logged: string[] = [];
+  page.on("console", (message) => logged.push(message.text()));
+  await page.clock.install();
+  const fake = await fakeGateway(page);
+  fake.applied = [OPENAI, ANTHROPIC];
+  const opened = await open("#/providers");
+  const { root } = opened;
+
+  // Anthropic is offered (16.13): no OpenAI-compatible refusal, the key box opens.
+  const row = rows(root).filter({ hasText: "Anthropic" });
+  await expect(row.locator(".rv-prov-letters")).toHaveText("AN");
+  await row.locator("button").click();
+  await models(root).filter({ hasText: "claude-b" }).locator("input").check();
+  await panel(root).locator(".rv-prov-add").click();
+  await expect(panel(root).locator(".rv-prov-message")).toHaveCount(0);
+  await expect(keyBox(root).locator(".rv-prov-kf-label")).toHaveText("Anthropic API key");
+  await expect(keyInput(root)).toHaveAttribute("type", "text");
+  await keyInput(root).fill(KEY);
+  await keyBox(root).locator(".rv-prov-connect").click();
+
+  // Staged with the key and the model only: no address, so the Gateway uses its own in Anthropic's format.
+  await expect(keyBox(root)).toHaveCount(0);
+  await expect(root.locator(".rv-cbar-count")).toHaveText("· 2 changes");
+  const connect = fake.stagings().at(-1);
+  expect([connect?.method, connect?.path]).toEqual(["POST", "/admin/endpoints/anthropic"]);
+  expect(JSON.parse(connect?.body ?? "null")).toEqual({ api_key: KEY, models: ["claude-b"] });
+
+  // After Apply: "✓ Key set" and "✓ Added".
+  await root.locator(".rv-cbar-apply").click();
+  await expect(redNotice(root)).toHaveCount(0);
+  await expect(panel(root).locator(".rv-prov-keyset")).toHaveText("✓ Key set");
+  await expect(models(root).filter({ hasText: "claude-b" }).locator(".rv-prov-added")).toHaveText("✓ Added");
+  const shown = await opened.frame().evaluate(everyText, true);
+  expect(shown.filter((text) => text.includes(KEY)), "never in the page").toEqual([]);
+  expect(logged.filter((text) => text.includes(KEY)), "never in the console").toEqual([]);
+  expect(fake.calls.filter((call) => `${call.path}${call.search}`.includes(KEY)), "never in an address").toEqual([]);
+  expect(pageErrors(opened)).toEqual([]);
+}
+
+test("s20_19_s20_20_s16_27_s16_25_anthropic_is_offered_and_connected_in_its_own_format_in_a_browser", async ({ page, gateway }) => {
+  await connectingAnthropic(page, browserOpen(page, gateway));
+});
+
+test("s20_19_s20_20_s16_27_s16_25_anthropic_is_offered_and_connected_in_its_own_format_in_workshops_panel", async ({ page, standIn }) => {
+  await connectingAnthropic(page, panelOpen(page, standIn));
 });
 
 async function removingOnRemote(page: Page, open: Open): Promise<void> {
