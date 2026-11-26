@@ -1,5 +1,5 @@
-//! Lists of named entries (E-1.6): `[[alias]]` (E-1.11) and `[[profile]]`
-//! (E-1.12) entries read and changed one at a time, on the settings as a
+//! Lists of named entries (E-1.6): `[[alias]]` (E-1.11), `[[profile]]`
+//! (E-1.12) and `[[model]]` (E-1.9, [`super::online_models`]) entries read and changed one at a time, on the settings as a
 //! resource route changes them ([`super::current`]: the staged edit, else
 //! `gateway.toml`, as `GET /admin/config` shows them). They follow the
 //! local model entries' rules (E-1.8, decisions 417 and 418):
@@ -46,6 +46,10 @@ macro_rules! staging_words {
 }
 pub(crate) use staging_words;
 
+/// What a removal also takes out of the settings `doc` with the entry
+/// `name` (as written): the names of what it took.
+pub(crate) type AlsoRemoves = fn(&mut Map<String, Value>, &str) -> Vec<String>;
+
 /// One kind of named entry.
 #[derive(Debug)]
 pub(crate) struct Kind {
@@ -62,6 +66,14 @@ pub(crate) struct Kind {
     /// Whether names match with spaces trimmed and letter case ignored
     /// (else exactly).
     pub(crate) loose: bool,
+    /// The lists whose entries' names a new entry may not take (409).
+    pub(crate) taken: &'static [&'static str],
+    /// Whether one entry is named by `?name=` (else by the path's
+    /// `{name}`).
+    pub(crate) by_query: bool,
+    /// What else a removal takes out of the settings with the entry (its
+    /// names), when anything.
+    pub(crate) also_removes: Option<AlsoRemoves>,
 }
 
 /// Aliases (E-1.11, S-9.12).
@@ -72,6 +84,9 @@ pub(crate) const ALIAS: Kind = Kind {
     not_found: "alias_not_found",
     exists: "alias_exists",
     loose: true,
+    taken: &["alias"],
+    by_query: false,
+    also_removes: None,
 };
 
 /// Profiles (E-1.12, S-2.5).
@@ -82,6 +97,9 @@ pub(crate) const PROFILE: Kind = Kind {
     not_found: "profile_not_found",
     exists: "profile_exists",
     loose: false,
+    taken: &["profile"],
+    by_query: false,
+    also_removes: None,
 };
 
 /// How an entry differs from what runs (E-1.6).
@@ -207,10 +225,29 @@ impl Kind {
             Some(Value::Null) if null_is_absent => Ok(()),
             Some(Value::String(given)) if self.matches(given, written) => Ok(()),
             Some(other) => Err(bad_name(format!(
-                "the body names {other}, not the {what} {written:?} the path names: an entry cannot be renamed; add a new one and remove this one",
-                what = self.what
+                "the body names {other}, not the {what} {written:?} {named}: an entry cannot be renamed; add a new one and remove this one",
+                what = self.what,
+                named = if self.by_query {
+                    "?name= names"
+                } else {
+                    "the path names"
+                }
             ))),
         }
+    }
+
+    /// Whether an entry of one of the lists [`Kind::taken`] names is
+    /// named `name`.
+    fn is_taken(&self, doc: &Map<String, Value>, name: &str) -> bool {
+        self.taken.iter().any(|list| {
+            doc.get(*list)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_object)
+                .filter_map(name_of)
+                .any(|written| self.matches(name, written))
+        })
     }
 }
 
@@ -258,7 +295,7 @@ pub(crate) fn add(
         )));
     };
     kind.list_of(doc)?;
-    if kind.index_of(doc, &name).is_some() {
+    if kind.is_taken(doc, &name) {
         return Err(kind.exists(&name));
     }
     let mut list = match doc.remove(kind.section) {

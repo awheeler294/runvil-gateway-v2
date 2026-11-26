@@ -2,6 +2,124 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
+import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
+import type { ProgressSummary, Ram, SecretStatus, SectionSetting } from "./api-2.ts";
+
+/** One setting's entry in `GET /admin/config` (S-2.6). */
+export interface SettingEntry {
+  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  source: Source;
+  applies: Applies;
+  changeable: boolean;
+  exists?: boolean;
+  free_bytes?: number | null;
+  hint?: string | null;
+  home_dir?: string;
+  hub_dir?: string;
+  set_by?: string | null;
+  status?: SecretStatus | null;
+  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  writable?: boolean;
+  xet_dir?: string;
+}
+
+/** `GET /admin/settings/{section}`'s answer (E-1.7). */
+export interface SettingsSection {
+  revision: string;
+  section: string;
+  settings: Record<string, SectionSetting>;
+}
+
+/** A section write's answers, for the OpenAPI document only. */
+export type SettingsSectionResult = SettingsSectionStaged | DryRunAnswer;
+
+/** A section write's answer (E-1.6, E-1.7): the staged files and the section as it now reads. */
+export interface SettingsSectionStaged {
+  staged: string[];
+  revision: string;
+  section: string;
+  settings: Record<string, SectionSetting>;
+}
+
+/** The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null). */
+export type SettingsSectionValues = Record<string, unknown>;
+
+/** Where a setting's value comes from (S-2.2). */
+export type Source = "command_line" | "file" | "environment" | "stored" | "default";
+
+/** `PUT /admin/config`'s answer (S-2.7). */
+export interface StageAnswer {
+  staged: string[];
+  revision: string;
+  kept_from_disk?: string[];
+  secrets_missing?: string[];
+}
+
+/** A whole configuration to stage (S-2.7). */
+export interface StageRequest {
+  config: Record<string, unknown>;
+  force?: boolean | null;
+}
+
+/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
+export type StageResult = StageAnswer | DryRunAnswer;
+
+/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
+export interface StagedBy {
+  kind: StagedByKind;
+  name: string | null;
+  via: StagedVia;
+}
+
+/** Who a caller is (E-1.19's `kind`). */
+export type StagedByKind = "page" | "gateway_key";
+
+/** One change a staged edit makes (S-2.8). */
+export interface StagedChange {
+  path: string;
+  running: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  pending: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  applies: Applies;
+  staged_by: StagedBy | null;
+  restart_required: boolean;
+  needs_secret: boolean;
+  secret?: boolean;
+}
+
+/** How a change came (E-1.19's `via`). */
+export type StagedVia = "admin_api";
+
+/** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
+export interface StatusReport {
+  profile: string | null;
+  progress: ProgressSummary;
+  models: string[];
+  loading_models: string[];
+}
+
+/** `POST /admin/switch-profile`'s answer (C-7.3). */
+export interface SwitchAnswer {
+  profile: string | null;
+  restart_required: boolean;
+}
+
+/** The profile to start with next time (C-7.3). */
+export interface SwitchRequest {
+  name?: string | null;
+}
+
+/** `GET /admin/system`'s body (S-12.10). */
+export interface SystemReport {
+  cpu: Cpu;
+  ram: Ram | null;
+  disk: Disk;
+  gpu_backend: string;
+  gpu_source: string;
+  gpu_note: string | null;
+  gpus: Card[];
+  hub: string;
+}
+
 /** `thinking` in the model list (S-6.21, C-5.1). */
 export type Thinking = "never" | "always" | "switchable";
 

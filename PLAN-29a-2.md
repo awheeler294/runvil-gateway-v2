@@ -158,7 +158,7 @@ Plain functions with inside tests, no network, no route change:
   plus `headers`, hidden as `***`, and `pending`; `running`) and `PATCH`
   (merge patch of S-16.1's keys; a new `base_url` clears the key unless the
   same write carries a new one, D-78; S-16.24's address rule; decision
-  470).
+  467).
 - Cross-site test per route; docs and the page's generated types
   (`cargo xtask docs`); outside tests in `tests/config/`. Files inside
   `settings/resources/` (a new `online_models.rs`; endpoints' child files).
@@ -428,3 +428,61 @@ save, quit the Gateway from its tray icon, start Workshop, pick
 `anthropic/claude-sonnet-5-5` and chat. Thinking text, if any, shows
 apart from the answer. To undo: put the copy back, or
 `SWITCH-BACK-GATEWAY.cmd`.
+
+## Done: 29a-2 part (milestone 16.11)
+
+What the Gateway now does (behind the scenes; no screens until feature 35):
+- **Online model entries (E-1.9), `/admin/models`.** Lists every
+  `[[model]]` entry as it will be once applied, with `pending` (added,
+  changed, removed); `?name=` reads one, with `running`. `POST` adds an
+  entry (201), `PUT` replaces one, `PATCH` changes some keys, `DELETE`
+  removes one together with every alias pointing at it (the connection is
+  kept). All stage only, need the revision, take `?dry_run=true` and run
+  S-16.2's checks. A name any model entry already has is 409
+  `model_entry_exists`; no such entry is 404 `model_entry_not_found`;
+  entries are never renamed (400).
+- **One connection (E-1.10), `GET` and `PATCH /admin/endpoints/{id}`.**
+  The read shows the list's fields plus `headers` (each value `***`),
+  `pending` and `running`; the key only as `status` and `hint`. The patch
+  is a JSON merge patch: headers merge, `null` removes, `***` keeps. The
+  `id` cannot change (400); a new address is checked as S-16.24 says for a
+  route (400) and clears the saved key and the hidden header values unless
+  the same patch carries new key text (D-78); `protocol` and `headers`
+  changes keep the key. No such connection is 404 `endpoint_not_found`.
+- Both refuse another website (S-3.18) and keep keys and header values out
+  of answers, errors and the log. A change applied takes effect with no
+  restart (tested with the fake Anthropic provider).
+
+Files: `settings/resources/named.rs` and `named/routes.rs` (the shared
+engine learns names by `?name=`, a wider 409 check and what a removal also
+removes), new `online_models.rs` (+ tests) and `online_models/routes.rs`;
+`endpoints.rs` (the address check shared), new `endpoints/change.rs`
+(+ tests), `endpoints/one.rs` and `endpoints/one/routes.rs` (routes are
+signed up only in a routes.rs); `endpoints/routes.rs` and
+`local_models/routes.rs` (helpers made shared), `aliases.rs`,
+`profiles.rs`; 12 new example files; `docs/openapi.json` and
+`web/src/types`; route table test; outside tests: new
+`tests/config/online_models.rs` and `tests/config/one_endpoint.rs`, and the
+new routes added to `security.rs` and `security/cross_site.rs`.
+not-yet-built.txt: E-1.9 and E-1.10 go; E-1.1, E-1.2, E-1.4, E-1.5 and
+E-1.6 no longer name them.
+
+Decisions taken (proposed, easy to change):
+- A `PATCH` that changes `base_url` without new key text is staged with
+  the key `missing` (E-1.10's and S-2.7's words, D-78), not refused as
+  S-16.27's connect refuses it.
+- A new `base_url` in a `PATCH` is written with the spaces around it
+  removed.
+
+Review fixes: a trailing `/` added to or removed from an address is the
+same address everywhere a staged edit compares addresses (the key, the
+hidden header values, a kept `${NAME}` reference, and S-16.24's "already
+in the file" rule), as `POST /admin/endpoints/{id}` already compared them
+(S-16.1); any other change (scheme, host, port, path) still clears the key
+and the hidden header values (`settings/stage/secrets.rs`,
+`hidden_values.rs`, `references.rs`, `settings/online.rs`). Added tests:
+only the scheme, port or path changed; `"***"` sent with a moved address;
+a dry run with new key text and the review after a move show no key or
+header value.
+
+What's left: E-1.14 (16.12) and the page (16.13).

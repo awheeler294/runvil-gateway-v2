@@ -1,0 +1,7 @@
+{
+  "upstream": "gpt-4o-mini",
+  "context": 64000,
+  "endpoints": [
+    "openai"
+  ]
+}

@@ -3,7 +3,8 @@
 //! each made on the settings as a resource route sees them (E-1.6,
 //! [`super::current`]) and then staged as every staging write is. The
 //! routes themselves are [`routes`]; how a key will read once applied is
-//! [`keys`].
+//! [`keys`]. Reading one connection and changing some of its keys
+//! (E-1.10) are `one` and `change`.
 //!
 //! - A new model is always named `<id>/<upstream>` (S-16.27; decision 443,
 //!   provisional); a model item naming its own `name` or `endpoints` is
@@ -16,8 +17,10 @@
 //!   connection, its model whose `id` is the upstream name (decision 445);
 //!   with no sheet yet, only the defaults.
 
+mod change;
 pub(crate) mod keys;
 mod models;
+mod one;
 mod remove;
 pub(crate) mod routes;
 mod views;
@@ -316,6 +319,24 @@ fn address_for(
             format!("`{id}` is not a known provider: send its base_url"),
         ));
     };
+    check_address(id, &base_url, disk, &at)?;
+    Ok((base_url, protocol))
+}
+
+/// S-16.24's check of the address `base_url` sent to a route for the
+/// connection `id`, `disk` being the file on disk (an address on this
+/// computer or the home network passes only as that connection's address
+/// already there).
+///
+/// # Errors
+///
+/// 400 `malformed_request` with S-16.24's reason, pointing at `at`.
+pub(crate) fn check_address(
+    id: &str,
+    base_url: &str,
+    disk: &Map<String, Value>,
+    at: &str,
+) -> Result<(), ApiError> {
     let in_file = disk
         .get("endpoint")
         .and_then(Value::as_array)
@@ -324,22 +345,21 @@ fn address_for(
         .filter_map(Value::as_object)
         .any(|entry| {
             text(entry, "id") == Some(id)
-                && text(entry, "base_url").map(bare) == Some(bare(&base_url))
+                && text(entry, "base_url").map(bare) == Some(bare(base_url))
         });
-    let checked = address(&base_url).and_then(|()| {
-        if is_nearby(&base_url) && !in_file {
+    let checked = address(base_url).and_then(|()| {
+        if is_nearby(base_url) && !in_file {
             Err("is on this computer or the home network: such an address can only be written in gateway.toml by hand")
         } else {
             Ok(())
         }
     });
-    match checked {
-        Ok(()) => Ok((base_url, protocol)),
-        Err(reason) => Err(malformed(
-            &at,
+    checked.map_err(|reason| {
+        malformed(
+            at,
             format!("endpoint \"{id}\".base_url: {base_url} {reason}"),
-        )),
-    }
+        )
+    })
 }
 
 /// S-16.27 step 3: a new key (`given`), else a current key to keep

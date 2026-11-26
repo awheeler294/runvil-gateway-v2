@@ -2524,6 +2524,94 @@
       }
     },
     "/admin/endpoints/{id}": {
+      "get": {
+        "operationId": "get_endpoint",
+        "description": "Reads one provider connection ([[endpoint]]) as it will be once the staged edit is applied: its protocol, address, the online models it serves, its headers with each value as \"***\", and its key only as status (set, missing or reenter) and hint, never the key itself. pending says how it differs from what runs now (added, changed, removed or null), and running is the connection as in effect now (null when it does not run). No such connection is 404 endpoint_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointOne"
+                },
+                "example": {
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "endpoint": {
+                    "id": "anthropic",
+                    "protocol": "anthropic",
+                    "base_url": "https://api.anthropic.com/v1",
+                    "status": "set",
+                    "hint": "sk-…6789",
+                    "models": [
+                      {
+                        "name": "anthropic/claude-sonnet-5-5",
+                        "upstream": "claude-sonnet-5-5"
+                      }
+                    ],
+                    "headers": {
+                      "X-Team": "***"
+                    },
+                    "pending": "changed"
+                  },
+                  "running": {
+                    "id": "anthropic",
+                    "protocol": "anthropic",
+                    "base_url": "https://api.anthropic.com/v1",
+                    "status": "set",
+                    "hint": "sk-…6789",
+                    "models": [
+                      {
+                        "name": "anthropic/claude-sonnet-5-5",
+                        "upstream": "claude-sonnet-5-5"
+                      }
+                    ],
+                    "headers": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "connect_endpoint",
         "description": "Stages a provider connection, or new models on one, on top of the staged edit when there is one; the address is base_url when sent, else the connection's own, else the built-in list's (list_endpoints' supported); addresses on this computer or the home network can only be written in gateway.toml by hand. api_key is a new key, saved encrypted; without one the current key is kept, except when the address changes, which clears it. Each model is named <id>/<upstream> and served by this connection; its missing keys come from the cloud model sheet, and it needs a context from the item or the sheet. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
@@ -2635,6 +2723,129 @@
                         "upstream": "gpt-4.1"
                       }
                     ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_endpoint",
+        "description": "Stages a change to some keys of one provider connection, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null is removed, and headers merge (\"***\" keeps a header's value). The id cannot change; a new base_url clears the saved key unless the same patch sends new api_key text, and addresses on this computer or the home network can only be written in gateway.toml by hand. No such connection is 404 endpoint_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointPatch"
+              },
+              "example": {
+                "headers": {
+                  "X-Team": "research",
+                  "X-Old": null
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The connection as it will be once applied, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointPatchResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "endpoint": {
+                    "id": "anthropic",
+                    "protocol": "anthropic",
+                    "base_url": "https://api.anthropic.com/v1",
+                    "status": "set",
+                    "hint": "sk-…6789",
+                    "models": [
+                      {
+                        "name": "anthropic/claude-sonnet-5-5",
+                        "upstream": "claude-sonnet-5-5"
+                      }
+                    ],
+                    "headers": {
+                      "X-Team": "***"
+                    },
+                    "pending": "changed"
                   }
                 }
               }
@@ -5531,6 +5742,582 @@
         }
       }
     },
+    "/admin/models": {
+      "get": {
+        "operationId": "list_online_models",
+        "description": "Lists the online model entries ([[model]]) in file order, each as it will be once the staged edit is applied, with pending: added, changed or removed against what runs now, or null. An entry the staged edit removes is listed last, as removed. With ?name=, answers that one entry and running, the entry as in effect now (null when it does not run); no such entry is 404 model_entry_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "anthropic/claude-sonnet-5-5"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries, or the one named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineModelsRead"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "models": [
+                    {
+                      "name": "anthropic/claude-sonnet-5-5",
+                      "upstream": "claude-sonnet-5-5",
+                      "kind": "chat",
+                      "description": "Claude Sonnet",
+                      "context": 1000000,
+                      "thinking": "switchable",
+                      "endpoints": [
+                        "anthropic"
+                      ],
+                      "pending": null
+                    },
+                    {
+                      "name": "openai/gpt-4o-mini",
+                      "upstream": "gpt-4o-mini",
+                      "context": 128000,
+                      "endpoints": [
+                        "openai"
+                      ],
+                      "pending": "changed"
+                    },
+                    {
+                      "name": "openai/old-model",
+                      "context": 8192,
+                      "endpoints": [
+                        "openai"
+                      ],
+                      "pending": "removed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_online_model",
+        "description": "Stages a new online model entry, its name in the body (not ?name=), at the end of the list, on top of the staged edit when there is one; a name any model entry already has is 409 model_entry_exists. To connect a provider and add its models with the cloud model sheet's details, use connect_endpoint instead. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineModelValues"
+              },
+              "example": {
+                "name": "anthropic/claude-haiku-5",
+                "upstream": "claude-haiku-5",
+                "kind": "chat",
+                "context": 200000,
+                "thinking": "never",
+                "endpoints": [
+                  "anthropic"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The entry is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineModelStaged"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "model": {
+                    "name": "anthropic/claude-haiku-5",
+                    "upstream": "claude-haiku-5",
+                    "kind": "chat",
+                    "context": 200000,
+                    "thinking": "never",
+                    "endpoints": [
+                      "anthropic"
+                    ],
+                    "pending": "added"
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A dry run: nothing is staged; what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunAnswer"
+                },
+                "example": {
+                  "dry_run": true,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "changes": [
+                    {
+                      "path": "model.anthropic/claude-haiku-5",
+                      "running": null,
+                      "pending": {
+                        "name": "anthropic/claude-haiku-5",
+                        "upstream": "claude-haiku-5",
+                        "kind": "chat",
+                        "context": 200000,
+                        "thinking": "never",
+                        "endpoints": [
+                          "anthropic"
+                        ]
+                      },
+                      "applies": "apply",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": false,
+                      "needs_secret": false
+                    }
+                  ],
+                  "restart_required": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_online_model",
+        "description": "Stages the online model entry ?name= names replaced whole, on top of the staged edit when there is one: a key left out returns to its default. A name in the body must be the entry's own (400 otherwise: entries are not renamed); no such entry is 404 model_entry_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "anthropic/claude-sonnet-5-5"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineModelValues"
+              },
+              "example": {
+                "upstream": "gpt-4o-mini",
+                "context": 64000,
+                "endpoints": [
+                  "openai"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "model": {
+                    "upstream": "gpt-4o-mini",
+                    "context": 64000,
+                    "endpoints": [
+                      "openai"
+                    ],
+                    "name": "openai/gpt-4o-mini",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_online_model",
+        "description": "Stages a change to some keys of the online model entry ?name= names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null returns to its default. A name in the patch must be the entry's own (400 otherwise); no such entry is 404 model_entry_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "anthropic/claude-sonnet-5-5"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineModelValues"
+              },
+              "example": {
+                "description": "Fast and cheap",
+                "max_output": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "model": {
+                    "name": "openai/gpt-4o-mini",
+                    "upstream": "gpt-4o-mini",
+                    "description": "Fast and cheap",
+                    "context": 128000,
+                    "endpoints": [
+                      "openai"
+                    ],
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_online_model",
+        "description": "Stages the removal of the online model entry ?name= names, on top of the staged edit when there is one, with every alias pointing at it; its connection is kept. No such entry is 404 model_entry_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Online providers"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "anthropic/claude-sonnet-5-5"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is staged as removed, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineModelRemoveResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "removed": {
+                    "model": "openai/gpt-4o-mini",
+                    "aliases": [
+                      "mini"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/orphans": {
       "get": {
         "operationId": "list_orphans",
@@ -8150,6 +8937,56 @@
         ],
         "description": "A connect's answers, for the OpenAPI document only."
       },
+      "EndpointDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`id`."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "`openai`, `anthropic` or `gemini`."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "The address, without a trailing `/`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "The key's state."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The key's hint (`sk-…6789`), or null."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EndpointModel"
+            },
+            "description": "The online models it serves."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The headers sent with every request, each value as `\"***\"`."
+          }
+        },
+        "required": [
+          "id",
+          "protocol",
+          "base_url",
+          "status",
+          "hint",
+          "models",
+          "headers"
+        ],
+        "description": "One connection with its headers (values shown as `\"***\"`)."
+      },
       "EndpointDisconnectResult": {
         "anyOf": [
           {
@@ -8162,6 +8999,68 @@
           }
         ],
         "description": "A disconnect's answers, for the OpenAPI document only."
+      },
+      "EndpointItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`id`."
+          },
+          "protocol": {
+            "type": "string",
+            "description": "`openai`, `anthropic` or `gemini`."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "The address, without a trailing `/`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "The key's state."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The key's hint (`sk-…6789`), or null."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EndpointModel"
+            },
+            "description": "The online models it serves."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The headers sent with every request, each value as `\"***\"`."
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryPending"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it differs from what runs: added, changed, removed, or null\nwhen it runs as it is."
+          }
+        },
+        "required": [
+          "id",
+          "protocol",
+          "base_url",
+          "status",
+          "hint",
+          "models",
+          "headers",
+          "pending"
+        ],
+        "description": "One connection as it will be once applied, with how it differs from\nwhat runs (E-1.6)."
       },
       "EndpointList": {
         "type": "object",
@@ -8209,6 +9108,130 @@
           "upstream"
         ],
         "description": "One online model of a connection."
+      },
+      "EndpointOne": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/EndpointItem",
+            "description": "The connection as it will be once applied."
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointDetail"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The connection as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "endpoint",
+          "running"
+        ],
+        "description": "`GET /admin/endpoints/{id}`'s answer (E-1.10)."
+      },
+      "EndpointPatch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The connection's own id, if sent: it cannot change."
+          },
+          "protocol": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`openai`, `anthropic` or `gemini`."
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The connection's address; a new one clears the saved key."
+          },
+          "api_key": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "A new key, saved encrypted; `\"***\"` keeps the current one; null\nremoves it."
+          },
+          "headers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Headers to add, change (text, or `\"***\"` to keep) or remove (null)."
+          },
+          "dominion": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ],
+            "description": "Accepted and kept, with no effect."
+          }
+        },
+        "required": [
+          "api_key",
+          "dominion"
+        ],
+        "description": "`PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document\nonly: the route reads the body itself."
+      },
+      "EndpointPatchResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EndpointPatched",
+            "description": "Staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A patch's answers, for the OpenAPI document only."
+      },
+      "EndpointPatched": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/EndpointItem",
+            "description": "The connection as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "endpoint"
+        ],
+        "description": "A patch's answer (E-1.6)."
       },
       "EndpointRemoved": {
         "type": "object",
@@ -10047,6 +11070,33 @@
         ],
         "description": "One entry as the settings show it, with how it differs from what runs."
       },
+      "OnlineModel": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "model": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The entry as it will be once applied."
+          },
+          "running": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The entry as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "model",
+          "running"
+        ],
+        "description": "One entry (E-1.9)."
+      },
       "OnlineModelListEntry": {
         "type": "object",
         "properties": {
@@ -10099,6 +11149,144 @@
         ],
         "additionalProperties": true,
         "description": "An online model's entry (S-9.3): its `[[model]]` entry's fields, with\nthe capability fields it sets."
+      },
+      "OnlineModelRemoveResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OnlineModelRemovedStaged",
+            "description": "The removal is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A removal's answers, for the OpenAPI document only."
+      },
+      "OnlineModelRemoved": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The entry's name, as it was written."
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The aliases that pointed at it, removed."
+          }
+        },
+        "required": [
+          "model",
+          "aliases"
+        ],
+        "description": "What a removal removed (E-1.9)."
+      },
+      "OnlineModelRemovedStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/OnlineModelRemoved",
+            "description": "The entry and the aliases removed."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A removal's answer (E-1.9)."
+      },
+      "OnlineModelStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "model": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The entry as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "model"
+        ],
+        "description": "A write's answer (E-1.6)."
+      },
+      "OnlineModelValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "A [[model]] entry's keys, as get_config's config has them: name, kind, description, context, thinking, upstream, endpoints and the capability fields."
+      },
+      "OnlineModelWriteResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OnlineModelStaged",
+            "description": "The entry is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "OnlineModels": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedEntry"
+            },
+            "description": "The entries in file order, then those the staged edit removes."
+          }
+        },
+        "required": [
+          "revision",
+          "models"
+        ],
+        "description": "The list (E-1.9)."
+      },
+      "OnlineModelsRead": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OnlineModels",
+            "description": "Every entry."
+          },
+          {
+            "$ref": "#/components/schemas/OnlineModel",
+            "description": "The one `?name=` names."
+          }
+        ],
+        "description": "A read's answers."
       },
       "Operation": {
         "oneOf": [

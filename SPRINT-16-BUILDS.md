@@ -52,3 +52,5 @@ on what's new. Newest last.
   After a serving error the Gateway stops its models, removes its address file and lets go, so Workshop can start a fresh Gateway; the old tray icon then leaves by itself (your decision 485). It first waits up to 10 minutes for a llama.cpp install still running (your answer pending).
 - **16.14, feature 34a follow-up: Settings > Engines.**
   The Settings section "llama.cpp" is now called Engines, with llama.cpp shown inside it under its own heading (your decision 479); everything in it works as before.
+- **16.11, feature 29a part 29a-2: model entries and one connection, read and changed.**
+  Behind the scenes, the Gateway can now list, add, change and remove model entries one at a time, and read or change one connection; moving a connection to a new address always asks for its key again. No screens yet.

@@ -204,6 +204,7 @@ async fn write_alias(gate: Arc<Gate>, request: Request, how: How) -> Response {
             staged,
             revision,
             name,
+            ..
         }) => ok(&RemovedAnswer {
             staged,
             revision,

@@ -19,8 +19,10 @@
 //! - Keys show only as `{status, hint}` (S-2.12), `"***"` or null.
 //!
 //! The settings sections are [`sections`] (E-1.7), the local model
-//! entries [`local_models`] (E-1.8), the aliases [`aliases`] (E-1.11) and
-//! the profiles [`profiles`] (E-1.12), these two through [`named`].
+//! entries [`local_models`] (E-1.8), the online model entries
+//! [`online_models`] (E-1.9), the aliases [`aliases`] (E-1.11) and the
+//! profiles [`profiles`] (E-1.12), these three through [`named`]; one
+//! connection (E-1.10) is in [`endpoints`].
 
 use std::path::Path;
 
@@ -38,6 +40,7 @@ pub(crate) mod aliases;
 pub(crate) mod endpoints;
 pub(crate) mod local_models;
 pub(crate) mod named;
+pub(crate) mod online_models;
 pub(crate) mod profiles;
 pub(crate) mod routes;
 pub(crate) mod sections;

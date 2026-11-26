@@ -1,7 +1,7 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
 // Each operation's answer when it works, and its request body (E-2.1).
 
-import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, ApplyAnswer, CancelledDownload, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EnvAnswer, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, ModelInfo, ModelList, ModelPath, ModelVersions, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel } from "./api.ts";
+import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, ApplyAnswer, CancelledDownload, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel } from "./api.ts";
 
 export type ListAliasesAnswer = Aliases;
 export type AddAliasAnswer = DryRunAnswer;
@@ -31,8 +31,11 @@ export type StartDownloadAnswer = Download;
 export type StartDownloadBody = DownloadRequest;
 export type CancelDownloadAnswer = CancelledDownload;
 export type ListEndpointsAnswer = EndpointList;
+export type GetEndpointAnswer = EndpointOne;
 export type ConnectEndpointAnswer = EndpointConnectResult;
 export type ConnectEndpointBody = EndpointConnect;
+export type UpdateEndpointAnswer = EndpointPatchResult;
+export type UpdateEndpointBody = EndpointPatch;
 export type DisconnectEndpointAnswer = EndpointDisconnectResult;
 export type ListEnvVariablesAnswer = EnvAnswer;
 export type BrowseFoldersAnswer = { current: string; parent: string | null; entries: { name: string; has_models: boolean; hidden: boolean; }[]; suggestions: string[]; truncated: boolean; model_files_here: string[]; };
@@ -72,6 +75,14 @@ export type UpdateLocalModelBody = LocalModelValues;
 export type RemoveLocalModelAnswer = LocalModelRemoveResult;
 export type GetModelInfoAnswer = ModelInfo;
 export type GetModelPathAnswer = ModelPath;
+export type ListOnlineModelsAnswer = OnlineModelsRead;
+export type AddOnlineModelAnswer = DryRunAnswer;
+export type AddOnlineModelBody = OnlineModelValues;
+export type ReplaceOnlineModelAnswer = OnlineModelWriteResult;
+export type ReplaceOnlineModelBody = OnlineModelValues;
+export type UpdateOnlineModelAnswer = OnlineModelWriteResult;
+export type UpdateOnlineModelBody = OnlineModelValues;
+export type RemoveOnlineModelAnswer = OnlineModelRemoveResult;
 export type ListOrphansAnswer = Orphans;
 export type ListProfilesAnswer = Profiles;
 export type AddProfileAnswer = DryRunAnswer;

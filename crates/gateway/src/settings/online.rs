@@ -212,10 +212,13 @@ pub(super) fn check(
         let Some(value) = text(endpoint, "base_url").map(str::trim) else {
             continue;
         };
+        // A trailing `/` is the same address (S-16.1), as the routes
+        // compare them (S-16.27).
+        let bare = |address: &str| address.trim().trim_end_matches('/').to_owned();
         let in_file = on_disk.is_none_or(|disk| {
             entries(disk, "endpoint").any(|(_, entry)| {
                 text(entry, "id") == Some(id)
-                    && text(entry, "base_url").map(str::trim) == Some(value)
+                    && text(entry, "base_url").map(bare) == Some(bare(value))
             })
         });
         let checked = address(value).and_then(|()| {

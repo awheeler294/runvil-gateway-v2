@@ -32,7 +32,11 @@
 //! routes and the rules every resource route shares (E-1.6, E-1.7). In
 //! `config/log_level.rs` (milestone 14.4): the log level as a setting
 //! (E-1.23). In `config/local_models.rs` (milestone 14.5, part 37a-f):
-//! the local model entry routes (E-1.8).
+//! the local model entry routes (E-1.8). In `config/endpoints.rs`
+//! (milestone 15.4): the endpoint routes (S-16.26 to S-16.28). In
+//! `config/online_models.rs` (milestone 16.11): the online model entry
+//! routes (E-1.9). In `config/one_endpoint.rs` (milestone 16.11): reading
+//! and changing one connection (E-1.10).
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -113,3 +117,11 @@ mod profile_entries;
 #[cfg(test)]
 #[path = "config/endpoints.rs"]
 mod endpoints;
+
+#[cfg(test)]
+#[path = "config/online_models.rs"]
+mod online_models;
+
+#[cfg(test)]
+#[path = "config/one_endpoint.rs"]
+mod one_endpoint;

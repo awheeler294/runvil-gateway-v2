@@ -14,6 +14,7 @@ export interface Routes {
     | "/admin/config-pending"
     | "/admin/downloads"
     | "/admin/endpoints"
+    | `/admin/endpoints/${string}`
     | "/admin/env"
     | "/admin/folders"
     | "/admin/folders/suggested"
@@ -31,6 +32,7 @@ export interface Routes {
     | "/admin/local-models"
     | "/admin/model-info"
     | "/admin/model-path"
+    | "/admin/models"
     | "/admin/orphans"
     | "/admin/profiles"
     | `/admin/profiles/${string}`
@@ -61,6 +63,7 @@ export interface Routes {
     | "/admin/llama/update"
     | "/admin/load-model"
     | "/admin/local-models"
+    | "/admin/models"
     | "/admin/profiles"
     | "/admin/reveal"
     | "/admin/switch-profile"
@@ -72,11 +75,14 @@ export interface Routes {
     | "/admin/config"
     | "/admin/hf/token"
     | "/admin/local-models"
+    | "/admin/models"
     | `/admin/profiles/${string}`
     | `/admin/settings/${string}`;
   PATCH:
     | `/admin/aliases/${string}`
+    | `/admin/endpoints/${string}`
     | "/admin/local-models"
+    | "/admin/models"
     | `/admin/profiles/${string}`
     | `/admin/settings/${string}`;
   DELETE:
@@ -85,6 +91,7 @@ export interface Routes {
     | `/admin/endpoints/${string}`
     | "/admin/hf/token"
     | "/admin/local-models"
+    | "/admin/models"
     | `/admin/profiles/${string}`;
 }
 

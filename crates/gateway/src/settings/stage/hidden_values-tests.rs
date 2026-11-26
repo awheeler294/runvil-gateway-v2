@@ -149,3 +149,20 @@ fn s2_7_a_read_sent_back_keeps_header_and_env_values() {
     assert!(home.stage(&config).is_err());
     drop(home.scratch);
 }
+
+#[test]
+fn s2_7_s16_1_a_trailing_slash_keeps_a_header_value_another_address_does_not() {
+    let sent = |address: &str| json!({"endpoint": [{"id": "e", "base_url": address, "headers": {"X-Key": "***"}}]});
+    let (config, problems) = kept(sent("https://a.example/"), DISK, DISK);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(config["endpoint"][0]["headers"]["X-Key"], "header-secret-1");
+    for moved in [
+        "http://a.example",
+        "https://a.example:8443",
+        "https://a.example/v1",
+    ] {
+        let (config, problems) = kept(sent(moved), DISK, DISK);
+        assert!(problems.is_empty(), "{moved}: {problems:?}");
+        assert_eq!(config["endpoint"][0]["headers"], json!({}), "{moved}");
+    }
+}

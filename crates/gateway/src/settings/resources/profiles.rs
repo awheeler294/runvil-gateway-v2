@@ -182,6 +182,7 @@ async fn write_profile(gate: Arc<Gate>, request: Request, how: How) -> Response 
             staged,
             revision,
             name,
+            ..
         }) => ok(&RemovedAnswer {
             staged,
             revision,

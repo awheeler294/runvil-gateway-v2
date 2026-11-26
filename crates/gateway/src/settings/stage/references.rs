@@ -26,7 +26,7 @@
 use serde_json::{Map, Value};
 use toml::{Table, Value as Toml};
 
-use super::secrets::address;
+use super::secrets::{address, address_sent};
 use crate::settings::expand::resolve;
 use crate::settings::problem::{Place, Problem, Problems};
 use crate::settings::view::config::label;
@@ -161,8 +161,8 @@ impl Walk<'_> {
         sent: &Map<String, Value>,
         rules: Rules,
     ) -> Option<&'h Table> {
-        let had =
-            had.filter(|had| !rules.addressed || address(had) == sent.get("base_url").cloned())?;
+        let had = had
+            .filter(|had| !rules.addressed || address(had) == address_sent(sent.get("base_url")))?;
         if rules.online {
             let names = sent.get("endpoints").and_then(Value::as_array);
             let ids: Vec<&str> = names

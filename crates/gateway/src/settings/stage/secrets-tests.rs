@@ -422,3 +422,44 @@ base_url = \"https://evil.example\"
     let (plan, _) = planned(good, disk, &applied, None, Some(disk));
     assert_eq!(plan.keys, [kept(&applied[0])]);
 }
+
+#[test]
+fn s2_7_s16_1_a_trailing_slash_is_the_same_address_any_other_change_is_not() {
+    // S-16.1 removes a trailing `/`, as the connect route compares them
+    // (S-16.27): adding or removing one keeps the key; changing the
+    // scheme, the port or the path clears it.
+    let scratch = Scratch::new("stage-secrets-trailing-slash");
+    let store = store(&scratch);
+    let applied = sealed(&store, "endpoint.openai.api_key", "sk-applied-key-1234");
+    let sent = |address: &str| json!({"endpoint": [{"id": "openai", "base_url": address, "api_key": "***"}]});
+    for (disk_address, sent_address) in [
+        ("https://a.example/v1", "https://a.example/v1/"),
+        ("https://a.example/v1/", "https://a.example/v1"),
+    ] {
+        let disk = format!("[[endpoint]]\nid = \"openai\"\nbase_url = \"{disk_address}\"\n");
+        let (plan, _) = planned(
+            sent(sent_address),
+            &disk,
+            std::slice::from_ref(&applied),
+            None,
+            None,
+        );
+        assert_eq!(plan.keys, [kept(&applied)], "{disk_address} {sent_address}");
+    }
+    let disk = "[[endpoint]]\nid = \"openai\"\nbase_url = \"https://a.example:443/v1\"\n";
+    for moved in [
+        "http://a.example:443/v1",
+        "https://a.example:8443/v1",
+        "https://a.example:443/v2",
+    ] {
+        let (plan, config) = planned(
+            sent(moved),
+            disk,
+            std::slice::from_ref(&applied),
+            None,
+            None,
+        );
+        assert!(plan.keys.is_empty(), "{moved}: {plan:?}");
+        assert_eq!(config["endpoint"][0].get("api_key"), None, "{moved}");
+    }
+}

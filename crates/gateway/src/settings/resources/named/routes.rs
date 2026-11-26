@@ -20,6 +20,7 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::{Credential, Params};
+use crate::settings::resources::local_models::routes::name_in_query;
 use crate::settings::resources::{asked, body_of, current, object_body};
 use crate::settings::stage::dry_run::DryRunAnswer;
 use crate::settings::stage::review::{self, by::By, rows::Change};
@@ -151,6 +152,19 @@ pub(crate) async fn read_one(
 ) -> Result<(String, Item, Option<Map<String, Value>>), Instead> {
     let name = name_in_path(&request).map_err(boxed)?;
     drop(request);
+    read_named(gate, kind, name).await
+}
+
+/// The entry of `kind` named `name`, as [`read_one`] gives it.
+///
+/// # Errors
+///
+/// As [`read_one`]'s.
+pub(crate) async fn read_named(
+    gate: &Arc<Gate>,
+    kind: &'static Kind,
+    name: String,
+) -> Result<(String, Item, Option<Map<String, Value>>), Instead> {
     let read = read_now(gate, kind).await?;
     match one(kind, &read.current, &read.running, &read.rows, &name) {
         Some((item, running)) => Ok((read.revision, item, running)),
@@ -190,6 +204,8 @@ pub(crate) enum Wrote {
         revision: String,
         /// The entry's name as it was written.
         name: String,
+        /// What was removed with it ([`Kind::also_removes`]).
+        also: Vec<String>,
     },
     /// A dry run: nothing is staged.
     DryRun(DryRunAnswer),
@@ -214,8 +230,40 @@ fn read_error(kind: &Kind, reason: &str) -> ApiError {
 struct Found {
     /// Where the entry is in the list staged (for a refusal's pointers).
     at: OnceLock<usize>,
-    /// The name of the entry a removal removed, as written.
-    removed: OnceLock<String>,
+    /// The name of the entry a removal removed, as written, and what it
+    /// removed with it.
+    removed: OnceLock<(String, Vec<String>)>,
+}
+
+/// The entry's name a write of `kind` is about: the path's (`given`), or
+/// for a kind named by `?name=`, that (`asked`); for `POST`, the body's
+/// (`sent`).
+///
+/// # Errors
+///
+/// 400 `malformed_request`: `?name=` on a `POST`, or none on the others.
+fn named(
+    kind: &Kind,
+    how: How,
+    given: Option<String>,
+    sent: &Map<String, Value>,
+) -> Result<String, ApiError> {
+    match (how, given) {
+        (How::Add, Some(_)) if kind.by_query => Err(ApiError::malformed(format!(
+            "a new {} takes its name in the body, not ?name=",
+            kind.what
+        ))),
+        (How::Add, _) => Ok(sent
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()),
+        (_, Some(name)) => Ok(name),
+        (_, None) => Err(ApiError::malformed(format!(
+            "?name= must name the {}",
+            kind.what
+        ))),
+    }
 }
 
 /// A write of `kind` (E-1.6): the name (from the path, or the body for
@@ -232,7 +280,9 @@ pub(crate) async fn write(
     kind: &'static Kind,
     how: How,
 ) -> Result<Wrote, Instead> {
-    let given = if how == How::Add {
+    let given = if kind.by_query {
+        name_in_query(request.uri().query().unwrap_or_default()).map_err(boxed)?
+    } else if how == How::Add {
         None
     } else {
         Some(name_in_path(&request).map_err(boxed)?)
@@ -249,10 +299,7 @@ pub(crate) async fn write(
         }
     };
     let sent = sent.map_err(|error| boxed(error.structured()))?;
-    let name = given.unwrap_or_else(|| {
-        let named = sent.get("name").and_then(Value::as_str);
-        named.unwrap_or_default().to_owned()
-    });
+    let name = named(kind, how, given, &sent).map_err(|error| boxed(error.structured()))?;
     let found = Arc::new(Found::default());
     let make = {
         let (found, name) = (Arc::clone(&found), name.clone());
@@ -271,7 +318,11 @@ pub(crate) async fn write(
                     let _ = found.at.set(patch(kind, &mut doc, &name, &changes)?);
                 }
                 How::Remove => {
-                    let _ = found.removed.set(remove(kind, &mut doc, &name)?);
+                    let written = remove(kind, &mut doc, &name)?;
+                    let also = kind
+                        .also_removes
+                        .map_or_else(Vec::new, |also| also(&mut doc, &written));
+                    let _ = found.removed.set((written, also));
                 }
             }
             Ok(body_of(&doc))
@@ -314,10 +365,11 @@ fn wrote(
             tracing::info!("staged an edit of the {} entries", kind.what);
             let staged = texts(staged);
             match (found.removed.get(), after) {
-                (Some(name), _) => Ok(Wrote::Removed {
+                (Some((name, also)), _) => Ok(Wrote::Removed {
                     staged,
                     revision,
                     name: name.clone(),
+                    also: also.clone(),
                 }),
                 (None, Some(Err(reason))) => Err(Box::new(pending_error(&reason))),
                 (None, Some(Ok(Some(item)))) => Ok(Wrote::Staged {

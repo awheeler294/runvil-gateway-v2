@@ -2,8 +2,65 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, Applies, Card, ConfigLogEntry, Cpu, Disk, DryRunAnswer, EntryPending } from "./api.ts";
-import type { Thinking } from "./api-3.ts";
+import type { AnyModelListEntry, Applies, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
+import type { Source, StagedChange, Thinking } from "./api-3.ts";
+
+/** `GET /admin/llama/release-notes`'s answer (S-13.28). */
+export interface LlamaReleaseNotes {
+  matched: boolean;
+  installed_tag: string | null;
+  latest_tag: string | null;
+  changes: LlamaReleaseChange[];
+  total_changes: number;
+  truncated: boolean;
+  release_url: string | null;
+  error: string | null;
+}
+
+/** `POST /admin/llama/backend`'s answer (S-13.32). */
+export interface LlamaSwitch {
+  started: boolean;
+  reason: string | null;
+  message: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/backend`'s body (S-13.32), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. Other keys are ignored. */
+export interface LlamaSwitchRequest {
+  backend: string;
+  confirm_large?: boolean | null;
+}
+
+/** `GET /admin/llama/update`'s answer (S-13.24). */
+export interface LlamaUpdate {
+  supported: boolean;
+  reason: string | null;
+  source: string;
+  release_repo: string;
+  installed_tag: string | null;
+  installed_at: string | null;
+  backend: string | null;
+  latest_tag: string | null;
+  update_available: boolean;
+  stale: boolean;
+  age_days: number | null;
+  update_size_bytes: number | null;
+  error: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/update`'s body (S-13.25), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+export interface LlamaUpdateRequest {
+  backend?: string | null;
+  confirm_large?: boolean | null;
+  force?: boolean | null;
+}
+
+/** `POST /admin/llama/update`'s answer (S-13.25). */
+export interface LlamaUpdateStarted {
+  started: boolean;
+  job: LlamaJob;
+}
 
 /** `GET /admin/load-progress`'s answer (S-10.22). */
 export interface LoadProgress {
@@ -176,6 +233,13 @@ export interface NamedEntry {
   pending: EntryPending | null;
 }
 
+/** One entry (E-1.9). */
+export interface OnlineModel {
+  revision: string;
+  model: NamedEntry;
+  running: Record<string, unknown> | null;
+}
+
 /** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
 export interface OnlineModelListEntry {
   id: string;
@@ -187,6 +251,44 @@ export interface OnlineModelListEntry {
   created?: number | null;
   owned_by?: string | null;
 }
+
+/** A removal's answers, for the OpenAPI document only. */
+export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.9). */
+export interface OnlineModelRemoved {
+  model: string;
+  aliases: string[];
+}
+
+/** A removal's answer (E-1.9). */
+export interface OnlineModelRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: OnlineModelRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface OnlineModelStaged {
+  staged: string[];
+  revision: string;
+  model: NamedEntry;
+}
+
+/** A [[model]] entry's keys, as get_config's config has them: name, kind, description, context, thinking, upstream, endpoints and the capability fields. */
+export type OnlineModelValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;
+
+/** The list (E-1.9). */
+export interface OnlineModels {
+  revision: string;
+  models: NamedEntry[];
+}
+
+/** A read's answers. */
+export type OnlineModelsRead = OnlineModels | OnlineModel;
 
 /** What the job does. */
 export type Operation = "install" | "update" | "switch";
@@ -326,119 +428,4 @@ export interface SectionSetting {
   value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
   writable?: boolean;
   xet_dir?: string;
-}
-
-/** One setting's entry in `GET /admin/config` (S-2.6). */
-export interface SettingEntry {
-  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  source: Source;
-  applies: Applies;
-  changeable: boolean;
-  exists?: boolean;
-  free_bytes?: number | null;
-  hint?: string | null;
-  home_dir?: string;
-  hub_dir?: string;
-  set_by?: string | null;
-  status?: SecretStatus | null;
-  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  writable?: boolean;
-  xet_dir?: string;
-}
-
-/** `GET /admin/settings/{section}`'s answer (E-1.7). */
-export interface SettingsSection {
-  revision: string;
-  section: string;
-  settings: Record<string, SectionSetting>;
-}
-
-/** A section write's answers, for the OpenAPI document only. */
-export type SettingsSectionResult = SettingsSectionStaged | DryRunAnswer;
-
-/** A section write's answer (E-1.6, E-1.7): the staged files and the section as it now reads. */
-export interface SettingsSectionStaged {
-  staged: string[];
-  revision: string;
-  section: string;
-  settings: Record<string, SectionSetting>;
-}
-
-/** The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null). */
-export type SettingsSectionValues = Record<string, unknown>;
-
-/** Where a setting's value comes from (S-2.2). */
-export type Source = "command_line" | "file" | "environment" | "stored" | "default";
-
-/** `PUT /admin/config`'s answer (S-2.7). */
-export interface StageAnswer {
-  staged: string[];
-  revision: string;
-  kept_from_disk?: string[];
-  secrets_missing?: string[];
-}
-
-/** A whole configuration to stage (S-2.7). */
-export interface StageRequest {
-  config: Record<string, unknown>;
-  force?: boolean | null;
-}
-
-/** `PUT /admin/config`'s answers, for the OpenAPI document only: the staged files, or a dry run's changes (E-1.4). */
-export type StageResult = StageAnswer | DryRunAnswer;
-
-/** Who staged a change (E-1.15), as the change log's `by` (E-1.19). */
-export interface StagedBy {
-  kind: StagedByKind;
-  name: string | null;
-  via: StagedVia;
-}
-
-/** Who a caller is (E-1.19's `kind`). */
-export type StagedByKind = "page" | "gateway_key";
-
-/** One change a staged edit makes (S-2.8). */
-export interface StagedChange {
-  path: string;
-  running: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  pending: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  applies: Applies;
-  staged_by: StagedBy | null;
-  restart_required: boolean;
-  needs_secret: boolean;
-  secret?: boolean;
-}
-
-/** How a change came (E-1.19's `via`). */
-export type StagedVia = "admin_api";
-
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
-export interface StatusReport {
-  profile: string | null;
-  progress: ProgressSummary;
-  models: string[];
-  loading_models: string[];
-}
-
-/** `POST /admin/switch-profile`'s answer (C-7.3). */
-export interface SwitchAnswer {
-  profile: string | null;
-  restart_required: boolean;
-}
-
-/** The profile to start with next time (C-7.3). */
-export interface SwitchRequest {
-  name?: string | null;
-}
-
-/** `GET /admin/system`'s body (S-12.10). */
-export interface SystemReport {
-  cpu: Cpu;
-  ram: Ram | null;
-  disk: Disk;
-  gpu_backend: string;
-  gpu_source: string;
-  gpu_note: string | null;
-  gpus: Card[];
-  hub: string;
 }

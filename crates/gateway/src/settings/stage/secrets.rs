@@ -118,11 +118,24 @@ struct Slot<'a> {
     applied_here: bool,
 }
 
-/// The address (`base_url`) of `entry` as JSON.
+/// The address (`base_url`) of `entry` as JSON, as [`address_sent`] makes
+/// it comparable.
 pub(super) fn address(entry: &Table) -> Option<Value> {
-    entry
+    let value = entry
         .get("base_url")
-        .map(|value| json(value, &|t| t.to_owned()))
+        .map(|value| json(value, &|t| t.to_owned()));
+    address_sent(value.as_ref())
+}
+
+/// The address `value` sent as compared with the current one: text with
+/// spaces around it and a trailing `/` removed (S-16.1, as the connect
+/// route compares them, S-16.27), so only that is no change of address;
+/// anything else as it is.
+pub(super) fn address_sent(value: Option<&Value>) -> Option<Value> {
+    value.map(|value| match value {
+        Value::String(text) => Value::String(text.trim().trim_end_matches('/').to_owned()),
+        other => other.clone(),
+    })
 }
 
 /// The entries of the array of tables `name` in `table`, each with its
@@ -161,7 +174,7 @@ fn slot<'a>(
     (entry, on_disk): (Option<&'a Table>, Option<&Table>),
     addressed: bool,
 ) -> Slot<'a> {
-    let sent = parent.get("base_url").cloned();
+    let sent = address_sent(parent.get("base_url"));
     Slot {
         setting,
         place,

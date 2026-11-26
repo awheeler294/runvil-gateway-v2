@@ -311,7 +311,15 @@ pub(super) fn now(
 ///
 /// 400 `malformed_request` when it is not UTF-8 once decoded.
 pub(super) fn name_asked(parts: &Parts) -> Result<Option<String>, ApiError> {
-    let query = parts.uri.query().unwrap_or_default();
+    name_in_query(parts.uri.query().unwrap_or_default())
+}
+
+/// The `?name=` of the query `query`: `None` when there is none.
+///
+/// # Errors
+///
+/// 400 `malformed_request` when it is not UTF-8 once decoded.
+pub(crate) fn name_in_query(query: &str) -> Result<Option<String>, ApiError> {
     let given = query.split('&').any(|field| {
         let key = field.split_once('=').map_or(field, |(key, _)| key);
         crate::auth::decode(key).as_deref() == Some("name")

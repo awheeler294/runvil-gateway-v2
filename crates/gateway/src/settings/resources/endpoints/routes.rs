@@ -185,7 +185,7 @@ fn list(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
 }
 
 /// The `{id}` of the path, decoded.
-fn id_of(request: &Request) -> Result<String, ApiError> {
+pub(super) fn id_of(request: &Request) -> Result<String, ApiError> {
     let raw = request
         .extensions()
         .get::<Params>()
@@ -196,7 +196,7 @@ fn id_of(request: &Request) -> Result<String, ApiError> {
 }
 
 /// Why the settings cannot be read for a write (logged; never a value).
-fn read_error(reason: &str) -> ApiError {
+pub(super) fn read_error(reason: &str) -> ApiError {
     tracing::error!("the settings cannot be read for an endpoint write: {reason}");
     ApiError::new(
         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -207,7 +207,7 @@ fn read_error(reason: &str) -> ApiError {
 }
 
 /// The file on disk as `GET /admin/config` shows it.
-fn on_disk(view: &View, staging: &Staging) -> Result<Map<String, Value>, ApiError> {
+pub(super) fn on_disk(view: &View, staging: &Staging) -> Result<Map<String, Value>, ApiError> {
     let saved: Vec<String> = staging
         .store
         .raw()
@@ -326,7 +326,7 @@ fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
 }
 
 /// A dry run's answer (E-1.4).
-fn dry_answer(run: dry_run::DryRun, revision: String) -> Response {
+pub(super) fn dry_answer(run: dry_run::DryRun, revision: String) -> Response {
     ok(&DryRunAnswer {
         dry_run: true,
         revision,

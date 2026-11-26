@@ -1,0 +1,34 @@
+{
+  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+  "models": [
+    {
+      "name": "anthropic/claude-sonnet-5-5",
+      "upstream": "claude-sonnet-5-5",
+      "kind": "chat",
+      "description": "Claude Sonnet",
+      "context": 1000000,
+      "thinking": "switchable",
+      "endpoints": [
+        "anthropic"
+      ],
+      "pending": null
+    },
+    {
+      "name": "openai/gpt-4o-mini",
+      "upstream": "gpt-4o-mini",
+      "context": 128000,
+      "endpoints": [
+        "openai"
+      ],
+      "pending": "changed"
+    },
+    {
+      "name": "openai/old-model",
+      "context": 8192,
+      "endpoints": [
+        "openai"
+      ],
+      "pending": "removed"
+    }
+  ]
+}

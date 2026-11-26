@@ -22,7 +22,7 @@
 use serde_json::{Map, Value};
 use toml::{Table, Value as Toml};
 
-use super::secrets::{address, labelled};
+use super::secrets::{address, address_sent, labelled};
 use crate::settings::problem::{Place, Problem, Problems};
 use crate::settings::view::config::label;
 use crate::settings::view::secrets::STARS;
@@ -113,7 +113,8 @@ fn headers(
     mut missing: Option<&mut Vec<String>>,
 ) {
     for (index, named, entry, before) in entries(config, "endpoint", current) {
-        let moved = before.is_some_and(|before| address(before) != entry.get("base_url").cloned());
+        let moved =
+            before.is_some_and(|before| address(before) != address_sent(entry.get("base_url")));
         let had = table_of(before, "headers");
         let Some(Value::Object(sent)) = entry.get_mut("headers") else {
             continue;

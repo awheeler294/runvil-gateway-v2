@@ -181,3 +181,15 @@ fn s16_24_a_staged_address_here_or_on_the_home_network_is_refused() {
     // An address outside is fine.
     assert!(staged_problems(&endpoint("https://api.openai.com/v1"), KEY).is_empty());
 }
+
+#[test]
+fn s16_24_s16_1_a_trailing_slash_is_the_file_s_address_left_unchanged() {
+    let endpoint = |url: &str| format!("{KEY}[[endpoint]]\nid = \"e\"\nbase_url = \"{url}\"\n");
+    let disk = endpoint("http://localhost:11434/v1");
+    assert!(staged_problems(&endpoint("http://localhost:11434/v1/"), &disk).is_empty());
+    let disk_slash = endpoint("http://localhost:11434/v1/");
+    assert!(staged_problems(&endpoint("http://localhost:11434/v1"), &disk_slash).is_empty());
+    for moved in ["http://localhost:11435/v1", "http://localhost:11434/v2"] {
+        assert_eq!(staged_problems(&endpoint(moved), &disk).len(), 1, "{moved}");
+    }
+}

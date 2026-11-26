@@ -1,0 +1,10 @@
+{
+  "name": "anthropic/claude-haiku-5",
+  "upstream": "claude-haiku-5",
+  "kind": "chat",
+  "context": 200000,
+  "thinking": "never",
+  "endpoints": [
+    "anthropic"
+  ]
+}

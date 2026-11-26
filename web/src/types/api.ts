@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry, NamedEntry, OnlineModelListEntry, Operation, SecretStatus, SettingEntry, Source, StagedChange, StagedVia } from "./api-2.ts";
-import type { Variable } from "./api-3.ts";
+import type { ModelListEntry, NamedEntry, OnlineModelListEntry, Operation, SecretStatus } from "./api-2.ts";
+import type { SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-3.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -186,8 +186,31 @@ export interface EndpointConnect {
 /** A connect's answers, for the OpenAPI document only. */
 export type EndpointConnectResult = EndpointStaged | DryRunAnswer;
 
+/** One connection with its headers (values shown as `"***"`). */
+export interface EndpointDetail {
+  id: string;
+  protocol: string;
+  base_url: string;
+  status: SecretStatus;
+  hint: string | null;
+  models: EndpointModel[];
+  headers: Record<string, unknown>;
+}
+
 /** A disconnect's answers, for the OpenAPI document only. */
 export type EndpointDisconnectResult = EndpointRemoved | DryRunAnswer;
+
+/** One connection as it will be once applied, with how it differs from what runs (E-1.6). */
+export interface EndpointItem {
+  id: string;
+  protocol: string;
+  base_url: string;
+  status: SecretStatus;
+  hint: string | null;
+  models: EndpointModel[];
+  headers: Record<string, unknown>;
+  pending: EntryPending | null;
+}
 
 /** `GET /admin/endpoints`' answer (S-16.26, E-1.1). */
 export interface EndpointList {
@@ -200,6 +223,33 @@ export interface EndpointList {
 export interface EndpointModel {
   name: string;
   upstream: string;
+}
+
+/** `GET /admin/endpoints/{id}`'s answer (E-1.10). */
+export interface EndpointOne {
+  revision: string;
+  endpoint: EndpointItem;
+  running: EndpointDetail | null;
+}
+
+/** `PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document only: the route reads the body itself. */
+export interface EndpointPatch {
+  api_key: string;
+  dominion: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  base_url?: string | null;
+  headers?: Record<string, unknown> | null;
+  id?: string | null;
+  protocol?: string | null;
+}
+
+/** A patch's answers, for the OpenAPI document only. */
+export type EndpointPatchResult = EndpointPatched | DryRunAnswer;
+
+/** A patch's answer (E-1.6). */
+export interface EndpointPatched {
+  staged: string[];
+  revision: string;
+  endpoint: EndpointItem;
 }
 
 /** A disconnect's answer (S-16.28). */
@@ -385,63 +435,6 @@ export interface LlamaReleaseChange {
 export interface LlamaReleaseNoteLink {
   label: string;
   url: string;
-}
-
-/** `GET /admin/llama/release-notes`'s answer (S-13.28). */
-export interface LlamaReleaseNotes {
-  matched: boolean;
-  installed_tag: string | null;
-  latest_tag: string | null;
-  changes: LlamaReleaseChange[];
-  total_changes: number;
-  truncated: boolean;
-  release_url: string | null;
-  error: string | null;
-}
-
-/** `POST /admin/llama/backend`'s answer (S-13.32). */
-export interface LlamaSwitch {
-  started: boolean;
-  reason: string | null;
-  message: string | null;
-  job: LlamaJob;
-}
-
-/** `POST /admin/llama/backend`'s body (S-13.32), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. Other keys are ignored. */
-export interface LlamaSwitchRequest {
-  backend: string;
-  confirm_large?: boolean | null;
-}
-
-/** `GET /admin/llama/update`'s answer (S-13.24). */
-export interface LlamaUpdate {
-  supported: boolean;
-  reason: string | null;
-  source: string;
-  release_repo: string;
-  installed_tag: string | null;
-  installed_at: string | null;
-  backend: string | null;
-  latest_tag: string | null;
-  update_available: boolean;
-  stale: boolean;
-  age_days: number | null;
-  update_size_bytes: number | null;
-  error: string | null;
-  job: LlamaJob;
-}
-
-/** `POST /admin/llama/update`'s body (S-13.25), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
-export interface LlamaUpdateRequest {
-  backend?: string | null;
-  confirm_large?: boolean | null;
-  force?: boolean | null;
-}
-
-/** `POST /admin/llama/update`'s answer (S-13.25). */
-export interface LlamaUpdateStarted {
-  started: boolean;
-  job: LlamaJob;
 }
 
 export * from "./api-2.ts";

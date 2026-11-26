@@ -1,0 +1,12 @@
+{
+  "staged": [
+    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+  ],
+  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+  "removed": {
+    "model": "openai/gpt-4o-mini",
+    "aliases": [
+      "mini"
+    ]
+  }
+}

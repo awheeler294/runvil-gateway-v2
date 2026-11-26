@@ -29,6 +29,8 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/config-dirty", None),
         ("GET", "/admin/settings/server", None),
         ("GET", "/admin/local-models", None),
+        ("GET", "/admin/models", None),
+        ("GET", "/admin/endpoints/e", None),
         ("GET", "/admin/aliases", None),
         ("GET", "/admin/aliases/a", None),
         ("GET", "/admin/profiles/p", None),
@@ -79,6 +81,8 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                     bare.starts_with("/admin/config")
                         || bare.starts_with("/admin/settings/")
                         || bare == "/admin/local-models"
+                        || bare == "/admin/models"
+                        || bare.starts_with("/admin/endpoints/")
                         || bare.starts_with("/admin/aliases")
                         || bare.starts_with("/admin/profiles/")
                         || bare == "/admin/hf/token"
