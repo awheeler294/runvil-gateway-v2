@@ -461,3 +461,48 @@ runs with `--no-tray`), new `tests/serving_stopped.rs`;
 What's left: milestone 16.24 (letting go of the lock and `gateway.json`,
 leaving when another Gateway starts), after the owner's answer on a
 llama.cpp install still running.
+
+## Done: 16.24 The tray after a serving error, part b (milestone 16.24)
+
+What the Gateway now does (item 1, S-1.28, D-135, decision 485):
+- **It lets go while it stays in the tray.** After serving stops on an
+  error with the tray shown (a bind failure at start-up, or the listener
+  stopping later), the Gateway stops its model servers and downloads,
+  removes its `gateway.json` (another Gateway's is left alone) and lets go
+  of the instance lock. The log says `let go of gateway.json and the
+  instance lock, so a fresh Gateway can start`. Workshop's relaunch, or the
+  owner starting the Gateway again, now brings up a fresh Gateway, which
+  serves if the cause is gone.
+- **It leaves when another Gateway starts.** Every tenth of a second it
+  checks whether the lock is free, letting go again at once. As soon as
+  another process holds it, it logs `another Gateway took the instance
+  lock: this stopped one leaves the tray and exits`, removes its icon and
+  exits with a non-zero status (accepted). So at most one Gateway icon
+  shows. A launch that hits the brief check finds the lock held for a
+  moment, waits like any second launch, and takes it.
+- **A llama.cpp install still running (proposed decision, separate and
+  easy to drop).** Before letting go of the lock, it waits for a llama.cpp
+  install, update or switch still running to end, for at most 10 minutes
+  (half the spec's longest request wait, the 20-minute first word, S-8.5).
+  After that it lets go anyway. So a fresh Gateway's start-up repair never
+  works on the llama.cpp folder while this one is still writing into it.
+  `gateway.json` goes before this wait. Quit or Ctrl+C end the wait at once.
+- Quit (or Ctrl+C or the console closing) still exits with a non-zero
+  status. Without a tray it still logs and exits at once, non-zero. The
+  stay itself has no time limit (D-135); every wait inside it has one.
+
+Check by hand (the tray is an inside-tested exception), after 16.23's
+check: while the stopped Gateway shows its tray, free the port (close the
+other program), fix nothing else, and start the Gateway again. The new
+one serves with its own icon, and the stopped one's icon goes within a
+second.
+
+Files: `crates/gateway/src/startup.rs` (the lock is handed to serving),
+`startup/stopped.rs`, `stopped-tests.rs`, `startup/tray.rs` (comment);
+`crates/gateway/README.md`; `crates/gateway-conformance/tests/serving_stopped.rs`;
+`not-yet-built.txt` (S-1.28's line is gone: fully built).
+
+What's left: nothing in this note's section 5. The owner's answer on the
+llama.cpp wait (keep it, change its limit, or drop it).
+
+**Review notes (16.24), left as they are:** a fresh Gateway that wins the lock rotates the log while the stopped one may still hold it open for up to about 100 ms; on Windows the rename can then fail, and the fresh Gateway notes "cannot rotate" and appends to the old log (cosmetic; it still starts). During the llama.cpp wait (at most 10 minutes) gateway.json is gone but the lock is held, so a launch in that window waits 30 s and fails, by design.

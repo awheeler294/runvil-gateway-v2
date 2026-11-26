@@ -196,8 +196,12 @@ while its start-up work runs, `Running - ready`, `Running - <progress
 text>` while busy, `Error - serving stopped` with a second greyed line
 giving the reason, such as `Port 52011 is in use`, which then stays until
 Quit with Settings greyed, also when the address cannot be bound at
-start-up; Quit then exits with a non-zero status, and without a tray the
-Gateway exits at once, S-1.28, `startup::stopped`), Workshop (starts
+start-up; meanwhile its model servers are stopped and it lets go of
+`gateway.json` and the instance lock, once a llama.cpp install, update or
+switch still running has ended (at most 10 minutes), so a fresh Gateway
+can start, and it leaves by itself as soon as one does; Quit or leaving
+exits with a non-zero status, and without a tray the Gateway exits at
+once, S-1.28, `startup::stopped`), Workshop (starts
 `runvil-workshop.exe` from the Gateway's folder; disabled when it is not
 there), Settings (opens the Settings URL), Launch at Login (ticked when
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` has the value

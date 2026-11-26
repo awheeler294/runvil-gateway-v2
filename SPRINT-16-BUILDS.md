@@ -48,3 +48,5 @@ on what's new. Newest last.
   When the Gateway listens beyond this computer, a request only counts as coming from the Gateway's own address if it names this computer; a website using another name can never borrow that trust. Nothing changes for Workshop or for the usual setup on this computer only.
 - **16.23, spec update fixes part 6a: the tray says why serving stopped.**
   After a serving error the tray shows a second line with the reason (like "Port 52011 is in use"); if the port can't be used at start, the Gateway now stays in the tray to tell you, instead of vanishing. Pushed together with 16.24.
+- **16.24, spec update fixes part 6b: a stopped Gateway makes way for a fresh one.**
+  After a serving error the Gateway stops its models, removes its address file and lets go, so Workshop can start a fresh Gateway; the old tray icon then leaves by itself (your decision 485). It first waits up to 10 minutes for a llama.cpp install still running (your answer pending).

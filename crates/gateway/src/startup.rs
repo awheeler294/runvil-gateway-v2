@@ -10,8 +10,9 @@
 //! the discovery file is written goes to the log with its causes (to
 //! standard error only, before logging starts), and the
 //! process exits with a non-zero status; but a listener that cannot be
-//! bound keeps a Gateway showing a tray in it until Quit ([`stopped`],
-//! S-1.28), as does serving that stops by itself later. A launch that loses the lock
+//! bound keeps a Gateway showing a tray in it until Quit, having let go of
+//! `gateway.json` and the instance lock, until another Gateway starts
+//! ([`stopped`], S-1.28), as does serving that stops by itself later. A launch that loses the lock
 //! never touches the running Gateway's log. Once the discovery file is
 //! written, the Settings URL is printed or opened as the command line asks
 //! ([`hand_off`], C-3.6; S-1.1 step 5) and the tray appears unless the
@@ -194,7 +195,9 @@ pub(crate) fn start_logging(sink: &Sink, places: &Places, notes: &[String]) {
     }
 }
 
-/// Serves until stopped, holding `lock` until the end. Logging must be on.
+/// Serves until stopped, holding `lock` until the end, or until serving
+/// stopped on an error with the tray shown lets go of it (S-1.28). Logging
+/// must be on.
 pub(crate) fn serve(
     places: &Places,
     lock: File,
@@ -203,6 +206,8 @@ pub(crate) fn serve(
 ) -> ExitCode {
     // The tray icon, once shown; it goes last, as the process exits.
     let mut shown = None;
+    // Let go of early when serving stopped with the tray shown (S-1.28).
+    let mut lock = Some(lock);
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -214,7 +219,7 @@ pub(crate) fn serve(
                     places,
                     (secrets, level),
                     (launch, profile.as_deref()),
-                    &mut shown,
+                    (&mut shown, &mut lock),
                 ),
                 RUNTIME_END_LIMIT,
             )
@@ -381,7 +386,7 @@ async fn serving(
     places: &Places,
     (secrets, level): (&Secrets, &Level),
     (launch, profile): (Launch, Option<&str>),
-    shown: &mut Option<tray::Tray>,
+    (shown, lock): (&mut Option<tray::Tray>, &mut Option<File>),
 ) -> Result<(), StartError> {
     let pid = std::process::id();
     let registry = registry::for_this_run();
@@ -393,7 +398,7 @@ async fn serving(
         Err(source) => {
             let address = settings.bind;
             let error = StartError::Bind { address, source };
-            return stopped::bind_failed(error, launch, places, registry, shown).await;
+            return stopped::bind_failed(error, launch, places, registry, (shown, lock)).await;
         }
     };
     let address = listener.local_addr().map_err(StartError::LocalAddress)?;
@@ -466,13 +471,16 @@ async fn serving(
             stop.request();
             stop_work(&downloads, &models, close, Some(&mut server), STOP_GRACE).await;
         }
-        // The stop's work is done with the error and its reason shown, and
-        // the tray keeps them until Quit (S-1.28, D-135); then event streams
-        // end and the icon goes as the process exits. Without a tray the
-        // Gateway ends at once.
+        // The stop's work is done with the error and its reason shown,
+        // `gateway.json` and the lock are let go, and the tray keeps them
+        // until Quit or another Gateway starts (S-1.28, D-135); then event
+        // streams end and the icon goes as the process exits. Without a
+        // tray the Gateway ends at once.
         (Err(error), Some(tray)) => {
             let work = stop_work(&downloads, &models, close, None, STOP_GRACE);
-            stopped::hold(tray, error, work, stop_asked(&stop)).await;
+            let gone = stopped::let_go(places, lock, Some(&gate.llama.job));
+            let another = stopped::taken_elsewhere(&places.instance_lock, tray::LOOK_EVERY);
+            stopped::hold(tray, error, (work, gone), (stop_asked(&stop), another)).await;
             stop.request();
         }
         (Err(_), None) => {}

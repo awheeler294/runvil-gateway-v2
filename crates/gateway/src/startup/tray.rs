@@ -14,8 +14,9 @@
 //! (C-7.4), and `Error - serving stopped` once serving stopped on an error,
 //! with a second disabled line right below it giving the reason in one
 //! short plain line, such as `Port 52011 is in use` (S-1.28, D-133); the
-//! icon then stays, with Settings greyed, until Quit (D-135,
-//! [`super::stopped`]; OVERNIGHT-DECISIONS.md 113 to 119, 126). Once a
+//! icon then stays, with Settings greyed, until Quit or until another
+//! Gateway starts (D-135, [`super::stopped`]; OVERNIGHT-DECISIONS.md 113 to
+//! 119, 126). Once a
 //! stop has begun, the icon stays with its status line and menu as they
 //! were (C-3.9 has no other line) and goes only as the process exits, so a
 //! Gateway still running is never left without it (the owner's bug of
