@@ -2903,3 +2903,11 @@ The owner is asleep; these are within the spec and easy to change later.
    need Fable work first: 21 and 23 (need 11), 24 (needs 23), 16 (needs
    15), 30 with 34b (needs 18), 36 (needs 21), 40 and 41 (need most
    features).
+
+483. **The key box is a masked text box (the conductor, 2026-11-26,
+   following the owner's sign-in rule):** S-20.20's "hidden-text box" is a
+   plain text box with masked characters and autocomplete off; the page
+   has no password-type field anywhere, because one can wake Chrome's
+   password manager and its Windows blank-password check
+   (KNOWN-PROBLEMS.md, the sprint-4 lockout). A browser test checks there
+   is none.
