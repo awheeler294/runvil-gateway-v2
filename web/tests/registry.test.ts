@@ -52,14 +52,14 @@ test("page_registry_refuses_a_second_screen_at_one_address_and_honours_modes", (
 });
 
 test("page_registry_lists_the_settings_sections_by_their_order_and_refuses_a_second_at_one_address", () => {
-  const llama = { slot: "settings", key: "llama-cpp", label: "llama.cpp", order: 30, modes: ["browser", "panel"], mount: draw } satisfies Part;
+  const llama = { slot: "settings", key: "engines", label: "Engines", order: 30, modes: ["browser", "panel"], mount: draw } satisfies Part;
   const system = { slot: "settings", key: "system", label: "System", order: 10, modes: ["browser"], mount: draw } satisfies Part;
   registerPart(llama);
   registerPart(system);
   assert.deepEqual(sectionsFor("browser"), [system, llama]);
   assert.deepEqual(sectionsFor("panel"), [llama]);
   assert.equal(partsFor("titlebar.right", "browser").includes(llama as never), false, "a section is no frame part");
-  assert.throws(() => registerPart({ ...llama, label: "again" }), { message: /the settings section llama-cpp is signed up twice/ });
+  assert.throws(() => registerPart({ ...llama, label: "again" }), { message: /the settings section engines is signed up twice/ });
   for (const bad of ["", "Upper", "a/b", "a b"]) {
     assert.throws(() => registerPart({ ...llama, key: bad }), { message: /is not a plain lower-case name/ }, bad);
   }

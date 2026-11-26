@@ -50,3 +50,5 @@ on what's new. Newest last.
   After a serving error the tray shows a second line with the reason (like "Port 52011 is in use"); if the port can't be used at start, the Gateway now stays in the tray to tell you, instead of vanishing. Pushed together with 16.24.
 - **16.24, spec update fixes part 6b: a stopped Gateway makes way for a fresh one.**
   After a serving error the Gateway stops its models, removes its address file and lets go, so Workshop can start a fresh Gateway; the old tray icon then leaves by itself (your decision 485). It first waits up to 10 minutes for a llama.cpp install still running (your answer pending).
+- **16.14, feature 34a follow-up: Settings > Engines.**
+  The Settings section "llama.cpp" is now called Engines, with llama.cpp shown inside it under its own heading (your decision 479); everything in it works as before.

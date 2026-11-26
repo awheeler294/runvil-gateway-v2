@@ -1,6 +1,6 @@
-// Draws the llama.cpp section (S-20.31) and connects it to the Gateway: the
-// llama.cpp routes through the page's calls (in Workshop's panel, through
-// the bridge), a refusal shown as its message (S-20.6), and the job asked
+// Draws llama.cpp inside the Engines section (S-20.31, decision 479) and
+// connects it to the Gateway: the llama.cpp routes through the page's calls
+// (in Workshop's panel, through the bridge), a refusal shown as its message (S-20.6), and the job asked
 // every second only while the page shows (core/poll.ts). Each card is
 // drawn again only when what it shows changed, so the job's progress every
 // second never replaces a button under the mouse.
@@ -67,11 +67,13 @@ function place(host: HTMLElement): (key: unknown, draw: () => HTMLElement[]) => 
 
 /** Draws the section into `host`; gives what closes it. */
 export function draw(host: HTMLElement): Stop {
+  // Inside Engines (decision 479), llama.cpp under its own heading.
+  const heading = element("h2", "rv-llama-heading", "llama.cpp");
   const note = element("p", "rv-llama-page-note", "The program that runs local models.");
   const job = element("div", "rv-llama-place");
   const main = element("div", "rv-llama-place");
   const builds = element("div", "rv-llama-place");
-  host.append(note, job, main, builds);
+  host.append(heading, note, job, main, builds);
   const places = { job: place(job), main: place(main), builds: place(builds) };
   // Pressed only after the section is open.
   const act: Act = (press) => llama.press(press);

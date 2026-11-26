@@ -1,6 +1,6 @@
 // Draws the Settings screen (decision 281): the side list of the sections
 // that signed up and show in this mode, in their order (the design's order:
-// System, Gateway, llama.cpp, Workshop, Dominions, Endpoints, Tools, About),
+// System, Gateway, Engines, Workshop, Dominions, Endpoints, Tools, About),
 // and the chosen one beside it. `#/settings` alone shows the first section
 // (S-20.7 names System for it, and System is first in the order).
 

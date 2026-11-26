@@ -266,6 +266,11 @@
 }
 
 /* src/parts/llama-cpp/llama.css */
+.rv-llama-heading {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
 .rv-llama-page-note {
   color: var(--faint2);
   font-size: 13px;

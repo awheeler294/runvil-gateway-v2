@@ -1,7 +1,8 @@
-// Settings and its llama.cpp section (R-72; decisions 280 and 281, the
-// owner's approved sketch sketches/llama-cpp.html): the rail's Settings item
-// opens the screen with only the sections built (System, then llama.cpp,
-// whose own address shows it); the Gateway's
+// Settings and its Engines section with llama.cpp inside (R-72; decisions
+// 280, 281 and 479, the owner's approved sketches sketches/llama-cpp.html and
+// sketches/remote-page-v2.html): the rail's Settings item opens the screen
+// with only the sections built (System, then Engines at
+// `#/settings/engines`, which shows llama.cpp under its heading); the Gateway's
 // own install with its release, build, age, update and "What's new" (links
 // only to GitHub, everything else as text); the builds with Switch; the
 // questions before a large download, cutting off a reply and replacing the
@@ -191,11 +192,11 @@ const directly = (page: Page, gateway: Parameters<typeof inBrowser>[1]): Open =>
   callsFrom: gateway.origin,
 });
 
-/** Opens Settings from the rail (System first), then its llama.cpp section. */
+/** Opens Settings from the rail (System first), then its Engines section. */
 async function openSettings(root: Root): Promise<void> {
   await root.locator(".rv-rail-item", { hasText: "Settings" }).click();
   await expect(root.locator(".rv-screen-name")).toHaveText("Settings");
-  await root.locator(".rv-set-item", { hasText: "llama.cpp" }).click();
+  await root.locator(".rv-set-item", { hasText: "Engines" }).click();
   await expect(root.locator(".rv-llama-page-note")).toBeVisible();
 }
 
@@ -213,13 +214,15 @@ async function settingsShowsLlama(page: Page, open: Open): Promise<void> {
   expect(new URL(opened.frame().url()).hash).toBe("#/settings");
   await expect(root.locator(".rv-rail-item.rv-active .rv-rail-label")).toHaveText("Settings");
   // Only the sections built, in the design's order: System (shown at
-  // #/settings), then llama.cpp at its own address.
+  // #/settings), then Engines (decision 479) at its own address, with
+  // llama.cpp inside under its own heading.
   const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "llama.cpp"]);
+  await expect(sections).toHaveText(["System", "Engines"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
   await sections.nth(1).click();
-  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/llama-cpp");
+  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/engines");
   await expect(sections.nth(1)).toHaveAttribute("aria-current", "page");
+  await expect(root.locator(".rv-llama-heading")).toHaveText("llama.cpp");
   await expect(root.locator(".rv-llama-page-note")).toHaveText("The program that runs local models.");
 
   const installed = root.locator(".rv-llama-installed");

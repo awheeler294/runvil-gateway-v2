@@ -149,7 +149,7 @@ async function openSystem(opened: Opened): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Settings");
   expect(new URL(opened.frame().url()).hash).toBe("#/settings");
   const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "llama.cpp"]);
+  await expect(sections).toHaveText(["System", "Engines"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
   await expect(root.locator(".rv-caches-card")).toBeVisible();
 }

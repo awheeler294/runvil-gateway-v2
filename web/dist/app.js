@@ -2366,11 +2366,12 @@
     };
   }
   function draw2(host) {
+    const heading = element("h2", "rv-llama-heading", "llama.cpp");
     const note = element("p", "rv-llama-page-note", "The program that runs local models.");
     const job = element("div", "rv-llama-place");
     const main = element("div", "rv-llama-place");
     const builds = element("div", "rv-llama-place");
-    host.append(note, job, main, builds);
+    host.append(heading, note, job, main, builds);
     const places = { job: place(job), main: place(main), builds: place(builds) };
     const act = (press) => llama.press(press);
     const llama = openLlama(PAGE2, (view) => {
@@ -2384,8 +2385,8 @@
   // src/parts/llama-cpp/register.ts
   registerPart({
     slot: "settings",
-    key: "llama-cpp",
-    label: "llama.cpp",
+    key: "engines",
+    label: "Engines",
     order: 30,
     modes: ["browser", "panel"],
     mount: draw2
