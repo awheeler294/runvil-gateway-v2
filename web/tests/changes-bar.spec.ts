@@ -344,7 +344,8 @@ async function revertAsksFirst(page: Page, open: Open): Promise<void> {
   });
   await review(root).locator(".rv-review-revert").click();
   await question.locator(".rv-cbar-yes").click();
-  await expect(problem(root)).toHaveText("The settings changed since you opened this. Check your change and save again.");
+  // Decision 477's words for a 412 on Revert.
+  await expect(problem(root)).toHaveText("The settings changed since you opened this. Look over the changes and choose Revert again.");
 
   fake.replies.revert.push({ status: 200, body: { reverted: ["gateway.toml.next"] } });
   await bar(root).locator(".rv-cbar-revert").click();

@@ -1,0 +1,305 @@
+/* Add a model, Remote in the owner's design (gist revision a1793bd) and the
+   approved sketch (sketches/remote-page.html): "Sheet generated" and
+   Refresh, the kind chips in the orange Add a model family, the providers
+   (320 px) and the chosen one's panel, the sheet's states. A logo sits in
+   its tile unchanged (decision 478): the dark tile of the design, or a
+   light one for OpenAI's and Baidu's. */
+
+.rv-prov-controls {
+  padding: 16px 20px 12px;
+}
+
+.rv-prov-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rv-prov-generated {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint2);
+}
+
+.rv-prov-refresh {
+  font: inherit;
+  font-size: 12px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 13px;
+  cursor: pointer;
+}
+
+.rv-prov-refresh:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.rv-prov-refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.rv-prov-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  padding: 3px;
+}
+
+.rv-prov-chip {
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 13px;
+  border-radius: 18px;
+  border: none;
+  background: none;
+  color: var(--faint2);
+  cursor: pointer;
+}
+
+.rv-prov-chip:hover {
+  color: var(--text);
+}
+
+.rv-prov-chip.rv-on {
+  background: rgba(255, 138, 30, 0.14);
+  color: var(--accent);
+}
+
+.rv-prov-chips[hidden],
+.rv-prov-state[hidden],
+.rv-prov-split[hidden],
+.rv-prov-empty[hidden],
+.rv-prov-spin[hidden],
+.rv-prov-again[hidden] {
+  display: none;
+}
+
+/* The sheet's states. */
+
+.rv-prov-state,
+.rv-prov-ph {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 360px;
+  padding: 60px 24px;
+  text-align: center;
+  color: var(--faint2);
+  border-top: 1px solid var(--line);
+}
+
+.rv-prov-ph {
+  height: 100%;
+  border-top: none;
+}
+
+.rv-prov-state b,
+.rv-prov-ph b {
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 14px;
+  max-width: 560px;
+  overflow-wrap: anywhere;
+}
+
+.rv-prov-ph span {
+  font-size: 12.5px;
+  max-width: 380px;
+  line-height: 1.5;
+}
+
+.rv-prov-spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  animation: rv-prov-spin 0.7s linear infinite;
+}
+
+@keyframes rv-prov-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The list. */
+
+.rv-prov-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rv-prov-list {
+  flex: 0 0 320px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.rv-prov-head {
+  padding: 12px 16px 8px;
+  font-size: 12px;
+  color: var(--faint2);
+  letter-spacing: 0.03em;
+}
+
+.rv-prov-empty {
+  padding: 40px 16px;
+  margin: 0;
+  text-align: center;
+  color: var(--faint2);
+  font-size: 12.5px;
+}
+
+.rv-prov-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rv-prov-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 16px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-left: 2px solid transparent;
+  cursor: pointer;
+}
+
+.rv-prov-pick:hover:not(:disabled),
+.rv-prov-row.rv-selected .rv-prov-pick {
+  background: var(--panel-2);
+}
+
+.rv-prov-row.rv-selected .rv-prov-pick {
+  border-left-color: var(--accent);
+}
+
+.rv-prov-row.rv-greyed .rv-prov-pick {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.rv-prov-mark,
+.rv-prov-dlogo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+}
+
+.rv-prov-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.rv-prov-dlogo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.rv-prov-mark.rv-prov-light,
+.rv-prov-dlogo.rv-prov-light {
+  background: #ffffff;
+}
+
+.rv-prov-logo {
+  display: block;
+  object-fit: contain;
+}
+
+.rv-prov-mark .rv-prov-rounded {
+  border-radius: 5px;
+}
+
+.rv-prov-dlogo .rv-prov-rounded {
+  border-radius: 7px;
+}
+
+.rv-prov-letters {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}
+
+.rv-prov-dlogo .rv-prov-letters {
+  font-size: 18px;
+}
+
+.rv-prov-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rv-prov-name {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-prov-none {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--faint2);
+}
+
+.rv-prov-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--faint2);
+  white-space: nowrap;
+}
+
+.rv-prov-tier {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.rv-prov-tier.rv-tier-prime {
+  color: var(--good);
+  border-color: rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+}
+
+.rv-prov-tier.rv-tier-aggregator {
+  color: #8fb4ff;
+  border-color: rgba(77, 141, 254, 0.35);
+  background: rgba(77, 141, 254, 0.08);
+}

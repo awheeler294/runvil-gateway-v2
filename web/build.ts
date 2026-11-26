@@ -1,6 +1,8 @@
 // Builds the page (R-71, R-91) into dist/: app.js and app.css from the
 // TypeScript in src/, index.html copied as it is, the Runvil icon's
-// `.png` files from src/icons/ into icons/ (C-8.1). app.js ends with one
+// `.png` files from src/icons/ into icons/ (C-8.1), and the providers'
+// logos (`.svg`, decision 478) from src/icons/providers/ into
+// icons/providers/, unchanged; their notes stay in the source. app.js ends with one
 // block comment holding the license of each library bundled into it
 // (package.json's `dependencies`); no other file carries them, since C-8.1
 // names the page's files.
@@ -99,7 +101,8 @@ async function main(): Promise<void> {
     outdir: out,
   });
   cpSync(join(src, "index.html"), join(out, "index.html"));
-  copyIcons(join(src, "icons"), join(out, "icons"));
+  copyIcons(join(src, "icons"), join(out, "icons"), ".png");
+  copyIcons(join(src, "icons", "providers"), join(out, "icons", "providers"), ".svg");
 }
 
 /** licenses() as one block comment for the end of app.js; any `*` + `/` inside is split so it cannot close the comment early. */
@@ -121,11 +124,11 @@ function licenses(): string {
   return parts.join("\n");
 }
 
-/** Copies the `.png` files of `from` (the Runvil icon, C-8.1) into `to`. */
-function copyIcons(from: string, to: string): void {
+/** Copies the files of `from` ending in `extension` (the Runvil icon, C-8.1; the providers' logos) into `to`. */
+function copyIcons(from: string, to: string, extension: string): void {
   mkdirSync(to, { recursive: true });
   for (const entry of readdirSync(from, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith(".png")) {
+    if (entry.isFile() && entry.name.endsWith(extension)) {
       cpSync(join(from, entry.name), join(to, entry.name));
     }
   }

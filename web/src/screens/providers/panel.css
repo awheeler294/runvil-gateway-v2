@@ -1,0 +1,227 @@
+/* A provider's panel on Add a model, Remote, in the owner's design (gist
+   revision a1793bd): the head with its mark, tier, count and "live" or
+   "stale"; the stale note; the type and family boxes, the add button and
+   "✓ Key set"; its models with tick boxes, snapshots, context and ability
+   chips. */
+
+.rv-prov-details {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.rv-prov-dhead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rv-prov-dmain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rv-prov-dtitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.rv-prov-dsub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.rv-prov-stale-note {
+  margin: 16px 0 4px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #e8b06a;
+  background: rgba(232, 161, 58, 0.08);
+  border: 1px solid rgba(232, 161, 58, 0.3);
+  border-radius: 8px;
+}
+
+.rv-prov-pickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.rv-prov-type,
+.rv-prov-family {
+  font: inherit;
+  font-size: 12px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+.rv-prov-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--accent-dim);
+  background: linear-gradient(180deg, rgba(255, 138, 30, 0.18), rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.rv-prov-add:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rv-prov-keyset {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--good);
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+  border-radius: 20px;
+  padding: 5px 13px;
+}
+
+.rv-prov-models {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.rv-prov-nomodels {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--faint2);
+  font-size: 12.5px;
+}
+
+.rv-prov-mrow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+
+.rv-prov-mrow:last-child {
+  border-bottom: none;
+}
+
+.rv-prov-mrow.rv-prov-is-added {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.rv-prov-mrow.rv-prov-variant {
+  padding-left: 40px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rv-prov-tick {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rv-prov-added {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--good);
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+  border-radius: 20px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.rv-prov-mmain {
+  min-width: 0;
+}
+
+.rv-prov-mname {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rv-prov-variant .rv-prov-mname {
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.rv-prov-snaps {
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 2px 9px;
+  margin-left: 9px;
+  cursor: pointer;
+}
+
+.rv-prov-mmeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--faint2);
+}
+
+.rv-prov-mright {
+  text-align: right;
+}
+
+.rv-prov-mctx {
+  font-size: 12.5px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.rv-prov-mctx b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rv-prov-mcaps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.rv-prov-mcap {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+}

@@ -8,16 +8,19 @@
 // Apply shows "Applying…" until the answer; a refusal (422 with every
 // problem, 409 for a hand edit, 500, 503) is shown in the review, the edit
 // still staged; a 412 shows the new review instead (E-3.4). Revert asks
-// first in the page's own panel (S-20.6). After an apply needing a restart,
+// first in the page's own panel (S-20.6); a 412 there shows the new review
+// with decision 477's words. After an apply needing a restart,
 // the restart notice is shown until the page is reopened.
 
 import type { ApplyOutcome, Changes, RevertOutcome } from "../../services/changes.ts";
-import { STALE } from "../../services/refusals.ts";
 import { RESTART_LINE, RESTART_NOTICE, type Review, type ReviewRow } from "../../services/review.ts";
 import type { Stop } from "../../core/store.ts";
 
 export type { ApplyOutcome, Changes, RevertOutcome, Review, ReviewRow };
-export { RESTART_LINE, RESTART_NOTICE, STALE };
+export { RESTART_LINE, RESTART_NOTICE };
+
+/** The words for a 412 on Revert (decision 477): the review is read again, to look over. */
+export const STALE_REVERT = "The settings changed since you opened this. Look over the changes and choose Revert again.";
 
 /** The bar's words (S-20.21). */
 export const BAR_TITLE = "Changes not applied yet";
@@ -225,7 +228,7 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
           asking = false;
           problem = null;
           render();
-          outcome(await store.revert(), STALE);
+          outcome(await store.revert(), STALE_REVERT);
           break;
       }
       render();

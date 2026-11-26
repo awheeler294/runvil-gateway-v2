@@ -22,6 +22,8 @@ fn the_built_page_is_packed_in_sorted_with_content_types() {
         ("app.js", "text/javascript; charset=utf-8"),
         ("app.css", "text/css; charset=utf-8"),
         ("icons/runvil-icon.png", "image/png"),
+        // A provider's logo (decision 478), copied by web/build.ts.
+        ("icons/providers/openai.svg", "image/svg+xml"),
     ] {
         assert_eq!(find(name).unwrap().content_type, kind, "{name}");
     }

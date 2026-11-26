@@ -22,7 +22,7 @@ import {
   RESTART_NOTICE,
   type Review,
   type RevertOutcome,
-  STALE,
+  STALE_REVERT,
   countText,
   openBar,
   revertQuestion,
@@ -228,8 +228,8 @@ test("s20_21_s20_6_revert_asks_first_in_the_pages_own_panel", async () => {
   f.reverts.push({ kind: "stale", review: review(2) });
   await f.bar.press({ does: "revert" });
   await f.bar.press({ does: "yes" });
-  assert.equal(f.view()?.review?.problem, STALE, "a 412 on Revert says the settings changed");
-  assert.equal(STALE, "The settings changed since you opened this. Check your change and save again.");
+  assert.equal(f.view()?.review?.problem, STALE_REVERT, "a 412 on Revert says the settings changed");
+  assert.equal(STALE_REVERT, "The settings changed since you opened this. Look over the changes and choose Revert again.");
 
   f.reverts.push({ kind: "reverted" });
   await f.bar.press({ does: "revert" });

@@ -21,3 +21,6 @@ on what's new. Newest last.
 - **16.10, feature 29a part 29a-2 b: chats with Anthropic's own models.**
   A connection written with `protocol = "anthropic"` (PLAN-29a-2.md, "Done" note) now answers chats from Workshop,
   plain or streamed; your key goes only to Anthropic, once, and never to another address a redirect points at.
+- **16.5, feature 34a part c: Add a model, Remote: the providers list.**
+  The page's "Add a model" for online providers shows the cloud model sheet's providers with their real logos (where
+  allowed) and their models; you can browse and tick, but adding comes with 16.7. Not on the menu until 16.6.

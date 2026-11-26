@@ -1,8 +1,14 @@
 # Provider logos (decision 477, recorded 2026-11-26)
 
 Each file is a clean rebuild of the downloaded original: only `<svg viewBox>`,
-`<title>` and `<path fill d>`; the path data is copied unchanged. The page's
-logo tiles are dark (`#0c0e14`, 46 px in the list, 56 px in the details).
+`<title>` and `<path fill d>`; the path data is copied unchanged. `web/build.ts`
+copies them unchanged into `dist/icons/providers/`. The page's logo tiles
+are 46 px in the list and 56 px in the details; the logo itself is shown at
+24 px and 32 px, never larger than Runvil's 32 px mark
+(`web/src/screens/providers/logos.ts`). Decision 478: OpenAI's black logo
+and Baidu's blue sit on a light tile (`#ffffff`); the white logos
+(OpenRouter, Mistral, ElevenLabs, Deepgram, Soniox) on the design's dark
+tile (`#0c0e14`); Soniox's icon is shown with rounded corners.
 A logo here is a company's trademark: the icon collection's licence covers
 the drawing only, so each company's own rules below still apply. Every
 company also forbids implying endorsement or partnership; show the logo
@@ -10,13 +16,13 @@ only to name the provider, never larger than Runvil's own mark.
 
 | File | Source | Licence / terms | Guidelines | Rules for the page |
 |---|---|---|---|---|
-| openai.svg | https://openai.com/brand/ (Blossom_Light.svg, images.ctfassets.net/kftzwdyauwt9/3hUGLn3ypllZ0oa01qOYVq/…/Blossom_Light.svg) | OpenAI Marks usage terms on the brand page: use only when it directly relates to OpenAI services; permission non-exclusive, revocable | https://openai.com/brand/ | Official colour is black (kept). Don't add colours, stretch, crop or alter; not over busy images; keep the prescribed clear space (the viewBox is the brand page's clear-space box, so scale the whole file); don't feature it more prominently than our own name. **Open point:** the page shows no white Blossom for dark backgrounds; on the dark tile either use a light tile behind it or get the owner's OK for white. |
+| openai.svg | https://openai.com/brand/ (Blossom_Light.svg, images.ctfassets.net/kftzwdyauwt9/3hUGLn3ypllZ0oa01qOYVq/…/Blossom_Light.svg) | OpenAI Marks usage terms on the brand page: use only when it directly relates to OpenAI services; permission non-exclusive, revocable | https://openai.com/brand/ | Official colour is black (kept). Don't add colours, stretch, crop or alter; not over busy images; keep the prescribed clear space (the viewBox is the brand page's clear-space box, so scale the whole file); don't feature it more prominently than our own name. Shown black on a light tile (decision 478): the brand page offers no white Blossom. |
 | openrouter.svg | https://openrouter.ai/brand (glyph-cloud.svg, the "Cloud" glyph for dark backgrounds) | OpenRouter brand page (assets offered for download) | https://openrouter.ai/brand | Colour `#FCFCFE` on dark (the "Volt" `#C8FF00` glyph is the other dark-background choice). Don't stretch, recolour or remix. |
 | mistral.svg | Simple Icons 16.38.1, `mistralai` (https://github.com/simple-icons/simple-icons) | CC0-1.0 (drawing); Mistral: "Partners and collaborators are welcome to use our brand" | https://mistral.ai/brand | Shown white: the official monochrome icon (Icon-Mistral-White.png). Mistral prefers the gradient icon, which is PNG only on its page (could not be fetched; it would need its own rebuild). Don't recolour (white or the official gradient only), stretch, rotate, frame, or put on a coloured background; respect clear space. |
 | elevenlabs.svg | https://elevenlabs.io/brand (elevenlabs-symbol.svg) | ElevenLabs brand guidelines for third-party materials | https://elevenlabs.io/brand | Black or white only (white here, for the dark tile). Clear space: the holding shape is 3× the symbol's height (the 876 viewBox includes it; scale the whole file). Never redraw the symbol as "II" or "11". |
 | deepgram.svg | https://design.dx.deepgram.com/brand/foundations/logos (lettermark-dark.svg) | Deepgram brand resources (newsroom media kit) | https://deepgram.com/company/newsroom | Black or white only (white, the dark-background file). Not the green from other sources. No size or clear-space numbers published. |
 | soniox.svg | https://soniox.com/brand (soniox-icon-black-white.svg) | Soniox brand page | https://soniox.com/brand | Icon = black square with white wordmark. Always with a corner radius matching the surface (the tile's rounded corners do this). Monochrome preferred (white on dark); generous space. |
-| baidu.svg | Simple Icons 16.38.1, `baidu` (source baidu.com) | CC0-1.0 (drawing); no Baidu guidelines found | none published | Colour `#2932E1` (Simple Icons' listed brand colour). No rules found; don't alter. Low contrast on the dark tile; changing the colour needs the owner's OK. |
+| baidu.svg | Simple Icons 16.38.1, `baidu` (source baidu.com) | CC0-1.0 (drawing); no Baidu guidelines found | none published | Colour `#2932E1` (Simple Icons' listed brand colour). No rules found; don't alter. Shown on a light tile (decision 478), since it has low contrast on the dark one; changing the colour needs the owner's OK. |
 
 ## Providers that keep the two-letter mark
 

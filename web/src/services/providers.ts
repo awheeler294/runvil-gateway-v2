@@ -13,15 +13,15 @@ export type Provider = SheetProvider;
 
 /**
  * Whether Anthropic is hidden from the providers list (true) or shown
- * greyed (false) until the Anthropic part (29a-2). The plan's
- * recommendation; the owner's answer (PLAN-34a.md question 2) is pending.
+ * greyed (false) until the Anthropic part (29a-2): hidden, the owner's
+ * answer to PLAN-34a.md question 2 (decision 477).
  */
 export const HIDE_ANTHROPIC = true;
 
 /**
  * Whether Google Gemini is offered now, connected at its OpenAI-style
- * address (S-16.25). The plan's recommendation; the owner's answer
- * (PLAN-34a.md question 3) is pending.
+ * address (S-16.25): offered, the owner's answer to PLAN-34a.md question 3
+ * (decision 477).
  */
 export const OFFER_GEMINI = true;
 

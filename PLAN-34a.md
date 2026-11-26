@@ -358,3 +358,40 @@ seconds); a refusal shown in the review goes when the review is read again
 for a new staging; Apply clears the old notices first, as the sketch does;
 the browser test's key check now covers every attribute, form value, the
 console and the call addresses; S-20.2 and S-20.4 lines trimmed.
+
+## Done: 34a part c (milestone 16.5)
+
+Feature 34a, part c. Built 2026-11-26 (sprint 16) by a build helper; not
+yet reviewed; browser tests written, not yet run (the conductor runs them).
+
+**What the page now does:** `#/providers` ("Add a model", "← Back" to
+Remote, decision 479) shows the cloud model sheet as the approved sketch
+draws it: "Loading the cloud model sheet…" (asked every second), no sheet
+with the Gateway's message and Refresh, "Refreshing…", a failed Refresh as
+a red notice with the sheet kept; "Sheet generated … UTC"; the kind chips
+with their counts; the providers (Anthropic hidden, Gemini offered) with
+their mark, tier, count, "· stale" and "No models yet"; a provider's panel
+(tier, count, live or stale, the stale note, type and family boxes, ticks,
+"+<n> snapshots", context and ability chips, "✓ Added" and "✓ Key set" as
+in effect). OpenAI, OpenRouter, Mistral, ElevenLabs, Deepgram, Soniox and
+Baidu show their real logos (decision 478: copied unchanged into
+`dist/icons/providers/`, OpenAI and Baidu on a light tile, Soniox rounded,
+none larger than Runvil's mark); every other provider two letters. Nothing
+is staged: "＋ Add selected" is shown with its count but disabled, and
+Remove is left out until 16.7. A 412 on Revert now says "The settings
+changed since you opened this. Look over the changes and choose Revert
+again." (decision 477).
+
+**Files:** new `web/src/screens/providers/` (register, controller, view,
+logos with their tests, draw, draw-list, draw-panel, providers.css,
+panel.css); `web/build.ts` (copies the logos); `web/src/parts/changes/
+controller.ts` and its test; `web/src/services/providers.ts` (comments:
+the owner's answers) and its test; `web/tests/providers.spec.ts` (4
+browser tests, both modes) and `changes-bar.spec.ts` (Revert's words);
+`crates/gateway/src/web-tests.rs` (a logo is packed as SVG); `web/dist/`
+rebuilt; `not-yet-built.txt` (S-20.19 partly built, S-20.7's
+`#/providers` done).
+
+**Left:** the Remote page and its "＋ Add a model" (16.6; until then Back
+leads to Remote's address, which opens Local); Connect, "＋ Add selected",
+Remove (16.7); the connections list, now on Remote (decision 479).

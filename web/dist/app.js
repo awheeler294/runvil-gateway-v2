@@ -524,6 +524,9 @@
   function filled(value) {
     return typeof value === "string" && value !== "" ? value : null;
   }
+  function positive(value) {
+    return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+  }
   function list(value) {
     return Array.isArray(value) ? value : [];
   }
@@ -777,6 +780,7 @@
   });
 
   // src/parts/changes/controller.ts
+  var STALE_REVERT = "The settings changed since you opened this. Look over the changes and choose Revert again.";
   var BAR_TITLE = "Changes not applied yet";
   var APPLYING = "Applying…";
   var REVIEW = "Review";
@@ -901,7 +905,7 @@
             asking = false;
             problem = null;
             render();
-            outcome2(await store.revert(), STALE);
+            outcome2(await store.revert(), STALE_REVERT);
             break;
         }
         render();
@@ -2118,11 +2122,11 @@
   };
   function place(host) {
     let shown2;
-    return (key, draw8) => {
+    return (key, draw9) => {
       const text9 = JSON.stringify(key);
       if (text9 !== shown2) {
         shown2 = text9;
-        host.replaceChildren(...draw8());
+        host.replaceChildren(...draw9());
       }
     };
   }
@@ -4758,7 +4762,7 @@
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG = null;
+    let CONFIG2 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -4883,7 +4887,7 @@
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG = freeze(cfg);
+      CONFIG2 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -5179,7 +5183,7 @@
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG);
+        hook.call(DOMPurify, currentNode, data, CONFIG2);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -5542,7 +5546,7 @@
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG = null;
+      CONFIG2 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -5550,7 +5554,7 @@
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG) _parseConfig({});
+      if (!CONFIG2) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -7391,7 +7395,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head, rows, note);
     let drawn = "";
     const marks = /* @__PURE__ */ new Map();
-    const markOf = (row2) => {
+    const markOf2 = (row2) => {
       const known = marks.get(row2.id);
       if (known !== void 0) {
         return known;
@@ -7415,7 +7419,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         for (const id of [...marks.keys()].filter((one) => !ids.has(one))) {
           marks.delete(id);
         }
-        rows.replaceChildren(...shown2.map((row2) => rowElement(row2, markOf(row2), choose2)));
+        rows.replaceChildren(...shown2.map((row2) => rowElement(row2, markOf2(row2), choose2)));
       }
     };
   }
@@ -8422,7 +8426,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     item.append(pick);
     return item;
   }
-  function drawList2(controls2, host, actions) {
+  function drawList2(controls3, host, actions) {
     const group = element("div", "rv-local-filters");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Show");
@@ -8434,7 +8438,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       buttons.set(filter.id, button5);
       group.append(button5);
     }
-    controls2.append(group);
+    controls3.append(group);
     const head = element("div", "rv-local-head");
     const count4 = element("span", "rv-local-count");
     head.append(count4);
@@ -8470,21 +8474,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
   function draw6(host, context) {
-    const controls2 = element("div", "rv-local-controls");
+    const controls3 = element("div", "rv-local-controls");
     const list2 = element("div", "rv-local-list");
     list2.setAttribute("aria-label", "Models on this computer");
     const details = element("div", "rv-local-details");
     const split = element("div", "rv-local-split");
     split.append(list2, details);
-    host.append(controls2, split);
+    host.append(controls3, split);
     let local;
-    const showList = drawList2(controls2, list2, {
+    const showList = drawList2(controls3, list2, {
       filter: (filter) => local?.filter(filter),
       choose: (name) => local?.choose(name)
     });
     const add = element("a", "rv-local-add", "＋ Add a model");
     add.href = "#/discover";
-    controls2.append(add);
+    controls3.append(add);
     const showDetails = drawDetails2(details, (does) => local?.press(does));
     local = openLocal(
       {
@@ -8516,11 +8520,946 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     render: draw6
   });
 
+  // src/services/endpoints.ts
+  var ENDPOINTS = "/admin/endpoints";
+  var CONFIG = "/admin/config";
+  var LIST_EVERY_MS2 = 5e3;
+  function readRow5(value) {
+    const id = filled(at(value, "id"));
+    if (id === null) {
+      return void 0;
+    }
+    const status = at(value, "status");
+    return {
+      id,
+      protocol: text(at(value, "protocol"), ""),
+      baseUrl: text(at(value, "base_url"), ""),
+      status: status === "set" || status === "reenter" ? status : "missing",
+      hint: text(at(value, "hint"), null),
+      models: list(at(value, "models")).flatMap((model) => {
+        const name = filled(at(model, "name"));
+        return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
+      })
+    };
+  }
+  function readEndpoints(value) {
+    const endpoints2 = at(value, "endpoints");
+    if (!Array.isArray(endpoints2)) {
+      return void 0;
+    }
+    const supported = {};
+    for (const [id, protocol] of Object.entries(objectOf(at(value, "supported")) ?? {})) {
+      if (typeof protocol === "string") {
+        supported[id] = protocol;
+      }
+    }
+    return {
+      known: true,
+      revision: filled(at(value, "revision")),
+      supported,
+      rows: endpoints2.map(readRow5).filter((row2) => row2 !== void 0)
+    };
+  }
+  function endpointsStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    const made = makeStore(
+      { known: false, revision: null, supported: {}, rows: [] },
+      () => deps.every(LIST_EVERY_MS2, () => ask(false))
+    );
+    async function ask(fresh) {
+      asked2 += 1;
+      const mine = asked2;
+      const value = await deps.ask(fresh);
+      if (value === void 0 || mine < used) {
+        return;
+      }
+      const read2 = readEndpoints(value);
+      if (read2 === void 0) {
+        deps.unreadable();
+        return;
+      }
+      used = mine;
+      made.set(read2);
+    }
+    async function stage(method, id, body) {
+      if (made.store.now().revision === null) {
+        await ask(true);
+      }
+      const revision = made.store.now().revision;
+      if (revision === null) {
+        return { kind: "failed" };
+      }
+      const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}`;
+      const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
+      if (answer !== void 0 && answer.status === 200) {
+        const next = filled(at(jsonBody(answer), "revision"));
+        if (next !== null) {
+          made.set({ ...made.store.now(), revision: next });
+        }
+        deps.staged();
+        await ask(true);
+        return { kind: "staged" };
+      }
+      const refusal = readRefusal(answer);
+      if (refusal === void 0) {
+        deps.report(answer);
+        return { kind: "failed" };
+      }
+      if (refusal.status === 412) {
+        deps.stale();
+        await ask(true);
+        return { kind: "stale", message: STALE };
+      }
+      return { kind: "refused", refusal };
+    }
+    return {
+      ...made.store,
+      refresh: () => ask(true),
+      connect: (id, body) => stage("POST", id, JSON.stringify(body)),
+      remove: (id) => stage("DELETE", id, null)
+    };
+  }
+  var endpoints = endpointsStore({
+    ask(fresh) {
+      if (fresh) {
+        forget(ENDPOINTS);
+      }
+      return get(ENDPOINTS);
+    },
+    send,
+    report,
+    every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
+    staged: () => void changes.refresh(),
+    stale() {
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG);
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/services/sheet-read.ts
+  var ID = /^[A-Za-z0-9_-]+$/;
+  function readModel(value) {
+    const id = filled(at(value, "id"));
+    if (id === null) {
+      return void 0;
+    }
+    return {
+      id,
+      displayName: filled(at(value, "display_name")) ?? id,
+      family: filled(at(value, "family")),
+      variantOf: filled(at(value, "variant_of")),
+      variant: filled(at(value, "variant")),
+      kind: filled(at(value, "kind")) ?? "chat",
+      context: positive(at(value, "context_window")),
+      releasedAt: filled(at(value, "released_at")),
+      images: at(value, "images") === true,
+      pdf: at(value, "pdf_input") === true,
+      audio: at(value, "audio_input") === true,
+      tools: at(value, "tool_calling") === true,
+      thinking: at(at(value, "thinking"), "supported") === true
+    };
+  }
+  function readProvider(name, value) {
+    if (!ID.test(name) || objectOf(value) === void 0) {
+      return void 0;
+    }
+    return {
+      name,
+      displayName: filled(at(value, "display_name")) ?? name,
+      tier: text(at(value, "tier"), ""),
+      status: text(at(value, "status"), ""),
+      openaiBaseUrl: filled(at(value, "openai_base_url")),
+      models: list(at(value, "models")).map(readModel).filter((model) => model !== void 0)
+    };
+  }
+  function readSheet(value) {
+    const providers = objectOf(at(value, "providers"));
+    if (providers === void 0) {
+      return void 0;
+    }
+    return {
+      generatedAt: filled(at(value, "generated_at")),
+      providers: Object.entries(providers).map(([name, provider]) => readProvider(name, provider)).filter((provider) => provider !== void 0)
+    };
+  }
+
+  // src/services/sheet.ts
+  var CLOUD_MODELS = "/admin/cloud-models";
+  var REFRESH = "/admin/cloud-models/refresh";
+  var LOADING_EVERY_MS = 1e3;
+  function readAnswer(answer) {
+    if (answer !== void 0 && answer.status >= 200 && answer.status < 300) {
+      const sheet2 = readSheet(jsonBody(answer));
+      return sheet2 === void 0 ? "unreadable" : { sheet: sheet2 };
+    }
+    const refusal = readRefusal(answer);
+    return refusal === void 0 ? void 0 : { code: refusal.code, message: refusal.message };
+  }
+  function sheetStore(deps) {
+    let fresh = true;
+    let refreshing;
+    const made = makeStore({ phase: "unknown", sheet: null, message: null, refreshing: false }, () => {
+      fresh = true;
+      return deps.every(LOADING_EVERY_MS, async () => {
+        const phase = made.store.now().phase;
+        if (fresh || phase === "unknown" || phase === "loading") {
+          fresh = false;
+          await ask();
+        }
+      });
+    });
+    const change2 = (next) => made.set({ ...made.store.now(), ...next });
+    async function ask() {
+      const answer = await deps.send("GET", CLOUD_MODELS, null);
+      const read2 = readAnswer(answer);
+      if (read2 === void 0) {
+        deps.report(answer);
+      } else if (read2 === "unreadable") {
+        deps.notify("error", unreadable(answer?.status ?? 0));
+      } else if ("sheet" in read2) {
+        change2({ phase: "ready", sheet: read2.sheet, message: null });
+      } else if (made.store.now().sheet !== null) {
+      } else if (read2.code === "cloud_models_loading") {
+        change2({ phase: "loading" });
+      } else if (read2.code === "cloud_models_unavailable") {
+        change2({ phase: "missing", message: read2.message });
+      } else {
+        deps.report(answer);
+      }
+    }
+    async function refresh() {
+      change2({ refreshing: true });
+      try {
+        const answer = await deps.send("POST", REFRESH, null);
+        const read2 = readAnswer(answer);
+        if (read2 === void 0) {
+          deps.report(answer);
+        } else if (read2 === "unreadable") {
+          deps.notify("error", unreadable(answer?.status ?? 0));
+        } else if ("sheet" in read2) {
+          change2({ phase: "ready", sheet: read2.sheet, message: null });
+        } else {
+          deps.notify("error", read2.message);
+        }
+      } finally {
+        refreshing = void 0;
+        change2({ refreshing: false });
+      }
+    }
+    return {
+      ...made.store,
+      refresh() {
+        refreshing ??= refresh();
+        return refreshing;
+      }
+    };
+  }
+  var sheet = sheetStore({
+    send,
+    report,
+    every: (intervalMs, task) => every(intervalMs, task, CLOUD_MODELS),
+    notify
+  });
+
+  // src/services/sheet-words.ts
+  var KINDS = [
+    { kind: null, label: "All" },
+    { kind: "chat", label: "Chat" },
+    { kind: "image", label: "Image" },
+    { kind: "video", label: "Video" },
+    { kind: "transcription", label: "Speech to text" },
+    { kind: "speech", label: "Text to speech" },
+    { kind: "embedding", label: "Embedding" },
+    { kind: "classifier", label: "Classify" }
+  ];
+  function kindWord(kind) {
+    return KINDS.find((chip) => chip.kind === kind)?.label ?? kind;
+  }
+  function kindCounts(items) {
+    const counts = { all: items.length };
+    for (const chip of KINDS) {
+      if (chip.kind !== null) {
+        const kind = chip.kind;
+        counts[kind] = items.filter((kinds) => kinds.includes(kind)).length;
+      }
+    }
+    return counts;
+  }
+  var TIERS = {
+    prime: "Prime",
+    subprime: "Subprime",
+    niche: "Niche",
+    aggregator: "Aggregator"
+  };
+  function tierWord(tier) {
+    return TIERS[tier] ?? tier;
+  }
+  function liveWord(status) {
+    return status === "stale" ? "stale" : "live";
+  }
+  var STALE_NOTE = "Catalog is stale. Models will populate once this provider is refreshed.";
+  var ALL_FAMILIES = "All families";
+  function contextLabel(tokens) {
+    if (tokens === null) {
+      return "";
+    }
+    if (tokens < 1e3) {
+      return `${tokens} ctx`;
+    }
+    const thousands = Math.round(tokens / 1e3);
+    return thousands < 1e3 ? `${thousands}K ctx` : `${Math.round(tokens / 1e5) / 10}M ctx`;
+  }
+  function two(value) {
+    return String(value).padStart(2, "0");
+  }
+  function generatedLabel(generatedAt) {
+    if (generatedAt === null) {
+      return null;
+    }
+    const at7 = new Date(generatedAt);
+    if (Number.isNaN(at7.getTime())) {
+      return `Sheet generated ${generatedAt}`;
+    }
+    const date = `${at7.getUTCFullYear()}-${two(at7.getUTCMonth() + 1)}-${two(at7.getUTCDate())}`;
+    return `Sheet generated ${date} ${two(at7.getUTCHours())}:${two(at7.getUTCMinutes())} UTC`;
+  }
+  function modelCount(count4) {
+    if (count4 === 0) {
+      return "no models";
+    }
+    return count4 === 1 ? "1 model" : `${count4} models`;
+  }
+  function snapshotsLabel(count4) {
+    return count4 === 1 ? "+1 snapshot" : `+${count4} snapshots`;
+  }
+  function addSelectedLabel(ticked, of) {
+    return `＋ Add selected (${ticked} of ${of})`;
+  }
+  function abilities(model) {
+    const chips = [
+      [model.images, "Vision"],
+      [model.pdf, "Docs"],
+      [model.audio, "Audio"],
+      [model.tools, "Tools"],
+      [model.thinking, "Thinking"]
+    ];
+    return chips.filter(([has]) => has).map(([, word2]) => word2);
+  }
+
+  // src/services/providers.ts
+  var HIDE_ANTHROPIC = true;
+  var OFFER_GEMINI = true;
+  var GEMINI_HOST = "generativelanguage.googleapis.com";
+  function isGemini(provider) {
+    if (provider.name === "gemini") {
+      return true;
+    }
+    try {
+      return provider.openaiBaseUrl !== null && new URL(provider.openaiBaseUrl).hostname === GEMINI_HOST;
+    } catch {
+      return false;
+    }
+  }
+  function offerOf(provider, supported, choices = { hideAnthropic: HIDE_ANTHROPIC, offerGemini: OFFER_GEMINI }) {
+    if (isGemini(provider)) {
+      return choices.offerGemini ? "offered" : "hidden";
+    }
+    const builtIn = supported[provider.name] ?? (provider.name === "anthropic" ? "anthropic" : "openai");
+    if (builtIn !== "openai") {
+      return choices.hideAnthropic ? "hidden" : "greyed";
+    }
+    return "offered";
+  }
+  function dateOf(model) {
+    return model.releasedAt !== null && /^\d{4}-\d{2}-\d{2}/.test(model.releasedAt) ? model.releasedAt : null;
+  }
+  function newestFirst(models) {
+    return models.map((model, index) => ({ model, index, date: dateOf(model) })).sort((a, b) => {
+      if (a.date !== b.date) {
+        if (a.date === null) {
+          return 1;
+        }
+        if (b.date === null) {
+          return -1;
+        }
+        return a.date < b.date ? 1 : -1;
+      }
+      return a.index - b.index;
+    }).map((entry) => entry.model);
+  }
+  function kindsOf(models) {
+    const found = new Set(models.map((model) => model.kind));
+    const known = KINDS.map((chip) => chip.kind).filter((kind) => kind !== null && found.has(kind));
+    const others = [...found].filter((kind) => !known.includes(kind));
+    return [...known, ...others];
+  }
+  function familiesOf(models) {
+    const families = new Set(models.map((model) => model.family).filter((family) => family !== null));
+    return [...families].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  }
+  function visibleModels(models, kind, family) {
+    return models.filter((model) => (kind === null || model.kind === kind) && (family === null || model.family === family));
+  }
+  function rootOf(model, byId) {
+    const seen = /* @__PURE__ */ new Set([model.id]);
+    let parent = model.variantOf === null ? void 0 : byId.get(model.variantOf);
+    while (parent !== void 0 && !seen.has(parent.id)) {
+      seen.add(parent.id);
+      const next = parent.variantOf === null ? void 0 : byId.get(parent.variantOf);
+      if (next === void 0) {
+        return parent;
+      }
+      parent = next;
+    }
+    return void 0;
+  }
+  function groupSnapshots(models) {
+    const byId = new Map(models.map((model) => [model.id, model]));
+    const under = /* @__PURE__ */ new Map();
+    const tops = [];
+    for (const model of newestFirst(models)) {
+      const root = rootOf(model, byId);
+      if (root === void 0) {
+        tops.push(model);
+      } else {
+        const snapshots = under.get(root.id) ?? [];
+        snapshots.push({ ...model, label: model.variant ?? model.displayName });
+        under.set(root.id, snapshots);
+      }
+    }
+    return tops.map((model) => ({ model, snapshots: under.get(model.id) ?? [] }));
+  }
+  function isAdded(provider, model, effect) {
+    return effect.some((one) => one.id === provider && one.models.some((served) => served.upstream === model));
+  }
+  function keySet(provider, effect) {
+    return effect.some((one) => one.id === provider && one.status === "set");
+  }
+
+  // src/screens/providers/logos.ts
+  var LIST_SIZE = 24;
+  var PANEL_SIZE = 32;
+  var LOGOS = {
+    openai: { tile: "light" },
+    baidu: { tile: "light" },
+    openrouter: { tile: "dark" },
+    mistral: { tile: "dark" },
+    elevenlabs: { tile: "dark" },
+    deepgram: { tile: "dark" },
+    soniox: { tile: "dark", rounded: true }
+  };
+  function letters(shown2, name = "") {
+    for (const text9 of [shown2, name]) {
+      const found = text9.match(/[\p{L}\p{N}]/gu);
+      if (found !== null) {
+        return found.slice(0, 2).join("").toUpperCase();
+      }
+    }
+    return "";
+  }
+  function markOf(name, displayName) {
+    const logo = Object.hasOwn(LOGOS, name) ? LOGOS[name] : void 0;
+    if (logo !== void 0) {
+      return { kind: "logo", file: `icons/providers/${name}.svg`, tile: logo.tile, rounded: logo.rounded === true };
+    }
+    return { kind: "letters", text: letters(displayName, name) };
+  }
+
+  // src/screens/providers/view.ts
+  var LOADING2 = "Loading the cloud model sheet…";
+  var REFRESH2 = "Refresh";
+  var REFRESHING2 = "Refreshing…";
+  var SELECT_TITLE = "Select a provider";
+  var SELECT_TEXT = "Pick a provider on the left to see its models and add it.";
+  var NOTHING_CHOSEN = { title: SELECT_TITLE, text: SELECT_TEXT };
+  function kindsHad(provider) {
+    return kindsOf(provider.models);
+  }
+  function modelRow(model, label, snapshot, provider, effect, choices, snapshots) {
+    const added = isAdded(provider, model.id, effect.rows);
+    return {
+      id: model.id,
+      label,
+      snapshot,
+      kind: kindWord(model.kind),
+      date: model.releasedAt,
+      context: contextLabel(model.context),
+      abilities: abilities(model),
+      added,
+      ticked: !added && choices.ticked.includes(model.id),
+      snapshots,
+      open: snapshots > 0 && choices.open.includes(model.id)
+    };
+  }
+  function panelView(provider, effect, choices) {
+    const kinds = kindsHad(provider);
+    const kind = choices.kind !== null && kinds.includes(choices.kind) ? choices.kind : choices.bucket !== null && kinds.includes(choices.bucket) ? choices.bucket : kinds[0] ?? null;
+    const families = familiesOf(visibleModels(provider.models, kind, null));
+    const family = choices.family !== null && families.includes(choices.family) ? choices.family : null;
+    const ticked = new Set(
+      provider.models.filter((model) => choices.ticked.includes(model.id) && !isAdded(provider.name, model.id, effect.rows)).map((model) => model.id)
+    );
+    let rows = null;
+    if (provider.models.length > 0) {
+      rows = [];
+      for (const group of groupSnapshots(visibleModels(provider.models, kind, family))) {
+        const top = modelRow(group.model, group.model.displayName, false, provider.name, effect, choices, group.snapshots.length);
+        rows.push(top);
+        if (top.open) {
+          rows.push(...group.snapshots.map((one) => modelRow(one, one.label, true, provider.name, effect, choices, 0)));
+        }
+      }
+    }
+    return {
+      name: provider.name,
+      displayName: provider.displayName,
+      mark: markOf(provider.name, provider.displayName),
+      tier: provider.tier,
+      tierWord: tierWord(provider.tier),
+      count: modelCount(provider.models.length),
+      live: liveWord(provider.status),
+      staleNote: liveWord(provider.status) === "stale" ? STALE_NOTE : null,
+      kinds: kinds.map((one) => ({ kind: one, label: kindWord(one) })),
+      kind,
+      allFamilies: ALL_FAMILIES,
+      families,
+      family,
+      add: addSelectedLabel(ticked.size, provider.models.length),
+      keySet: keySet(provider.name, effect.rows),
+      rows
+    };
+  }
+  function providersView(sheet2, effect, choices) {
+    const refresh = {
+      label: sheet2.refreshing ? REFRESHING2 : REFRESH2,
+      enabled: !sheet2.refreshing && (sheet2.phase === "ready" || sheet2.phase === "missing")
+    };
+    const base = {
+      phase: sheet2.phase,
+      note: sheet2.phase === "unknown" || sheet2.phase === "loading" ? LOADING2 : null,
+      message: sheet2.phase === "missing" ? sheet2.message : null,
+      generated: null,
+      refresh,
+      chips: [],
+      head: "",
+      rows: [],
+      empty: null,
+      panel: null
+    };
+    if (sheet2.phase !== "ready" || sheet2.sheet === null) {
+      return base;
+    }
+    const listed = sheet2.sheet.providers.flatMap((provider) => {
+      const offer = offerOf(provider, effect.supported);
+      return offer === "hidden" ? [] : [{ provider, offer }];
+    });
+    const offered = listed.filter((one) => one.offer === "offered");
+    const counts = kindCounts(offered.map((one) => kindsHad(one.provider)));
+    const chips = KINDS.map((chip) => ({ kind: chip.kind, label: chip.label, count: counts[chip.kind ?? "all"] ?? 0, on: chip.kind === choices.bucket }));
+    const bucket = choices.bucket;
+    const shown2 = listed.filter((one) => bucket === null || kindsHad(one.provider).includes(bucket));
+    const chosen = offered.find((one) => one.provider.name === choices.selected)?.provider;
+    return {
+      ...base,
+      generated: generatedLabel(sheet2.sheet.generatedAt),
+      chips,
+      head: shown2.length === 1 ? "1 provider" : `${shown2.length} providers`,
+      rows: shown2.map(({ provider, offer }) => ({
+        name: provider.name,
+        displayName: provider.displayName,
+        mark: markOf(provider.name, provider.displayName),
+        tier: provider.tier,
+        tierWord: tierWord(provider.tier),
+        count: modelCount(provider.models.length),
+        stale: liveWord(provider.status) === "stale",
+        noModels: provider.models.length === 0,
+        greyed: offer === "greyed",
+        selected: provider.name === chosen?.name
+      })),
+      empty: shown2.length === 0 ? `No providers serve ${chips.find((chip) => chip.on)?.label ?? "All"} yet.` : null,
+      panel: chosen === void 0 ? null : panelView(chosen, effect, choices)
+    };
+  }
+
+  // src/screens/providers/controller.ts
+  function openProviders(sources, show) {
+    let open = true;
+    let bucket = null;
+    let selected = null;
+    let kind = null;
+    let family = null;
+    const ticks = /* @__PURE__ */ new Map();
+    let opened2 = /* @__PURE__ */ new Set();
+    let view;
+    const stops = [];
+    const update = () => {
+      if (!open) {
+        return;
+      }
+      const choices = {
+        bucket,
+        selected,
+        kind,
+        family,
+        ticked: [...selected === null ? [] : ticks.get(selected) ?? []],
+        open: [...opened2]
+      };
+      view = providersView(sources.sheet.now(), sources.endpoints.now(), choices);
+      show(view);
+    };
+    stops.push(sources.sheet.watch(update), sources.endpoints.watch(update));
+    return {
+      bucket(next) {
+        bucket = next;
+        update();
+      },
+      choose(name) {
+        if (name !== selected) {
+          selected = name;
+          kind = null;
+          family = null;
+          opened2 = /* @__PURE__ */ new Set();
+        }
+        update();
+      },
+      kind(next) {
+        kind = next;
+        family = null;
+        update();
+      },
+      family(next) {
+        family = next;
+        update();
+      },
+      tick(id, on) {
+        if (selected === null) {
+          return;
+        }
+        const own = ticks.get(selected) ?? /* @__PURE__ */ new Set();
+        if (on) {
+          own.add(id);
+        } else {
+          own.delete(id);
+        }
+        ticks.set(selected, own);
+        update();
+      },
+      snapshots(id) {
+        if (!opened2.delete(id)) {
+          opened2.add(id);
+        }
+        update();
+      },
+      refresh() {
+        if (open && view?.refresh.enabled === true) {
+          sources.refresh();
+        }
+      },
+      stop() {
+        open = false;
+        for (const stop of stops.splice(0)) {
+          stop();
+        }
+      }
+    };
+  }
+
+  // src/screens/providers/draw-list.ts
+  function markElement(mark2, className, size2) {
+    const tile = element("span", className);
+    tile.setAttribute("aria-hidden", "true");
+    if (mark2.kind === "letters") {
+      tile.append(element("span", "rv-prov-letters", mark2.text));
+      return tile;
+    }
+    if (mark2.tile === "light") {
+      tile.classList.add("rv-prov-light");
+    }
+    const image = element("img", mark2.rounded ? "rv-prov-logo rv-prov-rounded" : "rv-prov-logo");
+    image.alt = "";
+    image.width = size2;
+    image.height = size2;
+    image.src = mark2.file;
+    tile.append(image);
+    return tile;
+  }
+  function rowElement3(row2, choose2) {
+    const item = element("li", "rv-prov-row");
+    item.classList.toggle("rv-selected", row2.selected);
+    item.classList.toggle("rv-greyed", row2.greyed);
+    const pick = element("button", "rv-prov-pick");
+    pick.type = "button";
+    pick.disabled = row2.greyed;
+    if (row2.selected) {
+      pick.setAttribute("aria-current", "true");
+    }
+    pick.addEventListener("click", () => choose2(row2.name));
+    const meta = element("span", "rv-prov-meta");
+    meta.append(element("span", "rv-prov-name", row2.displayName));
+    if (row2.noModels) {
+      meta.append(element("span", "rv-prov-none", "No models yet"));
+    }
+    const stats = element("span", "rv-prov-stats");
+    stats.append(
+      element("span", `rv-prov-tier rv-tier-${row2.tier.replace(/[^a-z]/g, "")}`, row2.tierWord),
+      element("span", "rv-prov-count", `${row2.count}${row2.stale ? " · stale" : ""}`)
+    );
+    pick.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
+    item.append(pick);
+    return item;
+  }
+  function drawList3(host, choose2) {
+    const head = element("div", "rv-prov-head");
+    head.setAttribute("role", "status");
+    const rows = element("ul", "rv-prov-rows");
+    const note = element("p", "rv-prov-empty");
+    host.append(head, rows, note);
+    let drawn = "";
+    return (view) => {
+      if (head.textContent !== view.head) {
+        head.textContent = view.head;
+      }
+      note.hidden = view.empty === null;
+      note.textContent = view.empty ?? "";
+      const text9 = JSON.stringify(view.rows);
+      if (text9 !== drawn) {
+        drawn = text9;
+        rows.replaceChildren(...view.rows.map((row2) => rowElement3(row2, choose2)));
+      }
+    };
+  }
+
+  // src/screens/providers/draw-panel.ts
+  var FOCUS = "data-rv-focus";
+  function select2(className, label, options, chosen) {
+    const made = element("select", className);
+    made.setAttribute("aria-label", label);
+    made.setAttribute(FOCUS, className);
+    for (const option of options) {
+      const item = element("option", "", option.label);
+      item.value = option.value;
+      made.append(item);
+    }
+    made.value = chosen;
+    return made;
+  }
+  function modelElement(row2, actions) {
+    const item = element("label", "rv-prov-mrow");
+    item.classList.toggle("rv-prov-variant", row2.snapshot);
+    item.classList.toggle("rv-prov-is-added", row2.added);
+    if (row2.added) {
+      item.append(element("span", "rv-prov-added", "✓ Added"));
+    } else {
+      const box = element("input", "rv-prov-tick");
+      box.type = "checkbox";
+      box.checked = row2.ticked;
+      box.setAttribute(FOCUS, `tick ${row2.id}`);
+      box.addEventListener("change", () => actions.tick(row2.id, box.checked));
+      item.append(box);
+    }
+    const name = element("div", "rv-prov-mname");
+    name.append(element("span", "rv-prov-mlabel", row2.label));
+    if (row2.snapshots > 0) {
+      const label = snapshotsLabel(row2.snapshots);
+      const toggle = element("button", "rv-prov-snaps", row2.open ? label.replace(/^\+/, "−") : label);
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", String(row2.open));
+      toggle.setAttribute(FOCUS, `snaps ${row2.id}`);
+      toggle.addEventListener("click", (event) => {
+        event.preventDefault();
+        actions.snapshots(row2.id);
+      });
+      name.append(toggle);
+    }
+    const meta = element("div", "rv-prov-mmeta");
+    meta.append(element("span", "rv-prov-mkind", row2.kind));
+    if (row2.date !== null) {
+      meta.append(element("span", "rv-prov-mdate", `· ${row2.date}`));
+    }
+    const main = element("div", "rv-prov-mmain");
+    main.append(name, meta);
+    const right = element("div", "rv-prov-mright");
+    const at7 = row2.context.lastIndexOf(" ");
+    if (at7 > 0) {
+      const context = element("div", "rv-prov-mctx");
+      context.append(element("b", "", row2.context.slice(0, at7)), row2.context.slice(at7));
+      right.append(context);
+    }
+    if (row2.abilities.length > 0) {
+      const chips = element("div", "rv-prov-mcaps");
+      chips.append(...row2.abilities.map((ability) => element("span", "rv-prov-mcap", ability)));
+      right.append(chips);
+    }
+    item.append(main, right);
+    return item;
+  }
+  function panelElements(view, actions) {
+    const head = element("div", "rv-prov-dhead");
+    const main = element("div", "rv-prov-dmain");
+    const sub = element("div", "rv-prov-dsub");
+    sub.append(
+      element("span", `rv-prov-tier rv-tier-${view.tier.replace(/[^a-z]/g, "")}`, view.tierWord),
+      element("span", "rv-prov-dcount", view.count),
+      element("span", "rv-prov-live", `· ${view.live}`)
+    );
+    main.append(element("h2", "rv-prov-dtitle", view.displayName), sub);
+    head.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
+    const out = [head];
+    if (view.staleNote !== null) {
+      out.push(element("div", "rv-prov-stale-note", view.staleNote));
+    }
+    if (view.rows === null) {
+      return out;
+    }
+    const bar = element("div", "rv-prov-pickbar");
+    const type = select2("rv-prov-type", "Type", view.kinds.map((one) => ({ value: one.kind, label: one.label })), view.kind ?? "");
+    type.addEventListener("change", () => actions.kind(type.value));
+    const family = select2(
+      "rv-prov-family",
+      "Family",
+      [{ value: "", label: view.allFamilies }, ...view.families.map((one) => ({ value: one, label: one }))],
+      view.family ?? ""
+    );
+    family.addEventListener("change", () => actions.family(family.value === "" ? null : family.value));
+    const add = element("button", "rv-prov-add", view.add);
+    add.type = "button";
+    add.disabled = true;
+    bar.append(type, family, add);
+    if (view.keySet) {
+      bar.append(element("span", "rv-prov-keyset", "✓ Key set"));
+    }
+    const models = element("div", "rv-prov-models");
+    if (view.rows.length === 0) {
+      models.append(element("div", "rv-prov-nomodels", "No models."));
+    } else {
+      models.append(...view.rows.map((row2) => modelElement(row2, actions)));
+    }
+    out.push(bar, models);
+    return out;
+  }
+  function nothingChosen() {
+    const box = element("div", "rv-prov-ph");
+    box.append(element("b", "", NOTHING_CHOSEN.title), element("span", "", NOTHING_CHOSEN.text));
+    return box;
+  }
+  function drawPanel(host, actions) {
+    let drawn;
+    return (view) => {
+      const text9 = JSON.stringify(view);
+      if (text9 === drawn) {
+        return;
+      }
+      drawn = text9;
+      const focused3 = document.activeElement;
+      const key = focused3 instanceof HTMLElement && host.contains(focused3) ? focused3.getAttribute(FOCUS) : null;
+      host.replaceChildren(...view === null ? [nothingChosen()] : panelElements(view, actions));
+      if (key !== null) {
+        const again = Array.from(host.querySelectorAll(`[${FOCUS}]`)).find((one) => one.getAttribute(FOCUS) === key);
+        again?.focus();
+      }
+    };
+  }
+
+  // src/screens/providers/draw.ts
+  function refreshButton(className, act) {
+    const button5 = element("button", className);
+    button5.type = "button";
+    button5.addEventListener("click", () => act()?.refresh());
+    return button5;
+  }
+  function controls2(host, act) {
+    const top = element("div", "rv-prov-top");
+    const generated = element("span", "rv-prov-generated");
+    const refresh = refreshButton("rv-prov-refresh", act);
+    top.append(generated, refresh);
+    const chips = element("div", "rv-prov-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Kinds");
+    host.append(top, chips);
+    let drawn = "";
+    return (view) => {
+      generated.textContent = view.generated ?? "";
+      refresh.textContent = view.refresh.label;
+      refresh.disabled = !view.refresh.enabled;
+      chips.hidden = view.chips.length === 0;
+      const text9 = JSON.stringify(view.chips);
+      if (text9 === drawn) {
+        return;
+      }
+      drawn = text9;
+      chips.replaceChildren(
+        ...view.chips.map((chip) => {
+          const button5 = element("button", chip.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip.label} ${chip.count}`);
+          button5.type = "button";
+          button5.setAttribute("aria-pressed", String(chip.on));
+          button5.addEventListener("click", () => act()?.bucket(chip.kind));
+          return button5;
+        })
+      );
+    };
+  }
+  function sheetState(host, act) {
+    const spinner = element("span", "rv-prov-spin");
+    spinner.setAttribute("aria-hidden", "true");
+    const words = element("b", "rv-prov-state-text");
+    const again = refreshButton("rv-prov-refresh rv-prov-again", act);
+    host.setAttribute("role", "status");
+    host.append(spinner, words, again);
+    return (view) => {
+      host.hidden = view.note === null && view.message === null;
+      spinner.hidden = view.note === null;
+      words.textContent = view.note ?? view.message ?? "";
+      again.hidden = view.message === null;
+      again.textContent = view.refresh.label;
+      again.disabled = !view.refresh.enabled;
+    };
+  }
+  function draw7(host) {
+    const top = element("div", "rv-prov-controls");
+    const state2 = element("div", "rv-prov-state");
+    const list2 = element("div", "rv-prov-list");
+    list2.setAttribute("aria-label", "Providers");
+    const details = element("div", "rv-prov-details");
+    const split = element("div", "rv-prov-split");
+    split.append(list2, details);
+    host.append(top, state2, split);
+    let screen;
+    const showControls = controls2(top, () => screen);
+    const showState = sheetState(state2, () => screen);
+    const showList = drawList3(list2, (name) => screen?.choose(name));
+    const showPanel = drawPanel(details, {
+      kind: (kind) => screen?.kind(kind),
+      family: (family) => screen?.family(family),
+      tick: (id, on) => screen?.tick(id, on),
+      snapshots: (id) => screen?.snapshots(id)
+    });
+    screen = openProviders({ sheet, endpoints, refresh: () => void sheet.refresh() }, (view) => {
+      showControls(view);
+      showState(view);
+      split.hidden = view.phase !== "ready";
+      showList(view);
+      showPanel(view.panel);
+    });
+    return () => screen?.stop();
+  }
+
+  // src/screens/providers/register.ts
+  registerScreen({
+    hash: "#/providers",
+    title: "Add a model",
+    back: "#/remote",
+    modes: ["browser", "panel"],
+    render: draw7
+  });
+
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw7(host, context, shown2) {
+  function draw8(host, context, shown2) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown2) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -8553,7 +9492,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙" },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw7
+    render: draw8
   });
 
   // src/core/bridge.ts

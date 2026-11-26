@@ -61,8 +61,8 @@ function provider(name: string, extra: Partial<Provider> = {}): Provider {
 const SUPPORTED = { anthropic: "anthropic", gemini: "openai", groq: "openai", openai: "openai" };
 
 test("s20_19_s16_25_providers_offered_until_the_anthropic_part", () => {
-  assert.equal(HIDE_ANTHROPIC, true, "the plan's recommendation until the owner answers question 2");
-  assert.equal(OFFER_GEMINI, true, "the plan's recommendation until the owner answers question 3");
+  assert.equal(HIDE_ANTHROPIC, true, "the owner's answer to question 2 (decision 477)");
+  assert.equal(OFFER_GEMINI, true, "the owner's answer to question 3 (decision 477)");
   assert.equal(offerOf(provider("groq"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("openai"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("examplelabs", { openaiBaseUrl: null }), SUPPORTED), "offered", "listed, refused when added");
