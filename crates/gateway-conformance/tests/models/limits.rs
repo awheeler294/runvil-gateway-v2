@@ -285,6 +285,58 @@ fn s8_5_s8_7_a_model_servers_comment_is_not_the_first_word() {
 }
 
 #[test]
+fn s8_5_s8_6_blank_lines_and_events_without_data_are_not_the_first_word() {
+    // D-128, D-129: a blank line and events of `event:`, `id:` or `retry:`
+    // lines alone, 1.3 s apart, then the first word 1.3 s later, with a
+    // 1 s stall limit: never cut.
+    let reply = Reply {
+        lead_in: vec![
+            String::new(),
+            "event: ping".to_owned(),
+            "id: 1\nretry: 500".to_owned(),
+        ],
+        lead_in_delay_ms: 1300,
+        ..Reply::default()
+    };
+    let settings =
+        "[timeouts]\nkeepalive_seconds = 1\nfirst_token_seconds = 30\nstream_stall_seconds = 1\n";
+    let (setup, gateway, found) = ready_model("s8_6_no_data_not_first_word", reply, settings);
+    let started = Instant::now();
+    let mut stream = open(&found, &chat(&json!({})));
+    assert_eq!(stream.head().status, 200);
+    let all = blocks(&mut stream);
+    assert!(started.elapsed() >= Duration::from_millis(5000));
+    assert!(
+        !all.iter().any(|block| block.contains("\"error\"")),
+        "{all:?}"
+    );
+    assert!(all.iter().any(|block| block == "event: ping"), "{all:?}");
+    assert_eq!(all.last().map(String::as_str), Some("data: [DONE]"));
+    finish(setup, gateway);
+    // The same, then the model server goes quiet: the first-word limit ends
+    // the reply, not the stall limit.
+    let reply = Reply {
+        lead_in: vec![String::new(), "event: ping".to_owned()],
+        hold: Some(Hold::AfterChunks(2)),
+        ..Reply::default()
+    };
+    let settings =
+        "[timeouts]\nkeepalive_seconds = 1\nfirst_token_seconds = 3\nstream_stall_seconds = 1\n";
+    let (setup, gateway, found) = ready_model("s8_5_no_data_then_quiet", reply, settings);
+    let started = Instant::now();
+    let mut stream = open(&found, &chat(&json!({})));
+    assert_eq!(stream.head().status, 200);
+    let all = blocks(&mut stream);
+    assert!(started.elapsed() >= Duration::from_secs(3));
+    assert_eq!(
+        all.last().map(|block| data(block)),
+        Some(gateway_error("no reply within 3 s", "first_token_timeout")),
+        "{all:?}"
+    );
+    finish(setup, gateway);
+}
+
+#[test]
 fn s8_5_s8_6_a_plain_reply_is_cut_off_when_its_body_is_late_or_stalls() {
     for (test, hold, settings) in [
         (

@@ -81,7 +81,8 @@ impl Translation for AnthropicStream {
         for event in &events {
             sent.extend(self.translator.event(event));
         }
-        (!events.is_empty(), sent)
+        let spoke = events.iter().any(|event| event.data.is_some());
+        (spoke, sent)
     }
 
     fn end(&mut self) -> Vec<String> {

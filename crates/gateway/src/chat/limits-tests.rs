@@ -81,8 +81,8 @@ fn s8_5_growing_progress_restarts_the_first_word_clock_and_is_not_the_first_word
     assert_eq!(clock.first_by(), Some(start + 14 * SECOND));
     clock.event(&event(50), start + 8 * SECOND);
     assert_eq!(clock.first_by(), Some(start + 18 * SECOND));
-    // Any other event is the first word, one without data included.
-    clock.event(b"event: ping\n\n", start + 9 * SECOND);
+    // Any other event carrying data is the first word.
+    clock.event(b"event: ping\ndata: {}\n\n", start + 9 * SECOND);
     assert_eq!(clock.first_by(), None);
     // Once it came, nothing starts it again.
     clock.event(&event(90), start + 10 * SECOND);
@@ -105,6 +105,35 @@ fn s8_5_a_model_servers_comment_is_not_the_first_word() {
     // A comment line beside data: the data decides.
     clock.event(b": note\ndata: {\"a\":1}\n\n", start + 5 * SECOND);
     assert_eq!(clock.first_by(), None);
+}
+
+#[test]
+fn s8_5_s8_6_blank_lines_and_events_without_data_are_not_the_first_word() {
+    // D-129: only an event carrying `data:` (not progress) is the first
+    // word; blank lines and events of `event:`, `id:` or `retry:` lines
+    // alone neither count nor restart the first-word clock (D-128: so the
+    // stall clock does not start either).
+    let start = Instant::now();
+    let mut clock = Clock::start(limits(Some(10), 3), start);
+    for event in [
+        &b"\n\n"[..],
+        b"\r\n\r\n",
+        b"\n",
+        b"event: ping\n\n",
+        b"id: 7\n\n",
+        b"retry: 100\nevent: x\nid: 1\r\n\r\n",
+        b": note\nevent: ping\n\n",
+    ] {
+        clock.event(event, start + 4 * SECOND);
+        assert_eq!(
+            clock.next(),
+            Some((start + 10 * SECOND, Expired::FirstWord)),
+            "{event:?}"
+        );
+    }
+    // An empty `data:` line still carries data: the first word.
+    clock.event(b"data:\n\n", start + 5 * SECOND);
+    assert_eq!(clock.next(), Some((start + 8 * SECOND, Expired::Stall)));
 }
 
 #[test]

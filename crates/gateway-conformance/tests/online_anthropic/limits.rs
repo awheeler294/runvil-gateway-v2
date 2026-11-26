@@ -189,6 +189,29 @@ fn s8_5_s8_6_s16_10_a_long_steady_thinking_phase_is_never_cut() {
     setup.finish();
 }
 
+/// D-128, D-129: an event with a name but no `data:`, and a blank line,
+/// are not the provider's first word, so the stall limit does not start:
+/// a provider that then goes quiet meets the first-word limit (S-8.5).
+#[test]
+fn s8_5_s8_6_s16_17_an_event_without_data_is_not_the_first_word() {
+    let config = AnthropicConfig {
+        lead_in: vec!["event: ping".to_owned(), String::new()],
+        pause_ms: 2500,
+        ..AnthropicConfig::default()
+    };
+    let setup = Setup::keyed(
+        "s8_5_anthropic_dataless_event",
+        &config,
+        "[timeouts]\nfirst_token_seconds = 1\nstream_stall_seconds = 1\n",
+    );
+    let body = json!({"model": "claude/chat", "stream": true, "messages": []});
+    let (_, blocks) = setup.stream(&body);
+    let error = data(blocks.last().unwrap());
+    assert_eq!(error["error"]["code"], "first_token_timeout", "{blocks:?}");
+    assert_eq!(error["error"]["message"], "no reply within 1 s");
+    setup.finish();
+}
+
 #[test]
 fn s3_15_s16_11_the_provider_key_never_reaches_the_log() {
     let setup = Setup::keyed("s3_15_anthropic_key_not_logged", &rich(), "");

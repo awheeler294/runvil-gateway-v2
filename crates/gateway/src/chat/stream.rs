@@ -25,7 +25,8 @@
 //! A provider's stream in another format goes through a [`Translation`]
 //! instead of being split and passed on (S-16.17, S-16.23): its chunks get
 //! the same keep-alives, time limits, caller-gone stop and error events. Any
-//! whole event from the provider is its first word (decision 464); a stream
+//! whole event from the provider carrying `data:` is its first word
+//! (decision 464, S-8.5, D-129); a stream
 //! the translation ends (its ending, or the provider's error event) ends
 //! well, and one that breaks ends with `upstream_transport` (S-8.7).
 
@@ -50,8 +51,8 @@ use errors::error_event;
 
 /// A provider's stream translated into OpenAI chunks as it arrives.
 pub(super) trait Translation: Send + fmt::Debug {
-    /// Takes the provider's `bytes`: whether they completed any event, and
-    /// the text to send.
+    /// Takes the provider's `bytes`: whether they completed any event
+    /// carrying `data:` (the first word, S-8.5), and the text to send.
     fn push(&mut self, bytes: &[u8]) -> (bool, Vec<String>);
     /// The provider's stream ended: the text left to send.
     fn end(&mut self) -> Vec<String>;

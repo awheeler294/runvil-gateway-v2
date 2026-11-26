@@ -38,3 +38,5 @@ on what's new. Newest last.
   If you quit the Gateway at the very moment a model is starting, the Gateway now waits for that start and stops it properly (before, it could exit without stopping it or tidying its record).
 - **16.18, spec update fixes part 1: small matches to the new spec.**
   A blank Origin is refused with the spec's exact words; the ID check knows about IDs the spec has removed; the llama.cpp install's "not built yet" behaviour is now tested.
+- **16.19, spec update fixes part 2: the stall clock starts at the first real word.**
+  Blank or empty events a model server sends before it starts answering no longer start the 2-minute stall clock early; the first-word limit still applies, so a silent server can't hang a request.

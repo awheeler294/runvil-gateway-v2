@@ -70,6 +70,11 @@ pub struct AnthropicConfig {
     pub error: Option<Value>,
     /// Answer a plain request with a body that is not JSON.
     pub not_json: bool,
+    /// For a stream: blocks sent before `message_start`, each as written
+    /// (its lines without the blank line that ends it, such as
+    /// `event: ping` or `: note`), each a piece of its own when
+    /// `piece_bytes` is 0.
+    pub lead_in: Vec<String>,
 }
 
 /// The answer to a Messages request whose body is `body`.
@@ -217,7 +222,14 @@ fn stream(config: &AnthropicConfig, model: &Value) -> String {
         }
     }
     let end = if config.crlf { "\r\n" } else { "\n" };
-    events.iter().fold(String::new(), |mut text, (name, data)| {
+    let lead_in = config
+        .lead_in
+        .iter()
+        .fold(String::new(), |mut text, block| {
+            let _ = write!(text, "{block}{end}{end}");
+            text
+        });
+    events.iter().fold(lead_in, |mut text, (name, data)| {
         let _ = write!(text, "event: {name}{end}data: {data}{end}{end}");
         text
     })

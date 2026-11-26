@@ -191,6 +191,43 @@ async fn s8_5_a_model_servers_comment_is_not_the_first_word_and_is_passed_on() {
 }
 
 #[tokio::test]
+async fn s8_5_s8_6_blank_lines_and_events_without_data_before_the_first_word_never_start_the_stall_limit()
+ {
+    // D-128, D-129: gaps of 200 ms, with a 100 ms stall limit, between blank
+    // lines and events without `data:`, all passed on as they came.
+    let lead = "\n\nevent: ping\n\nid: 1\nretry: 50\n\n";
+    let (out, _, _) = timed(
+        vec![
+            (200 * MS, bytes("\n\n")),
+            (200 * MS, bytes("event: ping\n\n")),
+            (200 * MS, bytes("id: 1\nretry: 50\n\n")),
+            (200 * MS, bytes("data: {\"a\":1}\n\ndata: [DONE]\n\n")),
+            (NOW, Piece::End),
+        ],
+        millis(5000, Some(10_000), 100),
+        Duration::ZERO,
+    )
+    .await;
+    assert_eq!(out, format!("{lead}data: {{\"a\":1}}\n\ndata: [DONE]\n\n"));
+    // Then nothing: the first-word limit ends it, not the stall limit.
+    let (out, took, dropped) = timed(
+        vec![(NOW, bytes(lead))],
+        millis(5000, Some(400), 100),
+        Duration::ZERO,
+    )
+    .await;
+    assert_eq!(
+        out,
+        format!(
+            "{lead}{}",
+            gateway_error("no reply within 0 s", "first_token_timeout")
+        )
+    );
+    assert!(took >= 390 * MS, "{took:?}");
+    assert!(dropped);
+}
+
+#[tokio::test]
 async fn s8_6_after_the_first_word_a_model_servers_comment_still_keeps_the_stall_clock_back() {
     let (out, _, _) = timed(
         vec![

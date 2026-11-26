@@ -5,15 +5,15 @@
 //! The model server's headers, and then its first word, must come before
 //! the first-word deadline; each progress event (S-8.3) whose `processed`
 //! is larger than any before starts that limit again. In an event stream
-//! the first word is the first whole event that is neither a progress event
-//! nor a comment (an event of `:` lines only), so an event still arriving
-//! is not one yet; in a plain reply it is the first body bytes. Only once
-//! the first word has come does the stall limit run: a gap between body
-//! bytes longer than it ends the reply, a model server's comment counting
-//! as bytes. Before the first word only the first-word limit runs, so a
-//! long prompt is never cut by the stall limit: the owner's decision
-//! (OVERNIGHT-DECISIONS.md 64), where S-8.6 starts the stall limit at the
-//! first body bytes. The Gateway's own comments never touch either clock.
+//! the first word is the first whole event carrying `data:` that is not a
+//! progress event (S-8.5, D-129): comments, blank lines and events of other
+//! lines only (`event:`, `id:`, `retry:`) neither count nor restart the
+//! clock, and an event still arriving is not one yet; in a plain reply it
+//! is the first body bytes. Only once the first word has come does the
+//! stall limit run (S-8.6, D-128): a gap between body bytes longer than it
+//! ends the reply, a model server's comment counting as bytes. Before the
+//! first word only the first-word limit runs, so a long prompt is never cut
+//! by the stall limit. The Gateway's own comments never touch either clock.
 
 use std::time::Duration;
 
@@ -21,7 +21,7 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tokio::time::Instant;
 
-use super::sse::{comment, data};
+use super::sse::data;
 use crate::http::error::{ApiError, ErrorType};
 
 /// The limits every relayed reply gets, from `[timeouts]` (S-2.22).
@@ -108,13 +108,17 @@ impl Clock {
 
     /// Notes one whole event `event` of a stream, come at `now`: before the
     /// first word, a progress event whose `processed` is larger than any
-    /// before starts the first-word limit again (S-8.3), and neither it nor
-    /// a comment is the first word; any other event is.
+    /// before starts the first-word limit again (S-8.3); an event without
+    /// `data:` (a comment, blank lines, `event:` or `id:` lines alone) is
+    /// nothing to it (S-8.5); any other event is the first word.
     pub(super) fn event(&mut self, event: &[u8], now: Instant) {
-        if self.spoke || comment(event) {
+        if self.spoke {
             return;
         }
-        match data(event).as_deref().map_or(Kind::Other, kind) {
+        let Some(data) = data(event) else {
+            return;
+        };
+        match kind(&data) {
             Kind::Progress(Some(processed))
                 if self.processed.is_none_or(|before| processed > before) =>
             {

@@ -282,3 +282,31 @@ Files: `crates/xtask/src/ids.rs`, `ids-tests.rs`, `coverage.rs`,
 lines); `not-yet-built.txt`.
 
 What's left: milestones 16.19 to 16.24 (section 5).
+
+## Done: 16.19 Streams (milestone 16.19)
+
+What the Gateway now does:
+- **Blank lines and events without `data:` are not the first word (item 4,
+  S-8.5, D-129).** In a relayed stream, blank lines, comments and events
+  made only of `event:`, `id:` or `retry:` lines neither count as the first
+  word nor restart the 20-minute clock. So the 2-minute stall clock starts
+  only at the first real word (S-8.6, D-128), and a model server or
+  provider sending bare blank lines as keep-alives while it reads a long
+  prompt is no longer cut after 2 minutes. These events are still passed on
+  as they came. An event with an empty `data:` line does count (decision
+  accepted by the conductor).
+- Applies to every stream the Gateway relays: local llama.cpp chats and
+  OpenAI-style online providers (one shared relay), and Anthropic's
+  translated stream (where an event with a name but no `data:` no longer
+  counts). Gemini's translation is not built yet. Plain replies are
+  unchanged (the first body byte).
+- `chat/limits.rs`'s header comment now says S-8.6 agrees with the code.
+
+Files: `crates/gateway/src/chat/limits.rs`, `limits-tests.rs`, `sse.rs`
+(the unused comment check removed), `stream.rs` (comments only),
+`stream-limits-tests.rs`, `online/translate.rs`, `online/translate-tests.rs`;
+`crates/gateway-fakes/src/provider/anthropic.rs` (new `lead_in` option for
+the fake provider's stream); `crates/gateway-conformance/tests/models/limits.rs`,
+`tests/online_anthropic/limits.rs`.
+
+What's left: milestones 16.20 to 16.24 (section 5).

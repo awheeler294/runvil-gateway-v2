@@ -1,6 +1,6 @@
 //! Reading an event stream's text (C-4.2): splitting it into its events,
 //! each ended by a blank line (`\n\n` or `\r\n\r\n`), and reading an
-//! event's data or whether it is a comment.
+//! event's data.
 
 /// Splits bytes into events.
 #[derive(Debug, Default)]
@@ -42,14 +42,6 @@ fn boundary(bytes: &[u8]) -> Option<usize> {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
     }
-}
-
-/// Whether `event` is a comment: every line that is not blank starts with
-/// `:`, and there is at least one.
-pub(super) fn comment(event: &[u8]) -> bool {
-    let text = String::from_utf8_lossy(event);
-    let mut lines = text.lines().filter(|line| !line.is_empty()).peekable();
-    lines.peek().is_some() && lines.all(|line| line.starts_with(':'))
 }
 
 /// The data of `event`: its `data:` lines' values joined by line breaks;

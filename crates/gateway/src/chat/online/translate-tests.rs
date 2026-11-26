@@ -38,6 +38,24 @@ fn s16_17_s16_23_pieces_become_chunks_and_the_end_comes_once() {
 }
 
 #[test]
+fn s8_5_s16_17_only_an_event_carrying_data_is_the_first_word() {
+    // D-129: blank lines, comments and an event with a name but no `data:`
+    // are not the provider's first word.
+    let mut translated = stream(false);
+    for bytes in [
+        &b"\n\n"[..],
+        b": keep-alive\n\n",
+        b"event: ping\n\n",
+        b"id: 1\r\n\r\n",
+    ] {
+        let (any, sent) = translated.push(bytes);
+        assert!(!any && sent.is_empty(), "{bytes:?}");
+    }
+    let (any, _) = translated.push(b"event: ping\ndata: {\"type\":\"ping\"}\n\n");
+    assert!(any);
+}
+
+#[test]
 fn s16_22_an_error_event_finishes_the_translation() {
     let mut translated = stream(true);
     let (any, sent) = translated.push(
