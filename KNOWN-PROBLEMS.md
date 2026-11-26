@@ -860,3 +860,4 @@ rerun-and-ignored.
   makes the Gateway go live between the message and the first look):
   decide "live at once" from a look taken before the waiting message.
   Not rerun-and-ignored: the push was retried only after this record.
+- **Fixed in 16.15:** only the look taken before the waiting message counts as "live at once" (`startup/second.rs`; inside test `c3_5_a_gateway_live_only_after_the_waiting_message_was_waited_for`, seen failing first).

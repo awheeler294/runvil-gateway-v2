@@ -48,22 +48,27 @@ pub(crate) enum Waited {
 
 /// Waits, as the module says, for the lock at `instance_lock` or a live
 /// `discovery_file` of another process than `own_pid`, looking every `poll`
-/// for at most `wait`.
+/// for at most `wait`. `waiting` is called once, right after the first
+/// look (where the launch says it is waiting): only that look counts as
+/// `at_once`, so a Gateway that goes live while the launch says so was
+/// waited for (KNOWN-PROBLEMS.md, 16.7's push).
 pub(crate) fn wait_for_winner(
     instance_lock: &Path,
     discovery_file: &Path,
     own_pid: u32,
-    poll: Duration,
-    wait: Duration,
+    (poll, wait): (Duration, Duration),
+    waiting: impl FnOnce(),
 ) -> io::Result<Waited> {
     let deadline = Instant::now() + wait;
     let mut at_once = true;
+    let mut waiting = Some(waiting);
     loop {
-        if let InstanceLock::Held(file) = discovery::take_instance_lock(instance_lock)? {
-            return Ok(Waited::Lock(file));
+        let found = look(instance_lock, discovery_file, own_pid, at_once)?;
+        if let Some(waiting) = waiting.take() {
+            waiting();
         }
-        if let Some(live) = discovery::live_elsewhere(discovery_file, own_pid) {
-            return Ok(Waited::Live { live, at_once });
+        if let Some(found) = found {
+            return Ok(found);
         }
         if Instant::now() >= deadline {
             return Ok(Waited::TimedOut);
@@ -71,6 +76,20 @@ pub(crate) fn wait_for_winner(
         at_once = false;
         std::thread::sleep(poll);
     }
+}
+
+/// One look: the lock if it came free, else another live Gateway.
+fn look(
+    instance_lock: &Path,
+    discovery_file: &Path,
+    own_pid: u32,
+    at_once: bool,
+) -> io::Result<Option<Waited>> {
+    if let InstanceLock::Held(file) = discovery::take_instance_lock(instance_lock)? {
+        return Ok(Some(Waited::Lock(file)));
+    }
+    Ok(discovery::live_elsewhere(discovery_file, own_pid)
+        .map(|live| Waited::Live { live, at_once }))
 }
 
 #[cfg(test)]
@@ -119,8 +138,8 @@ mod tests {
             &lock,
             &scratch.0.join("gateway.json"),
             1,
-            POLL,
-            Duration::from_secs(10),
+            (POLL, Duration::from_secs(10)),
+            || {},
         )
         .unwrap();
         assert!(matches!(waited, Waited::Lock(_)), "{waited:?}");
@@ -144,11 +163,66 @@ mod tests {
             &lock,
             &file,
             std::process::id(),
-            POLL,
-            Duration::from_millis(100),
+            (POLL, Duration::from_millis(100)),
+            || {},
         )
         .unwrap();
         assert!(matches!(waited, Waited::TimedOut), "{waited:?}");
+        drop(held);
+    }
+
+    /// A Gateway that answers one `/health` with 200.
+    fn healthy_server() -> (u16, std::thread::JoinHandle<()>) {
+        use std::io::{Read as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 1024];
+            let _ = stream.read(&mut request).unwrap();
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK
+Content-Length: 15
+
+{\"status\":\"ok\"}",
+                )
+                .unwrap();
+        });
+        (port, server)
+    }
+
+    /// The race seen in 16.7's push (KNOWN-PROBLEMS.md): the Gateway goes
+    /// live just as the launch says it is waiting. Whatever is seen after
+    /// that message was waited for, so the launch opens no browser.
+    #[test]
+    fn c3_5_a_gateway_live_only_after_the_waiting_message_was_waited_for() {
+        let scratch = Scratch::new("race");
+        let lock = scratch.0.join("gateway.instance.lock");
+        let InstanceLock::Held(held) = take_instance_lock(&lock).unwrap() else {
+            panic!("the free lock was not taken");
+        };
+        let file = scratch.0.join("gateway.json");
+        let (port, server) = healthy_server();
+        let waited = wait_for_winner(
+            &lock,
+            &file,
+            std::process::id(),
+            (POLL, Duration::from_secs(10)),
+            || {
+                fs::write(
+                    &file,
+                    format!("{{\"port\":{port},\"pid\":1,\"api_key\":\"k\"}}"),
+                )
+                .unwrap();
+            },
+        )
+        .unwrap();
+        assert!(
+            matches!(waited, Waited::Live { at_once: false, .. }),
+            "{waited:?}"
+        );
+        server.join().unwrap();
         drop(held);
     }
 }

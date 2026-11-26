@@ -249,17 +249,18 @@ fn second_launch(
     (launch, profile): (Launch, Option<String>),
 ) -> ExitCode {
     let wait = startup::second::WAIT;
-    tracing::info!(
-        "another process holds {}; waiting up to {} seconds for its gateway.json to go live",
-        places.instance_lock.display(),
-        wait.as_secs()
-    );
     let waited = startup::second::wait_for_winner(
         &places.instance_lock,
         &places.discovery_file,
         std::process::id(),
-        startup::second::POLL,
-        wait,
+        (startup::second::POLL, wait),
+        || {
+            tracing::info!(
+                "another process holds {}; waiting up to {} seconds for its gateway.json to go live",
+                places.instance_lock.display(),
+                wait.as_secs()
+            );
+        },
     );
     match waited {
         Ok(Waited::Lock(lock)) => {
