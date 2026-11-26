@@ -10,19 +10,24 @@ import { test } from "node:test";
 import {
   EMPTY_KEY,
   HIDE_ANTHROPIC,
+  KEY_NOTE,
   OFFER_GEMINI,
   type Model,
   type Provider,
+  canRemove,
   connectStep,
   familiesOf,
   groupSnapshots,
   isAdded,
   isConnected,
+  keyLabel,
+  keyPlaceholder,
   keySet,
   kindsOf,
   newestFirst,
   noOpenAiAddress,
   offerOf,
+  removeQuestion,
   stagedEndpointIds,
   visibleModels,
 } from "./providers.ts";
@@ -205,4 +210,25 @@ test("s20_20_s16_32_the_connects_body", () => {
   });
   assert.equal(noOpenAiAddress(none), "Example Labs has no OpenAI-compatible endpoint");
   assert.equal(noOpenAiAddress(groq), null);
+});
+
+test("s20_20_s20_29_the_key_boxs_words", () => {
+  assert.equal(keyLabel("Groq"), "Groq API key");
+  assert.equal(keyPlaceholder("Groq"), "Paste your Groq API key");
+  assert.equal(KEY_NOTE, "The key is kept by the Gateway, encrypted, and never shown again.");
+});
+
+test("s20_20_s16_28_remove_asks_first_in_the_pages_own_words", () => {
+  assert.equal(removeQuestion("Groq", 2), "Remove Groq? Its key and its 2 models are removed when you apply the changes.");
+  assert.equal(removeQuestion("openai", 1), "Remove openai? Its key and its 1 model are removed when you apply the changes.");
+  assert.equal(removeQuestion("x", 0), "Remove x? Its key and its 0 models are removed when you apply the changes.");
+});
+
+test("s20_20_s16_28_remove_is_offered_for_a_connection_in_effect_not_already_being_removed", () => {
+  const effect = [GROQ_IN_EFFECT];
+  assert.equal(canRemove("groq", effect, null), true);
+  assert.equal(canRemove("mistral", effect, null), false, "not in effect");
+  assert.equal(canRemove("mistral", effect, ["mistral"]), false, "staged only: nothing to remove yet");
+  assert.equal(canRemove("groq", effect, ["groq", "mistral"]), true);
+  assert.equal(canRemove("groq", effect, ["mistral"]), false, "its removal is already staged");
 });

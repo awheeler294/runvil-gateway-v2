@@ -9,11 +9,12 @@
 // listed after them; "No connections yet." when there is no connection.
 // The panel shows the chosen model (its name, tags, "API" and its
 // provider's name for it) or the chosen connection (its address, key chip
-// and hint, and its models), else the first model shown. "＋ Add API key"
-// waits for Secrets (feature 35); Remove for 16.7.
+// and hint, its models, and Remove with its question, S-20.20), else the
+// first model shown. "＋ Add API key" waits for Secrets (feature 35).
 
 import type { EndpointRow, Endpoints } from "../../services/endpoints.ts";
 import { type KeyStatus, type Online, type OnlineRow, endpointLabel } from "../../services/online.ts";
+import { canRemove, removeQuestion } from "../../services/providers.ts";
 import { KINDS, contextLabel, kindCounts, kindWord } from "../../services/sheet-words.ts";
 import { type Mark, markOf } from "../../core/logos.ts";
 
@@ -37,6 +38,12 @@ export interface RemoteChoices {
   /** The kind chip (`null`: All). */
   readonly filter: string | null;
   readonly selection: Selection;
+  /** Remove's question is asked for the chosen connection. */
+  readonly asking?: boolean;
+  /** A removal waits for its answer. */
+  readonly busy?: boolean;
+  /** The staged edit's connections (`null`: nothing staged, or not known yet). */
+  readonly staged?: readonly string[] | null;
 }
 
 /** A kind chip. */
@@ -106,6 +113,12 @@ export type PanelView =
       readonly hint: string | null;
       readonly mark: Mark;
       readonly models: readonly { readonly name: string; readonly upstream: string }[];
+      /** Remove's question, while asked (S-20.20). */
+      readonly question: string | null;
+      /** A removal waits for its answer: Remove waits. */
+      readonly busy: boolean;
+      /** Remove is offered: the connection's removal is not already staged (S-20.26). */
+      readonly remove: boolean;
     }
   | null;
 
@@ -183,7 +196,7 @@ function modelPanel(row: OnlineRow): PanelView {
 }
 
 /** A connection's panel. */
-function connectionPanel(connection: EndpointRow): PanelView {
+function connectionPanel(connection: EndpointRow, effect: Endpoints, choices: RemoteChoices): PanelView {
   return {
     kind: "connection",
     id: connection.id,
@@ -193,6 +206,9 @@ function connectionPanel(connection: EndpointRow): PanelView {
     hint: connection.hint,
     mark: markFor(connection.id, connection.id),
     models: connection.models.map((model) => ({ name: model.name, upstream: model.upstream })),
+    question: choices.asking === true ? removeQuestion(connection.id, connection.models.length) : null,
+    busy: choices.busy === true,
+    remove: canRemove(connection.id, effect.rows, choices.staged ?? null),
   };
 }
 
@@ -228,7 +244,7 @@ export function remoteView(online: Online, effect: Endpoints, choices: RemoteCho
 
   let panel: PanelView = null;
   if (chosenConnection !== undefined) {
-    panel = connectionPanel(chosenConnection);
+    panel = connectionPanel(chosenConnection, effect, choices);
   } else if (chosenModel !== undefined) {
     panel = modelPanel(chosenModel.row);
   }

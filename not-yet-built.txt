@@ -437,7 +437,7 @@ S-16.21  partly built: Gemini's translated replies (29a-3); `/v1/messages` (S-16
 S-16.22  partly built: Gemini's error events (29a-3)
 S-16.23  partly built: Gemini's streams (29a-3)
 S-16.27  partly built: a key with the `stage` scope staging the connection with its key `missing` (E-3.5, feature 27)
-S-16.32  partly built: the Settings page's part (S-20, feature 34a): offering the sheet's providers and models, and a new connection's address and `${NAME}` key from the sheet (`openai_base_url`, `env_vars`; decision 444)
+S-16.32  partly built: a new connection's key as `${NAME}` from the sheet's `env_vars` (the page offers a typed key only, decision 477, question 6); the page's browser tests written, not yet run
 S-16.33
 S-16.34
 S-16.35
@@ -559,17 +559,17 @@ S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29
 S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18); the row's `memory_warning` shown as text under the row (D-122), which needs the owner's sketch first (the Gateway already sends it)
 S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); browser tests written, not yet run
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
-S-20.19  partly built: "Remove" beside "✓ Key set" and a working "＋ Add selected" (S-20.20, milestone 16.7); browser tests written, not yet run
-S-20.20
+S-20.19  partly built: browser tests written, not yet run
+S-20.20  partly built: browser tests written, not yet run
 S-20.21  partly built: building on what is staged when the page stages through `PUT /admin/config` (the Settings sections, feature 35); the profile switch's restart notice (S-20.22)
 S-20.22
 S-20.23
 S-20.24
 S-20.25
-S-20.26  partly built: now on the Remote page (decision 479); Remove (S-16.28, milestone 16.7) and "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
+S-20.26  partly built: now on the Remote page (decision 479); "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
 S-20.27
 S-20.28
-S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the key boxes (S-20.20, S-20.23)
+S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the Secrets key boxes (S-20.23, feature 35); the Add a model key box's browser tests written, not yet run
 S-20.30
 S-20.32
 S-20.35

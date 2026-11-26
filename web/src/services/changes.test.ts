@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { APPLIED, DIRTY_EVERY_MS, REVERTED, type ChangesDeps, changesStore, readDirty } from "./changes.ts";
+import { APPLIED, DIRTY_EVERY_MS, REVERTED, type Changes, type ChangesDeps, changesStore, readDirty, stagedOf } from "./changes.ts";
 
 type Answer = NonNullable<Awaited<ReturnType<ChangesDeps["send"]>>>;
 
@@ -298,4 +298,15 @@ test("s20_6_s2_8_a_review_that_cannot_be_read_is_not_asked_again_until_staged_ag
   assert.equal(f.sent.length, 2, "staged again: read again");
   assert.equal(f.store.now().review?.revision, "r2");
   stop();
+});
+
+test("s20_20_d452_the_staged_edits_connections_and_when_they_are_not_known_yet", () => {
+  const base: Changes = { known: true, dirty: false, busy: null, restart: false, review: null };
+  const review = (config: Record<string, unknown> | null) => ({ pending: true, revision: "r2", restartRequired: false, fileChanged: false, config, rows: [] });
+  assert.equal(stagedOf({ ...base, known: false }), undefined, "no dirty check read yet");
+  assert.equal(stagedOf(base), null, "nothing staged");
+  assert.equal(stagedOf({ ...base, review: review({ endpoint: [{ id: "groq" }] }) }), null, "an old review when nothing is staged");
+  assert.equal(stagedOf({ ...base, dirty: true }), undefined, "staged, the review not read yet");
+  assert.deepEqual(stagedOf({ ...base, dirty: true, review: review({ endpoint: [{ id: "groq" }, { id: "openai" }] }) }), ["groq", "openai"]);
+  assert.deepEqual(stagedOf({ ...base, dirty: true, review: review(null) }), []);
 });

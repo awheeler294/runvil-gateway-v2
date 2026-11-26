@@ -6,10 +6,27 @@
 // rows (decision 451: Anthropic hidden until 29a-2, Gemini offered), and
 // the chosen provider's panel: tier, count, "live" or "stale" (decision
 // 457), the stale note, the type and family boxes, "＋ Add selected (<n>
-// of <m>)", "✓ Key set", and its models newest first with their ticks,
-// snapshot groups and "✓ Added" as in effect.
+// of <m>)", "✓ Key set" with Remove, and its models newest first with
+// their ticks, snapshot groups and "✓ Added" as in effect; while
+// connecting (S-20.20), the key box's words and message (never the key),
+// the panel's own message, and Remove's question.
 
-import { type InEffect, type Offer, familiesOf, groupSnapshots, isAdded, keySet, kindsOf, offerOf, visibleModels } from "../../services/providers.ts";
+import {
+  type InEffect,
+  KEY_NOTE,
+  type Offer,
+  canRemove,
+  familiesOf,
+  groupSnapshots,
+  isAdded,
+  keyLabel,
+  keyPlaceholder,
+  keySet,
+  kindsOf,
+  offerOf,
+  removeQuestion,
+  visibleModels,
+} from "../../services/providers.ts";
 import type { SheetModel, SheetProvider } from "../../services/sheet-read.ts";
 import type { SheetView } from "../../services/sheet.ts";
 import {
@@ -63,6 +80,26 @@ export interface Choices {
   readonly ticked: readonly string[];
   /** The models whose snapshots are open. */
   readonly open: readonly string[];
+  /** The staged edit's connections (`null`: nothing staged, or not read yet; decision 452). */
+  readonly staged?: readonly string[] | null;
+  /** The key box is open for the chosen provider (S-20.20). */
+  readonly entering?: boolean;
+  /** The message under the key box ("Enter a key to connect.", a refusal, the 412's words). */
+  readonly keyMessage?: string | null;
+  /** The panel's own message: S-16.32's refusal of a provider with no OpenAI-style address. */
+  readonly message?: string | null;
+  /** Remove's question is asked for the chosen provider. */
+  readonly asking?: boolean;
+  /** A staging waits for its answer. */
+  readonly busy?: boolean;
+}
+
+/** The key box (S-20.20): its words, never the key. */
+export interface KeyBoxView {
+  readonly label: string;
+  readonly placeholder: string;
+  readonly note: string;
+  readonly message: string | null;
 }
 
 /** A kind chip. */
@@ -131,8 +168,20 @@ export interface PanelView {
   readonly family: string | null;
   /** "＋ Add selected (<n> of <m>)". */
   readonly add: string;
+  /** "＋ Add selected" can be pressed: something ticked, no staging waiting. */
+  readonly canAdd: boolean;
   /** "✓ Key set": its connection in effect has its key. */
   readonly keySet: boolean;
+  /** "Remove" beside it: its connection is in effect and its removal not staged. */
+  readonly remove: boolean;
+  /** Remove's question, while asked. */
+  readonly question: string | null;
+  /** The key box, while open (the model list is hidden meanwhile, as the sketch draws it). */
+  readonly keyBox: KeyBoxView | null;
+  /** The panel's own message (S-16.32), or `null`. */
+  readonly message: string | null;
+  /** A staging waits for its answer: Connect, Cancel, Add and Remove wait. */
+  readonly busy: boolean;
   /** Its models shown, or `null` when it has none (no boxes either). */
   readonly rows: readonly ModelRow[] | null;
 }
@@ -224,7 +273,19 @@ function panelView(provider: SheetProvider, effect: Effect, choices: Choices): P
     families,
     family,
     add: addSelectedLabel(ticked.size, provider.models.length),
+    canAdd: ticked.size > 0 && choices.busy !== true,
     keySet: keySet(provider.name, effect.rows),
+    remove: canRemove(provider.name, effect.rows, choices.staged ?? null),
+    question:
+      choices.asking === true
+        ? removeQuestion(provider.displayName, effect.rows.find((one) => one.id === provider.name)?.models.length ?? 0)
+        : null,
+    keyBox:
+      choices.entering === true
+        ? { label: keyLabel(provider.displayName), placeholder: keyPlaceholder(provider.displayName), note: KEY_NOTE, message: choices.keyMessage ?? null }
+        : null,
+    message: choices.message ?? null,
+    busy: choices.busy === true,
     rows,
   };
 }

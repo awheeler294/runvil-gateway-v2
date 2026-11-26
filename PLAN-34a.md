@@ -436,3 +436,55 @@ each, with that connection's key; choosing a model remembers the
 connection it was clicked under; "No connections yet." shows whenever there
 is no connection; the browser test checks a connection's id, address and
 hint are shown as text.
+
+## Done: 34a part e (milestone 16.7)
+
+Feature 34a, part e. Built 2026-11-26 (sprint 16) by a build helper; not
+yet reviewed; browser tests written, not yet run (the conductor runs them).
+
+**What the page now does:** on Add a model, Remote, "＋ Add selected" for
+a provider not connected opens the key box in place of the models ("<name>
+API key", the box, Connect, Cancel, the spec's note). The box is a plain
+text box with its characters masked and autofill off; the page has no
+password field (decision 483). Connect with an empty box says "Enter a key
+to connect."; otherwise it stages `POST /admin/endpoints/{id}` with the
+address, the key and the ticked models, the key only in the call's body.
+Staged: the box closes, the ticks clear, the orange bar counts it; "✓ Key
+set" and "✓ Added" come only after Apply. A provider already connected or
+staged gets only its models (decision 452). The box is cleared on every
+answer and on Cancel, and keeps the typed key only on a 412, with "The
+settings changed since you opened this…" under it. Refusals show under the
+key box when it is open, else as a red notice (decision 455). A provider
+with no OpenAI-style address gets "<name> has no OpenAI-compatible
+endpoint" at once in its panel, as the approved sketch draws it (the
+conductor's OK). "Remove" beside "✓ Key set", and on a connection's panel
+on the Remote page, asks first in the panel ("Remove <name>? Its key and
+its <n> models are removed when you apply the changes."), then stages
+`DELETE /admin/endpoints/{id}`; a refusal or a 412 is a red notice. One
+staging at a time.
+
+**Files:** `web/src/services/providers.ts` (the key box's words, Remove's
+question, when Remove is offered) and its test; `web/src/screens/providers/`
+controller, view, draw, draw-panel, panel.css, register (comment), new
+`draw-key.ts`, with the controller and view tests; `web/src/screens/remote/`
+controller, view, draw, draw-panel, remote.css, with their tests;
+`web/tests/connect.spec.ts` (4 browser tests, both modes), `remote.spec.ts`
+(Remove on the panel), `providers.spec.ts` (comments); `web/dist/` rebuilt;
+`not-yet-built.txt` (S-16.32, S-20.19, S-20.20, S-20.26, S-20.29).
+
+**Left:** the connections' list part of Settings > Endpoints, now on Remote
+(16.8); the Secrets key boxes (S-20.23, feature 35); a key as `${NAME}`
+(closed by decision 477, question 6).
+
+**After the review and the browser run (16.7):** the failing Remote test
+answered every admin route itself, so the title bar's own reads got a "not
+faked" red notice; it now answers only its own routes (a test bug). Fixed
+test-first: a staging is given back only once the changes bar has read the
+review, so a quick second "＋ Add selected" sees the staged provider; when
+something is staged but its review is not read yet, Add reads it before
+deciding; the Remote page hides Remove once a connection's removal is
+staged; a call that throws still ends the staging and empties the key box.
+The browser test now also checks the key is in no text or attribute while
+the call is in flight and after a 412, and that Review shows "(new key)".
+Files added to: `web/src/services/changes.ts` (`stagedOf`, the staged
+connections shared by both screens) and `endpoints.ts`, with their tests.

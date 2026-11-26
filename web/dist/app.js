@@ -531,6 +531,224 @@
     return Array.isArray(value) ? value : [];
   }
 
+  // src/services/sheet-words.ts
+  var KINDS = [
+    { kind: null, label: "All" },
+    { kind: "chat", label: "Chat" },
+    { kind: "image", label: "Image" },
+    { kind: "video", label: "Video" },
+    { kind: "transcription", label: "Speech to text" },
+    { kind: "speech", label: "Text to speech" },
+    { kind: "embedding", label: "Embedding" },
+    { kind: "classifier", label: "Classify" }
+  ];
+  function kindWord(kind) {
+    return KINDS.find((chip) => chip.kind === kind)?.label ?? kind;
+  }
+  function kindCounts(items) {
+    const counts = { all: items.length };
+    for (const chip of KINDS) {
+      if (chip.kind !== null) {
+        const kind = chip.kind;
+        counts[kind] = items.filter((kinds) => kinds.includes(kind)).length;
+      }
+    }
+    return counts;
+  }
+  var TIERS = {
+    prime: "Prime",
+    subprime: "Subprime",
+    niche: "Niche",
+    aggregator: "Aggregator"
+  };
+  function tierWord(tier) {
+    return TIERS[tier] ?? tier;
+  }
+  function liveWord(status) {
+    return status === "stale" ? "stale" : "live";
+  }
+  var STALE_NOTE = "Catalog is stale. Models will populate once this provider is refreshed.";
+  var ALL_FAMILIES = "All families";
+  function contextLabel(tokens) {
+    if (tokens === null) {
+      return "";
+    }
+    if (tokens < 1e3) {
+      return `${tokens} ctx`;
+    }
+    const thousands = Math.round(tokens / 1e3);
+    return thousands < 1e3 ? `${thousands}K ctx` : `${Math.round(tokens / 1e5) / 10}M ctx`;
+  }
+  function two(value) {
+    return String(value).padStart(2, "0");
+  }
+  function generatedLabel(generatedAt) {
+    if (generatedAt === null) {
+      return null;
+    }
+    const at7 = new Date(generatedAt);
+    if (Number.isNaN(at7.getTime())) {
+      return `Sheet generated ${generatedAt}`;
+    }
+    const date = `${at7.getUTCFullYear()}-${two(at7.getUTCMonth() + 1)}-${two(at7.getUTCDate())}`;
+    return `Sheet generated ${date} ${two(at7.getUTCHours())}:${two(at7.getUTCMinutes())} UTC`;
+  }
+  function modelCount(count4) {
+    if (count4 === 0) {
+      return "no models";
+    }
+    return count4 === 1 ? "1 model" : `${count4} models`;
+  }
+  function snapshotsLabel(count4) {
+    return count4 === 1 ? "+1 snapshot" : `+${count4} snapshots`;
+  }
+  function addSelectedLabel(ticked, of) {
+    return `＋ Add selected (${ticked} of ${of})`;
+  }
+  function abilities(model) {
+    const chips = [
+      [model.images, "Vision"],
+      [model.pdf, "Docs"],
+      [model.audio, "Audio"],
+      [model.tools, "Tools"],
+      [model.thinking, "Thinking"]
+    ];
+    return chips.filter(([has]) => has).map(([, word2]) => word2);
+  }
+
+  // src/services/providers.ts
+  var HIDE_ANTHROPIC = true;
+  var OFFER_GEMINI = true;
+  var GEMINI_HOST = "generativelanguage.googleapis.com";
+  function isGemini(provider) {
+    if (provider.name === "gemini") {
+      return true;
+    }
+    try {
+      return provider.openaiBaseUrl !== null && new URL(provider.openaiBaseUrl).hostname === GEMINI_HOST;
+    } catch {
+      return false;
+    }
+  }
+  function offerOf(provider, supported, choices = { hideAnthropic: HIDE_ANTHROPIC, offerGemini: OFFER_GEMINI }) {
+    if (isGemini(provider)) {
+      return choices.offerGemini ? "offered" : "hidden";
+    }
+    const builtIn = supported[provider.name] ?? (provider.name === "anthropic" ? "anthropic" : "openai");
+    if (builtIn !== "openai") {
+      return choices.hideAnthropic ? "hidden" : "greyed";
+    }
+    return "offered";
+  }
+  function dateOf(model) {
+    return model.releasedAt !== null && /^\d{4}-\d{2}-\d{2}/.test(model.releasedAt) ? model.releasedAt : null;
+  }
+  function newestFirst(models) {
+    return models.map((model, index) => ({ model, index, date: dateOf(model) })).sort((a, b) => {
+      if (a.date !== b.date) {
+        if (a.date === null) {
+          return 1;
+        }
+        if (b.date === null) {
+          return -1;
+        }
+        return a.date < b.date ? 1 : -1;
+      }
+      return a.index - b.index;
+    }).map((entry) => entry.model);
+  }
+  function kindsOf(models) {
+    const found = new Set(models.map((model) => model.kind));
+    const known = KINDS.map((chip) => chip.kind).filter((kind) => kind !== null && found.has(kind));
+    const others = [...found].filter((kind) => !known.includes(kind));
+    return [...known, ...others];
+  }
+  function familiesOf(models) {
+    const families = new Set(models.map((model) => model.family).filter((family) => family !== null));
+    return [...families].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+  }
+  function visibleModels(models, kind, family) {
+    return models.filter((model) => (kind === null || model.kind === kind) && (family === null || model.family === family));
+  }
+  function rootOf(model, byId) {
+    const seen = /* @__PURE__ */ new Set([model.id]);
+    let parent = model.variantOf === null ? void 0 : byId.get(model.variantOf);
+    while (parent !== void 0 && !seen.has(parent.id)) {
+      seen.add(parent.id);
+      const next = parent.variantOf === null ? void 0 : byId.get(parent.variantOf);
+      if (next === void 0) {
+        return parent;
+      }
+      parent = next;
+    }
+    return void 0;
+  }
+  function groupSnapshots(models) {
+    const byId = new Map(models.map((model) => [model.id, model]));
+    const under = /* @__PURE__ */ new Map();
+    const tops = [];
+    for (const model of newestFirst(models)) {
+      const root = rootOf(model, byId);
+      if (root === void 0) {
+        tops.push(model);
+      } else {
+        const snapshots = under.get(root.id) ?? [];
+        snapshots.push({ ...model, label: model.variant ?? model.displayName });
+        under.set(root.id, snapshots);
+      }
+    }
+    return tops.map((model) => ({ model, snapshots: under.get(model.id) ?? [] }));
+  }
+  function isAdded(provider, model, effect) {
+    return effect.some((one) => one.id === provider && one.models.some((served) => served.upstream === model));
+  }
+  function keySet(provider, effect) {
+    return effect.some((one) => one.id === provider && one.status === "set");
+  }
+  function stagedEndpointIds(config) {
+    if (config === null || config === void 0) {
+      return null;
+    }
+    return list(at(config, "endpoint")).map((entry) => at(entry, "id")).filter((id) => typeof id === "string");
+  }
+  function isConnected(provider, effect, staged) {
+    return staged === null ? effect.some((one) => one.id === provider) : staged.includes(provider);
+  }
+  var EMPTY_KEY = "Enter a key to connect.";
+  function connectStep(provider, ticked, connected, key) {
+    const ids = new Set(provider.models.map((model) => model.id));
+    const models = [...new Set(ticked)].filter((id) => ids.has(id));
+    if (models.length === 0) {
+      return { kind: "nothing" };
+    }
+    if (connected) {
+      return { kind: "send", id: provider.name, body: { models } };
+    }
+    if (provider.openaiBaseUrl === null) {
+      return { kind: "refused", message: `${provider.displayName} has no OpenAI-compatible endpoint` };
+    }
+    if (key === null) {
+      return { kind: "ask-key" };
+    }
+    if (key.trim() === "") {
+      return { kind: "refused", message: EMPTY_KEY };
+    }
+    return { kind: "send", id: provider.name, body: { base_url: provider.openaiBaseUrl, api_key: key, models } };
+  }
+  function keyLabel(displayName) {
+    return `${displayName} API key`;
+  }
+  function keyPlaceholder(displayName) {
+    return `Paste your ${displayName} API key`;
+  }
+  var KEY_NOTE = "The key is kept by the Gateway, encrypted, and never shown again.";
+  function removeQuestion(name, models) {
+    return `Remove ${name}? Its key and its ${models} model${models === 1 ? "" : "s"} are removed when you apply the changes.`;
+  }
+  function canRemove(provider, effect, staged) {
+    return effect.some((one) => one.id === provider) && (staged === null || staged.includes(provider));
+  }
+
   // src/services/refusals.ts
   var STALE = "The settings changed since you opened this. Check your change and save again.";
   function isJson2(contentType) {
@@ -778,6 +996,23 @@
     },
     unreadable: () => notify("error", unreadable(200))
   });
+  function stagedOf(now) {
+    if (!now.known) {
+      return void 0;
+    }
+    if (!now.dirty) {
+      return null;
+    }
+    return now.review === null ? void 0 : stagedEndpointIds(now.review.config) ?? [];
+  }
+  var stagedConnections = {
+    now: () => stagedOf(changes.now()),
+    watch: (watcher) => changes.watch((now) => watcher(stagedOf(now)))
+  };
+  async function readStagedConnections() {
+    const review = await changes.review();
+    return review === void 0 || !review.pending ? null : stagedEndpointIds(review.config) ?? [];
+  }
 
   // src/parts/changes/controller.ts
   var STALE_REVERT = "The settings changed since you opened this. Look over the changes and choose Revert again.";
@@ -7465,11 +7700,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button5 = element("button", "rv-q-download", "↓ Download");
-    button5.type = "button";
-    button5.disabled = action.busy;
-    button5.addEventListener("click", () => act.download(source));
-    return button5;
+    const button7 = element("button", "rv-q-download", "↓ Download");
+    button7.type = "button";
+    button7.disabled = action.busy;
+    button7.addEventListener("click", () => act.download(source));
+    return button7;
   }
   function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
@@ -8287,12 +8522,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button5) {
-        showIf(made, button5 !== null);
-        does = button5?.does ?? null;
+      set(button7) {
+        showIf(made, button7 !== null);
+        does = button7?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button5?.label ?? "")) {
-          made.textContent = button5?.label ?? "";
+        if (made.textContent !== (button7?.label ?? "")) {
+          made.textContent = button7?.label ?? "";
         }
       }
     };
@@ -8432,11 +8667,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button5 = element("button", "rv-local-filter", filter.label);
-      button5.type = "button";
-      button5.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button5);
-      group.append(button5);
+      const button7 = element("button", "rv-local-filter", filter.label);
+      button7.type = "button";
+      button7.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button7);
+      group.append(button7);
     }
     controls4.append(group);
     const head2 = element("div", "rv-local-head");
@@ -8446,9 +8681,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head2, rows);
     let drawn = "";
     return (view) => {
-      for (const [id, button5] of buttons) {
-        button5.classList.toggle("rv-on", id === view.filter);
-        button5.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button7] of buttons) {
+        button7.classList.toggle("rv-on", id === view.filter);
+        button7.setAttribute("aria-pressed", String(id === view.filter));
       }
       count4.textContent = view.known ? view.count : "";
       const text9 = JSON.stringify(view.rows);
@@ -8597,8 +8832,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (next !== null) {
           made.set({ ...made.store.now(), revision: next });
         }
-        deps.staged();
-        await ask(true);
+        await Promise.all([deps.staged(), ask(true)]);
         return { kind: "staged" };
       }
       const refusal = readRefusal(answer);
@@ -8630,7 +8864,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     send,
     report,
     every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
-    staged: () => void changes.refresh(),
+    staged: () => changes.refresh(),
     stale() {
       void changes.refresh();
       void changes.review();
@@ -8764,181 +8998,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     notify
   });
 
-  // src/services/sheet-words.ts
-  var KINDS = [
-    { kind: null, label: "All" },
-    { kind: "chat", label: "Chat" },
-    { kind: "image", label: "Image" },
-    { kind: "video", label: "Video" },
-    { kind: "transcription", label: "Speech to text" },
-    { kind: "speech", label: "Text to speech" },
-    { kind: "embedding", label: "Embedding" },
-    { kind: "classifier", label: "Classify" }
-  ];
-  function kindWord(kind) {
-    return KINDS.find((chip) => chip.kind === kind)?.label ?? kind;
-  }
-  function kindCounts(items) {
-    const counts = { all: items.length };
-    for (const chip of KINDS) {
-      if (chip.kind !== null) {
-        const kind = chip.kind;
-        counts[kind] = items.filter((kinds) => kinds.includes(kind)).length;
-      }
-    }
-    return counts;
-  }
-  var TIERS = {
-    prime: "Prime",
-    subprime: "Subprime",
-    niche: "Niche",
-    aggregator: "Aggregator"
-  };
-  function tierWord(tier) {
-    return TIERS[tier] ?? tier;
-  }
-  function liveWord(status) {
-    return status === "stale" ? "stale" : "live";
-  }
-  var STALE_NOTE = "Catalog is stale. Models will populate once this provider is refreshed.";
-  var ALL_FAMILIES = "All families";
-  function contextLabel(tokens) {
-    if (tokens === null) {
-      return "";
-    }
-    if (tokens < 1e3) {
-      return `${tokens} ctx`;
-    }
-    const thousands = Math.round(tokens / 1e3);
-    return thousands < 1e3 ? `${thousands}K ctx` : `${Math.round(tokens / 1e5) / 10}M ctx`;
-  }
-  function two(value) {
-    return String(value).padStart(2, "0");
-  }
-  function generatedLabel(generatedAt) {
-    if (generatedAt === null) {
-      return null;
-    }
-    const at7 = new Date(generatedAt);
-    if (Number.isNaN(at7.getTime())) {
-      return `Sheet generated ${generatedAt}`;
-    }
-    const date = `${at7.getUTCFullYear()}-${two(at7.getUTCMonth() + 1)}-${two(at7.getUTCDate())}`;
-    return `Sheet generated ${date} ${two(at7.getUTCHours())}:${two(at7.getUTCMinutes())} UTC`;
-  }
-  function modelCount(count4) {
-    if (count4 === 0) {
-      return "no models";
-    }
-    return count4 === 1 ? "1 model" : `${count4} models`;
-  }
-  function snapshotsLabel(count4) {
-    return count4 === 1 ? "+1 snapshot" : `+${count4} snapshots`;
-  }
-  function addSelectedLabel(ticked, of) {
-    return `＋ Add selected (${ticked} of ${of})`;
-  }
-  function abilities(model) {
-    const chips = [
-      [model.images, "Vision"],
-      [model.pdf, "Docs"],
-      [model.audio, "Audio"],
-      [model.tools, "Tools"],
-      [model.thinking, "Thinking"]
-    ];
-    return chips.filter(([has]) => has).map(([, word2]) => word2);
-  }
-
-  // src/services/providers.ts
-  var HIDE_ANTHROPIC = true;
-  var OFFER_GEMINI = true;
-  var GEMINI_HOST = "generativelanguage.googleapis.com";
-  function isGemini(provider) {
-    if (provider.name === "gemini") {
-      return true;
-    }
-    try {
-      return provider.openaiBaseUrl !== null && new URL(provider.openaiBaseUrl).hostname === GEMINI_HOST;
-    } catch {
-      return false;
-    }
-  }
-  function offerOf(provider, supported, choices = { hideAnthropic: HIDE_ANTHROPIC, offerGemini: OFFER_GEMINI }) {
-    if (isGemini(provider)) {
-      return choices.offerGemini ? "offered" : "hidden";
-    }
-    const builtIn = supported[provider.name] ?? (provider.name === "anthropic" ? "anthropic" : "openai");
-    if (builtIn !== "openai") {
-      return choices.hideAnthropic ? "hidden" : "greyed";
-    }
-    return "offered";
-  }
-  function dateOf(model) {
-    return model.releasedAt !== null && /^\d{4}-\d{2}-\d{2}/.test(model.releasedAt) ? model.releasedAt : null;
-  }
-  function newestFirst(models) {
-    return models.map((model, index) => ({ model, index, date: dateOf(model) })).sort((a, b) => {
-      if (a.date !== b.date) {
-        if (a.date === null) {
-          return 1;
-        }
-        if (b.date === null) {
-          return -1;
-        }
-        return a.date < b.date ? 1 : -1;
-      }
-      return a.index - b.index;
-    }).map((entry) => entry.model);
-  }
-  function kindsOf(models) {
-    const found = new Set(models.map((model) => model.kind));
-    const known = KINDS.map((chip) => chip.kind).filter((kind) => kind !== null && found.has(kind));
-    const others = [...found].filter((kind) => !known.includes(kind));
-    return [...known, ...others];
-  }
-  function familiesOf(models) {
-    const families = new Set(models.map((model) => model.family).filter((family) => family !== null));
-    return [...families].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-  }
-  function visibleModels(models, kind, family) {
-    return models.filter((model) => (kind === null || model.kind === kind) && (family === null || model.family === family));
-  }
-  function rootOf(model, byId) {
-    const seen = /* @__PURE__ */ new Set([model.id]);
-    let parent = model.variantOf === null ? void 0 : byId.get(model.variantOf);
-    while (parent !== void 0 && !seen.has(parent.id)) {
-      seen.add(parent.id);
-      const next = parent.variantOf === null ? void 0 : byId.get(parent.variantOf);
-      if (next === void 0) {
-        return parent;
-      }
-      parent = next;
-    }
-    return void 0;
-  }
-  function groupSnapshots(models) {
-    const byId = new Map(models.map((model) => [model.id, model]));
-    const under = /* @__PURE__ */ new Map();
-    const tops = [];
-    for (const model of newestFirst(models)) {
-      const root = rootOf(model, byId);
-      if (root === void 0) {
-        tops.push(model);
-      } else {
-        const snapshots = under.get(root.id) ?? [];
-        snapshots.push({ ...model, label: model.variant ?? model.displayName });
-        under.set(root.id, snapshots);
-      }
-    }
-    return tops.map((model) => ({ model, snapshots: under.get(model.id) ?? [] }));
-  }
-  function isAdded(provider, model, effect) {
-    return effect.some((one) => one.id === provider && one.models.some((served) => served.upstream === model));
-  }
-  function keySet(provider, effect) {
-    return effect.some((one) => one.id === provider && one.status === "set");
-  }
-
   // src/core/logos.ts
   var LIST_SIZE = 24;
   var PANEL_SIZE = 32;
@@ -9028,7 +9087,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       families,
       family,
       add: addSelectedLabel(ticked.size, provider.models.length),
+      canAdd: ticked.size > 0 && choices.busy !== true,
       keySet: keySet(provider.name, effect.rows),
+      remove: canRemove(provider.name, effect.rows, choices.staged ?? null),
+      question: choices.asking === true ? removeQuestion(provider.displayName, effect.rows.find((one) => one.id === provider.name)?.models.length ?? 0) : null,
+      keyBox: choices.entering === true ? { label: keyLabel(provider.displayName), placeholder: keyPlaceholder(provider.displayName), note: KEY_NOTE, message: choices.keyMessage ?? null } : null,
+      message: choices.message ?? null,
+      busy: choices.busy === true,
       rows
     };
   }
@@ -9093,6 +9158,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let family = null;
     const ticks = /* @__PURE__ */ new Map();
     let opened2 = /* @__PURE__ */ new Set();
+    let entering = false;
+    let keyMessage = null;
+    let message = null;
+    let asking = false;
+    let busy = false;
     let view;
     const stops = [];
     const update = () => {
@@ -9105,12 +9175,66 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         kind,
         family,
         ticked: [...selected === null ? [] : ticks.get(selected) ?? []],
-        open: [...opened2]
+        open: [...opened2],
+        staged: sources.staged.now() ?? null,
+        entering,
+        keyMessage,
+        message,
+        asking,
+        busy
       };
       view = providersView(sources.sheet.now(), sources.endpoints.now(), choices);
       show(view);
     };
-    stops.push(sources.sheet.watch(update), sources.endpoints.watch(update));
+    stops.push(sources.sheet.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+    const settle = () => {
+      entering = false;
+      keyMessage = null;
+      message = null;
+      asking = false;
+    };
+    const chosen = () => {
+      const provider = sources.sheet.now().sheet?.providers.find((one) => one.name === selected);
+      return provider === void 0 ? void 0 : { provider, ticked: [...ticks.get(provider.name) ?? []] };
+    };
+    async function alone(run) {
+      if (busy || !open) {
+        return void 0;
+      }
+      busy = true;
+      update();
+      try {
+        return await run();
+      } catch {
+        return { kind: "failed" };
+      } finally {
+        busy = false;
+      }
+    }
+    async function stage(id, body) {
+      const outcome2 = await alone(() => sources.connect(id, body));
+      if (outcome2 === void 0) {
+        return void 0;
+      }
+      if (selected === id) {
+        keyMessage = null;
+      }
+      if (outcome2.kind === "staged") {
+        ticks.delete(id);
+        if (selected === id) {
+          settle();
+        }
+      } else if (outcome2.kind !== "failed") {
+        const words = outcome2.kind === "stale" ? outcome2.message : outcome2.refusal.message;
+        if (entering && selected === id) {
+          keyMessage = words;
+        } else {
+          sources.notify(words);
+        }
+      }
+      update();
+      return outcome2;
+    }
     return {
       bucket(next) {
         bucket = next;
@@ -9118,6 +9242,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       choose(name) {
         if (name !== selected) {
+          settle();
           selected = name;
           kind = null;
           family = null;
@@ -9157,6 +9282,91 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (open && view?.refresh.enabled === true) {
           sources.refresh();
         }
+      },
+      async add() {
+        const now = chosen();
+        if (now === void 0 || busy) {
+          return;
+        }
+        let staged = sources.staged.now();
+        if (staged === void 0) {
+          busy = true;
+          update();
+          try {
+            staged = await sources.readStaged();
+          } catch {
+            staged = null;
+          } finally {
+            busy = false;
+          }
+          if (!open || chosen()?.provider.name !== now.provider.name) {
+            update();
+            return;
+          }
+        }
+        const connected = isConnected(now.provider.name, sources.endpoints.now().rows, staged);
+        const step = connectStep(now.provider, now.ticked, connected, null);
+        message = null;
+        asking = false;
+        if (step.kind === "refused") {
+          message = step.message;
+        } else if (step.kind === "ask-key") {
+          entering = true;
+          keyMessage = null;
+        } else if (step.kind === "send") {
+          await stage(step.id, step.body);
+          return;
+        }
+        update();
+      },
+      async connect(key) {
+        const now = chosen();
+        if (now === void 0 || !entering) {
+          return "clear";
+        }
+        if (busy) {
+          return "keep";
+        }
+        const step = connectStep(now.provider, now.ticked, false, key);
+        if (step.kind !== "send") {
+          keyMessage = step.kind === "refused" ? step.message : keyMessage;
+          update();
+          return "clear";
+        }
+        const outcome2 = await stage(step.id, step.body);
+        return outcome2?.kind === "stale" ? "keep" : "clear";
+      },
+      cancel() {
+        if (!busy) {
+          entering = false;
+          keyMessage = null;
+          update();
+        }
+      },
+      askRemove() {
+        if (!busy) {
+          settle();
+          asking = true;
+          update();
+        }
+      },
+      cancelRemove() {
+        asking = false;
+        update();
+      },
+      async remove() {
+        const id = selected;
+        if (!asking || id === null) {
+          return;
+        }
+        asking = false;
+        const outcome2 = await alone(() => sources.remove(id));
+        if (outcome2?.kind === "stale") {
+          sources.notify(outcome2.message);
+        } else if (outcome2?.kind === "refused") {
+          sources.notify(outcome2.refusal.message);
+        }
+        update();
       },
       stop() {
         open = false;
@@ -9234,8 +9444,87 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
 
-  // src/screens/providers/draw-panel.ts
+  // src/screens/providers/draw-key.ts
   var FOCUS = "data-rv-focus";
+  function button5(className, words, act) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.setAttribute(FOCUS, className);
+    made.addEventListener("click", act);
+    return made;
+  }
+  function makeKeyBox(actions) {
+    const box = element("div", "rv-prov-keyfield");
+    const label = element("label", "rv-prov-kf-label");
+    const input = element("input", "rv-prov-kf-input");
+    input.type = "text";
+    input.id = "rv-prov-key";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute(FOCUS, "key");
+    label.htmlFor = input.id;
+    const message = element("span", "rv-prov-kf-err");
+    message.setAttribute("role", "alert");
+    const connect2 = async () => {
+      let after = "clear";
+      try {
+        after = await actions.connect(input.value);
+      } finally {
+        if (after !== "keep") {
+          input.value = "";
+        }
+      }
+    };
+    const connectButton = button5("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
+    const cancelButton = button5("rv-prov-kf-cancel", "Cancel", () => {
+      input.value = "";
+      actions.cancel();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void connect2().catch(() => void 0);
+      }
+    });
+    const buttons = element("div", "rv-prov-kf-actions");
+    buttons.append(connectButton, cancelButton);
+    const note = element("div", "rv-prov-kf-note");
+    box.append(label, input, message, buttons, note);
+    return {
+      element: box,
+      show(view, busy) {
+        label.textContent = view.label;
+        input.placeholder = view.placeholder;
+        input.classList.toggle("rv-err", view.message !== null);
+        message.textContent = view.message ?? "";
+        message.hidden = view.message === null;
+        note.textContent = view.note;
+        connectButton.disabled = busy;
+        cancelButton.disabled = busy;
+      },
+      clear() {
+        input.value = "";
+      },
+      focus() {
+        input.focus();
+      }
+    };
+  }
+  function questionElement(question3, busy, actions) {
+    const box = element("div", "rv-prov-confirm");
+    box.append(element("p", "rv-prov-question", question3));
+    const buttons = element("div", "rv-prov-kf-actions");
+    const remove = button5("rv-prov-confirm-remove", "Remove", () => actions.remove());
+    const cancel = button5("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
+    remove.disabled = busy;
+    buttons.append(remove, cancel);
+    box.append(buttons);
+    return box;
+  }
+
+  // src/screens/providers/draw-panel.ts
   function select2(className, label, options, chosen) {
     const made = element("select", className);
     made.setAttribute("aria-label", label);
@@ -9298,7 +9587,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     item.append(main, right);
     return item;
   }
-  function panelElements(view, actions) {
+  function panelElements(view, actions, key) {
     const head2 = element("div", "rv-prov-dhead");
     const main = element("div", "rv-prov-dmain");
     const sub = element("div", "rv-prov-dsub");
@@ -9310,10 +9599,24 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     main.append(element("h2", "rv-prov-dtitle", view.displayName), sub);
     head2.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
     const out = [head2];
+    const acting = element("div", "rv-prov-acting");
+    if (view.keyBox !== null) {
+      key.show(view.keyBox, view.busy);
+      acting.append(key.element);
+    }
+    if (view.message !== null) {
+      acting.append(element("div", "rv-prov-message", view.message));
+    }
+    if (view.question !== null) {
+      acting.append(questionElement(view.question, view.busy, actions));
+    }
+    if (acting.childElementCount > 0) {
+      out.push(acting);
+    }
     if (view.staleNote !== null) {
       out.push(element("div", "rv-prov-stale-note", view.staleNote));
     }
-    if (view.rows === null) {
+    if (view.rows === null || view.keyBox !== null) {
       return out;
     }
     const bar = element("div", "rv-prov-pickbar");
@@ -9328,10 +9631,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     family.addEventListener("change", () => actions.family(family.value === "" ? null : family.value));
     const add = element("button", "rv-prov-add", view.add);
     add.type = "button";
-    add.disabled = true;
+    add.disabled = !view.canAdd;
+    add.setAttribute(FOCUS, "add");
+    add.addEventListener("click", () => actions.add());
     bar.append(type, family, add);
     if (view.keySet) {
       bar.append(element("span", "rv-prov-keyset", "✓ Key set"));
+    }
+    if (view.remove) {
+      const remove = element("button", "rv-prov-remove", "Remove");
+      remove.type = "button";
+      remove.disabled = view.busy;
+      remove.setAttribute(FOCUS, "remove");
+      remove.addEventListener("click", () => actions.askRemove());
+      bar.append(remove);
     }
     const models = element("div", "rv-prov-models");
     if (view.rows.length === 0) {
@@ -9349,6 +9662,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function drawPanel(host, actions) {
     let drawn;
+    const keyBox = makeKeyBox(actions);
+    let entering = false;
     return (view) => {
       const text9 = JSON.stringify(view);
       if (text9 === drawn) {
@@ -9357,8 +9672,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text9;
       const focused3 = document.activeElement;
       const key = focused3 instanceof HTMLElement && host.contains(focused3) ? focused3.getAttribute(FOCUS) : null;
-      host.replaceChildren(...view === null ? [nothingChosen()] : panelElements(view, actions));
-      if (key !== null) {
+      const open = view !== null && view.keyBox !== null;
+      const opening = open && !entering;
+      entering = open;
+      if (!entering) {
+        keyBox.clear();
+      }
+      host.replaceChildren(...view === null ? [nothingChosen()] : panelElements(view, actions, keyBox));
+      if (opening) {
+        keyBox.focus();
+      } else if (key !== null) {
         const again = Array.from(host.querySelectorAll(`[${FOCUS}]`)).find((one) => one.getAttribute(FOCUS) === key);
         again?.focus();
       }
@@ -9367,10 +9690,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw.ts
   function refreshButton(className, act) {
-    const button5 = element("button", className);
-    button5.type = "button";
-    button5.addEventListener("click", () => act()?.refresh());
-    return button5;
+    const button7 = element("button", className);
+    button7.type = "button";
+    button7.addEventListener("click", () => act()?.refresh());
+    return button7;
   }
   function controls2(host, act) {
     const top = element("div", "rv-prov-top");
@@ -9394,11 +9717,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text9;
       chips.replaceChildren(
         ...view.chips.map((chip) => {
-          const button5 = element("button", chip.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip.label} ${chip.count}`);
-          button5.type = "button";
-          button5.setAttribute("aria-pressed", String(chip.on));
-          button5.addEventListener("click", () => act()?.bucket(chip.kind));
-          return button5;
+          const button7 = element("button", chip.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip.label} ${chip.count}`);
+          button7.type = "button";
+          button7.setAttribute("aria-pressed", String(chip.on));
+          button7.addEventListener("click", () => act()?.bucket(chip.kind));
+          return button7;
         })
       );
     };
@@ -9436,9 +9759,25 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       kind: (kind) => screen?.kind(kind),
       family: (family) => screen?.family(family),
       tick: (id, on) => screen?.tick(id, on),
-      snapshots: (id) => screen?.snapshots(id)
+      snapshots: (id) => screen?.snapshots(id),
+      add: () => void screen?.add(),
+      connect: (key) => screen?.connect(key) ?? Promise.resolve("clear"),
+      cancel: () => screen?.cancel(),
+      askRemove: () => screen?.askRemove(),
+      cancelRemove: () => screen?.cancelRemove(),
+      remove: () => void screen?.remove()
     });
-    screen = openProviders({ sheet, endpoints, refresh: () => void sheet.refresh() }, (view) => {
+    const sources = {
+      sheet,
+      endpoints,
+      staged: stagedConnections,
+      readStaged: readStagedConnections,
+      refresh: () => void sheet.refresh(),
+      connect: (id, body) => endpoints.connect(id, body),
+      remove: (id) => endpoints.remove(id),
+      notify: (text9) => notify("error", text9)
+    };
+    screen = openProviders(sources, (view) => {
       showControls(view);
       showState(view);
       split.hidden = view.phase !== "ready";
@@ -9588,7 +9927,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     tags.push({ label: kindWord(row2.kind), vision: false });
     return { kind: "model", name: row2.name, sub: endpointLabel(row2), mark: markFor(row2.endpoint, row2.name), tags, upstream: row2.upstream };
   }
-  function connectionPanel(connection) {
+  function connectionPanel(connection, effect, choices) {
     return {
       kind: "connection",
       id: connection.id,
@@ -9597,7 +9936,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       key: keyChip(connection.status),
       hint: connection.hint,
       mark: markFor(connection.id, connection.id),
-      models: connection.models.map((model) => ({ name: model.name, upstream: model.upstream }))
+      models: connection.models.map((model) => ({ name: model.name, upstream: model.upstream })),
+      question: choices.asking === true ? removeQuestion(connection.id, connection.models.length) : null,
+      busy: choices.busy === true,
+      remove: canRemove(connection.id, effect.rows, choices.staged ?? null)
     };
   }
   function remoteView(online2, effect, choices) {
@@ -9621,7 +9963,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const isChosen = (one) => one.connection === chosenModel?.connection && one.row.name === chosenModel.row.name;
     let panel = null;
     if (chosenConnection !== void 0) {
-      panel = connectionPanel(chosenConnection);
+      panel = connectionPanel(chosenConnection, effect, choices);
     } else if (chosenModel !== void 0) {
       panel = modelPanel(chosenModel.row);
     }
@@ -9649,24 +9991,67 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let open = true;
     let filter = null;
     let selection = null;
+    let asking = false;
+    let busy = false;
     const stops = [];
     const update = () => {
       if (open) {
-        show(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection }));
+        show(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, asking, busy, staged: sources.staged.now() ?? null }));
       }
     };
-    stops.push(sources.online.watch(update), sources.endpoints.watch(update));
+    stops.push(sources.online.watch(update), sources.endpoints.watch(update), sources.staged.watch(update));
+    const removable = (id) => {
+      const panel = remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection, staged: sources.staged.now() ?? null }).panel;
+      return panel?.kind === "connection" && panel.id === id && panel.remove;
+    };
     return {
       filter(kind) {
         filter = kind;
         update();
       },
       chooseModel(connection, name) {
+        asking = false;
         selection = { kind: "model", connection, name };
         update();
       },
       chooseConnection(id) {
+        asking = false;
         selection = { kind: "connection", id };
+        update();
+      },
+      askRemove() {
+        if (selection?.kind === "connection" && !busy && removable(selection.id)) {
+          asking = true;
+          update();
+        }
+      },
+      cancelRemove() {
+        asking = false;
+        update();
+      },
+      async remove() {
+        if (!asking || busy || selection?.kind !== "connection") {
+          return;
+        }
+        const id = selection.id;
+        asking = false;
+        if (!removable(id)) {
+          update();
+          return;
+        }
+        busy = true;
+        update();
+        let outcome2;
+        try {
+          outcome2 = await sources.remove(id);
+        } finally {
+          busy = false;
+        }
+        if (outcome2.kind === "stale") {
+          sources.notify(outcome2.message);
+        } else if (outcome2.kind === "refused") {
+          sources.notify(outcome2.refusal.message);
+        }
         update();
       },
       stop() {
@@ -9684,35 +10069,35 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function pick(item, selected, choose2) {
     item.classList.toggle("rv-selected", selected);
-    const button5 = element("button", "rv-remote-pick");
-    button5.type = "button";
+    const button7 = element("button", "rv-remote-pick");
+    button7.type = "button";
     if (selected) {
-      button5.setAttribute("aria-current", "true");
+      button7.setAttribute("aria-current", "true");
     }
-    button5.addEventListener("click", choose2);
-    item.append(button5);
-    return button5;
+    button7.addEventListener("click", choose2);
+    item.append(button7);
+    return button7;
   }
   function modelElement2(row2, under, actions) {
     const item = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
-    const button5 = pick(item, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const button7 = pick(item, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-name", row2.text);
     if (row2.whole !== null) {
       name.title = row2.whole;
     }
     meta.append(name, element("span", "rv-remote-sub", row2.sub));
-    button5.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
+    button7.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
     return item;
   }
   function connectionElement(row2, actions) {
     const item = element("li", "rv-remote-conn");
-    const button5 = pick(item, row2.selected, () => actions.chooseConnection(row2.id));
+    const button7 = pick(item, row2.selected, () => actions.chooseConnection(row2.id));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-cname");
     name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
     meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
-    button5.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
+    button7.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
     return item;
   }
   function drawList4(host, actions) {
@@ -9744,6 +10129,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/remote/draw-panel.ts
+  function button6(className, words, act) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.addEventListener("click", act);
+    return made;
+  }
   function head(view, title, sub) {
     const box = element("div", "rv-remote-dhead");
     const main = element("div", "rv-remote-dmain");
@@ -9760,7 +10151,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     upstream.append(element("span", "rv-remote-upstream", view.upstream));
     return [head(view, element("h2", "rv-remote-dtitle", view.name), element("div", "rv-remote-dsub", view.sub)), tags, specs, upstream];
   }
-  function connectionPanel2(view) {
+  function connectionPanel2(view, actions) {
     const title = element("h2", "rv-remote-dtitle rv-remote-mono", view.id);
     const name = element("div", "rv-remote-dname");
     name.append(title, element("span", "rv-remote-proto", view.protocol));
@@ -9781,9 +10172,23 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         })
       );
     }
-    return [head(view, name, element("div", "rv-remote-durl", view.baseUrl)), key, models];
+    const acting = element("div", "rv-remote-acting");
+    if (view.remove) {
+      const remove = button6("rv-remote-remove", "Remove", () => actions.askRemove());
+      remove.disabled = view.busy;
+      acting.append(remove);
+    }
+    if (view.remove && view.question !== null) {
+      const confirm = element("div", "rv-remote-confirm");
+      const buttons = element("div", "rv-remote-confirm-actions");
+      buttons.append(button6("rv-remote-confirm-remove", "Remove", () => actions.remove()), button6("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
+      confirm.append(element("p", "rv-remote-question", view.question), buttons);
+      acting.append(confirm);
+    }
+    const shown2 = acting.childElementCount > 0 ? [acting] : [];
+    return [head(view, name, element("div", "rv-remote-durl", view.baseUrl)), key, ...shown2, models];
   }
-  function drawPanel2(host) {
+  function drawPanel2(host, actions) {
     let drawn;
     return (view) => {
       const text9 = JSON.stringify(view);
@@ -9794,7 +10199,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (view === null) {
         host.replaceChildren();
       } else {
-        host.replaceChildren(...view.kind === "model" ? modelPanel2(view) : connectionPanel2(view));
+        host.replaceChildren(...view.kind === "model" ? modelPanel2(view) : connectionPanel2(view, actions));
       }
     };
   }
@@ -9818,11 +10223,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text9;
       chips.replaceChildren(
         ...view.chips.map((chip) => {
-          const button5 = element("button", chip.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip.label} ${chip.count}`);
-          button5.type = "button";
-          button5.setAttribute("aria-pressed", String(chip.on));
-          button5.addEventListener("click", () => act()?.filter(chip.kind));
-          return button5;
+          const button7 = element("button", chip.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip.label} ${chip.count}`);
+          button7.type = "button";
+          button7.setAttribute("aria-pressed", String(chip.on));
+          button7.addEventListener("click", () => act()?.filter(chip.kind));
+          return button7;
         })
       );
     };
@@ -9841,8 +10246,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       chooseModel: (connection, name) => screen?.chooseModel(connection, name),
       chooseConnection: (id) => screen?.chooseConnection(id)
     });
-    const showPanel = drawPanel2(details);
-    screen = openRemote({ online, endpoints }, (view) => {
+    const showPanel = drawPanel2(details, {
+      askRemove: () => screen?.askRemove(),
+      cancelRemove: () => screen?.cancelRemove(),
+      remove: () => void screen?.remove()
+    });
+    const sources = {
+      online,
+      endpoints,
+      staged: stagedConnections,
+      remove: (id) => endpoints.remove(id),
+      notify: (text9) => notify("error", text9)
+    };
+    screen = openRemote(sources, (view) => {
       showControls(view);
       showList(view);
       showPanel(view.panel);

@@ -153,7 +153,18 @@ test("s20_14_s20_26_a_chosen_connection_shows_its_address_key_hint_and_models_in
       { name: "openai/gpt-5.2-mini", upstream: "gpt-5.2-mini" },
       { name: "openai/whisper-1", upstream: "whisper-1" },
     ],
+    question: null,
+    busy: false,
+    remove: true,
   });
+  const staged = remoteView(ONLINE, EFFECT, { filter: null, selection: { kind: "connection", id: "openai" }, staged: ["groq"] }).panel;
+  assert.equal(staged?.kind === "connection" ? staged.remove : null, false, "s20_26: its removal is staged");
+  const asked = remoteView(ONLINE, EFFECT, { filter: null, selection: { kind: "connection", id: "openai" }, asking: true, busy: true }).panel;
+  assert.deepEqual(
+    asked?.kind === "connection" ? [asked.question, asked.busy] : null,
+    ["Remove openai? Its key and its 2 models are removed when you apply the changes.", true],
+    "s20_20: Remove asks first",
+  );
   // A connection no longer in effect gives way to the first model shown.
   const gone = remoteView(ONLINE, EFFECT, { filter: null, selection: { kind: "connection", id: "groq" } });
   assert.equal(gone.panel?.kind, "model");

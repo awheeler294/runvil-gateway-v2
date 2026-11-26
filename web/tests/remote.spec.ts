@@ -6,8 +6,8 @@
 // connection's panel (address, key chip and hint, its models), "No
 // connections yet.", "＋ Add a model" opening the providers list whose
 // "← Back" returns here, both lists asked every 5 seconds while showing
-// and at once after Apply. No "＋ Add API key" (feature 35) and no Remove
-// (16.7). The test answers the config, connections, sheet and changes
+// and at once after Apply. No "＋ Add API key" (feature 35); Remove on a
+// connection is tested in connect.spec.ts. The test answers the config, connections, sheet and changes
 // routes itself (directly in a browser, through the stand-in Workshop in
 // the panel); the page's timers run on Playwright's clock.
 
@@ -193,7 +193,7 @@ async function remotePage(page: Page, open: Open): Promise<void> {
   await expect(panel(root).locator(".rv-remote-upstream")).toHaveText(MARKUP);
   await expect(panel(root).locator(".rv-remote-tag")).toHaveText(["Speech to text"]);
 
-  // A connection's panel: its address, key chip and hint, its models; no Remove yet (16.7).
+  // A connection's panel: its address, key chip and hint, its models, and Remove (asking first: connect.spec.ts).
   await connections(root).nth(1).locator("button").click();
   await expect(connections(root).nth(1)).toHaveClass(/rv-selected/);
   await expect(models(root).and(root.locator(".rv-selected"))).toHaveCount(0);
@@ -203,7 +203,7 @@ async function remotePage(page: Page, open: Open): Promise<void> {
   await expect(panel(root).locator(".rv-remote-key")).toHaveText("Key set");
   await expect(panel(root).locator(".rv-remote-hint")).toHaveText("sk-…7f3a");
   await expect(panel(root).locator(".rv-remote-epmodel")).toHaveText(["openai/gpt-5.2-mini← gpt-5.2-mini", `openai/whisper-1← ${MARKUP}`]);
-  await expect(panel(root).locator("button")).toHaveCount(0);
+  await expect(panel(root).locator("button")).toHaveText(["Remove"]);
   await connections(root).nth(0).locator("button").click();
   await expect(panel(root).locator(".rv-remote-key")).toHaveText("No key");
   await expect(panel(root).locator(".rv-remote-hint")).toHaveCount(0);

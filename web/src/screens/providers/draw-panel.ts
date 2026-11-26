@@ -1,31 +1,35 @@
 // Draws the chosen provider's panel on Add a model, Remote (S-20.19), as
 // the owner's design lays it out: its mark, name, tier chip, count and
 // "live" or "stale"; the stale note; the type and family boxes, "＋ Add
-// selected (<n> of <m>)" and "✓ Key set"; then its models, each with a
-// tick box or "✓ Added", its name, "+<n> snapshots", kind, date, context
-// and ability chips. With no provider chosen, "Select a provider". The
-// add button does nothing yet (16.7 stages it), so it stays disabled.
-// Everything from the sheet is set as text (S-20.29). The panel is drawn
-// again only when it changed, and the focused control keeps the focus.
+// selected (<n> of <m>)", "✓ Key set" and Remove (S-20.20); then its
+// models, each with a tick box or "✓ Added", its name, "+<n> snapshots",
+// kind, date, context and ability chips. While connecting, the key box
+// (draw-key.ts) takes the models' place, as the approved sketch draws it;
+// the panel's own message (S-16.32) and Remove's question show under the
+// head. With no provider chosen, "Select a provider". Everything from the
+// sheet is set as text (S-20.29). The panel is drawn again only when it
+// changed, and the focused control keeps the focus.
 
 import { element } from "../../core/frame.ts";
 import { snapshotsLabel } from "../../services/sheet-words.ts";
 import { PANEL_SIZE } from "../../core/logos.ts";
 import { markElement } from "../../core/mark.ts";
+import { FOCUS, type KeyActions, type KeyBox, type QuestionActions, makeKeyBox, questionElement } from "./draw-key.ts";
 import { type ModelRow, NOTHING_CHOSEN, type PanelView } from "./view.ts";
 
 import "./panel.css";
 
 /** What the panel's controls do. */
-export interface PanelActions {
+export interface PanelActions extends KeyActions, QuestionActions {
   kind(kind: string): void;
   family(family: string | null): void;
   tick(id: string, on: boolean): void;
   snapshots(id: string): void;
+  /** "＋ Add selected". */
+  add(): void;
+  /** Remove beside "✓ Key set": asks first. */
+  askRemove(): void;
 }
-
-/** The focus key of a control, so it is focused again after a redraw. */
-const FOCUS = "data-rv-focus";
 
 /** A `<select>` of `options`, `chosen` selected. */
 function select(className: string, label: string, options: readonly { value: string; label: string }[], chosen: string): HTMLSelectElement {
@@ -93,8 +97,8 @@ function modelElement(row: ModelRow, actions: PanelActions): HTMLLabelElement {
   return item;
 }
 
-/** The panel of `view`. */
-function panelElements(view: PanelView, actions: PanelActions): HTMLElement[] {
+/** The panel of `view`; `key`: the one key box. */
+function panelElements(view: PanelView, actions: PanelActions, key: KeyBox): HTMLElement[] {
   const head = element("div", "rv-prov-dhead");
   const main = element("div", "rv-prov-dmain");
   const sub = element("div", "rv-prov-dsub");
@@ -106,10 +110,24 @@ function panelElements(view: PanelView, actions: PanelActions): HTMLElement[] {
   main.append(element("h2", "rv-prov-dtitle", view.displayName), sub);
   head.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
   const out: HTMLElement[] = [head];
+  const acting = element("div", "rv-prov-acting");
+  if (view.keyBox !== null) {
+    key.show(view.keyBox, view.busy);
+    acting.append(key.element);
+  }
+  if (view.message !== null) {
+    acting.append(element("div", "rv-prov-message", view.message));
+  }
+  if (view.question !== null) {
+    acting.append(questionElement(view.question, view.busy, actions));
+  }
+  if (acting.childElementCount > 0) {
+    out.push(acting);
+  }
   if (view.staleNote !== null) {
     out.push(element("div", "rv-prov-stale-note", view.staleNote));
   }
-  if (view.rows === null) {
+  if (view.rows === null || view.keyBox !== null) {
     return out;
   }
   const bar = element("div", "rv-prov-pickbar");
@@ -124,10 +142,20 @@ function panelElements(view: PanelView, actions: PanelActions): HTMLElement[] {
   family.addEventListener("change", () => actions.family(family.value === "" ? null : family.value));
   const add = element("button", "rv-prov-add", view.add);
   add.type = "button";
-  add.disabled = true;
+  add.disabled = !view.canAdd;
+  add.setAttribute(FOCUS, "add");
+  add.addEventListener("click", () => actions.add());
   bar.append(type, family, add);
   if (view.keySet) {
     bar.append(element("span", "rv-prov-keyset", "✓ Key set"));
+  }
+  if (view.remove) {
+    const remove = element("button", "rv-prov-remove", "Remove");
+    remove.type = "button";
+    remove.disabled = view.busy;
+    remove.setAttribute(FOCUS, "remove");
+    remove.addEventListener("click", () => actions.askRemove());
+    bar.append(remove);
   }
   const models = element("div", "rv-prov-models");
   if (view.rows.length === 0) {
@@ -149,6 +177,8 @@ function nothingChosen(): HTMLElement {
 /** Draws the panel into `host`; gives what shows a panel (`null`: none chosen). */
 export function drawPanel(host: HTMLElement, actions: PanelActions): (view: PanelView | null) => void {
   let drawn: string | undefined;
+  const keyBox = makeKeyBox(actions);
+  let entering = false;
   return (view) => {
     const text = JSON.stringify(view);
     if (text === drawn) {
@@ -157,8 +187,16 @@ export function drawPanel(host: HTMLElement, actions: PanelActions): (view: Pane
     drawn = text;
     const focused = document.activeElement;
     const key = focused instanceof HTMLElement && host.contains(focused) ? focused.getAttribute(FOCUS) : null;
-    host.replaceChildren(...(view === null ? [nothingChosen()] : panelElements(view, actions)));
-    if (key !== null) {
+    const open = view !== null && view.keyBox !== null;
+    const opening = open && !entering;
+    entering = open;
+    if (!entering) {
+      keyBox.clear();
+    }
+    host.replaceChildren(...(view === null ? [nothingChosen()] : panelElements(view, actions, keyBox)));
+    if (opening) {
+      keyBox.focus();
+    } else if (key !== null) {
       const again = Array.from(host.querySelectorAll<HTMLElement>(`[${FOCUS}]`)).find((one) => one.getAttribute(FOCUS) === key);
       again?.focus();
     }

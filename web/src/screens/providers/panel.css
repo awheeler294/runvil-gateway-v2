@@ -225,3 +225,140 @@
   border: 1px solid var(--line);
   color: var(--dim);
 }
+
+/* Connecting (S-20.20; the approved sketch, parts 4 to 6): the key box,
+   the panel's own message, Remove beside "✓ Key set", Remove's question. */
+.rv-prov-acting {
+  margin: 14px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rv-prov-keyfield {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 520px;
+  width: 100%;
+}
+
+.rv-prov-kf-label {
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+/* A plain text box with its characters masked (decision 483): no password
+   field, which could wake Chrome's password manager. */
+.rv-prov-kf-input {
+  font: inherit;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13.5px;
+  letter-spacing: 0.05em;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 11px 13px;
+  outline: none;
+  -webkit-text-security: disc;
+}
+
+.rv-prov-kf-input:focus {
+  border-color: #33405e;
+}
+
+.rv-prov-kf-input.rv-err {
+  border-color: rgba(224, 106, 106, 0.6);
+}
+
+.rv-prov-kf-err,
+.rv-prov-message {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e06a6a;
+  overflow-wrap: anywhere;
+}
+
+.rv-prov-kf-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.rv-prov-connect {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--accent-dim);
+  background: linear-gradient(180deg, rgba(255, 138, 30, 0.18), rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.rv-prov-kf-cancel,
+.rv-prov-remove {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.rv-prov-kf-cancel:hover:not(:disabled),
+.rv-prov-remove:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.rv-prov-kf-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--faint2);
+  border-left: 2px solid var(--accent-dim);
+  padding-left: 11px;
+}
+
+.rv-prov-confirm {
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.rv-prov-question {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.rv-prov-confirm-remove {
+  font: inherit;
+  font-size: 13px;
+  color: #e06a6a;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  border-radius: 9px;
+  padding: 7px 15px;
+  cursor: pointer;
+}
+
+.rv-prov-confirm-remove:hover:not(:disabled) {
+  background: rgba(224, 106, 106, 0.14);
+}
+
+.rv-prov-connect:disabled,
+.rv-prov-kf-cancel:disabled,
+.rv-prov-remove:disabled,
+.rv-prov-confirm-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -6,7 +6,8 @@
 // their counts, the providers (Anthropic hidden, Gemini offered, the real
 // logos where allowed, two letters elsewhere), a provider's panel with the
 // type and family boxes, ticks, snapshots, "✓ Added" and "✓ Key set" as in
-// effect, and "← Back" to Remote. Nothing is staged yet (16.7). The test
+// effect, and "← Back" to Remote. Nothing is staged here (connecting,
+// adding and removing: connect.spec.ts). The test
 // answers the sheet and connections routes itself (directly in a browser,
 // through the stand-in Workshop in the panel); the page's timers run on
 // Playwright's clock.
@@ -197,7 +198,7 @@ async function browsingTheSheet(page: Page, open: Open): Promise<void> {
   await expect(models(root).locator(".rv-prov-mlabel")).toHaveText(["gpt-5.2-mini", "2026-08-14", "gpt-4.1-nano"]);
   await expect(models(root).nth(0).locator(".rv-prov-snaps")).toHaveText("−1 snapshot");
 
-  // Ticks count; nothing is staged yet.
+  // Ticks count; nothing is staged by ticking.
   await models(root).nth(0).locator("input").check();
   await models(root).nth(1).locator("input").check();
   await expect(panel(root).locator(".rv-prov-add")).toHaveText("＋ Add selected (2 of 4)");

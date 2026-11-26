@@ -102,11 +102,14 @@ function fake() {
       void task();
       return () => timers.delete(id);
     },
-    staged: () => told.push("staged"),
+    staged: () => {
+      told.push("staged");
+    },
     stale: () => told.push("stale"),
     unreadable: () => told.push("unreadable"),
   };
   return {
+    deps,
     store: endpointsStore(deps),
     lists,
     asked,
@@ -231,4 +234,28 @@ test("s20_26_s16_28_a_removal_is_staged_with_the_revision_read_first_when_none_i
 
 test("s20_26_the_route", () => {
   assert.equal(ENDPOINTS, "/admin/endpoints");
+});
+
+test("s20_20_d452_staged_is_given_only_once_the_changes_bar_has_read_the_review", async () => {
+  const f = fake();
+  f.lists.push(LIST);
+  let release: () => void = () => undefined;
+  const reading = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const store = endpointsStore({ ...f.deps, staged: () => reading });
+  const stop = store.watch(() => undefined);
+  await settle();
+  f.answers.push(json(200, { staged: ["x"], revision: "r2" }));
+  f.lists.push({ ...LIST, revision: "r2" });
+  let done = false;
+  const staging = store.connect("groq", { models: ["llama-4"] }).then((outcome) => {
+    done = true;
+    return outcome;
+  });
+  await settle();
+  assert.equal(done, false, "waits while the review is read (a quick second Add sees the staged edit)");
+  release();
+  assert.deepEqual(await staging, { kind: "staged" });
+  stop();
 });

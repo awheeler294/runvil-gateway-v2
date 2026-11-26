@@ -1,6 +1,6 @@
 // Add a model, Remote (`#/providers`, "Add a model" in the title bar,
 // S-20.7, S-20.19): the providers of the Runvil cloud model sheet, their
-// models, and (with 16.7) connecting them. It is opened from the Remote
+// models, and connecting them (16.7). It is opened from the Remote
 // page, where the connections are listed too (decision 479), and "← Back"
 // returns there (decisions 458 and 479); like the other Add a model screen
 // it has no rail entry of its own.

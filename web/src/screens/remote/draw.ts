@@ -9,7 +9,9 @@
 // screen gives back the stop the router calls when it is left.
 
 import { element } from "../../core/frame.ts";
+import { notify } from "../../core/notices.ts";
 import type { Stop } from "../../core/store.ts";
+import { stagedConnections } from "../../services/changes.ts";
 import { endpoints } from "../../services/endpoints.ts";
 import { online } from "../../services/online.ts";
 import { type Remote, type RemoteView, openRemote } from "./controller.ts";
@@ -64,8 +66,19 @@ export function draw(host: HTMLElement): Stop {
     chooseModel: (connection, name) => screen?.chooseModel(connection, name),
     chooseConnection: (id) => screen?.chooseConnection(id),
   });
-  const showPanel = drawPanel(details);
-  screen = openRemote({ online, endpoints }, (view) => {
+  const showPanel = drawPanel(details, {
+    askRemove: () => screen?.askRemove(),
+    cancelRemove: () => screen?.cancelRemove(),
+    remove: () => void screen?.remove(),
+  });
+  const sources = {
+    online,
+    endpoints,
+    staged: stagedConnections,
+    remove: (id: string) => endpoints.remove(id),
+    notify: (text: string) => notify("error", text),
+  };
+  screen = openRemote(sources, (view) => {
     showControls(view);
     showList(view);
     showPanel(view.panel);

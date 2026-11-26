@@ -337,3 +337,73 @@
   color: var(--faint2);
   font-size: 12.5px;
 }
+
+/* Remove on a connection (S-20.20, S-20.26; the approved sketch version 2):
+   asks first in the panel, then waits in the changes bar. */
+.rv-remote-acting {
+  margin: 12px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rv-remote-remove,
+.rv-remote-confirm-remove {
+  font: inherit;
+  font-size: 13px;
+  color: #e06a6a;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  border-radius: 9px;
+  padding: 7px 15px;
+  cursor: pointer;
+}
+
+.rv-remote-remove:hover:not(:disabled),
+.rv-remote-confirm-remove:hover:not(:disabled) {
+  background: rgba(224, 106, 106, 0.14);
+}
+
+.rv-remote-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rv-remote-confirm {
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.rv-remote-question {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.rv-remote-confirm-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.rv-remote-cancel {
+  font: inherit;
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 15px;
+  cursor: pointer;
+}
+
+.rv-remote-cancel:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}

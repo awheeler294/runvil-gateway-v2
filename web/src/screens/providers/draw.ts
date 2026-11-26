@@ -8,7 +8,9 @@
 // screen gives back the stop the router calls when it is left.
 
 import { element } from "../../core/frame.ts";
+import { notify } from "../../core/notices.ts";
 import type { Stop } from "../../core/store.ts";
+import { readStagedConnections, stagedConnections } from "../../services/changes.ts";
 import { endpoints } from "../../services/endpoints.ts";
 import { sheet } from "../../services/sheet.ts";
 import { type Providers, type ProvidersView, openProviders } from "./controller.ts";
@@ -96,8 +98,24 @@ export function draw(host: HTMLElement): Stop {
     family: (family) => screen?.family(family),
     tick: (id, on) => screen?.tick(id, on),
     snapshots: (id) => screen?.snapshots(id),
+    add: () => void screen?.add(),
+    connect: (key) => screen?.connect(key) ?? Promise.resolve("clear"),
+    cancel: () => screen?.cancel(),
+    askRemove: () => screen?.askRemove(),
+    cancelRemove: () => screen?.cancelRemove(),
+    remove: () => void screen?.remove(),
   });
-  screen = openProviders({ sheet, endpoints, refresh: () => void sheet.refresh() }, (view) => {
+  const sources = {
+    sheet,
+    endpoints,
+    staged: stagedConnections,
+    readStaged: readStagedConnections,
+    refresh: () => void sheet.refresh(),
+    connect: (id: string, body: object) => endpoints.connect(id, body),
+    remove: (id: string) => endpoints.remove(id),
+    notify: (text: string) => notify("error", text),
+  };
+  screen = openProviders(sources, (view) => {
     showControls(view);
     showState(view);
     split.hidden = view.phase !== "ready";

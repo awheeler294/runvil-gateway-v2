@@ -27,3 +27,6 @@ on what's new. Newest last.
 - **16.6, feature 34a part d: the Remote page.**
   The left menu now has Remote: your online models and your connections (each with its address and key status,
   its models under it), and "＋ Add a model" opening the providers list. Adding and removing come with 16.7.
+- **16.7, feature 34a part e: adding and removing providers on the page.**
+  Pick models, type your key into the masked box and press Connect, or Remove a connection (it asks first); each
+  change waits in the orange bar until you press Apply. The key goes only to the Gateway and is never shown again.

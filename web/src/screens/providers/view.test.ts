@@ -198,3 +198,25 @@ test("s20_19_d457_a_stale_provider_and_one_with_no_models", () => {
   const empty = providersView(SHEET, EFFECT, { ...NONE, selected: "quiet" }).panel;
   assert.deepEqual([empty?.count, empty?.rows, empty?.kinds, empty?.kind], ["no models", null, [], null]);
 });
+
+test("s20_20_the_panels_key_box_question_and_remove_follow_the_choices", () => {
+  const openai = { ...NONE, selected: "openai" };
+  const plain = providersView(SHEET, EFFECT, openai).panel;
+  assert.deepEqual(
+    [plain?.keyBox, plain?.question, plain?.message, plain?.remove, plain?.busy, plain?.canAdd],
+    [null, null, null, true, false, false],
+  );
+  const asking = providersView(SHEET, EFFECT, { ...openai, asking: true, ticked: ["gpt-5.2-mini"] }).panel;
+  assert.equal(asking?.question, "Remove OpenAI? Its key and its 1 model are removed when you apply the changes.");
+  assert.equal(asking?.canAdd, true);
+  assert.equal(providersView(SHEET, EFFECT, { ...openai, staged: ["gemini"] }).panel?.remove, false, "its removal is staged");
+  const entering = providersView(SHEET, EFFECT, { ...openai, entering: true, keyMessage: "Enter a key to connect.", busy: true }).panel;
+  assert.deepEqual(entering?.keyBox, {
+    label: "OpenAI API key",
+    placeholder: "Paste your OpenAI API key",
+    note: "The key is kept by the Gateway, encrypted, and never shown again.",
+    message: "Enter a key to connect.",
+  });
+  assert.deepEqual([entering?.busy, entering?.canAdd], [true, false]);
+  assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "gemini" }).panel?.remove, false, "not connected");
+});

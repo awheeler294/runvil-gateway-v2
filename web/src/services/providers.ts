@@ -256,3 +256,31 @@ export function connectStep(provider: Provider, ticked: readonly string[], conne
   }
   return { kind: "send", id: provider.name, body: { base_url: provider.openaiBaseUrl, api_key: key, models } };
 }
+
+/** The key box's label (S-20.20). */
+export function keyLabel(displayName: string): string {
+  return `${displayName} API key`;
+}
+
+/** The key box's placeholder (S-20.20). */
+export function keyPlaceholder(displayName: string): string {
+  return `Paste your ${displayName} API key`;
+}
+
+/** The note under the key box, in the spec's words (S-20.20). */
+export const KEY_NOTE = "The key is kept by the Gateway, encrypted, and never shown again.";
+
+/** Remove's question, asked in the page's own panel (S-20.20; the approved sketch's words, decision 480). */
+export function removeQuestion(name: string, models: number): string {
+  return `Remove ${name}? Its key and its ${models} model${models === 1 ? "" : "s"} are removed when you apply the changes.`;
+}
+
+/**
+ * Whether "Remove" is offered beside "✓ Key set" (S-20.19, S-20.20): the
+ * connection is in effect, and, when an edit is staged, its removal is not
+ * already staged (`staged`: the staged edit's connections, as
+ * `stagedEndpointIds` gives them).
+ */
+export function canRemove(provider: string, effect: readonly InEffect[], staged: readonly string[] | null): boolean {
+  return effect.some((one) => one.id === provider) && (staged === null || staged.includes(provider));
+}

@@ -18,6 +18,7 @@ import { notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
 import { at, filled } from "./fields.ts";
+import { stagedEndpointIds } from "./providers.ts";
 import { type Refusal, jsonBody, readRefusal } from "./refusals.ts";
 import { type Review, readReview } from "./review.ts";
 
@@ -276,3 +277,30 @@ export const changes: ChangesStore = changesStore({
   },
   unreadable: () => notify("error", unreadable(200)),
 });
+
+/**
+ * The staged edit's connections (decision 452), as the screens use them:
+ * `null` when nothing is staged, `undefined` when that is not known yet
+ * (no dirty check read, or the review of a staged edit not read).
+ */
+export function stagedOf(now: Changes): readonly string[] | null | undefined {
+  if (!now.known) {
+    return undefined;
+  }
+  if (!now.dirty) {
+    return null;
+  }
+  return now.review === null ? undefined : (stagedEndpointIds(now.review.config) ?? []);
+}
+
+/** The page's staged connections, watched through the changes. */
+export const stagedConnections: Watchable<readonly string[] | null | undefined> = {
+  now: () => stagedOf(changes.now()),
+  watch: (watcher) => changes.watch((now) => watcher(stagedOf(now))),
+};
+
+/** Reads the review now and gives the staged edit's connections (`null`: none, or no review to use). */
+export async function readStagedConnections(): Promise<readonly string[] | null> {
+  const review = await changes.review();
+  return review === undefined || !review.pending ? null : (stagedEndpointIds(review.config) ?? []);
+}

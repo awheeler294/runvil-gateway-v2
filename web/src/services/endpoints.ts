@@ -114,8 +114,12 @@ export interface EndpointsDeps {
   report(answer: Answer | undefined): unknown;
   /** A timer running `task` now and every `intervalMs`; gives its stop. */
   every(intervalMs: number, task: () => Promise<void>): Stop;
-  /** After a staging: the changes bar asks again (S-20.21). */
-  staged(): void;
+  /**
+   * After a staging: the changes bar asks again (S-20.21); the staging is
+   * given back only once it has read the review, so the screens see the
+   * staged edit at once (decision 452).
+   */
+  staged(): void | Promise<void>;
   /** After a 412: the staged edit and the settings are read again (S-20.21). */
   stale(): void;
   /** Shows S-20.6's notice for an answer that is not the list. */
@@ -171,8 +175,7 @@ export function endpointsStore(deps: EndpointsDeps): EndpointsStore {
       if (next !== null) {
         made.set({ ...made.store.now(), revision: next });
       }
-      deps.staged();
-      await ask(true);
+      await Promise.all([deps.staged(), ask(true)]);
       return { kind: "staged" };
     }
     const refusal = readRefusal(answer);
@@ -207,7 +210,7 @@ export const endpoints: EndpointsStore = endpointsStore({
   send,
   report,
   every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
-  staged: () => void changes.refresh(),
+  staged: () => changes.refresh(),
   stale() {
     void changes.refresh();
     void changes.review();
