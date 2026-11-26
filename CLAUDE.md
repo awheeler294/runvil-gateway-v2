@@ -90,7 +90,9 @@ developer: report briefly and in plain language. The current plan is
 - The Gateway and Workshop run independently (the owner's principle,
   2026-11-22). Workshop always needs a Gateway, but the Gateway's life does
   not depend on Workshop's: exiting Workshop leaves the Gateway running,
-  with its tray icon visible; the owner stops the Gateway from the tray. The
+  with its tray icon visible, except Workshop's File > Exit and "Quit Runvil
+  and Gateway", which ask it to stop (spec D-142; the owner, 2026-11-26);
+  otherwise the owner stops the Gateway from the tray. The
   Gateway can also run headless (no tray), and Workshop could use a
   different Gateway.
 - The order of work is ROADMAP-ORDER.md (the owner's, 2026-11-21), until

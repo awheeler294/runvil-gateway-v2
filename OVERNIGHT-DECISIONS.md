@@ -2911,3 +2911,16 @@ The owner is asleep; these are within the spec and easy to change later.
    password manager and its Windows blank-password check
    (KNOWN-PROBLEMS.md, the sprint-4 lockout). A browser test checks there
    is none.
+
+485. **The owner's answers to the spec review's questions (16.16,
+   2026-11-26; SPEC-UPDATE-2026-11-26.md section 4):** (1) spec D-142 is
+   accepted: Workshop's File > Exit and "Quit Runvil and Gateway" ask the
+   Gateway to stop; every other way of closing Workshop leaves it running;
+   CLAUDE.md's principle reworded. (2) After a serving error the Gateway
+   stays in the tray but lets go of its lock, so Workshop can start a fresh
+   Gateway, as spec D-135 says (this replaces the owner's earlier "B").
+   (3) `${NAME}` references stay refused in every setting changed through
+   the page or the admin routes (decision 406), stricter than the spec's
+   key fields and headers: SPEC-QUESTIONS.md row 48. (4) For dictation, the
+   owner is asked before reading any file outside the R-95 paths (as
+   CLAUDE.md says).
