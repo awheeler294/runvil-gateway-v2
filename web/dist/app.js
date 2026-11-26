@@ -1543,16 +1543,16 @@
     if (view.install !== null) {
       const now = view.install;
       const shown2 = card("rv-llama-install", "Install llama.cpp");
-      const pick = element("select", "rv-llama-pick");
-      pick.setAttribute("aria-label", "Build to install");
+      const pick2 = element("select", "rv-llama-pick");
+      pick2.setAttribute("aria-label", "Build to install");
       for (const choice of now.choices) {
         const option = element("option", "", choice.label);
         option.value = choice.value;
         option.selected = choice.value === now.pick;
-        pick.append(option);
+        pick2.append(option);
       }
-      pick.addEventListener("change", () => act({ does: "pick", backend: pick.value }));
-      const actions = row(pick, button2("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
+      pick2.addEventListener("change", () => act({ does: "pick", backend: pick2.value }));
+      const actions = row(pick2, button2("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
       actions.classList.add("rv-llama-actions");
       shown2.append(row(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
       return [shown2];
@@ -1798,7 +1798,7 @@
     let notes;
     let notesAsked = false;
     let notesOpen = false;
-    let pick = "auto";
+    let pick2 = "auto";
     let pending = null;
     let ask = null;
     let sending = false;
@@ -1860,7 +1860,7 @@
       return {
         text: sourceText(from),
         choices: ["auto", ...offered].map((value) => ({ value, label: label(value) })),
-        pick
+        pick: pick2
       };
     }
     function buildsView(now) {
@@ -2051,13 +2051,13 @@
             begin("update", null);
             break;
           case "install":
-            begin("install", pick);
+            begin("install", pick2);
             break;
           case "switch":
             begin("backend", press.backend);
             break;
           case "pick":
-            pick = press.backend;
+            pick2 = press.backend;
             render();
             break;
           case "notes":
@@ -2122,11 +2122,11 @@
   };
   function place(host) {
     let shown2;
-    return (key, draw9) => {
+    return (key, draw10) => {
       const text9 = JSON.stringify(key);
       if (text9 !== shown2) {
         shown2 = text9;
-        host.replaceChildren(...draw9());
+        host.replaceChildren(...draw10());
       }
     };
   }
@@ -3103,17 +3103,17 @@
     }
     return repos;
   }
-  function headText(head) {
-    if (head.searching) {
+  function headText(head2) {
+    if (head2.searching) {
       return "Searching Hugging Face…";
     }
-    if (head.fit !== null) {
-      return head.fit.checking ? `Checking sizes… ${head.fit.shown} of ${head.count} so far` : `${head.fit.shown} of ${head.count} fit this machine`;
+    if (head2.fit !== null) {
+      return head2.fit.checking ? `Checking sizes… ${head2.fit.shown} of ${head2.count} so far` : `${head2.fit.shown} of ${head2.count} fit this machine`;
     }
-    if (head.capped) {
-      return `Top ${head.count} results`;
+    if (head2.capped) {
+      return `Top ${head2.count} results`;
     }
-    return `${head.count} ${head.count === 1 ? "result" : "results"}`;
+    return `${head2.count} ${head2.count === 1 ? "result" : "results"}`;
   }
   var OWN_MARK = "icons/runvil-icon.png";
   function pictureSource(owner, failed2) {
@@ -4762,7 +4762,7 @@
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG2 = null;
+    let CONFIG3 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -4887,7 +4887,7 @@
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG2 = freeze(cfg);
+      CONFIG3 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -5183,7 +5183,7 @@
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG2);
+        hook.call(DOMPurify, currentNode, data, CONFIG3);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -5546,7 +5546,7 @@
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG2 = null;
+      CONFIG3 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -5554,7 +5554,7 @@
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG2) _parseConfig({});
+      if (!CONFIG3) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -7357,12 +7357,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function rowElement(row2, mark2, choose2) {
     const item = element("li", row2.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
-    const pick = element("button", "rv-disc-pick");
-    pick.type = "button";
+    const pick2 = element("button", "rv-disc-pick");
+    pick2.type = "button";
     if (row2.selected) {
-      pick.setAttribute("aria-current", "true");
+      pick2.setAttribute("aria-current", "true");
     }
-    pick.addEventListener("click", () => choose2(row2.id));
+    pick2.addEventListener("click", () => choose2(row2.id));
     const name = element("span", "rv-disc-name");
     const title = element("span", "rv-disc-title", row2.text);
     if (row2.text !== row2.name) {
@@ -7383,16 +7383,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       counts.append(element("span", "rv-disc-downloads", `↓ ${row2.downloads}`));
     }
     stats.append(counts, element("span", "rv-disc-updated", row2.updated ?? ""));
-    pick.append(mark2, meta, stats);
-    item.append(pick);
+    pick2.append(mark2, meta, stats);
+    item.append(pick2);
     return item;
   }
   function drawList(host, choose2) {
-    const head = element("div", "rv-disc-head");
-    head.setAttribute("role", "status");
+    const head2 = element("div", "rv-disc-head");
+    head2.setAttribute("role", "status");
     const rows = element("ul", "rv-disc-rows");
     const note = element("p", "rv-disc-empty");
-    host.append(head, rows, note);
+    host.append(head2, rows, note);
     let drawn = "";
     const marks = /* @__PURE__ */ new Map();
     const markOf2 = (row2) => {
@@ -7405,13 +7405,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return made;
     };
     return (view) => {
-      if (head.textContent !== view.head) {
-        head.textContent = view.head;
+      if (head2.textContent !== view.head) {
+        head2.textContent = view.head;
       }
       const shown2 = view.list.kind === "rows" ? view.list.rows : [];
       note.hidden = view.list.kind !== "note";
       note.textContent = view.list.kind === "note" ? view.list.text : "";
-      head.hidden = view.list.kind === "note";
+      head2.hidden = view.list.kind === "note";
       const text9 = JSON.stringify(shown2);
       if (text9 !== drawn) {
         drawn = text9;
@@ -7517,7 +7517,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function drawDetails(host, act) {
     let repo = null;
     let headShown = "";
-    const head = element("div", "rv-disc-d-head");
+    const head2 = element("div", "rv-disc-d-head");
     const specs = element("div", "rv-disc-specs");
     const tags = element("div", "rv-disc-tags");
     const section = element("h3", "rv-q-title");
@@ -7574,14 +7574,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         table.replaceChildren();
         const names = element("div", "rv-disc-d-names");
         names.append(element("h2", "rv-disc-d-title", view.name), element("div", "rv-disc-d-owner", view.owner));
-        head.replaceChildren(avatar(view.owner, 46, "rv-disc-d-mark"), names);
+        head2.replaceChildren(avatar(view.owner, 46, "rv-disc-d-mark"), names);
         section.replaceChildren("Available GGUF quantizations", hiddenNote);
-        host.replaceChildren(head, specs, tags, section, note, table, card2.element);
+        host.replaceChildren(head2, specs, tags, section, note, table, card2.element);
         headShown = "";
       }
-      const headText2 = JSON.stringify([view.downloaded, view.downloads, view.likes, view.updated, view.tags]);
-      if (headText2 !== headShown) {
-        headShown = headText2;
+      const headText3 = JSON.stringify([view.downloaded, view.downloads, view.likes, view.updated, view.tags]);
+      if (headText3 !== headShown) {
+        headShown = headText3;
         const shown2 = [];
         if (view.downloaded) {
           shown2.push(element("span", "rv-disc-spec rv-disc-spec-have", "✓ Already downloaded"));
@@ -8303,7 +8303,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
   }
   function drawDetails2(host, press) {
-    const head = element("div", "rv-local-d-head");
+    const head2 = element("div", "rv-local-d-head");
     const logo = element("span", "rv-local-d-logo");
     const image = element("img", "");
     image.src = "icons/runvil-icon.png";
@@ -8315,7 +8315,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const title = element("h2", "rv-local-d-title");
     const author = element("div", "rv-local-d-author");
     names.append(title, author);
-    head.append(logo, names);
+    head2.append(logo, names);
     const tags = element("div", "rv-local-tags");
     const quant = element("div", "rv-local-quant");
     const q2 = element("span", "rv-local-q");
@@ -8341,14 +8341,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     confirm.append(question3, yes.element, no.element);
     const error = element("p", "rv-local-error");
     error.setAttribute("role", "status");
-    const parts2 = [head, tags, quant, manage, revealed, confirm, error];
+    const parts2 = [head2, tags, quant, manage, revealed, confirm, error];
     let tagsShown = "";
     return (view) => {
       if (view === null) {
         host.replaceChildren();
         return;
       }
-      if (host.firstChild !== head) {
+      if (host.firstChild !== head2) {
         host.replaceChildren(...parts2);
       }
       text8(title, view.title);
@@ -8402,12 +8402,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function rowElement2(row2, actions) {
     const item = element("li", row2.selected ? "rv-local-row rv-selected" : "rv-local-row");
-    const pick = element("button", "rv-local-pick");
-    pick.type = "button";
+    const pick2 = element("button", "rv-local-pick");
+    pick2.type = "button";
     if (row2.selected) {
-      pick.setAttribute("aria-current", "true");
+      pick2.setAttribute("aria-current", "true");
     }
-    pick.addEventListener("click", () => actions.choose(row2.name));
+    pick2.addEventListener("click", () => actions.choose(row2.name));
     const name = element("span", "rv-local-name");
     const title = element("span", "rv-local-title", row2.text);
     if (row2.whole !== null) {
@@ -8422,11 +8422,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     const meta = element("span", "rv-local-meta");
     meta.append(name, element("span", "rv-local-author", row2.author));
-    pick.append(mark(), meta);
-    item.append(pick);
+    pick2.append(mark(), meta);
+    item.append(pick2);
     return item;
   }
-  function drawList2(controls3, host, actions) {
+  function drawList2(controls4, host, actions) {
     const group = element("div", "rv-local-filters");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Show");
@@ -8438,12 +8438,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       buttons.set(filter.id, button5);
       group.append(button5);
     }
-    controls3.append(group);
-    const head = element("div", "rv-local-head");
+    controls4.append(group);
+    const head2 = element("div", "rv-local-head");
     const count4 = element("span", "rv-local-count");
-    head.append(count4);
+    head2.append(count4);
     const rows = element("ul", "rv-local-rows");
-    host.append(head, rows);
+    host.append(head2, rows);
     let drawn = "";
     return (view) => {
       for (const [id, button5] of buttons) {
@@ -8474,21 +8474,21 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
   function draw6(host, context) {
-    const controls3 = element("div", "rv-local-controls");
+    const controls4 = element("div", "rv-local-controls");
     const list2 = element("div", "rv-local-list");
     list2.setAttribute("aria-label", "Models on this computer");
     const details = element("div", "rv-local-details");
     const split = element("div", "rv-local-split");
     split.append(list2, details);
-    host.append(controls3, split);
+    host.append(controls4, split);
     let local;
-    const showList = drawList2(controls3, list2, {
+    const showList = drawList2(controls4, list2, {
       filter: (filter) => local?.filter(filter),
       choose: (name) => local?.choose(name)
     });
     const add = element("a", "rv-local-add", "＋ Add a model");
     add.href = "#/discover";
-    controls3.append(add);
+    controls4.append(add);
     const showDetails = drawDetails2(details, (does) => local?.press(does));
     local = openLocal(
       {
@@ -8939,7 +8939,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return effect.some((one) => one.id === provider && one.status === "set");
   }
 
-  // src/screens/providers/logos.ts
+  // src/core/logos.ts
   var LIST_SIZE = 24;
   var PANEL_SIZE = 32;
   var LOGOS = {
@@ -9167,7 +9167,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
 
-  // src/screens/providers/draw-list.ts
+  // src/core/mark.ts
   function markElement(mark2, className, size2) {
     const tile = element("span", className);
     tile.setAttribute("aria-hidden", "true");
@@ -9186,17 +9186,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     tile.append(image);
     return tile;
   }
+
+  // src/screens/providers/draw-list.ts
   function rowElement3(row2, choose2) {
     const item = element("li", "rv-prov-row");
     item.classList.toggle("rv-selected", row2.selected);
     item.classList.toggle("rv-greyed", row2.greyed);
-    const pick = element("button", "rv-prov-pick");
-    pick.type = "button";
-    pick.disabled = row2.greyed;
+    const pick2 = element("button", "rv-prov-pick");
+    pick2.type = "button";
+    pick2.disabled = row2.greyed;
     if (row2.selected) {
-      pick.setAttribute("aria-current", "true");
+      pick2.setAttribute("aria-current", "true");
     }
-    pick.addEventListener("click", () => choose2(row2.name));
+    pick2.addEventListener("click", () => choose2(row2.name));
     const meta = element("span", "rv-prov-meta");
     meta.append(element("span", "rv-prov-name", row2.displayName));
     if (row2.noModels) {
@@ -9207,20 +9209,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       element("span", `rv-prov-tier rv-tier-${row2.tier.replace(/[^a-z]/g, "")}`, row2.tierWord),
       element("span", "rv-prov-count", `${row2.count}${row2.stale ? " · stale" : ""}`)
     );
-    pick.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
-    item.append(pick);
+    pick2.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
+    item.append(pick2);
     return item;
   }
   function drawList3(host, choose2) {
-    const head = element("div", "rv-prov-head");
-    head.setAttribute("role", "status");
+    const head2 = element("div", "rv-prov-head");
+    head2.setAttribute("role", "status");
     const rows = element("ul", "rv-prov-rows");
     const note = element("p", "rv-prov-empty");
-    host.append(head, rows, note);
+    host.append(head2, rows, note);
     let drawn = "";
     return (view) => {
-      if (head.textContent !== view.head) {
-        head.textContent = view.head;
+      if (head2.textContent !== view.head) {
+        head2.textContent = view.head;
       }
       note.hidden = view.empty === null;
       note.textContent = view.empty ?? "";
@@ -9297,7 +9299,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return item;
   }
   function panelElements(view, actions) {
-    const head = element("div", "rv-prov-dhead");
+    const head2 = element("div", "rv-prov-dhead");
     const main = element("div", "rv-prov-dmain");
     const sub = element("div", "rv-prov-dsub");
     sub.append(
@@ -9306,8 +9308,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       element("span", "rv-prov-live", `· ${view.live}`)
     );
     main.append(element("h2", "rv-prov-dtitle", view.displayName), sub);
-    head.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
-    const out = [head];
+    head2.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
+    const out = [head2];
     if (view.staleNote !== null) {
       out.push(element("div", "rv-prov-stale-note", view.staleNote));
     }
@@ -9455,11 +9457,413 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     render: draw7
   });
 
+  // src/services/online.ts
+  var CONFIG2 = "/admin/config";
+  var ENDPOINTS2 = "/admin/endpoints";
+  var LIST_EVERY_MS3 = 5e3;
+  function readModel2(value) {
+    const name = filled(at(value, "name"));
+    if (name === null) {
+      return void 0;
+    }
+    const endpoints2 = list(at(value, "endpoints")).filter((id) => typeof id === "string" && id !== "");
+    return {
+      name,
+      kind: filled(at(value, "kind")) ?? "chat",
+      context: positive(at(value, "context")),
+      images: at(value, "images") === true,
+      upstream: text(at(value, "upstream"), ""),
+      endpoint: endpoints2[0] ?? null,
+      endpoints: [...new Set(endpoints2)]
+    };
+  }
+  function readOnlineModels(value) {
+    const config = objectOf(at(value, "config"));
+    if (config === void 0) {
+      return void 0;
+    }
+    return list(config["model"]).map(readModel2).filter((model) => model !== void 0);
+  }
+  function withKeys(models, connections) {
+    return models.map((model) => {
+      const connection = connections.find((one) => one.id === model.endpoint);
+      return { ...model, keyStatus: connection?.status ?? null, hint: connection?.hint ?? null };
+    });
+  }
+  function endpointLabel(row2) {
+    if (row2.endpoint === null) {
+      return "";
+    }
+    return row2.keyStatus === "set" ? `${row2.endpoint} · key set` : row2.endpoint;
+  }
+  function onlineStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    let keys = [];
+    let models = [];
+    const made = makeStore({ known: false, rows: [] }, () => deps.every(LIST_EVERY_MS3, () => ask(false)));
+    async function ask(fresh) {
+      asked2 += 1;
+      const mine = asked2;
+      const [config, connections] = await Promise.all([deps.askConfig(fresh), deps.askEndpoints(fresh)]);
+      if (mine < used) {
+        return;
+      }
+      used = mine;
+      const read2 = readEndpoints(connections);
+      if (read2 !== void 0) {
+        keys = read2.rows.map((row2) => ({ id: row2.id, status: row2.status, hint: row2.hint }));
+      }
+      if (config !== void 0) {
+        const found = readOnlineModels(config);
+        if (found === void 0) {
+          deps.unreadable();
+          return;
+        }
+        models = found;
+        made.set({ known: true, rows: withKeys(models, keys) });
+      } else if (made.store.now().known) {
+        made.set({ known: true, rows: withKeys(models, keys) });
+      }
+    }
+    return { ...made.store, refresh: () => ask(true) };
+  }
+  var online = onlineStore({
+    askConfig(fresh) {
+      if (fresh) {
+        forget(CONFIG2);
+      }
+      return get(CONFIG2);
+    },
+    askEndpoints(fresh) {
+      if (fresh) {
+        forget(ENDPOINTS2);
+      }
+      return get(ENDPOINTS2);
+    },
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG2),
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/screens/remote/view.ts
+  var NO_CONNECTIONS = "No connections yet.";
+  var CUT_AT = 30;
+  function keyChip(status) {
+    const label = status === "set" ? "Key set" : status === "reenter" ? "Enter again" : "No key";
+    return { label, tone: status };
+  }
+  function contextTag(tokens) {
+    const label = contextLabel(tokens);
+    return label === "" ? null : label.replace(/ ctx$/, " context");
+  }
+  function headText2(connections, models) {
+    const one = (count4, word2) => `${count4} ${word2}${count4 === 1 ? "" : "s"}`;
+    return `${one(connections, "connection")} · ${one(models, "model")}`;
+  }
+  function markFor(endpoint, name) {
+    return endpoint === null ? markOf("", name) : markOf(endpoint, endpoint);
+  }
+  function modelRow2({ row: row2, connection }, selected) {
+    const cut2 = row2.name.length > CUT_AT;
+    return {
+      name: row2.name,
+      text: cut2 ? `${row2.name.slice(0, CUT_AT)}…` : row2.name,
+      whole: cut2 ? row2.name : null,
+      sub: endpointLabel(row2),
+      context: contextLabel(row2.context),
+      mark: markFor(row2.endpoint, row2.name),
+      connection,
+      selected
+    };
+  }
+  function modelPanel(row2) {
+    const tags = [];
+    const context = contextTag(row2.context);
+    if (context !== null) {
+      tags.push({ label: context, vision: false });
+    }
+    if (row2.images) {
+      tags.push({ label: "Vision", vision: true });
+    }
+    tags.push({ label: kindWord(row2.kind), vision: false });
+    return { kind: "model", name: row2.name, sub: endpointLabel(row2), mark: markFor(row2.endpoint, row2.name), tags, upstream: row2.upstream };
+  }
+  function connectionPanel(connection) {
+    return {
+      kind: "connection",
+      id: connection.id,
+      protocol: connection.protocol,
+      baseUrl: connection.baseUrl,
+      key: keyChip(connection.status),
+      hint: connection.hint,
+      mark: markFor(connection.id, connection.id),
+      models: connection.models.map((model) => ({ name: model.name, upstream: model.upstream }))
+    };
+  }
+  function remoteView(online2, effect, choices) {
+    const known = online2.known && effect.known;
+    const counts = kindCounts(online2.rows.map((row2) => [row2.kind]));
+    const chips = KINDS.map((chip) => ({
+      kind: chip.kind,
+      label: chip.label,
+      count: counts[chip.kind ?? "all"] ?? 0,
+      on: chip.kind === choices.filter
+    }));
+    const shown2 = choices.filter === null ? online2.rows : online2.rows.filter((row2) => row2.kind === choices.filter);
+    const connections = [...effect.rows].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const ids = new Set(connections.map((connection) => connection.id));
+    const under = (connection) => shown2.filter((row2) => row2.endpoints.includes(connection.id)).map((row2) => ({ row: { ...row2, endpoint: connection.id, keyStatus: connection.status, hint: connection.hint }, connection: connection.id }));
+    const others = shown2.filter((row2) => !row2.endpoints.some((id) => ids.has(id))).map((row2) => ({ row: row2, connection: null }));
+    const drawn = [...connections.flatMap(under), ...others];
+    const selection = choices.selection;
+    const chosenConnection = selection?.kind === "connection" ? connections.find((one) => one.id === selection.id) : void 0;
+    const chosenModel = chosenConnection !== void 0 ? void 0 : drawn.find((one) => selection?.kind === "model" && one.connection === selection.connection && one.row.name === selection.name) ?? drawn[0];
+    const isChosen = (one) => one.connection === chosenModel?.connection && one.row.name === chosenModel.row.name;
+    let panel = null;
+    if (chosenConnection !== void 0) {
+      panel = connectionPanel(chosenConnection);
+    } else if (chosenModel !== void 0) {
+      panel = modelPanel(chosenModel.row);
+    }
+    return {
+      known,
+      chips,
+      head: known ? headText2(connections.length, new Set(drawn.map((one) => one.row.name)).size) : "",
+      connections: connections.map((connection) => ({
+        id: connection.id,
+        protocol: connection.protocol,
+        baseUrl: connection.baseUrl,
+        key: keyChip(connection.status),
+        mark: markFor(connection.id, connection.id),
+        selected: connection === chosenConnection,
+        models: under(connection).map((one) => modelRow2(one, isChosen(one)))
+      })),
+      others: others.map((one) => modelRow2(one, isChosen(one))),
+      empty: known && connections.length === 0 ? NO_CONNECTIONS : null,
+      panel
+    };
+  }
+
+  // src/screens/remote/controller.ts
+  function openRemote(sources, show) {
+    let open = true;
+    let filter = null;
+    let selection = null;
+    const stops = [];
+    const update = () => {
+      if (open) {
+        show(remoteView(sources.online.now(), sources.endpoints.now(), { filter, selection }));
+      }
+    };
+    stops.push(sources.online.watch(update), sources.endpoints.watch(update));
+    return {
+      filter(kind) {
+        filter = kind;
+        update();
+      },
+      chooseModel(connection, name) {
+        selection = { kind: "model", connection, name };
+        update();
+      },
+      chooseConnection(id) {
+        selection = { kind: "connection", id };
+        update();
+      },
+      stop() {
+        open = false;
+        for (const stop of stops.splice(0)) {
+          stop();
+        }
+      }
+    };
+  }
+
+  // src/screens/remote/draw-list.ts
+  function keyElement(key) {
+    return element("span", `rv-remote-key rv-key-${key.tone}`, key.label);
+  }
+  function pick(item, selected, choose2) {
+    item.classList.toggle("rv-selected", selected);
+    const button5 = element("button", "rv-remote-pick");
+    button5.type = "button";
+    if (selected) {
+      button5.setAttribute("aria-current", "true");
+    }
+    button5.addEventListener("click", choose2);
+    item.append(button5);
+    return button5;
+  }
+  function modelElement2(row2, under, actions) {
+    const item = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
+    const button5 = pick(item, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const meta = element("span", "rv-remote-meta");
+    const name = element("span", "rv-remote-name", row2.text);
+    if (row2.whole !== null) {
+      name.title = row2.whole;
+    }
+    meta.append(name, element("span", "rv-remote-sub", row2.sub));
+    button5.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
+    return item;
+  }
+  function connectionElement(row2, actions) {
+    const item = element("li", "rv-remote-conn");
+    const button5 = pick(item, row2.selected, () => actions.chooseConnection(row2.id));
+    const meta = element("span", "rv-remote-meta");
+    const name = element("span", "rv-remote-cname");
+    name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
+    meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
+    button5.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
+    return item;
+  }
+  function drawList4(host, actions) {
+    const head2 = element("div", "rv-remote-head");
+    head2.setAttribute("role", "status");
+    const rows = element("ul", "rv-remote-rows");
+    const empty = element("p", "rv-remote-empty");
+    host.append(head2, rows, empty);
+    let drawn = "";
+    return (view) => {
+      if (head2.textContent !== view.head) {
+        head2.textContent = view.head;
+      }
+      empty.hidden = view.empty === null;
+      empty.textContent = view.empty ?? "";
+      const text9 = JSON.stringify([view.connections, view.others]);
+      if (text9 === drawn) {
+        return;
+      }
+      drawn = text9;
+      rows.replaceChildren(
+        ...view.connections.flatMap((connection) => [
+          connectionElement(connection, actions),
+          ...connection.models.map((model) => modelElement2(model, true, actions))
+        ]),
+        ...view.others.map((model) => modelElement2(model, false, actions))
+      );
+    };
+  }
+
+  // src/screens/remote/draw-panel.ts
+  function head(view, title, sub) {
+    const box = element("div", "rv-remote-dhead");
+    const main = element("div", "rv-remote-dmain");
+    main.append(title, sub);
+    box.append(markElement(view.mark, "rv-prov-dlogo", PANEL_SIZE), main);
+    return box;
+  }
+  function modelPanel2(view) {
+    const tags = element("div", "rv-remote-tags");
+    tags.append(...view.tags.map((tag) => element("span", tag.vision ? "rv-remote-tag rv-vision" : "rv-remote-tag", tag.label)));
+    const specs = element("div", "rv-remote-specs");
+    specs.append(element("span", "rv-remote-api", "API"));
+    const upstream = element("div", "rv-remote-upbox");
+    upstream.append(element("span", "rv-remote-upstream", view.upstream));
+    return [head(view, element("h2", "rv-remote-dtitle", view.name), element("div", "rv-remote-dsub", view.sub)), tags, specs, upstream];
+  }
+  function connectionPanel2(view) {
+    const title = element("h2", "rv-remote-dtitle rv-remote-mono", view.id);
+    const name = element("div", "rv-remote-dname");
+    name.append(title, element("span", "rv-remote-proto", view.protocol));
+    const key = element("div", "rv-remote-tags");
+    key.append(keyElement(view.key));
+    if (view.hint !== null) {
+      key.append(element("span", "rv-remote-hint", view.hint));
+    }
+    const models = element("div", "rv-remote-epmodels");
+    if (view.models.length === 0) {
+      models.append(element("span", "rv-remote-nomodels", "No models."));
+    } else {
+      models.append(
+        ...view.models.map((model) => {
+          const line3 = element("div", "rv-remote-epmodel");
+          line3.append(element("span", "rv-remote-mono", model.name), element("span", "rv-remote-epup", `← ${model.upstream}`));
+          return line3;
+        })
+      );
+    }
+    return [head(view, name, element("div", "rv-remote-durl", view.baseUrl)), key, models];
+  }
+  function drawPanel2(host) {
+    let drawn;
+    return (view) => {
+      const text9 = JSON.stringify(view);
+      if (text9 === drawn) {
+        return;
+      }
+      drawn = text9;
+      if (view === null) {
+        host.replaceChildren();
+      } else {
+        host.replaceChildren(...view.kind === "model" ? modelPanel2(view) : connectionPanel2(view));
+      }
+    };
+  }
+
+  // src/screens/remote/draw.ts
+  function controls3(host, act) {
+    const top = element("div", "rv-remote-top");
+    const add = element("a", "rv-remote-add", "＋ Add a model");
+    add.href = "#/providers";
+    top.append(add);
+    const chips = element("div", "rv-remote-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Kinds");
+    host.append(top, chips);
+    let drawn = "";
+    return (view) => {
+      const text9 = JSON.stringify(view.chips);
+      if (text9 === drawn) {
+        return;
+      }
+      drawn = text9;
+      chips.replaceChildren(
+        ...view.chips.map((chip) => {
+          const button5 = element("button", chip.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip.label} ${chip.count}`);
+          button5.type = "button";
+          button5.setAttribute("aria-pressed", String(chip.on));
+          button5.addEventListener("click", () => act()?.filter(chip.kind));
+          return button5;
+        })
+      );
+    };
+  }
+  function draw8(host) {
+    const top = element("div", "rv-remote-controls");
+    const list2 = element("div", "rv-remote-list");
+    list2.setAttribute("aria-label", "Connections and their models");
+    const details = element("div", "rv-remote-details");
+    const split = element("div", "rv-remote-split");
+    split.append(list2, details);
+    host.append(top, split);
+    let screen;
+    const showControls = controls3(top, () => screen);
+    const showList = drawList4(list2, {
+      chooseModel: (connection, name) => screen?.chooseModel(connection, name),
+      chooseConnection: (id) => screen?.chooseConnection(id)
+    });
+    const showPanel = drawPanel2(details);
+    screen = openRemote({ online, endpoints }, (view) => {
+      showControls(view);
+      showList(view);
+      showPanel(view.panel);
+    });
+    return () => screen?.stop();
+  }
+
+  // src/screens/remote/register.ts
+  registerScreen({
+    hash: "#/remote",
+    title: "Remote",
+    menu: { label: "Remote", icon: "☁" },
+    modes: ["browser", "panel"],
+    render: draw8
+  });
+
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw8(host, context, shown2) {
+  function draw9(host, context, shown2) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown2) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -9492,7 +9896,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙" },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw8
+    render: draw9
   });
 
   // src/core/bridge.ts

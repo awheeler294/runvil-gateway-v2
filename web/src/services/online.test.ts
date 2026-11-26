@@ -58,15 +58,17 @@ const LLAMA: OnlineRow = {
   images: true,
   upstream: "llama-4",
   endpoint: "groq",
+  endpoints: ["groq"],
   keyStatus: "set",
   hint: "gsk_…1234",
 };
 
 test("s20_14_s16_2_the_online_models_are_read_from_the_config_field_by_field", () => {
   assert.deepEqual(readOnlineModels(CONFIG), [
-    { name: "groq/llama-4", kind: "chat", context: 131072, images: true, upstream: "llama-4", endpoint: "groq" },
-    { name: "openai/whisper-1", kind: "transcription", context: null, images: false, upstream: "whisper-1", endpoint: "openai" },
-    { name: "lonely", kind: "chat", context: null, images: false, upstream: "", endpoint: null },
+    { name: "groq/llama-4", kind: "chat", context: 131072, images: true, upstream: "llama-4", endpoint: "groq", endpoints: ["groq"] },
+    // Every connection it comes through, in order (S-20.14, S-20.26); `endpoint` is the first.
+    { name: "openai/whisper-1", kind: "transcription", context: null, images: false, upstream: "whisper-1", endpoint: "openai", endpoints: ["openai", "groq"] },
+    { name: "lonely", kind: "chat", context: null, images: false, upstream: "", endpoint: null, endpoints: [] },
   ]);
   assert.deepEqual(readOnlineModels({ config: {} }), []);
   assert.deepEqual(readOnlineModels({ config: { model: "x" } }), []);

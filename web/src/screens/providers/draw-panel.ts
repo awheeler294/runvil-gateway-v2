@@ -10,8 +10,8 @@
 
 import { element } from "../../core/frame.ts";
 import { snapshotsLabel } from "../../services/sheet-words.ts";
-import { PANEL_SIZE } from "./logos.ts";
-import { markElement } from "./draw-list.ts";
+import { PANEL_SIZE } from "../../core/logos.ts";
+import { markElement } from "../../core/mark.ts";
 import { type ModelRow, NOTHING_CHOSEN, type PanelView } from "./view.ts";
 
 import "./panel.css";

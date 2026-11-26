@@ -6,28 +6,9 @@
 // (S-20.29); a logo is one of the page's own files (decision 478).
 
 import { element } from "../../core/frame.ts";
-import { type Mark, LIST_SIZE } from "./logos.ts";
+import { LIST_SIZE } from "../../core/logos.ts";
+import { markElement } from "../../core/mark.ts";
 import type { ProviderRow, ProvidersView } from "./view.ts";
-
-/** A provider's mark in a tile of class `className`: its logo (`size` pixels), or two letters. */
-export function markElement(mark: Mark, className: string, size: number): HTMLElement {
-  const tile = element("span", className);
-  tile.setAttribute("aria-hidden", "true");
-  if (mark.kind === "letters") {
-    tile.append(element("span", "rv-prov-letters", mark.text));
-    return tile;
-  }
-  if (mark.tile === "light") {
-    tile.classList.add("rv-prov-light");
-  }
-  const image = element("img", mark.rounded ? "rv-prov-logo rv-prov-rounded" : "rv-prov-logo");
-  image.alt = "";
-  image.width = size;
-  image.height = size;
-  image.src = mark.file;
-  tile.append(image);
-  return tile;
-}
 
 /** One row. */
 function rowElement(row: ProviderRow, choose: (name: string) => void): HTMLLIElement {

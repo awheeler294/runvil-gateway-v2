@@ -554,10 +554,10 @@ S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the pa
 S-20.4  partly built: the log viewer's line, which comes with that screen
 S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}`, the Local screen's `POST /admin/reveal` and the llama.cpp section's `/admin/llama/*` routes are called so far; `GET /admin/config-dirty` and the other screens' routes come later
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
-S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/remote`, `#/profiles`, `#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is), "＋ Add a model" opening the providers list, and their rail entries (the rail shows Local and Settings so far)
+S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/profiles`, `#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is) and their rail entries (the rail shows Local, Remote and Settings so far; Profiles and Logs come with features 35 and 28, decision 479)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
 S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18); the row's `memory_warning` shown as text under the row (D-122), which needs the owner's sketch first (the Gateway already sends it)
-S-20.14
+S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); browser tests written, not yet run
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: "Remove" beside "✓ Key set" and a working "＋ Add selected" (S-20.20, milestone 16.7); browser tests written, not yet run
 S-20.20
@@ -566,7 +566,7 @@ S-20.22
 S-20.23
 S-20.24
 S-20.25
-S-20.26
+S-20.26  partly built: now on the Remote page (decision 479); Remove (S-16.28, milestone 16.7) and "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
 S-20.27
 S-20.28
 S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the key boxes (S-20.20, S-20.23)

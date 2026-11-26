@@ -1,0 +1,54 @@
+/* A provider's or a connection's mark (mark.ts): the design's dark tile,
+   or a light one for OpenAI's and Baidu's logos (decision 478); 46 px in
+   a list, 56 px in a panel. A logo sits in it unchanged. */
+
+.rv-prov-mark,
+.rv-prov-dlogo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+}
+
+.rv-prov-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.rv-prov-dlogo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.rv-prov-mark.rv-prov-light,
+.rv-prov-dlogo.rv-prov-light {
+  background: #ffffff;
+}
+
+.rv-prov-logo {
+  display: block;
+  object-fit: contain;
+}
+
+.rv-prov-mark .rv-prov-rounded {
+  border-radius: 5px;
+}
+
+.rv-prov-dlogo .rv-prov-rounded {
+  border-radius: 7px;
+}
+
+.rv-prov-letters {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}
+
+.rv-prov-dlogo .rv-prov-letters {
+  font-size: 18px;
+}

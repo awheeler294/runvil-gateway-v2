@@ -24,3 +24,6 @@ on what's new. Newest last.
 - **16.5, feature 34a part c: Add a model, Remote: the providers list.**
   The page's "Add a model" for online providers shows the cloud model sheet's providers with their real logos (where
   allowed) and their models; you can browse and tick, but adding comes with 16.7. Not on the menu until 16.6.
+- **16.6, feature 34a part d: the Remote page.**
+  The left menu now has Remote: your online models and your connections (each with its address and key status,
+  its models under it), and "＋ Add a model" opening the providers list. Adding and removing come with 16.7.

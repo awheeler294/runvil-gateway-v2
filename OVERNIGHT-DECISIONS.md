@@ -2880,3 +2880,9 @@ The owner is asleep; these are within the spec and easy to change later.
    draws two-letter marks; the page uses decision 478's logos. Adding a
    connection by its own address (a local server, a proxy) waits for
    feature 30 (S-20.43, 34b).
+
+481. **The logo code in the page's shared core folder (the owner's OK,
+   2026-11-26):** the logo rules and the mark drawing moved from
+   `web/src/screens/providers/` to `web/src/core/logos.ts` and
+   `core/mark.ts`, since the Remote page needs them too and one screen
+   never imports another (16.6).

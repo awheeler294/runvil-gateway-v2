@@ -5,7 +5,7 @@ Each file is a clean rebuild of the downloaded original: only `<svg viewBox>`,
 copies them unchanged into `dist/icons/providers/`. The page's logo tiles
 are 46 px in the list and 56 px in the details; the logo itself is shown at
 24 px and 32 px, never larger than Runvil's 32 px mark
-(`web/src/screens/providers/logos.ts`). Decision 478: OpenAI's black logo
+(`web/src/core/logos.ts`). Decision 478: OpenAI's black logo
 and Baidu's blue sit on a light tile (`#ffffff`); the white logos
 (OpenRouter, Mistral, ElevenLabs, Deepgram, Soniox) on the design's dark
 tile (`#0c0e14`); Soniox's icon is shown with rounded corners.

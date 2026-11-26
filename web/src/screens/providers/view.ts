@@ -26,7 +26,7 @@ import {
   modelCount,
   tierWord,
 } from "../../services/sheet-words.ts";
-import { type Mark, markOf } from "./logos.ts";
+import { type Mark, markOf } from "../../core/logos.ts";
 
 export type { Mark, SheetModel, SheetProvider, SheetView };
 

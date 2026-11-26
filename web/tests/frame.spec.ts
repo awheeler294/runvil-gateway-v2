@@ -1,6 +1,7 @@
 // The frame in both modes (R-72): the title bar with the Runvil icon, the
 // product's name, the screen's name and the four hardware pills; the rail
-// built from the screens that signed up (Local and Settings); the screens'
+// built from the screens that signed up (Local, Remote and Settings;
+// Profiles and Logs come with features 35 and 28, decision 479); the screens'
 // addresses (S-20.7, S-20.8, C-8.1).
 
 import type { Page } from "@playwright/test";
@@ -28,15 +29,17 @@ async function checkFrame(opened: Opened, gateway: TestGateway): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Local");
   expect(new URL(opened.frame().url()).hash).toBe("#/local");
 
-  // The rail: only what signed up, Local and Settings (decision 281); it
-  // widens and narrows.
+  // The rail: only what signed up, Local, Remote and Settings (decisions
+  // 281 and 479); it widens and narrows.
   const items = root.locator(".rv-rail-item");
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(3);
   await expect(items.first()).toHaveAttribute("href", "#/local");
   await expect(items.first()).toHaveAttribute("aria-current", "page");
-  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Settings"]);
-  await expect(items.nth(1)).toHaveAttribute("href", "#/settings");
+  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Settings"]);
+  await expect(items.nth(1)).toHaveAttribute("href", "#/remote");
   await expect(items.nth(1)).not.toHaveAttribute("aria-current", "page");
+  await expect(items.nth(2)).toHaveAttribute("href", "#/settings");
+  await expect(items.nth(2)).not.toHaveAttribute("aria-current", "page");
   const rail = root.locator(".rv-rail");
   const toggle = root.locator(".rv-rail-toggle");
   await expect(toggle).toHaveText("›");

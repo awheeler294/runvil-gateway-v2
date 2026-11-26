@@ -1,6 +1,7 @@
-// A provider's mark on Add a model, Remote (S-20.19; decisions 477 and
-// 478): the real logo for the seven providers with one from an allowed
-// source (web/src/icons/providers/README.md, LEGAL-LIST.md rows 1 to 7),
+// A provider's or a connection's mark, on Add a model, Remote (S-20.19)
+// and the Remote page (S-20.14), shared by both (decisions 477 and 478):
+// the real logo for the seven providers with one from an allowed source
+// (web/src/icons/providers/README.md, LEGAL-LIST.md rows 1 to 7),
 // copied unchanged into the page's files by build.ts and shown as an
 // image, never recoloured, stretched or framed; every other provider
 // keeps the two-letter mark. OpenAI's black logo and Baidu's blue sit on a

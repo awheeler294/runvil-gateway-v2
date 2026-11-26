@@ -397,3 +397,42 @@ rebuilt; `not-yet-built.txt` (S-20.19 partly built, S-20.7's
 **Left:** the Remote page and its "＋ Add a model" (16.6; until then Back
 leads to Remote's address, which opens Local); Connect, "＋ Add selected",
 Remove (16.7); the connections list, now on Remote (decision 479).
+
+## Done: 34a part d (milestone 16.6)
+
+Feature 34a, part d. Built 2026-11-26 (sprint 16) by a build helper; not
+yet reviewed; browser tests written, not yet run (the conductor runs them).
+
+**What the page now does:** `#/remote` ("Remote", ☁ in the rail; the rail
+is now Local, Remote, Settings; Profiles and Logs come with 35 and 28)
+shows, as the approved sketch version 2 draws it (decision 480): "＋ Add
+a model" (opens `#/providers`, whose "← Back" returns here, Remote lit
+meanwhile); the kind filters with their counts; "<n> connections · <m>
+models"; each connection in effect as a heading row, by name (mark, name,
+kind, address, key chip "Key set", "No key" or "Enter again") with its
+models under it (mark, name cut at 30 characters with the whole on hover,
+"<connection> · key set", "<n>K ctx"); "No connections yet." when empty.
+The panel shows the chosen model (name, context, "Vision", kind, "API",
+the provider's name for it; the first model shown until one is chosen) or
+the chosen connection (address, key chip and hint, its models "<name> ←
+<provider's name>"). Logos and two-letter marks as 16.5. Both lists are
+asked every 5 seconds while showing and at once after Apply or Revert
+(decision 454). No "＋ Add API key" (35) and no Remove (16.7).
+
+**Files:** new `web/src/screens/remote/` (register, controller, view with
+their tests, draw, draw-list, draw-panel, remote.css); the marks are now
+shared from `web/src/core/logos.ts` and `core/mark.ts` + `mark.css` (one
+screen may not import another), `screens/providers/logos.ts` re-exports
+them for its test; `screens/providers/` draw-list, draw-panel, view and
+providers.css use them; `web/tests/remote.spec.ts` (2 browser tests, both
+modes), `frame.spec.ts` (the rail of three); `web/dist/` rebuilt;
+`not-yet-built.txt` (S-20.7, S-20.14, S-20.26).
+
+**Left:** Remove on a connection and connecting (16.7); "＋ Add API key"
+(35).
+
+**After the review (16.6):** a model of several connections is listed under
+each, with that connection's key; choosing a model remembers the
+connection it was clicked under; "No connections yet." shows whenever there
+is no connection; the browser test checks a connection's id, address and
+hint are shown as text.

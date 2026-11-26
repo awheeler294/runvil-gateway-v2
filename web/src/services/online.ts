@@ -32,6 +32,8 @@ export interface OnlineModel {
   readonly upstream: string;
   /** Its first connection's id, or `null`. */
   readonly endpoint: string | null;
+  /** Every connection it comes through, in order (the Remote page lists it under each). */
+  readonly endpoints: readonly string[];
 }
 
 /** A key's status, as `GET /admin/endpoints` gives it. */
@@ -50,14 +52,15 @@ function readModel(value: unknown): OnlineModel | undefined {
   if (name === null) {
     return undefined;
   }
-  const first = list(at(value, "endpoints")).find((id) => typeof id === "string" && id !== "");
+  const endpoints = list(at(value, "endpoints")).filter((id): id is string => typeof id === "string" && id !== "");
   return {
     name,
     kind: filled(at(value, "kind")) ?? "chat",
     context: positive(at(value, "context")),
     images: at(value, "images") === true,
     upstream: text(at(value, "upstream"), ""),
-    endpoint: typeof first === "string" ? first : null,
+    endpoint: endpoints[0] ?? null,
+    endpoints: [...new Set(endpoints)],
   };
 }
 
@@ -95,7 +98,7 @@ export function endpointLabel(row: OnlineRow): string {
   return row.keyStatus === "set" ? `${row.endpoint} · key set` : row.endpoint;
 }
 
-/** Whether the row's connection needs a key ("＋ Add API key", S-20.14, with Secrets). */
+/** Whether the row's connection needs a key; "＋ Add API key" (S-20.14, with Secrets, feature 35) will use it. */
 export function needsKey(row: OnlineRow): boolean {
   return row.keyStatus === "missing" || row.keyStatus === "reenter";
 }
