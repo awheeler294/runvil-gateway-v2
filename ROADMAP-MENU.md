@@ -406,6 +406,8 @@ answers match Studio's.
 - **Before:** 26 (the search provider's key).
 
 ### 32. Dictation (live transcription)
+
+*The old Gateway's transcription code may be ported (the owner, 2026-11-26; spec D-153, R-95; CLAUDE.md): exactly R-95's paths at commit 52fd92d…, nothing else; first list any other file that code names and ask the owner; every read goes in OLD-GATEWAY-READS.md.*
 - **What:** Workshop's dictation: speech to text over a live connection.
 - **From:** Workshop needs it (C-9.1 to C-9.3). Spec S-23.1 to S-23.7,
   S-1.2. WHAT-TO-STEAL item 1: a test that another website cannot open
