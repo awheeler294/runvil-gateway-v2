@@ -205,6 +205,8 @@ Still open: rows 29 and 31 to 39, 41 to 47 (row 40 is already done).
 
 ## 4. Where the spec now differs from your own decisions (questions for you)
 
+**Answered by the owner, 2026-11-26 (decision 485):** 1. accept; CLAUDE.md reworded. 2. let go of the lock, as the spec says (replaces the earlier "B"). 3. keep the stricter rule; SPEC-QUESTIONS.md row 48 for the spec side.
+
 1. **Workshop's File > Exit stops the Gateway (D-142, C-3.7).** CLAUDE.md
    says "exiting Workshop leaves the Gateway running". The spec side read
    Workshop's code: File > Exit and "Quit Runvil and Gateway" send
@@ -252,7 +254,4 @@ Still open: rows 29 and 31 to 39, 41 to 47 (row 40 is already done).
    leaving when another Gateway starts. Checked by hand as well (the tray
    is an inside-tested exception).
 
-Waiting for you:
-- File > Exit stops the Gateway: accept, and reword CLAUDE.md's principle (recommended).
-- After a serving error: let go of the lock as the spec says (recommended), or keep it (plain B).
-- `${NAME}` references: keep refusing them in every setting and ask the spec side to write it down (recommended).
+Waiting for you: nothing (all three answered, decision 485).
