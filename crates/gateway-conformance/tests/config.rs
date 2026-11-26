@@ -36,7 +36,9 @@
 //! (milestone 15.4): the endpoint routes (S-16.26 to S-16.28). In
 //! `config/online_models.rs` (milestone 16.11): the online model entry
 //! routes (E-1.9). In `config/one_endpoint.rs` (milestone 16.11): reading
-//! and changing one connection (E-1.10).
+//! and changing one connection (E-1.10). In `config/secrets.rs`
+//! (milestone 16.12): every key in one place, `/admin/secrets` (E-1.14),
+//! with its refusals in `config/secret_refusals.rs`.
 
 #[cfg(test)]
 #[path = "config/saved_keys.rs"]
@@ -125,3 +127,11 @@ mod online_models;
 #[cfg(test)]
 #[path = "config/one_endpoint.rs"]
 mod one_endpoint;
+
+#[cfg(test)]
+#[path = "config/secrets.rs"]
+mod secrets;
+
+#[cfg(test)]
+#[path = "config/secret_refusals.rs"]
+mod secret_refusals;

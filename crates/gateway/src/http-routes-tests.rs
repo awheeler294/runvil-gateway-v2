@@ -165,6 +165,18 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/endpoints/{id}",
             Access::ThisComputerKeyOrCookie,
         ),
+        // E-1.14.
+        ("GET", "/admin/secrets", Access::ThisComputerKeyOrCookie),
+        (
+            "PUT",
+            "/admin/secrets/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "DELETE",
+            "/admin/secrets/{name}",
+            Access::ThisComputerKeyOrCookie,
+        ),
         // E-1.9.
         ("GET", "/admin/models", Access::ThisComputerKeyOrCookie),
         ("POST", "/admin/models", Access::ThisComputerKeyOrCookie),

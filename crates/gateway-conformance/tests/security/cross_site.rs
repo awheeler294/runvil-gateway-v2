@@ -36,6 +36,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/profiles/p", None),
         ("GET", "/admin/env", None),
         ("GET", "/admin/hf/token", None),
+        ("GET", "/admin/secrets", None),
         ("GET", "/admin/hf/relay/000000000000/api/models", None),
         ("GET", "/admin/library", None),
         ("GET", "/admin/folders", None),
@@ -86,6 +87,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                         || bare.starts_with("/admin/aliases")
                         || bare.starts_with("/admin/profiles/")
                         || bare == "/admin/hf/token"
+                        || bare.starts_with("/admin/secrets")
                         || (bare == "/admin/profiles" && method == "POST")
                 });
                 assert_eq!(

@@ -37,6 +37,7 @@ export interface Routes {
     | "/admin/profiles"
     | `/admin/profiles/${string}`
     | "/admin/progress"
+    | "/admin/secrets"
     | `/admin/settings/${string}`
     | "/admin/status"
     | "/admin/system"
@@ -77,6 +78,7 @@ export interface Routes {
     | "/admin/local-models"
     | "/admin/models"
     | `/admin/profiles/${string}`
+    | `/admin/secrets/${string}`
     | `/admin/settings/${string}`;
   PATCH:
     | `/admin/aliases/${string}`
@@ -92,7 +94,8 @@ export interface Routes {
     | "/admin/hf/token"
     | "/admin/local-models"
     | "/admin/models"
-    | `/admin/profiles/${string}`;
+    | `/admin/profiles/${string}`
+    | `/admin/secrets/${string}`;
 }
 
 /** A method the Gateway documents. */

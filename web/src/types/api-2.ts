@@ -2,8 +2,8 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, Applies, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { Source, StagedChange, Thinking } from "./api-3.ts";
+import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
+import type { StagedChange, Thinking } from "./api-3.ts";
 
 /** `GET /admin/llama/release-notes`'s answer (S-13.28). */
 export interface LlamaReleaseNotes {
@@ -408,24 +408,38 @@ export interface RevertAnswer {
   revision: string;
 }
 
+/** One secret as `GET /admin/secrets` shows it (E-1.14). */
+export interface Secret {
+  name: string;
+  status: SecretStatus;
+  hint: string | null;
+  variable: string | null;
+  used_by: string[];
+  changeable: boolean;
+  pending: EntryPending | null;
+}
+
+/** `GET /admin/secrets`' answer (E-1.14). */
+export interface SecretList {
+  revision: string;
+  secrets: Secret[];
+}
+
+/** `PUT /admin/secrets/{name}`'s body, for the OpenAPI document only: the route reads the body itself. */
+export interface SecretRequest {
+  value: string;
+  variable?: string | null;
+}
+
+/** A write's answers, for the OpenAPI document only. */
+export type SecretResult = SecretStaged | DryRunAnswer;
+
+/** A write's answer (E-1.6). */
+export interface SecretStaged {
+  staged: string[];
+  revision: string;
+  secret: Secret;
+}
+
 /** A secret's state (S-2.12). */
 export type SecretStatus = "set" | "missing" | "reenter";
-
-/** One setting of a section (E-1.7): its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
-export interface SectionSetting {
-  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  source: Source;
-  applies: Applies;
-  changeable: boolean;
-  exists?: boolean;
-  free_bytes?: number | null;
-  hint?: string | null;
-  home_dir?: string;
-  hub_dir?: string;
-  set_by?: string | null;
-  staged?: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  status?: SecretStatus | null;
-  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
-  writable?: boolean;
-  xet_dir?: string;
-}

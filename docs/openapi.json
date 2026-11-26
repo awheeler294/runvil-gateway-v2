@@ -7061,6 +7061,331 @@
         }
       }
     },
+    "/admin/secrets": {
+      "get": {
+        "operationId": "list_secrets",
+        "description": "Lists every secret setting with its state, never its value: server.api_key, endpoint.<id>.api_key for each connection, tools.web_search.api_key and hf.token. Each shows status (set, missing or reenter) and hint as they will be once the staged edit is applied, variable (the environment variable a ${NAME} reference names, or null), used_by (the models or feature that use it), changeable, and pending (added, changed, removed or null). It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every secret.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretList"
+                },
+                "example": {
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "secrets": [
+                    {
+                      "name": "server.api_key",
+                      "status": "set",
+                      "hint": "rgw…1a2b",
+                      "variable": null,
+                      "used_by": [
+                        "server"
+                      ],
+                      "changeable": false,
+                      "pending": null
+                    },
+                    {
+                      "name": "endpoint.anthropic.api_key",
+                      "status": "set",
+                      "hint": "sk-…6789",
+                      "variable": null,
+                      "used_by": [
+                        "anthropic/claude-sonnet-5-5"
+                      ],
+                      "changeable": true,
+                      "pending": "changed"
+                    },
+                    {
+                      "name": "endpoint.openai.api_key",
+                      "status": "set",
+                      "hint": "••••",
+                      "variable": "OPENAI_API_KEY",
+                      "used_by": [
+                        "openai/gpt-x"
+                      ],
+                      "changeable": true,
+                      "pending": null
+                    },
+                    {
+                      "name": "tools.web_search.api_key",
+                      "status": "missing",
+                      "hint": null,
+                      "variable": null,
+                      "used_by": [
+                        "web_search"
+                      ],
+                      "changeable": true,
+                      "pending": null
+                    },
+                    {
+                      "name": "hf.token",
+                      "status": "set",
+                      "hint": "hf_…4321",
+                      "variable": null,
+                      "used_by": [
+                        "hf"
+                      ],
+                      "changeable": true,
+                      "pending": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/secrets/{name}": {
+      "put": {
+        "operationId": "set_secret",
+        "description": "Stages a new key for one secret, on top of the staged edit when there is one: value is saved encrypted at the apply exactly as typed (a line break is refused; hf.token is trimmed of surrounding spaces and quotes), and \"***\" keeps the current key. A variable is written as ${NAME} only where the settings already hold that same reference (a reference can only be added by editing gateway.toml). server.api_key is refused with 422 config_write_rejected (so is tools.web_search.api_key while gateway.toml has no [tools.web_search] section), new hf.token text with 422 set_by_environment while HF_TOKEN decides it, and an unknown secret or connection is 404 secret_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretRequest"
+              },
+              "example": {
+                "value": "sk-ant-api03-new-key-6789"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The secret as it will be once applied, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next",
+                    "C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "secret": {
+                    "name": "endpoint.anthropic.api_key",
+                    "status": "set",
+                    "hint": "sk-…6789",
+                    "variable": null,
+                    "used_by": [
+                      "anthropic/claude-sonnet-5-5"
+                    ],
+                    "changeable": true,
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_secret",
+        "description": "Stages the removal of one secret, the value written in gateway.toml and the key saved from the Settings page, on top of the staged edit when there is one; HF_TOKEN itself is never changed. server.api_key is refused with 422 config_write_rejected, and an unknown secret or connection is 404 secret_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Settings"
+        ],
+        "x-applies": "staged",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The secret as it will be once applied, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next",
+                    "C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "secret": {
+                    "name": "hf.token",
+                    "status": "missing",
+                    "hint": null,
+                    "variable": null,
+                    "used_by": [
+                      "hf"
+                    ],
+                    "changeable": true,
+                    "pending": "removed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/settings/{section}": {
       "get": {
         "operationId": "get_settings_section",
@@ -11711,6 +12036,146 @@
           "revision"
         ],
         "description": "`POST /admin/config-revert`'s answer (S-2.10)."
+      },
+      "Secret": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "`server.api_key`, `endpoint.<id>.api_key`,\n`tools.web_search.api_key` or `hf.token`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SecretStatus",
+            "description": "Set, missing or reenter, as it will be once the staged edit is\napplied (S-2.12)."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hint (`sk-…6789`), never the value; null when there is none."
+          },
+          "variable": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The environment variable a `${NAME}` reference names, or null."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The models or the feature that use it."
+          },
+          "changeable": {
+            "type": "boolean",
+            "description": "Whether it can be set or cleared here."
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryPending"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it differs from what runs now: added, changed, removed or null."
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "hint",
+          "variable",
+          "used_by",
+          "changeable",
+          "pending"
+        ],
+        "description": "One secret as `GET /admin/secrets` shows it (E-1.14)."
+      },
+      "SecretList": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Secret"
+            },
+            "description": "Every secret."
+          }
+        },
+        "required": [
+          "revision",
+          "secrets"
+        ],
+        "description": "`GET /admin/secrets`' answer (E-1.14)."
+      },
+      "SecretRequest": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "A new key, saved encrypted at the apply exactly as typed (one line;\nthe token trimmed of surrounding spaces and quotes); `\"***\"` keeps\nthe current one.\nWrite-only: never sent back. Send this or `variable`."
+          },
+          "variable": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of an environment variable, written as `${NAME}`: refused\nunless the settings already hold that reference there."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "description": "`PUT /admin/secrets/{name}`'s body, for the OpenAPI document only: the\nroute reads the body itself."
+      },
+      "SecretResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SecretStaged",
+            "description": "Staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "SecretStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "secret": {
+            "$ref": "#/components/schemas/Secret",
+            "description": "The secret as it will be once applied."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "secret"
+        ],
+        "description": "A write's answer (E-1.6)."
       },
       "SecretStatus": {
         "oneOf": [

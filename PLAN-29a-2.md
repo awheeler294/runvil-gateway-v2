@@ -486,3 +486,76 @@ a dry run with new key text and the review after a move show no key or
 header value.
 
 What's left: E-1.14 (16.12) and the page (16.13).
+
+## Done: 29a-2 part (milestone 16.12)
+
+What the Gateway now does (behind the scenes; no screens until feature 35):
+- **Every key in one place (E-1.14), `/admin/secrets`.** `GET` lists
+  `server.api_key`, each connection's `endpoint.<id>.api_key`,
+  `tools.web_search.api_key` and `hf.token`, each with `status` and
+  `hint` as they will be once the staged edit is applied (never the
+  value), `variable` (the name a lone `${NAME}` in the file gives),
+  `used_by`, `changeable` and `pending`, with the revision (also in
+  `ETag`).
+- `PUT /admin/secrets/{name}` with `{"value": ...}` stages a new key,
+  saved encrypted at the apply exactly as typed, `$$` included (decision
+  486), spaces included; a line break anywhere is refused (E-1.14);
+  `"***"` keeps the key and never copies another's; only the token is
+  trimmed and limited, as S-17.8 says. `{"variable": ...}` writes `${NAME}` only where the
+  settings already hold that same reference, otherwise it is refused like
+  every new reference (decision 477). `DELETE` clears the key from the
+  file and the store. Both need the revision, take `?dry_run=true`, join
+  the same staged change as `/admin/hf/token` and the endpoint routes,
+  and are logged in the change log without any value.
+- Refusals: 404 `secret_not_found` (an unknown name or connection); 422
+  `config_write_rejected` for `server.api_key`; 400 for an empty value
+  (spaces only included), one with a line break anywhere, both fields or
+  neither; 422 `set_by_environment` for new token text while `HF_TOKEN`
+  decides it (S-2.7: `"***"` keeps the saved token and a `DELETE` still
+  stages; a reference goes to the reference check); 422
+  `config_write_rejected` for `"***"` with no key of its own; 404 for a
+  connection the staged edit removes; 422 for the web search's key
+  while gateway.toml has no `[tools.web_search]`. Each refusal points at
+  `/value` or `/variable` (E-1.5). Another website is refused (S-3.18).
+- A key set here, applied, reaches the provider exactly as typed (tested
+  with the fake Anthropic provider); no answer, file, log line or
+  change-log entry holds it.
+
+Files: new `settings/resources/secrets.rs` (+ tests), `secrets/answers.rs`,
+`secrets/list.rs` (split to stay under 500 lines), `secrets/routes.rs`;
+`settings/resources.rs` (one module line); `endpoints/keys.rs` now uses
+the secrets' key reading instead of its own copy; 4 new example files;
+`docs/openapi.json` and `web/src/types`; the route table test; outside
+tests: new `tests/config/secrets.rs` and `tests/config/secret_refusals.rs`
+(split to stay under 500 lines), and the routes added to
+`security.rs` and `security/cross_site.rs`. not-yet-built.txt: E-1.14
+goes; E-1.1, E-1.2, E-1.4, E-1.5 and E-1.6 no longer name E-1.14, nor
+the Hugging Face token route, built in sprint 14.
+
+Decisions taken (accepted by the conductor):
+- `PUT` and `DELETE` both answer with the secret's entry (`DELETE`'s shows
+  `missing`).
+- A value is kept exactly as typed, spaces included (decision 486); a
+  line break anywhere, the end included, is refused (E-1.14); only
+  `hf.token` is trimmed, as S-17.8 says (review fix, replacing the
+  earlier trimming). A value of spaces only counts as empty (400).
+- Secret names take any connection id S-16.1 allows (text that is not
+  empty, dots and spaces included): `endpoint.<id>.api_key` with `<id>`
+  everything between the first `endpoint.` and the last `.api_key`
+  (review fix).
+- `variable` is filled only for a lone `${NAME}`.
+- `used_by` lists the models whose first connection it is, of every kind.
+- A connection the staged edit removes is still listed, `pending:
+  "removed"`, not changeable.
+- `server.api_key` shows the key in effect; its `pending` is always null.
+- `pending` is `added` or `removed` when a review row is about the key
+  and it gains or loses a value, `changed` when it keeps one, else null.
+
+Proposed decision (easy to change): setting the web search's key while
+gateway.toml has no `[tools.web_search]` section is refused with 422
+`config_write_rejected` (pointing at `/value` or `/variable`): S-2.6
+shows a saved web search key only with its section, so a key staged
+without one would be dropped silently by the next write. Clearing it is
+still staged.
+
+What's left: the page (16.13).

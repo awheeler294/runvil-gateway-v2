@@ -54,3 +54,5 @@ on what's new. Newest last.
   The Settings section "llama.cpp" is now called Engines, with llama.cpp shown inside it under its own heading (your decision 479); everything in it works as before.
 - **16.11, feature 29a part 29a-2: model entries and one connection, read and changed.**
   Behind the scenes, the Gateway can now list, add, change and remove model entries one at a time, and read or change one connection; moving a connection to a new address always asks for its key again. No screens yet.
+- **16.12, feature 29a part 29a-2: every saved key in one place.**
+  Behind the scenes, the Gateway can list all its saved keys (only "set", "missing" and a short hint, never the key) and set or clear each one; keys are kept exactly as typed. No screen yet.

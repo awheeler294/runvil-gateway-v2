@@ -43,6 +43,7 @@ pub(crate) mod named;
 pub(crate) mod online_models;
 pub(crate) mod profiles;
 pub(crate) mod routes;
+pub(crate) mod secrets;
 pub(crate) mod sections;
 
 /// `patch` merged into `target` as RFC 7396 says: a member set to null is

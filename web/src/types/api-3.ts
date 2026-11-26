@@ -3,7 +3,26 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { ProgressSummary, Ram, SecretStatus, SectionSetting } from "./api-2.ts";
+import type { ProgressSummary, Ram, SecretStatus } from "./api-2.ts";
+
+/** One setting of a section (E-1.7): its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
+export interface SectionSetting {
+  default: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  source: Source;
+  applies: Applies;
+  changeable: boolean;
+  exists?: boolean;
+  free_bytes?: number | null;
+  hint?: string | null;
+  home_dir?: string;
+  hub_dir?: string;
+  set_by?: string | null;
+  staged?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  status?: SecretStatus | null;
+  value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  writable?: boolean;
+  xet_dir?: string;
+}
 
 /** One setting's entry in `GET /admin/config` (S-2.6). */
 export interface SettingEntry {
