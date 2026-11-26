@@ -36,12 +36,49 @@ fn list(entries: &[&str]) -> List {
 }
 
 fn problems(defined: &[&str], test_names: &[&str], listed: &[&str], commit: &str) -> Vec<String> {
+    with_removed(defined, &[], test_names, listed, commit)
+}
+
+fn with_removed(
+    defined: &[&str],
+    removed: &[&str],
+    test_names: &[&str],
+    listed: &[&str],
+    commit: &str,
+) -> Vec<String> {
     compare(&Inputs {
         defined: &ids(defined),
+        removed: &ids(removed),
         commit,
         tests: &tests(test_names),
         list: &list(listed),
     })
+}
+
+#[test]
+fn a_removed_id_needs_no_test_and_no_line() {
+    let found = with_removed(&["C-16.2"], &["C-16.3"], &["c16_2_kept"], &[], COMMIT);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn fails_for_a_test_naming_a_removed_id() {
+    let found = with_removed(&["C-16.2"], &["C-16.3"], &["c16_2_c16_3_x"], &[], COMMIT);
+    assert_eq!(
+        found,
+        [
+            "test `c16_2_c16_3_x` (t.rs:1) names C-16.3, which the spec marks removed: rename or remove the test"
+        ]
+    );
+}
+
+#[test]
+fn fails_for_a_listed_removed_id() {
+    let found = with_removed(&["C-16.2"], &["C-16.3"], &[], &["C-16.2", "C-16.3"], COMMIT);
+    assert_eq!(
+        found,
+        ["not-yet-built.txt line 3 lists C-16.3, which the spec marks removed: remove the line"]
+    );
 }
 
 #[test]
@@ -203,6 +240,7 @@ fn fails_without_a_recorded_commit() {
     let (list, _) = parse_list("S-1.1\n");
     let found = compare(&Inputs {
         defined: &ids(&["S-1.1"]),
+        removed: &BTreeSet::new(),
         commit: COMMIT,
         tests: &[],
         list: &list,

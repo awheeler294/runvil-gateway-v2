@@ -156,3 +156,35 @@ fn s3_18_the_page_workshop_and_programs_keep_working() {
     }
     finish(home, gateway);
 }
+
+#[test]
+fn s3_18_an_empty_origin_is_refused_and_named_as_two_quotes() {
+    // An `Origin` header that is present counts whatever its value; an
+    // empty one never matches and is named `""` (D-136).
+    let (home, gateway, found) = start("s3_18_an_empty_origin_is_refused");
+    let bearer = found.bearer();
+    let mut routes: Vec<(&str, &str, Option<&str>)> = vec![
+        ("GET", "/health", None),
+        ("GET", "/v1/models", None),
+        ("GET", "/admin/status", None),
+    ];
+    routes.extend(CHANGING.iter().take(3));
+    for (method, path, body) in routes {
+        for origin in ["Origin:", "Origin:   "] {
+            let mut headers = vec![bearer.as_str(), origin];
+            if body.is_some() {
+                headers.push("Content-Type: application/json");
+            }
+            let answer = send(&found, method, path, &headers, body);
+            assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
+            let found_body = answer.json().unwrap();
+            assert_eq!(
+                found_body["error"]["message"], r#"Requests from "" are not allowed."#,
+                "{method} {path} {headers:?}"
+            );
+            assert_eq!(found_body["error"]["code"], "origin_not_allowed");
+        }
+    }
+    nothing_changed(&found);
+    finish(home, gateway);
+}

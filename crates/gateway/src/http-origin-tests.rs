@@ -102,6 +102,8 @@ async fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
     for (method, path, body) in ROUTES {
         for credential in &credentials {
             for origin in origins {
+                // An empty origin is named as `""` (S-3.18, D-136).
+                let named = if origin.is_empty() { "\"\"" } else { origin };
                 let mut headers = credential.clone();
                 headers.push(("origin", origin));
                 headers.push(("content-type", "application/json"));
@@ -116,7 +118,7 @@ async fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                 assert_eq!(
                     json(response).await,
                     serde_json::json!({"error": {
-                        "message": format!("Requests from {origin} are not allowed."),
+                        "message": format!("Requests from {named} are not allowed."),
                         "type": "authentication_error",
                         "code": "origin_not_allowed",
                     }}),

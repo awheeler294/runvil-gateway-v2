@@ -7,8 +7,10 @@
 # naming it nor a line here; when a test or a line names an ID the spec does
 # not define; when an ID is listed twice; when a plain line's ID has a test;
 # and when a partly built line's ID has no test or the line does not say what
-# is missing. Lines go only as work is built; the list grows only when the
-# spec adds IDs (below). It is empty before the final release.
+# is missing. An ID the spec marks "(removed)" (C-16.3) needs neither; a test
+# or a line naming one fails (R-36, D-132). Lines go only as work is built;
+# the list grows only when the spec adds IDs (below). It is empty before the
+# final release.
 # When the spec moves on, review the IDs it added or changed, list the new
 # ones that are not fully built, and record the new commit below.
 # spec commit: 04416499b7f6c456f69795b493c2fc24b1677ab3
@@ -329,7 +331,6 @@ S-13.1  partly built: refusing `RUNVIL_LLAMA_SERVER` naming a place inside anoth
 S-13.2  partly built: the Hugging Face cache overlap check on `<cache_dir>/llama.cpp` (S-2.20)
 S-13.3  partly built: never using a program in another app's folder, through S-13.1's S-2.19 refusal
 S-13.12  partly built: `.tar.gz` and `.tgz` builds are not unpacked; keeping Unix permissions is untested (the MVP runs on Windows)
-S-13.18
 S-13.21  partly built: keeping `llama_backend` when an apply writes the file (S-2.9)
 S-13.35  partly built: of the model's own placement settings only `gpu_layers` is read (an entry's, S-11.6); `gpus`, `tensor_split`, `n_cpu_moe`, `extra_args` and `env` do not exist yet (S-11, S-12); the rule takes them once they come, and reads only the Gateway's environment now
 S-13.36  partly built: S-12.5's Vulkan reading is feature 13; until then every reading counts as "other" (OVERNIGHT-DECISIONS.md 166), so the suspect limits and "only memory growth counts as progress" are never used
@@ -678,7 +679,6 @@ C-15.6
 C-15.7
 C-16.1
 C-16.2
-C-16.3
 C-17.1  partly built: `GatewaySearch` against the web search relay (C-6, a later stage); a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
 E-1.1  partly built: the revision on the reads of /admin/hf/token (feature 25) and of the resource routes E-1.9, E-1.10, E-1.13 and E-1.14 (29, 32)
 E-1.2  partly built: the checks on the Hugging Face token route (feature 25) and on the resource routes E-1.9, E-1.10, E-1.13 and E-1.14 (29, 32)

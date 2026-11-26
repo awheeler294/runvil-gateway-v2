@@ -254,8 +254,9 @@ the two-letter mark only where no allowed logo exists.
 ## How you try it (after 16.8)
 
 Everything is done on the page: no command line, no Notepad. You need an
-API key from an online provider that works the OpenAI way (OpenAI, Groq,
-Mistral, OpenRouter, DeepSeek and others; Anthropic is not offered yet).
+API key from an online provider that works the OpenAI way (OpenAI,
+Mistral, OpenRouter, DeepSeek or xAI work now; Groq has no models in
+today's cloud sheet; Anthropic is not offered yet).
 1. Quit the Gateway: right-click the Runvil tray icon and choose Quit.
    Then double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before, and start
    Workshop (it starts the Gateway).
@@ -280,7 +281,7 @@ Mistral, OpenRouter, DeepSeek and others; Anthropic is not offered yet).
 8. Click "← Back": the model is on the Remote page, under its provider,
    marked "key set".
 9. In Workshop, pick the model (its name starts with the provider's name,
-   for example `groq/...`) and chat. If it isn't listed yet, close and
+   for example `openai/...`) and chat. If it isn't listed yet, close and
    reopen Workshop's model menu.
 To undo: on the Remote page, click the provider's row, Remove, Remove
 again to confirm, then Apply. Or go back to Workshop's own Gateway: quit

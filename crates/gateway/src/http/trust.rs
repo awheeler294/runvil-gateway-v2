@@ -70,7 +70,7 @@ pub(crate) fn keyless(headers: &HeaderMap) -> Result<(), ApiError> {
 /// carries (S-3.18): every `Origin` header must be the Gateway's own
 /// address, `http://` or `https://` followed by exactly the request's
 /// `Host`; a request without one passes. Else 403 `origin_not_allowed`
-/// naming the first origin that is not. The allow-list (S-3.19) and the
+/// naming the first origin that is not (an empty one as `""`). The allow-list (S-3.19) and the
 /// public address (S-3.21) are not built, so no other website passes.
 pub(crate) fn origin(headers: &HeaderMap) -> Result<(), ApiError> {
     let host = request_host(headers);
@@ -79,9 +79,16 @@ pub(crate) fn origin(headers: &HeaderMap) -> Result<(), ApiError> {
         .iter()
         .find(|origin| !own_origin(origin.as_bytes(), host))
     {
-        Some(origin) => Err(ApiError::origin_not_allowed(&String::from_utf8_lossy(
-            origin.as_bytes().trim_ascii(),
-        ))),
+        Some(origin) => {
+            let value = origin.as_bytes().trim_ascii();
+            // An empty origin is named `""` (S-3.18, D-136).
+            let named = if value.is_empty() {
+                "\"\"".into()
+            } else {
+                String::from_utf8_lossy(value)
+            };
+            Err(ApiError::origin_not_allowed(&named))
+        }
         None => Ok(()),
     }
 }
@@ -229,7 +236,8 @@ mod tests {
                 "http://evil.example",
             ),
             (vec![host, ("origin", "null")], "null"),
-            (vec![host, ("origin", "")], ""),
+            (vec![host, ("origin", "")], "\"\""),
+            (vec![host, ("origin", "  ")], "\"\""),
             (
                 vec![host, ("origin", "http://127.0.0.1:8082")],
                 "http://127.0.0.1:8082",

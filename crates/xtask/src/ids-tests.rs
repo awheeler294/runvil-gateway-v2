@@ -45,7 +45,33 @@ Related. S-1.2, C-3.4.
 ### S-1.10 Ten
 ";
     let ids = defined_ids("SPEC.md", 'S', text).unwrap();
-    assert_eq!(ids, [id("S-1.1"), id("S-1.2"), id("S-1.10")]);
+    assert_eq!(ids.live, [id("S-1.1"), id("S-1.2"), id("S-1.10")]);
+    assert!(ids.removed.is_empty());
+}
+
+#[test]
+fn a_heading_ending_removed_is_kept_apart() {
+    let text = "\
+### C-16.2 Kept
+### C-16.3 Existing Gateway's conventions (removed)
+### C-16.4 Removed only in the middle (removed) of the title
+### C-16.5 Trailing spaces (removed)
+### C-16.6 (Removed)
+";
+    let ids = defined_ids("COMPATIBILITY.md", 'C', text).unwrap();
+    assert_eq!(ids.live, [id("C-16.2"), id("C-16.4"), id("C-16.6")]);
+    assert_eq!(ids.removed, [id("C-16.3"), id("C-16.5")]);
+    // A removed ID still counts once: defining it again is an error.
+    let twice = defined_ids(
+        "COMPATIBILITY.md",
+        'C',
+        "### C-16.3 x (removed)\n### C-16.3 y\n",
+    )
+    .unwrap_err();
+    assert!(
+        twice.contains("line 2 defines C-16.3 a second time"),
+        "{twice}"
+    );
 }
 
 #[test]

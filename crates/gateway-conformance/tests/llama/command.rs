@@ -439,3 +439,8 @@ fn s13_20_old_record_without_choice_keeps_its_backend() {
     server.stop().unwrap();
     home.remove().unwrap();
 }
+
+// Building from source (S-13.18), split off to keep this file short.
+#[cfg(test)]
+#[path = "command_not_built.rs"]
+mod not_built;

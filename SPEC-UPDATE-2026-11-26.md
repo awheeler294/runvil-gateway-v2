@@ -255,3 +255,30 @@ Still open: rows 29 and 31 to 39, 41 to 47 (row 40 is already done).
    is an inside-tested exception).
 
 Waiting for you: nothing (all three answered, decision 485).
+
+## Done: 16.18 Small fixes, part 1 (milestone 16.18)
+
+What the Gateway (and its checks) now do:
+- **The ID check skips removed IDs (item 9, R-36, D-132).** An ID whose
+  spec heading ends with "(removed)" (only C-16.3 today) needs no test and
+  no line in `not-yet-built.txt`. A test or a list line naming it fails the
+  check with a plain message. It still counts when checking for an ID
+  defined twice. C-16.3's line is gone and the list's header says so.
+- **Empty `Origin` (item 3, S-3.18, D-136).** An empty `Origin` header (or
+  one of only spaces) is refused as before, and the message now reads
+  `Requests from "" are not allowed.`
+- **S-13.18 "not built" test (item 10, D-138).** An outside test runs the
+  install command: with no fitting ready-made build it fails with S-13.7's
+  error and downloads nothing; with a build that fails its try it fails
+  with S-13.13's error; both times the old install and its record stay.
+  No code change (this was already how it works). S-13.18's line left
+  `not-yet-built.txt` (accepted by the conductor).
+
+Files: `crates/xtask/src/ids.rs`, `ids-tests.rs`, `coverage.rs`,
+`coverage-tests.rs`; `crates/gateway/src/http/trust.rs`,
+`http-origin-tests.rs`; `crates/gateway-conformance/tests/security/cross_site.rs`;
+`crates/gateway-conformance/tests/llama/command.rs` and the new
+`llama/command_not_built.rs` (split off so `command.rs` stays under 500
+lines); `not-yet-built.txt`.
+
+What's left: milestones 16.19 to 16.24 (section 5).

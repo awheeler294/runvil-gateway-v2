@@ -36,3 +36,5 @@ on what's new. Newest last.
   A new test connects a provider on the page, applies it, and checks the model is listed and answers a chat; your "How you try it" steps (PLAN-34a.md) now match the page, with no command line and no Notepad.
 - **16.17, test clean-up: a clean stop never misses a model server that is just starting.**
   If you quit the Gateway at the very moment a model is starting, the Gateway now waits for that start and stops it properly (before, it could exit without stopping it or tidying its record).
+- **16.18, spec update fixes part 1: small matches to the new spec.**
+  A blank Origin is refused with the spec's exact words; the ID check knows about IDs the spec has removed; the llama.cpp install's "not built yet" behaviour is now tested.

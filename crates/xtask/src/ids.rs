@@ -85,10 +85,25 @@ fn number(text: &str) -> Option<u32> {
     text.parse().ok()
 }
 
+/// The IDs a document defines.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct DefinedIds {
+    /// The IDs in force, in order.
+    pub(crate) live: Vec<Id>,
+    /// The IDs whose heading ends with `(removed)`, in order (R-36,
+    /// DECISIONS.md D-132): kept, since IDs are never reused, but the ID
+    /// check skips them.
+    pub(crate) removed: Vec<Id>,
+}
+
+/// The heading ending that marks an ID removed (R-36).
+const REMOVED: &str = "(removed)";
+
 /// The IDs a document defines, in order. `letter` is the document's letter;
-/// a definition with another letter, or one defined twice, is an error.
-pub(crate) fn defined_ids(document: &str, letter: char, text: &str) -> Result<Vec<Id>, String> {
-    let mut ids: Vec<Id> = Vec::new();
+/// a definition with another letter, or one defined twice (removed or not),
+/// is an error.
+pub(crate) fn defined_ids(document: &str, letter: char, text: &str) -> Result<DefinedIds, String> {
+    let mut found = DefinedIds::default();
     let mut in_code = false;
     for (index, line) in text.lines().enumerate() {
         if line.trim_start().starts_with("```") {
@@ -108,12 +123,16 @@ pub(crate) fn defined_ids(document: &str, letter: char, text: &str) -> Result<Ve
                 "{place} defines {id}, but {document} defines {letter}- IDs"
             ));
         }
-        if ids.contains(&id) {
+        if found.live.contains(&id) || found.removed.contains(&id) {
             return Err(format!("{place} defines {id} a second time"));
         }
-        ids.push(id);
+        if heading.trim_end().ends_with(REMOVED) {
+            found.removed.push(id);
+        } else {
+            found.live.push(id);
+        }
     }
-    Ok(ids)
+    Ok(found)
 }
 
 /// The IDs a test name starts with: `c3_3_c3_5_two_launches` names C-3.3

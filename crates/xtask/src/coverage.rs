@@ -5,6 +5,9 @@
 //! only partly built (the owner's rule, 2026-11-18): its ID must be tested
 //! and the line must say what is missing; it goes only when the ID is fully
 //! built. The list's header records the spec commit it was checked against.
+//! An ID whose heading ends with `(removed)` is skipped (R-36, DECISIONS.md
+//! D-132): it needs no test and no line, and a test or a line naming it
+//! fails the check.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -36,7 +39,9 @@ const HEADER: &str = "\
 # naming it nor a line here; when a test or a line names an ID the spec does
 # not define; when an ID is listed twice; when a plain line's ID has a test;
 # and when a partly built line's ID has no test or the line does not say what
-# is missing. The list only shrinks, and is empty before the final release.
+# is missing. An ID the spec marks `(removed)` needs neither; a test or a line
+# naming one fails. The list only shrinks, and is empty before the final
+# release.
 # When the spec moves on, review the IDs it added or changed, list the new
 # ones that are not fully built, and record the new commit below.
 ";
@@ -151,12 +156,23 @@ pub(crate) fn workspace_tests(root: &Path) -> Result<Vec<(TestFn, String)>, Stri
     Ok(found)
 }
 
+/// The IDs the spec defines.
+#[derive(Debug, Default)]
+pub(crate) struct SpecIds {
+    /// The IDs in force.
+    pub(crate) defined: BTreeSet<Id>,
+    /// The IDs marked `(removed)`, which the check skips (R-36).
+    pub(crate) removed: BTreeSet<Id>,
+}
+
 /// Every ID the spec at `spec_dir` defines.
-pub(crate) fn spec_ids(spec_dir: &Path) -> Result<BTreeSet<Id>, String> {
-    let mut all = BTreeSet::new();
+pub(crate) fn spec_ids(spec_dir: &Path) -> Result<SpecIds, String> {
+    let mut all = SpecIds::default();
     for (document, letter) in DOCUMENTS {
         let text = read(&spec_dir.join(document))?;
-        all.extend(defined_ids(document, letter, &text)?);
+        let found = defined_ids(document, letter, &text)?;
+        all.defined.extend(found.live);
+        all.removed.extend(found.removed);
     }
     Ok(all)
 }
@@ -228,8 +244,10 @@ pub(crate) fn spec_dir(root: &Path) -> Result<std::path::PathBuf, String> {
 /// What the comparison works on.
 #[derive(Debug)]
 pub(crate) struct Inputs<'a> {
-    /// The IDs the spec defines.
+    /// The IDs the spec defines, without the removed ones.
     pub(crate) defined: &'a BTreeSet<Id>,
+    /// The IDs the spec marks removed.
+    pub(crate) removed: &'a BTreeSet<Id>,
     /// The commit the spec checkout is at.
     pub(crate) commit: &'a str,
     /// The test functions and where they are.
@@ -267,6 +285,11 @@ pub(crate) fn compare(inputs: &Inputs<'_>) -> Vec<String> {
                     .entry(id)
                     .or_default()
                     .push(format!("`{}` ({place})", test.name));
+            } else if inputs.removed.contains(&id) {
+                problems.push(format!(
+                    "test `{}` ({place}) names {id}, which the spec marks removed: rename or remove the test",
+                    test.name
+                ));
             } else {
                 problems.push(format!(
                     "test `{}` ({place}) names {id}, which the spec does not define",
@@ -281,6 +304,12 @@ pub(crate) fn compare(inputs: &Inputs<'_>) -> Vec<String> {
             problems.push(format!(
                 "{LIST_FILE} lists {id} twice (lines {first} and {line})"
             ));
+        }
+        if inputs.removed.contains(id) {
+            problems.push(format!(
+                "{LIST_FILE} line {line} lists {id}, which the spec marks removed: remove the line"
+            ));
+            continue;
         }
         if !inputs.defined.contains(id) {
             problems.push(format!(
@@ -322,12 +351,13 @@ pub(crate) fn check(root: &Path) -> Vec<String> {
 fn gather(root: &Path) -> Result<Vec<String>, String> {
     let spec = spec_dir(root)?;
     spec_unchanged(&spec)?;
-    let defined = spec_ids(&spec)?;
+    let ids = spec_ids(&spec)?;
     let commit = spec_commit(&spec)?;
     let tests = workspace_tests(root)?;
     let (list, mut problems) = parse_list(&read(&root.join(LIST_FILE))?);
     problems.extend(compare(&Inputs {
-        defined: &defined,
+        defined: &ids.defined,
+        removed: &ids.removed,
         commit: &commit,
         tests: &tests,
         list: &list,
@@ -347,7 +377,7 @@ pub(crate) fn init(root: &Path) -> Result<String, String> {
     }
     let spec = spec_dir(root)?;
     spec_unchanged(&spec)?;
-    let mut ids = spec_ids(&spec)?;
+    let mut ids = spec_ids(&spec)?.defined;
     for (test, _) in workspace_tests(root)? {
         for id in ids_in_name(&test.name).unwrap_or_default() {
             ids.remove(&id);
