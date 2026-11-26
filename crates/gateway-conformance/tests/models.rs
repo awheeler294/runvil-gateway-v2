@@ -291,7 +291,7 @@ mod tests {
                 "id": NAME, "object": "model", "created": created,
                 "owned_by": "runvil-gateway", "kind": "chat", "description": "",
                 "context": 16384, "thinking": "switchable", "images": false,
-                "parallel_tool_calls": false,
+                "parallel_tool_calls": true,
             })
         );
         assert_fields_in_order(&found);

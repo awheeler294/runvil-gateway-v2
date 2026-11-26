@@ -236,11 +236,13 @@ async fn s9_2_a_model_found_on_disk_takes_the_defaults() {
     let defaults = Fields {
         kind: ModelKind::Chat,
         description: String::new(),
-        parallel_tool_calls: false,
+        parallel_tool_calls: None,
         max_output: None,
         default_temperature: None,
     };
     assert_eq!(Fields::of(&found.model), defaults);
+    // Listed as asking for several tool calls (S-9.2, D-141).
+    assert!(defaults.parallel_tool_calls());
 }
 
 #[tokio::test]

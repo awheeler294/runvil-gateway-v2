@@ -3,7 +3,8 @@
 //! S-2.19).
 //!
 //! The file is the model server's to read: the Gateway passes the path as
-//! written (`--chat-template-file`, [`crate::llama::options`]) and never
+//! written, a leading `~` read as the home folder ([`template_path`],
+//! D-143; `--chat-template-file`, [`crate::llama::options`]), and never
 //! reads, writes or deletes it. Blank means not set. A value starting
 //! `builtin:` (the existing Gateway's bundled templates) is accepted with no
 //! effect, and a note says so once for the model in the log at start-up
@@ -17,7 +18,8 @@
 //! ([`refused_now`]), since drives come and go: a drive letter with no
 //! device now (a network drive not connected, which opening would make
 //! Windows reconnect) is never handed to the model server, and every link
-//! on the way is judged before anything follows it
+//! on the way is judged before anything follows it, all with a leading `~`
+//! read as the home folder, which start-up does not know
 //! ([`crate::library::disk::links`]). Test builds list each file for the
 //! test safeguard ([`Settings::template_files`], R-41.3).
 
@@ -56,26 +58,53 @@ impl LocalModel {
 }
 
 impl Settings {
-    /// The template files the entries name, each as written (the model
-    /// server reads a relative one from the working folder), for the test
-    /// safeguard (R-41.3).
-    pub(crate) fn template_files(&self) -> Vec<PathBuf> {
+    /// The template files the entries name, each as the model server is
+    /// given it ([`template_path`]; it reads a relative one from the
+    /// working folder), for the test safeguard (R-41.3).
+    pub(crate) fn template_files(&self, home: &Path) -> Vec<PathBuf> {
         self.local_models
             .iter()
             .filter_map(|model| match model.template_file() {
-                TemplateFile::Path(path) => Some(PathBuf::from(path)),
+                TemplateFile::Path(path) => Some(template_path(path, home)),
                 TemplateFile::NotSet | TemplateFile::Builtin => None,
             })
             .collect()
     }
 }
 
-/// The forms of `path` judged: exactly as written, which is what the model
-/// server is given, and without surrounding spaces, as S-2.18 reads a
-/// path. A refusal of either refuses it.
+/// The template file written `path` as the model server is given it
+/// (S-11.19, DECISIONS.md D-143): exactly as written, except that a leading
+/// `~` (alone, or before a `/` or `\`) is the home folder `home`.
+pub(crate) fn template_path(path: &str, home: &Path) -> PathBuf {
+    match path.strip_prefix('~') {
+        Some("") => home.to_path_buf(),
+        Some(rest) if rest.starts_with(['/', '\\']) => {
+            home.join(rest.trim_start_matches(['/', '\\']))
+        }
+        _ => PathBuf::from(path),
+    }
+}
+
+/// The forms of `path` judged from its text at start-up: exactly as
+/// written, and without surrounding spaces, as S-2.18 reads a path. A
+/// refusal of either refuses it.
 fn judged(path: &str) -> impl Iterator<Item = &Path> {
     let trimmed = path.trim();
     std::iter::once(Path::new(path)).chain((trimmed != path).then(|| Path::new(trimmed)))
+}
+
+/// The forms of `path` judged before a load, a leading `~` read as `home`
+/// ([`template_path`]): as the model server is given it, and without
+/// surrounding spaces, as S-2.18 reads a path. A refusal of either refuses
+/// it.
+fn judged_at(path: &str, home: &Path) -> Vec<PathBuf> {
+    let given = template_path(path, home);
+    let trimmed = template_path(path.trim(), home);
+    if trimmed == given {
+        vec![given]
+    } else {
+        vec![given, trimmed]
+    }
 }
 
 /// How the problems of model `name` name the setting.
@@ -126,11 +155,12 @@ pub(super) fn check(
 /// drive mapped since start-up included) or another app's private folder; its
 /// drive letter has no device now; or a link on the way may not be followed
 /// (the private-folder refusal, as OVERNIGHT-DECISIONS.md 276 and 300).
-/// Each form of the path ([`judged`]) is judged. Every part of the path, the
+/// Its text is judged as at start-up, then each form of the path with a
+/// leading `~` read as `home` ([`judged_at`]). Every part of the path, the
 /// file's own name last, is looked at with `symlink_metadata` only, so a
 /// file that is itself a link is caught too; nothing is opened, read or
 /// written.
-pub(crate) fn refused_now(model: &LocalModel) -> Option<String> {
+pub(crate) fn refused_now(model: &LocalModel, home: &Path) -> Option<String> {
     let TemplateFile::Path(path) = model.template_file() else {
         return None;
     };
@@ -138,10 +168,26 @@ pub(crate) fn refused_now(model: &LocalModel) -> Option<String> {
     if let Some(refusal) = refused_by_text(name, path) {
         return Some(refusal);
     }
-    if judged(path).any(crate::library::browse::drives::without_device) {
+    let forms = judged_at(path, home);
+    if forms
+        .iter()
+        .any(|form| is_network_path(&form.to_string_lossy()))
+    {
+        return Some(network_path_problem(&setting(name), Path::new(path)));
+    }
+    if forms.iter().any(|form| protected::is_private(form)) {
+        return Some(protected::private_problem(&setting(name), path));
+    }
+    if forms
+        .iter()
+        .any(|form| crate::library::browse::drives::without_device(form))
+    {
         return Some(format!("{} ({path}): Path does not exist", setting(name)));
     }
-    if !judged(path).all(crate::library::disk::links::followable) {
+    if !forms
+        .iter()
+        .all(|form| crate::library::disk::links::followable(form))
+    {
         return Some(protected::private_problem(&setting(name), path));
     }
     None

@@ -218,6 +218,49 @@ fn s5_13_a_chat_with_tools_asks_the_model_server_for_several_calls_unless_the_ca
 }
 
 #[test]
+fn s5_13_s9_2_an_entry_that_says_false_asks_for_one_call_unless_the_caller_says() {
+    // D-141: when the caller says nothing, the entry's own
+    // `parallel_tool_calls` is sent; the caller's own value still wins.
+    let control = Control::every_start(Start::default());
+    let setup = setup(
+        "entry_parallel_false",
+        &control,
+        &[(
+            NAME,
+            "parallel_tool_calls = false
+",
+        )],
+        "",
+    );
+    let (gateway, found) = launch(&setup);
+    let list = wait_for_list(&found, &[NAME]);
+    assert_eq!(list["data"][0]["parallel_tool_calls"], false, "{list}");
+    let tools = json!([{"type": "function", "function": {
+        "name": "weather",
+        "parameters": {"type": "object", "properties": {}},
+    }}]);
+    let cases = [
+        (json!({"tools": tools}), false),
+        (json!({"tools": tools, "parallel_tool_calls": null}), false),
+        (json!({"tools": tools, "parallel_tool_calls": true}), true),
+        (json!({"tools": tools, "parallel_tool_calls": false}), false),
+    ];
+    for (index, (fields, expected)) in cases.iter().enumerate() {
+        let blocks = blocks(&mut open(&found, &chat(fields)));
+        assert_eq!(blocks.last().map(String::as_str), Some("data: [DONE]"));
+        let recorded = chats(&setup);
+        assert_eq!(recorded.len(), index + 1, "{fields}");
+        let received = recorded[index].json().unwrap();
+        assert_eq!(
+            received.get("parallel_tool_calls"),
+            Some(&json!(expected)),
+            "{fields}: {received}"
+        );
+    }
+    finish(setup, gateway);
+}
+
+#[test]
 fn c4_1_s4_3_a_plain_chat_gets_one_completion() {
     let (setup, gateway, found) = ready_model("a_plain_chat", Reply::default(), "");
     let answer = post(

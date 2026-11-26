@@ -184,6 +184,7 @@ impl Loads {
             jobs: crate::downloads::Jobs::default(),
             record: super::children::Record::default(),
             fallback: super::fallback::Fallback::default(),
+            home: PathBuf::new(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),

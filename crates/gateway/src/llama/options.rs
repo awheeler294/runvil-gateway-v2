@@ -16,8 +16,9 @@
 //!   when flash attention is off;
 //! - `--n-predict <n>` when `n_predict` is set and not -1 (S-11.25);
 //! - `--chat-template-file <the path as written>` when `chat_template_file`
-//!   names a file (S-11.19; blank and `builtin:` names pass nothing;
-//!   `chat_template` and `extra_args` are not read yet);
+//!   names a file, a leading `~` read as the home folder (S-11.19, D-143;
+//!   blank and `builtin:` names pass nothing; `chat_template` and
+//!   `extra_args` are not read yet);
 //! - the start-up defaults (S-11.11).
 //!
 //! The environment: `CUDA_VISIBLE_DEVICES=-1` for 0 layers, so no NVIDIA
@@ -28,7 +29,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use super::help::{self, Help, Listed};
-use crate::settings::{GpuLayers, LocalModel, TemplateFile};
+use crate::settings::{GpuLayers, LocalModel, TemplateFile, template_path};
 
 /// A load's options and environment.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -50,8 +51,14 @@ impl LoadOptions {
 
 /// The options and environment a load of `model` gives a model server
 /// whose help is `help`, with the saved-conversations folder `slots`
-/// (S-11.11, see [`help::slots_folder`]).
-pub(crate) fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadOptions {
+/// (S-11.11, see [`help::slots_folder`]) and the home folder `home`
+/// (S-11.19).
+pub(crate) fn of(
+    model: &LocalModel,
+    help: &Help,
+    slots: Option<&Path>,
+    home: &Path,
+) -> LoadOptions {
     let mut options = LoadOptions::default();
     if let Some(context) = model.context {
         options.pair("-c", &context);
@@ -95,7 +102,7 @@ pub(crate) fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadO
     }
     if let TemplateFile::Path(path) = model.template_file() {
         options.args.push("--chat-template-file".into());
-        options.args.push(path.into());
+        options.args.push(template_path(path, home).into());
     }
     options.args.extend(help::start_up_defaults(help, slots));
     options

@@ -11,7 +11,7 @@ fn object(value: Value) -> Map<String, Value> {
 }
 
 fn body(request: Value) -> Value {
-    Value::Object(build(&object(request), "the-model", None))
+    Value::Object(build(&object(request), ("the-model", None), None))
 }
 
 #[test]
@@ -89,6 +89,39 @@ fn s5_13_several_tool_calls_are_asked_for_unless_the_caller_says_otherwise() {
 }
 
 #[test]
+fn s5_13_the_entry_s_own_parallel_tool_calls_is_used_when_the_caller_says_nothing() {
+    // D-141: the caller's true or false, else the entry's own value, else
+    // true; still only with `tools`.
+    let tools = json!([{"type": "function", "function": {"name": "f", "parameters": {}}}]);
+    let parallel = |request: Value, own: Option<bool>| {
+        build(&object(request), ("m", own), None)
+            .get("parallel_tool_calls")
+            .cloned()
+    };
+    for (own, sent) in [(Some(false), false), (Some(true), true), (None, true)] {
+        assert_eq!(
+            parallel(json!({"tools": tools}), own),
+            Some(json!(sent)),
+            "{own:?}"
+        );
+        assert_eq!(
+            parallel(json!({"tools": tools, "parallel_tool_calls": null}), own),
+            Some(json!(sent)),
+            "{own:?}"
+        );
+        // The caller's own value wins.
+        for asked in [true, false] {
+            assert_eq!(
+                parallel(json!({"tools": tools, "parallel_tool_calls": asked}), own),
+                Some(json!(asked)),
+                "{own:?}"
+            );
+        }
+        assert_eq!(parallel(json!({}), own), None, "{own:?}");
+    }
+}
+
+#[test]
 fn s5_13_nulls_are_left_out_and_stream_options_needs_stream() {
     assert_eq!(
         body(
@@ -151,7 +184,7 @@ fn s5_13_s6_15_chat_template_kwargs_are_changed_for_the_template() {
         keeps_thinking: false,
     };
     let request = object(json!({"chat_template_kwargs": {"enable_thinking": false, "x": 1}}));
-    let sent = build(&request, "m", Some(&qwen3));
+    let sent = build(&request, ("m", None), Some(&qwen3));
     assert_eq!(
         sent["chat_template_kwargs"],
         json!({"x": 1, "enable_thinking": false})

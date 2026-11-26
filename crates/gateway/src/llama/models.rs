@@ -103,6 +103,9 @@ pub(crate) struct Found {
     /// Whether it is `unloaded` waiting for its turn in the start-up
     /// profile's load (S-1.2).
     pub(crate) waiting: bool,
+    /// Its entry's own `parallel_tool_calls`, as listed now (S-5.13,
+    /// S-9.2); `None` when it sets none or is not listed.
+    pub(crate) parallel_tool_calls: Option<bool>,
 }
 
 #[derive(Debug)]
@@ -310,6 +313,10 @@ impl Models {
                 upstream: entry.upstream.clone(),
                 download: entry.download,
                 waiting: entry.waiting,
+                parallel_tool_calls: entry
+                    .listing
+                    .as_ref()
+                    .and_then(|listing| listing.fields.parallel_tool_calls),
             })
     }
 

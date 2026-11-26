@@ -1,5 +1,6 @@
 //! An old `[[local_model]]` entry's `chat_template_file` (C-12.3, S-11.19):
-//! passed to the model server as written, a `builtin:` name only noted in
+//! passed to the model server as written (a leading `~` read as the home
+//! folder, D-143), a `builtin:` name only noted in
 //! the log (S-2.5), and a path on another computer or in another app's
 //! private folder refused from its text before any file call (S-2.18,
 //! S-2.19), so no other computer is ever contacted.
@@ -100,6 +101,31 @@ fn c12_3_s11_19_an_old_template_file_reaches_the_model_server() {
         !log.contains("local_model \"blank\".chat_template_file"),
         "{log}"
     );
+    finish(setup, gateway);
+}
+
+#[test]
+fn s11_19_c12_3_a_leading_tilde_is_the_home_folder() {
+    // D-143: `~/...` is read as the home folder, as the Gateway's other
+    // folder and file settings are; nothing else in the path changes.
+    let setup = setup(
+        "tilde_template_file",
+        &Control::default(),
+        &[(
+            "m",
+            "chat_template_file = \"~/templates/Chat 1.jinja\"
+",
+        )],
+        "",
+    );
+    let template = setup.home.home().join("templates").join("Chat 1.jinja");
+    fs::create_dir_all(template.parent().unwrap()).unwrap();
+    fs::write(&template, "{{ messages }}").unwrap();
+    let (gateway, found) = launch(&setup);
+    wait_for_list(&found, &["m"]);
+    let runs = runs(&setup);
+    let given = runs[0].args.chat_template_file.clone().unwrap();
+    assert_eq!(std::path::Path::new(&given), template, "{given}");
     finish(setup, gateway);
 }
 

@@ -328,10 +328,12 @@ pub(super) fn speech_source(value: &Value) -> Option<String> {
     }
 }
 
-/// A speech model's `sha256` (S-23.3): 64 hexadecimal digits.
+/// A speech model's `sha256` (S-23.3): 64 hexadecimal digits, any letter
+/// case, surrounding spaces ignored (as S-18.37, D-144).
 pub(super) fn sha256(value: &Value) -> Option<String> {
     let ok = value
         .as_str()
+        .map(str::trim)
         .is_some_and(|text| text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()));
     (!ok).then(|| "{at}.sha256 must be 64 hexadecimal digits".to_owned())
 }

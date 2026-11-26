@@ -40,3 +40,5 @@ on what's new. Newest last.
   A blank Origin is refused with the spec's exact words; the ID check knows about IDs the spec has removed; the llama.cpp install's "not built yet" behaviour is now tested.
 - **16.19, spec update fixes part 2: the stall clock starts at the first real word.**
   Blank or empty events a model server sends before it starts answering no longer start the 2-minute stall clock early; the first-word limit still applies, so a silent server can't hang a request.
+- **16.20, spec update fixes part 3: model entries.**
+  A model's "several tool calls" setting is now used (on by default for chat models); a chat template path starting with `~` means your home folder; a checksum with spaces around it is accepted.

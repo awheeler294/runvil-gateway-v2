@@ -5,7 +5,8 @@
 //! `local_model "<name>": `, a table's own after its name and a colon.
 //!
 //! A plain `http://` link is refused, even with a pin; an `https` link
-//! needs a pin; a pin is 64 hexadecimal digits, any letter case; and a pin
+//! needs a pin; a pin is 64 hexadecimal digits, any letter case, surrounding
+//! spaces ignored (D-144); and a pin
 //! beside an `org/repo:QUANT` source (one that is neither a link nor a file
 //! on this computer) is refused, as Hugging Face's own checksums are used.
 //! A projector's `source = "auto"` may carry a pin (the spec names no
@@ -53,7 +54,9 @@ fn table(table: &Table, (prefix, place): (&str, &Place), problems: &mut Problems
     let source_at = || place.clone().then("source");
     let pin_at = || place.clone().then("sha256");
     let source = table.get("source").and_then(Value::as_str);
-    let pin = table.get("sha256").and_then(Value::as_str);
+    // Surrounding spaces are ignored, as the existing format accepts them
+    // (D-144).
+    let pin = table.get("sha256").and_then(Value::as_str).map(str::trim);
     if let Some(source) = source {
         let https = source
             .get(..8)

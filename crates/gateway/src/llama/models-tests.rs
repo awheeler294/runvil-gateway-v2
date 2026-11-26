@@ -32,7 +32,7 @@ fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
     models.loading("a");
     let body = String::from_utf8(models.list_body()).unwrap();
     assert!(
-        body.starts_with(r#"{"object":"list","data":[{"id":"b","object":"model","created":1700000000,"owned_by":"runvil-gateway","kind":"chat","description":"","context":8192,"thinking":"switchable","images":false,"parallel_tool_calls":false},{"id":"c""#),
+        body.starts_with(r#"{"object":"list","data":[{"id":"b","object":"model","created":1700000000,"owned_by":"runvil-gateway","kind":"chat","description":"","context":8192,"thinking":"switchable","images":false,"parallel_tool_calls":true},{"id":"c""#),
         "{body}"
     );
     assert_eq!(models.listed_ids(), ["b", "c"]);
@@ -138,6 +138,7 @@ fn s10_3_s18_34_a_request_finds_the_models_state_address_and_download() {
             upstream: None,
             download: Some((50, 200)),
             waiting: false,
+            parallel_tool_calls: None,
         })
     );
     assert_eq!(models.find("b").unwrap().download, None);

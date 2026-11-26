@@ -169,8 +169,8 @@ async fn send(
     {
         return Err(crate::llama::loads::provisioning::installing());
     }
-    let upstream = ready(&gate.models, name)?;
-    let body = body::build(request, name, upstream.template.as_ref());
+    let (upstream, own_parallel) = ready(&gate.models, name)?;
+    let body = body::build(request, (name, own_parallel), upstream.template.as_ref());
     upstream::send(&gate.chat, name, &upstream, &body, started).await
 }
 
@@ -236,9 +236,10 @@ fn choose(models: &Models, request: &Map<String, Value>) -> Result<String, ApiEr
     }
 }
 
-/// How to reach `name`'s model server, or the 503 for a model that is not
+/// How to reach `name`'s model server, with its entry's own
+/// `parallel_tool_calls` (S-5.13), or the 503 for a model that is not
 /// ready (S-10.3, S-18.34, C-11.3).
-fn ready(models: &Models, name: &str) -> Result<Upstream, ApiError> {
+fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiError> {
     let unavailable = |code: &'static str, message: String| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -260,7 +261,10 @@ fn ready(models: &Models, name: &str) -> Result<Upstream, ApiError> {
         return Err(not_loaded());
     };
     match found.state {
-        State::Ready => found.upstream.ok_or_else(not_loaded),
+        State::Ready => found
+            .upstream
+            .map(|upstream| (upstream, found.parallel_tool_calls))
+            .ok_or_else(not_loaded),
         State::Loading => Err(unavailable(
             "model_loading",
             format!("model is loading: {name}"),

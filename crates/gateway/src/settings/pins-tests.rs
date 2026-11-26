@@ -115,3 +115,31 @@ fn s18_37_pinned_links_and_files_are_accepted_and_the_pin_is_read() {
     .unwrap();
     assert_eq!(settings.local_models[0].sha256, None);
 }
+
+#[test]
+fn s18_37_spaces_around_a_pin_are_ignored_and_the_pin_is_read_trimmed() {
+    // D-144: as the existing format accepts them, in every table.
+    let upper = PIN.to_ascii_uppercase();
+    let settings = read(&format!(
+        "source = \"https://h.example/m.gguf\"\nsha256 = \"  {upper} \"\n\
+         [local_model.multimodal_projector]\nsource = \"https://h.example/p.gguf\"\nsha256 = \" {PIN}\"\n\
+         [local_model.speculative]\nsource = \"C:/models/d.gguf\"\nsha256 = \"\\t{PIN}\\n\"\n"
+    ))
+    .unwrap();
+    assert_eq!(
+        settings.local_models[0].sha256.as_deref(),
+        Some(upper.as_str())
+    );
+    // Spaces alone, or inside the digits, are still not a pin.
+    assert_eq!(
+        problems("source = \"https://h.example/m.gguf\"\nsha256 = \"   \"\n"),
+        ["local_model \"m\": sha256 must be 64 hexadecimal digits"]
+    );
+    let (head, tail) = PIN.split_at(32);
+    assert_eq!(
+        problems(&format!(
+            "source = \"https://h.example/m.gguf\"\nsha256 = \"{head} {tail}\"\n"
+        )),
+        ["local_model \"m\": sha256 must be 64 hexadecimal digits"]
+    );
+}

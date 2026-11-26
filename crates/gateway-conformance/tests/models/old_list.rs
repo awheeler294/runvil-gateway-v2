@@ -68,7 +68,8 @@ fn c5_1_s9_2_c12_3_an_old_entry_shows_its_list_fields() {
     let plain = &list["data"][1];
     assert_eq!(plain["kind"], "chat", "{plain}");
     assert_eq!(plain["description"], "", "{plain}");
-    assert_eq!(plain["parallel_tool_calls"], false, "{plain}");
+    // Several tool calls for a chat entry that doesn't say (D-141).
+    assert_eq!(plain["parallel_tool_calls"], true, "{plain}");
     assert!(plain.get("max_output").is_none(), "{plain}");
     assert!(plain.get("default_temperature").is_none(), "{plain}");
     assert!(workshop_chat(old) && workshop_chat(plain));
@@ -98,11 +99,14 @@ fn s6_21_c5_2_an_embedding_entry_is_listed_with_thinking_never() {
     for entry in &entries[..2] {
         assert_eq!(entry["kind"], "embedding", "{entry}");
         assert_eq!(entry["thinking"], "never", "{entry}");
+        // An embedding model makes no tool calls (S-9.2, D-141).
+        assert_eq!(entry["parallel_tool_calls"], false, "{entry}");
         assert!(!workshop_chat(entry), "not in Workshop's chat picker");
     }
     // The fake's template can think: a chat model says so.
     assert_eq!(entries[2]["kind"], "chat");
     assert_eq!(entries[2]["thinking"], "switchable");
+    assert_eq!(entries[2]["parallel_tool_calls"], true);
     assert!(workshop_chat(&entries[2]));
     // The Harness client still takes the whole list (C-5.2).
     assert_eq!(harness_ids(&found), ["embed", "embed-told", "chat"]);

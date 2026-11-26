@@ -25,8 +25,9 @@ pub(crate) struct LocalModel {
     pub(crate) source: String,
     /// `sha256`, the pin an `https` link's file or a file on this computer
     /// is checked against (S-18.37); `None` when left out. Checked as
-    /// [`super::pins`] says.
-    #[serde(default)]
+    /// [`super::pins`] says, and read without surrounding spaces (D-144),
+    /// so every check of the file compares the trimmed pin.
+    #[serde(default, deserialize_with = "trimmed")]
     pub(crate) sha256: Option<String>,
     /// Its context, in tokens; `None` when left out.
     #[serde(default)]
@@ -186,6 +187,15 @@ fn memory_format(written: Option<&Written>) -> Option<&'static str> {
     MEMORY_FORMATS
         .into_iter()
         .find(|format| *format == text.as_str())
+}
+
+/// An optional text read without surrounding spaces.
+fn trimmed<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let text: Option<String> = Option::deserialize(deserializer)?;
+    Ok(text.map(|text| text.trim().to_owned()))
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use super::{LoadOptions, of};
+use super::{LoadOptions, of as of_at};
 use crate::llama::fallback::processor_options;
 use crate::llama::help::Help;
 use crate::llama::server::command::arguments;
@@ -24,6 +24,14 @@ const BARE_HELP: &str = "\
 -ctk,  --cache-type-k TYPE              KV cache data type for K
 -ctv,  --cache-type-v TYPE              KV cache data type for V
 ";
+
+/// The home folder the tests' loads are given.
+const HOME: &str = r"C:\Users\someone";
+
+/// [`super::of`] with the home folder [`HOME`].
+fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadOptions {
+    of_at(model, help, slots, Path::new(HOME))
+}
 
 /// The `[[local_model]]` entry written `lines` (after its name and
 /// source), read as the settings file reads it.
@@ -285,9 +293,10 @@ fn s11_3_s11_6_s11_13_fit_is_given_only_when_the_build_has_it() {
 
 #[test]
 fn s11_19_s11_3_a_template_file_is_passed_as_written() {
-    // Exactly as written (no `~` read, no folder joined), after the
-    // longest reply and before the start-up defaults (S-11.3, S-1.7).
-    for path in [r"C:\templates\Chat Model.jinja", "rel/t.jinja", "~/t.jinja"] {
+    // Exactly as written (no folder joined; a leading `~` is the next
+    // test's), after the longest reply and before the start-up defaults
+    // (S-11.3, S-1.7).
+    for path in [r"C:\templates\Chat Model.jinja", "rel/t.jinja"] {
         let help = Help::parse(&format!("{HELP}--metrics  metrics\n"));
         let model = entry(&format!("n_predict = 512\nchat_template_file = '{path}'\n"));
         let words = texts(&of(&model, &help, None).args);
@@ -311,5 +320,33 @@ fn s11_19_s11_3_a_template_file_is_passed_as_written() {
             !words.contains(&"--chat-template-file".to_owned()),
             "{lines:?}: {words:?}"
         );
+    }
+}
+
+#[test]
+fn s11_19_a_leading_tilde_is_the_home_folder() {
+    // D-143: a leading `~` or `~/...` is the home folder, as S-2.18 reads
+    // it; nothing else in the path changes.
+    let home = Path::new(HOME);
+    for (written, given) in [
+        ("~/t.jinja", home.join("t.jinja")),
+        (
+            "~/Chat Templates/a b.jinja ",
+            home.join("Chat Templates/a b.jinja "),
+        ),
+        (r"~\t\x.jinja", home.join(r"t\x.jinja")),
+        ("~", home.to_path_buf()),
+        // Not a leading `~` before a separator: as written.
+        ("~other/t.jinja", "~other/t.jinja".into()),
+        ("t/~/x.jinja", "t/~/x.jinja".into()),
+        (" ~/t.jinja", " ~/t.jinja".into()),
+    ] {
+        let lines = format!("chat_template_file = '{written}'\n");
+        let words = args(&lines, HELP);
+        let at = words
+            .iter()
+            .position(|word| word == "--chat-template-file")
+            .unwrap_or_else(|| panic!("{written}: {words:?}"));
+        assert_eq!(words[at + 1], given.display().to_string(), "{written:?}");
     }
 }

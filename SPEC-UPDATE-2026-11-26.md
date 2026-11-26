@@ -310,3 +310,38 @@ the fake provider's stream); `crates/gateway-conformance/tests/models/limits.rs`
 `tests/online_anthropic/limits.rs`.
 
 What's left: milestones 16.20 to 16.24 (section 5).
+
+## Done: 16.20 Model entries (milestone 16.20)
+
+What the Gateway now does:
+- **`parallel_tool_calls` (item 5, S-9.2, S-5.13, D-141).** The model list
+  shows the entry's own value, else `true` for a chat model and `false` for
+  an embedding or classifier model. In a chat with tools where the caller
+  says nothing, the entry's own value is sent to llama.cpp, else `true`;
+  the caller's own `true` or `false` still wins. An embedding entry without
+  the key still sends `true` (S-5.13 word for word; accepted). A change
+  takes effect at apply, like the other list fields.
+- **`~` in `chat_template_file` (item 6, S-11.19, D-143).** A leading `~`,
+  `~/` or `~\` is the home folder in the path given to llama-server;
+  nothing else in the path changes. Before every load, the path as the
+  model server gets it is checked (network, private folder, missing drive,
+  links on the way); start-up checks the text only, since it does not know
+  the home folder (accepted). The test safeguard sees the same path.
+- **Pins with spaces around them (item 7, S-18.37, S-23.3, D-144).** Any
+  surrounding whitespace around a `sha256` is ignored, for local models,
+  their projector and helper-model tables, and speech models. The pin is
+  read trimmed, so the download and load checks compare the trimmed value.
+
+Files: `crates/gateway/src/chat.rs`, `chat-tests.rs`, `chat/body.rs`,
+`chat/body-tests.rs`, `llama/models.rs`, `llama/models-tests.rs`,
+`llama/models/fields.rs`, `fields-tests.rs`, `llama/models/list.rs`,
+`llama/options.rs`, `options-tests.rs`, `llama/server-tests.rs`,
+`llama/load.rs`, `load-tests.rs`, `llama/loads.rs`,
+`library/target-tests.rs`, `settings.rs`, `settings/model.rs`,
+`settings/model_paths.rs`, `model_paths-tests.rs`, `settings/pins.rs`,
+`pins-tests.rs`, `settings/values.rs`, `settings/checks-tests.rs`,
+`startup/config_file.rs`, `startup/services.rs`;
+`crates/gateway-conformance/tests/models.rs`, `models/chat.rs`,
+`models/old_list.rs`, `models/old_template.rs`, `download/link.rs`.
+
+What's left: milestones 16.21 to 16.24 (section 5).

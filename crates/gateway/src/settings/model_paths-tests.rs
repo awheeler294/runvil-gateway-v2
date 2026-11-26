@@ -1,9 +1,17 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{TemplateFile, refused_now};
+use super::{TemplateFile, refused_now as refused_at};
 use crate::library::browse::drives::{Fake, StandIn};
 use crate::settings::{LocalModel, SettingsError, parse};
+
+/// The home folder the tests' loads are given.
+const HOME: &str = r"C:\home";
+
+/// [`super::refused_now`] with the home folder [`HOME`].
+fn refused_now(model: &LocalModel) -> Option<String> {
+    refused_at(model, Path::new(HOME))
+}
 
 /// A settings file with one `[[local_model]]` entry `m`, written `lines`
 /// after its name and source.
@@ -48,7 +56,7 @@ fn s11_19_blank_is_not_set() {
     }
     let settings = parse(Path::new("s.toml"), &file("chat_template_file = \"\"\n")).unwrap();
     assert!(settings.notes.is_empty(), "{:?}", settings.notes);
-    assert!(settings.template_files().is_empty());
+    assert!(settings.template_files(Path::new(HOME)).is_empty());
 }
 
 #[test]
@@ -69,7 +77,7 @@ fn s11_19_builtin_is_accepted_logged_once_not_passed() {
         settings.notes
     );
     // Not a file: nothing for the safeguard, nothing refused at a load.
-    assert!(settings.template_files().is_empty());
+    assert!(settings.template_files(Path::new(HOME)).is_empty());
     assert_eq!(refused_now(model), None);
 }
 
@@ -318,7 +326,28 @@ fn s2_18_s11_19_the_path_is_judged_as_passed_and_as_trimmed() {
 }
 
 #[test]
-fn r41_3_s11_19_the_template_files_are_listed_as_written() {
+#[cfg(windows)]
+fn s2_18_s11_19_a_leading_tilde_is_judged_in_the_home_folder() {
+    // D-143: the model server gets the path with `~` read as the home
+    // folder, so that is the path judged before a load.
+    let fake = Fake::here();
+    let letter = fake.no_device_letter();
+    let _stand_in = StandIn::put(Arc::new(fake));
+    let home = format!(r"{letter}:\Users\someone");
+    for written in ["~/t.jinja", " ~/t.jinja "] {
+        assert_eq!(
+            refused_at(&entry(&template(written)), Path::new(&home)),
+            Some(format!(
+                "model \"m\": chat_template_file ({written}): Path does not exist"
+            )),
+            "{written:?}"
+        );
+    }
+    assert_eq!(refused_now(&entry(&template("~/t.jinja"))), None);
+}
+
+#[test]
+fn r41_3_s11_19_the_template_files_are_listed_as_the_model_server_gets_them() {
     let text = format!(
         "config-version = 0\n[server]\napi_key = \"k\"\n\
          [[local_model]]\nname = \"a\"\nsource = \"C:/a.gguf\"\n{}\
@@ -329,7 +358,10 @@ fn r41_3_s11_19_the_template_files_are_listed_as_written() {
     );
     let settings = parse(Path::new("s.toml"), &text).unwrap();
     assert_eq!(
-        settings.template_files(),
-        [Path::new("t/a.jinja"), Path::new("~/c.jinja")]
+        settings.template_files(Path::new(HOME)),
+        [
+            Path::new("t/a.jinja").to_path_buf(),
+            Path::new(HOME).join("c.jinja")
+        ]
     );
 }

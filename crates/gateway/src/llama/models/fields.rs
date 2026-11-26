@@ -1,8 +1,8 @@
 //! A local model's own fields in `GET /v1/models` (S-9.2, C-5.1): its
 //! `kind`, `description` and the capability fields its `[[local_model]]`
 //! entry sets. A model found on disk has no entry and takes the defaults:
-//! `chat`, `""`, no parallel tool calls, and no `max_output` or
-//! `default_temperature`.
+//! `chat`, `""`, parallel tool calls (`true`, D-116, D-141), and no
+//! `max_output` or `default_temperature`.
 //!
 //! `images` is always `false` until pictures work (feature 19), and `kind`
 //! comes only from the entry (S-9.16's embedding rules are not yet used by
@@ -57,8 +57,10 @@ pub(crate) struct Fields {
     pub(crate) kind: ModelKind,
     /// `description`; `""` when the entry sets none.
     pub(crate) description: String,
-    /// `parallel_tool_calls`; `false` when the entry sets none.
-    pub(crate) parallel_tool_calls: bool,
+    /// The entry's own `parallel_tool_calls`; `None` when it sets none.
+    /// Listed as [`Fields::parallel_tool_calls`] says; a chat with tools
+    /// sends it when the caller does not say (S-5.13).
+    pub(crate) parallel_tool_calls: Option<bool>,
     /// `max_output`, listed only when set.
     pub(crate) max_output: Option<u64>,
     /// `default_temperature`, listed only when set.
@@ -71,10 +73,18 @@ impl Fields {
         Self {
             kind: ModelKind::of(model.kind.as_deref()),
             description: model.description.clone().unwrap_or_default(),
-            parallel_tool_calls: model.parallel_tool_calls.unwrap_or(false),
+            parallel_tool_calls: model.parallel_tool_calls,
             max_output: model.max_output,
             default_temperature: model.default_temperature,
         }
+    }
+
+    /// `parallel_tool_calls` in the list (S-9.2, D-141): the entry's key;
+    /// when not set, `true` for a `chat` model (D-116) and `false` for an
+    /// `embedding` or `classifier` model, which makes no tool calls.
+    pub(crate) fn parallel_tool_calls(&self) -> bool {
+        self.parallel_tool_calls
+            .unwrap_or(self.kind == ModelKind::Chat)
     }
 }
 

@@ -286,6 +286,22 @@ fn s23_3_speech_models_and_profiles_are_checked() {
 }
 
 #[test]
+fn s23_3_spaces_around_a_speech_model_s_pin_are_ignored() {
+    // D-144, as S-18.37: any letter case, surrounding spaces ignored.
+    let pin = "AB".repeat(32);
+    valid(&format!(
+        "[[stt_model]]\nname = \"s\"\nrole = \"interim\"\nsource = \"https://h/s.bin\"\nsha256 = \"  {pin}\\t\"\n"
+    ));
+    let (head, tail) = pin.split_at(32);
+    same(
+        problems(&format!(
+            "[[stt_model]]\nname = \"s\"\nrole = \"interim\"\nsource = \"https://h/s.bin\"\nsha256 = \"{head} {tail}\"\n"
+        )),
+        &["stt_model \"s\".sha256 must be 64 hexadecimal digits"],
+    );
+}
+
+#[test]
 fn s2_26_s11_2_s6_9_s6_18_load_and_sampling_settings_are_checked() {
     let found = problems(
         "[[local_model]]\nname = \"m\"\nsource = \"o/r:Q\"\ncontext = 0\nparallel = true\ngpu_layers = \"all\"\n\

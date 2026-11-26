@@ -67,6 +67,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
             scratch.join("llama.cpp"),
             Arc::new(Mutex::new(None)),
         ),
+        home: scratch.join("home"),
     };
     let model = LocalModel {
         name: "m".to_owned(),

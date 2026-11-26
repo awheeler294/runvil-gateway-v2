@@ -296,3 +296,43 @@ fn s18_37_a_path_with_a_pin_is_checked_before_each_load() {
     gateway.kill().unwrap();
     home.remove().unwrap();
 }
+
+#[test]
+fn s18_37_s23_3_c12_3_pins_with_spaces_around_them_are_accepted() {
+    // D-144: the existing format allows spaces around a pin (and any
+    // letter case); old files keep loading, and the trimmed pin is what
+    // the file is checked against.
+    let linked = setup("s18_37_pins_with_spaces", None, true);
+    let home = &linked.home;
+    let pin = format!("  {}  ", sha256_hex(&linked.bytes).to_uppercase());
+    let file = home.root().join("pinned.gguf");
+    let bytes = model_bytes(2000);
+    fs::write(&file, &bytes).unwrap();
+    let written = file.to_string_lossy().replace('\\', "/");
+    let speech_pin = format!(" {} ", "ab".repeat(32));
+    write_settings(
+        home,
+        &format!(
+            "[[local_model]]\nname = \"{NAME}\"\nsource = \"{LINK}\"\nsha256 = \"{pin}\"\ncontext = 4096\n\n\
+             [[local_model]]\nname = \"pathed\"\nsource = \"{written}\"\nsha256 = \"\t{}  \"\ncontext = 4096\n\n\
+             [[stt_model]]\nname = \"speech\"\nrole = \"interim\"\nsource = \"https://models.example/s.bin\"\nsha256 = \"{speech_pin}\"\n\n\
+             [[profile]]\nname = \"default\"\nmodels = [\"{NAME}\"]\n",
+            sha256_hex(&bytes)
+        ),
+    );
+    let (gateway, found) = launch(&linked);
+    let ready = format!(
+        "model \"{NAME}\": its file is ready at {}",
+        target(home).display()
+    );
+    wait_for_log(home, &ready);
+    assert_eq!(fs::read(target(home)).unwrap(), linked.bytes);
+    wait_for_starts(home, 1);
+    // A file on this computer with a padded pin is checked and loads.
+    unload(&found, NAME);
+    let (status, answer) = load(&found, "pathed");
+    assert_eq!(status, 200, "{answer}");
+    wait_for_starts(home, 2);
+    assert!(!log(home).contains(" ERROR "), "{}", log(home));
+    finish(linked, gateway);
+}

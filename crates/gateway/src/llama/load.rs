@@ -58,6 +58,9 @@ pub(crate) struct Loader {
     pub(crate) record: super::children::Record,
     /// The processor fallback (S-13.35 to S-13.40).
     pub(crate) fallback: super::fallback::Fallback,
+    /// The home folder, which a leading `~` in `chat_template_file`
+    /// names (S-11.19).
+    pub(crate) home: PathBuf,
 }
 
 /// How a load ended.
@@ -133,7 +136,7 @@ impl Loader {
         }
         // Judged again now, before the model server is handed it (S-2.18,
         // S-2.19, S-11.19).
-        if let Some(reason) = crate::settings::template_refused_now(model) {
+        if let Some(reason) = crate::settings::template_refused_now(model, &self.home) {
             self.fail(name, &reason);
             return Outcome::Failed(reason);
         }
@@ -148,7 +151,7 @@ impl Loader {
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         let slots = help::slots_folder(&help, &self.slots_dir);
-        let options = options::of(model, &help, slots.as_deref());
+        let options = options::of(model, &help, slots.as_deref(), &self.home);
         let launch = Launch {
             program,
             name,

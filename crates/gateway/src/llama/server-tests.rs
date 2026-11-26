@@ -22,7 +22,7 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
         ..LocalModel::default()
     };
     let help = Help::parse("--fit [on|off]   fit\n--metrics   metrics\n");
-    let with = options::of(&model(Some(16_384)), &help, None);
+    let with = options::of(&model(Some(16_384)), &help, None, Path::new("C:/home"));
     assert_eq!(
         texts(&arguments("m:Q4", file, 8123, &with.args)),
         [
@@ -44,7 +44,7 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
         ]
     );
     // No context set: no `-c`, the model server uses its own (S-11.4).
-    let without = options::of(&model(None), &help, None);
+    let without = options::of(&model(None), &help, None, Path::new("C:/home"));
     let args = texts(&arguments("m", file, 9000, &without.args));
     assert!(!args.contains(&"-c".to_owned()), "{args:?}");
     assert_eq!(args[args.len() - 3..], ["--fit", "on", "--metrics"]);

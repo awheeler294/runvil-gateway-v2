@@ -87,7 +87,26 @@ fn s10_3_s18_34_a_known_model_that_is_not_ready_answers_503_with_retry_after() {
         "{message}"
     );
     models.ready("m", listing(), upstream());
-    assert_eq!(ready(&models, "m").unwrap(), upstream());
+    assert_eq!(ready(&models, "m").unwrap(), (upstream(), None));
+}
+
+#[test]
+fn s5_13_s9_2_a_ready_model_s_own_parallel_tool_calls_goes_with_it() {
+    // The entry's own value, as listed now: an apply changes it (S-11.1).
+    let models = Models::new(["m".to_owned()], 0);
+    let mut told = listing();
+    told.fields.parallel_tool_calls = Some(false);
+    models.ready("m", told, upstream());
+    assert_eq!(ready(&models, "m").unwrap(), (upstream(), Some(false)));
+    let entry = crate::settings::LocalModel {
+        name: "m".to_owned(),
+        parallel_tool_calls: Some(true),
+        ..crate::settings::LocalModel::default()
+    };
+    models.refresh_listing("m", &entry);
+    assert_eq!(ready(&models, "m").unwrap(), (upstream(), Some(true)));
+    models.refresh_listing("m", &crate::settings::LocalModel::default());
+    assert_eq!(ready(&models, "m").unwrap(), (upstream(), None));
 }
 
 #[test]

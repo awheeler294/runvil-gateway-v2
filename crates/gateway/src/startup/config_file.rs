@@ -252,7 +252,7 @@ pub(crate) fn read_settings(
     let places = places
         .clone()
         .with_folders(&settings.folders.placed(&places.home, settings_folder))
-        .with_template_files(settings.template_files());
+        .with_template_files(settings.template_files(&places.home));
     #[cfg(debug_assertions)]
     super::safeguard::System::current()
         .and_then(|system| super::safeguard::check(&places.all(), &system))

@@ -150,7 +150,7 @@ impl Models {
                     thinking: listing.thinking,
                     // Pictures are not built yet (feature 19).
                     images: false,
-                    parallel_tool_calls: fields.parallel_tool_calls,
+                    parallel_tool_calls: fields.parallel_tool_calls(),
                     max_output: fields.max_output,
                     default_temperature: fields.default_temperature,
                 })

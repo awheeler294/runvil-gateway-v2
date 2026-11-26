@@ -239,6 +239,7 @@ fn loader(
         jobs: jobs.clone(),
         record: llama::children::Record::in_folder(&places.run_dir),
         fallback,
+        home: places.home.clone(),
     })
 }
 

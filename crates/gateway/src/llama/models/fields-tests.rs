@@ -45,7 +45,7 @@ fn s9_2_entry_kind_description_and_capabilities_are_listed() {
         Fields {
             kind: ModelKind::Embedding,
             description: "Finds similar notes".to_owned(),
-            parallel_tool_calls: true,
+            parallel_tool_calls: Some(true),
             max_output: Some(512),
             default_temperature: Some(0.6),
         }
@@ -106,7 +106,7 @@ fn s9_2_max_output_and_default_temperature_left_out_when_not_set() {
     assert!(!keys.contains(&"default_temperature"), "{found}");
     assert_eq!(found["kind"], "chat");
     assert_eq!(found["description"], "");
-    assert_eq!(found["parallel_tool_calls"], false);
+    assert_eq!(found["parallel_tool_calls"], true);
     // Left out altogether: the same defaults.
     assert_eq!(Fields::of(&entry("")), Fields::of(&model));
     assert_eq!(Fields::of(&entry("")), Fields::default());
@@ -117,4 +117,25 @@ fn s9_2_images_stays_false_until_pictures_work() {
     // Pictures are feature 19: until then no model says it takes them.
     let found = listed(&entry("images = true\n"));
     assert_eq!(found["images"], false, "{found}");
+}
+
+#[test]
+fn s9_2_parallel_tool_calls_is_the_entry_s_else_true_for_a_chat_model() {
+    // D-141: the entry's key; when not set, `true` for a chat entry
+    // (D-116) and `false` for an embedding or classifier entry.
+    for (lines, listed_as) in [
+        ("", true),
+        ("kind = \"chat\"\n", true),
+        ("parallel_tool_calls = false\n", false),
+        ("kind = \"chat\"\nparallel_tool_calls = true\n", true),
+        ("kind = \"embedding\"\n", false),
+        ("kind = \"classifier\"\n", false),
+        ("kind = \"embedding\"\nparallel_tool_calls = true\n", true),
+    ] {
+        let found = listed(&entry(lines));
+        assert_eq!(
+            found["parallel_tool_calls"], listed_as,
+            "{lines:?}: {found}"
+        );
+    }
 }
