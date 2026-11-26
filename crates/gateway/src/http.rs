@@ -7,7 +7,10 @@
 //! in place of the key (S-3.3) and, on the routes S-3.2 lists, loopback
 //! trust in place of both (C-10.2), and is answered by its route's handler.
 //! A request through the home-network listener (S-2.28) never counts as
-//! from this computer, and the `Host` check does not apply to it. Every answer carries
+//! from this computer, and the `Host` check does not apply to it. Where the
+//! `Host` check does not apply, a `Host` that does not name this computer
+//! is served but earns nothing: no origin is the Gateway's own and nothing
+//! comes in without a key (D-137, [`host`]). Every answer carries
 //! `Content-Length` (C-2.2), except event streams (the progress stream,
 //! which never ends by itself, C-7.4, and streamed chat replies, which the
 //! chat relay passes on as they arrive).
@@ -18,7 +21,7 @@
 pub(crate) mod body;
 pub(crate) mod error;
 mod gate;
-mod host;
+pub(crate) mod host;
 mod key;
 pub(crate) mod registry;
 mod routes;
@@ -129,6 +132,7 @@ fn checked(
             | Access::ThisComputerRouteChecks
     );
     let here = main && from_this_computer(request);
+    let own_host = this_computer(served, request).own_host(request);
     if this_computer_only && !here {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
@@ -142,22 +146,54 @@ fn checked(
         };
         Box::new(error.into_response())
     };
-    trust::origin(request.headers()).map_err(refused)?;
+    trust::origin(request.headers(), own_host).map_err(refused)?;
+    let caller = Caller { here, own_host };
     let admitted = match route.access {
         Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
-        Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => key_or_cookie(gate, request, here),
-        Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => no_key(gate, request, here),
+        Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
+            key_or_cookie(gate, request, caller)
+        }
+        Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => no_key(gate, request, caller),
     };
     let credential = admitted.map_err(refused)?;
     Ok((route, params, credential))
 }
 
+/// Where a request came from, as loopback trust needs it.
+#[derive(Debug, Clone, Copy)]
+struct Caller<'r> {
+    /// Whether it came from this computer through the main listener.
+    here: bool,
+    /// Its `Host`, when that names this computer (D-137).
+    own_host: Option<&'r [u8]>,
+}
+
+/// What names this computer for `request`: the main listener's port, or
+/// the port the home-network listener was reached at, and the address the
+/// request arrived at.
+fn this_computer(served: &Served, request: &Request) -> host::ThisComputer {
+    let arrived = request
+        .extensions()
+        .get::<host::Arrived>()
+        .map(|host::Arrived(at)| *at);
+    host::ThisComputer {
+        port: match served.listener {
+            Listener::Main => Some(served.gate.port),
+            Listener::HomeNetwork => arrived.map(|at| at.port()),
+        },
+        own: arrived.map(|at| at.ip()),
+    }
+}
+
 /// Admits a request with the key or the sign-in cookie (C-10.1, S-3.1,
 /// S-3.3). A key that is presented is judged by itself: a wrong one is
 /// refused whatever cookie comes with it. A request with neither is told
-/// why loopback trust does not let it in (S-3.2); `here` says whether it
-/// came from this computer.
-fn key_or_cookie(gate: &Gate, request: &Request, here: bool) -> Result<Credential, ApiError> {
+/// why loopback trust does not let it in (S-3.2).
+fn key_or_cookie(
+    gate: &Gate,
+    request: &Request,
+    caller: Caller<'_>,
+) -> Result<Credential, ApiError> {
     let headers = request.headers();
     match key::check(headers, gate.key.as_str()) {
         Ok(()) => Ok(Credential::Key),
@@ -165,7 +201,7 @@ fn key_or_cookie(gate: &Gate, request: &Request, here: bool) -> Result<Credentia
         Err(key::Refusal::Missing) if gate.session.admits(headers, gate.key.as_str()) => {
             Ok(Credential::Cookie)
         }
-        Err(key::Refusal::Missing) => Err(match trusted(gate, headers, here) {
+        Err(key::Refusal::Missing) => Err(match trusted(gate, headers, caller) {
             Ok(()) => ApiError::keyless_refused(
                 "This route needs the Gateway's API key: send Authorization: Bearer <key>, or open the Settings page from the tray.",
             ),
@@ -176,31 +212,35 @@ fn key_or_cookie(gate: &Gate, request: &Request, here: bool) -> Result<Credentia
 
 /// Whether loopback trust lets in a request that presents no key and no
 /// sign-in cookie (C-10.2, S-3.2): it is on, the request came from this
-/// computer (`here`) and its headers meet [`trust::keyless`]. Else the
-/// refusal with S-3.2's message (S-3.1's while trust is off).
-fn trusted(gate: &Gate, headers: &axum::http::HeaderMap, here: bool) -> Result<(), ApiError> {
+/// computer and its headers meet [`trust::keyless`]. Else the refusal with
+/// S-3.2's message (S-3.1's while trust is off).
+fn trusted(
+    gate: &Gate,
+    headers: &axum::http::HeaderMap,
+    caller: Caller<'_>,
+) -> Result<(), ApiError> {
     if !gate.trust_loopback {
         return Err(ApiError::missing_key());
     }
-    if !here {
+    if !caller.here {
         return Err(ApiError::keyless_refused(
             "An API key is required: the request did not come from this computer.",
         ));
     }
-    trust::keyless(headers)
+    trust::keyless(headers, caller.own_host)
 }
 
 /// Admits a request that presents no key and no sign-in cookie on the
 /// conditions of loopback trust ([`trusted`]), or else as
 /// [`key_or_cookie`]. Any `Authorization` or `x-api-key` header counts as
 /// presenting a key.
-fn no_key(gate: &Gate, request: &Request, here: bool) -> Result<Credential, ApiError> {
+fn no_key(gate: &Gate, request: &Request, caller: Caller<'_>) -> Result<Credential, ApiError> {
     let headers = request.headers();
     let presented = headers.contains_key(AUTHORIZATION) || headers.contains_key(key::X_API_KEY);
     if presented || gate.session.admits(headers, gate.key.as_str()) {
-        return key_or_cookie(gate, request, here);
+        return key_or_cookie(gate, request, caller);
     }
-    trusted(gate, headers, here).map(|()| Credential::Nothing)
+    trusted(gate, headers, caller).map(|()| Credential::Nothing)
 }
 
 /// Whether the request's peer is a loopback address, an IPv4 one written
@@ -252,3 +292,7 @@ mod keyless_tests;
 #[cfg(test)]
 #[path = "http-routes-tests.rs"]
 mod routes_tests;
+
+#[cfg(test)]
+#[path = "http-own-names-tests.rs"]
+mod own_names_tests;

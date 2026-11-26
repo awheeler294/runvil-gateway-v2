@@ -14,7 +14,9 @@
 //! ([`crate::http::body`]).
 //!
 //! Each request carries its peer's address (`ConnectInfo<SocketAddr>`), as
-//! the routes for this computer only need (C-10.4). Connections are served
+//! the routes for this computer only need (C-10.4), and the address on this
+//! computer it arrived at ([`Arrived`]), the one network address of this
+//! computer a `Host` may name to earn trust (D-137). Connections are served
 //! with upgrades, as `axum::serve` did. When `closing` ends, no
 //! new connection is taken, open ones finish the request in hand and close,
 //! and [`serve`] returns once every one has.
@@ -23,6 +25,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use crate::http::host::Arrived;
 use axum::Router;
 use axum::extract::ConnectInfo;
 use axum::http::Request;
@@ -62,9 +65,12 @@ pub(crate) async fn serve(
             },
             () = &mut closing => break,
         };
+        // Unknown when the system cannot say: then no address of this
+        // computer is named by it.
+        let arrived = stream.local_addr().ok();
         tokio::spawn(connection(
             stream,
-            peer,
+            (peer, arrived),
             app.clone(),
             stopping.clone(),
             open_marker.clone(),
@@ -76,10 +82,11 @@ pub(crate) async fn serve(
     open.closed().await;
 }
 
-/// Serves one connection; `_open` is held until it closes.
+/// Serves one connection, from `peer` and arrived at `arrived`; `_open` is
+/// held until it closes.
 async fn connection(
     stream: TcpStream,
-    peer: SocketAddr,
+    (peer, arrived): (SocketAddr, Option<SocketAddr>),
     app: Router,
     mut stopping: watch::Receiver<bool>,
     _open: watch::Receiver<()>,
@@ -87,6 +94,9 @@ async fn connection(
     let routes = TowerToHyperService::new(app);
     let service = hyper::service::service_fn(move |mut request: Request<Incoming>| {
         request.extensions_mut().insert(ConnectInfo(peer));
+        if let Some(arrived) = arrived {
+            request.extensions_mut().insert(Arrived(arrived));
+        }
         routes.call(request)
     });
     let mut builder = http1::Builder::new();

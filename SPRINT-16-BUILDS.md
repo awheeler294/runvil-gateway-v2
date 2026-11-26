@@ -44,3 +44,5 @@ on what's new. Newest last.
   A model's "several tool calls" setting is now used (on by default for chat models); a chat template path starting with `~` means your home folder; a checksum with spaces around it is accepted.
 - **16.21, spec update fixes part 4: references in keys.**
   A key box holding `${...}` anywhere (like `sk-${X}`) is now refused instead of being saved as a key, with the spec's words; references still go only into gateway.toml by hand (your decision 485).
+- **16.22, spec update fixes part 5: trust when the Gateway is shared on your network.**
+  When the Gateway listens beyond this computer, a request only counts as coming from the Gateway's own address if it names this computer; a website using another name can never borrow that trust. Nothing changes for Workshop or for the usual setup on this computer only.

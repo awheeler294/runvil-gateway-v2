@@ -383,9 +383,14 @@ async fn s2_28_s3_18_another_site_s_origin_is_refused_through_the_home_network_l
             );
         }
     }
-    // The address it was reached at is its own.
+    // The address it was reached at is its own (D-137).
     let own = [KEY, ("origin", "http://192.168.1.5:8090")];
-    let admitted = respond(&served, request("GET", "/v1/models", ELSEWHERE, host, &own)).await;
+    let mut reached = request("GET", "/v1/models", ELSEWHERE, host, &own);
+    let arrived: SocketAddr = host.parse().unwrap();
+    reached
+        .extensions_mut()
+        .insert(super::host::Arrived(arrived));
+    let admitted = respond(&served, reached).await;
     assert_eq!(admitted.status(), StatusCode::OK);
 }
 

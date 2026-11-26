@@ -410,3 +410,7 @@ mod tests {
 #[cfg(test)]
 #[path = "security/cross_site.rs"]
 mod cross_site;
+
+#[cfg(test)]
+#[path = "security/own_names.rs"]
+mod own_names;

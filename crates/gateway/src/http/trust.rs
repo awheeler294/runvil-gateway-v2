@@ -3,11 +3,13 @@
 //! sign-in cookie needs too, S-3.3); and the cross-site check every request
 //! passes, whatever it carries (S-3.18).
 //!
-//! Whether trust is on (`[server] trust_loopback`) and whether the request
-//! came from this computer are judged by the caller ([`super::checked`]).
+//! Whether trust is on (`[server] trust_loopback`), whether the request
+//! came from this computer and whether its `Host` names this computer
+//! ([`super::host::ThisComputer::own_host`], D-137) are judged by the caller
+//! ([`super::checked`]).
 
 use axum::http::HeaderMap;
-use axum::http::header::{HOST, ORIGIN};
+use axum::http::header::ORIGIN;
 
 use super::error::ApiError;
 
@@ -44,20 +46,21 @@ pub(crate) fn fetch_site(headers: &HeaderMap) -> FetchSite {
 
 /// Whether a request from this computer that presents no key and no
 /// sign-in cookie is let in without one (C-10.2, S-3.2): its
-/// `Sec-Fetch-Site` is absent, `same-origin` or `none`, and its `Origin`,
-/// when present, is `http://` or `https://` followed by exactly its `Host`.
-/// Else the refusal, with S-3.2's message.
-pub(crate) fn keyless(headers: &HeaderMap) -> Result<(), ApiError> {
+/// `Sec-Fetch-Site` is absent, `same-origin` or `none`, its `Host` names
+/// this computer (`host`, `None` when it does not, D-137), and its
+/// `Origin`, when present, is `http://` or `https://` followed by exactly
+/// that `Host`. Else the refusal, with S-3.2's message.
+pub(crate) fn keyless(headers: &HeaderMap, host: Option<&[u8]>) -> Result<(), ApiError> {
     if fetch_site(headers) == FetchSite::Other {
         return Err(ApiError::keyless_refused(
             "An API key is required: cross-site browser requests need a key.",
         ));
     }
-    let host = request_host(headers);
-    if !headers
-        .get_all(ORIGIN)
-        .iter()
-        .all(|origin| own_origin(origin.as_bytes(), host))
+    if host.is_none()
+        || !headers
+            .get_all(ORIGIN)
+            .iter()
+            .all(|origin| own_origin(origin.as_bytes(), host))
     {
         return Err(ApiError::keyless_refused(
             "An API key is required: browser requests from other sites need a key.",
@@ -69,11 +72,12 @@ pub(crate) fn keyless(headers: &HeaderMap) -> Result<(), ApiError> {
 /// The cross-site check every request passes, whatever key or cookie it
 /// carries (S-3.18): every `Origin` header must be the Gateway's own
 /// address, `http://` or `https://` followed by exactly the request's
-/// `Host`; a request without one passes. Else 403 `origin_not_allowed`
-/// naming the first origin that is not (an empty one as `""`). The allow-list (S-3.19) and the
-/// public address (S-3.21) are not built, so no other website passes.
-pub(crate) fn origin(headers: &HeaderMap) -> Result<(), ApiError> {
-    let host = request_host(headers);
+/// `Host`, when that `Host` names this computer (`host`, `None` when it
+/// does not: then no origin is the Gateway's own, D-137); a request without
+/// one passes. Else 403 `origin_not_allowed` naming the first origin that
+/// is not (an empty one as `""`). The allow-list (S-3.19) and the public
+/// address (S-3.21) are not built, so no other website passes.
+pub(crate) fn origin(headers: &HeaderMap, host: Option<&[u8]>) -> Result<(), ApiError> {
     match headers
         .get_all(ORIGIN)
         .iter()
@@ -91,11 +95,6 @@ pub(crate) fn origin(headers: &HeaderMap) -> Result<(), ApiError> {
         }
         None => Ok(()),
     }
-}
-
-/// The request's `Host`, without surrounding spaces.
-fn request_host(headers: &HeaderMap) -> Option<&[u8]> {
-    headers.get(HOST).map(|host| host.as_bytes().trim_ascii())
 }
 
 /// Whether `origin` (an `Origin` header's value) is `http://` or
@@ -121,6 +120,11 @@ mod tests {
     use axum::http::{HeaderMap, HeaderValue};
 
     use super::{FetchSite, fetch_site, keyless, origin};
+
+    /// The `Host` of `headers`, taken as naming this computer.
+    fn host_of(headers: &HeaderMap) -> Option<&[u8]> {
+        headers.get("host").map(|host| host.as_bytes().trim_ascii())
+    }
 
     fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
         let mut map = HeaderMap::new();
@@ -170,7 +174,8 @@ mod tests {
                 ("origin", "http://localhost:8081"),
             ],
         ] {
-            assert!(keyless(&headers(&pairs)).is_ok(), "{pairs:?}");
+            let map = headers(&pairs);
+            assert!(keyless(&map, host_of(&map)).is_ok(), "{pairs:?}");
         }
         for (pairs, message) in [
             (
@@ -202,7 +207,8 @@ mod tests {
                 "An API key is required: browser requests from other sites need a key.",
             ),
         ] {
-            let refusal = keyless(&headers(&pairs)).unwrap_err();
+            let map = headers(&pairs);
+            let refusal = keyless(&map, host_of(&map)).unwrap_err();
             assert_eq!(refusal.object()["message"], message, "{pairs:?}");
             assert_eq!(refusal.object()["code"], "unauthorized");
         }
@@ -228,7 +234,8 @@ mod tests {
                 ("origin", "http://127.0.0.1:8081"),
             ],
         ] {
-            assert!(origin(&headers(&pairs)).is_ok(), "{pairs:?}");
+            let map = headers(&pairs);
+            assert!(origin(&map, host_of(&map)).is_ok(), "{pairs:?}");
         }
         for (pairs, named) in [
             (
@@ -271,7 +278,8 @@ mod tests {
                 "https://evil.example",
             ),
         ] {
-            let refusal = origin(&headers(&pairs)).unwrap_err();
+            let map = headers(&pairs);
+            let refusal = origin(&map, host_of(&map)).unwrap_err();
             assert_eq!(refusal.status(), axum::http::StatusCode::FORBIDDEN);
             assert_eq!(
                 refusal.object(),
@@ -283,5 +291,29 @@ mod tests {
                 "{pairs:?}"
             );
         }
+    }
+
+    #[test]
+    fn s3_2_s3_18_a_host_that_does_not_name_this_computer_earns_nothing() {
+        // D-137: the caller found the `Host` names something else.
+        let foreign = [
+            ("host", "evil.example:8081"),
+            ("origin", "http://evil.example:8081"),
+        ];
+        for pairs in [vec![], vec![foreign[0]], foreign.to_vec()] {
+            let refusal = keyless(&headers(&pairs), None).unwrap_err();
+            assert_eq!(
+                refusal.object()["message"],
+                "An API key is required: browser requests from other sites need a key.",
+                "{pairs:?}"
+            );
+        }
+        let refusal = origin(&headers(&foreign), None).unwrap_err();
+        assert_eq!(
+            refusal.object()["message"],
+            "Requests from http://evil.example:8081 are not allowed."
+        );
+        // Without `Origin`, the cross-site check has nothing to refuse.
+        assert!(origin(&headers(&foreign[..1]), None).is_ok());
     }
 }

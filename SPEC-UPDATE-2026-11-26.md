@@ -377,3 +377,42 @@ Files: `crates/gateway/src/settings/stage/references.rs`,
 `crates/gateway-conformance/tests/config/references.rs`.
 
 What's left: milestones 16.22 to 16.24 (section 5).
+
+## Done: 16.22 Trust off loopback (milestone 16.22)
+
+What the Gateway now does:
+- **Only names of this computer earn trust (item 2, S-3.2, S-3.5, S-3.18,
+  D-137).** Where the `Host` check does not apply (the main listener bound
+  to an address other computers reach, and the home-network listener), a
+  `Host` counts as this computer only when it is `127.0.0.1`, `[::1]`,
+  `localhost` (any letter case) or the address the request arrived at,
+  with the listener's port written out (the main port, or the
+  home-network port). Any other `Host` (a website's own name pointed at
+  this computer, another address, a trailing dot, no port, a wrong port,
+  `127.1` and similar forms) is still served, but:
+  - never makes an `Origin` the Gateway's own: 403 `origin_not_allowed`
+    on every route, with or without the key or the cookie;
+  - never lets a request in without a key: 401 `An API key is required:
+    browser requests from other sites need a key.`, also without `Origin`.
+  Two `Host` headers, or an absolute request target, must all name this
+  computer.
+- **Loopback unchanged.** There, the `Host` check still refuses every
+  other name with a bare 403 first. Workshop (`Host: 127.0.0.1:<port>`,
+  the key, no `Origin`) and keyless programs work as before.
+- Accepted decisions: only the address a request arrived at counts as
+  "this computer's own network address" (no list of every address is
+  kept yet); the port must always be written out.
+- **Tested inside only off loopback:** an outside test would listen where
+  other computers can reach it (OVERNIGHT-DECISIONS.md 146). The inside
+  tests go through the real route table (every route kind, every `Host`
+  form) and over real connections on `127.0.0.1`. The outside test checks
+  that loopback is unchanged.
+
+Files: `crates/gateway/src/http.rs`, `http/host.rs`, new `http/host-tests.rs`
+(the host tests moved out of `host.rs`), `http/trust.rs`,
+`startup/connections.rs` (each request now carries the address it arrived
+at), new `http-own-names-tests.rs`, `http-keyless-tests.rs`,
+`startup/home_network-tests.rs`; `crates/gateway-conformance/tests/security.rs`,
+new `tests/security/own_names.rs`. `not-yet-built.txt` unchanged.
+
+What's left: milestones 16.23 and 16.24 (section 5).

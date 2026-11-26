@@ -47,10 +47,14 @@ async fn s2_28_a_port_in_use_leaves_the_gateway_serving_this_computer() {
 
 /// Sends `GET path` with `headers` to `port` and reads the whole answer.
 async fn get(port: u16, path: &str, headers: &str) -> String {
+    get_as(port, path, &format!("192.168.1.5:{port}"), headers).await
+}
+
+/// Sends `GET path` naming `host`, with `headers`, to `port` and reads the
+/// whole answer.
+async fn get_as(port: u16, path: &str, host: &str, headers: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let text = format!(
-        "GET {path} HTTP/1.1\r\nHost: 192.168.1.5:{port}\r\nConnection: close\r\n{headers}\r\n"
-    );
+    let text = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n{headers}\r\n");
     stream.write_all(text.as_bytes()).await.unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).await.unwrap();
@@ -82,5 +86,57 @@ async fn s2_28_s3_4_requests_through_it_count_as_another_computer() {
     let page = get(port, "/config/", "Authorization: Bearer the-key\r\n").await;
     assert!(page.starts_with("HTTP/1.1 403"), "{page}");
     close.send(()).unwrap();
+    server.await.unwrap();
+}
+
+/// Over real connections, both listeners, with the main one's `Host` check
+/// off as when it is bound off loopback (D-137, S-3.2, S-3.18): only a
+/// `Host` naming this computer, with the port of the listener reached,
+/// earns trust or the Gateway's own origin. Inside only: both listen at
+/// `127.0.0.1` (OVERNIGHT-DECISIONS.md 146).
+#[tokio::test]
+async fn s2_28_s3_2_s3_18_over_real_connections_only_this_computer_s_names_earn_anything() {
+    let main = tokio::net::TcpListener::bind(at("127.0.0.1:0"))
+        .await
+        .unwrap();
+    let home = tokio::net::TcpListener::bind(at("127.0.0.1:0"))
+        .await
+        .unwrap();
+    let (main_port, home_port) = (
+        main.local_addr().unwrap().port(),
+        home.local_addr().unwrap().port(),
+    );
+    // The main listener's port, as the Gateway records it at start.
+    let mut gate = crate::http::tests::gate(false);
+    gate.port = main_port;
+    let gate = Arc::new(gate);
+    let app = crate::http::router(Arc::clone(&gate), crate::http::Listener::Main).unwrap();
+    let (close, server) = super::spawn((main, app), Some(home), &gate).unwrap();
+    // The main listener: a program here, its `Host` a website's own name
+    // pointed at this computer.
+    let foreign = format!("evil.example:{main_port}");
+    let keyless = get_as(main_port, "/v1/models", &foreign, "").await;
+    assert!(keyless.starts_with("HTTP/1.1 401"), "{keyless}");
+    assert!(
+        keyless.contains("browser requests from other sites need a key"),
+        "{keyless}"
+    );
+    let own = format!("127.0.0.1:{main_port}");
+    let trusted = get_as(main_port, "/v1/models", &own, "").await;
+    assert!(trusted.starts_with("HTTP/1.1 200"), "{trusted}");
+    let rebound = format!("Authorization: Bearer the-key\r\nOrigin: http://{foreign}\r\n");
+    let refused = get_as(main_port, "/v1/models", &foreign, &rebound).await;
+    assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
+    assert!(refused.contains("origin_not_allowed"), "{refused}");
+    // The home-network listener: the address and port it was reached at.
+    let reached = format!("127.0.0.1:{home_port}");
+    let own_origin = format!("Authorization: Bearer the-key\r\nOrigin: http://{reached}\r\n");
+    let admitted = get_as(home_port, "/v1/models", &reached, &own_origin).await;
+    assert!(admitted.starts_with("HTTP/1.1 200"), "{admitted}");
+    let named = format!("my-pc.home:{home_port}");
+    let other = format!("Authorization: Bearer the-key\r\nOrigin: http://{named}\r\n");
+    let refused = get_as(home_port, "/v1/models", &named, &other).await;
+    assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
+    close.send(true).unwrap();
     server.await.unwrap();
 }
