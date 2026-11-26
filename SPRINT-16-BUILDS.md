@@ -30,3 +30,7 @@ on what's new. Newest last.
 - **16.7, feature 34a part e: adding and removing providers on the page.**
   Pick models, type your key into the masked box and press Connect, or Remove a connection (it asks first); each
   change waits in the orange bar until you press Apply. The key goes only to the Gateway and is never shown again.
+- **16.15, test clean-up: a launch that waited opens nothing.**
+  A second launch that finds a Gateway starting now never opens the Settings page, even when the Gateway goes live at the very moment it starts waiting (fixes the race seen in 16.7's push).
+- **16.8, feature 34a part f: the whole Remote flow tested end to end.**
+  A new test connects a provider on the page, applies it, and checks the model is listed and answers a chat; your "How you try it" steps (PLAN-34a.md) now match the page, with no command line and no Notepad.

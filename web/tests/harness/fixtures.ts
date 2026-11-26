@@ -128,6 +128,7 @@ interface Fixtures {
   network: NetworkGuard;
   gateway: TestGateway;
   realHfGateway: TestGateway;
+  providerGateway: TestGateway;
   standIn: StandIn;
 }
 
@@ -249,7 +250,21 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     if (!realHfOn(process.env)) {
       throw new Error("the real Hugging Face test runs only in a run started with `node test.ts --owner-approved --real-hf` (switch.ts)");
     }
-    const gateway = await startGateway(testInfo.title, true);
+    const gateway = await startGateway(testInfo.title, { realHf: true });
+    network.allow(gateway.origin);
+    try {
+      await use(gateway);
+    } finally {
+      await gateway.stop();
+    }
+  },
+
+  // A Gateway with the fake OpenAI-style provider (gateway.ts,
+  // `FakeProvider`), for the end-to-end test of connecting on the page
+  // (end-to-end.spec.ts). The page still reaches only the Gateway: the fake
+  // provider is reached by the Gateway, not by Chrome.
+  providerGateway: async ({ network }, use, testInfo) => {
+    const gateway = await startGateway(testInfo.title, { fakeProvider: true });
     network.allow(gateway.origin);
     try {
       await use(gateway);

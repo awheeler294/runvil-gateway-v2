@@ -186,12 +186,12 @@ answer, never in an address, browser storage or the page's text.
 The screen drops the connect step and clears the key box after Connect
 or Cancel, and keeps the typed key only on a 412 (16.3 review).
 
-### 16.8, feature 34a (part f): Settings > Endpoints, and the build to try
-Needs your OK on sketch part 7. The Endpoints section (S-20.26): each
-connection's id, kind, address, key chip and hint, its models; Remove
-(asks first, staged); "＋ Add" opening the providers list, "← Back"
-returning here. One end-to-end browser test with the real Gateway and the
-fake provider: connect, Apply, the model is in `/v1/models` and answers a
+### 16.8, feature 34a (part f): the end-to-end test, and the build to try
+The connections list is on the Remote page, not under Settings (decision
+479; built in 16.6 and 16.7: each connection with its address, key chip,
+hint and models, Remove on its panel, "＋ Add a model"). What is left: one
+end-to-end browser test with the real Gateway and the fake provider:
+connect on the page, Apply, the model is in `/v1/models` and answers a
 chat. Then the release build for you to try.
 
 ## Decisions proposed (numbered after decision 450)
@@ -253,31 +253,38 @@ the two-letter mark only where no allowed logo exists.
 
 ## How you try it (after 16.8)
 
-No command line, no Notepad. You need an API key from an OpenAI-style
-provider (OpenAI, Groq, Mistral, OpenRouter, DeepSeek and others).
-1. Quit the Gateway from the Runvil tray icon (right-click, Quit). Then
-   double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before, and start Workshop
-   (it starts the Gateway).
+Everything is done on the page: no command line, no Notepad. You need an
+API key from an online provider that works the OpenAI way (OpenAI, Groq,
+Mistral, OpenRouter, DeepSeek and others; Anthropic is not offered yet).
+1. Quit the Gateway: right-click the Runvil tray icon and choose Quit.
+   Then double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before, and start
+   Workshop (it starts the Gateway).
 2. Right-click the Runvil tray icon and choose Settings. The page opens in
    your browser.
-3. If you added OpenAI in Notepad for 29a-1: click Settings, then
-   Endpoints, then Remove beside `openai`, Remove again to confirm, then
-   Apply in the orange bar. (Adding it again below keeps the key encrypted
-   instead of in the file.)
-4. Click Remote in the left rail, then "＋ Add a model". Wait until the
-   providers list shows (a moment the first time).
-5. Click your provider, tick one chat model whose size says at least
-   "32K ctx" (Workshop needs that), and click "＋ Add selected".
-6. Paste your key into the box and click Connect. The orange bar says
-   "Changes not applied yet". Click Review if you want to see the change
-   (the key shows only as "(new key)"), then Apply. A green "Settings
-   applied" appears.
-7. Click "← Back": the model is on the Remote page, "· key set".
-8. In Workshop, pick the model (its name starts with the provider's name,
+3. Click Remote in the left menu. It lists your online connections and
+   their models ("No connections yet." if there are none).
+4. Only if you added OpenAI in Notepad for 29a-1: click the `openai` row
+   in that list, click Remove in the panel on the right, then Remove again
+   to confirm, then Apply in the orange bar. (Adding it again below keeps
+   the key encrypted instead of in the settings file.)
+5. Click "＋ Add a model". Wait until the providers list shows (a moment
+   the first time).
+6. Click your provider. Tick one chat model whose size shows "33K ctx" or
+   more (Workshop needs a model of 33K or more), and click "＋ Add
+   selected".
+7. A key box opens. Paste your key into it and click Connect. The orange
+   bar says "Changes not applied yet". Click Review if you want to see the
+   change (the key shows only as "(new key)"), then Apply. A green
+   "Settings applied" appears, and the provider shows "✓ Key set" and the
+   model "✓ Added".
+8. Click "← Back": the model is on the Remote page, under its provider,
+   marked "key set".
+9. In Workshop, pick the model (its name starts with the provider's name,
    for example `groq/...`) and chat. If it isn't listed yet, close and
    reopen Workshop's model menu.
-To undo: Settings, Endpoints, Remove, then Apply; or double-click
-`SWITCH-BACK-GATEWAY.cmd`.
+To undo: on the Remote page, click the provider's row, Remove, Remove
+again to confirm, then Apply. Or go back to Workshop's own Gateway: quit
+the Gateway from the tray and double-click `SWITCH-BACK-GATEWAY.cmd`.
 
 ## Done: 34a part a (milestone 16.3)
 
@@ -488,3 +495,52 @@ The browser test now also checks the key is in no text or attribute while
 the call is in flight and after a 412, and that Review shows "(new key)".
 Files added to: `web/src/services/changes.ts` (`stagedOf`, the staged
 connections shared by both screens) and `endpoints.ts`, with their tests.
+
+## Done: 34a part f (milestone 16.8)
+
+Feature 34a, part f. Built 2026-11-26 (sprint 16) by a build helper;
+reviewed; the conductor's browser run passed (1 of 1). No change to the Gateway or the page: the connections list was
+already on the Remote page (16.6, 16.7; decision 479).
+
+**What is now tested end to end:** with the real Gateway and a fake
+OpenAI-style provider on this computer, the browser test opens the page,
+clicks Remote in the left menu, "＋ Add a model", the provider "Fake AI"
+(from the cloud model sheet, which the fake provider serves to the
+Gateway), ticks its model, types a test key, clicks Connect, then Apply in
+the orange bar. It then checks "Settings applied", "✓ Key set", "✓ Added",
+the model on the Remote page "fakeai · key set", the model in the
+Gateway's `/v1/models`, a chat to it answered by the fake provider, the
+fake provider getting the typed key, and the key nowhere else (not in the
+page, an address, the console or the browser's storage).
+
+**The conductor's OK (2026-11-26):** S-16.24 refuses an address on this
+computer sent by the page unless that connection's address is already in
+gateway.toml, written by hand. So the test harness writes the fake
+provider's address (no key, no models) into the test Gateway's
+gateway.toml once it is live, as an owner writes a local server's by hand.
+The Gateway does not read the file again by itself, so the page still sees
+the provider as not connected and asks for its key. (Checked by hand
+without a browser: connect with the key, Apply, `/v1/models` and the chat
+all work, and the test folder is removed afterwards.)
+
+**Files:** `crates/gateway-conformance/src/bin/browser-gateway.rs`
+(`--fake-provider`: starts the fake provider in the test folder, points
+the Gateway's sheet at it, writes the address by hand, stops it before the
+folder is removed; 2 new unit tests); `web/tests/harness/gateway.ts` (the
+option, the fake provider's address and folder, its recorded requests),
+`fixtures.ts` (`providerGateway`), `global-setup.ts` (builds the fake
+provider first); new `web/tests/connect-end-to-end.spec.ts` (1 browser
+test); "How you try it (after 16.8)" rewritten for the page as built.
+
+**Left:** the release build for the owner to try, and sending the owner
+the steps (the conductor).
+
+**After the review (16.8):** the test folder is removed even when the fake
+provider fails to start (it already was, by the folder's own clean-up;
+now done in the open); after Apply the browser test also checks the typed
+key is in none of the Gateway's files in plain text (only the fake
+provider's own record of what it got holds it; the Gateway's instance
+lock, held locked while it runs, is the one file not read) and is not
+shown by `GET /admin/config`; the two harness unit tests lost their spec-ID
+prefixes (they check the harness, not the Gateway); long comment lines
+wrapped. Files added to: `web/tests/harness/gateway.ts` (`filesHolding`).

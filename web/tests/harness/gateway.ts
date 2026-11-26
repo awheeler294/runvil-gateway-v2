@@ -6,7 +6,8 @@
 // the folder (see its own description).
 
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { buildProgram } from "./cargo.ts";
@@ -33,8 +34,92 @@ export interface TestGateway {
   readonly apiKey: string;
   /** The test's temporary folder, which holds the Gateway's home. */
   readonly root: string;
+  /** The fake provider, when the test asked for one (`startGateway`'s `fakeProvider`). */
+  readonly provider: FakeProvider | undefined;
   /** Stops it by its handle, removes the folder and checks it is gone. */
   stop(): Promise<void>;
+}
+
+/**
+ * The fake OpenAI-style provider `browser-gateway --fake-provider` starts
+ * in the test folder (milestone 16.8): it serves the Gateway's cloud model
+ * sheet, with one provider, `fakeai` ("Fake AI"), whose address is the
+ * fake itself, and answers every chat with `FAKE_REPLY`. Its address is
+ * written into the Gateway's gateway.toml once the Gateway is live, as an
+ * owner writes a local server's by hand (S-16.24); see that program's own
+ * description.
+ */
+export interface FakeProvider {
+  /** `http://127.0.0.1:<port>`. */
+  readonly url: string;
+  /** Its folder, whose `requests.jsonl` records every request it got. */
+  readonly root: string;
+}
+
+/** The fake provider's answer to every chat. */
+export const FAKE_REPLY = "Hello from the fake provider.";
+
+/** One request the fake provider got (gateway-fakes' `RequestRecord`). */
+export interface ProviderRequest {
+  readonly method: string;
+  readonly target: string;
+  /** By lower-case name. */
+  readonly headers: Record<string, string>;
+  readonly body: string;
+}
+
+/** Every request `provider` got, in order. */
+export function providerRequests(provider: FakeProvider): ProviderRequest[] {
+  const file = join(provider.root, "requests.jsonl");
+  if (!existsSync(file)) {
+    return [];
+  }
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as ProviderRequest);
+}
+
+/** What `filesHolding` found. */
+export interface Holding {
+  /** Every file whose bytes hold the text in plain form, by full path. */
+  readonly holding: string[];
+  /** Every file another program holds locked, so it could not be read (EBUSY), by full path. */
+  readonly locked: string[];
+}
+
+/** Every file under `root` whose bytes hold `text` in plain form, but `skip` (full paths). */
+export function filesHolding(root: string, text: string, skip: readonly string[] = []): Holding {
+  const wanted = Buffer.from(text, "utf8");
+  const found: Holding = { holding: [], locked: [] };
+  for (const entry of readdirSync(root, { withFileTypes: true, recursive: true })) {
+    const path = join(entry.parentPath, entry.name);
+    if (!entry.isFile() || skip.includes(path)) {
+      continue;
+    }
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EBUSY") {
+        found.locked.push(path);
+        continue;
+      }
+      throw error;
+    }
+    if (bytes.includes(wanted)) {
+      found.holding.push(path);
+    }
+  }
+  return found;
+}
+
+/** How `startGateway` starts it. */
+export interface GatewayOptions {
+  /** Its settings name the real Hugging Face. */
+  readonly realHf?: boolean;
+  /** With the fake provider. */
+  readonly fakeProvider?: boolean;
 }
 
 /** A test title as a short folder-name part. */
@@ -121,11 +206,18 @@ function forceStop(child: ChildProcessWithoutNullStreams, pid: number | undefine
  * Starts a Gateway for the test titled `title`. With `realHf` its settings
  * name the real Hugging Face (`browser-gateway --real-hf`, which starts
  * nothing without RUNVIL_GATEWAY_TEST_NETWORK=1, which test.ts sets only
- * for a `--real-hf` run; switch.ts).
+ * for a `--real-hf` run; switch.ts). With `fakeProvider`, the fake
+ * provider is started with it (`FakeProvider`).
  */
-export async function startGateway(title: string, realHf = false): Promise<TestGateway> {
+export async function startGateway(title: string, options: GatewayOptions = {}): Promise<TestGateway> {
   const exe = buildProgram("gateway-conformance", "browser-gateway");
-  const args = realHf ? [folderName(title), "--real-hf"] : [folderName(title)];
+  const args = [folderName(title)];
+  if (options.realHf === true) {
+    args.push("--real-hf");
+  }
+  if (options.fakeProvider === true) {
+    args.push("--fake-provider");
+  }
   const child = spawn(exe, args, { windowsHide: true, stdio: "pipe" });
   let stderr = "";
   child.stderr.setEncoding("utf8");
@@ -144,7 +236,7 @@ export async function startGateway(title: string, realHf = false): Promise<TestG
     }
     throw new Error(`the Gateway did not start:\n${stderr}`);
   }
-  const ready = JSON.parse(first) as { port: number; api_key: string; pid: number; root: string };
+  const ready = JSON.parse(first) as { port: number; api_key: string; pid: number; root: string; provider?: FakeProvider };
   let stopped = false;
   return {
     origin: `http://127.0.0.1:${ready.port}`,
@@ -152,6 +244,7 @@ export async function startGateway(title: string, realHf = false): Promise<TestG
     pid: ready.pid,
     apiKey: ready.api_key,
     root: ready.root,
+    provider: ready.provider,
     async stop(): Promise<void> {
       if (stopped) {
         return;
