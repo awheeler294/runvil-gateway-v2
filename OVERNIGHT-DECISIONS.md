@@ -2893,3 +2893,13 @@ The owner is asleep; these are within the spec and easy to change later.
    451). After the Remote page (16.5 to 16.8), the Engines rename (16.14)
    and Anthropic's remaining parts (16.11 to 16.13), the next feature is
    web search (31). ROADMAP-ORDER.md updated.
+
+484. **Opus work first, then Fable work (the owner, 2026-11-26):** Opus
+   runs around the clock until its weekly limit runs out, then Fable
+   sprints. ROADMAP-ORDER.md's new order: Opus work (the Remote page, the
+   Engines rename, Anthropic's rest, 31, 38b, the Model folders screen, the
+   swap installer, 10, 12, 14, 35, 27, 28, 39, 42), then Fable work (29a-3,
+   11, 13, 15, 17, 18, 19, 20, 32, 33). Kept in the Fable group because they
+   need Fable work first: 21 and 23 (need 11), 24 (needs 23), 16 (needs
+   15), 30 with 34b (needs 18), 36 (needs 21), 40 and 41 (need most
+   features).

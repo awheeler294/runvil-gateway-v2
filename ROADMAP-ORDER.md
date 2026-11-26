@@ -8,7 +8,70 @@ plan only: no code was changed. Feature numbers are the menu's. "a" and "b"
 mark the parts of a split feature. The work is done in six groups, in this
 order.
 
+## The order from 2026-11-26: Opus work first, then Fable work
+
+Your planning change of 2026-11-26 (decision 484): Opus runs around the
+clock until its weekly limit runs out (probably Monday or Tuesday), then
+the work switches to Fable sprints. So the work suited to Opus comes first
+and the Fable work is gathered after it, never ahead of something it
+depends on (the "Before" lines of ROADMAP-MENU.md). This list replaces the
+order of groups 5 to 8 below; their notes and the fixes of problems 1 to 9
+still hold. Groups 1 to 4 are done.
+
+**A. Opus work**
+1. 34a The Remote page: 16.7 and 16.8 left (sketch version 2 approved,
+   decision 480).
+2. The Engines rename (16.14, decision 479).
+3. 29a-2 Anthropic, the rest: 16.11 (E-1.9, E-1.10), 16.12 (E-1.14),
+   16.13 (Anthropic on the page).
+4. 31 Web search.
+5. 38b Docs made from the code, second part (the API section in Settings
+   needs a sketch first, decision 479).
+6. 22, the last part: the Model folders screen, now under Local
+   (decision 479; its approved sketch gets a quick update first if the
+   move changes it noticeably).
+7. The Windows swap installer (your OK on the proposed details first).
+8. 10 Model names and the model list, the rest.
+9. 12 Load settings and model server options, the rest.
+10. 14 More request routes.
+11. 35 Settings, Secrets and Profiles screens (Profiles as its own menu
+    item, decision 479).
+12. 27 Security extras, with the scoped keys from 37.
+13. 28 Logs and the request monitor (Logs as its own menu item).
+14. 39 Agent tools, with the last pieces of 37.
+15. 42 The spec's own "later" items.
+
+**B. Fable work** (in this order; the Opus-suited items marked † are here
+only because they need Fable work first)
+1. 29a-3 Online providers, Gemini, with its translation (Gemini works
+   meanwhile through its OpenAI-style connection).
+2. 11 Loading and unloading, the rest (several models, idle unload).
+3. 21 Embeddings and rerank † (needs 11 and 12).
+4. 23 Downloads, the rest † (needs 11 and 22; with S-19.19).
+5. 24 ModelScope and faster downloads † (needs 23).
+6. 13 Graphics cards, memory and fitting.
+7. 15 Request clean-up.
+8. 16 Thinking and sampling † (needs 15).
+9. 17 Tool-call repair.
+10. 18 Streaming, waiting lines, stopping replies.
+11. 30 Online providers, extras, with 34b † (needs 18: some items extend
+    14's routes and use 18's request ids).
+12. 19 Pictures, audio and video.
+13. 20 Adapters and helper models (needs 23).
+14. 32 Dictation (needs 23).
+15. 33 Other engines: SGLang, vLLM, AMD NPU (needs 23 and 28).
+16. 36 Local and Discover extras † (needs 21).
+17. 40 Linux and macOS † (needs most of the other features).
+18. 41 Releases and last checks † (needs most of the other features).
+
+Pieces that follow their feature wherever it lands: 37's speech-model
+entries (E-1.13) come with 32; its capabilities (E-1.20) with 39; the
+online side of 14's, 18's and 21's routes with those features.
+
 ## The order
+
+*Groups 5 to 8 below are kept for their notes; the order above replaces
+their order (decision 484).*
 
 **1. Drop-in basics** (done; 16 to 21 sessions)
 1. 3 Open questions and small fixes: done
