@@ -840,3 +840,23 @@ its code never ends a program by name).
 Workshop's folder, and say to leave other `runvil-gateway.exe` alone
 (tests in `crates/xtask/src/swap_scripts-tests.rs`, written first). Not
 rerun-and-ignored.
+
+## 2026-11-26 (sprint 16, 16.7's push): a waiting launch opened the page once
+
+- **Test:** `gateway-conformance::hand_off tests::c3_5_a_launch_that_waited_for_a_starting_gateway_opens_nothing`.
+- **What it printed:** `hand_off.rs:248`: `opened(&home)` was
+  `["http://127.0.0.1:55147/auth?key=test-key-…"]`, expected empty.
+- **What else was running:** only the pre-push run (2238 tests, 2237
+  passed); no helper, no browser run, no other cargo.
+- **Cause (found by reading):** a real timing flaw, not only the test's.
+  `main.rs` `second_launch` logs "waiting up to 30 seconds…" *before*
+  `startup::second::wait_for_winner` takes its first look, and that first
+  look sets `at_once = true`. The test writes the live `gateway.json` as
+  soon as it sees the line, so when the launch's first look comes after
+  the write, the launch counts the Gateway as live from the start and
+  opens the Settings page. The same race lets a launch that raced a
+  Gateway's start (Workshop's) open a browser, which C-3.5 forbids.
+- **Fix:** next session's first job, test-first (an inside test that
+  makes the Gateway go live between the message and the first look):
+  decide "live at once" from a look taken before the waiting message.
+  Not rerun-and-ignored: the push was retried only after this record.
