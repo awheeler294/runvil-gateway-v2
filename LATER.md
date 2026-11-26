@@ -284,3 +284,12 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   `settings`; a top-level `online` area (connections, sending to
   providers, provider errors, the cloud sheet, the endpoint routes) would
   keep it together. Moving it needs the owner's OK.
+
+## Typing in a model by name (the owner, 2026-11-26)
+
+- **Adding a model by typing its name and context size**, for a provider
+  whose list in the cloud sheet is empty (today Groq and 7 others,
+  REPORT-TO-OTHERS.md row 4) and for custom endpoints (a local server or
+  a proxy, feature 30). S-16.32 lets the owner give a context size, but
+  S-20.20 gives the page no box for it (decision 408). A spec question:
+  SPEC-QUESTIONS.md row 47.

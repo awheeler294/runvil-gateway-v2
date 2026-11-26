@@ -44,6 +44,10 @@ developer: report briefly and in plain language. The current plan is
   issue's address in a comment (R-93). Where an issue expects something the
   documents describe differently, the documents win; where they say
   nothing, ask the owner and build nothing extra.
+- Problems found in other things (Workshop, the cloud providers sheet,
+  Runvil's docs and so on) go into REPORT-TO-OTHERS.md, one plain line
+  each with what it affects, for the owner to pass on (the owner,
+  2026-11-26). Never report them yourself.
 - Never read: gateway-poc, Unsloth Studio's code, repos, install or data
   files, any assessment by Vinnie, the runvil-design repo, any `.unsloth` or
   `.studio_links` folder.
