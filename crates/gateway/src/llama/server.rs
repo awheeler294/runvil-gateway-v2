@@ -274,6 +274,11 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         command_line.push_str(&arg.to_string_lossy());
     }
     let mut command = command::command(launch.program, &args, &key, &launch.options.env);
+    // Until `models` knows of it, the stop sequence waits for this start;
+    // once the stop has begun, none starts (S-1.24).
+    let Some(under_way) = models.start_under_way() else {
+        return Err(STOPPING.to_owned());
+    };
     let mut child = job::spawn_tied(&mut command).map_err(|error| match error {
         job::SpawnError::Start(error) => format!(
             "model \"{name}\": could not start {}: {error}",
@@ -284,6 +289,8 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
     // Recorded right after it starts, before it is ready (S-1.14).
     let entry = Entry::of(&child, launch.program);
     launch.record.add(&entry);
+    #[cfg(test)]
+    models.held_start();
     let output = Output::create(
         &output::log_path(launch.logs_dir, name, port),
         &command_line,
@@ -304,6 +311,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         copy: launch.copy.clone(),
     });
     models.started(name, &server);
+    drop(under_way);
     let waited = wait_until_ready(launch, models, &server, port, &key).await;
     if let Err(reason) = waited {
         server.stop();

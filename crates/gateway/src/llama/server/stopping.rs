@@ -77,7 +77,8 @@ impl Stopping {
     }
 }
 
-/// For tests: a gate the first stop waits at until released.
+/// For tests: a gate the first stop (or a held start,
+/// `Models::hold_starts`) waits at until released.
 #[cfg(test)]
 #[derive(Debug, Default)]
 pub(crate) struct Gate {
@@ -89,8 +90,8 @@ pub(crate) struct Gate {
 
 #[cfg(test)]
 impl Gate {
-    /// Called by the first stop: says it is here and waits for release.
-    fn pass(&self) {
+    /// Called by the one held: says it is here and waits for release.
+    pub(crate) fn pass(&self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.0 = true;
         self.changed.notify_all();

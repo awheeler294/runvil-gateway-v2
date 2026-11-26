@@ -861,3 +861,41 @@ rerun-and-ignored.
   decide "live at once" from a look taken before the waiting message.
   Not rerun-and-ignored: the push was retried only after this record.
 - **Fixed in 16.15:** only the look taken before the waiting message counts as "live at once" (`startup/second.rs`; inside test `c3_5_a_gateway_live_only_after_the_waiting_message_was_waited_for`, seen failing first).
+
+## 2026-11-26 (sprint 16, 16.8's push): the clean-stop test failed once again
+
+- **Test:** conformance `tests/models/failures.rs`
+  `s1_20_s1_24_a_clean_stop_stops_every_model_server_ones_still_loading_included`
+  (pre-push run, 2241 tests, nextest's default parallel run; it had passed
+  in a full run minutes earlier). Same test as 2026-11-22 (sprint 12,
+  part 3b) above, but a different path.
+- **What it printed:** the check at `failures.rs:210` failed: the
+  Gateway's log lacked `llama-server stopped for model "m"`. The whole log:
+  `INFO using llama-server at …\llama-bin\llama-server.exe`,
+  `INFO POST /shutdown from 127.0.0.1:… asked the Gateway to stop`,
+  `INFO shutting down`, `INFO stopped`. The test had seen the model
+  server's run (with its port) and `loading_models == ["m"]` first.
+- **What else was running:** only the pre-push run's own second test pass (the conductor's checks had passed all 2241 tests minutes earlier); a review helper reading files, whose only background command was `git status -sb` every 20 seconds; no other cargo, test or browser run.
+- **Cause (16.17, found by reading):** a real bug, not the test. The stop
+  sequence (`Models::stop_all`) stopped only the model servers already
+  handed to their model (`Models::started`). A load hands its model server
+  over only after starting the process, writing its record entry
+  (S-1.14, a safe file write that can be slow under load) and opening its
+  log; the `starting llama-server for model "m"` line comes just before.
+  That line is missing from the log above: the stop came in that gap. The
+  stop sequence found nothing to stop, the Gateway exited, and Windows
+  ended the model server with the Gateway (so its port closed), but it was
+  never stopped by the Gateway: no `stopped` line, and its record entry
+  was left behind.
+- **Fix (16.17, test-first):** a load now marks its start as under way
+  just before starting the process, until its model knows of it. The stop
+  sequence first stops new starts (a start asked for after that is refused
+  as "the Gateway is stopping"), waits for the starts under way (up to 5
+  seconds), and only then looks for the model servers to stop
+  (`llama/models/stopping.rs`, `llama/server.rs`). The order is reproduced
+  every time by the inside test
+  `s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way`
+  (`llama/server-tests.rs`), which holds a start right after its record
+  entry is written; it failed before the fix. Afterwards the conformance
+  test passed 12 times in a row, the models failures file once and the
+  whole models conformance file once.

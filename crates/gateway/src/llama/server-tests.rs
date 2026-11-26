@@ -375,3 +375,84 @@ fn s1_14_s1_20_a_model_server_that_did_not_exit_keeps_its_entry_for_the_next_sta
     assert_eq!(record.entries(), Vec::new());
     server.stop();
 }
+
+#[test]
+#[cfg(windows)]
+fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
+    use std::sync::{Arc, mpsc};
+    use std::time::Duration;
+
+    use super::stopping::Gate;
+    use super::{Launch, Limits, STOPPING, start};
+    use crate::llama::children::Record;
+    use crate::llama::models::{Models, State};
+    use crate::llama::options::LoadOptions;
+    use crate::llama::port::Ports;
+    use crate::llama::scratch::Scratch;
+    use crate::progress::Progress;
+
+    // The order of KNOWN-PROBLEMS.md's clean-stop failure of 2026-11-26:
+    // the stop sequence began while a load's model server was running and
+    // recorded, but not yet known to its model.
+    let scratch = Scratch::new("server-start-under-way");
+    let file = scratch.join("m.gguf");
+    std::fs::write(&file, b"GGUF").unwrap();
+    let record = Record::in_folder(&scratch.join("run"));
+    let models = Models::new(["m".to_owned()], 0);
+    models.try_begin("m", State::Loading);
+    let gate = Arc::new(Gate::default());
+    models.hold_starts(Arc::clone(&gate));
+    let loading = std::thread::spawn({
+        let (models, record, logs) = (models.clone(), record.clone(), scratch.join("logs"));
+        move || {
+            let (ports, progress, options) =
+                (Ports::default(), Progress::new(), LoadOptions::default());
+            let launch = Launch {
+                program: Path::new("ping"),
+                name: "m",
+                file: &file,
+                options: &options,
+                gpu_layers: None,
+                logs_dir: &logs,
+                ports: &ports,
+                limits: Limits {
+                    stall: Duration::from_secs(30),
+                    max: Duration::from_secs(30),
+                },
+                bytes_total: 0,
+                progress: &progress,
+                record: &record,
+                card: None,
+                copy: None,
+            };
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(start(&launch, &models))
+                .map(|_| ())
+        }
+    });
+    gate.wait_reached();
+    assert_eq!(record.entries().len(), 1);
+    let (sender, returned) = mpsc::channel();
+    let stopping = std::thread::spawn({
+        let models = models.clone();
+        move || {
+            models.stop_all();
+            let _ = sender.send(());
+        }
+    });
+    // While the start is held, the stop sequence does not return.
+    assert!(
+        returned.recv_timeout(Duration::from_millis(500)).is_err(),
+        "the stop sequence returned while a model server start was under way"
+    );
+    gate.release();
+    returned.recv_timeout(Duration::from_secs(10)).unwrap();
+    // When it returns, that model server's stop has ended: its record
+    // entry is removed (S-1.14).
+    assert_eq!(record.entries(), Vec::new());
+    stopping.join().unwrap();
+    assert_eq!(loading.join().unwrap(), Err(STOPPING.to_owned()));
+}

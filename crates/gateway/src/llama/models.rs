@@ -12,12 +12,13 @@ pub(crate) mod fields;
 mod launched;
 pub(crate) mod list;
 mod routes;
+mod stopping;
 mod usage;
 
 pub(crate) use fields::{Fields, ModelKind};
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
@@ -183,6 +184,8 @@ struct Shared {
     created: u64,
     /// Set by the stop sequence: no more loads.
     stopping: AtomicBool,
+    /// The model server starts under way, for the stop sequence.
+    starts: stopping::Starts,
     /// Whether the list's size warning was written (once per start, S-9.5).
     warned: AtomicBool,
 }
@@ -207,6 +210,7 @@ impl Models {
             changes: watch::Sender::new(0),
             created,
             stopping: AtomicBool::new(false),
+            starts: stopping::Starts::default(),
             warned: AtomicBool::new(false),
         }))
     }
@@ -460,31 +464,6 @@ impl Models {
             .filter(|entry| matches!(entry.state, State::Downloading | State::Loading))
             .map(|entry| entry.name.clone())
             .collect()
-    }
-
-    /// Whether the stop sequence has begun.
-    pub(crate) fn is_stopping(&self) -> bool {
-        self.0.stopping.load(Ordering::Relaxed)
-    }
-
-    /// The stop sequence (S-1.24): no more loads, and every model server
-    /// stopped, ones still loading included (S-1.20).
-    pub(crate) fn stop_all(&self) {
-        self.0.stopping.store(true, Ordering::Relaxed);
-        let servers: Vec<Arc<Server>> = {
-            let entries = self
-                .0
-                .entries
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            entries
-                .iter()
-                .filter_map(|entry| entry.server.clone())
-                .collect()
-        };
-        for server in servers {
-            server.stop();
-        }
     }
 }
 
