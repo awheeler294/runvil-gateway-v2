@@ -12,8 +12,8 @@
 # When the spec moves on, review the IDs it added or changed, list the new
 # ones that are not fully built, and record the new commit below.
 # spec commit: 04416499b7f6c456f69795b493c2fc24b1677ab3
-# (pulled 2026-11-26: S-1.28 added; the review of the IDs D-126 to D-153
-# changed is pending, milestone 16.16, HANDOFF.md)
+# (pulled 2026-11-26: S-1.28 added; the IDs D-126 to D-153 changed were
+# reviewed in milestone 16.16, SPEC-UPDATE-2026-11-26.md)
 
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
