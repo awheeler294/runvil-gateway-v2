@@ -2924,3 +2924,11 @@ The owner is asleep; these are within the spec and easy to change later.
    key fields and headers: SPEC-QUESTIONS.md row 48. (4) For dictation, the
    owner is asked before reading any file outside the R-95 paths (as
    CLAUDE.md says).
+
+486. **The owner's answers to two questions from 16.21 and 16.24
+   (2026-11-26):** (1) A key typed into a key box is saved encrypted and
+   sent exactly as typed, `$$` included; only text in gateway.toml reads
+   `$$` as one dollar sign (SPEC-QUESTIONS.md row 49). (2) After a serving
+   error, the stopped Gateway waits up to 10 minutes for a llama.cpp
+   install, update or switch still running before it lets go of its lock
+   (16.24, as built).
