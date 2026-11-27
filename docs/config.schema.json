@@ -542,49 +542,787 @@
       "type": "array",
       "description": "Local models with settings of their own (load settings, sampling defaults, companions), one entry each.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The model's name in requests and lists; used by no other model.",
+            "x-applies": "apply"
+          },
+          "source": {
+            "type": "string",
+            "description": "The model's file: a path on this computer, an https link with its sha256 pin, or org/repo:QUANT; on the sglang or vllm engine a repo org/repo or a folder. A change takes effect at the next load.",
+            "x-applies": "next_load"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "The SHA-256 pin of an https link or a file: 64 hexadecimal digits.",
+            "x-applies": "apply"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "embedding",
+              "classifier"
+            ],
+            "description": "chat, embedding or classifier. Left out: embedding for an embedding model's file, else chat.",
+            "x-applies": "apply"
+          },
+          "description": {
+            "type": "string",
+            "description": "Text shown with the model in the model list.",
+            "default": "",
+            "x-applies": "apply"
+          },
+          "thinking": {
+            "type": "string",
+            "enum": [
+              "never",
+              "always",
+              "switchable"
+            ],
+            "description": "Whether the model thinks: never, always or switchable. Left out: read from the chat template the model server reports at load.",
+            "x-applies": "apply"
+          },
+          "max_output": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The longest reply in tokens, as the model list shows it; not above context. Default: none.",
+            "x-applies": "apply"
+          },
+          "parallel_tool_calls": {
+            "type": "boolean",
+            "description": "Whether several tool calls are asked for in one reply when the caller does not say. Left out: true for a chat model, false otherwise.",
+            "x-applies": "apply"
+          },
+          "context": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1048576,
+            "description": "Context size in tokens, 1 to 1,048,576. Left out: the largest that fits on the graphics card, picked by the Gateway.",
+            "x-applies": "next_load"
+          },
+          "parallel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Request slots, 1 to 64. Left out: the model server's own number.",
+            "x-applies": "next_load"
+          },
+          "gpu_layers": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "integer",
+                "minimum": -1,
+                "maximum": 2147483647
+              }
+            ],
+            "description": "Layers on the graphics card: \"auto\" (the Gateway fits them), or a whole number from -1 to 2147483647 chosen by hand.",
+            "default": "auto",
+            "x-applies": "next_load"
+          },
+          "flash_attention": {
+            "type": "boolean",
+            "description": "Flash attention on or off.",
+            "default": true,
+            "x-applies": "next_load"
+          },
+          "cache_type_k": {
+            "type": "string",
+            "description": "Memory format of the conversation memory's keys: f16, bf16, q8_0, q4_0, q4_1, q5_0, q5_1, iq4_nl or f32 (other text is not passed). Left out: the model server's own (f16).",
+            "x-applies": "next_load"
+          },
+          "cache_type_v": {
+            "type": "string",
+            "description": "Memory format of the conversation memory's values, as cache_type_k. Left out: the model server's own (f16).",
+            "x-applies": "next_load"
+          },
+          "n_batch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65536,
+            "description": "Batch size, 1 to 65536. Left out: the model server's own.",
+            "x-applies": "next_load"
+          },
+          "n_ubatch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65536,
+            "description": "Micro-batch size, 1 to 65536. Left out: the model server's own.",
+            "x-applies": "next_load"
+          },
+          "ctx_checkpoints": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 256,
+            "description": "Conversation checkpoints, 0 (off) to 256. Left out: the model server's own.",
+            "x-applies": "next_load"
+          },
+          "cache_ram": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 1048576,
+            "description": "Prompt cache size in MiB: -1 (no limit), 0 (off) or up to 1048576. Left out: the model server's own.",
+            "x-applies": "next_load"
+          },
+          "memory_mapping": {
+            "type": "string",
+            "description": "How the model file is held in memory: auto, none, mmap, mlock, mmap-mlock or direct-io (any letter case, spaces around ignored).",
+            "default": "auto",
+            "x-applies": "next_load"
+          },
+          "chat_template": {
+            "type": "string",
+            "description": "A chat template as text, at most 524,288 bytes, used in place of the model's own; blank means not set.",
+            "x-applies": "next_load"
+          },
+          "chat_template_file": {
+            "type": "string",
+            "description": "A chat template file on this computer, used in place of the model's own; blank means not set.",
+            "x-applies": "next_load"
+          },
+          "n_predict": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647,
+            "description": "The longest reply the model server writes, -1 (no limit) to 2147483647. Left out: not passed.",
+            "x-applies": "next_load"
+          },
+          "extra_args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra model server options, a list of text, given last so they win.",
+            "default": [],
+            "x-applies": "next_load"
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra environment variables for the model server, a table of text. Changed only by editing gateway.toml, at the next start; its values show as \"***\".",
+            "default": {},
+            "x-applies": "next_start",
+            "x-changeable": false
+          },
+          "reasoning_budget": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 2147483647,
+            "description": "The thinking budget in tokens: -1 (no limit) to 2147483647.",
+            "default": -1,
+            "x-applies": "next_load"
+          },
+          "reasoning_budget_message": {
+            "type": "string",
+            "description": "The text the model server writes when the thinking budget runs out, at most 8192 bytes. Default: none.",
+            "x-applies": "next_load"
+          },
+          "n_cpu_moe": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Experts of a mixture-of-experts model kept in the computer's memory, from 0 up. Default: none.",
+            "x-applies": "next_load"
+          },
+          "gpus": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The graphics cards the model runs on, by their numbers; empty or left out lets the model server decide.",
+            "x-applies": "next_load"
+          },
+          "tensor_split": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Each card's share of the model, in gpus order (over every card when gpus is empty). Default: none.",
+            "x-applies": "next_load"
+          },
+          "adapters": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 2
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Fine-tune adapters, at most 8: a list of { path, scale } tables, each path once and 1 to 512 characters (spaces around not counted), scale from 0 to 2 (left out 1). Default: none.",
+            "x-applies": "next_load"
+          },
+          "speculative": {
+            "type": "object",
+            "description": "Helper-model decoding: how the model server drafts tokens ahead.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "How the model server drafts tokens ahead: auto, off, mtp, dspark, dflash, eagle3, ngram, mtp-ngram or ngram-simple; the existing format's draft-mtp is read as mtp.",
+                "default": "auto",
+                "x-applies": "next_load"
+              },
+              "draft_max": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Tokens a helper drafts per step, 1 to 16. Left out: 2 with a graphics card, 3 without (3 for DSpark).",
+                "x-applies": "next_load"
+              },
+              "source": {
+                "type": "string",
+                "description": "The helper file, used in place of the one the Gateway would find: a path on this computer, or an https link with its sha256 pin.",
+                "x-applies": "next_load"
+              },
+              "sha256": {
+                "type": "string",
+                "description": "The helper file's SHA-256 pin: 64 hexadecimal digits.",
+                "x-applies": "next_load"
+              }
+            },
+            "additionalProperties": false
+          },
+          "images": {
+            "type": "boolean",
+            "description": "false turns the model's pictures off without removing its projector.",
+            "default": true,
+            "x-applies": "next_load"
+          },
+          "multimodal_projector": {
+            "type": "object",
+            "description": "The projector a vision or audio model needs beside its model file.",
+            "properties": {
+              "source": {
+                "type": "string",
+                "description": "The projector: a GGUF file on this computer, \"auto\" (the projector of the model's Hugging Face repo, for an org/repo:QUANT source), or an https link with its sha256 pin.",
+                "x-applies": "next_load"
+              },
+              "sha256": {
+                "type": "string",
+                "description": "The projector file's SHA-256 pin: 64 hexadecimal digits.",
+                "x-applies": "next_load"
+              }
+            },
+            "additionalProperties": false
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "llama-cpp",
+              "sglang",
+              "vllm",
+              "npu"
+            ],
+            "description": "Which engine runs the model: llama-cpp, sglang, vllm or npu.",
+            "default": "llama-cpp",
+            "x-applies": "next_load"
+          },
+          "default_temperature": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 2.0,
+            "description": "The model's own temperature, 0 to 2, for a request that gives none. Default: none.",
+            "x-applies": "apply"
+          },
+          "default_top_p": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "The model's own top_p, 0 to 1, for a request that gives none. Default: none.",
+            "x-applies": "apply"
+          },
+          "default_top_k": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 100,
+            "description": "The model's own top_k, a whole number from -1 to 100, for a request that gives none. Default: none.",
+            "x-applies": "apply"
+          },
+          "default_min_p": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "The model's own min_p, 0 to 1, for a request that gives none. Default: none.",
+            "x-applies": "apply"
+          },
+          "default_presence_penalty": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 2.0,
+            "description": "The model's own presence penalty, 0 to 2, for a request that gives none. Default: none.",
+            "x-applies": "apply"
+          },
+          "default_repetition_penalty": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 2.0,
+            "description": "The model's own repetition penalty, 1 to 2, for a request that gives none; sent as repeat_penalty. Default: none.",
+            "x-applies": "apply"
+          },
+          "vram_gb": {
+            "type": "number",
+            "description": "The existing format's memory estimate; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "dominion": {
+            "type": "string",
+            "description": "The existing format's dominion; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "effort_levels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The existing format's effort levels; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "default_effort": {
+            "type": "string",
+            "description": "The existing format's default effort; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "adaptive_thinking": {
+            "type": "boolean",
+            "description": "The existing format's adaptive thinking; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The existing format's voices; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "provider": {
+            "type": "string",
+            "description": "The existing format's provider; accepted and kept, with no effect.",
+            "x-no-effect": true
+          }
+        },
+        "required": [
+          "name",
+          "source"
+        ]
       }
     },
     "model": {
       "type": "array",
       "description": "Online models, one entry each, served through a provider connection.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The public name requests use; used by no other model.",
+            "x-applies": "apply"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "embedding",
+              "classifier",
+              "speech"
+            ],
+            "description": "chat, embedding, classifier or speech; a speech model is kept but not listed or served.",
+            "x-applies": "apply"
+          },
+          "description": {
+            "type": "string",
+            "description": "Text shown with the model in the model list.",
+            "x-applies": "apply"
+          },
+          "context": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The model's context size in tokens, from 1 up.",
+            "x-applies": "apply"
+          },
+          "thinking": {
+            "type": "string",
+            "enum": [
+              "never",
+              "always",
+              "switchable"
+            ],
+            "description": "Whether the model thinks: never, always or switchable (chat models only).",
+            "x-applies": "apply"
+          },
+          "upstream": {
+            "type": "string",
+            "description": "The provider's own name for the model. Left out: the entry's name.",
+            "x-applies": "apply"
+          },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The connections that serve the model, by id, at least one; the first serves every request, the others are kept and not used.",
+            "x-applies": "apply"
+          },
+          "max_output": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The longest reply in tokens, shown in the model list; not above context.",
+            "x-applies": "apply"
+          },
+          "default_temperature": {
+            "type": "number",
+            "description": "The model's usual temperature, shown in the model list; it does not change requests.",
+            "x-applies": "apply"
+          },
+          "images": {
+            "type": "boolean",
+            "description": "Whether the model takes pictures, shown in the model list.",
+            "x-applies": "apply"
+          },
+          "parallel_tool_calls": {
+            "type": "boolean",
+            "description": "Whether the model makes several tool calls in one reply, shown in the model list.",
+            "x-applies": "apply"
+          },
+          "effort_levels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The thinking effort levels the model offers, shown in the model list; needs thinking other than never.",
+            "x-applies": "apply"
+          },
+          "default_effort": {
+            "type": "string",
+            "description": "The model's default effort level, shown in the model list; one of effort_levels.",
+            "x-applies": "apply"
+          },
+          "adaptive_thinking": {
+            "type": "boolean",
+            "description": "Whether the model chooses how long to think, shown in the model list.",
+            "x-applies": "apply"
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The voices a speech model offers; only speech models have it.",
+            "x-applies": "apply"
+          },
+          "provider": {
+            "type": "string",
+            "pattern": "^[a-z0-9._-]*$",
+            "description": "The model's maker, shown in the model list: lower-case letters, digits, \".\", \"_\" and \"-\".",
+            "x-applies": "apply"
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "The capability fields written as a table, the existing format's other spelling; the same keys as in the entry.",
+            "properties": {
+              "max_output": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The longest reply in tokens, shown in the model list; not above context.",
+                "x-applies": "apply"
+              },
+              "default_temperature": {
+                "type": "number",
+                "description": "The model's usual temperature, shown in the model list; it does not change requests.",
+                "x-applies": "apply"
+              },
+              "images": {
+                "type": "boolean",
+                "description": "Whether the model takes pictures, shown in the model list.",
+                "x-applies": "apply"
+              },
+              "parallel_tool_calls": {
+                "type": "boolean",
+                "description": "Whether the model makes several tool calls in one reply, shown in the model list.",
+                "x-applies": "apply"
+              },
+              "effort_levels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The thinking effort levels the model offers, shown in the model list; needs thinking other than never.",
+                "x-applies": "apply"
+              },
+              "default_effort": {
+                "type": "string",
+                "description": "The model's default effort level, shown in the model list; one of effort_levels.",
+                "x-applies": "apply"
+              },
+              "adaptive_thinking": {
+                "type": "boolean",
+                "description": "Whether the model chooses how long to think, shown in the model list.",
+                "x-applies": "apply"
+              },
+              "voices": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The voices a speech model offers; only speech models have it.",
+                "x-applies": "apply"
+              },
+              "provider": {
+                "type": "string",
+                "pattern": "^[a-z0-9._-]*$",
+                "description": "The model's maker, shown in the model list: lower-case letters, digits, \".\", \"_\" and \"-\".",
+                "x-applies": "apply"
+              }
+            },
+            "additionalProperties": false
+          },
+          "default_max_tokens": {
+            "type": "integer",
+            "description": "The existing format's reply length; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "tool_dialect": {
+            "type": "string",
+            "description": "The existing format's emulated tools; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "dominion": {
+            "type": "string",
+            "description": "The existing format's dominion; accepted and kept, with no effect.",
+            "x-no-effect": true
+          }
+        },
+        "required": [
+          "name"
+        ]
       }
     },
     "endpoint": {
       "type": "array",
       "description": "Provider connections to online providers, one entry each.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The connection's name, not empty and used by no other connection; online models name it in endpoints.",
+            "x-applies": "apply"
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini"
+            ],
+            "description": "How the provider is called: openai (any OpenAI-compatible server), anthropic or gemini.",
+            "default": "openai",
+            "x-applies": "apply"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "The provider's address (for openai, the one /chat/completions hangs off, usually ending in /v1); a trailing / is removed. Changing it clears the connection's key; an address on this computer or the home network can only be written by hand.",
+            "x-applies": "apply"
+          },
+          "api_key": {
+            "type": "string",
+            "description": "The provider's key, a secret: text, a ${VAR} reference, or none in the file and a key saved from the Settings page. Default: none.",
+            "x-applies": "apply",
+            "writeOnly": true
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra headers sent with every request to the provider, a table of header names to text; their values show as \"***\".",
+            "x-applies": "apply"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the connection is on; while it is off its models are not listed and requests naming them are refused, and its key and models are kept.",
+            "default": true,
+            "x-applies": "apply"
+          },
+          "dominion": {
+            "type": "string",
+            "description": "The existing format's dominion; accepted and kept, with no effect.",
+            "x-no-effect": true
+          }
+        },
+        "required": []
       }
     },
     "alias": {
       "type": "array",
       "description": "Extra names for models, one entry each.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The extra name: 1 to 64 ASCII letters, digits, '.', '_' or '-', starting with a letter or digit, and not default; at most 100 aliases.",
+            "x-applies": "apply"
+          },
+          "model": {
+            "type": "string",
+            "description": "The model the name stands for, 1 to 512 characters; it need not exist.",
+            "x-applies": "apply"
+          }
+        },
+        "required": [
+          "name",
+          "model"
+        ]
       }
     },
     "stt_model": {
       "type": "array",
       "description": "Speech models for live transcription, one entry each.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name profiles use; used by no other model.",
+            "x-applies": "next_start"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "interim",
+              "final"
+            ],
+            "description": "interim transcribes while a take is still recording; final transcribes finished stretches of audio again, more accurately.",
+            "x-applies": "next_start"
+          },
+          "source": {
+            "type": "string",
+            "not": {
+              "pattern": "^[Hh][Tt][Tt][Pp]://"
+            },
+            "description": "An https:// link, or a file on this computer; never a plain http:// link.",
+            "x-applies": "next_start"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^\\s*[0-9A-Fa-f]{64}\\s*$",
+            "description": "The file's SHA-256 pin: 64 hexadecimal digits, any letter case, spaces around ignored.",
+            "x-applies": "next_start"
+          },
+          "vram_gb": {
+            "type": "number",
+            "description": "The existing format's memory estimate; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "dominion": {
+            "type": "string",
+            "description": "The existing format's dominion; accepted and kept, with no effect.",
+            "x-no-effect": true
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "source"
+        ]
       }
     },
     "profile": {
       "type": "array",
       "description": "Profiles: the models loaded at start-up, one entry each.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The profile's name: not empty, no spaces around it, not . or .., no path separator, used once.",
+            "x-applies": "apply"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The local and speech models loaded at start-up with this profile, each once; never an online model. A change to the running profile's list takes effect at the next start.",
+            "x-applies": "apply"
+          }
+        },
+        "required": [
+          "name"
+        ]
       }
     },
     "dominion": {
       "type": "array",
       "description": "The existing format's dominions; accepted and kept, with no effect.",
       "items": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The existing format's dominion name; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "kind": {
+            "type": "string",
+            "description": "The existing format's dominion kind; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "max_concurrency": {
+            "type": "integer",
+            "description": "The existing format's limit on requests at once; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "max_queue": {
+            "type": "integer",
+            "description": "The existing format's waiting-line limit; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "policy": {
+            "type": "string",
+            "description": "The existing format's policy; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "fair_scheduling": {
+            "type": "boolean",
+            "description": "The existing format's fair queueing switch; accepted and kept, with no effect.",
+            "x-no-effect": true
+          },
+          "vram_gb": {
+            "type": "number",
+            "description": "The existing format's memory size; accepted and kept, with no effect.",
+            "x-no-effect": true
+          }
+        },
+        "required": []
       }
     }
   },

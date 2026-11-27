@@ -1,14 +1,15 @@
 //! Every section and key the settings file may hold: the spec's (S-2.21 to
 //! S-2.31, and the sections each points to) and every key of the existing
 //! format (S-2.32), each with what its value must be and what it means
-//! (decision 513). The sections' keys are in [`sections`], the entries'
-//! in [`entries`](mod@entries).
+//! (decision 513). The sections' keys are in [`sections`], a local model's
+//! in [`local_model`], the other entries' in [`entries`](mod@entries).
 
 mod entries;
+mod local_model;
 mod sections;
 
 use super::schema::Rule::{Number, Whole};
-use super::schema::{Key, Rule, Shape};
+use super::schema::{Key, Rule, Shape, described};
 
 /// The largest count the model server takes for many options.
 const MAX: i64 = 2_147_483_647;
@@ -27,6 +28,32 @@ const NUMBER: Rule = Number(f64::MIN, f64::MAX);
 const fn at_least_one(name: &'static str) -> Key {
     Key::new(name, Whole(1, i64::MAX)).said("{at}.{key} must be at least 1")
 }
+
+/// A key accepted and kept with no effect (S-2.32), meaning `meaning`.
+const fn kept(name: &'static str, rule: Rule, meaning: &'static str) -> Key {
+    Key::new(name, rule).unused().means(meaning)
+}
+
+// Every key has its words (decision 513): the build stops otherwise.
+const _: () = assert!(
+    described(sections::SERVER)
+        && described(sections::TIMEOUTS)
+        && described(sections::LOCAL)
+        && described(sections::DOWNLOADS)
+        && described(sections::HF)
+        && described(sections::TOOLS)
+        && described(sections::STT)
+        && described(sections::UI)
+        && described(sections::WORKSHOP)
+        && described(entries::DOMINION)
+        && described(entries::ENDPOINT)
+        && described(entries::MODEL)
+        && described(local_model::LOCAL_MODEL)
+        && described(entries::ALIAS)
+        && described(entries::STT_MODEL)
+        && described(entries::PROFILE),
+    "a settings key has no words (decision 513)"
+);
 
 /// A list of entries with `keys`, each named by its key `label` and
 /// needing the keys `required`.
@@ -78,7 +105,7 @@ pub(crate) fn shape(name: &str) -> Option<Shape> {
         "dominion" => entries(entries::DOMINION, "id", &[]),
         "endpoint" => entries(entries::ENDPOINT, "id", &[]),
         "model" => entries(entries::MODEL, "name", &["name"]),
-        "local_model" => entries(entries::LOCAL_MODEL, "name", &["name", "source"]),
+        "local_model" => entries(local_model::LOCAL_MODEL, "name", &["name", "source"]),
         "alias" => entries(entries::ALIAS, "name", &["name", "model"]),
         "stt_model" => entries(entries::STT_MODEL, "name", &["name", "role", "source"]),
         "profile" => entries(entries::PROFILE, "name", &["name"]),

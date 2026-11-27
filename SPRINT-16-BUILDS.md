@@ -82,3 +82,5 @@ on what's new. Newest last.
   Web search results now come back with their titles and descriptions (cleaned); a web search address with plain `http://` is refused unless it is on this computer, so your Brave key is never sent unencrypted (your decision 512).
 - **16.39, feature 38b part a: the settings file described.**
   The Gateway now describes every setting in its settings file (type, range, default, when a change takes effect) at `/admin/schema` and in `docs/config.schema.json`; the Settings > API screen will show it.
+- **16.40, feature 38b part b: every model and connection entry described too.**
+  The settings description now covers the model, alias, connection, profile and speech entries as well, every key with its words from the spec; it never refuses a file the Gateway itself accepts.

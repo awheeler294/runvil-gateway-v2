@@ -256,7 +256,11 @@ settings schema: `gateway.toml` in JSON Schema 2020-12, sent as
 `application/schema+json`, made by `docs/config_schema.rs` from the key
 lists (`settings/keys/`, each key with its words) and each setting's entry
 (default, `x-applies`, hand-edit only, secret), with keys kept with no
-effect marked. The entry lists are loose lists of tables until 38b part b.
+effect marked. The entry lists (milestone 16.40) are arrays of objects with
+their required keys; an entry's key carries its own default and marks in
+the key list (`settings/keys/entries.rs`, `keys/local_model.rs`), and its
+`x-applies` comes from the review's rule (`stage/review/rows.rs`). A key
+without words, or a custom check without its JSON shape, does not build.
 Its committed copy is `docs/config.schema.json`, refreshed by the same
 command; the configuration bodies in the OpenAPI document refer to it by
 address.

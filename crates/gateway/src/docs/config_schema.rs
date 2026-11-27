@@ -14,13 +14,17 @@
 //! is the same everywhere and the committed copy `docs/config.schema.json`
 //! can be compared byte for byte (E-2.5).
 //!
-//! The entry lists (`[[local_model]]` and the rest) are lists of tables
-//! for now; their keys come with feature 38b part b.
+//! The entry lists (`[[local_model]]` and the rest) are arrays of objects
+//! with their keys and the keys each entry must have. An entry's key has
+//! its marks in the key list itself (its fixed default, secret, hand-edit
+//! only), and its `x-applies` from the rule the review's rows use
+//! (decision 517); a key of a table inside an entry takes its table's.
 
 use serde_json::{Map, Value, json};
 
 use crate::settings::keys::{NAMES, meaning, shape};
 use crate::settings::schema::{Key, Rule, Shape, VERSION};
+use crate::settings::stage::review::rows::entry_key_applies;
 use crate::settings::view::entries::{Builtin, SETTINGS, Setting};
 
 /// The media type the schema is sent with.
@@ -33,8 +37,9 @@ const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 ///
 /// # Errors
 ///
-/// When a key has no words, or a key's own check has no shape or a shape
-/// that is not JSON (decision 515).
+/// When a key has no words, a key's own check has a shape that is not
+/// JSON (decision 515), a default is not JSON, or a section's key carries
+/// a mark its entry should give.
 pub(crate) fn value() -> Result<Value, String> {
     let mut properties = Map::new();
     properties.insert(
@@ -43,12 +48,19 @@ pub(crate) fn value() -> Result<Value, String> {
     );
     for name in NAMES {
         let made = match shape(name) {
-            Some(Shape::Section(keys)) => table(name, keys, words(name)?)?,
-            Some(Shape::Entries { .. }) => json!({
-                "type": "array",
-                "description": words(name)?,
-                "items": {"type": "object"},
-            }),
+            Some(Shape::Section(keys)) => table(name, keys, words(name)?, Within::Section)?,
+            Some(Shape::Entries { keys, required, .. }) => {
+                let within = Within::Entry {
+                    list: name,
+                    table: None,
+                };
+                let mut items = table(name, keys, "", within)?;
+                if let Value::Object(items) = &mut items {
+                    items.remove("description");
+                    items.insert("required".to_owned(), json!(required));
+                }
+                json!({"type": "array", "description": words(name)?, "items": items})
+            }
             None => return Err(format!("[{name}] has no shape")),
         };
         properties.insert((*name).to_owned(), made);
@@ -78,13 +90,28 @@ fn words(name: &str) -> Result<&'static str, String> {
     meaning(name).ok_or_else(|| format!("[{name}] has no words"))
 }
 
-/// A section or table named `name` (`<section>`, or `<section>.<table>`)
-/// with `keys`.
-fn table(name: &str, keys: &[Key], words: &str) -> Result<Value, String> {
+/// Where a key is: in a section, or in an entry of the list `list`
+/// (inside its `table` when it is a table's key).
+#[derive(Debug, Clone, Copy)]
+enum Within<'a> {
+    /// A section or a section's table.
+    Section,
+    /// An entry.
+    Entry {
+        /// The entry list's name.
+        list: &'a str,
+        /// The entry's key holding the table, for a table's key.
+        table: Option<&'a str>,
+    },
+}
+
+/// A section, entry or table named `name` (`<section>`, `<list>`, or
+/// `<name>.<table>`) with `keys`, found `within`.
+fn table(name: &str, keys: &[Key], words: &str, within: Within<'_>) -> Result<Value, String> {
     let mut properties = Map::new();
     for key in keys {
         let named = format!("{name}.{}", key.name);
-        properties.insert(key.name.to_owned(), one(&named, key)?);
+        properties.insert(key.name.to_owned(), one(&named, key, within)?);
     }
     Ok(json!({
         "type": "object",
@@ -94,13 +121,20 @@ fn table(name: &str, keys: &[Key], words: &str) -> Result<Value, String> {
     }))
 }
 
-/// The key `key`, named `name` (`<section>.<key>`).
-fn one(name: &str, key: &Key) -> Result<Value, String> {
+/// The key `key`, named `name` (`<section>.<key>`), found `within`.
+fn one(name: &str, key: &Key, within: Within<'_>) -> Result<Value, String> {
     let words = key
         .meaning
         .ok_or_else(|| format!("{name} has no words (decision 513)"))?;
     if let Rule::Table(inner) = key.rule {
-        return table(name, inner, words);
+        let within = match within {
+            Within::Entry { list, table: None } => Within::Entry {
+                list,
+                table: Some(key.name),
+            },
+            other => other,
+        };
+        return table(name, inner, words, within);
     }
     let mut made = kind(name, key.rule)?;
     made.insert("description".to_owned(), json!(words));
@@ -108,12 +142,50 @@ fn one(name: &str, key: &Key) -> Result<Value, String> {
         made.insert("x-no-effect".to_owned(), json!(true));
         return Ok(Value::Object(made));
     }
-    // The agent tools' switch (E-3.1) has no entry yet: its default and
-    // when it takes effect are in its words.
-    if let Some(setting) = SETTINGS.iter().find(|setting| setting.name == name) {
-        marks(&mut made, setting)?;
+    match within {
+        Within::Section if key.default.is_some() || key.secret || key.by_hand => {
+            return Err(format!(
+                "{name}: a section's key takes its marks from its entry"
+            ));
+        }
+        // The agent tools' switch (E-3.1) has no entry yet: its default and
+        // when it takes effect are in its words.
+        Within::Section => {
+            if let Some(setting) = SETTINGS.iter().find(|setting| setting.name == name) {
+                marks(&mut made, setting)?;
+            }
+        }
+        Within::Entry { list, table } => {
+            entry_marks(&mut made, name, key, (list, table.unwrap_or(key.name)))?;
+        }
     }
     Ok(Value::Object(made))
+}
+
+/// Adds the default, `x-applies`, and the hand-edit and secret marks of
+/// `key` (named `name`), the key `top` of an entry of `list` or inside
+/// it, to `made`.
+fn entry_marks(
+    made: &mut Map<String, Value>,
+    name: &str,
+    key: &Key,
+    (list, top): (&str, &str),
+) -> Result<(), String> {
+    if let Some(text) = key.default {
+        let default: Value = serde_json::from_str(text)
+            .map_err(|problem| format!("{name}'s default is not JSON: {problem}"))?;
+        made.insert("default".to_owned(), default);
+    }
+    let applies = serde_json::to_value(entry_key_applies(list, Some(top)))
+        .map_err(|problem| problem.to_string())?;
+    made.insert("x-applies".to_owned(), applies);
+    if key.by_hand {
+        made.insert("x-changeable".to_owned(), json!(false));
+    }
+    if key.secret {
+        made.insert("writeOnly".to_owned(), json!(true));
+    }
+    Ok(())
 }
 
 /// Adds `setting`'s default, `x-applies`, and its hand-edit and secret
@@ -165,13 +237,8 @@ fn kind(name: &str, rule: Rule) -> Result<Map<String, Value>, String> {
         Rule::OneOf(allowed) => json!({"type": "string", "enum": allowed}),
         Rule::TextList => json!({"type": "array", "items": {"type": "string"}}),
         Rule::TextTable => json!({"type": "object", "additionalProperties": {"type": "string"}}),
-        Rule::Custom(check) => {
-            let text = check
-                .shape
-                .ok_or_else(|| format!("{name}: its check has no shape (decision 515)"))?;
-            serde_json::from_str(text)
-                .map_err(|problem| format!("{name}: its check's shape is not JSON: {problem}"))?
-        }
+        Rule::Custom(check) => serde_json::from_str(check.shape)
+            .map_err(|problem| format!("{name}: its check's shape is not JSON: {problem}"))?,
         Rule::Table(_) => return Err(format!("{name}: a table has no single kind")),
     };
     match made {
@@ -183,3 +250,7 @@ fn kind(name: &str, rule: Rule) -> Result<Map<String, Value>, String> {
 #[cfg(test)]
 #[path = "config_schema-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "config_schema-spec-tests.rs"]
+mod spec_tests;

@@ -208,10 +208,21 @@ fn section_applies(path: &str) -> Applies {
 /// When a change to an entry of `section` labelled `label` takes effect,
 /// for its `key` (or the whole entry): S-2.26, S-2.27 and S-2.9 step 4.
 fn entry_applies(section: &str, label: &str, key: Option<&str>, context: &Context<'_>) -> Applies {
+    if section == "profile" && context.running_profile == Some(label) {
+        return Applies::NextStart;
+    }
+    entry_key_applies(section, key)
+}
+
+/// When a change to `key` (or the whole entry) of any entry of `section`
+/// takes effect: S-2.26, S-2.27, S-2.9 step 4 and S-11.24; a change to the
+/// running profile waits for the next start ([`entry_applies`]). The
+/// settings schema shows it as each entry key's `x-applies` (E-2.3,
+/// decision 517).
+pub(crate) fn entry_key_applies(section: &str, key: Option<&str>) -> Applies {
     match (section, key) {
         ("local_model", Some("env")) => Applies::NextStart,
         ("local_model", Some(key)) if is_load_setting(key) => Applies::NextLoad,
-        ("profile", _) if context.running_profile == Some(label) => Applies::NextStart,
         ("local_model" | "endpoint" | "model" | "alias" | "dominion" | "profile", _) => {
             Applies::Apply
         }

@@ -4,7 +4,7 @@ use super::{schema, value};
 use crate::docs::openapi::document;
 use crate::http::registry::ROUTES;
 use crate::settings::keys::{NAMES, shape};
-use crate::settings::schema::{Rule, Shape, VERSION};
+use crate::settings::schema::{Key, Rule, Shape, VERSION};
 use crate::settings::view::entries::SETTINGS;
 
 /// The keys of E-3.1 that `GET /admin/config` does not list yet.
@@ -15,15 +15,16 @@ fn made() -> Value {
     value().unwrap()
 }
 
-/// The shape of `name` (`<section>.<key>`, or a table's key as
-/// `<section>.<table>.<key>`) in `schema`.
+/// The shape of `name` (`<section>.<key>`, a table's key as
+/// `<section>.<table>.<key>`, an entry list's key as `<list>.<key>`) in
+/// `schema`.
 fn key<'a>(schema: &'a Value, name: &str) -> &'a Value {
-    let mut at = schema;
-    for part in name.split('.') {
-        at = &at["properties"][part];
-    }
-    assert!(at.is_object(), "{name} is in the schema");
-    at
+    let found = find(schema, name);
+    assert!(
+        found.is_some_and(Value::is_object),
+        "{name} is in the schema"
+    );
+    found.unwrap_or(schema)
 }
 
 /// Every key of the sections, as `<section>.<key>`, with whether it has
@@ -196,15 +197,137 @@ fn e2_3_hand_edit_secret_and_no_effect_marks_match_the_key_lists() {
 }
 
 #[test]
-fn e2_3_entry_lists_are_lists_of_tables_for_now() {
+fn e2_3_entry_lists_are_arrays_of_described_objects() {
     let made = made();
     for name in NAMES {
-        if let Some(Shape::Entries { .. }) = shape(name) {
+        if let Some(Shape::Entries { keys, required, .. }) = shape(name) {
             let found = &made["properties"][*name];
             assert_eq!(found["type"], "array", "{name}");
-            assert_eq!(found["items"]["type"], "object", "{name}");
+            let items = &found["items"];
+            assert_eq!(items["type"], "object", "{name}");
+            assert_eq!(items["additionalProperties"], false, "{name}");
+            assert_eq!(items["required"], json!(required), "{name}");
+            let listed: Vec<&String> = items["properties"]
+                .as_object()
+                .into_iter()
+                .flat_map(|properties| properties.keys())
+                .collect();
+            let expected: Vec<&str> = keys.iter().map(|key| key.name).collect();
+            assert_eq!(listed, expected, "{name}");
         }
     }
+    let draft = key(&made, "local_model.speculative.draft_max");
+    assert_eq!(draft["x-applies"], "next_load");
+    assert_eq!(key(&made, "endpoint.api_key")["writeOnly"], true);
+}
+
+/// Every key of the key lists, as `<name>.<key>` (a table's keys as
+/// `<name>.<table>.<key>`).
+fn every_listed_key() -> Vec<String> {
+    fn walk(name: &str, keys: &[Key], found: &mut Vec<String>) {
+        for one in keys {
+            let named = format!("{name}.{}", one.name);
+            if let Rule::Table(inner) = one.rule {
+                walk(&named, inner, found);
+            }
+            found.push(named);
+        }
+    }
+    let mut found = Vec::new();
+    for name in NAMES {
+        let keys = match shape(name).unwrap() {
+            Shape::Section(keys) | Shape::Entries { keys, .. } => keys,
+        };
+        walk(name, keys, &mut found);
+    }
+    found
+}
+
+/// The shape of `name` in `schema`, an entry list's keys found in its
+/// items, if it is there.
+fn find<'a>(schema: &'a Value, name: &str) -> Option<&'a Value> {
+    let mut at = schema;
+    for part in name.split('.') {
+        let table = at.get("items").unwrap_or(at);
+        at = table.get("properties")?.get(part)?;
+    }
+    Some(at)
+}
+
+#[test]
+fn e2_3_every_key_has_a_description() {
+    fn walk(name: &str, keys: &[Key], missing: &mut Vec<String>) {
+        for one in keys {
+            let named = format!("{name}.{}", one.name);
+            if !one
+                .meaning
+                .is_some_and(|words| !words.is_empty() && words.ends_with('.'))
+            {
+                missing.push(named.clone());
+            }
+            if let Rule::Table(inner) = one.rule {
+                walk(&named, inner, missing);
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    for name in NAMES {
+        let keys = match shape(name).unwrap() {
+            Shape::Section(keys) | Shape::Entries { keys, .. } => keys,
+        };
+        walk(name, keys, &mut missing);
+    }
+    assert!(missing.is_empty(), "keys without words: {missing:?}");
+    let made = made();
+    for name in every_listed_key() {
+        let words = find(&made, &name).and_then(|found| found["description"].as_str());
+        assert!(
+            words.is_some_and(|words| !words.is_empty()),
+            "{name} has words in the schema"
+        );
+    }
+}
+
+#[test]
+fn e2_5_every_changeable_setting_can_be_written_by_an_operation() {
+    let document: Value = serde_json::from_str(&document(&ROUTES).unwrap()).unwrap();
+    let shapes = &document["components"]["schemas"];
+    // The operations whose request body refers to the settings schema.
+    let mut writers = Vec::new();
+    for (path, methods) in document["paths"].as_object().unwrap() {
+        for (method, operation) in methods.as_object().unwrap() {
+            let Some(body) = operation.pointer("/requestBody/content/application~1json/schema")
+            else {
+                continue;
+            };
+            let named = body
+                .get("$ref")
+                .and_then(Value::as_str)
+                .and_then(|reference| reference.strip_prefix("#/components/schemas/"));
+            let resolved = named.map_or(body, |named| &shapes[named]);
+            if resolved.to_string().contains(r#""$ref":"/admin/schema""#) {
+                writers.push(format!("{method} {path}"));
+            }
+        }
+    }
+    assert!(
+        writers.contains(&"put /admin/config".to_owned()),
+        "{writers:?}"
+    );
+    // Every setting of the key lists is in that schema; each one not
+    // marked x-changeable false can be written through those bodies.
+    let made = made();
+    let mut missing = Vec::new();
+    let mut changeable = 0;
+    for name in every_listed_key() {
+        match find(&made, &name) {
+            None => missing.push(name),
+            Some(found) if found.get("x-changeable") != Some(&json!(false)) => changeable += 1,
+            Some(_) => {}
+        }
+    }
+    assert!(missing.is_empty(), "not in the schema: {missing:?}");
+    assert!(changeable > 150, "{changeable}");
 }
 
 #[test]

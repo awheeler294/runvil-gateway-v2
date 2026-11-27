@@ -26,7 +26,7 @@ pub(super) fn origins(value: &Value) -> Option<String> {
 
 /// A list of website origins: [`origins`], with its shape (E-2.3).
 pub(super) const ORIGINS: Check =
-    Check::new(origins).shaped(r#"{"type": "array", "items": {"type": "string"}}"#);
+    Check::new(origins, r#"{"type": "array", "items": {"type": "string"}}"#);
 
 /// Whether `text` is `http://` or `https://`, a host name or address, an
 /// optional port, and nothing after it.
@@ -62,8 +62,10 @@ pub(super) fn https_address(value: &Value) -> Option<String> {
 }
 
 /// An `https://` address: [`https_address`], with its shape (E-2.3).
-pub(super) const HTTPS_ADDRESS: Check =
-    Check::new(https_address).shaped(r#"{"type": "string", "pattern": "^https://."}"#);
+pub(super) const HTTPS_ADDRESS: Check = Check::new(
+    https_address,
+    r#"{"type": "string", "pattern": "^https://."}"#,
+);
 
 /// `[tools.web_search] base_url` (S-23.8): an `http://` or `https://`
 /// address, and a plain `http://` one only on this computer (decision 512
@@ -85,8 +87,10 @@ pub(super) fn web_address(value: &Value) -> Option<String> {
 }
 
 /// An `http://` or `https://` address: [`web_address`], with its shape (E-2.3).
-pub(super) const WEB_ADDRESS: Check =
-    Check::new(web_address).shaped(r#"{"type": "string", "pattern": "^https?://."}"#);
+pub(super) const WEB_ADDRESS: Check = Check::new(
+    web_address,
+    r#"{"type": "string", "pattern": "^https?://."}"#,
+);
 
 /// Whether the address `text` names this computer: `localhost` (one
 /// closing `.` allowed), an address in 127.0.0.0/8, or `::1` (an IPv4 one
@@ -116,8 +120,10 @@ pub(super) fn count(value: &Value) -> Option<String> {
 }
 
 /// A count from 1 to 255: [`count`], with its shape (E-2.3).
-pub(super) const COUNT: Check =
-    Check::new(count).shaped(r#"{"type": "integer", "minimum": 1, "maximum": 255}"#);
+pub(super) const COUNT: Check = Check::new(
+    count,
+    r#"{"type": "integer", "minimum": 1, "maximum": 255}"#,
+);
 
 /// `[tools.web_search] default_freshness` (S-23.8).
 pub(super) fn freshness(value: &Value) -> Option<String> {
@@ -128,7 +134,8 @@ pub(super) fn freshness(value: &Value) -> Option<String> {
 }
 
 /// A freshness, or empty: [`freshness`], with its shape (E-2.3).
-pub(super) const FRESHNESS: Check = Check::new(freshness).shaped(
+pub(super) const FRESHNESS: Check = Check::new(
+    freshness,
     r#"{"type": "string", "pattern": "^(|pd|pw|pm|py|[0-9]{4}-[0-9]{2}-[0-9]{2}to[0-9]{4}-[0-9]{2}-[0-9]{2})$"}"#,
 );
 
@@ -143,8 +150,10 @@ pub(super) fn safesearch(value: &Value) -> Option<String> {
 }
 
 /// A safe search value, or empty: [`safesearch`], with its shape (E-2.3).
-pub(super) const SAFESEARCH: Check = Check::new(safesearch)
-    .shaped(r#"{"type": "string", "enum": ["", "off", "moderate", "strict"]}"#);
+pub(super) const SAFESEARCH: Check = Check::new(
+    safesearch,
+    r#"{"type": "string", "enum": ["", "off", "moderate", "strict"]}"#,
+);
 
 /// `[downloads] speed_limit_mbps` (S-2.24): 0, or a number above zero.
 pub(super) fn speed_limit(value: &Value) -> Option<String> {
@@ -156,7 +165,7 @@ pub(super) fn speed_limit(value: &Value) -> Option<String> {
 
 /// A speed limit, 0 for none: [`speed_limit`], with its shape (E-2.3).
 pub(super) const SPEED_LIMIT: Check =
-    Check::new(speed_limit).shaped(r#"{"type": "number", "minimum": 0}"#);
+    Check::new(speed_limit, r#"{"type": "number", "minimum": 0}"#);
 
 /// `[local] idle_unload_seconds` (S-10.15): 0, or at least 60.
 pub(super) fn idle_unload(value: &Value) -> Option<String> {
@@ -165,8 +174,10 @@ pub(super) fn idle_unload(value: &Value) -> Option<String> {
 }
 
 /// 0, or at least 60: [`idle_unload`], with its shape (E-2.3).
-pub(super) const IDLE_UNLOAD: Check = Check::new(idle_unload)
-    .shaped(r#"{"anyOf": [{"type": "integer", "const": 0}, {"type": "integer", "minimum": 60}]}"#);
+pub(super) const IDLE_UNLOAD: Check = Check::new(
+    idle_unload,
+    r#"{"anyOf": [{"type": "integer", "const": 0}, {"type": "integer", "minimum": 60}]}"#,
+);
 
 /// `[local] scan_dirs` (S-2.23): folders, or `{ path, subfolders }` tables.
 pub(super) fn scan_dirs(value: &Value) -> Option<String> {
@@ -189,7 +200,8 @@ pub(super) fn scan_dirs(value: &Value) -> Option<String> {
 }
 
 /// Folders, or `{ path, subfolders }` tables: [`scan_dirs`], with its shape (E-2.3).
-pub(super) const SCAN_DIRS: Check = Check::new(scan_dirs).shaped(
+pub(super) const SCAN_DIRS: Check = Check::new(
+    scan_dirs,
     r#"{"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "properties": {"path": {"type": "string"}, "subfolders": {"type": "boolean"}}, "required": ["path"], "additionalProperties": false}]}}"#,
 );
 
@@ -391,3 +403,69 @@ pub(super) fn sha256(value: &Value) -> Option<String> {
         .is_some_and(|text| text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()));
     (!ok).then(|| "{at}.sha256 must be 64 hexadecimal digits".to_owned())
 }
+
+/// `"auto"` or a layer count: [`gpu_layers`], with its shape (E-2.3).
+pub(super) const GPU_LAYERS: Check = Check::new(
+    gpu_layers,
+    r#"{"anyOf": [{"type": "string", "const": "auto"}, {"type": "integer", "minimum": -1, "maximum": 2147483647}]}"#,
+);
+
+/// A memory mapping value: [`memory_mapping`], with its shape (E-2.3):
+/// text, since the Gateway also takes the values in other letter case and
+/// with spaces around them (S-11.2); its words name the values.
+pub(super) const MEMORY_MAPPING: Check = Check::new(memory_mapping, r#"{"type": "string"}"#);
+
+/// A thinking budget: [`reasoning_budget`], with its shape (E-2.3).
+pub(super) const REASONING_BUDGET: Check = Check::new(
+    reasoning_budget,
+    r#"{"type": "integer", "minimum": -1, "maximum": 2147483647}"#,
+);
+
+/// A chat template: [`chat_template`], with its shape (E-2.3).
+pub(super) const CHAT_TEMPLATE: Check = Check::new(chat_template, r#"{"type": "string"}"#);
+
+/// The budget's message: [`reasoning_budget_message`], with its shape (E-2.3).
+pub(super) const REASONING_BUDGET_MESSAGE: Check =
+    Check::new(reasoning_budget_message, r#"{"type": "string"}"#);
+
+/// Card numbers: [`gpus`], with its shape (E-2.3).
+pub(super) const GPUS: Check =
+    Check::new(gpus, r#"{"type": "array", "items": {"type": "integer"}}"#);
+
+/// The cards' shares: [`tensor_split`], with its shape (E-2.3).
+pub(super) const TENSOR_SPLIT: Check = Check::new(
+    tensor_split,
+    r#"{"type": "array", "items": {"type": "number"}}"#,
+);
+
+/// Adapters: [`adapters`], with its shape (E-2.3). A path's 512
+/// characters are counted after its surrounding spaces are removed
+/// (S-15.1), so the shape gives no longest length; the key's words do.
+pub(super) const ADAPTERS: Check = Check::new(
+    adapters,
+    r#"{"type": "array", "maxItems": 8, "items": {"type": "object", "properties": {"path": {"type": "string", "minLength": 1}, "scale": {"type": "number", "minimum": 0, "maximum": 2}}, "required": ["path"], "additionalProperties": false}}"#,
+);
+
+/// Headers: [`headers`], with its shape (E-2.3).
+pub(super) const HEADERS: Check = Check::new(
+    headers,
+    r#"{"type": "object", "additionalProperties": {"type": "string"}}"#,
+);
+
+/// A maker's name: [`provider`], with its shape (E-2.3).
+pub(super) const PROVIDER: Check = Check::new(
+    provider,
+    r#"{"type": "string", "pattern": "^[a-z0-9._-]*$"}"#,
+);
+
+/// A speech model's source: [`speech_source`], with its shape (E-2.3).
+pub(super) const SPEECH_SOURCE: Check = Check::new(
+    speech_source,
+    r#"{"type": "string", "not": {"pattern": "^[Hh][Tt][Tt][Pp]://"}}"#,
+);
+
+/// A SHA-256 pin: [`sha256`], with its shape (E-2.3).
+pub(super) const SHA256: Check = Check::new(
+    sha256,
+    r#"{"type": "string", "pattern": "^\\s*[0-9A-Fa-f]{64}\\s*$"}"#,
+);

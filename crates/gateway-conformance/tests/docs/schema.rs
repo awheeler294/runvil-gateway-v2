@@ -199,3 +199,44 @@ fn e2_3_every_setting_of_get_config_is_in_the_schema_and_back() {
     }
     finish(home, gateway);
 }
+
+#[test]
+fn e2_3_served_schema_describes_every_entry_key() {
+    let (home, gateway, found) = start("e2_3_served_schema_describes_every_entry_key");
+    let schema = served(&found);
+    let mut lists = 0;
+    for (name, list) in schema["properties"].as_object().unwrap() {
+        if list["type"] != "array" {
+            continue;
+        }
+        lists += 1;
+        let items = &list["items"];
+        assert_eq!(items["additionalProperties"], false, "{name}");
+        let keys = items["properties"].as_object();
+        assert!(keys.is_some_and(|keys| !keys.is_empty()), "{name}: {list}");
+        for (key, shape) in keys.into_iter().flatten() {
+            assert!(
+                shape["description"]
+                    .as_str()
+                    .is_some_and(|words| !words.is_empty()),
+                "{name}.{key}"
+            );
+        }
+    }
+    assert_eq!(lists, 7);
+    // S-11.1: a local model's source is required; S-2.12: a connection's
+    // key is a secret; S-11.24: a model's env is changed only by hand.
+    let local = &schema["properties"]["local_model"]["items"];
+    assert!(
+        local["required"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("source"))
+    );
+    assert_eq!(local["properties"]["env"]["x-changeable"], false);
+    assert_eq!(
+        schema["properties"]["endpoint"]["items"]["properties"]["api_key"]["writeOnly"],
+        true
+    );
+    finish(home, gateway);
+}

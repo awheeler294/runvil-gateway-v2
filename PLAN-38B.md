@@ -379,3 +379,61 @@ has a description" and "every changeable setting can be written" checks.
 schema) until its entry comes with feature 39.
 
 **Known, temporary difference (16.39 review):** the schema's `x-applies` follows what this build does, so six keys the spec says apply live (`server.lan_access`, `server.lan_port`, `local.scan_dirs`, `local.embedding_model`, `hf.cache_dir`; `local.model_storage_dir` at the next download) say `next_start` until their features make them live (16.45 does `local.scan_dirs`). The committed schema changes as each one goes live.
+
+## Done: 38b part (milestone 16.40)
+
+Feature 38b part b, the settings schema for the entry lists.
+
+**What the Gateway now does.** `GET /admin/schema` (and the committed
+`docs/config.schema.json`) now describes every key of every entry list:
+`[[local_model]]` (with its `speculative` and `multimodal_projector`
+tables), `[[model]]` (with `capabilities`), `[[endpoint]]`, `[[alias]]`,
+`[[stt_model]]`, `[[profile]]` and `[[dominion]]`. Each list is an array of
+objects with its keys, the keys each entry must have, and no others. Each
+key has its type, range or choices, words from the spec, the fixed default
+where the spec gives one (for example `gpu_layers` "auto", `engine`
+"llama-cpp", `endpoint.enabled` true; "the model server's own" is said in
+words, decision 514), `x-applies` (decision 517, from the same rule the
+review uses: load settings at the next load, the other local model keys,
+connections, online models, aliases and profiles at apply, `env` and
+speech models at the next start), `x-changeable: false` for a model's
+`env` (S-11.24), `writeOnly` for a connection's key, and `x-no-effect` for
+S-2.32's kept keys. Every custom check carries its JSON shape (12 new:
+headers, provider, gpu_layers, memory_mapping, chat_template, the two
+thinking-budget checks, gpus, tensor_split, adapters, a speech source and
+sha256). A key without words, or a check without a shape, now stops the
+build. Nothing any caller gets from the other routes changed; the OpenAPI
+document and the page's types are unchanged.
+
+**Files.** Split inside the settings area (no approval needed):
+`settings/keys/entries.rs` is now `entries.rs` plus `keys/local_model.rs`.
+`settings/keys.rs` (the build check, `kept`), `settings/schema.rs` (a check
+needs its shape; an entry key's default, secret and hand-edit marks),
+`settings/values.rs` (the shapes), `settings/stage/review/rows.rs`
+(`entry_key_applies`, the same rule as before, without the running
+profile), `docs/config_schema.rs` (entries), `docs/config.schema.json`,
+`crates/gateway/README.md`, `not-yet-built.txt`.
+
+**Tests.** Inside: `e2_3_every_key_has_a_description`,
+`e2_3_entry_lists_are_arrays_of_described_objects` (replaces the "for now"
+test), `e2_5_every_changeable_setting_can_be_written_by_an_operation`, and,
+pinned to the spec's own words rather than the code's lists (16.39
+review): `e2_3_s2_11_only_the_spec_s_hand_edit_settings_are_not_changeable`,
+`e2_3_s2_12_only_the_spec_s_secrets_are_write_only`,
+`e2_3_s2_32_the_keys_kept_with_no_effect`,
+`e2_3_defaults_from_the_spec_s_tables`,
+`e2_3_ranges_and_choices_from_the_spec`,
+`e2_3_required_keys_and_x_applies_of_the_entries_from_the_spec`. Outside:
+`e2_3_served_schema_describes_every_entry_key`.
+
+**Left.** not-yet-built.txt: E-2.3 keeps only `server.mcp_server`'s default
+and `x-applies` (its entry comes with feature 39); E-2.5 keeps only the
+breaking-change check; E-2.2 keeps only `x-scope`.
+
+**After the 16.40 review:** the schema never refuses a value the Gateway
+takes. `memory_mapping` is plain text in the schema, its six values named
+in its words (the Gateway also takes other letter case and spaces around
+them, S-11.2); an adapter's path has no longest length in the schema, its
+words say 1 to 512 characters with spaces around not counted (S-15.1). No
+other key is trimmed or case-folded before its check. Test:
+`e2_3_s11_2_s15_1_values_the_gateway_accepts_pass_the_schema`.

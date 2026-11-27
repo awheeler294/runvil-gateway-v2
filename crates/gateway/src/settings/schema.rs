@@ -47,23 +47,15 @@ pub(crate) struct Check {
     /// Gives the problem's message (with `{at}` and `{key}` to fill in),
     /// if any.
     pub(crate) check: fn(&Value) -> Option<String>,
-    /// The JSON shape of the values it accepts, as JSON Schema text;
-    /// `None` until the entries' shapes are written (feature 38b part b).
-    pub(crate) shape: Option<&'static str>,
+    /// The JSON shape of the values it accepts, as JSON Schema text
+    /// (decision 515): a check cannot be made without one.
+    pub(crate) shape: &'static str,
 }
 
 impl Check {
-    /// The check `check`, with no shape yet.
-    pub(super) const fn new(check: fn(&Value) -> Option<String>) -> Self {
-        Self { check, shape: None }
-    }
-
-    /// The same check, accepting values of the JSON shape `shape`.
-    pub(super) const fn shaped(self, shape: &'static str) -> Self {
-        Self {
-            shape: Some(shape),
-            ..self
-        }
+    /// The check `check`, accepting values of the JSON shape `shape`.
+    pub(super) const fn new(check: fn(&Value) -> Option<String>, shape: &'static str) -> Self {
+        Self { check, shape }
     }
 }
 
@@ -75,8 +67,8 @@ pub(crate) struct Key {
     /// What its value must be.
     pub(crate) rule: Rule,
     /// What it means, in the spec's words (decision 513), for the settings
-    /// schema (E-2.3); `None` until the entries' words are written
-    /// (feature 38b part b).
+    /// schema (E-2.3); every key has its words ([`described`] stops the
+    /// build otherwise).
     pub(crate) meaning: Option<&'static str>,
     /// The spec's message for a value that breaks the rule, with `{at}`
     /// (the section or entry) and `{key}` to fill in; `None` gives the
@@ -85,6 +77,14 @@ pub(crate) struct Key {
     /// Whether it has an effect; `false` for the keys S-2.32 accepts with
     /// none.
     pub(crate) used: bool,
+    /// An entry's key only: the value it takes when left out, as JSON
+    /// text, where the spec gives a fixed one (decision 514). A section's
+    /// keys have theirs in their entries ([`super::view::entries`]).
+    pub(crate) default: Option<&'static str>,
+    /// An entry's key only: whether it is a secret (S-2.12).
+    pub(crate) secret: bool,
+    /// An entry's key only: whether only a hand edit changes it (S-11.24).
+    pub(crate) by_hand: bool,
 }
 
 impl Key {
@@ -96,6 +96,9 @@ impl Key {
             meaning: None,
             message: None,
             used: true,
+            default: None,
+            secret: false,
+            by_hand: false,
         }
     }
 
@@ -122,6 +125,50 @@ impl Key {
             ..self
         }
     }
+
+    /// The same entry's key, taking the JSON value `default` when left
+    /// out (decision 514).
+    pub(super) const fn defaults_to(self, default: &'static str) -> Self {
+        Self {
+            default: Some(default),
+            ..self
+        }
+    }
+
+    /// The same entry's key, a secret (S-2.12).
+    pub(super) const fn secret(self) -> Self {
+        Self {
+            secret: true,
+            ..self
+        }
+    }
+
+    /// The same entry's key, changed only by a hand edit (S-11.24).
+    pub(super) const fn by_hand(self) -> Self {
+        Self {
+            by_hand: true,
+            ..self
+        }
+    }
+}
+
+/// Whether every key of `keys`, and of the tables among them, has its
+/// words (decision 513); checked when the program is built.
+pub(super) const fn described(keys: &[Key]) -> bool {
+    let mut at = 0;
+    while at < keys.len() {
+        let key = &keys[at];
+        if key.meaning.is_none() {
+            return false;
+        }
+        if let Rule::Table(inner) = key.rule
+            && !described(inner)
+        {
+            return false;
+        }
+        at += 1;
+    }
+    true
 }
 
 /// How a top-level name is written.
