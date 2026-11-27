@@ -1,0 +1,327 @@
+# Plan for feature 38b: the settings schema, Settings > API and `/docs`
+
+Sprint 16, milestones 16.39 to 16.43 (draft by the plan helper, 2026-11-26;
+not yet accepted). Spec read at gateway-spec `0441649`. The screen follows the
+approved sketch `sketches/settings-api.html` (decision 512 item 3). The plan
+ends with a build in which you open Settings > API and see every route and
+every setting described (see "How you try it").
+
+## In short (for the owner)
+
+Feature 38a made the Gateway describe its own routes (`GET /openapi.json`)
+and keep a copy in the repo. Feature 38b finishes the job:
+
+- **The settings schema** (E-2.3): the Gateway also describes every setting
+  in `gateway.toml`: what it means, its default, its allowed values, when a
+  change takes effect, and whether it is a secret, edited by hand only, or
+  kept with no effect. It is made from the same lists the Gateway checks the
+  settings with, so it cannot drift. A copy is kept in the repo
+  (`docs/config.schema.json`) and the tests fail if it goes stale.
+- **Settings > API** on the page, as in your approved sketch: two tabs,
+  **Routes** (every route grouped, with a filter box; click a route to see
+  what it does, its marks, its parameters and example answers) and
+  **Settings reference** (every setting in a table).
+- **`/docs`**: the same view on a page of its own. "Open in a new tab" on
+  Settings > API opens it. It stands in for the spec's "API reference" link
+  in About (decision 512).
+- **Inside Workshop's panel**, the API section shows one line: "The API
+  reference opens in a browser: open Settings from the tray."
+
+Nothing here changes what Workshop or any program gets from the Gateway's
+existing routes. Two new routes are added: `GET /admin/schema` and
+`GET /docs`. No new library is needed (`schemars` from 38a is reused).
+
+No question needs you before the build. Five milestones, one helper each.
+
+## Already built (no work)
+
+- **The route description (38a):** `GET /openapi.json` (E-2.1) made from
+  the route registry, 94 operations with names, three-to-five-sentence
+  descriptions, examples, tags and the marks `x-applies` (all three values
+  now in use), `x-restart`, `x-destructive`, `x-this-computer-only`; the
+  three ways to sign in; secret fields marked `writeOnly`; the error
+  envelope. Code in `crates/gateway/src/docs/` (`openapi.rs`, `routes.rs`)
+  and `http/registry/operation.rs`.
+- **The committed copy and its checks (38a):** `docs/openapi.json`; `cargo
+  xtask docs` refreshes it and the page's generated types
+  (`web/src/types/`); the conformance helper `openapi-snapshot`; tests that
+  the served copy equals the committed one, every route is documented
+  once, each operation has its description, example and marks (E-2.2), and
+  the page calls only documented paths (`tsc`, E-2.5's S-20.5 point).
+- **What the schema is made from:** `settings/keys.rs` (166 keys, each with
+  its rule: text, true/false, whole number with range, number with range,
+  one of a list, list of text, table, or a custom check; and which keys are
+  kept with no effect, S-2.32) and `settings/view/entries.rs` (each of the
+  63 section settings' default, "takes effect" words read as `applies`,
+  hand-edit-only S-2.11, secret S-2.12).
+- **The page's frame for it:** the Settings screen with sections that sign
+  themselves up (`web/src/screens/settings/`, `core/registry.ts`), System
+  (order 10) and Engines (order 30); browser and panel modes
+  (`core/mode.ts`); the not-signed-in message of S-20.3 (`core/api.ts`);
+  the page's files served with S-3.13's headers (`crates/gateway/src/web.rs`,
+  `web/routes.rs`).
+
+Not there yet: any description text for the settings (the key lists hold
+rules, not words); `GET /admin/schema`; `GET /docs`; anything on the page.
+
+## Screens and the approved sketch
+
+Everything on screen is in the approved sketch `sketches/settings-api.html`
+(decision 512 item 3), so no new sketch is needed:
+- "API" last in Settings' side list;
+- the heading "Runvil Gateway API", a version pill, an "OpenAPI 3.1" pill,
+  "Open in a new tab ↗", the short note under it;
+- the pill tabs "Routes 94" and "Settings reference", the filter box, "n of
+  N" while filtering, "No route matches …" / "No setting matches …";
+- groups (closed except the first; all open while filtering), each route
+  row (method badge, path, name, marks), an opened route (description,
+  "Name for programs", "Sign in", marks, parameters table, example request
+  body, the answers as status tabs with "refusal or failure" for the error
+  answer, "No body.");
+- the settings table (key and kind, meaning, "Default · Allowed", "Takes
+  effect: …", the marks "Edit gateway.toml by hand", "Secret: never shown",
+  "Kept, no effect");
+- inside Workshop's panel: the one line.
+
+Left out, as decision 512 says: the two download links (already in
+LATER.md). Also not drawn, so not built: "Try it", "Copy as a command",
+field-by-field body tables, links from a setting to its routes (the
+sketch's "could come later" list).
+
+## Scope by spec ID
+
+- **E-2.3** in full: `GET /admin/schema`, JSON Schema 2020-12, in the JSON
+  shape `GET /admin/config` shows and `PUT /admin/config` takes; every
+  section and key with type, description, default, allowed values or
+  range, `x-applies`, `x-changeable: false` (S-2.11), `writeOnly: true`
+  (S-2.12), `x-no-effect: true` (S-2.5, S-2.32); 200 with
+  `Content-Type: application/schema+json`; key or sign-in cookie; the
+  OpenAPI document refers to it for every configuration body.
+- **E-2.4** in full: `GET /docs` (the page, S-3.13's headers, nothing from
+  another site, this computer only, 403 from another computer, the
+  not-signed-in message without the cookie) and the view itself (routes
+  grouped by tag with descriptions, examples, marks and a filter box; the
+  settings reference). The About link: Settings > API stands in for it
+  (decision 512); About itself (S-20.27) stays with feature 35.
+- **E-2.5**, the rest that can be built now: `docs/config.schema.json` and
+  its freshness (one command refreshes both copies); "every changeable
+  setting can be written through some operation in the document".
+- **E-2.1**, the `/docs` entry (`/mcp` and `/llms.txt` come with 39).
+- **C-8.4** (as a rule the page follows, not a new contract test): the
+  panel reaches only `/admin/` paths, so the panel shows the one line and
+  never calls `/openapi.json` or `/docs`.
+- **Required in every feature (R-7, D-108):** cross-site blocking on both
+  new routes (S-3.18, tested); no settings file is written by this feature
+  (S-2.33 not touched); no new call to another server, and both routes
+  answer from memory at once (S-8.5's request limit applies as for every
+  route; nothing waits).
+- **Docs:** both new routes' descriptions and examples in
+  `docs/openapi.json`; `cargo xtask docs`; the page's generated types.
+
+**Not in 38b:** `x-scope` (E-2.2, with scoped keys, feature 27); the
+breaking-change check against the last release's copy (E-2.5: there is no
+release yet, so it stays "partly built"); `/mcp` and `/llms.txt` (39); the
+About section's version and license (S-20.27, feature 35).
+
+## The milestones, in build order
+
+Each is built test-first, tests named by spec ID (for example
+`e2_3_every_key_has_a_description`), with inside tests and, where visible
+from outside, conformance tests that start the built Gateway. Page code gets
+Node unit tests first; browser specs are written by the helper and run by the
+conductor (one Chrome, alarm on). No new top-level code area: the schema
+builder goes in the existing `docs` area, its words beside the keys in
+`settings`, the page parts under `web/src/parts/` and `web/src/services/`.
+
+### 16.39, feature 38b (a): the settings schema, the sections
+Behind the scenes; no page change.
+- Each key in the key lists gets a required short description in the
+  spec's words (decision 513), first for the sections: `[server]`,
+  `[timeouts]`, `[local]`, `[downloads]`, `[hf]`, `[tools.web_search]`,
+  `[stt]`, `[ui]`, `[workshop]`. `settings/keys.rs` is split into
+  `settings/keys/` files by group to stay under 500 lines (a split inside
+  the area).
+- A schema builder in `docs/config_schema.rs` walks the key lists and
+  `view/entries.rs`: type, range or choices, description, `default`
+  (decision 514), `x-applies` (S-2.6's five values), `x-changeable: false`,
+  `writeOnly: true`, `x-no-effect: true`; the top-level `config-version`;
+  keys in a fixed order so the output is the same on every computer.
+- `GET /admin/schema` (key or cookie, `application/schema+json`), with its
+  description and example in the route registry.
+- `docs/config.schema.json` committed; `cargo xtask docs` writes both
+  copies; conformance test: served equals committed; the `/openapi.json`
+  bodies of `get_config`, `stage_config` and the review's `config` refer
+  to the schema (decision 516).
+- Tests: `e2_3_schema_served_as_schema_json_with_key_or_cookie`,
+  `e2_3_section_keys_have_type_default_range_and_marks`,
+  `e2_3_hand_edit_secret_and_no_effect_marks_match_the_key_lists`,
+  `e2_3_every_setting_of_get_config_is_in_the_schema_and_back`,
+  `e2_5_committed_schema_equals_the_served_one`, the cross-site refusal
+  (`s3_18_…`), 401 without a key.
+
+### 16.40, feature 38b (b): the schema, the entries and custom shapes
+Behind the scenes.
+- Descriptions for the entries' keys: `[[local_model]]` (with its
+  `speculative` and `multimodal_projector` tables), `[[model]]` (with
+  `capabilities`), `[[endpoint]]`, `[[alias]]`, `[[stt_model]]`,
+  `[[profile]]`, `[[dominion]]`; arrays of tables as arrays of objects,
+  with their required keys.
+- Each custom check gets its schema shape beside it (decision 515): for
+  example `scan_dirs` as a list of folders or `{path, subfolders}`, the
+  origins list, headers, the web search counts.
+- `x-applies` for the entries' keys (decision 517).
+- Checks: every key has a description (`e2_3_every_key_has_a_description`);
+  every rule kind has a schema shape (the build stops on one without);
+  E-2.5's `e2_5_every_changeable_setting_can_be_written_by_an_operation`
+  (each key not marked `x-changeable: false` is reachable through a
+  documented body that refers to the schema); the page's generated types
+  still build (`npm run typecheck`).
+- not-yet-built.txt: E-2.3 goes; E-2.5's line keeps only the
+  breaking-change check; E-2.2's line keeps only `x-scope` (its "no route
+  yet" words are stale since 26).
+
+### 16.41, feature 38b (c): Settings > API, the Routes tab
+- A reader in `web/src/services/` that turns `/openapi.json` into the
+  view's rows, field by field (a bad field shows "—", never breaks the
+  list, S-20.6's rule): groups in the document's tag order, each route's
+  method, path, name, description, sign-in words (decision 518), marks in
+  plain words with the code name on hover, parameters, request example,
+  answers by status. The filter: every typed word must appear in the
+  method, path, name, group or description (the sketch's rule).
+- The section `web/src/parts/api/` (key `api`, label "API", order 90,
+  address `#/settings/api`), in both modes: in a browser the heading,
+  pills, note, tabs (the Settings reference tab is a placeholder until
+  16.42), filter, groups and opened route as in the sketch; in Workshop's
+  panel only the one line, and no call at all (decision 519).
+- Node tests first: `e2_4_routes_grouped_by_tag_in_document_order`,
+  `e2_4_filter_needs_every_word`, `e2_4_marks_in_plain_words`,
+  `e2_4_a_bad_field_shows_a_dash`, `e2_4_panel_shows_only_the_line`.
+- Browser spec for the conductor: `web/tests/api-docs.spec.ts` (browser:
+  the list, filter "download", open a route, switch answers, nothing
+  matches; panel: the one line and no call to `/openapi.json`).
+
+### 16.42, feature 38b (d): the Settings reference tab
+- A reader that turns `/admin/schema` into tables: one group per section
+  (`[server]`, `[tools.web_search]`, `[[local_model]]`, …), one row per key
+  with its kind in plain words (text, true / false, whole number, number,
+  choice, list of text, table), meaning, default (decision 514), allowed
+  values, "Takes effect: …", and the three marks. The filter narrows by
+  section, key or words.
+- Node tests first: `e2_4_settings_reference_rows_from_the_schema`,
+  `e2_4_settings_reference_marks`, `e2_4_settings_filter`.
+- Browser spec: `web/tests/api-docs.spec.ts` gains the Settings reference
+  tab (rows, marks, filter, nothing matches).
+
+### 16.43, feature 38b (e): `/docs`, "Open in a new tab", the build to try
+- `GET /docs`: the page on its own, in a new file `web/src/docs.html` with
+  its own small script entry `docs.ts` that shows only the API view (no
+  rail, no hardware pills, no polling); served with S-3.13's headers, this
+  computer only, like `/config/` (decision 520). Without the cookie its
+  calls get 401 and it shows the not-signed-in words (decision 521). Its
+  route description goes in the document (E-2.1's `/docs` entry).
+- "Open in a new tab ↗" on Settings > API opens `/docs` in a new tab (not
+  shown on `/docs` itself).
+- Tests: inside `e2_4_docs_is_this_computer_only` (403 from another
+  computer, inside only, as S-20.1's), outside
+  `e2_4_docs_page_has_the_settings_page_headers`,
+  `e2_4_docs_page_loads_nothing_from_another_site` (every script, style and
+  image address in it is the Gateway's own), `e2_1_docs_is_documented`;
+  `cargo xtask web-check` covers the new files.
+- Browser spec for the conductor: `web/tests/docs-page.spec.ts` (`/docs`
+  shows the routes and settings; without the cookie, the not-signed-in
+  words; "Open in a new tab" opens it).
+- not-yet-built.txt: E-2.4 goes; E-2.1's line keeps `/mcp` and `/llms.txt`.
+- The release build for you to try.
+
+## Decisions proposed (numbered after decision 512)
+
+513. **The settings' words live beside their keys:** each key in the key
+     lists gets a required description, so a key without words does not
+     compile; the lists are split into `settings/keys/` files by group (a
+     split inside the area). Words come from the spec's sentences for each
+     key, kept to one or two plain sentences.
+514. **Defaults:** a fixed default goes in the schema's `default`; a default
+     the Gateway works out (the state folder, the models folder under
+     `cache_dir`, the Hugging Face cache, the key the Gateway makes) is
+     said in words at the end of the description instead, so the schema
+     never shows a made-up value. The reference shows "Default:" only when
+     there is one; a secret's is "none".
+515. **Custom checks carry their own schema shape** next to the check, and
+     the builder stops with a clear error on a rule without one.
+516. **The OpenAPI document refers to the schema by address**
+     (`"$ref": "/admin/schema"` on each configuration body), and the
+     page's type generator reads that reference as a loose object, as it
+     reads `config` today. Easy to change to an embedded copy later.
+517. **`x-applies` for the entries' keys** (`[[local_model]]` and the rest,
+     which S-2.6 does not list): each entry's keys take the value the spec
+     gives that entry (for example next load for a local model's load
+     settings, apply for a connection); where the spec gives none, the
+     helper lists them in its report for the owner instead of guessing.
+518. **"Sign in" words on a route:** "The Gateway's key (`Authorization:
+     Bearer` or `x-api-key`), or the Settings page's sign-in" for most;
+     "No key needed" (and the green mark) for open routes such as
+     `/health`; "No key needed from a program on this computer; otherwise
+     the key or sign-in" for the keyless routes of S-3.2.
+519. **In Workshop's panel the section makes no call** (not even to
+     `/admin/schema`, which the panel could reach): it shows only the line.
+520. **`/docs` is its own small page** (`docs.html`, script `docs.js`,
+     both inside the page's build) rather than a redirect to `/config/`, so
+     it opens alone, as the sketch shows. It is admitted like `/config/`
+     (this computer only; the HTML needs no key, the data needs the
+     cookie).
+521. **Without the cookie, `/docs` shows S-20.3's sentence** ("This page
+     isn't signed in to the Gateway. Open Settings from the Gateway's tray
+     icon. …"), which says what E-2.4 asks ("open Settings from the tray
+     first").
+522. **The API section's address is `#/settings/api`**, order 90 (last),
+     as decision 479 and the sketch place it (SPEC-QUESTIONS.md row 46
+     asks the spec side to add it to S-20.7's list).
+
+## Questions for the owner
+
+None. The spec and the approved sketch (decision 512 item 3) settle
+everything; the choices above are small and easy to change.
+
+## Things to watch (nothing to build; the spec settles them)
+
+- **Size of 16.39 and 16.40:** about 166 keys need words. If a helper runs
+  out of room, the conductor splits the rest into one more milestone; the
+  "every key has a description" check only switches on in 16.40.
+- **The page's type generator** accepts only the JSON Schema parts it
+  knows; the new reference and the new route's answer must not make it
+  fail or write a wrong type. Any change there is in `crates/xtask`.
+- **The panel could reach `/admin/schema`** (it is under `/admin/`), but
+  decision 512 keeps the panel to the one line; no change to Workshop.
+- **The document grows** (two routes, and the schema copy is about as big
+  again). The page reads both once when the section opens.
+- **E-2.5's breaking-change check** waits for a first release; its line in
+  not-yet-built.txt stays.
+- **Settings > About** (S-20.27: version and license) is still feature 35;
+  the API link it would have held is here instead (decision 512).
+
+## Later list (proposed for LATER.md)
+
+Already there: the two download links. Also from the sketch's own "could
+come later": "Try it"; "Copy as a command"; field-by-field body tables;
+links from a setting to the routes that change it.
+
+## How you try it (after 16.43)
+
+1. Quit the Gateway from the tray, swap in the new build as before, start
+   Workshop (or the Gateway) again.
+2. Right-click the tray icon and open Settings. In the left menu choose
+   **Settings**, then **API** (last in the list).
+3. You see "Runvil Gateway API" with the version. Under **Routes**, the
+   first group is open. Type `download` in the filter box: only the
+   download routes stay. Click one: you see what it does, its marks (for
+   example "Waits for Apply"), and example answers; click the status
+   buttons to switch between them.
+4. Click **Settings reference**: every setting in `gateway.toml`, with its
+   meaning, default, allowed values and when a change takes effect. Your
+   keys are never shown here; only the word "Secret".
+5. Click **Open in a new tab ↗**: the same view opens alone in a new
+   browser tab, at `/docs`.
+6. In Workshop, open the Gateway's settings panel, then Settings > API: it
+   shows one line telling you to open Settings from the tray.
+
+Nothing you do here changes a setting: the view only reads.
