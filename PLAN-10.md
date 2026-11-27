@@ -1,0 +1,285 @@
+# Plan for feature 10: Model names and the model list, the rest
+
+Sprint 16, milestones 16.33 to 16.37 (draft by the plan helper, 2026-11-26;
+not yet accepted). Numbered after the swap installer's 16.30 to 16.32. All
+behind the scenes: no screen, no sketch. Spec read at gateway-spec
+`0441649`. The part that old settings files need (the list fields of a
+`[[local_model]]` entry) was built in sprint 12 ("What old settings need").
+
+## In short (for you)
+
+Today a program must name a model exactly as the Gateway knows it, and the
+model list shows only `[[local_model]]` entries and models loaded from
+disk, under their full names. Feature 10 makes names work the way the spec
+says:
+
+- **Aliases:** `[[alias]]` entries in gateway.toml (extra names for
+  models, already checked and changeable through the admin routes) start
+  working: a chat naming an alias reaches its model, and the alias shows in
+  Workshop's model list.
+- **Forgiving names** for programs holding the key (Workshop always does):
+  letter case does not matter, and a name without its quant
+  (`unsloth/Qwen3-8B-GGUF`) picks the preferred quant on the computer;
+  a quant that isn't downloaded gets a clear "available quants: …" answer.
+- **Short names in the list:** a model loaded from a file shows its short
+  public name (`Qwen3-8B-Q4_K_M`), never its full path; a Hugging Face model
+  also appears under its plain repo name (`org/repo`).
+- **More in the list:** whether a model is an embedding model (read from
+  its file), its quant and its own context length.
+- **Three new answers:** one model from the list (`GET /v1/models/{id}`), a
+  model's built-in chat template, and "tell me about this Hugging Face
+  repo" for a repo that is not on the computer.
+
+Nothing new on the page, so no sketch is needed. One question needs you
+first (question 1); the others have a safe recommendation.
+
+## Already built (no work)
+
+- **The list** (`llama/models/list.rs`): ready models with a known
+  context, in order, one entry per name; each `[[local_model]]` entry's
+  `kind`, `description`, `parallel_tool_calls`, `max_output`,
+  `default_temperature`; `thinking`; the extra fields dropped above 48 KiB
+  and the once-per-start warning above 64 KiB (S-9.5); online models after
+  the local ones (S-9.3, 29a-1).
+- **Names of local models** (S-9.8) and **public names** (S-9.9's rule,
+  `library/hide.rs`), used today only by `GET /admin/model-info` and the
+  load, unload and load-progress routes, which match the exact name, a
+  location code, then the public name with the loaded model first
+  (`library/target.rs`).
+- **The aliases' settings:** every check of S-9.12 at start-up and on a
+  staged edit (`settings/rules.rs`), the alias routes (E-1.11, 37a), and
+  removing a model taking its name out of aliases and profiles.
+- **Quant labels and the preferred quant** (S-9.14, `download/label.rs`),
+  the library's `quant` per row.
+- **What a model's file says** (S-9.16, `library/gguf.rs`, `facts.rs`):
+  header reading, embedding rules, quant from file type, native context,
+  remembered while the file is unchanged.
+- **Model details** (`GET /admin/model-info`, S-9.17) for local models,
+  without aliases.
+- **The library** (`GET /admin/library`, S-9.7) and the Local page.
+- **Chat** (`chat.rs` `choose`): exact name only; no `model` uses the only
+  model, else the only running one.
+- No new library is expected.
+
+## What is in your mock, in a sketch, or needs a new sketch
+
+Nothing. The spec gives aliases no screen (they are set in gateway.toml or
+through the admin routes), and the Local page already shows what S-20.9
+and S-20.10 ask. An aliases screen goes on the later list.
+
+## Scope by spec ID
+
+- **The list:** S-9.1 (the order: entries, then other local models in the
+  library's order; a trailing `/`; the 500 `blocking_task_failed` instead
+  of an empty body), S-9.2 (`id` as the public name; `kind` `embedding` by
+  S-9.16's file rules; `quant`, `native_context`), S-9.4 (alias entries
+  with `alias_for`; the unique-`id` rule across names, public names and
+  aliases), S-9.22 (the bare `org/repo` entry), S-6.21's part (an embedding
+  model found by its file says `never`), S-9.16's "use by the model list".
+- **Names in requests:** S-9.9 (the model server started with
+  `--alias <public name>`, question 1; public names in requests), S-9.10
+  (steps 1 to 5, the log line saying which model a name matched, the alias
+  pointing at nothing), S-9.11 (each row for the routes that exist: chat,
+  `GET /v1/models/{id}`, the load, unload and load-progress routes, model
+  details, model chat template; other rows come with their routes), S-9.12
+  (aliases in effect, taking effect at apply), S-9.13 (forgiving names and
+  "quant missing"), S-9.14 (labels for every library model, as forgiving
+  names need), S-9.15, S-4.1 (section 9's matching on chat; a known model
+  found on disk that is not loaded gets S-10.3's 503, not 404; the
+  "missing `model`" rule counting every model a request could name).
+- **New answers:** S-9.6 (`GET /v1/models/{id}`, its two 404s; S-1.18's
+  and S-3.2's parts for it), S-9.19 (`GET /admin/model-chat-template`),
+  S-9.18 (model details for a Hugging Face repo not on the computer, with
+  S-17.5's token rule; S-3.8's, S-17.3's, S-17.5's, S-17.6's and S-17.7's
+  parts for it), S-9.17's alias part.
+- **Load routes:** forgiving names for S-10.5, S-10.8 and S-10.22 (key or
+  cookie).
+- **Workshop and the Harness client:** C-5.2 checked with alias and bare
+  repo entries in the list (the Harness client accepts the list, one entry
+  per `id`).
+- **Required in every feature (R-7, D-108):** the cross-site check on each
+  new route (S-3.18, tested); no settings file is written (aliases are
+  already staged and saved by 37a, S-2.33); the time limits: S-9.18's
+  15-second limit on Hugging Face's model API and the file list's own
+  limits (S-17: 15 seconds to connect, 60 per read), and the library's
+  existing wait for a hung disk on the chat template read.
+- **Docs (38a):** the new routes' descriptions and examples
+  (`cargo xtask docs`), the page's generated types.
+
+**Not in 10** (their lines stay in not-yet-built.txt): "would it load"
+(S-9.20, S-9.21: feature 11, as the menu says); LM Studio's
+`publisher/model` names (S-9.23: feature 22's); `max_context` (needs the
+fitting plan, feature 13); `images` true (feature 19); live-transcription
+entries (S-9.1, S-9.3, C-5.1: feature 32); `recommended_sampling`
+(feature 16); `load_settings` beyond the context (features 11 and 12);
+loading the model a request names (S-10.2, feature 11) and downloads on
+request (S-18, feature 23); the name rows of routes not built yet
+(S-9.11: features 14, 15, 21, 18); the remembered download folders
+(S-9.7, feature 23).
+
+## The milestones, in build order
+
+Each is one helper, test-first (tests named by spec ID, for example
+`s9_13_a_missing_quant_lists_the_available_ones`), with inside tests and,
+where the behaviour is visible from outside, outside tests in
+`gateway-conformance` using the fake model server and the fake Hugging
+Face only. No browser tests (no page change). Five milestones, against
+the menu's "large (3)": smaller pieces, each reviewed.
+
+Code placement (decision 504): no new code area.
+
+### 16.33, feature 10 (a): the list
+- `id` is the public name for a model named by its location; the model
+  server is started with `--alias <public name>` and chat's body gets that
+  name (question 1); `/admin/status`'s `models` follows the list.
+- The order: `[[local_model]]` entries in the file's order, then the other
+  local models in the library's order.
+- `kind` `embedding` by S-9.16's file rules, `quant` and `native_context`,
+  all read when the model loads and kept with it (decision 506); S-6.21's
+  `never` for such a model.
+- `GET /v1/models/` answers like `GET /v1/models`; a list that cannot be
+  built is 500 `blocking_task_failed`, never an empty body (decision 507).
+
+### 16.34, feature 10 (b): aliases and the name matcher
+- The aliases in effect, read at start-up and at each apply (S-9.12).
+- One matcher for S-9.10's steps 1 to 4, with S-9.11's table saying which
+  forms each route takes, used by chat, the load, unload and load-progress
+  routes and model details; it matches against the models the Gateway
+  already knows, reading nothing from disk (decision 505).
+- Chat: an alias or public name reaches its model; the model server gets
+  the model's server name; the log says which model the name matched; an
+  alias whose model matches nothing is 404 naming that model; a model
+  found on disk that is known but not loaded gets S-10.3's 503; a missing
+  `model` counts every model a request could name (S-4.1).
+- Alias entries in the list (S-9.4) with `alias_for`; one entry per `id`
+  (a model's own name wins over a public name; an alias wins over a public
+  name).
+
+### 16.35, feature 10 (c): forgiving names
+- S-9.13's keys (a model's own, its repo's, its folder's) and lookup, with
+  S-9.14's labels for every library model and the preferred member.
+- Step 5 for requests with the key or the cookie only: chat and the load,
+  unload and load-progress routes; never for keyless callers.
+- "Quant missing": 404 with the available quants (decision 508).
+- Outside tests: letter case, a missing quant, a `:latest` tag, a wrong
+  quant, a keyless request getting 404.
+
+### 16.36, feature 10 (d): one model, the bare repo entry, the chat template
+- `GET /v1/models/{id}` (S-9.6): `{id}` may hold `/`; exact name, alias or
+  public name; the list's own entry; the two 404s; keyless from this
+  computer (S-3.2); a trailing `/` after the id dropped (decision 509).
+- The bare `org/repo` entry (S-9.22), placed right after its quant's entry
+  (decision 510), accepted in requests as public names are.
+- `GET /admin/model-chat-template` (S-9.19): the file header's template,
+  `null` when missing, over 512 KiB, or not a local model; 400s for a
+  missing `model` and an online model; reachable with the key from any
+  computer the listener admits (S-3.4).
+- The Harness client test: the list with aliases and a bare repo entry is
+  accepted (C-5.2).
+
+### 16.37, feature 10 (e): asking about a Hugging Face repo, and the build to try
+- `GET /admin/model-info` for a repo-shaped name that is no local model
+  (S-9.18): the repo's file list (S-17, the existing listing) for `gguf`
+  and `vision`; Hugging Face's model API, 15 seconds at most, for
+  `embedding`; any failure reads as `false`; S-17.5's token rule (the
+  caller's header, else the owner's token only with the cookie, else none);
+  both lookups run side by side (decision 511). Tested with the fake
+  Hugging Face only, including a slow one and the token sent or not.
+- Model details by alias (S-9.17's alias part).
+- not-yet-built.txt: S-9.4, S-9.6, S-9.12, S-9.13, S-9.15, S-9.18, S-9.19,
+  S-9.22 go if fully built; the S-9.1, S-9.2, S-9.9, S-9.10, S-9.11,
+  S-9.14, S-9.16, S-9.17, S-4.1, S-6.21, S-1.18, S-3.2, S-3.8, S-10.5,
+  S-10.8, S-10.22 and S-17.x lines keep only what other features owe.
+- The release build for you to try.
+
+## Proposed decisions (numbered after the swap installer's 497 to 503)
+
+504. **No new code area:** the matcher goes in `library` (beside
+     `target.rs`, which already matches names for the load routes, as a
+     new `library/names.rs`), the aliases in effect in `settings`, the list
+     stays in `llama/models/list.rs`, the new routes beside their
+     neighbours.
+505. **Requests match against the models the Gateway already knows,** as
+     the library last found them; no folder is scanned for a request
+     (S-9.10: "Nothing is read from disk to match a name"). A model file
+     added while the Gateway runs is matched once the library next looks
+     (start-up, the Local page, a download or a removal). The load routes
+     keep their own fresh look, as built in 22.
+506. **The list's file facts are read when the model loads** (embedding,
+     quant, native context) and kept with the loaded model, so the list
+     never reads a file (S-9.1).
+507. **A list that cannot be built is 500 `blocking_task_failed`,**
+     `listing models failed: <reason>`, replacing today's quiet empty body.
+508. **"Quant missing" comes right after the body is read on chat,** since
+     section 5's earlier checks are not built yet; it moves after them when
+     feature 15 builds them (S-9.13 says it comes "only when no earlier
+     check answers first").
+509. **`/v1/models/` (nothing after the slash) is the whole list;** one
+     trailing `/` after an id is dropped before matching.
+510. **The bare `org/repo` entry sits right after its quant's entry;** the
+     spec gives no place. Easy to change.
+511. **S-9.18's two lookups run side by side,** each with its own limit (the
+     file list's 15 seconds to connect and 60 per read; the model API's 15
+     seconds in all), and at most 8 MiB of each answer is read; more reads
+     as `false`. Easy to change.
+
+## Questions for the owner
+
+1. **Which name the model server is started with.** S-1.7 says
+   `--alias <model name>`; S-9.9 says `--alias <public name>`. They differ
+   only for a model loaded from a file found on disk, whose name is its
+   full path. Today the Gateway uses the full path, so a chat reply's
+   `model` field can carry the path to any caller, keyless ones included,
+   which S-3.9 tries to avoid. Options: (a) the public name, as S-9.9 says;
+   (b) the full name, as S-1.7 says. Recommend: (a), and a new
+   SPEC-QUESTIONS.md row so the spec side makes S-1.7 match.
+2. **Models put on disk while the Gateway runs** become reachable by name
+   only once the library next looks (decision 505), because the spec says a
+   name is matched without reading the disk. Recommend: accept; a
+   background look every few minutes goes on the later list.
+3. **Feature 10 in five milestones** instead of the menu's three: the same
+   work, in smaller pieces so each review is short. Recommend: accept.
+
+## Things to watch (nothing to build; the spec settles them)
+
+- **Workshop's model picker will show more rows:** an alias appears as its
+  own row, and a Hugging Face model appears twice (`org/repo:Q4_K_M` and
+  `org/repo`). This is what S-9.4 and S-9.22 ask.
+- **A model loaded from a file now shows its short name** in Workshop
+  instead of its path; two files with the same short name show once (the
+  loaded one wins).
+- **`org/repo` on model details** for a repo whose quants are on the
+  computer but not loaded is asked of Hugging Face (S-9.18 runs when no
+  local model matches; forgiving names are not used on that route).
+- **Forgiving names never reach online models,** and keyless callers never
+  get them: a keyless program must use exact names, aliases or public
+  names.
+- **The embedding word lists and the quant ranking** carry the spec's
+  "only source is Studio" flag for the later legal check (already built
+  in 22).
+- **The list stays small:** each alias and bare repo entry adds about
+  300 bytes; the 48 KiB and 64 KiB rules (S-9.5) already cover it.
+
+## Later list (proposed for LATER.md)
+
+- An aliases screen on the page (the spec has none).
+- A background look for model files added while the Gateway runs.
+- Forgiving names on model details and on keyless requests (the spec says
+  no).
+
+## How you try it (after 16.37)
+
+1. Quit the Runvil tray icon, then swap in the new Gateway (the swap
+   installer, or `SWAP-IN-NEW-GATEWAY.cmd` until it is ready).
+2. Copy `%USERPROFILE%\.runvil\gateway.toml` to your desktop as a safe copy.
+   Open it in Notepad and add at the end, with your loaded model's exact
+   name in place of `unsloth/Qwen3-8B-GGUF:Q4_K_M`:
+   ```
+   [[alias]]
+   name = "my-model"
+   model = "unsloth/Qwen3-8B-GGUF:Q4_K_M"
+   ```
+   Save and close.
+3. Start Workshop and load the model. Its model list now shows `my-model`
+   beside the model; choose it and chat as usual.
+4. To undo: put your safe copy back.
