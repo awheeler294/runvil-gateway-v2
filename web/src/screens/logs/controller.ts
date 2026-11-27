@@ -11,7 +11,9 @@
 // skipped (decision 578); the newest 5,000 lines are kept. Export logs
 // fetches the Gateway's ZIP and saves it with the name the Gateway gives
 // (decision 575), or shows the Gateway's message. Closing the screen stops
-// the Follow timer (OVERNIGHT-DECISIONS.md, entry 3).
+// the Follow timer (OVERNIGHT-DECISIONS.md, entry 3). A link from an error
+// (decision 538, services/log-links.ts) opens its log instead of the
+// default, with Follow off and the lines the error quotes marked.
 
 import type { FileAnswer, PathOf } from "../../core/api.ts";
 import type { Mode } from "../../core/registry.ts";
@@ -30,6 +32,7 @@ import {
   sizeText,
   whenText,
 } from "../../services/logs.ts";
+import { type LogTarget, chooseSource } from "../../services/log-links.ts";
 import type { Status } from "../../types/api.ts";
 
 /** The one line shown inside Workshop's panel (S-20.36; the sketch's words). */
@@ -65,6 +68,8 @@ export interface ShownLine {
   readonly n: number;
   readonly text: string;
   readonly kind: LineKind;
+  /** One of the lines the error that linked here quotes (decision 538). */
+  readonly marked: boolean;
 }
 
 /** A divider shown before the line numbered `before`. */
@@ -114,7 +119,7 @@ export type LogsView =
       readonly footer: string;
       readonly exporting: boolean;
       readonly exportNote: { readonly ok: boolean; readonly text: string } | null;
-      /** Grows each time the view should go to the end of the lines (a log chosen). */
+      /** Grows each time the view should go to the first marked line, else the end (a log chosen). */
       readonly bottom: number;
     };
 
@@ -128,6 +133,8 @@ export interface LogsScreen {
   exportLogs(): Promise<void>;
   /** Closes the export's note. */
   closeExportNote(): void;
+  /** Opens the log a link from an error names (decision 538). */
+  open(target: LogTarget): void;
   /** Closes the screen: the Follow timer stops. */
   stop(): void;
 }
@@ -146,11 +153,21 @@ function footer(follow: boolean, current: boolean): string {
   return current ? "Following: new lines appear as they are written." : "Following, but nothing writes to this log any more.";
 }
 
-/** Opens the screen in `mode` on `deps`; `show` is told what to show at each change. */
-export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => void): LogsScreen {
+/**
+ * Opens the screen in `mode` on `deps`, on the log `first` names when a
+ * link opened it; `show` is told what to show at each change.
+ */
+export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => void, first: LogTarget | null = null): LogsScreen {
   if (mode === "panel") {
     show({ kind: "panel", line: PANEL_LINE });
-    return { choose: () => undefined, follow: () => undefined, exportLogs: () => Promise.resolve(), closeExportNote: () => undefined, stop: () => undefined };
+    return {
+      choose: () => undefined,
+      follow: () => undefined,
+      exportLogs: () => Promise.resolve(),
+      closeExportNote: () => undefined,
+      open: () => undefined,
+      stop: () => undefined,
+    };
   }
   let open = true;
   let list: LogSources | undefined;
@@ -172,6 +189,8 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
   let exporting = false;
   let exportNote: { ok: boolean; text: string } | null = null;
   let bottom = 0;
+  // The lines the linking error quotes, trimmed.
+  let marked: ReadonlySet<string> = new Set();
 
   const source = (): LogSource | undefined => list?.sources.find((one) => one.id === chosen);
 
@@ -220,7 +239,7 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
       dividers.push({ before: next, text: divider });
     }
     for (const text of added) {
-      lines.push({ n: next, text, kind: lineKind(family, text) });
+      lines.push({ n: next, text, kind: lineKind(family, text), marked: marked.has(text.trim()) });
       next += 1;
     }
     if (lines.length > MAX_LINES) {
@@ -269,13 +288,20 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
     stopFollow = deps.every(FOLLOW_MS, followRead);
   };
 
-  /** Reads the list, then the log `id` (the default when `null`) from its end. */
-  const load = async (id: string | null): Promise<void> => {
+  /**
+   * Reads the list, then the log `id` (the default when `null`), or the
+   * one `target` names, from its end.
+   */
+  const load = async (id: string | null, target: LogTarget | null = null): Promise<void> => {
     generation += 1;
     const mine = generation;
     stopFollow?.();
     stopFollow = undefined;
     chosen = id;
+    marked = new Set();
+    if (target !== null) {
+      follow = false;
+    }
     ready = false;
     cursor = null;
     status = "waiting";
@@ -291,6 +317,11 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
     }
     if (listed !== undefined) {
       list = listed;
+      if (target !== null) {
+        const pick = chooseSource(listed.sources, target);
+        chosen = pick.id;
+        marked = new Set(pick.marked.map((line) => line.trim()));
+      }
       chosen ??= listed.defaultId;
     }
     path = source()?.path ?? null;
@@ -305,7 +336,7 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
     }
   };
 
-  void load(null);
+  void load(null, first);
 
   return {
     choose(id) {
@@ -352,6 +383,11 @@ export function openLogs(mode: Mode, deps: LogsDeps, show: (view: LogsView) => v
     closeExportNote() {
       exportNote = null;
       draw();
+    },
+    open(target) {
+      if (open) {
+        void load(null, target);
+      }
     },
     stop() {
       open = false;

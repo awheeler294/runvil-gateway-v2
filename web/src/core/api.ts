@@ -89,6 +89,11 @@ export function announce(action: string): void {
   }
 }
 
+/** How the page was opened: in a browser, or in Workshop's panel. */
+export function pageMode(): Mode {
+  return mode;
+}
+
 /** Whether calls may be made now. */
 export function live(): boolean {
   return state === "live";

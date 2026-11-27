@@ -162,7 +162,7 @@ test("s20_36_s20_4_inside_workshops_panel_the_logs_screen_shows_only_the_line_an
   });
   const opened = await inPanel(page, standIn);
   const root = await openLogs(opened);
-  await expect(root.locator(".rv-logs-panel-only")).toHaveText(
+  await expect(root.locator(".rv-logs-tab-logs .rv-logs-panel-only")).toHaveText(
     "Logs and requests can only be read with the page opened in a browser: open Settings from the tray.",
   );
   await expect(root.locator(".rv-logs-src")).toHaveCount(0);

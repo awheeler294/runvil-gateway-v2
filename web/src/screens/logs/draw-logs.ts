@@ -1,12 +1,14 @@
-// Draws the Logs screen's view (S-20.36) as the approved sketch
-// sketches/logs.html lays it out: the title and its note; inside Workshop's
-// panel only the one line; in a browser the export's note, then the list of
+// Draws the Logs tab of the Logs screen (S-20.36) as the approved sketch
+// sketches/logs.html lays it out (the title, its note and the tabs are
+// draw.ts's): inside Workshop's panel only the one line; in a browser the export's note, then the list of
 // logs on the left (two groups, the chosen log lit, the folder under them)
 // and the chosen log on the right (its path, Follow, Export logs, the
 // numbered lines, errors red, warnings amber, the command line blue, each
-// `<redacted>` as the amber chip, the dividers, the footer). Every value is
+// `<redacted>` as the amber chip, the lines a linking error quotes marked
+// red, the dividers, the footer). Every value is
 // set as text, never as markup. While following, new lines are added below
-// the ones drawn, and the view stays at the end when it was there.
+// the ones drawn, and the view stays at the end when it was there. A log
+// chosen afresh shows its first marked line, else its end.
 
 import { element } from "../../core/frame.ts";
 import { redactedParts } from "../../services/logs.ts";
@@ -21,9 +23,6 @@ export interface Act {
 }
 
 type Shown = Extract<LogsView, { kind: "shown" }>;
-
-/** The note under the title (the sketch's; the Requests tab adds its part in 17.7). */
-const NOTE = "See what the Gateway and its model servers wrote, for example why a model failed to load.";
 
 /** A button of `className` with `text` doing `run`. */
 function button(className: string, text: string, run: () => void): HTMLButtonElement {
@@ -48,6 +47,9 @@ function lineRow(line: ShownLine, fresh: boolean): HTMLElement {
   const classes = ["rv-logs-ln"];
   if (line.kind !== "") {
     classes.push(`rv-logs-${line.kind}`);
+  }
+  if (line.marked) {
+    classes.push("rv-logs-hl");
   }
   if (fresh) {
     classes.push("rv-logs-new");
@@ -94,12 +96,8 @@ function sourceList(groups: readonly ListGroup[], act: Act): HTMLElement[] {
 
 /** Draws into `host`; gives what shows each view. */
 export function logsView(host: HTMLElement, act: Act): (view: LogsView) => void {
-  const wrap = element("div", "rv-logs");
-  const top = element("div", "rv-logs-top");
-  top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE));
   const body = element("div", "rv-logs-main");
-  wrap.append(top, body);
-  host.replaceChildren(wrap);
+  host.replaceChildren(body);
 
   const notice = element("div", "rv-logs-notice");
   const sources = element("div", "rv-logs-sources");
@@ -144,7 +142,10 @@ export function logsView(host: HTMLElement, act: Act): (view: LogsView) => void 
     drawnFirst = first;
     drawnLast = lastLine;
     drawnDividers = view.dividers.length;
-    if (fresh || (view.follow && atEnd)) {
+    const hl = fresh ? lines.querySelector<HTMLElement>(".rv-logs-hl") : null;
+    if (hl !== null) {
+      lines.scrollTop = Math.max(0, hl.offsetTop - 120);
+    } else if (fresh || (view.follow && atEnd)) {
       lines.scrollTop = lines.scrollHeight;
     }
   };

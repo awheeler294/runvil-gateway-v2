@@ -2,12 +2,16 @@
 // (sketches/changes-not-applied-bar.html): the orange bar with its dot, its
 // words and count, "Applying…", Review, Apply and Revert; Revert's question
 // under it; the review's rows, its problem line with Revert, and the
-// restart line. Everything from the Gateway is set as text.
+// restart line. A failed Apply's problem links to the Gateway's log in a
+// browser (decision 538; not inside Workshop's panel, whose calls cannot
+// read logs, S-21.2). Everything from the Gateway is set as text.
 
 import { element } from "../../core/frame.ts";
 import { clearNotices, setRestart } from "../../core/notices.ts";
+import type { Context } from "../../core/registry.ts";
 import type { Stop } from "../../core/store.ts";
 import { changes } from "../../services/changes.ts";
+import { linkWords, openLog } from "../../services/log-links.ts";
 import { APPLYING, BAR_TITLE, type BarView, type Press, type ReviewView, openBar } from "./controller.ts";
 
 import "./bar.css";
@@ -37,16 +41,18 @@ function line(className: string, role: string, cells: readonly [string, string][
   return made;
 }
 
-/** The open review. */
-function reviewBox(review: ReviewView, busy: boolean, act: Act): HTMLElement {
+/** The open review; `links`: a failed Apply links to the Gateway's log. */
+function reviewBox(review: ReviewView, busy: boolean, act: Act, links: boolean): HTMLElement {
   const box = element("div", "rv-review");
   if (review.problem !== null) {
     const problem = element("div", "rv-review-problem");
     problem.setAttribute("role", "alert");
-    problem.append(
-      element("span", "rv-review-problem-text", review.problem),
-      button("rv-review-revert rv-cbar-danger", "Revert", "problem-revert", () => act({ does: "revert" }), busy),
-    );
+    problem.append(element("span", "rv-review-problem-text", review.problem));
+    if (links && review.problemLog) {
+      const target = { kind: "gateway" } as const;
+      problem.append(button("rv-review-log", `${linkWords(target)} →`, "problem-log", () => openLog(target)));
+    }
+    problem.append(button("rv-review-revert rv-cbar-danger", "Revert", "problem-revert", () => act({ does: "revert" }), busy));
     box.append(problem);
   }
   const table = element("div", "rv-review-table");
@@ -77,7 +83,7 @@ function reviewBox(review: ReviewView, busy: boolean, act: Act): HTMLElement {
 }
 
 /** The whole bar for `view`; empty while nothing is staged. */
-function barParts(view: BarView, act: Act): HTMLElement[] {
+function barParts(view: BarView, act: Act, links: boolean): HTMLElement[] {
   if (!view.shown) {
     return [];
   }
@@ -117,7 +123,7 @@ function barParts(view: BarView, act: Act): HTMLElement[] {
     drawn.push(ask);
   }
   if (view.review !== null) {
-    drawn.push(reviewBox(view.review, view.busy, act));
+    drawn.push(reviewBox(view.review, view.busy, act, links));
   }
   return drawn;
 }
@@ -129,7 +135,7 @@ function focused(place: HTMLElement): string | undefined {
 }
 
 /** Draws the bar into `host`; gives what closes it. */
-export function draw(host: HTMLElement): Stop {
+export function draw(host: HTMLElement, context: Context): Stop {
   const place = element("div", "rv-cbar-wrap");
   place.hidden = true;
   host.append(place);
@@ -143,7 +149,7 @@ export function draw(host: HTMLElement): Stop {
     } else {
       wanted = focused(place) ?? wanted;
     }
-    place.replaceChildren(...barParts(view, (press) => void bar.press(press)));
+    place.replaceChildren(...barParts(view, (press) => void bar.press(press), context.mode === "browser"));
     place.hidden = !view.shown;
     const again = wanted === undefined ? null : place.querySelector<HTMLElement>(`[data-focus="${CSS.escape(wanted)}"]`);
     if (again !== null && !(again as HTMLButtonElement).disabled) {

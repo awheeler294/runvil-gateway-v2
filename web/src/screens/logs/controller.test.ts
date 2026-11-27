@@ -250,7 +250,7 @@ test("s20_36_the_lines_kept_are_the_newest_5000", async () => {
   const view = last(views);
   assert.equal(MAX_LINES, 5000);
   assert.equal(view.lines.length, 5000);
-  assert.deepEqual(view.lines[0], { n: 3, text: "line 3", kind: "" });
+  assert.deepEqual(view.lines[0], { n: 3, text: "line 3", kind: "", marked: false });
   assert.equal(view.lines[4999]?.text, "z");
   assert.equal(view.earlier, "Earlier lines are not shown: this is the end of the log (its last 5,000 lines). Export logs saves more.");
 });
@@ -313,5 +313,35 @@ test("s20_36_s21_7_follow_turned_on_during_the_first_read_waits_for_it", async (
   assert.equal(stand.timers.length, 1);
   assert.deepEqual(stand.asked, ["/admin/logs/sources", first, `${first}&cursor=c1.1`]);
   assert.deepEqual(last(views).lines.map((line) => line.text), ["a", "b"]);
+  screen.stop();
+});
+
+test("s20_36_a_link_from_an_error_chooses_that_models_log_with_the_quoted_lines_marked", async () => {
+  const answers = new Map<string, unknown>([
+    ["/admin/logs?source=llama-server%3Abb", read(["# llama-server.exe", "cudaMalloc failed: out of memory", "main: exiting due to model loading error"], { path: OLD.path })],
+    ["/admin/logs?source=gateway%3Acc", read(["2026-11-27 14:02:11.204  INFO gateway: starting"], { path: GATEWAY.path })],
+  ]);
+  const stand = standIns(answers);
+  const views: LogsView[] = [];
+  const screen = openLogs("browser", stand.deps, (view) => views.push(view), { kind: "model", name: "g", quoted: ["cudaMalloc failed: out of memory", "main: exiting due to model loading error"] });
+  await settle();
+  let view = last(views);
+  assert.equal(view.path, OLD.path, "the model's own log, not the default");
+  assert.deepEqual(
+    view.lines.map((line) => line.marked),
+    [false, true, true],
+  );
+  assert.equal(view.groups[0]?.sources.find((one) => one.on)?.id, OLD.id);
+  assert.ok(!stand.asked.includes("/admin/logs?source=llama-server%3Aaa"), "the default log is not read");
+  // Follow on, then a link to the Gateway's log: Follow goes off, nothing marked.
+  screen.follow();
+  const bottom = view.bottom;
+  screen.open({ kind: "gateway" });
+  await settle();
+  view = last(views);
+  assert.equal(view.path, GATEWAY.path);
+  assert.equal(view.follow, false);
+  assert.deepEqual(view.lines.map((line) => line.marked), [false]);
+  assert.ok(view.bottom > bottom, "the view goes to the marked lines, or the end, again");
   screen.stop();
 });

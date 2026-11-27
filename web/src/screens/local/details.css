@@ -226,6 +226,26 @@
   overflow-wrap: anywhere;
 }
 
+/* "Open its log →" under a failed model's error (decision 538), or the words in its place. */
+.rv-local-error-log {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.rv-local-log-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #8fb4ff;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.rv-local-log-aside {
+  color: var(--dim);
+}
+
 /* Parts of the panel not shown now (they are kept, never rebuilt). */
 .rv-local-details [hidden] {
   display: none !important;

@@ -9,12 +9,14 @@
 // problem, 409 for a hand edit, 500, 503) is shown in the review, the edit
 // still staged; a 412 shows the new review instead (E-3.4). Revert asks
 // first in the page's own panel (S-20.6); a 412 there shows the new review
-// with decision 477's words. After an apply needing a restart,
+// with decision 477's words. An Apply that failed (500) also links to the
+// Gateway's log (decision 538). After an apply needing a restart,
 // the restart notice is shown until the page is reopened.
 
 import type { ApplyOutcome, Changes, RevertOutcome } from "../../services/changes.ts";
 import { RESTART_LINE, RESTART_NOTICE, type Review, type ReviewRow } from "../../services/review.ts";
 import type { Stop } from "../../core/store.ts";
+import { applyTarget } from "../../services/log-links.ts";
 
 export type { ApplyOutcome, Changes, RevertOutcome, Review, ReviewRow };
 export { RESTART_LINE, RESTART_NOTICE };
@@ -79,6 +81,8 @@ export interface Press {
 export interface ReviewView {
   /** A refusal, or the hand edit, shown at its top; else `null`. */
   readonly problem: string | null;
+  /** Whether the problem is an Apply that failed (500), linked to the Gateway's log (decision 538). */
+  readonly problemLog: boolean;
   readonly rows: readonly ReviewRow[];
   /** S-20.21's restart line, or `null`. */
   readonly restartLine: string | null;
@@ -113,6 +117,8 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
   let open = false;
   let asking = false;
   let problem: string | null = null;
+  /** Whether the problem is a failed Apply's. */
+  let problemLog = false;
   /** The revision of the review the problem was shown over. */
   let problemAt: string | null = null;
   let closed = false;
@@ -135,6 +141,7 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
       review: open
         ? {
             problem: problem ?? (fileChanged ? HAND_EDIT : null),
+            problemLog: problem !== null && problemLog,
             rows: now.review?.rows ?? [],
             restartLine: now.review?.restartRequired === true ? RESTART_LINE : null,
           }
@@ -167,9 +174,12 @@ export function openBar(deps: BarDeps, show: (view: BarView) => void): Bar {
 
   /** Shows what an Apply or a Revert came to. */
   const outcome = (done: ApplyOutcome | RevertOutcome, staleWords: string | null): void => {
+    problemLog = false;
     switch (done.kind) {
       case "refused":
         problem = done.refusal.message;
+        // Only Apply's outcome comes without stale words.
+        problemLog = staleWords === null && applyTarget(done.refusal.status) !== null;
         open = true;
         break;
       case "stale":

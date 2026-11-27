@@ -8,17 +8,20 @@
 // progress says it ended. "Unload" sends `POST /admin/unload-model`
 // (S-10.8); during a load it cancels it (S-10.9). "Remove from disk" sends
 // `POST /admin/library/remove` (S-20.12) and says what it freed.
-// Afterwards the list and the title bar are asked again.
+// Afterwards the list and the title bar are asked again. A failed load's
+// red notice links to its log (decision 538).
 
 import type { Answer } from "../core/bridge.ts";
 import type { Method } from "../types/routes.ts";
 import type { PathOf } from "../core/api.ts";
-import { report, send } from "../core/api.ts";
+import { pageMode, report, send } from "../core/api.ts";
 import { SYSTEM } from "../core/hardware.ts";
-import { notify } from "../core/notices.ts";
+import { type NoticeExtra, notify } from "../core/notices.ts";
 import { askAgain, every } from "../core/poll.ts";
 import { type Stop, type Watchable, makeStore } from "../core/store.ts";
 import { library } from "./library.ts";
+import { failedLoadExtra } from "./log-links.ts";
+import { readRefusal } from "./refusals.ts";
 
 /** How often a load's progress is asked (S-20.11). */
 export const PROGRESS_EVERY_MS = 700;
@@ -155,8 +158,10 @@ export interface LoadsDeps {
   refreshed(): Promise<void>;
   /** Done when `work` is, or after `ms`, whichever comes first. */
   limit(work: Promise<void>, ms: number): Promise<void>;
-  /** Shows a green or red notice. */
-  notify(kind: "success" | "error", text: string): void;
+  /** Shows a green or red notice, with what it carries. */
+  notify(kind: "success" | "error", text: string, extra?: NoticeExtra): void;
+  /** What the red notice of `name`'s failed load with `error` carries: the link to its log (decision 538). */
+  failedLoad(name: string, error: string): NoticeExtra;
 }
 
 /** The loads' store. */
@@ -240,7 +245,7 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
       job.end();
     } else if ((read.phase === "failed" || read.phase === "unloaded") && job.seenActive) {
       if (read.phase === "failed" && read.error !== null) {
-        deps.notify("error", read.error);
+        deps.notify("error", read.error, deps.failedLoad(name, read.error));
       }
       job.end();
     }
@@ -284,6 +289,12 @@ export function loadsStore(deps: LoadsDeps): LoadsStore {
           job.gaveUp = true;
           await ended;
         } else {
+          // A failed load (S-10.28): its notice links to its log; the
+          // reading below then shows the same words only once.
+          const refusal = readRefusal(answer);
+          if (refusal?.code === "model_load_failed") {
+            deps.notify("error", refusal.message, deps.failedLoad(name, refusal.message));
+          }
           const evicted = readEvicted(deps.report(answer));
           if (evicted.length > 0) {
             deps.notify("success", `Unloaded ${evicted.join(", ")} to make room.`);
@@ -365,4 +376,5 @@ export const loads: LoadsStore = loadsStore({
   },
   limit: within,
   notify,
+  failedLoad: (name, error) => failedLoadExtra(name, error, pageMode()),
 });

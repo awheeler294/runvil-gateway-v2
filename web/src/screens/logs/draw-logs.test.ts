@@ -37,9 +37,9 @@ const VIEW: Shown = {
   status: "ok",
   message: null,
   lines: [
-    { n: 1, text: "# llama-server.exe --api-key <redacted>", kind: "cmd" },
-    { n: 2, text: "<img src=x> failed: out of memory", kind: "err" },
-    { n: 3, text: "main: listening", kind: "" },
+    { n: 1, text: "# llama-server.exe --api-key <redacted>", kind: "cmd", marked: false },
+    { n: 2, text: "<img src=x> failed: out of memory", kind: "err", marked: false },
+    { n: 3, text: "main: listening", kind: "", marked: false },
   ],
   dividers: [{ before: 3, text: "This log started again here." }],
   earlier: "Earlier lines are not shown: this is the end of the log (its last 3 lines). Export logs saves more.",
@@ -73,7 +73,6 @@ const texts = (host: HTMLElement, selector: string): string[] =>
 
 test("s20_36_inside_workshops_panel_only_the_one_line", () => {
   const { host } = drawn({ kind: "panel", line: "Open it in a browser." });
-  assert.deepEqual(texts(host, ".rv-logs-title"), ["Logs"]);
   assert.deepEqual(texts(host, ".rv-logs-panel-only"), ["Open it in a browser."]);
   assert.equal(host.querySelector(".rv-logs-wrap"), null);
   assert.equal(host.querySelector("button"), null);
@@ -153,13 +152,22 @@ test("s20_36_new_lines_while_following_are_added_below_the_ones_drawn", () => {
     ...VIEW,
     earlier: null,
     follow: true,
-    lines: [...VIEW.lines, { n: 4, text: "slot release", kind: "" }],
+    lines: [...VIEW.lines, { n: 4, text: "slot release", kind: "", marked: false }],
     dividers: [{ before: 4, text: "Some lines were skipped" }],
   });
   assert.equal(host.querySelector(".rv-logs-ln"), first, "the lines drawn stay");
   assert.deepEqual(texts(host, ".rv-logs-lines > *").slice(-2), ["Some lines were skipped", "4slot release"]);
   assert.ok(host.querySelector(".rv-logs-lines > :last-child")?.classList.contains("rv-logs-new"));
   // Another log: drawn afresh.
-  update({ ...VIEW, earlier: null, dividers: [], bottom: 2, lines: [{ n: 1, text: "other", kind: "" }] });
+  update({ ...VIEW, earlier: null, dividers: [], bottom: 2, lines: [{ n: 1, text: "other", kind: "", marked: false }] });
   assert.deepEqual(texts(host, ".rv-logs-lines > *"), ["1other"]);
+});
+
+test("s20_36_the_lines_an_error_quotes_are_marked_red", () => {
+  const { host } = drawn({ ...VIEW, lines: [VIEW.lines[0], { n: 2, text: "cudaMalloc failed", kind: "err" as const, marked: true }].filter((line) => line !== undefined) });
+  const rows = Array.from(host.querySelectorAll(".rv-logs-ln"));
+  assert.deepEqual(
+    rows.map((row) => row.className),
+    ["rv-logs-ln rv-logs-cmd", "rv-logs-ln rv-logs-err rv-logs-hl"],
+  );
 });

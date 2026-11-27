@@ -157,7 +157,7 @@ test("s20_21_s20_6_apply_shows_applying_then_closes_and_the_restart_notice_stays
   assert.equal(f.view()?.shown, false);
 });
 
-test("s20_21_e1_3_s2_9_every_refusal_is_shown_in_the_review_and_the_bar_stays", async () => {
+test("s20_21_e1_3_s2_9_s20_36_every_refusal_is_shown_in_the_review_and_only_a_failed_apply_links_to_the_log", async () => {
   for (const [status, code, message] of [
     [409, "config_file_changed", "gateway.toml was changed by hand after these changes were staged: stage them again or revert them."],
     [422, "config_write_rejected", "in config: 2 problem(s): timeouts.load_stall_seconds must be at least 1; model name \"a\" is used more than once"],
@@ -170,6 +170,7 @@ test("s20_21_e1_3_s2_9_every_refusal_is_shown_in_the_review_and_the_bar_stays", 
     await f.bar.press({ does: "apply" });
     assert.equal(f.view()?.shown, true, code);
     assert.equal(f.view()?.review?.problem, message, `${code}: the review opens with the message`);
+    assert.equal(f.view()?.review?.problemLog, status === 500, `${code}: the Gateway's log is linked only when the apply failed (decision 538)`);
     f.applies.push({ kind: "applied", restartRequired: false });
     const again = f.bar.press({ does: "apply" });
     assert.equal(f.view()?.review?.problem, null, `${code}: gone when Apply is pressed again`);
@@ -224,6 +225,7 @@ test("s20_21_s20_6_revert_asks_first_in_the_pages_own_panel", async () => {
   await f.bar.press({ does: "yes" });
   assert.equal(f.view()?.question, null);
   assert.equal(f.view()?.review?.problem, "gateway.toml.next could not be deleted");
+  assert.equal(f.view()?.review?.problemLog, false, "a failed Revert links to no log");
 
   f.reverts.push({ kind: "stale", review: review(2) });
   await f.bar.press({ does: "revert" });

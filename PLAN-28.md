@@ -273,6 +273,8 @@ Accepted from the 17.5 build and review (conductor, 2026-11-27): **587** running
 
 Accepted from the 17.6 build and review (conductor, 2026-11-27): **595** the list of logs is read when the screen opens and when a log is chosen, and Follow reads only the chosen log; **596** at most 5,000 lines stay on screen; **597** a model server line is red on "fail", "error", "out of memory" or "exiting", amber on "warn" or "warning"; **598** the "keeps failing" debug line is written once, at the third failure in a row; **599** generation speed comes from `/slots`, else from `tokens_predicted_total`; **600** the export note keeps the sketch's "to your Downloads folder"; **601** the chats wording under the title waits for 17.7.
 
+Accepted from the 17.7 build and review (conductor, 2026-11-27): **602** "idle" shows as a plain "Idle" pill; **603** the online-model note shows for a finished row with no speeds whose model is not local; **604** a link to gateway.log marks no lines; **605** 503 `apply_cancelled`, 422 and 409 get no link; **606** a Requests row links to a log only when its own error is that model's failed load; **607** the Requests list is read every 2 s while the Logs screen shows (either tab), so the tab count stays right.
+
 ## Question for the owner
 
 Conductor: built meanwhile as recommended (decision 579, open for the owner): the monitor hides the Gateway's own key and the saved keys by their exact value, and leaves other text as written.
@@ -523,3 +525,66 @@ tab.
   for that read, so it never reads without a cursor.
 - The export browser test allows the browser's own line for the expected
   429, once, and nothing else.
+
+## Done: 17.7 (milestone 17.7)
+
+Part 17.10 of this plan: the Requests tab and the "Open its log" links (the
+page only; no route or Rust code changed).
+
+**What the Gateway's page now does.**
+- **Two tabs on the Logs screen** (`#/logs`, as the approved sketch):
+  "Logs" first and "Requests" with its count. The note under the title now
+  also names "the recent chats sent to the Gateway" (decision 601).
+- **The Requests tab** (S-21.21 to S-21.23 on the page).
+  - The status line: Generating, Ready or Idle; the model loaded and its
+    context (or "No model loaded"); the queue; "Recording: on", or "Recording
+    is off" with where to change it; "Clear finished".
+  - The table: Started (local time), Model with the first line of its
+    prompt (the first "user:" line, decision 538), Route, From, Status, Time,
+    Tokens in → out, Speed. It reads again every 2 seconds while the screen
+    shows.
+  - A row opens to show its error, prompt and reply ("still writing" while it
+    runs, read again until it ends). It also shows the let-go and 12,000-
+    character notes and its numbers. An online model's row says its provider
+    gives no speeds.
+  - "Clear finished" asks first, in the page, then clears and reads again.
+  - Prompts, replies and errors are set as text only; markup in a prompt
+    shows as written.
+  - Inside Workshop's panel the tab shows only the one line and calls
+    nothing.
+- **Links from errors (decision 538).**
+  - A failed load opens that model's newest model server log, with the
+    lines its error quotes marked red and shown, Follow off. This applies to
+    Local's failed model, the load's red notice (502 `model_load_failed` or
+    the progress) and an error row in Requests whose local model is now
+    "failed".
+  - A failed load that quotes no output (it could not start) and an Apply
+    that failed with a 500 open the current gateway.log, nothing marked.
+  - A cancelled Apply (503), a refused setting (422), a hand edit (409) and
+    other errors get no link.
+  - Inside Workshop's panel the failed model's error and notice say "To see
+    its whole log, open Settings in a browser from the tray." instead.
+  - The chosen log is kept in the page's memory, not the address.
+
+**Files.**
+- New: `web/src/services/{requests,log-links}.ts` with tests;
+  `web/src/screens/logs/{requests,draw-requests}.ts` with tests,
+  `requests.css`; `web/tests/requests.spec.ts` (browser, not run here).
+- Changed: `core/notices.ts` (an optional link or aside) with its test;
+  `core/api.ts` (`pageMode`); `parts/notices/{draw.ts,notices.css}`;
+  `parts/changes/{controller.ts,draw.ts,bar.css}` with the controller test;
+  `screens/local/{draw.ts,draw-details.ts,details.css}`;
+  `services/loads.ts` with its test;
+  `screens/logs/{controller.ts,draw.ts,draw-logs.ts,logs.css,register.ts}`
+  with their tests (the title moved from `draw-logs.ts` to `draw.ts`);
+  `web/tests/logs.spec.ts` (the panel line is now looked for in the Logs
+  tab); `web/dist`.
+
+**Left:** nothing of this plan. S-21.14 and S-21.21 stay partly built as
+not-yet-built.txt says (no lines removed by this part, as planned).
+
+**Review fixes (17.7).**
+- A Requests row links to its model's log only when its own error is that
+  model's failed load (`model "<name>": …`), and the model is still failed.
+- A link's kept log is dropped when the Logs screen does not take it
+  within 5 seconds, so a later visit shows the default log.

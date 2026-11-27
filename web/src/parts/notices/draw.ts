@@ -1,4 +1,6 @@
-// Draws the notices the core keeps (core/notices.ts), again at each change.
+// Draws the notices the core keeps (core/notices.ts), again at each change;
+// a notice's link ("Open its log →", decision 538) closes it and opens the
+// log, and its aside shows dim in the link's place.
 
 import { element } from "../../core/frame.ts";
 import { type Shown, UNREACHABLE, dismiss, watch } from "../../core/notices.ts";
@@ -30,6 +32,19 @@ function lines(now: Shown): HTMLElement[] {
   }
   for (const notice of now.notices) {
     const shown = line(notice.kind === "error" ? "rv-error" : "rv-success", notice.kind === "error" ? "alert" : "status", notice.text);
+    const { link } = notice;
+    if (link !== undefined) {
+      const go = element("button", "rv-notice-link", `${link.label} →`);
+      go.type = "button";
+      go.addEventListener("click", () => {
+        dismiss(notice);
+        link.open();
+      });
+      shown.append(go);
+    }
+    if (notice.aside !== undefined) {
+      shown.append(element("span", "rv-notice-aside", notice.aside));
+    }
     const close = element("button", "rv-notice-close", "✕");
     close.type = "button";
     close.title = "Close";

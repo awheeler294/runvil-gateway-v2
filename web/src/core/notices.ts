@@ -6,8 +6,22 @@
 
 import type { Stop } from "./store.ts";
 
+/** A link at a notice's end (decision 538: "Open its log"). */
+export interface NoticeLink {
+  readonly label: string;
+  readonly open: () => void;
+}
+
+/** What a notice may carry besides its words. */
+export interface NoticeExtra {
+  /** A link at its end. */
+  readonly link?: NoticeLink;
+  /** Words in the link's place (inside Workshop's panel), shown dim. */
+  readonly aside?: string;
+}
+
 /** A red (error) or green (success) notice. */
-export interface Notice {
+export interface Notice extends NoticeExtra {
   readonly kind: "error" | "success";
   /** Its words, always shown as text. */
   readonly text: string;
@@ -40,12 +54,12 @@ function change(next: Shown): void {
   }
 }
 
-/** Adds a notice, unless the same one is already shown. */
-export function notify(kind: Notice["kind"], text: string): void {
+/** Adds a notice, with its link or aside, unless one with the same words is already shown. */
+export function notify(kind: Notice["kind"], text: string, extra: NoticeExtra = {}): void {
   if (shown.notices.some((notice) => notice.kind === kind && notice.text === text)) {
     return;
   }
-  change({ ...shown, notices: [...shown.notices, { kind, text }] });
+  change({ ...shown, notices: [...shown.notices, { kind, text, ...extra }] });
 }
 
 /** Removes every red and green notice (not the banner, the alert or the restart notice). */

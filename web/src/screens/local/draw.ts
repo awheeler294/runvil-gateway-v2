@@ -70,7 +70,7 @@ export function draw(host: HTMLElement, context: Context): Stop {
   const add = element("a", "rv-local-add", "＋ Add a model");
   add.href = "#/discover";
   controls.append(folders, add);
-  const showDetails = drawDetails(details, (does) => local?.press(does));
+  const showDetails = drawDetails(details, (does) => local?.press(does), context.mode);
   local = openLocal(
     {
       library,

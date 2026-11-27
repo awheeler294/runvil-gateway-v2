@@ -126,7 +126,8 @@ function fakeLoads() {
         void work.then(done);
       });
     },
-    notify: (kind, text) => notices.push(`${kind}: ${text}`),
+    notify: (kind, text, extra) => notices.push(`${kind}: ${text}${extra?.aside === undefined ? "" : ` [${extra.aside}]`}`),
+    failedLoad: (name, error) => ({ aside: `the log of ${name} for ${error}` }),
   });
   return {
     store,
@@ -230,8 +231,24 @@ test("s20_11_a_load_followed_by_progress_that_fails_shows_its_error", async () =
   await fake.tick();
   await fake.answer(PROGRESS, progress("failed", null, "out of memory"));
   await loading;
-  assert.deepEqual(fake.notices, ["error: out of memory"]);
+  assert.deepEqual(fake.notices, [`error: out of memory [the log of ${NAME} for out of memory]`], "with its link (decision 538)");
   assert.deepEqual(fake.store.now(), {});
+  stop();
+});
+
+test("s20_36_a_load_that_failed_shows_its_error_with_the_link_to_its_log", async () => {
+  const fake = fakeLoads();
+  const stop = fake.store.watch(() => {});
+  const loading = fake.store.load("m");
+  const error = 'model "m": llama-server exited during load (exit code: 1). Last output:\nout of memory';
+  await fake.answer(POST_LOAD, {
+    status: 502,
+    body: JSON.stringify({ error: { message: error, type: "server_error", code: "model_load_failed" } }),
+    contentType: JSON_TYPE,
+  });
+  await loading;
+  assert.deepEqual(fake.notices, [`error: ${error} [the log of m for ${error}]`]);
+  assert.deepEqual(fake.reported, [502], "read as S-20.6 says too (the same words are shown once)");
   stop();
 });
 

@@ -21,3 +21,6 @@ on what's new. Newest last.
 - **17.6, feature 28 (Logs) part c: the Logs screen, and speed lines.**
   Logs is now in the left menu: pick the Gateway's log or a model's log, read it with errors in red, Follow it live, or Export all logs as one ZIP (keys show as "redacted");
   every 10 seconds the Gateway's log also gets each loaded model's speed (`stats_interval_seconds`, 0 = off). The Requests tab comes in 17.7.
+- **17.7, feature 28 (Logs) part d: the Requests tab, and "Open its log" links.**
+  Logs now has a Requests tab listing recent chats (first line of the prompt, model, time, tokens, speed); click one to see its prompt, reply and numbers. "Clear finished" asks first.
+  A model that failed to load now has "Open its log" on Local and in its red notice, which opens that model's log with the problem lines in red. Feature 28 is done.

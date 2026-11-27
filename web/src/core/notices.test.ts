@@ -46,3 +46,23 @@ test("s20_6_the_notices_are_cleared_but_not_the_restart_notice_or_banner", () =>
   assert.equal(now?.restart, "Restart the Gateway for these changes: Quit it from the tray and start it again.");
   stop();
 });
+
+test("s20_36_a_notice_can_carry_a_link_to_a_log_or_words_in_its_place", () => {
+  const heard: Shown[] = [];
+  const stop = watch((now) => heard.push(now));
+  let opened = 0;
+  const open = (): void => {
+    opened += 1;
+  };
+  notify("error", "gemma could not load.", { link: { label: "Open its log", open } });
+  notify("error", "gemma could not load.");
+  const shown = heard.at(-1)?.notices;
+  assert.equal(shown?.length, 1, "the same words are shown once, with the link");
+  assert.equal(shown?.[0]?.link?.label, "Open its log");
+  shown?.[0]?.link?.open();
+  assert.equal(opened, 1);
+  notify("error", "in the panel", { aside: "To see its whole log, open Settings in a browser from the tray." });
+  assert.equal(heard.at(-1)?.notices.at(-1)?.aside, "To see its whole log, open Settings in a browser from the tray.");
+  clearNotices();
+  stop();
+});
