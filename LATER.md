@@ -293,3 +293,12 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   a proxy, feature 30). S-16.32 lets the owner give a context size, but
   S-20.20 gives the page no box for it (decision 408). A spec question:
   SPEC-QUESTIONS.md row 47.
+
+## From the owner's answers of 2026-11-26 (decision 512)
+
+- **Empty text parts in an Anthropic chat:** a user message whose content
+  is a list holding only empty text parts is still sent (Anthropic refuses
+  it); leave those parts out too, as a user's empty message already is
+  (decision 477).
+- **Download links on Settings > API:** links to download the OpenAPI file
+  and the settings schema (the approved sketch's extra, not in the spec).

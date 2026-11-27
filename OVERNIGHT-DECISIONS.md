@@ -2932,3 +2932,26 @@ The owner is asleep; these are within the spec and easy to change later.
    error, the stopped Gateway waits up to 10 minutes for a llama.cpp
    install, update or switch still running before it lets go of its lock
    (16.24, as built).
+
+512. **The owner's answers of 2026-11-26 (evening):** yes to every
+   recommendation. (1) Brave is never asked for more than 20 results
+   (SPEC-QUESTIONS.md row 50). (2) Helpers may read Brave Search API's
+   public documentation pages the spec links, only for field names
+   (CLAUDE.md). (3) The Settings > API sketch is approved: the same view at
+   /docs; inside Workshop's panel it says to open Settings from the tray;
+   it stands in for the spec's "API reference" link in About; the two
+   download links go to LATER.md. (4) The Model folders v2 sketch is
+   approved: a "Model folders" button beside "+ Add a model" with its own
+   screen; the orange bar and "Not applied yet". (5) The swap installer
+   (PLAN-SWAP-INSTALLER.md) is approved as proposed: a new top-level area
+   crates/swap-installer; `Swap-In-New-Gateway.exe`; it may read (never
+   write) the one registry value Workshop's installer writes; it offers a
+   backup of .runvil without models; it only asks the user to quit, never
+   stops a program; the two .cmd files retire after the owner has tried
+   it; Windows message boxes; not signed for now. (6) llama.cpp's
+   `--alias` gets the public name (S-9.9; SPEC-QUESTIONS.md row 51).
+   (7) Files added while the Gateway runs are matched after the library's
+   next look; feature 10 in five milestones. (8) Leaving empty text parts
+   out of an Anthropic chat goes to LATER.md. (9) A web search `base_url`
+   with plain `http://` is refused unless it is on this computer, so the
+   Brave key never travels unencrypted (SPEC-QUESTIONS.md row 52).

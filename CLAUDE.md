@@ -21,6 +21,9 @@ developer: report briefly and in plain language. The current plan is
   SPEC-QUESTIONS.md.
 - Chromium's public source code (the owner's OK, 2026-11-19), only to
   solve the Chrome blank-password check in KNOWN-PROBLEMS.md.
+- Brave Search API's public documentation pages that the spec links (the
+  owner's OK, 2026-11-26, decision 512), only for the field names in
+  Brave's search answers and error bodies.
 - In the public repo github.com/cppalliance/tools-public, folder
   exhibits/what-to-steal, only these three reports (the owner's OK,
   2026-11-19): the UI-stack report, the single-crate SPA servers report and
