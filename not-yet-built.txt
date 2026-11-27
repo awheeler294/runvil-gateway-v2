@@ -534,7 +534,6 @@ S-19.35  partly built: on Linux and macOS, a hard-linked file counted once all i
 S-19.38  partly built: a save being written is not kept and the kept saved conversations (S-10.20) are not dropped, since saving before an idle unload is not built yet (S-10.18, feature 11); files already in `runtime/llama-slots` are cleared
 S-19.39
 S-19.40  partly built: only the default cache when another is set; the earlier locations in `hf-cache-history.toml` (S-2.17 says that list is used only for cache sizes: asked) and "an older cache location some tools used" (not named in the spec: asked)
-S-19.41
 S-19.42
 S-19.43  partly built: "the preview counts it" (S-19.28): the preview names models only by repo and version, which a file put in by hand has not, so it is never counted there (asked; the page shows the row's size)
 S-19.44

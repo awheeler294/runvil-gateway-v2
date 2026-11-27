@@ -10,7 +10,7 @@ import { draw } from "./draw.ts";
 registerScreen({
   hash: "#/settings",
   title: "Settings",
-  menu: { label: "Settings", icon: "⚙" },
+  menu: { label: "Settings", icon: "⚙", order: 60 },
   modes: ["browser", "panel"],
   subpages: (mode) => sectionsFor(mode).map((section) => section.key),
   render: draw,

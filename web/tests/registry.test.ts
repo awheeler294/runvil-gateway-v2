@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Part, type Screen, partsFor, registerPart, registerScreen, screensFor, sectionsFor } from "../src/core/registry.ts";
+import { type Part, type Screen, menuFor, partsFor, registerPart, registerScreen, screensFor, sectionsFor } from "../src/core/registry.ts";
 import { findScreen } from "../src/core/router.ts";
 
 const draw = (): void => {};
@@ -84,4 +84,29 @@ test("page_router_finds_a_screen_by_its_address_or_a_sub_address_it_answers", ()
   assert.deepEqual(found("#/settings/elsewhere", "browser"), ["#/local", "#/local"]);
   assert.deepEqual(found("#/settings/one/more", "browser"), ["#/local", "#/local"]);
   assert.deepEqual(found("#/nowhere", "panel"), ["#/local", "#/local"]);
+});
+
+test("page_registry_lists_the_rail_items_by_their_menu_order", () => {
+  // Decision 533: Local, Remote, Profiles, Logs, API, Settings, whatever order they sign up in.
+  const item = (hash: string, label: string, order: number, modes: Screen["modes"] = ["browser", "panel"]): Screen => ({
+    hash,
+    title: label,
+    menu: { label, icon: "·", order },
+    modes,
+    render: draw,
+  });
+  registerScreen(item("#/rail-api", "API", 50));
+  registerScreen(item("#/rail-settings", "Settings", 60));
+  registerScreen(item("#/rail-local", "Local", 10));
+  registerScreen(item("#/rail-logs", "Logs", 40, ["browser"]));
+  registerScreen(item("#/rail-remote", "Remote", 20));
+  assert.deepEqual(
+    menuFor("browser").map((one) => one.menu?.label),
+    ["Local", "Remote", "Logs", "API", "Settings"],
+  );
+  assert.deepEqual(
+    menuFor("panel").map((one) => one.menu?.label),
+    ["Local", "Remote", "API", "Settings"],
+    "only the screens with a rail item that show in the mode",
+  );
 });

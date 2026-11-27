@@ -1,10 +1,12 @@
-// The API section's controller (controller.ts, E-2.4, C-8.4, decisions 512
-// and 519): inside Workshop's panel only the one line and no call at all;
-// in a browser the description read once, the first group open, every group
-// open while filtering with "n of N", a route opened with its first answer,
-// the answers switched, and "No route matches …"; the settings schema read
-// once with it, the Settings reference tab and its filter, "No setting
-// matches …" (16.42). Node's own test runner.
+// The API screen's controller (controller.ts, E-2.4, C-8.4, decisions 512,
+// 519, 532 and 533): inside Workshop's panel only the one line and no call
+// at all; in a browser the description read once, the first group open,
+// every group open while filtering with "n of N", a route opened with its
+// first answer, the answers switched, and "No route matches …"; the settings
+// schema read once with it, the Settings reference tab and its filter, "No
+// setting matches …" (16.42); its section cards open and close like the
+// route groups, the first open, and "Expand all" and "Collapse all" on both
+// tabs (16.48). Node's own test runner.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -49,7 +51,7 @@ const SCHEMA = {
 };
 
 /** The section opened in `mode` against a fake description and schema; its views and calls. */
-function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: unknown = SCHEMA, place: Place = "settings") {
+function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: unknown = SCHEMA, place: Place = "screen") {
   const views: ApiView[] = [];
   let calls = 0;
   let schemaCalls = 0;
@@ -96,8 +98,8 @@ test("e2_4_panel_shows_only_the_line", async () => {
   assert.equal(panel.views.length, 1);
 });
 
-test("e2_4_open_in_a_new_tab_leads_to_docs_only_from_settings_in_a_browser", async () => {
-  // Settings > API in a browser: the button opens /docs (decision 512).
+test("e2_4_open_in_a_new_tab_leads_to_docs_only_from_the_api_screen_in_a_browser", async () => {
+  // The API screen in a browser: the button opens /docs (decisions 512 and 533).
   const settings = opened("browser");
   await settings.answer();
   assert.equal(DOCS_PATH, "/docs");
@@ -222,6 +224,11 @@ test("e2_4_the_settings_reference_is_read_once_with_the_description", async () =
       ["[hf]", ["token"]],
     ],
   );
+  assert.deepEqual(
+    view.sections.map((section) => section.open),
+    [true, false],
+    "the first card open, like the route groups (decision 532)",
+  );
   assert.equal(view.count, null, "the sketch shows no count on this tab");
   assert.equal(view.empty, null);
   // The filter: every word in the section, key or meaning.
@@ -231,6 +238,14 @@ test("e2_4_the_settings_reference_is_read_once_with_the_description", async () =
     view.sections.map((section) => [section.name, section.rows.map((row) => row.key)]),
     [["[server]", ["request_monitor"]]],
   );
+  tab.section.press({ does: "filter", text: "token" });
+  assert.deepEqual(
+    tab.last().sections.map((section) => [section.name, section.open]),
+    [["[hf]", true]],
+    "every card open while filtering, like the route groups",
+  );
+  tab.section.press({ does: "filter", text: "server keep" });
+  view = tab.last();
   assert.equal(view.count, null);
   tab.section.press({ does: "filter", text: "teleport" });
   view = tab.last();
@@ -256,4 +271,107 @@ test("e2_4_a_schema_that_cannot_be_read_leaves_the_routes_working", async () => 
   // The reason was shown by the page's calls; the tab stays empty, without "No setting matches".
   assert.deepEqual(view.sections, []);
   assert.equal(view.empty, null);
+});
+
+test("e2_4_the_settings_reference_cards_open_and_close", async () => {
+  const tab = opened("browser");
+  await tab.answer();
+  tab.section.press({ does: "tab", tab: "settings" });
+  tab.section.press({ does: "section", name: "[hf]" });
+  tab.section.press({ does: "section", name: "[server]" });
+  assert.deepEqual(
+    tab.last().sections.map((section) => [section.name, section.open]),
+    [
+      ["[server]", false],
+      ["[hf]", true],
+    ],
+  );
+  // What was opened is kept when the tabs switch.
+  tab.section.press({ does: "tab", tab: "routes" });
+  tab.section.press({ does: "tab", tab: "settings" });
+  assert.deepEqual(
+    tab.last().sections.map((section) => section.open),
+    [false, true],
+  );
+});
+
+test("e2_4_expand_all_and_collapse_all_on_the_routes_tab", async () => {
+  const tab = opened("browser");
+  await tab.answer();
+  let view = tab.last();
+  assert.deepEqual([view.canExpand, view.canCollapse], [true, true], "the first group open, the second closed");
+  tab.section.press({ does: "route", key: "GET /admin/config" });
+  tab.section.press({ does: "all", open: true });
+  view = tab.last();
+  assert.deepEqual(
+    view.groups.map((group) => group.open),
+    [true, true],
+  );
+  assert.equal(view.opened, "GET /admin/config", "Expand all keeps the opened route");
+  assert.deepEqual([view.canExpand, view.canCollapse], [false, true]);
+  tab.section.press({ does: "all", open: false });
+  view = tab.last();
+  assert.deepEqual(
+    view.groups.map((group) => group.open),
+    [false, false],
+  );
+  assert.deepEqual([view.opened, view.status], [null, null], "Collapse all closes the opened route too");
+  assert.deepEqual([view.canExpand, view.canCollapse], [true, false]);
+  // While filtering every group is open, so both buttons rest.
+  tab.section.press({ does: "filter", text: "download" });
+  view = tab.last();
+  assert.deepEqual([view.canExpand, view.canCollapse], [false, false]);
+  tab.section.press({ does: "all", open: false });
+  assert.deepEqual(
+    tab.last().groups.map((group) => group.open),
+    [true],
+  );
+  // Nothing matches: nothing to open or close.
+  tab.section.press({ does: "filter", text: "" });
+  tab.section.press({ does: "filter", text: "teleport" });
+  assert.deepEqual([tab.last().canExpand, tab.last().canCollapse], [false, false]);
+  // The filter cleared: the groups as they were left.
+  tab.section.press({ does: "filter", text: "" });
+  assert.deepEqual(
+    tab.last().groups.map((group) => group.open),
+    [false, false],
+  );
+});
+
+test("e2_4_expand_all_and_collapse_all_on_the_settings_reference_tab", async () => {
+  const tab = opened("browser");
+  await tab.answer();
+  tab.section.press({ does: "tab", tab: "settings" });
+  tab.section.press({ does: "all", open: true });
+  let view = tab.last();
+  assert.deepEqual(
+    view.sections.map((section) => section.open),
+    [true, true],
+  );
+  assert.deepEqual([view.canExpand, view.canCollapse], [false, true]);
+  assert.deepEqual(
+    view.groups.map((group) => group.open),
+    [],
+    "the routes' groups are not touched",
+  );
+  tab.section.press({ does: "all", open: false });
+  view = tab.last();
+  assert.deepEqual(
+    view.sections.map((section) => section.open),
+    [false, false],
+  );
+  assert.deepEqual([view.canExpand, view.canCollapse], [true, false]);
+  tab.section.press({ does: "tab", tab: "routes" });
+  assert.deepEqual(
+    tab.last().groups.map((group) => group.open),
+    [true, false],
+    "the route groups as they were",
+  );
+  // A schema not read: nothing to open or close on that tab.
+  const failed = opened("browser", DOCUMENT, null);
+  await failed.answer();
+  failed.section.press({ does: "tab", tab: "settings" });
+  assert.deepEqual([failed.last().canExpand, failed.last().canCollapse], [false, false]);
+  failed.section.press({ does: "all", open: true });
+  assert.deepEqual(failed.last().sections, []);
 });

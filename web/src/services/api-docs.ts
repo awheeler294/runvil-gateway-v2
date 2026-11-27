@@ -1,5 +1,5 @@
 // Reading the Gateway's API description (`GET /openapi.json`, E-2.1, E-2.2)
-// into the rows Settings > API shows (E-2.4, the approved sketch
+// into the rows the API screen shows (E-2.4, the approved sketch
 // sketches/settings-api.html): the routes grouped by tag in the document's
 // order; each route's method, path, name, description, sign-in (decision
 // 518), marks in plain words with the code name on hover, parameters,

@@ -2993,3 +2993,42 @@ The owner is asleep; these are within the spec and easy to change later.
    Model folders' "Slow" after 5 s), then Try it (sketch first, the owner's
    OK before building), then the two web search leftovers (16.49), then the
    rest of the Opus work (items 9 to 15).
+
+536. **Order change (the owner, 2026-11-27): the visible parts of the page
+   first.** 1) API as its own menu item (16.48); 2) Try it; 3) Logs with the
+   request monitor (28); 4) Profiles as its own menu item, split out of
+   feature 35 (the Secrets, Security and Gateway screens stay in 35, later);
+   then the two web search leftovers (16.49), security extras (27), and the
+   rest of the Opus work as planned. The Logs and Profiles sketches are drawn
+   early so the owner can review them in time. ROADMAP-ORDER.md updated.
+   Dependencies: 28 needs nothing later; Profiles' "Before" items (4, 5, 26)
+   are done, but its speech-model part waits for 32 (Fable work).
+
+537. **The Try it sketch is approved (the owner, 2026-11-27),**
+   sketches/api-try-it.html, with all seven recommendations: (1) the first
+   version offers reading requests (GET) only; changing requests come next,
+   each with "Are you sure?"; (2) no Try it for POST /shutdown, and a red
+   "Are you sure?" for apply, unload, clearing caches and removing model
+   files; (3) no Try it for routes whose body or header is a key, and key
+   headers left out; (4) the answer shows only content type, size and ETag
+   among the headers; (5) no Try it for endless answers (GET
+   /admin/progress), and chats are sent whole (not streamed); (6) POSTs that
+   change no settings (chat, web search, token check) come in the second
+   version with a lighter warning that an online provider may charge;
+   (7) Try it on /docs too.
+
+538. **The Logs and Profiles sketches are approved (the owner, 2026-11-27),**
+   with their recommendations. Logs (sketches/logs.html): a filter box by
+   level or words goes to the later list; the Requests list shows the first
+   line of each prompt; failed loads link to that model's log, a failed start
+   or Apply to the Gateway's log, other errors to none; the address is
+   `#/logs` (SPEC-QUESTIONS row 46). Profiles (sketches/profiles.html):
+   profiles waiting for Apply are shown with Activate greyed until applied;
+   Remove sits inside Edit and asks first; renaming or removing the profile
+   the Gateway starts with only warns; a profile keeps its model order, new
+   ticks go last; speech models wait for feature 32.
+
+539. **The API page's code moves to screens (the owner, 2026-11-27):** with
+   API as its own menu item (decision 533), `web/src/parts/api/` moves to
+   `web/src/screens/api/` (only screens sit in the rail); approved as a move
+   between code areas (CLAUDE.md). 16.48.

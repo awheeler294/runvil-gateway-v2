@@ -1,7 +1,7 @@
 // The page's two registries (PLAN-MVP2.md, "Page side"): each screen and
 // each part signs itself up here from its own folder's register.ts, and the
-// frame, the rail, the router and the Settings list are built from what
-// signed up. A part goes into the frame (the title bar, above the screen)
+// frame, the rail (in its menu order), the router, the Settings list and the
+// `/docs` page are built from what signed up. A part goes into the frame (the title bar, above the screen)
 // or is a section of the Settings screen (decision 281), listed in its own
 // order. Nothing here touches the page, so the registries can be checked on
 // their own.
@@ -27,8 +27,13 @@ export interface Context {
 export interface MenuEntry {
   /** The entry's words. */
   readonly label: string;
-  /** A plain one-character mark shown beside it. */
+  /** A plain mark of one or two characters shown beside it. */
   readonly icon: string;
+  /**
+   * Its place in the rail, smallest first (decisions 479 and 533: Local 10,
+   * Remote 20, Profiles 30, Logs 40, API 50, Settings 60).
+   */
+  readonly order: number;
 }
 
 /** A screen, at its address (S-20.7). */
@@ -52,6 +57,8 @@ export interface Screen {
    * decision 458), and that screen's rail entry is lit.
    */
   readonly backFrom?: readonly string[];
+  /** Whether it is also drawn on the `/docs` page (E-2.4, decisions 520 and 533), after the frame's parts marked for it. */
+  readonly alsoOnDocs?: boolean;
   /**
    * The names under its address it also shows in `mode`, such as `system`
    * for `#/settings/system` (S-20.7); none when left out.
@@ -131,6 +138,18 @@ export function registerPart(part: Part): void {
 /** The screens that show in `mode`, in the order they signed up. */
 export function screensFor(mode: Mode): Screen[] {
   return screens.filter((screen) => screen.modes.includes(mode));
+}
+
+/** The screens with a rail entry that show in `mode`, in the rail's order (decision 533). */
+export function menuFor(mode: Mode): Screen[] {
+  return screensFor(mode)
+    .filter((screen) => screen.menu !== undefined)
+    .sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
+}
+
+/** The screens drawn on the `/docs` page (E-2.4, decision 533): those marked for it that show in a browser, in the order they signed up. */
+export function docsScreens(): Screen[] {
+  return screens.filter((screen) => screen.alsoOnDocs === true && screen.modes.includes("browser"));
 }
 
 /** By their order, smallest first. */

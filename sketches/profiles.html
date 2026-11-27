@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: Profiles as its own menu item (decision 536)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html: its Profiles view,
+     .profile-card, .active-badge, .pm chips, .dl small "Activate", .back "Edit", .add-model "＋ New profile")
+     and from the approved sketches changes-not-applied-bar.html and api-try-it.html. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; --mono:ui-monospace,Menlo,Consolas,monospace; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--text);padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  button,input{font-family:inherit;}
+  code{font-family:var(--mono);font-size:.92em;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-new{outline:2px dashed rgba(232,176,106,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#e8b06a;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:3px;border-radius:10px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;color:#e8b06a;background:rgba(232,161,58,.07);border:1px dashed rgba(232,176,106,.5);border-radius:7px;padding:3px 8px;margin:6px 0;max-width:640px;}
+  .snote b{background:#e8b06a;color:#1a1308;border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .hide-notes .snote{display:none;}
+  .hide-notes .new{outline:none;}
+
+  /* ---------- the window ---------- */
+  .stage{display:flex;gap:14px;margin:0 12px;align-items:flex-start;flex-wrap:wrap;}
+  .win{position:relative;height:800px;flex:1;min-width:640px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);font-size:13px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .ri-icon{width:18px;text-align:center;flex:none;font-family:var(--mono);font-size:12px;}
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .top-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .htitle h1{margin:0 0 10px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;padding:0 20px 16px;margin:0;max-width:640px;line-height:1.6;}
+  .ghost{margin:0 20px 10px;height:46px;border:1px solid var(--line-soft);border-radius:12px;background:var(--panel-2);opacity:.55;max-width:720px;}
+
+  /* mock pieces */
+  .add-model{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:8px 15px;border-radius:9px;cursor:pointer;border:1px solid #3a4152;background:#2a3040;color:#e7e9ee;}
+  .dl{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;padding:6px 13px;border-radius:9px;cursor:pointer;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;}
+  .dl[disabled]{opacity:.45;cursor:not-allowed;}
+  .back{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer;}
+  .back:hover{background:var(--panel-3);color:var(--text);}
+  .back[disabled]{opacity:.5;cursor:not-allowed;}
+  .danger-btn{font-size:13px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:7px 13px;cursor:pointer;}
+  .profiles-list{padding:0 20px 20px;}
+  .profile-card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;margin-bottom:12px;max-width:720px;}
+  .profile-card.active{border-color:rgba(255,138,30,.4);box-shadow:0 0 0 1px rgba(255,138,30,.15);}
+  .profile-card.staged{border-style:dashed;}
+  .profile-card.removed{opacity:.55;}
+  .profile-card.removed .profile-name span.nm{text-decoration:line-through;}
+  .profile-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .profile-name{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .active-badge{font-size:11px;font-weight:600;color:var(--accent);border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.08);border-radius:20px;padding:2px 9px;}
+  .next-badge{font-size:11px;font-weight:600;color:#8fb4ff;border:1px solid rgba(77,141,254,.4);background:rgba(77,141,254,.08);border-radius:20px;padding:2px 9px;}
+  .wait-badge{font-size:11px;font-weight:500;color:#e8b06a;border:1px dashed rgba(232,176,106,.5);border-radius:20px;padding:2px 9px;}
+  .profile-actions{display:flex;gap:8px;align-items:center;}
+  .profile-hint{font-size:12px;color:var(--faint2);margin-top:8px;}
+  .profile-models{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .pm{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:4px 12px 4px 5px;}
+  .pm-logo{width:26px;height:26px;border-radius:6px;background:#0c0e14;border:1px solid var(--line-soft);display:grid;place-items:center;font-size:10px;font-weight:700;color:#8fb4ff;}
+  .pm-tag{font-size:10.5px;color:var(--faint2);border-left:1px solid var(--line);padding-left:7px;margin-left:2px;}
+  .nomodels{font-size:12.5px;color:var(--faint2);margin-top:12px;}
+
+  /* notices and the changes bar (as approved) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span{flex:1;}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .notice.err{color:#f0a0a0;border-color:rgba(224,106,106,.35);background:rgba(224,106,106,.08);}
+  .notice.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;}
+  .cbar-wrap{padding:12px 20px 0;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:10px 14px;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text span{color:var(--dim);}
+  .cbar-actions{display:flex;gap:8px;align-items:center;}
+  .review{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .rv-head,.rv-row{display:grid;grid-template-columns:1.2fr 1fr 1.4fr 100px;gap:12px;align-items:center;padding:9px 15px;}
+  .rv-head{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint2);border-bottom:1px solid var(--line);}
+  .rv-row{border-bottom:1px solid var(--line-soft);font-size:12.5px;}
+  .rv-row:last-child{border-bottom:none;}
+  .rv-path{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere;}
+  .rv-now{color:var(--faint2);overflow-wrap:anywhere;}
+  .rv-after{color:var(--text);overflow-wrap:anywhere;}
+  .when{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);justify-self:start;white-space:nowrap;}
+  .when.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .rv-foot{padding:10px 15px;font-size:12.5px;color:#e8b06a;border-top:1px solid var(--line);}
+  .confirm{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px 14px;font-size:13px;line-height:1.5;}
+  .confirm .btns{display:flex;gap:8px;margin-top:8px;}
+  .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* the New / Edit panel */
+  .editp{border:1px solid rgba(255,138,30,.35);border-radius:12px;background:#10121b;padding:14px 16px;margin-bottom:12px;max-width:720px;}
+  .editp h3{margin:0 0 10px;font-size:15px;}
+  .flabel{font-size:12.5px;color:var(--dim);margin:8px 0 5px;}
+  .finput{width:100%;max-width:340px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font-size:13px;outline:none;}
+  .finput:focus{border-color:rgba(255,138,30,.6);}
+  .ticks{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-soft);border-radius:10px;padding:6px;max-width:520px;}
+  .tick{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px;}
+  .tick:hover{background:var(--panel-2);}
+  .tick input{accent-color:var(--accent);}
+  .tick .ord{margin-left:auto;font-size:11px;color:var(--faint2);font-family:var(--mono);}
+  .tick small{color:var(--faint2);font-size:11.5px;}
+  .ferr{color:#f0a0a0;font-size:12.5px;margin-top:6px;}
+  .fwarn{color:#e8b06a;font-size:12.5px;margin-top:10px;background:rgba(232,176,106,.07);border:1px solid rgba(232,176,106,.3);border-radius:8px;padding:7px 10px;line-height:1.5;max-width:560px;}
+  .ebtns{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap;}
+  .ebtns .grow{flex:1;}
+
+  /* Workshop's profile menu, to the right */
+  .wk{width:270px;flex:none;}
+  .wk h4{margin:0 0 6px;font-size:12px;color:var(--dim);font-weight:600;}
+  .wkmenu{background:#1b1d22;border:1px solid #33363d;border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px;}
+  .wkmenu .h{font-size:11px;color:#8a8f99;padding:6px 10px 4px;text-transform:uppercase;letter-spacing:.05em;}
+  .wkmenu .it{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;color:#dcdfe5;}
+  .wkmenu .it .ck{width:14px;color:var(--accent);}
+  .wkmenu .sep{height:1px;background:#33363d;margin:5px 4px;}
+  .wk p{font-size:11.5px;color:var(--faint2);line-height:1.5;margin:8px 0 0;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>Profiles as its own menu item (decision 536; spec S-20.22, S-10.26, S-1.2, C-7.1 to C-7.3)</h2>
+  <b>Sketch only: fake data, nothing is saved.</b> The cards, the orange <b>Activate</b>, <b>Edit</b> and <b>＋ New profile</b> are your mock's; what is new is outlined
+  in <span class="legend-new">amber dashes</span>. A profile is just a name and the local models loaded when the Gateway starts.
+  <ul>
+    <li><b>Activate</b> chooses the profile for the <b>next start</b>. It is saved at once (no orange bar), loads and unloads nothing now, and an amber notice says
+      to restart the Gateway. The card then says <b>"Starts next time"</b>; "Active" stays on the running one until the restart.</li>
+    <li><b>＋ New profile</b> and <b>Edit</b> open a panel: a name and a tick list of your local models. <b>Save</b> puts the change in the orange
+      <b>"Changes not applied yet"</b> bar, as the approved bar works; nothing changes until <b>Apply</b>.</li>
+    <li>On the right: <b>what Workshop's profile menu shows</b>. It lists only profiles that are in effect, with a tick on the running one.</li>
+    <li><b>Speech models in profiles wait for feature 32</b> (dictation), so they are not drawn here: the tick list shows local models only for now.</li>
+  </ul>
+  <b>Try:</b> ＋ New profile, tick two models, Save, notice Activate is greyed until you Apply, then Apply and watch Workshop's menu. Or jump straight to a case:
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="start">1 No changes</button>
+    <button class="sbtn" data-act="jump" data-a="newpanel">2 New profile panel</button>
+    <button class="sbtn" data-act="jump" data-a="staged">3 New profile waiting for Apply</button>
+    <button class="sbtn" data-act="jump" data-a="applied">4 After Apply</button>
+    <button class="sbtn" data-act="jump" data-a="activated">5 Activated another profile</button>
+    <button class="sbtn" data-act="jump" data-a="editrun">6 Edited the running profile</button>
+    <button class="sbtn" data-act="jump" data-a="rename">7 Renaming the profile the Gateway starts with</button>
+    <button class="sbtn" data-act="jump" data-a="remove">8 Remove asks first</button>
+    <button class="sbtn" data-act="jump" data-a="bad">9 A name that isn't allowed</button>
+  </div>
+  <div class="sketch-controls">
+    <label><input type="checkbox" id="c-notes" checked data-change="render"> Show the labels</label>
+  </div>
+  <b>Old bugs this must not repeat</b> (old Gateway issues): #27, the heading drawn twice with a wide gap: the screen draws its heading once, with no gap (the name in the title bar is the mock's, as on every screen).
+  #28, a status line saying "0 models" while the profile had two: there is no model count, each card names its models.
+  #30, "Set Active" on a new profile not applied yet chose "No profile": here Activate is greyed on any profile that isn't in effect yet.
+  <br><b>Questions for you</b> (my recommendation first):
+  <ol>
+    <li><b>Show profiles that are waiting for Apply?</b> The spec lists only profiles in effect. I recommend showing them too, marked "New, not applied yet",
+      with Activate greyed and "Apply first" under it (this is what stops bug #30).</li>
+    <li><b>A Remove button?</b> The spec names only New and Edit. I recommend <b>Remove profile</b> inside the Edit panel, asking first, then waiting in the orange bar like any change.</li>
+    <li><b>Renaming or removing the profile the Gateway starts with.</b> After Apply, the next start would find no such profile and start with none (the old
+      Gateway did the same). I recommend a warning in the panel (jump 7) and nothing automatic; you then Activate the new name yourself.</li>
+    <li><b>The order of models</b> (the Gateway loads them in this order). I recommend: a profile keeps its order and newly ticked models go to the end;
+      moving them up and down could come later.</li>
+  </ol>
+  <span class="mine">My choices (each easy to change): the panel opens above the cards; a renamed card shows its new name with "was light"; a profile to be removed stays,
+  struck through, until Apply; activating the running profile again removes the restart notice, since no restart is needed then.</span>
+  <br><b>Could come later</b> (not drawn): a "No profile" choice (the Gateway allows it); a description line per profile (already on the later list);
+  moving models up and down; speech models (feature 32).
+</div>
+
+<div class="stage">
+<div class="win" id="win">
+  <div class="titlebar"><div class="pmark">R</div><div class="title">Runvil Gateway</div><div class="titlebar-section" id="tsec">Profiles</div></div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<div class="wk" id="wk"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function note(label, text){ return `<div class="snote"><b>${esc(label)}</b><span>${esc(text)}</span></div>`; }
+const clone = v => JSON.parse(JSON.stringify(v));
+
+// The local models ([[local_model]] entries), in the settings file's order.
+const MODELS = [
+  {n:'Qwen3-4B-Q4_K_M', d:'Qwen/Qwen3-4B-GGUF · 2.5 GB'},
+  {n:'Qwen3-8B-Q4_K_M', d:'Qwen/Qwen3-8B-GGUF · 5.0 GB'},
+  {n:'gemma-3-12b-it-Q4_K_M', d:'D:\\Models · 7.3 GB'},
+  {n:'Qwen3-Coder-30B-A3B-Q4_K_M', d:'unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF · 18.6 GB'},
+];
+// Profiles in effect (GET /admin/profiles and GET /admin/config): {name, models}
+const START = [
+  {name:'default', models:['Qwen3-8B-Q4_K_M','Qwen3-4B-Q4_K_M']},
+  {name:'coding', models:['Qwen3-Coder-30B-A3B-Q4_K_M']},
+  {name:'light', models:['Qwen3-4B-Q4_K_M']},
+];
+
+// G: the pretend Gateway. running: the running profile (GET /admin/status); saved: the saved selection (gateway.state.toml).
+const G = { live:clone(START), staged:null, running:'default', saved:'default', restart:null, notices:[] };
+// P: the page. edit: the open panel {orig (name or null), name, models, err, asking}
+const P = { view:'profiles', edit:null, review:false, phase:'idle' };
+
+const shown = () => G.staged || G.live;
+const inEffect = name => G.live.some(p=>p.name===name);
+const short = n => n.replace(/-Q4_K_M$/,'');
+const logo = n => n.startsWith('Qwen') ? 'Qw' : n.startsWith('gemma') ? 'Ge' : n.slice(0,2);
+
+// One row per change, as GET /admin/config-pending gives them (S-2.8; a profile's models list: next start when it is the running one, else at once, S-2.9).
+function changes(){
+  if(!G.staged) return [];
+  const out=[], live=G.live, st=G.staged;
+  live.forEach(p=>{
+    const q=st.find(x=>x.id===p.id) || st.find(x=>x.name===p.name && !x.id);
+    if(!q){ out.push({path:`profile.${p.name}`, now:p.models.map(short).join(', ')||'(no models)', after:'removed', when:p.name===G.running?'next_start':'apply'}); return; }
+    if(q.name!==p.name){
+      out.push({path:`profile.${p.name}`, now:p.models.map(short).join(', ')||'(no models)', after:'removed', when:p.name===G.running?'next_start':'apply'});
+      out.push({path:`profile.${q.name}`, now:'—', after:'added: '+(q.models.map(short).join(', ')||'(no models)'), when:'apply'});
+    } else if(q.models.join()!==p.models.join()){
+      out.push({path:`profile.${p.name}.models`, now:p.models.map(short).join(', ')||'(none)', after:q.models.map(short).join(', ')||'(none)', when:p.name===G.running?'next_start':'apply'});
+    }
+  });
+  st.forEach(q=>{ if(!live.some(p=>p.id===q.id)) out.push({path:`profile.${q.name}`, now:'—', after:'added: '+(q.models.map(short).join(', ')||'(no models)'), when:'apply'}); });
+  return out;
+}
+function withIds(list){ return list.map((p,i)=>Object.assign({id:p.id||('p'+i+'-'+p.name)}, p)); }
+function ensureIds(){ G.live=withIds(G.live); if(G.staged) G.staged=withIds(G.staged); }
+
+// ---------- what a card says about itself ----------
+function cardState(p){
+  const live = G.live.find(x=>x.id===p.id);
+  if(!live) return {kind:'new', label:'New, not applied yet'};
+  if(p.removed) return {kind:'removed', label:'Removed when you apply'};
+  if(live.name!==p.name) return {kind:'renamed', label:'Renamed, not applied yet', was:live.name};
+  if(live.models.join()!==p.models.join()) return {kind:'changed', label:'Changed, not applied yet'};
+  return {kind:'live'};
+}
+function cardsList(){
+  // Staged view, plus removed profiles kept (struck through) until Apply.
+  const st=shown().map(p=>Object.assign({},p));
+  if(G.staged) G.live.forEach(p=>{ if(!G.staged.some(q=>q.id===p.id)) st.push(Object.assign({},p,{removed:true})); });
+  return st;
+}
+function cardHTML(p){
+  const cs=cardState(p);
+  const liveName = cs.was || p.name;
+  const isRunning = cs.kind!=='new' && liveName===G.running;
+  const isNext = cs.kind!=='new' && liveName===G.saved && G.saved!==G.running;
+  const canActivate = cs.kind==='live' && !(isRunning && G.saved===G.running) && !isNext;
+  const waiting = cs.kind!=='live';
+  let hint='';
+  if(cs.kind==='new' || cs.kind==='renamed') hint='Apply first: the Gateway and Workshop don\'t know this profile yet, so it can\'t be activated.';
+  if(cs.kind==='changed' && isRunning) hint='The new list is used from the next start after you apply.';
+  const btnActivate = (isRunning && G.saved===G.running) || isNext ? '' :
+    `<button class="dl" data-act="activate" data-a="${esc(liveName)}" ${canActivate?'':'disabled'}>Activate</button>`;
+  const editBtn = cs.kind==='removed' ? '' : `<button class="back" data-act="edit" data-a="${esc(p.id)}">Edit</button>`;
+  return `<div class="profile-card ${isRunning?'active':''} ${waiting?'staged new':''} ${cs.kind==='removed'?'removed':''}">
+    <div class="profile-head">
+      <div class="profile-name"><span class="nm">${esc(p.name)}</span>
+        ${isRunning?'<span class="active-badge">Active</span>':''}
+        ${isNext?'<span class="next-badge new">Starts next time</span>':''}
+        ${waiting?`<span class="wait-badge">${esc(cs.label)}</span>`:''}
+        ${cs.was?`<span style="font-size:12px;color:var(--faint2);font-weight:400">was ${esc(cs.was)}</span>`:''}</div>
+      <div class="profile-actions">${btnActivate}${editBtn}</div>
+    </div>
+    ${hint?`<div class="profile-hint new">${esc(hint)}</div>`:''}
+    ${p.models.length ? `<div class="profile-models">${p.models.map(m=>`<span class="pm"><span class="pm-logo">${esc(logo(m))}</span>${esc(m)}<span class="pm-tag">local</span></span>`).join('')}</div>`
+      : `<div class="nomodels">No models: nothing loads when the Gateway starts with this profile.</div>`}
+  </div>`;
+}
+
+// ---------- the New / Edit panel ----------
+function problems(name, orig){
+  const n=name;
+  if(n==='') return 'Give the profile a name.';
+  if(n!==n.trim()) return 'The name can\'t start or end with a space.';
+  if(n==='.'||n==='..') return 'The name can\'t be "." or "..".';
+  if(/[\\/]/.test(n)) return 'The name can\'t hold / or \\.';
+  if(shown().some(p=>p.name===n && p.id!==orig)) return `There is already a profile called "${n}".`;
+  return null;
+}
+function editHTML(){
+  const e=P.edit; if(!e) return '';
+  const origP = e.orig ? shown().find(p=>p.id===e.orig) : null;
+  const liveP = e.orig ? G.live.find(p=>p.id===e.orig) : null;
+  const startsWith = liveP && (liveP.name===G.saved);
+  const renaming = liveP && e.name!==liveP.name;
+  const warn = startsWith && renaming ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${liveP.name}" and starts with no profile, unless you activate "${e.name.trim()||'…'}" after applying (question 3).` : '';
+  const ask = e.asking ? `<div class="confirm">Remove the profile "${esc(origP.name)}"? It waits in the orange bar until you apply.
+      ${startsWith?`<br><span style="color:#e8b06a">It is the profile the Gateway starts with: after you apply, the next start loads no profile unless you activate another one.</span>`:''}
+      <div class="btns"><button class="danger-btn" data-act="removeYes">Remove</button><button class="back" data-act="removeNo">Cancel</button></div></div>` : '';
+  return `<div class="editp new">
+    <h3>${e.orig?`Edit "${esc(origP.name)}"`:'New profile'}</h3>
+    <div class="flabel">Name</div>
+    <input class="finput" id="ename" value="${esc(e.name)}" data-input="ename" placeholder="for example writing">
+    ${e.err?`<div class="ferr">${esc(e.err)}</div>`:''}
+    <div class="flabel" style="margin-top:12px">Models loaded when the Gateway starts with this profile (in this order)</div>
+    <div class="ticks">${MODELS.map(m=>{ const i=e.models.indexOf(m.n); return `<label class="tick"><input type="checkbox" data-tick="${esc(m.n)}" ${i>=0?'checked':''}>
+      <span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span class="ord">${i>=0?(i+1)+'.':''}</span></label>`; }).join('')}</div>
+    <div style="font-size:11.5px;color:var(--faint2);margin-top:6px">Online models can't be in a profile: they need no loading. Speech models come with dictation (feature 32).</div>
+    ${warn?`<div class="fwarn">${esc(warn)}</div>`:''}
+    ${ask}
+    <div class="ebtns"><button class="dl" data-act="save">Save</button><button class="back" data-act="cancelEdit">Cancel</button><span class="grow"></span>
+      ${e.orig?'<button class="danger-btn" data-act="removeAsk">Remove profile</button>':''}</div>
+    ${note('New','The panel S-20.22 asks for (the mock has the buttons only). Save stages the change; Remove profile is question 2.')}
+  </div>`;
+}
+
+// ---------- the bar (as approved in changes-not-applied-bar.html) ----------
+const WHEN = {apply:'at once', next_start:'next start'};
+function topHTML(){
+  let out='<div class="notices">';
+  if(G.restart) out+=`<div class="notice restart new"><span>${esc(G.restart)}</span></div>`;
+  G.notices.forEach((x,i)=>{ out+=`<div class="notice ${x.kind}"><span>${esc(x.text)}</span><button class="nclose" data-act="dismiss" data-a="${i}">✕</button></div>`; });
+  out+='</div>';
+  const c=changes(); if(!c.length) return out;
+  const busy=P.phase==='applying';
+  out+=`<div class="cbar-wrap"><div class="cbar"><span class="cbar-dot"></span>
+      <div class="cbar-text"><b>Changes not applied yet</b> <span>· ${c.length} change${c.length===1?'':'s'}</span></div>
+      <div class="cbar-actions">${busy?'<span class="spin"></span><span style="font-size:13px;color:var(--accent)">Applying…</span>':''}
+        <button class="back" ${busy?'disabled':''} data-act="toggleReview">${P.review?'Hide review':'Review'}</button>
+        <button class="dl" ${busy?'disabled':''} data-act="apply">Apply</button>
+        <button class="back" ${busy?'disabled':''} data-act="askRevert">Revert</button></div></div>`;
+  if(P.phase==='asking') out+=`<div class="confirm">Revert ${c.length===1?'this change':'all '+c.length+' changes'}? ${c.length===1?'It is':'They are'} thrown away, and the settings in use stay as they are.
+      <div class="btns"><button class="danger-btn" data-act="revert">Revert</button><button class="back" data-act="cancelRevert">Cancel</button></div></div>`;
+  if(P.review) out+=`<div class="review"><div class="rv-head"><span>Setting</span><span>Now</span><span>After</span><span>Takes effect</span></div>
+      ${c.map(r=>`<div class="rv-row"><span class="rv-path">${esc(r.path)}</span><span class="rv-now">${esc(r.now)}</span><span class="rv-after">${esc(r.after)}</span><span class="when ${r.when==='next_start'?'restart':''}">${WHEN[r.when]}</span></div>`).join('')}
+      ${c.some(r=>r.when==='next_start')?'<div class="rv-foot">Some of these take effect when the Gateway restarts.</div>':''}</div>`;
+  return out+'</div>';
+}
+
+function railHTML(){
+  const R=[['local','▦','Local'],['remote','☁','Remote'],['profiles','☺','Profiles'],['logs','☰','Logs'],['api','{}','API'],['settings','⚙','Settings']];
+  return R.map(([k,i,t])=>`<a class="${k===P.view?'active':''} ${k==='profiles'?'new':''}" data-act="go" data-a="${k}"><span class="ri-icon">${i}</span><span>${t}</span></a>`).join('')
+    + note('New','Profiles is its own item (decisions 479 and 536).');
+}
+function wkHTML(){
+  // Workshop reads GET /admin/profiles (profiles in effect) and the running profile from GET /admin/status.
+  const items=G.live.map(p=>`<div class="it"><span class="ck">${p.name===G.running?'✓':''}</span>${esc(p.name)}</div>`).join('');
+  return `<h4>What Workshop's profile menu shows now</h4>
+    <div class="wkmenu"><div class="h">Profile</div>${items}</div>
+    <p>Only profiles in effect, from <code>/admin/profiles</code>; the tick is the running one (<code>/admin/status</code>).
+    ${G.staged?' The changes waiting in the orange bar are not here until you Apply.':''}
+    ${G.saved!==G.running?` "${esc(G.saved)}" gets the tick after the Gateway restarts.`:''}
+    Choosing a profile in Workshop's own menu restarts the Gateway for you.</p>
+    ${note('Workshop','Nothing changes in Workshop; this box only shows what it would list (C-7.1 to C-7.3).')}`;
+}
+
+function render(){
+  ensureIds();
+  const content=$('content'), top=content.scrollTop;
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  document.body.classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  const names={local:'Local',remote:'Remote',profiles:'Profiles',logs:'Logs',api:'API',settings:'Settings'};
+  $('tsec').textContent=names[P.view];
+  let screen;
+  if(P.view==='profiles'){
+    screen=`<div class="topbar"><div class="top-row"><div class="htitle"><h1>Profiles</h1></div>
+        <button class="add-model" data-act="newp" ${P.edit?'disabled':''}>＋ New profile</button></div></div>
+      <p class="page-note">A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.</p>
+      <div class="profiles-list">${editHTML()}${cardsList().map(cardHTML).join('')}</div>`;
+  } else {
+    screen=`<div class="topbar"><div class="htitle"><h1>${names[P.view]}</h1></div></div><p class="page-note">(Not part of this sketch. The orange bar stays on every screen.)</p><div class="ghost"></div><div class="ghost"></div>`;
+  }
+  content.innerHTML=topHTML()+screen;
+  content.scrollTop=top;
+  $('wk').innerHTML=wkHTML();
+  if(P.focusName){ const i=$('ename'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} P.focusName=false; }
+}
+
+const ACT = {
+  go(v){ P.view=v; render(); },
+  newp(){ P.edit={orig:null,name:'',models:[],err:null,asking:false}; P.focusName=true; render(); },
+  edit(id){ const p=shown().find(x=>x.id===id); P.edit={orig:id,name:p.name,models:p.models.slice(),err:null,asking:false}; render(); },
+  cancelEdit(){ P.edit=null; render(); },
+  save(){
+    const e=P.edit; const err=problems(e.name, e.orig);
+    if(err){ e.err=err; render(); return; }
+    // The real page builds on GET /admin/config-pending (or /admin/config) and stages the whole document (S-20.21).
+    const st=clone(shown());
+    if(e.orig){ const p=st.find(x=>x.id===e.orig); p.name=e.name; p.models=e.models.slice(); }
+    else st.push({id:'n'+Date.now(), name:e.name, models:e.models.slice()});
+    G.staged=st; P.edit=null; render();
+  },
+  removeAsk(){ P.edit.asking=true; render(); },
+  removeNo(){ P.edit.asking=false; render(); },
+  removeYes(){ const st=clone(shown()).filter(x=>x.id!==P.edit.orig); G.staged=st; P.edit=null; render(); },
+  activate(name){
+    // POST /admin/switch-profile {"name": name}: saved at once; restart_required when it differs from the running profile (C-7.3, S-10.26).
+    G.saved=name;
+    G.restart = name!==G.running ? `Restart the Gateway to start profile ${name}.` : null;
+    render();
+  },
+  toggleReview(){ P.review=!P.review; render(); },
+  askRevert(){ P.phase='asking'; render(); },
+  cancelRevert(){ P.phase='idle'; render(); },
+  revert(){ G.staged=null; P.phase='idle'; P.review=false; G.notices=[{kind:'ok',text:'Changes reverted.'}]; render(); },
+  apply(){
+    P.phase='applying'; G.notices=[]; render();
+    setTimeout(()=>{
+      const restart=changes().some(r=>r.when==='next_start');
+      G.live=G.staged; G.staged=null; P.phase='idle'; P.review=false;
+      G.notices=[{kind:'ok',text:'Settings applied'}];
+      if(restart) G.restart='Restart the Gateway for these changes: Quit it from the tray and start it again.';
+      if(!inEffect(G.saved)) G.notices.push({kind:'err',text:`The Gateway will start with no profile next time: there is no profile called "${G.saved}" any more. Activate one to choose.`});
+      render();
+    }, 1100);
+  },
+  dismiss(i){ G.notices.splice(+i,1); render(); },
+  jump(a){
+    G.live=clone(START); G.staged=null; G.running='default'; G.saved='default'; G.restart=null; G.notices=[];
+    P.view='profiles'; P.edit=null; P.review=false; P.phase='idle'; ensureIds();
+    const add=()=>{ G.staged=clone(G.live).concat([{id:'nwriting',name:'writing',models:['Qwen3-8B-Q4_K_M','gemma-3-12b-it-Q4_K_M']}]); };
+    if(a==='newpanel'){ P.edit={orig:null,name:'writing',models:['Qwen3-8B-Q4_K_M'],err:null,asking:false}; }
+    if(a==='staged'){ add(); P.review=true; }
+    if(a==='applied'){ add(); G.live=G.staged; G.staged=null; G.notices=[{kind:'ok',text:'Settings applied'}]; }
+    if(a==='activated'){ G.saved='coding'; G.restart='Restart the Gateway to start profile coding.'; }
+    if(a==='editrun'){ G.staged=clone(G.live); G.staged[0].models=['Qwen3-8B-Q4_K_M','Qwen3-4B-Q4_K_M','gemma-3-12b-it-Q4_K_M']; P.review=true; }
+    if(a==='rename'){ const p=G.live[0]; P.edit={orig:p.id,name:'everyday',models:p.models.slice(),err:null,asking:false}; }
+    if(a==='remove'){ const p=G.live[2]; P.edit={orig:p.id,name:p.name,models:p.models.slice(),err:null,asking:true}; }
+    if(a==='bad'){ P.edit={orig:null,name:'my/profile',models:[],err:'The name can\'t hold / or \\.',asking:false}; }
+    render();
+  },
+};
+document.addEventListener('click', e=>{
+  const el=e.target.closest('[data-act]'); if(!el || el.disabled) return;
+  const f=ACT[el.dataset.act]; if(f){ e.preventDefault(); f(el.dataset.a); }
+});
+document.addEventListener('change', e=>{
+  if(e.target.dataset.change==='render'){ render(); return; }
+  const t=e.target.dataset.tick;
+  if(t && P.edit){ const m=P.edit.models; const i=m.indexOf(t); if(e.target.checked){ if(i<0) m.push(t); } else if(i>=0) m.splice(i,1); render(); }
+});
+document.addEventListener('input', e=>{ if(e.target.dataset.input==='ename' && P.edit){ P.edit.name=e.target.value; P.edit.err=null; P.focusName=true; render(); } });
+render();
+</script>
+</body>
+</html>

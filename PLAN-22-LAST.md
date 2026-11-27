@@ -643,3 +643,63 @@ folder giving "Not applied yet". It is written, not run.
 **Added to 16.48 (decision 532):** Settings > API gets "Expand all" and "Collapse all" beside the filter box on both tabs; the Settings reference's section cards become collapsible like the route groups.
 
 **Also added to 16.48 (decision 533):** API moves out of Settings to its own left-menu item between Logs and Settings (Local, Remote, Profiles, Logs, API, Settings); `/docs` keeps working; the tests that list Settings' sections (caches.spec.ts, llama-cpp.spec.ts, api-docs.spec.ts, docs-page.spec.ts) follow.
+
+## Done: 16.48 (feature 22 last part e, with decisions 532 and 533)
+
+**What the Gateway now does.**
+- **Slow model folders (S-19.41, decision 531).** Each model folder's look
+  gets 5 seconds. All folders are looked at together, each on a thread of
+  its own, so the model list still answers well within its 10 seconds.
+  - A folder not done in time is given up. It keeps the models its last
+    finished look found (none before the first), so they stay listed and
+    loaded, and it reads `slow` until a look of it ends. The look given up
+    keeps running; when it ends, what it found counts from then on.
+  - One look per folder at a time: while one still runs, the next listing
+    waits for that one instead of starting another.
+  - The folders' report in `GET /admin/config`: a folder whose last look
+    was given up reads `slow` (with those kept models) and is not walked.
+    Each status walk now also gets 5 seconds, inside the 10 seconds overall
+    (16.44's one walk per folder kept).
+  - The Model folders screen shows `slow` as an amber "Slow" pill
+    (decision 529), its models still counted.
+- **API is its own rail item (decision 533).** The rail is Local, Remote,
+  API, Settings (Profiles and Logs come later), in a menu order each screen
+  gives (Local 10, Remote 20, Profiles 30, Logs 40, API 50, Settings 60).
+  API is at `#/api`, titled "API", with the `{}` mark of the Try it sketch.
+  Settings lists System and Engines only. `/docs` shows the same view as
+  before. Workshop's panel shows the one line as before. The old address
+  `#/settings/api` is not kept: it opens Local, like any unknown address.
+- **Expand all and Collapse all (decision 532)** beside the filter box on
+  both tabs, in the page's plain button look, where the Try it sketch puts
+  them. Collapse all also closes an opened route, as that sketch does.
+  Both are greyed when there is nothing for them to do, and while
+  filtering (everything is open then anyway).
+- **The Settings reference's cards open and close** by their heads, like
+  the route groups: the first open at the start, every one open while
+  filtering. What was opened is kept when switching tabs.
+
+**Files.**
+- Rust: new `crates/gateway/src/library/disk/scan_looks.rs` (and its
+  tests); `scan.rs` (one folder's look split out), `scan_report.rs`,
+  `disk.rs`.
+- Page: `web/src/parts/api/` moved to `web/src/screens/api/` (a screen now;
+  the page's check allows a screen only there). Its drawing is split into
+  `draw.ts` and `draw-view.ts` (new, with a jsdom test). `core/registry.ts`
+  (menu order, screens on `/docs`), `core/frame.ts`, `core/docs.ts`, the
+  rail screens' `register.ts`, `screens/model-folders/view.ts`, comments in
+  `services/` and `core/api.ts`; `web/dist/` rebuilt.
+- Browser specs (written, not run): `api-docs.spec.ts`, `docs-page.spec.ts`,
+  `frame.spec.ts`, `remote.spec.ts`, `caches.spec.ts`, `llama-cpp.spec.ts`,
+  `model-folders.spec.ts`.
+- not-yet-built.txt: the S-19.41 line is gone.
+
+**Tests.** Rust: `s19_41_a_slow_folder_is_given_up_and_reported_slow`,
+`s19_41_last_status_kept_between_scans`,
+`s19_41_the_status_walk_has_the_folder_limit` (stand-in looks and walks
+held by the test). Node: `s20_41_slow_pill`; three new controller tests
+(the cards, Expand/Collapse all on each tab); two jsdom tests in
+`draw-view.test.ts`; the rail order in `registry.test.ts`; the API screen
+on `/docs` in `docs-page.test.ts`. No outside test for S-19.41: a hanging
+drive can't be made from outside the Gateway.
+
+**Left.** Run the seven browser specs above.

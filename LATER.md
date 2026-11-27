@@ -310,3 +310,11 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 ## From the 16.31 review
 
 - **The installer's .runvil copy:** check free space before copying (needs a second small unsafe call, `GetDiskFreeSpaceExW`), and show progress while it copies. Today a full drive makes the copy fail, the swap stops and nothing changes.
+
+## From the Logs sketch (decision 538)
+
+- **Filtering a log** by level or words (the spec doesn't ask for it).
+
+## Model folders: the "Slow" limit (the owner, 2026-11-27)
+
+- If network drives often show "Slow" on the Model folders screen, raise the per-folder limit from 5 to 10 seconds (decision 531 set 5).

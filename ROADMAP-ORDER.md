@@ -31,30 +31,40 @@ still hold. Groups 1 to 4 are done.
    (decision 479; its approved sketch gets a quick update first if the
    move changes it noticeably).
 7. The Windows swap installer: 16.30 and 16.31 done; the rest (16.32, the
-   file to try) moved to item 16 below (your priority change, 2026-11-27,
+   file to try) moved to item 14 below (your priority change, 2026-11-27,
    decision 535).
-7a. (Next after 16.48, which moves API to its own menu item and finishes the
-    Model folders' "Slow", decisions 531 to 533.)
-    "Try it" on the API page (your addition, 2026-11-27): each route gets
+Your order change of 2026-11-27 (decision 536): the visible parts of the
+page first. Logs and Profiles are sketched early, while 7a and 7b are built.
+7a. API as its own menu item (16.48), with "Expand all"/"Collapse all" and
+    the Model folders' "Slow" after 5 s (decisions 531 to 533).
+7b. "Try it" on the API page (your addition, 2026-11-27): each route gets
     a Try it button that builds its input boxes from the API description,
     sends the request with the page's sign-in, and shows the real answer.
     First reading requests (GET) only; then changing requests, each with a
-    clear "Are you sure?" step showing what will change. A sketch first, and
-    your OK on it before anything is built.
-7b. 31 Web search, the two leftovers (16.49): Brave's age and site-name
+    clear "Are you sure?" step showing what will change. Sketch drawn
+    (sketches/api-try-it.html); nothing is built before your OK on it.
+7c. 28 Logs and the request monitor (Logs as its own menu item). A sketch
+    first. Depends on nothing later.
+7d. Profiles as its own menu item, split out of feature 35 (its "Before"
+    items 4, 5 and 26 are done). A sketch first. Its speech-model part
+    (the old bug runvil-gateway#29) waits for 32 Dictation (Fable work).
+7e. 31 Web search, the two leftovers (16.49): Brave's age and site-name
     fields, and asking Brave for snippets (decision 531).
+7f. 27 Security extras, with the scoped keys from 37 (its "Before" items 7
+    and 26 are done).
 8. 10 Model names and the model list, the rest: done in 16.33 to 16.37
    (only what later features bring is left).
 9. 12 Load settings and model server options, the rest.
 10. 14 More request routes.
-11. 35 Settings, Secrets and Profiles screens (Profiles as its own menu
-    item, decision 479).
-12. 27 Security extras, with the scoped keys from 37.
-13. 28 Logs and the request monitor (Logs as its own menu item).
-14. 39 Agent tools, with the last pieces of 37.
-15. 42 The spec's own "later" items.
-16. The Windows swap installer, the rest: 16.32, the file to try (moved
+11. 35 Settings, Secrets, Security and Gateway screens (Profiles moved to
+    7d).
+12. 39 Agent tools, with the last pieces of 37.
+13. 42 The spec's own "later" items.
+14. The Windows swap installer, the rest: 16.32, the file to try (moved
     here from item 7, decision 535).
+15. Old bugs, third check (your addition, 2026-11-27): after the rest of
+    the Opus work. Same rules as the second check ("4. Old bugs, second
+    check" below), including issues filed since; ISSUES-SURVEY.md updated.
 
 **B. Fable work** (in this order; the Opus-suited items marked † are here
 only because they need Fable work first)
@@ -78,6 +88,8 @@ only because they need Fable work first)
 16. 36 Local and Discover extras † (needs 21).
 17. 40 Linux and macOS † (needs most of the other features).
 18. 41 Releases and last checks † (needs most of the other features).
+19. Old bugs, final check before release (your addition, 2026-11-27):
+    same rules as the second check, including issues filed since.
 
 Pieces that follow their feature wherever it lands: 37's speech-model
 entries (E-1.13) come with 32; its capabilities (E-1.20) with 39; the

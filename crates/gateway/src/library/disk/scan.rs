@@ -197,22 +197,35 @@ pub(crate) fn checked_against(
 
 /// Every model in the scan folders `dirs`, in order, before S-19.3 and
 /// S-19.5, skipping the models folder `models_dir` and never entering the
-/// Gateway's own link folder `links`.
+/// Gateway's own link folder `links`; each folder looked at with no time
+/// limit (the library's own looks have one, [`super::scan_looks`]).
+#[cfg(test)]
 pub(super) fn found(dirs: &[ScanDir], models_dir: &Path, links: &Path) -> Vec<Found> {
     let mut seen = HashSet::new();
     let mut all = Vec::new();
-    for dir in dirs {
-        if !followable(&dir.path) || never_walked(&dir.path, links) {
-            continue;
-        }
-        let real = fs::canonicalize(&dir.path)
-            .ok()
-            .filter(|real| real.is_dir() && !never_walked(real, links));
-        if real.is_some_and(|real| seen.insert(real)) {
-            all.extend(in_folder(dir, models_dir, links));
+    for (real, models) in dirs.iter().filter_map(|dir| look(dir, models_dir, links)) {
+        if seen.insert(real) {
+            all.extend(models);
         }
     }
     all
+}
+
+/// One look at the scan folder `dir`: the folder as the disk gives it and
+/// its models (S-19.17), or nothing when it is not looked in (another
+/// computer or a device, the Gateway's own link folder, not a folder now).
+pub(super) fn look(
+    dir: &ScanDir,
+    models_dir: &Path,
+    links: &Path,
+) -> Option<(PathBuf, Vec<Found>)> {
+    if !followable(&dir.path) || never_walked(&dir.path, links) {
+        return None;
+    }
+    let real = fs::canonicalize(&dir.path)
+        .ok()
+        .filter(|real| real.is_dir() && !never_walked(real, links))?;
+    Some((real, in_folder(dir, models_dir, links)))
 }
 
 /// The models found so far in one scan folder, and their files.

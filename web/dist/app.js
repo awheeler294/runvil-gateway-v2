@@ -28,6 +28,9 @@
   function screensFor(mode2) {
     return screens.filter((screen) => screen.modes.includes(mode2));
   }
+  function menuFor(mode2) {
+    return screensFor(mode2).filter((screen) => screen.menu !== void 0).sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
+  }
   function ordered(found) {
     return found.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }
@@ -38,6 +41,168 @@
   }
   function sectionsFor(mode2) {
     return ordered(parts.filter((part) => part.slot === "settings" && part.modes.includes(mode2)));
+  }
+
+  // src/core/router.ts
+  var HOME = "#/local";
+  function backFor(screen, previous) {
+    if (screen?.back === void 0) {
+      return void 0;
+    }
+    return previous !== void 0 && (screen.backFrom ?? []).includes(previous) ? previous : screen.back;
+  }
+  function litEntry(entries2, address2) {
+    if (address2 === void 0) {
+      return void 0;
+    }
+    return entries2.find((entry) => address2 === entry || address2.startsWith(`${entry}/`));
+  }
+  function answers(screen, hash, mode2) {
+    if (screen.hash === hash) {
+      return true;
+    }
+    const prefix = `${screen.hash}/`;
+    return hash.startsWith(prefix) && (screen.subpages?.(mode2) ?? []).includes(hash.slice(prefix.length));
+  }
+  function findScreen(hash, mode2) {
+    const screens2 = screensFor(mode2);
+    const screen = screens2.find((known) => answers(known, hash, mode2));
+    if (screen !== void 0) {
+      return { screen, hash };
+    }
+    return { screen: screens2.find((known) => known.hash === HOME), hash: HOME };
+  }
+  var Router = class {
+    leave;
+    current;
+    // Plain fields, not constructor parameter properties: the Node tests'
+    // type check reaches this file and accepts only erasable syntax.
+    context;
+    outlet;
+    constructor(context, outlet) {
+      this.context = context;
+      this.outlet = outlet;
+      window.addEventListener("hashchange", () => this.show(window.location.hash));
+    }
+    /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
+    show(hash) {
+      const found = findScreen(hash, this.context.mode);
+      if (window.location.hash !== found.hash) {
+        history.replaceState(history.state, "", found.hash);
+      }
+      if (this.current === found.hash) {
+        return;
+      }
+      const previous = this.current;
+      this.current = found.hash;
+      this.leave?.();
+      this.leave = void 0;
+      this.outlet.host.replaceChildren();
+      this.outlet.shown(found.screen, backFor(found.screen, previous));
+      const left = found.screen?.render(this.outlet.host, this.context, found.hash);
+      this.leave = typeof left === "function" ? left : void 0;
+    }
+  };
+
+  // src/core/frame.ts
+  var PRODUCT = "Runvil Gateway";
+  function element(tag, className, text10) {
+    const made = document.createElement(tag);
+    made.className = className;
+    if (text10 !== void 0) {
+      made.textContent = text10;
+    }
+    return made;
+  }
+  function titleBar(back, screenName, right) {
+    const bar = element("header", "rv-titlebar");
+    const mark2 = element("img", "rv-mark");
+    mark2.src = "icons/runvil-icon.png";
+    mark2.srcset = "icons/runvil-icon.png 1x, icons/runvil-icon@2x.png 2x";
+    mark2.alt = "";
+    mark2.width = 32;
+    mark2.height = 32;
+    const section = element("div", "rv-section");
+    section.append(back, screenName);
+    bar.append(mark2, element("span", "rv-product", PRODUCT), section, right);
+    return bar;
+  }
+  function rail(screens2) {
+    const nav = element("nav", "rv-rail rv-collapsed");
+    nav.setAttribute("aria-label", "Screens");
+    const toggle2 = element("button", "rv-rail-toggle", "›");
+    toggle2.type = "button";
+    const widen = (wide) => {
+      nav.classList.toggle("rv-collapsed", !wide);
+      toggle2.textContent = wide ? "‹" : "›";
+      toggle2.title = wide ? "Narrow the menu" : "Widen the menu";
+      toggle2.setAttribute("aria-expanded", String(wide));
+    };
+    widen(false);
+    toggle2.addEventListener("click", () => widen(nav.classList.contains("rv-collapsed")));
+    nav.append(toggle2);
+    const entries2 = /* @__PURE__ */ new Map();
+    for (const screen of screens2) {
+      if (screen.menu === void 0) {
+        continue;
+      }
+      const entry = element("a", "rv-rail-item");
+      entry.href = screen.hash;
+      entry.title = screen.menu.label;
+      const icon = element("span", "rv-rail-icon", screen.menu.icon);
+      icon.setAttribute("aria-hidden", "true");
+      entry.append(icon, element("span", "rv-rail-label", screen.menu.label));
+      nav.append(entry);
+      entries2.set(screen.hash, entry);
+    }
+    return { nav, entries: entries2 };
+  }
+  function mountParts(slot, host, context) {
+    for (const part of partsFor(slot, context.mode)) {
+      const own = element("div", "rv-part");
+      host.append(own);
+      part.mount(own, context);
+    }
+  }
+  function buildFrame(root, context) {
+    const screenName = element("h1", "rv-screen-name");
+    const back = element("a", "rv-back", "← Back");
+    back.hidden = true;
+    const slots = {
+      "titlebar.right": element("div", "rv-slot rv-titlebar-right"),
+      "screen.top": element("div", "rv-slot rv-screen-top")
+    };
+    const { nav, entries: entries2 } = rail(menuFor(context.mode));
+    const host = element("section", "rv-screen");
+    const content = element("main", "rv-content");
+    content.append(slots["screen.top"], host);
+    const body = element("div", "rv-body");
+    body.append(nav, content);
+    const frame = element("div", "rv-frame");
+    frame.append(titleBar(back, screenName, slots["titlebar.right"]), body);
+    root.replaceChildren(frame);
+    for (const slot of Object.keys(slots)) {
+      mountParts(slot, slots[slot], context);
+    }
+    return {
+      host,
+      slot: (slot) => slots[slot],
+      shown(screen, backTo) {
+        screenName.textContent = screen?.title ?? "";
+        back.hidden = backTo === void 0;
+        back.href = backTo ?? "";
+        const lit = litEntry([...entries2.keys()], screen?.menu === void 0 ? backTo : screen.hash);
+        for (const [hash, entry] of entries2) {
+          const active = lit === hash;
+          entry.classList.toggle("rv-active", active);
+          if (active) {
+            entry.setAttribute("aria-current", "page");
+          } else {
+            entry.removeAttribute("aria-current");
+          }
+        }
+      }
+    };
   }
 
   // src/core/notices.ts
@@ -240,1007 +405,9 @@
     asked.delete(path);
   }
 
-  // src/core/router.ts
-  var HOME = "#/local";
-  function backFor(screen, previous) {
-    if (screen?.back === void 0) {
-      return void 0;
-    }
-    return previous !== void 0 && (screen.backFrom ?? []).includes(previous) ? previous : screen.back;
-  }
-  function litEntry(entries2, address2) {
-    if (address2 === void 0) {
-      return void 0;
-    }
-    return entries2.find((entry) => address2 === entry || address2.startsWith(`${entry}/`));
-  }
-  function answers(screen, hash, mode2) {
-    if (screen.hash === hash) {
-      return true;
-    }
-    const prefix = `${screen.hash}/`;
-    return hash.startsWith(prefix) && (screen.subpages?.(mode2) ?? []).includes(hash.slice(prefix.length));
-  }
-  function findScreen(hash, mode2) {
-    const screens2 = screensFor(mode2);
-    const screen = screens2.find((known) => answers(known, hash, mode2));
-    if (screen !== void 0) {
-      return { screen, hash };
-    }
-    return { screen: screens2.find((known) => known.hash === HOME), hash: HOME };
-  }
-  var Router = class {
-    leave;
-    current;
-    // Plain fields, not constructor parameter properties: the Node tests'
-    // type check reaches this file and accepts only erasable syntax.
-    context;
-    outlet;
-    constructor(context, outlet) {
-      this.context = context;
-      this.outlet = outlet;
-      window.addEventListener("hashchange", () => this.show(window.location.hash));
-    }
-    /** Shows the screen at `hash` (Workshop's `route`, or the address now). */
-    show(hash) {
-      const found = findScreen(hash, this.context.mode);
-      if (window.location.hash !== found.hash) {
-        history.replaceState(history.state, "", found.hash);
-      }
-      if (this.current === found.hash) {
-        return;
-      }
-      const previous = this.current;
-      this.current = found.hash;
-      this.leave?.();
-      this.leave = void 0;
-      this.outlet.host.replaceChildren();
-      this.outlet.shown(found.screen, backFor(found.screen, previous));
-      const left = found.screen?.render(this.outlet.host, this.context, found.hash);
-      this.leave = typeof left === "function" ? left : void 0;
-    }
-  };
-
-  // src/core/frame.ts
-  var PRODUCT = "Runvil Gateway";
-  function element(tag, className, text10) {
-    const made = document.createElement(tag);
-    made.className = className;
-    if (text10 !== void 0) {
-      made.textContent = text10;
-    }
-    return made;
-  }
-  function titleBar(back, screenName, right) {
-    const bar = element("header", "rv-titlebar");
-    const mark2 = element("img", "rv-mark");
-    mark2.src = "icons/runvil-icon.png";
-    mark2.srcset = "icons/runvil-icon.png 1x, icons/runvil-icon@2x.png 2x";
-    mark2.alt = "";
-    mark2.width = 32;
-    mark2.height = 32;
-    const section = element("div", "rv-section");
-    section.append(back, screenName);
-    bar.append(mark2, element("span", "rv-product", PRODUCT), section, right);
-    return bar;
-  }
-  function rail(screens2) {
-    const nav = element("nav", "rv-rail rv-collapsed");
-    nav.setAttribute("aria-label", "Screens");
-    const toggle = element("button", "rv-rail-toggle", "›");
-    toggle.type = "button";
-    const widen = (wide) => {
-      nav.classList.toggle("rv-collapsed", !wide);
-      toggle.textContent = wide ? "‹" : "›";
-      toggle.title = wide ? "Narrow the menu" : "Widen the menu";
-      toggle.setAttribute("aria-expanded", String(wide));
-    };
-    widen(false);
-    toggle.addEventListener("click", () => widen(nav.classList.contains("rv-collapsed")));
-    nav.append(toggle);
-    const entries2 = /* @__PURE__ */ new Map();
-    for (const screen of screens2) {
-      if (screen.menu === void 0) {
-        continue;
-      }
-      const entry = element("a", "rv-rail-item");
-      entry.href = screen.hash;
-      entry.title = screen.menu.label;
-      const icon = element("span", "rv-rail-icon", screen.menu.icon);
-      icon.setAttribute("aria-hidden", "true");
-      entry.append(icon, element("span", "rv-rail-label", screen.menu.label));
-      nav.append(entry);
-      entries2.set(screen.hash, entry);
-    }
-    return { nav, entries: entries2 };
-  }
-  function mountParts(slot, host, context) {
-    for (const part of partsFor(slot, context.mode)) {
-      const own = element("div", "rv-part");
-      host.append(own);
-      part.mount(own, context);
-    }
-  }
-  function buildFrame(root, context) {
-    const screenName = element("h1", "rv-screen-name");
-    const back = element("a", "rv-back", "← Back");
-    back.hidden = true;
-    const slots = {
-      "titlebar.right": element("div", "rv-slot rv-titlebar-right"),
-      "screen.top": element("div", "rv-slot rv-screen-top")
-    };
-    const { nav, entries: entries2 } = rail(screensFor(context.mode));
-    const host = element("section", "rv-screen");
-    const content = element("main", "rv-content");
-    content.append(slots["screen.top"], host);
-    const body = element("div", "rv-body");
-    body.append(nav, content);
-    const frame = element("div", "rv-frame");
-    frame.append(titleBar(back, screenName, slots["titlebar.right"]), body);
-    root.replaceChildren(frame);
-    for (const slot of Object.keys(slots)) {
-      mountParts(slot, slots[slot], context);
-    }
-    return {
-      host,
-      slot: (slot) => slots[slot],
-      shown(screen, backTo) {
-        screenName.textContent = screen?.title ?? "";
-        back.hidden = backTo === void 0;
-        back.href = backTo ?? "";
-        const lit = litEntry([...entries2.keys()], screen?.menu === void 0 ? backTo : screen.hash);
-        for (const [hash, entry] of entries2) {
-          const active = lit === hash;
-          entry.classList.toggle("rv-active", active);
-          if (active) {
-            entry.setAttribute("aria-current", "page");
-          } else {
-            entry.removeAttribute("aria-current");
-          }
-        }
-      }
-    };
-  }
-
-  // src/services/api-docs.ts
-  var DASH = "—";
-  var ERROR_SAMPLE = '{\n  "error": {\n    "message": "…",\n    "type": "invalid_request_error",\n    "code": "…"\n  }\n}';
-  var METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-  var WHERE = {
-    path: "in the address",
-    query: "after ?",
-    header: "header",
-    cookie: "cookie"
-  };
-  var SIGN_IN = {
-    key: "The Gateway's key (Authorization: Bearer or x-api-key), or the Settings page's sign-in",
-    open: "No key needed",
-    "keyless-here": "No key needed from a program on this computer; otherwise the key or sign-in",
-    unknown: DASH
-  };
-  function fields(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
-  function text(value) {
-    return typeof value === "string" && value !== "" ? value : DASH;
-  }
-  function exampleText(value, indent) {
-    if (value === void 0) {
-      return null;
-    }
-    if (typeof value === "string") {
-      return value;
-    }
-    try {
-      return JSON.stringify(value, null, indent) ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function contentExample(content, indent) {
-    const first = content === void 0 ? void 0 : Object.values(content)[0];
-    return exampleText(fields(first)?.["example"], indent);
-  }
-  function signInWords(kind2) {
-    return SIGN_IN[kind2];
-  }
-  function signIn(security) {
-    if (!Array.isArray(security)) {
-      return "unknown";
-    }
-    if (security.length === 0) {
-      return "open";
-    }
-    const optional = security.some((one) => {
-      const entry = fields(one);
-      return entry !== void 0 && Object.keys(entry).length === 0;
-    });
-    return optional ? "keyless-here" : "key";
-  }
-  function marks(op, kind2) {
-    const found = [];
-    const applies = op["x-applies"];
-    if (applies === "staged") {
-      found.push({ words: "Waits for Apply", code: "x-applies: staged. The change waits in the orange bar until you press Apply.", kind: "staged" });
-    } else if (applies === "at_once") {
-      found.push({ words: "Changes at once", code: "x-applies: at_once. It changes something straight away.", kind: "once" });
-    }
-    if (op["x-restart"] === true) {
-      found.push({ words: "May need a restart", code: "x-restart: true. A change it makes can need a restart.", kind: "restart" });
-    }
-    if (op["x-destructive"] === true) {
-      found.push({
-        words: "Deletes or stops something",
-        code: "x-destructive: true. It deletes files or data, throws away waiting changes, cancels work or stops the Gateway.",
-        kind: "danger"
-      });
-    }
-    if (op["x-this-computer-only"] === true) {
-      found.push({ words: "This computer only", code: "x-this-computer-only: true. Refused from another computer.", kind: "plain" });
-    }
-    if (kind2 === "open") {
-      found.push({ words: "No key needed", code: "No key or sign-in needed (S-3.2).", kind: "open" });
-    }
-    return found;
-  }
-  function readParam(value) {
-    const param = fields(value);
-    if (param === void 0) {
-      return void 0;
-    }
-    const where = param["in"];
-    return {
-      name: text(param["name"]),
-      where: typeof where === "string" ? WHERE[where] ?? DASH : DASH,
-      required: param["required"] === true,
-      description: text(param["description"]),
-      example: exampleText(param["example"], 0) ?? DASH
-    };
-  }
-  function readAnswers(responses) {
-    const all = fields(responses);
-    if (all === void 0) {
-      return [];
-    }
-    return Object.entries(all).flatMap(([status, value]) => {
-      const answer = fields(value);
-      if (answer === void 0) {
-        return [];
-      }
-      const content = fields(answer["content"]);
-      const example2 = contentExample(content, 2);
-      const refusal = status === "default";
-      return [
-        {
-          status,
-          label: refusal ? "refusal or failure" : status,
-          description: text(answer["description"]),
-          body: example2 ?? (refusal && content !== void 0 ? ERROR_SAMPLE : null),
-          noBody: content === void 0
-        }
-      ];
-    });
-  }
-  function readRoute(method, path, op) {
-    const tags = op["tags"];
-    const group = Array.isArray(tags) ? text(tags[0]) : DASH;
-    const kind2 = signIn(op["security"]);
-    const parameters2 = Array.isArray(op["parameters"]) ? op["parameters"] : [];
-    const upper = method.toUpperCase();
-    return {
-      key: `${upper} ${path}`,
-      method: upper,
-      path,
-      name: text(op["operationId"]),
-      group,
-      description: text(op["description"]),
-      signIn: kind2,
-      marks: marks(op, kind2),
-      parameters: parameters2.map(readParam).filter((param) => param !== void 0),
-      request: contentExample(fields(fields(op["requestBody"])?.["content"]), 2),
-      answers: readAnswers(op["responses"])
-    };
-  }
-  function openapiVersion(value) {
-    const found = typeof value === "string" ? /^(\d+\.\d+)/.exec(value) : null;
-    return found?.[1] ?? DASH;
-  }
-  function readApiDoc(value) {
-    const doc = fields(value);
-    const paths = fields(doc?.["paths"]);
-    if (doc === void 0 || paths === void 0) {
-      return void 0;
-    }
-    const rows = [];
-    for (const [path, item] of Object.entries(paths)) {
-      const methods = fields(item) ?? {};
-      for (const [method, op] of Object.entries(methods)) {
-        const operation = fields(op);
-        if (METHODS.includes(method) && operation !== void 0) {
-          rows.push(readRoute(method, path, operation));
-        }
-      }
-    }
-    const order = [];
-    for (const tag of Array.isArray(doc["tags"]) ? doc["tags"] : []) {
-      const name = fields(tag)?.["name"];
-      if (typeof name === "string" && name !== "" && !order.includes(name)) {
-        order.push(name);
-      }
-    }
-    for (const row2 of rows) {
-      if (row2.group !== DASH && !order.includes(row2.group)) {
-        order.push(row2.group);
-      }
-    }
-    order.push(DASH);
-    const groups = order.map((name) => ({ name, routes: rows.filter((row2) => row2.group === name) })).filter((group) => group.routes.length > 0);
-    return { version: text(fields(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows.length };
-  }
-  function matches(route, filter) {
-    const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
-    const hay = `${route.method} ${route.path} ${route.name} ${route.group} ${route.description}`.toLowerCase();
-    return words.every((word2) => hay.includes(word2));
-  }
-  function filtered(doc, filter) {
-    return doc.groups.map((group) => ({ name: group.name, routes: group.routes.filter((route) => matches(route, filter)) })).filter((group) => group.routes.length > 0);
-  }
-
-  // src/services/settings-ref.ts
-  var TOP = "Top of the file";
-  var APPLIES = {
-    next_start: ["Next start", "A change takes effect when the Gateway next starts."],
-    next_request: ["Next request", "A change takes effect from the next request."],
-    apply: ["Apply", "A change takes effect when you press Apply."],
-    next_download: ["Next download", "A change takes effect at the next download."],
-    next_load: ["Next load", "A change takes effect the next time a model loads."]
-  };
-  var PLURAL = {
-    text: "text",
-    "true / false": "true / false values",
-    "whole number": "whole numbers",
-    number: "numbers",
-    choice: "choices",
-    table: "tables"
-  };
-  function fields2(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
-  function shown2(value) {
-    if (typeof value === "string") {
-      return value === "" ? '""' : value;
-    }
-    try {
-      return JSON.stringify(value) ?? DASH;
-    } catch {
-      return DASH;
-    }
-  }
-  function branches(shape) {
-    const any = Array.isArray(shape["anyOf"]) ? shape["anyOf"] : Array.isArray(shape["oneOf"]) ? shape["oneOf"] : void 0;
-    return any === void 0 ? [shape] : any.map(fields2).filter((one) => one !== void 0);
-  }
-  function either(words) {
-    const once = [...new Set(words.filter((word2) => word2 !== DASH))];
-    return once.length === 0 ? DASH : once.join(" or ");
-  }
-  function branchKind(shape) {
-    if (Array.isArray(shape["enum"])) {
-      return "choice";
-    }
-    const type = shape["type"];
-    const types = Array.isArray(type) ? type : [type];
-    return either(
-      types.map((one) => {
-        switch (one) {
-          case "string":
-            return "text";
-          case "boolean":
-            return "true / false";
-          case "integer":
-            return "whole number";
-          case "number":
-            return "number";
-          case "object":
-            return "table";
-          case "array": {
-            const items = fields2(shape["items"]);
-            const inner = items === void 0 ? DASH : kind(items);
-            return inner === DASH ? "list" : `list of ${inner.split(" or ").map((word2) => PLURAL[word2] ?? word2).join(" or ")}`;
-          }
-          default:
-            return DASH;
-        }
-      })
-    );
-  }
-  function kind(shape) {
-    return either(branches(shape).map(branchKind));
-  }
-  function range(shape) {
-    const min = typeof shape["minimum"] === "number" ? shape["minimum"] : void 0;
-    const max = typeof shape["maximum"] === "number" ? shape["maximum"] : void 0;
-    if (min !== void 0 && max !== void 0) {
-      return `${min} to ${max}`;
-    }
-    if (min !== void 0) {
-      return `at least ${min}`;
-    }
-    return max !== void 0 ? `at most ${max}` : null;
-  }
-  function characters(count4) {
-    return `${count4} character${count4 === 1 ? "" : "s"}`;
-  }
-  function tableWords(shape) {
-    const required = Array.isArray(shape["required"]) ? shape["required"] : [];
-    return Object.entries(fields2(shape["properties"]) ?? {}).map(([key, value]) => {
-      const one = fields2(value) ?? {};
-      const words = [kind(one)];
-      if (required.includes(key)) {
-        words.push("required");
-      }
-      const allowed = either(branches(one).map(branchAllowed));
-      if (!["any", "any text", "true, false", DASH].includes(allowed)) {
-        words.push(allowed);
-      }
-      return `${key} (${words.join(", ")})`;
-    }).join(", ");
-  }
-  function textAllowed(shape) {
-    const parts2 = [];
-    if (typeof shape["minLength"] === "number") {
-      parts2.push(`at least ${characters(shape["minLength"])}`);
-    }
-    if (typeof shape["maxLength"] === "number") {
-      parts2.push(`at most ${characters(shape["maxLength"])}`);
-    }
-    if (typeof shape["pattern"] === "string") {
-      parts2.push(`text matching ${shape["pattern"]}`);
-    }
-    const not = fields2(shape["not"])?.["pattern"];
-    if (typeof not === "string") {
-      parts2.push(`text not matching ${not}`);
-    }
-    return parts2.length === 0 ? "any text" : parts2.join(", ");
-  }
-  function branchAllowed(shape) {
-    if ("const" in shape) {
-      return shown2(shape["const"]);
-    }
-    if (Array.isArray(shape["enum"])) {
-      return shape["enum"].map(shown2).join(", ");
-    }
-    switch (shape["type"]) {
-      case "string":
-        return textAllowed(shape);
-      case "boolean":
-        return "true, false";
-      case "integer":
-      case "number":
-        return range(shape) ?? "any";
-      case "array": {
-        const parts2 = [];
-        if (typeof shape["minItems"] === "number") {
-          parts2.push(`at least ${shape["minItems"]} items`);
-        }
-        if (typeof shape["maxItems"] === "number") {
-          parts2.push(`at most ${shape["maxItems"]} items`);
-        }
-        const items = fields2(shape["items"]);
-        const kinds = items === void 0 ? [] : branches(items);
-        if (kinds.some(isTable)) {
-          parts2.push(`each ${kinds.map((one) => isTable(one) ? `a table of ${tableWords(one)}` : kind(one)).join(" or ")}`);
-        }
-        return parts2.length === 0 ? "any" : parts2.join(", ");
-      }
-      case "object":
-        return "any";
-      default:
-        return DASH;
-    }
-  }
-  function appliesMark(value) {
-    const known = typeof value === "string" ? APPLIES[value] : void 0;
-    if (known === void 0) {
-      return { words: `Takes effect: ${DASH}`, code: "x-applies: not given.", kind: "plain" };
-    }
-    return { words: `Takes effect: ${known[0]}`, code: `x-applies: ${String(value)}. ${known[1]}`, kind: "plain" };
-  }
-  function readRow(key, value, required) {
-    const shape = fields2(value);
-    if (shape === void 0) {
-      return { key, kind: DASH, description: DASH, required: required.includes(key), defaultValue: null, allowed: DASH, applies: null, marks: [] };
-    }
-    const secret = shape["writeOnly"] === true;
-    const noEffect = shape["x-no-effect"] === true;
-    const marks2 = [];
-    if (shape["x-changeable"] === false) {
-      marks2.push({ words: "Edit gateway.toml by hand", code: "x-changeable: false. Changed only by editing gateway.toml (S-2.11).", kind: "plain" });
-    }
-    if (secret) {
-      marks2.push({ words: "Secret: never shown", code: 'writeOnly: true. A secret: shown as "***" and never sent back (S-2.12).', kind: "danger" });
-    }
-    if (noEffect) {
-      marks2.push({ words: "Kept, no effect", code: "x-no-effect: true. Accepted and kept, with no effect (S-2.32).", kind: "plain" });
-    }
-    const description = shape["description"];
-    return {
-      key,
-      kind: kind(shape),
-      description: typeof description === "string" && description !== "" ? description : DASH,
-      required: required.includes(key),
-      defaultValue: secret ? "none" : "default" in shape ? shown2(shape["default"]) : null,
-      allowed: either(branches(shape).map(branchAllowed)),
-      applies: noEffect ? null : appliesMark(shape["x-applies"]),
-      marks: marks2
-    };
-  }
-  function isTable(shape) {
-    return shape !== void 0 && fields2(shape["properties"]) !== void 0;
-  }
-  function readTable(path, name, shape) {
-    const properties = fields2(shape["properties"]) ?? {};
-    const required = Array.isArray(shape["required"]) ? shape["required"] : [];
-    const rows = [];
-    const inner = [];
-    for (const [key, value] of Object.entries(properties)) {
-      const table = fields2(value);
-      if (isTable(table)) {
-        inner.push(...readTable(`${path}.${key}`, `[${path}.${key}]`, table));
-      } else {
-        rows.push(readRow(key, value, required));
-      }
-    }
-    return [{ name, rows }, ...inner];
-  }
-  function readSettings(value) {
-    const properties = fields2(fields2(value)?.["properties"]);
-    if (properties === void 0) {
-      return void 0;
-    }
-    const required = fields2(value)?.["required"];
-    const top = [];
-    const groups = [];
-    for (const [key, one] of Object.entries(properties)) {
-      const shape = fields2(one);
-      const items = shape?.["type"] === "array" ? fields2(shape["items"]) : void 0;
-      if (isTable(shape)) {
-        groups.push(...readTable(key, `[${key}]`, shape));
-      } else if (isTable(items)) {
-        groups.push(...readTable(key, `[[${key}]]`, items));
-      } else {
-        top.push(readRow(key, one, Array.isArray(required) ? required : []));
-      }
-    }
-    const sections = [{ name: TOP, rows: top }, ...groups].filter((section) => section.rows.length > 0);
-    return { sections, total: sections.reduce((sum, section) => sum + section.rows.length, 0) };
-  }
-  function settingLine(row2) {
-    const parts2 = [];
-    if (row2.required) {
-      parts2.push("Required");
-    }
-    if (row2.defaultValue !== null) {
-      parts2.push(`Default: ${row2.defaultValue}`);
-    }
-    parts2.push(`Allowed: ${row2.allowed}`);
-    return parts2.join(" · ");
-  }
-  function settingMatches(section, row2, filter) {
-    const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
-    const hay = `${section} ${row2.key} ${row2.description}`.toLowerCase();
-    return words.every((word2) => hay.includes(word2));
-  }
-  function filteredSettings(ref, filter) {
-    return ref.sections.map((section) => ({ name: section.name, rows: section.rows.filter((row2) => settingMatches(section.name, row2, filter)) })).filter((section) => section.rows.length > 0);
-  }
-
-  // src/parts/api/controller.ts
-  var PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
-  var DOCS_PATH = "/docs";
-  function size(count4) {
-    return `${count4} route${count4 === 1 ? "" : "s"}`;
-  }
-  function openApi(mode2, deps, show, place2 = "settings") {
-    let stopped = false;
-    if (mode2 === "panel") {
-      show({ kind: "panel", line: PANEL_LINE });
-      return { press: () => void 0, stop: () => void 0 };
-    }
-    let doc;
-    let ref;
-    let reference = "waiting";
-    let tab = "routes";
-    let filter = "";
-    let opened2 = null;
-    let status = null;
-    const open = /* @__PURE__ */ new Set();
-    const draw12 = () => {
-      if (stopped || doc === void 0) {
-        return;
-      }
-      const words = filter.trim();
-      const kept = tab === "routes" ? filtered(doc, words) : [];
-      const shownCount = kept.reduce((sum, group) => sum + group.routes.length, 0);
-      const sections = tab === "settings" && ref !== void 0 ? filteredSettings(ref, words) : [];
-      let empty = null;
-      if (tab === "routes" && kept.length === 0) {
-        empty = `No route matches "${words}".`;
-      } else if (tab === "settings" && ref !== void 0 && sections.length === 0) {
-        empty = `No setting matches "${words}".`;
-      }
-      show({
-        kind: "shown",
-        doc,
-        newTab: place2 === "settings" ? DOCS_PATH : null,
-        tab,
-        filter,
-        groups: kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes })),
-        count: tab === "routes" && words !== "" ? `${shownCount} of ${doc.total}` : null,
-        empty,
-        reference,
-        sections,
-        opened: opened2,
-        status
-      });
-    };
-    const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
-    show({ kind: "waiting" });
-    void deps.schema().then((value) => {
-      if (stopped) {
-        return;
-      }
-      ref = readSettings(value);
-      reference = ref === void 0 ? "failed" : "read";
-      draw12();
-    });
-    void deps.describe().then((value) => {
-      if (stopped) {
-        return;
-      }
-      doc = readApiDoc(value);
-      if (doc === void 0) {
-        show({ kind: "failed" });
-        return;
-      }
-      const first = doc.groups[0];
-      if (first !== void 0) {
-        open.add(first.name);
-      }
-      draw12();
-    });
-    return {
-      press(press) {
-        if (doc === void 0) {
-          return;
-        }
-        switch (press.does) {
-          case "tab":
-            tab = press.tab;
-            filter = "";
-            opened2 = null;
-            status = null;
-            break;
-          case "filter":
-            filter = press.text;
-            opened2 = null;
-            status = null;
-            break;
-          case "group":
-            if (open.has(press.name)) {
-              open.delete(press.name);
-            } else {
-              open.add(press.name);
-            }
-            break;
-          case "route":
-            if (opened2 === press.key) {
-              opened2 = null;
-              status = null;
-            } else {
-              opened2 = press.key;
-              status = route(press.key)?.answers[0]?.status ?? null;
-            }
-            break;
-          case "answer":
-            if (opened2 === press.key) {
-              status = press.status;
-            }
-            break;
-        }
-        draw12();
-      },
-      stop() {
-        stopped = true;
-      }
-    };
-  }
-
-  // src/parts/api/draw.ts
-  var PAGE = {
-    describe: () => inBrowserOnly("/openapi.json"),
-    schema: () => call("GET", "/admin/schema")
-  };
-  var NOTE = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly.";
-  var PLACEHOLDER = {
-    routes: "Filter by address, name or words",
-    settings: "Filter by section, setting or words"
-  };
-  function button(className, words, act) {
-    const made = element("button", className, words);
-    made.type = "button";
-    made.addEventListener("click", act);
-    return made;
-  }
-  function marksBox(marks2) {
-    const box = element("span", "rv-api-marks");
-    for (const mark2 of marks2) {
-      const one = element("span", `rv-api-mk rv-api-mk-${mark2.kind}`, mark2.words);
-      one.title = mark2.code;
-      box.append(one);
-    }
-    return box;
-  }
-  function signInBox(route) {
-    const box = element("span", "rv-api-signin");
-    if (route.signIn !== "key") {
-      box.textContent = signInWords(route.signIn);
-      return box;
-    }
-    box.append(
-      "The Gateway's key (",
-      element("code", "", "Authorization: Bearer"),
-      " or ",
-      element("code", "", "x-api-key"),
-      "), or the Settings page's sign-in"
-    );
-    return box;
-  }
-  function heading(words) {
-    return element("h4", "rv-api-h4", words);
-  }
-  function example(body) {
-    return element("pre", "rv-api-json", body);
-  }
-  function parameters(route) {
-    if (route.parameters.length === 0) {
-      return [];
-    }
-    const table = element("table", "rv-api-params");
-    const head2 = element("tr", "");
-    for (const words of ["Name", "Where", "What it is", "Example"]) {
-      head2.append(element("th", "", words));
-    }
-    table.append(head2);
-    for (const param of route.parameters) {
-      const row2 = element("tr", "rv-api-param");
-      const name = element("td", "rv-api-param-name", param.name);
-      if (param.required) {
-        name.append(element("span", "rv-api-required", "required"));
-      }
-      row2.append(name, element("td", "", param.where), element("td", "", param.description), element("td", "rv-api-param-example", param.example));
-      table.append(row2);
-    }
-    return [heading("Parameters"), table];
-  }
-  function answers2(route, status, act) {
-    if (route.answers.length === 0) {
-      return [];
-    }
-    const tabs = element("div", "rv-api-status-tabs");
-    for (const answer of route.answers) {
-      const one = button(
-        `rv-api-st${answer.status === status ? " rv-on" : ""}`,
-        answer.label,
-        () => act({ does: "answer", key: route.key, status: answer.status })
-      );
-      one.dataset["status"] = answer.status;
-      one.setAttribute("aria-pressed", String(answer.status === status));
-      tabs.append(one);
-    }
-    const chosen = route.answers.find((answer) => answer.status === status) ?? route.answers[0];
-    const shown3 = [heading("Answers"), tabs];
-    if (chosen !== void 0) {
-      shown3.push(element("div", "rv-api-st-desc", chosen.description));
-      if (chosen.body !== null) {
-        shown3.push(example(chosen.body));
-      } else if (chosen.noBody) {
-        shown3.push(element("div", "rv-api-nobody", "No body."));
-      }
-    }
-    return shown3;
-  }
-  function detail(route, status, act) {
-    const box = element("div", "rv-api-detail");
-    const facts = element("div", "rv-api-kv");
-    facts.append(
-      element("span", "rv-api-kv-key", "Name for programs"),
-      element("span", "rv-api-name rv-api-kv-name", route.name),
-      element("span", "rv-api-kv-key", "Sign in"),
-      signInBox(route),
-      element("span", "rv-api-kv-key", "Marks"),
-      marksBox(route.marks)
-    );
-    box.append(element("p", "rv-api-desc", route.description), facts, ...parameters(route));
-    if (route.request !== null) {
-      box.append(heading("Example request body"), example(route.request));
-    }
-    box.append(...answers2(route, status, act));
-    return box;
-  }
-  function routeBox(route, view, act) {
-    const isOpen = view.opened === route.key;
-    const box = element("div", `rv-api-op${isOpen ? " rv-open" : ""}`);
-    box.dataset["key"] = route.key;
-    const row2 = element("button", "rv-api-op-row");
-    row2.type = "button";
-    row2.setAttribute("aria-expanded", String(isOpen));
-    row2.append(
-      element("span", `rv-api-meth rv-api-m-${route.method}`, route.method),
-      element("span", "rv-api-path", route.path),
-      element("span", "rv-api-name", route.name),
-      marksBox(route.marks)
-    );
-    row2.addEventListener("click", () => act({ does: "route", key: route.key }));
-    box.append(row2);
-    if (isOpen) {
-      box.append(detail(route, view.status, act));
-    }
-    return box;
-  }
-  function groupBox(group, view, act) {
-    const box = element("div", "rv-api-group");
-    box.dataset["group"] = group.name;
-    const head2 = element("button", "rv-api-g-head");
-    head2.type = "button";
-    head2.setAttribute("aria-expanded", String(group.open));
-    head2.append(element("span", "rv-api-arrow", group.open ? "▾" : "▸"), element("span", "rv-api-g-name", group.name), element("span", "rv-api-n", group.size));
-    head2.addEventListener("click", () => act({ does: "group", name: group.name }));
-    box.append(head2);
-    if (group.open) {
-      box.append(...group.routes.map((route) => routeBox(route, view, act)));
-    }
-    return box;
-  }
-  function sectionBox(section) {
-    const box = element("div", "rv-api-group rv-api-section");
-    box.dataset["section"] = section.name;
-    const head2 = element("div", "rv-api-g-head rv-api-g-static");
-    const count4 = section.rows.length;
-    head2.append(element("span", "rv-api-path rv-api-sec-name", section.name), element("span", "rv-api-n", `${count4} setting${count4 === 1 ? "" : "s"}`));
-    const table = element("table", "rv-api-setref");
-    for (const row2 of section.rows) {
-      const line3 = element("tr", "rv-api-setting");
-      line3.dataset["key"] = row2.key;
-      const key = element("td", "rv-api-set-key", row2.key);
-      key.append(element("small", "rv-api-set-kind", row2.kind));
-      const meaning = element("td", "rv-api-set-desc", row2.description);
-      meaning.append(element("small", "rv-api-set-line", settingLine(row2)));
-      const applies = element("td", "rv-api-set-applies");
-      if (row2.applies !== null) {
-        applies.append(marksBox([row2.applies]));
-      }
-      const marks2 = element("td", "rv-api-set-marks");
-      marks2.append(marksBox(row2.marks));
-      line3.append(key, meaning, applies, marks2);
-      table.append(line3);
-    }
-    const wrap = element("div", "rv-api-setref-wrap");
-    wrap.append(table);
-    box.append(head2, wrap);
-    return box;
-  }
-  function emptyBox(words) {
-    const box = element("div", "rv-api-group");
-    box.append(element("div", "rv-api-empty", words));
-    return box;
-  }
-  function magnifier() {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg2 = document.createElementNS(ns, "svg");
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("aria-hidden", "true");
-    const circle = document.createElementNS(ns, "circle");
-    circle.setAttribute("cx", "11");
-    circle.setAttribute("cy", "11");
-    circle.setAttribute("r", "6");
-    const handle = document.createElementNS(ns, "path");
-    handle.setAttribute("d", "M16 16l4 4");
-    svg2.append(circle, handle);
-    return svg2;
-  }
-  function newTabLink(address2) {
-    const link = element("a", "rv-api-newtab", "Open in a new tab ↗");
-    link.href = address2;
-    link.target = "_blank";
-    link.rel = "noopener";
-    return link;
-  }
-  function browserView(host, act, newTab) {
-    const wrap = element("div", "rv-api");
-    const head2 = element("div", "rv-api-head");
-    const version = element("span", "rv-api-pill rv-api-version");
-    const openapi = element("span", "rv-api-pill rv-api-openapi");
-    head2.append(element("span", "rv-api-title", "Runvil Gateway API"), version, openapi);
-    if (newTab !== null) {
-      head2.append(newTabLink(newTab));
-    }
-    const routesTab = button("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
-    const settingsTab = button("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
-    const tabs = element("div", "rv-api-tabs");
-    tabs.append(routesTab, settingsTab);
-    const input = element("input", "rv-api-filter");
-    input.type = "text";
-    input.setAttribute("aria-label", "Filter");
-    input.addEventListener("input", () => act({ does: "filter", text: input.value }));
-    const search2 = element("label", "rv-api-search");
-    search2.append(magnifier(), input);
-    const count4 = element("span", "rv-api-count");
-    const tools = element("div", "rv-api-tools");
-    tools.append(tabs, search2, count4);
-    const list2 = element("div", "rv-api-list");
-    wrap.append(head2, element("p", "rv-api-note", NOTE), tools, list2);
-    host.replaceChildren(wrap);
-    return (view) => {
-      version.textContent = `version ${view.doc.version}`;
-      openapi.textContent = `OpenAPI ${view.doc.openapi}`;
-      routesTab.textContent = `Routes ${view.doc.total}`;
-      for (const [tab, one] of [["routes", routesTab], ["settings", settingsTab]]) {
-        one.classList.toggle("rv-on", view.tab === tab);
-        one.setAttribute("aria-pressed", String(view.tab === tab));
-      }
-      input.placeholder = PLACEHOLDER[view.tab];
-      if (input.value !== view.filter) {
-        input.value = view.filter;
-      }
-      count4.textContent = view.count ?? "";
-      count4.hidden = view.count === null;
-      if (view.empty !== null) {
-        list2.replaceChildren(emptyBox(view.empty));
-      } else if (view.tab === "settings") {
-        list2.replaceChildren(...view.sections.map(sectionBox));
-      } else {
-        list2.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
-      }
-    };
-  }
-  function draw(host, context) {
-    let update;
-    const act = (press) => section.press(press);
-    const place2 = context.onDocs === true ? "docs" : "settings";
-    const section = openApi(
-      context.mode,
-      PAGE,
-      (view) => {
-        if (view.kind === "panel") {
-          host.replaceChildren(element("div", "rv-api-panel-only", view.line));
-        } else if (view.kind === "shown") {
-          update ??= browserView(host, act, view.newTab);
-          update(view);
-        } else {
-          host.replaceChildren();
-          update = void 0;
-        }
-      },
-      place2
-    );
-    return () => section.stop();
-  }
-
-  // src/parts/api/register.ts
-  registerPart({
-    slot: "settings",
-    key: "api",
-    label: "API",
-    order: 90,
-    modes: ["browser", "panel"],
-    alsoOnDocs: true,
-    mount: draw
-  });
-
   // src/core/poll.ts
   var UNREACHABLE_MS = 5e3;
-  var PAGE2 = {
+  var PAGE = {
     live,
     unreachable: isUnreachable,
     showing: () => document.visibilityState === "visible",
@@ -1302,7 +469,7 @@
     };
   }
   var byRoute = /* @__PURE__ */ new Map();
-  function every(intervalMs, task, route, env = PAGE2) {
+  function every(intervalMs, task, route, env = PAGE) {
     const repeater = repeat(intervalMs, task, env);
     if (route === void 0) {
       return () => repeater.stop();
@@ -1372,7 +539,7 @@
   function objectOf(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text2(value, fallback) {
+  function text(value, fallback) {
     return typeof value === "string" ? value : fallback;
   }
   function filled(value) {
@@ -1635,8 +802,8 @@
     if (typeof message !== "string") {
       return void 0;
     }
-    const problems = list(at(error, "errors")).filter((problem) => objectOf(problem) !== void 0).map((problem) => ({ pointer: text2(at(problem, "pointer"), ""), message: text2(at(problem, "message"), "") }));
-    return { status: answer.status, code: text2(at(error, "code"), ""), message, problems };
+    const problems = list(at(error, "errors")).filter((problem) => objectOf(problem) !== void 0).map((problem) => ({ pointer: text(at(problem, "pointer"), ""), message: text(at(problem, "message"), "") }));
+    return { status: answer.status, code: text(at(error, "code"), ""), message, problems };
   }
 
   // src/services/review.ts
@@ -1661,12 +828,12 @@
     }
     return JSON.stringify(value);
   }
-  function readRow2(value) {
+  function readRow(value) {
     const path = filled(at(value, "path"));
     if (path === null) {
       return void 0;
     }
-    const applies = text2(at(value, "applies"), "");
+    const applies = text(at(value, "applies"), "");
     const secret = at(value, "secret") === true;
     const running = at(value, "running");
     const pending = at(value, "pending");
@@ -1690,7 +857,7 @@
       restartRequired: at(value, "restart_required") === true,
       fileChanged: at(value, "file_changed_since_staged") === true,
       config: objectOf(at(value, "config")) ?? null,
-      rows: list(changes2).map(readRow2).filter((row2) => row2 !== void 0)
+      rows: list(changes2).map(readRow).filter((row2) => row2 !== void 0)
     };
   }
 
@@ -2014,7 +1181,7 @@
   }
 
   // src/parts/changes/draw.ts
-  function button2(className, words, focus, act, disabled = false) {
+  function button(className, words, focus, act, disabled = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = disabled;
@@ -2039,7 +1206,7 @@
       problem.setAttribute("role", "alert");
       problem.append(
         element("span", "rv-review-problem-text", review.problem),
-        button2("rv-review-revert rv-cbar-danger", "Revert", "problem-revert", () => act({ does: "revert" }), busy)
+        button("rv-review-revert rv-cbar-danger", "Revert", "problem-revert", () => act({ does: "revert" }), busy)
       );
       box.append(problem);
     }
@@ -2092,9 +1259,9 @@
       actions.append(spin, applying);
     }
     actions.append(
-      button2("rv-cbar-review rv-cbar-btn2", view.reviewButton, "review", () => act({ does: "review" }), view.busy),
-      button2("rv-cbar-apply rv-cbar-btn", "Apply", "apply", () => act({ does: "apply" }), view.busy),
-      button2("rv-cbar-revert rv-cbar-btn2", "Revert", "revert", () => act({ does: "revert" }), view.busy)
+      button("rv-cbar-review rv-cbar-btn2", view.reviewButton, "review", () => act({ does: "review" }), view.busy),
+      button("rv-cbar-apply rv-cbar-btn", "Apply", "apply", () => act({ does: "apply" }), view.busy),
+      button("rv-cbar-revert rv-cbar-btn2", "Revert", "revert", () => act({ does: "revert" }), view.busy)
     );
     bar.append(dot, words, actions);
     const drawn = [bar];
@@ -2102,8 +1269,8 @@
       const ask = element("div", "rv-cbar-confirm");
       const buttons = element("div", "rv-cbar-confirm-actions");
       buttons.append(
-        button2("rv-cbar-yes rv-cbar-danger", "Revert", "yes", () => act({ does: "yes" })),
-        button2("rv-cbar-no rv-cbar-btn2", "Cancel", "no", () => act({ does: "no" }))
+        button("rv-cbar-yes rv-cbar-danger", "Revert", "yes", () => act({ does: "yes" })),
+        button("rv-cbar-no rv-cbar-btn2", "Cancel", "no", () => act({ does: "no" }))
       );
       ask.append(element("span", "rv-cbar-question", view.question), buttons);
       drawn.push(ask);
@@ -2117,7 +1284,7 @@
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw2(host) {
+  function draw(host) {
     const place2 = element("div", "rv-cbar-wrap");
     place2.hidden = true;
     host.append(place2);
@@ -2145,7 +1312,7 @@
     slot: "screen.top",
     modes: ["browser", "panel"],
     order: 10,
-    mount: draw2
+    mount: draw
   });
 
   // src/core/hardware.ts
@@ -2245,28 +1412,28 @@
   function at2(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function text3(value, fallback) {
+  function text2(value, fallback) {
     return typeof value === "string" ? value : fallback;
   }
-  function readRow3(value) {
+  function readRow2(value) {
     const name = at2(value, "name");
     if (typeof name !== "string" || name === "") {
       return void 0;
     }
-    const title = text3(at2(value, "title"), "");
+    const title = text2(at2(value, "title"), "");
     const size3 = at2(value, "size_bytes");
     const files = at2(value, "files");
     const first = Array.isArray(files) ? files[0] : void 0;
     return {
       name,
       title: title === "" ? name : title,
-      author: text3(at2(value, "author"), ""),
-      quant: text3(at2(value, "quant"), ""),
-      repo: text3(at2(value, "repo"), null),
+      author: text2(at2(value, "author"), ""),
+      quant: text2(at2(value, "quant"), ""),
+      repo: text2(at2(value, "repo"), null),
       downloaded: at2(value, "downloaded") === true,
       sizeBytes: typeof size3 === "number" && Number.isFinite(size3) && size3 > 0 ? size3 : 0,
-      state: text3(at2(value, "state"), "unloaded"),
-      error: text3(at2(value, "error"), null),
+      state: text2(at2(value, "state"), "unloaded"),
+      error: text2(at2(value, "error"), null),
       loaded: at2(value, "loaded") === true,
       removable: at2(value, "removable") === true,
       file: typeof first === "string" && first !== "" ? first : null
@@ -2277,7 +1444,7 @@
     if (!Array.isArray(models)) {
       return void 0;
     }
-    return models.map(readRow3).filter((row2) => row2 !== void 0);
+    return models.map(readRow2).filter((row2) => row2 !== void 0);
   }
   function libraryStore(deps) {
     let asked2 = 0;
@@ -2318,10 +1485,10 @@
   function at3(value, key) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value[key] : void 0;
   }
-  function text4(value, fallback) {
+  function text3(value, fallback) {
     return typeof value === "string" ? value : fallback;
   }
-  function readRow4(value) {
+  function readRow3(value) {
     const source = at3(value, "source");
     if (typeof source !== "string" || source === "") {
       return void 0;
@@ -2331,16 +1498,16 @@
     return {
       id: typeof id === "number" && Number.isInteger(id) && id >= 0 ? id : null,
       source,
-      status: text4(at3(value, "status"), ""),
-      error: text4(at3(value, "error"), null),
+      status: text3(at3(value, "status"), ""),
+      error: text3(at3(value, "error"), null),
       fraction: typeof fraction === "number" && Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : null,
-      model: text4(at3(value, "model"), null),
-      startedBy: text4(at3(value, "started_by"), "download")
+      model: text3(at3(value, "model"), null),
+      startedBy: text3(at3(value, "started_by"), "download")
     };
   }
   function readDownloads(value) {
     const rows = at3(value, "downloads");
-    return Array.isArray(rows) ? rows.map(readRow4).filter((row2) => row2 !== void 0) : void 0;
+    return Array.isArray(rows) ? rows.map(readRow3).filter((row2) => row2 !== void 0) : void 0;
   }
   function dueToAsk(rows, sinceMs) {
     return sinceMs >= (rows.some((row2) => row2.status === "running") ? RUNNING_EVERY_MS : IDLE_EVERY_MS);
@@ -2526,7 +1693,7 @@
   });
 
   // src/parts/llama-cpp/cards.ts
-  function button3(className, words, act, busy = false) {
+  function button2(className, words, act, busy = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = busy;
@@ -2552,8 +1719,8 @@
     box.setAttribute("role", "alertdialog");
     const actions = element("div", "rv-llama-question-actions");
     actions.append(
-      button3(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
-      button3("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
+      button2(asked2.danger ? "rv-llama-yes rv-llama-danger" : "rv-llama-yes rv-llama-btn", asked2.yes, () => act({ does: "yes" })),
+      button2("rv-llama-no rv-llama-btn2", "Cancel", () => act({ does: "no" }))
     );
     box.append(element("span", "rv-llama-question-text", asked2.text), actions);
     return [box];
@@ -2626,9 +1793,9 @@
         shown3.append(row(element("span", "rv-llama-problem", now.problem)));
       }
       if (now.updateButton !== null) {
-        const actions = row(button3("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
+        const actions = row(button2("rv-llama-update rv-llama-btn", now.updateButton, () => act({ does: "update" }), view.busy));
         if (now.notesButton !== null) {
-          actions.append(button3("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
+          actions.append(button2("rv-llama-whatsnew rv-llama-btn2", now.notesButton, () => act({ does: "notes" })));
         }
         actions.classList.add("rv-llama-actions");
         shown3.append(actions);
@@ -2648,7 +1815,7 @@
         pick2.append(option);
       }
       pick2.addEventListener("change", () => act({ does: "pick", backend: pick2.value }));
-      const actions = row(pick2, button3("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
+      const actions = row(pick2, button2("rv-llama-install-button rv-llama-btn", "Install llama.cpp", () => act({ does: "install" }), view.busy));
       actions.classList.add("rv-llama-actions");
       shown3.append(row(element("span", "rv-llama-where", now.text)), actions, ...question(view, "install", act));
       return [shown3];
@@ -2684,7 +1851,7 @@
       }
       const action = element("td", "rv-llama-r");
       if (build.canSwitch) {
-        action.append(button3("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
+        action.append(button2("rv-llama-switch rv-llama-btn2", "Switch", () => act({ does: "switch", backend: build.backend }), view.busy));
       }
       line3.append(element("td", "rv-llama-key", build.backend), name, element("td", "rv-llama-size", build.size), action);
       table.append(line3);
@@ -2698,10 +1865,10 @@
   var STATES = ["idle", "running", "success", "error"];
   var OPERATIONS = ["install", "update", "switch"];
   var GITHUB = "https://github.com/";
-  function fields3(value) {
+  function fields(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text5(value) {
+  function text4(value) {
     return typeof value === "string" ? value : null;
   }
   function count(value) {
@@ -2711,7 +1878,7 @@
     return known.find((one) => one === value) ?? null;
   }
   function readJob(value) {
-    const job = fields3(value);
+    const job = fields(value);
     if (job === void 0) {
       return IDLE;
     }
@@ -2719,58 +1886,58 @@
     return {
       state: oneOf(job.state, STATES) ?? "idle",
       operation: oneOf(job.operation, OPERATIONS),
-      message: text5(job.message),
-      toTag: text5(job.to_tag),
+      message: text4(job.message),
+      toTag: text4(job.to_tag),
       reloadRequired: job.reload_required === true,
-      error: text5(job.error),
+      error: text4(job.error),
       progress: typeof progress === "number" && Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : null
     };
   }
   function readUpdate(value) {
-    const answer = fields3(value);
+    const answer = fields(value);
     if (answer === void 0) {
       return void 0;
     }
     return {
-      source: text5(answer.source) ?? "none",
-      reason: text5(answer.reason),
-      installedTag: text5(answer.installed_tag),
-      backend: text5(answer.backend),
-      latestTag: text5(answer.latest_tag),
+      source: text4(answer.source) ?? "none",
+      reason: text4(answer.reason),
+      installedTag: text4(answer.installed_tag),
+      backend: text4(answer.backend),
+      latestTag: text4(answer.latest_tag),
       updateAvailable: answer.update_available === true,
       ageDays: count(answer.age_days),
       updateSize: count(answer.update_size_bytes),
-      error: text5(answer.error),
+      error: text4(answer.error),
       job: readJob(answer.job)
     };
   }
   function readOption(value) {
-    const option = fields3(value);
-    const backend = text5(option?.backend);
+    const option = fields(value);
+    const backend = text4(option?.backend);
     if (option === void 0 || backend === null || backend === "") {
       return void 0;
     }
     return {
       backend,
       available: option.available === true,
-      reason: text5(option.unavailable_reason),
-      tag: text5(option.release_tag) ?? "",
-      asset: text5(option.asset),
+      reason: text4(option.unavailable_reason),
+      tag: text4(option.release_tag) ?? "",
+      asset: text4(option.asset),
       size: count(option.download_size_bytes)
     };
   }
   function readBuilds(value) {
-    const answer = fields3(value);
+    const answer = fields(value);
     if (answer === void 0) {
       return void 0;
     }
     const options = Array.isArray(answer.options) ? answer.options : [];
     return {
-      source: text5(answer.source) ?? "none",
-      backend: text5(answer.backend),
-      automatic: text5(answer.automatic) ?? "auto",
+      source: text4(answer.source) ?? "none",
+      backend: text4(answer.backend),
+      automatic: text4(answer.automatic) ?? "auto",
       options: options.map(readOption).filter((option) => option !== void 0),
-      error: text5(answer.error),
+      error: text4(answer.error),
       job: readJob(answer.job)
     };
   }
@@ -2778,8 +1945,8 @@
     return typeof url === "string" && url.startsWith(GITHUB) ? url : null;
   }
   function readChange(value) {
-    const change2 = fields3(value);
-    const summary = text5(change2?.summary);
+    const change2 = fields(value);
+    const summary = text4(change2?.summary);
     if (change2 === void 0 || summary === null) {
       return void 0;
     }
@@ -2787,13 +1954,13 @@
     return {
       summary,
       links: links.flatMap((link) => {
-        const label = text5(fields3(link)?.label);
-        return label === null ? [] : [{ label, url: github(fields3(link)?.url) }];
+        const label = text4(fields(link)?.label);
+        return label === null ? [] : [{ label, url: github(fields(link)?.url) }];
       })
     };
   }
   function readNotes(value) {
-    const answer = fields3(value);
+    const answer = fields(value);
     if (answer === void 0) {
       return void 0;
     }
@@ -2804,13 +1971,13 @@
       total: count(answer.total_changes) ?? 0,
       truncated: answer.truncated === true,
       releaseUrl: github(answer.release_url),
-      error: text5(answer.error)
+      error: text4(answer.error)
     };
   }
   function readRefusal2(value) {
-    const error = fields3(fields3(value)?.error);
-    const message = text5(error?.message);
-    return message === null ? void 0 : { code: text5(error?.code) ?? "", message };
+    const error = fields(fields(value)?.error);
+    const message = text4(error?.message);
+    return message === null ? void 0 : { code: text4(error?.code) ?? "", message };
   }
 
   // src/parts/llama-cpp/words.ts
@@ -2885,7 +2052,7 @@
   // src/parts/llama-cpp/controller.ts
   var JOB_EVERY_MS = 1e3;
   var SKIPPED_TICKS = 5;
-  var WHERE2 = { update: "update", install: "install", backend: "switch" };
+  var WHERE = { update: "update", install: "install", backend: "switch" };
   var NOTES_FAILED = { items: [], more: null, problem: "What’s new could not be read." };
   function openLlama(deps, show) {
     let open = true;
@@ -2977,7 +2144,7 @@
       if (pending === null || ask === null) {
         return null;
       }
-      const where = WHERE2[pending.route];
+      const where = WHERE[pending.route];
       switch (ask) {
         case "large":
           return { where, text: largeQuestion(sizeOf2(pending) ?? 0), yes: "Download", danger: false };
@@ -3194,7 +2361,7 @@
     install: "/admin/llama/install",
     backend: "/admin/llama/backend"
   };
-  var PAGE3 = {
+  var PAGE2 = {
     async get(route) {
       return report(await send("GET", GETS[route], null));
     },
@@ -3226,7 +2393,7 @@
       }
     };
   }
-  function draw3(host) {
+  function draw2(host) {
     const heading2 = element("h2", "rv-llama-heading", "llama.cpp");
     const note = element("p", "rv-llama-page-note", "The program that runs local models.");
     const job = element("div", "rv-llama-place");
@@ -3235,7 +2402,7 @@
     host.append(heading2, note, job, main, builds);
     const places = { job: place(job), main: place(main), builds: place(builds) };
     const act = (press) => llama.press(press);
-    const llama = openLlama(PAGE3, (view) => {
+    const llama = openLlama(PAGE2, (view) => {
       places.job([view.job, view.outcome], () => jobCard(view));
       places.main([view.installed, view.install, view.unmanaged, view.question, view.notes, view.busy], () => mainCard(view, act));
       places.builds([view.builds, view.question, view.busy], () => buildsCard(view, act));
@@ -3250,7 +2417,7 @@
     label: "Engines",
     order: 30,
     modes: ["browser", "panel"],
-    mount: draw3
+    mount: draw2
   });
 
   // src/parts/notices/draw.ts
@@ -3285,7 +2452,7 @@
     }
     return drawn;
   }
-  function draw4(host) {
+  function draw3(host) {
     host.classList.add("rv-notices");
     watch((now) => host.replaceChildren(...lines(now)));
   }
@@ -3295,7 +2462,7 @@
     slot: "screen.top",
     modes: ["browser", "panel"],
     alsoOnDocs: true,
-    mount: draw4
+    mount: draw3
   });
 
   // src/parts/ram/register.ts
@@ -3313,7 +2480,7 @@
   });
 
   // src/parts/system/caches-card.ts
-  function button4(className, words, focus, act, disabled = false) {
+  function button3(className, words, focus, act, disabled = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = disabled;
@@ -3369,7 +2536,7 @@
     const size3 = element("td", "rv-cache-r");
     size3.append(element("span", "rv-cache-size", row2.size));
     if (row2.contentsButton !== null) {
-      size3.append(" ", button4("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
+      size3.append(" ", button3("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
     }
     line3.append(tick, name, size3);
     if (row2.contents === null) {
@@ -3397,8 +2564,8 @@
     }
     const actions = element("div", "rv-caches-question-actions");
     actions.append(
-      button4("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
-      button4("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
+      button3("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
+      button3("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
     );
     box.append(said, actions);
     return box;
@@ -3410,7 +2577,7 @@
     if (view.free !== null) {
       title.append(element("span", "rv-caches-pill rv-caches-free", view.free));
     }
-    title.append(button4("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
+    title.append(button3("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
     card2.append(title);
     for (const words of [view.status, view.refreshing]) {
       if (words !== null) {
@@ -3434,7 +2601,7 @@
       card2.append(table);
     }
     const actions = element("div", "rv-caches-actions");
-    actions.append(button4("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
+    actions.append(button3("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
     card2.append(actions);
     if (view.question !== null) {
       card2.append(question2(view.question, act));
@@ -3449,10 +2616,10 @@
   }
 
   // src/parts/system/caches-read.ts
-  function fields4(value) {
+  function fields2(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
   }
-  function text6(value) {
+  function text5(value) {
     return typeof value === "string" ? value : null;
   }
   function count2(value) {
@@ -3461,15 +2628,15 @@
   function texts(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
-  function readRow5(value) {
-    const row2 = fields4(value);
-    const key = text6(row2?.key);
+  function readRow4(value) {
+    const row2 = fields2(value);
+    const key = text5(row2?.key);
     if (row2 === void 0 || key === null || key === "") {
       return void 0;
     }
     return {
       key,
-      group: text6(row2.group) ?? "",
+      group: text5(row2.group) ?? "",
       paths: texts(row2.paths),
       measuredPaths: texts(row2.measured_paths),
       size: count2(row2.size_bytes) ?? 0,
@@ -3477,32 +2644,32 @@
       present: row2.present === true,
       clearable: row2.clearable === true,
       clearSize: count2(row2.clear_size_bytes) ?? 0,
-      blocked: text6(row2.blocked_reason)
+      blocked: text5(row2.blocked_reason)
     };
   }
   function readCaches(value) {
-    const answer = fields4(value);
+    const answer = fields2(value);
     if (answer === void 0) {
       return void 0;
     }
     const rows = Array.isArray(answer.caches) ? answer.caches : [];
     return {
-      rows: rows.map(readRow5).filter((row2) => row2 !== void 0),
+      rows: rows.map(readRow4).filter((row2) => row2 !== void 0),
       total: count2(answer.total_bytes),
       free: count2(answer.free_bytes),
       refreshing: answer.refreshing === true
     };
   }
   function readEntry(value) {
-    const entry = fields4(value);
-    const name = text6(entry?.name);
+    const entry = fields2(value);
+    const name = text5(entry?.name);
     if (entry === void 0 || name === null) {
       return void 0;
     }
-    return { name, path: text6(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
+    return { name, path: text5(entry.path) ?? "", size: count2(entry.size_bytes) ?? 0 };
   }
   function readEntries(value) {
-    const answer = fields4(value);
+    const answer = fields2(value);
     if (answer === void 0) {
       return void 0;
     }
@@ -3510,15 +2677,15 @@
     return { entries: entries2.map(readEntry).filter((entry) => entry !== void 0), truncated: answer.truncated === true };
   }
   function readResult(value) {
-    const result = fields4(value);
-    const key = text6(result?.key);
+    const result = fields2(value);
+    const key = text5(result?.key);
     if (result === void 0 || key === null) {
       return void 0;
     }
     return { key, freed: count2(result.freed_bytes) ?? 0, errors: texts(result.errors) };
   }
   function readCleared(value) {
-    const answer = fields4(value);
+    const answer = fields2(value);
     if (answer === void 0) {
       return void 0;
     }
@@ -3816,7 +2983,7 @@
   }
 
   // src/parts/system/draw.ts
-  var PAGE4 = {
+  var PAGE3 = {
     list: (refresh) => call("GET", refresh ? "/admin/caches?refresh=1" : "/admin/caches"),
     entries: (key) => call("GET", `/admin/caches/${encodeURIComponent(key)}`),
     async clear(body) {
@@ -3834,7 +3001,7 @@
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw5(host) {
+  function draw4(host) {
     const place2 = element("div", "rv-caches-place");
     host.append(place2);
     let wanted;
@@ -3851,7 +3018,7 @@
         again.focus();
       }
     };
-    const caches = openCaches(PAGE4, (view) => show(cachesCard(view, (press) => caches.press(press))));
+    const caches = openCaches(PAGE3, (view) => show(cachesCard(view, (press) => caches.press(press))));
     return () => caches.stop();
   }
 
@@ -3862,7 +3029,7 @@
     label: "System",
     order: 10,
     modes: ["browser", "panel"],
-    mount: draw5
+    mount: draw4
   });
 
   // src/parts/vram/register.ts
@@ -3884,6 +3051,900 @@
     mount(host) {
       hardwarePill(host, { icon: "▣", unit: "VRAM", label: "Graphics memory: the first graphics card's total" }, vram);
     }
+  });
+
+  // src/services/api-docs.ts
+  var DASH = "—";
+  var ERROR_SAMPLE = '{\n  "error": {\n    "message": "…",\n    "type": "invalid_request_error",\n    "code": "…"\n  }\n}';
+  var METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+  var WHERE2 = {
+    path: "in the address",
+    query: "after ?",
+    header: "header",
+    cookie: "cookie"
+  };
+  var SIGN_IN = {
+    key: "The Gateway's key (Authorization: Bearer or x-api-key), or the Settings page's sign-in",
+    open: "No key needed",
+    "keyless-here": "No key needed from a program on this computer; otherwise the key or sign-in",
+    unknown: DASH
+  };
+  function fields3(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function text6(value) {
+    return typeof value === "string" && value !== "" ? value : DASH;
+  }
+  function exampleText(value, indent) {
+    if (value === void 0) {
+      return null;
+    }
+    if (typeof value === "string") {
+      return value;
+    }
+    try {
+      return JSON.stringify(value, null, indent) ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function contentExample(content, indent) {
+    const first = content === void 0 ? void 0 : Object.values(content)[0];
+    return exampleText(fields3(first)?.["example"], indent);
+  }
+  function signInWords(kind2) {
+    return SIGN_IN[kind2];
+  }
+  function signIn(security) {
+    if (!Array.isArray(security)) {
+      return "unknown";
+    }
+    if (security.length === 0) {
+      return "open";
+    }
+    const optional = security.some((one) => {
+      const entry = fields3(one);
+      return entry !== void 0 && Object.keys(entry).length === 0;
+    });
+    return optional ? "keyless-here" : "key";
+  }
+  function marks(op, kind2) {
+    const found = [];
+    const applies = op["x-applies"];
+    if (applies === "staged") {
+      found.push({ words: "Waits for Apply", code: "x-applies: staged. The change waits in the orange bar until you press Apply.", kind: "staged" });
+    } else if (applies === "at_once") {
+      found.push({ words: "Changes at once", code: "x-applies: at_once. It changes something straight away.", kind: "once" });
+    }
+    if (op["x-restart"] === true) {
+      found.push({ words: "May need a restart", code: "x-restart: true. A change it makes can need a restart.", kind: "restart" });
+    }
+    if (op["x-destructive"] === true) {
+      found.push({
+        words: "Deletes or stops something",
+        code: "x-destructive: true. It deletes files or data, throws away waiting changes, cancels work or stops the Gateway.",
+        kind: "danger"
+      });
+    }
+    if (op["x-this-computer-only"] === true) {
+      found.push({ words: "This computer only", code: "x-this-computer-only: true. Refused from another computer.", kind: "plain" });
+    }
+    if (kind2 === "open") {
+      found.push({ words: "No key needed", code: "No key or sign-in needed (S-3.2).", kind: "open" });
+    }
+    return found;
+  }
+  function readParam(value) {
+    const param = fields3(value);
+    if (param === void 0) {
+      return void 0;
+    }
+    const where = param["in"];
+    return {
+      name: text6(param["name"]),
+      where: typeof where === "string" ? WHERE2[where] ?? DASH : DASH,
+      required: param["required"] === true,
+      description: text6(param["description"]),
+      example: exampleText(param["example"], 0) ?? DASH
+    };
+  }
+  function readAnswers(responses) {
+    const all = fields3(responses);
+    if (all === void 0) {
+      return [];
+    }
+    return Object.entries(all).flatMap(([status, value]) => {
+      const answer = fields3(value);
+      if (answer === void 0) {
+        return [];
+      }
+      const content = fields3(answer["content"]);
+      const example2 = contentExample(content, 2);
+      const refusal = status === "default";
+      return [
+        {
+          status,
+          label: refusal ? "refusal or failure" : status,
+          description: text6(answer["description"]),
+          body: example2 ?? (refusal && content !== void 0 ? ERROR_SAMPLE : null),
+          noBody: content === void 0
+        }
+      ];
+    });
+  }
+  function readRoute(method, path, op) {
+    const tags = op["tags"];
+    const group = Array.isArray(tags) ? text6(tags[0]) : DASH;
+    const kind2 = signIn(op["security"]);
+    const parameters2 = Array.isArray(op["parameters"]) ? op["parameters"] : [];
+    const upper = method.toUpperCase();
+    return {
+      key: `${upper} ${path}`,
+      method: upper,
+      path,
+      name: text6(op["operationId"]),
+      group,
+      description: text6(op["description"]),
+      signIn: kind2,
+      marks: marks(op, kind2),
+      parameters: parameters2.map(readParam).filter((param) => param !== void 0),
+      request: contentExample(fields3(fields3(op["requestBody"])?.["content"]), 2),
+      answers: readAnswers(op["responses"])
+    };
+  }
+  function openapiVersion(value) {
+    const found = typeof value === "string" ? /^(\d+\.\d+)/.exec(value) : null;
+    return found?.[1] ?? DASH;
+  }
+  function readApiDoc(value) {
+    const doc = fields3(value);
+    const paths = fields3(doc?.["paths"]);
+    if (doc === void 0 || paths === void 0) {
+      return void 0;
+    }
+    const rows = [];
+    for (const [path, item] of Object.entries(paths)) {
+      const methods = fields3(item) ?? {};
+      for (const [method, op] of Object.entries(methods)) {
+        const operation = fields3(op);
+        if (METHODS.includes(method) && operation !== void 0) {
+          rows.push(readRoute(method, path, operation));
+        }
+      }
+    }
+    const order = [];
+    for (const tag of Array.isArray(doc["tags"]) ? doc["tags"] : []) {
+      const name = fields3(tag)?.["name"];
+      if (typeof name === "string" && name !== "" && !order.includes(name)) {
+        order.push(name);
+      }
+    }
+    for (const row2 of rows) {
+      if (row2.group !== DASH && !order.includes(row2.group)) {
+        order.push(row2.group);
+      }
+    }
+    order.push(DASH);
+    const groups = order.map((name) => ({ name, routes: rows.filter((row2) => row2.group === name) })).filter((group) => group.routes.length > 0);
+    return { version: text6(fields3(doc["info"])?.["version"]), openapi: openapiVersion(doc["openapi"]), groups, total: rows.length };
+  }
+  function matches(route, filter) {
+    const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
+    const hay = `${route.method} ${route.path} ${route.name} ${route.group} ${route.description}`.toLowerCase();
+    return words.every((word2) => hay.includes(word2));
+  }
+  function filtered(doc, filter) {
+    return doc.groups.map((group) => ({ name: group.name, routes: group.routes.filter((route) => matches(route, filter)) })).filter((group) => group.routes.length > 0);
+  }
+
+  // src/services/settings-ref.ts
+  var TOP = "Top of the file";
+  var APPLIES = {
+    next_start: ["Next start", "A change takes effect when the Gateway next starts."],
+    next_request: ["Next request", "A change takes effect from the next request."],
+    apply: ["Apply", "A change takes effect when you press Apply."],
+    next_download: ["Next download", "A change takes effect at the next download."],
+    next_load: ["Next load", "A change takes effect the next time a model loads."]
+  };
+  var PLURAL = {
+    text: "text",
+    "true / false": "true / false values",
+    "whole number": "whole numbers",
+    number: "numbers",
+    choice: "choices",
+    table: "tables"
+  };
+  function fields4(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function shown2(value) {
+    if (typeof value === "string") {
+      return value === "" ? '""' : value;
+    }
+    try {
+      return JSON.stringify(value) ?? DASH;
+    } catch {
+      return DASH;
+    }
+  }
+  function branches(shape) {
+    const any = Array.isArray(shape["anyOf"]) ? shape["anyOf"] : Array.isArray(shape["oneOf"]) ? shape["oneOf"] : void 0;
+    return any === void 0 ? [shape] : any.map(fields4).filter((one) => one !== void 0);
+  }
+  function either(words) {
+    const once = [...new Set(words.filter((word2) => word2 !== DASH))];
+    return once.length === 0 ? DASH : once.join(" or ");
+  }
+  function branchKind(shape) {
+    if (Array.isArray(shape["enum"])) {
+      return "choice";
+    }
+    const type = shape["type"];
+    const types = Array.isArray(type) ? type : [type];
+    return either(
+      types.map((one) => {
+        switch (one) {
+          case "string":
+            return "text";
+          case "boolean":
+            return "true / false";
+          case "integer":
+            return "whole number";
+          case "number":
+            return "number";
+          case "object":
+            return "table";
+          case "array": {
+            const items = fields4(shape["items"]);
+            const inner = items === void 0 ? DASH : kind(items);
+            return inner === DASH ? "list" : `list of ${inner.split(" or ").map((word2) => PLURAL[word2] ?? word2).join(" or ")}`;
+          }
+          default:
+            return DASH;
+        }
+      })
+    );
+  }
+  function kind(shape) {
+    return either(branches(shape).map(branchKind));
+  }
+  function range(shape) {
+    const min = typeof shape["minimum"] === "number" ? shape["minimum"] : void 0;
+    const max = typeof shape["maximum"] === "number" ? shape["maximum"] : void 0;
+    if (min !== void 0 && max !== void 0) {
+      return `${min} to ${max}`;
+    }
+    if (min !== void 0) {
+      return `at least ${min}`;
+    }
+    return max !== void 0 ? `at most ${max}` : null;
+  }
+  function characters(count4) {
+    return `${count4} character${count4 === 1 ? "" : "s"}`;
+  }
+  function tableWords(shape) {
+    const required = Array.isArray(shape["required"]) ? shape["required"] : [];
+    return Object.entries(fields4(shape["properties"]) ?? {}).map(([key, value]) => {
+      const one = fields4(value) ?? {};
+      const words = [kind(one)];
+      if (required.includes(key)) {
+        words.push("required");
+      }
+      const allowed = either(branches(one).map(branchAllowed));
+      if (!["any", "any text", "true, false", DASH].includes(allowed)) {
+        words.push(allowed);
+      }
+      return `${key} (${words.join(", ")})`;
+    }).join(", ");
+  }
+  function textAllowed(shape) {
+    const parts2 = [];
+    if (typeof shape["minLength"] === "number") {
+      parts2.push(`at least ${characters(shape["minLength"])}`);
+    }
+    if (typeof shape["maxLength"] === "number") {
+      parts2.push(`at most ${characters(shape["maxLength"])}`);
+    }
+    if (typeof shape["pattern"] === "string") {
+      parts2.push(`text matching ${shape["pattern"]}`);
+    }
+    const not = fields4(shape["not"])?.["pattern"];
+    if (typeof not === "string") {
+      parts2.push(`text not matching ${not}`);
+    }
+    return parts2.length === 0 ? "any text" : parts2.join(", ");
+  }
+  function branchAllowed(shape) {
+    if ("const" in shape) {
+      return shown2(shape["const"]);
+    }
+    if (Array.isArray(shape["enum"])) {
+      return shape["enum"].map(shown2).join(", ");
+    }
+    switch (shape["type"]) {
+      case "string":
+        return textAllowed(shape);
+      case "boolean":
+        return "true, false";
+      case "integer":
+      case "number":
+        return range(shape) ?? "any";
+      case "array": {
+        const parts2 = [];
+        if (typeof shape["minItems"] === "number") {
+          parts2.push(`at least ${shape["minItems"]} items`);
+        }
+        if (typeof shape["maxItems"] === "number") {
+          parts2.push(`at most ${shape["maxItems"]} items`);
+        }
+        const items = fields4(shape["items"]);
+        const kinds = items === void 0 ? [] : branches(items);
+        if (kinds.some(isTable)) {
+          parts2.push(`each ${kinds.map((one) => isTable(one) ? `a table of ${tableWords(one)}` : kind(one)).join(" or ")}`);
+        }
+        return parts2.length === 0 ? "any" : parts2.join(", ");
+      }
+      case "object":
+        return "any";
+      default:
+        return DASH;
+    }
+  }
+  function appliesMark(value) {
+    const known = typeof value === "string" ? APPLIES[value] : void 0;
+    if (known === void 0) {
+      return { words: `Takes effect: ${DASH}`, code: "x-applies: not given.", kind: "plain" };
+    }
+    return { words: `Takes effect: ${known[0]}`, code: `x-applies: ${String(value)}. ${known[1]}`, kind: "plain" };
+  }
+  function readRow5(key, value, required) {
+    const shape = fields4(value);
+    if (shape === void 0) {
+      return { key, kind: DASH, description: DASH, required: required.includes(key), defaultValue: null, allowed: DASH, applies: null, marks: [] };
+    }
+    const secret = shape["writeOnly"] === true;
+    const noEffect = shape["x-no-effect"] === true;
+    const marks2 = [];
+    if (shape["x-changeable"] === false) {
+      marks2.push({ words: "Edit gateway.toml by hand", code: "x-changeable: false. Changed only by editing gateway.toml (S-2.11).", kind: "plain" });
+    }
+    if (secret) {
+      marks2.push({ words: "Secret: never shown", code: 'writeOnly: true. A secret: shown as "***" and never sent back (S-2.12).', kind: "danger" });
+    }
+    if (noEffect) {
+      marks2.push({ words: "Kept, no effect", code: "x-no-effect: true. Accepted and kept, with no effect (S-2.32).", kind: "plain" });
+    }
+    const description = shape["description"];
+    return {
+      key,
+      kind: kind(shape),
+      description: typeof description === "string" && description !== "" ? description : DASH,
+      required: required.includes(key),
+      defaultValue: secret ? "none" : "default" in shape ? shown2(shape["default"]) : null,
+      allowed: either(branches(shape).map(branchAllowed)),
+      applies: noEffect ? null : appliesMark(shape["x-applies"]),
+      marks: marks2
+    };
+  }
+  function isTable(shape) {
+    return shape !== void 0 && fields4(shape["properties"]) !== void 0;
+  }
+  function readTable(path, name, shape) {
+    const properties = fields4(shape["properties"]) ?? {};
+    const required = Array.isArray(shape["required"]) ? shape["required"] : [];
+    const rows = [];
+    const inner = [];
+    for (const [key, value] of Object.entries(properties)) {
+      const table = fields4(value);
+      if (isTable(table)) {
+        inner.push(...readTable(`${path}.${key}`, `[${path}.${key}]`, table));
+      } else {
+        rows.push(readRow5(key, value, required));
+      }
+    }
+    return [{ name, rows }, ...inner];
+  }
+  function readSettings(value) {
+    const properties = fields4(fields4(value)?.["properties"]);
+    if (properties === void 0) {
+      return void 0;
+    }
+    const required = fields4(value)?.["required"];
+    const top = [];
+    const groups = [];
+    for (const [key, one] of Object.entries(properties)) {
+      const shape = fields4(one);
+      const items = shape?.["type"] === "array" ? fields4(shape["items"]) : void 0;
+      if (isTable(shape)) {
+        groups.push(...readTable(key, `[${key}]`, shape));
+      } else if (isTable(items)) {
+        groups.push(...readTable(key, `[[${key}]]`, items));
+      } else {
+        top.push(readRow5(key, one, Array.isArray(required) ? required : []));
+      }
+    }
+    const sections = [{ name: TOP, rows: top }, ...groups].filter((section) => section.rows.length > 0);
+    return { sections, total: sections.reduce((sum, section) => sum + section.rows.length, 0) };
+  }
+  function settingLine(row2) {
+    const parts2 = [];
+    if (row2.required) {
+      parts2.push("Required");
+    }
+    if (row2.defaultValue !== null) {
+      parts2.push(`Default: ${row2.defaultValue}`);
+    }
+    parts2.push(`Allowed: ${row2.allowed}`);
+    return parts2.join(" · ");
+  }
+  function settingMatches(section, row2, filter) {
+    const words = filter.toLowerCase().split(/\s+/).filter((word2) => word2 !== "");
+    const hay = `${section} ${row2.key} ${row2.description}`.toLowerCase();
+    return words.every((word2) => hay.includes(word2));
+  }
+  function filteredSettings(ref, filter) {
+    return ref.sections.map((section) => ({ name: section.name, rows: section.rows.filter((row2) => settingMatches(section.name, row2, filter)) })).filter((section) => section.rows.length > 0);
+  }
+
+  // src/screens/api/controller.ts
+  var PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
+  var DOCS_PATH = "/docs";
+  function toggle(open, name) {
+    if (open.has(name)) {
+      open.delete(name);
+    } else {
+      open.add(name);
+    }
+  }
+  function size(count4) {
+    return `${count4} route${count4 === 1 ? "" : "s"}`;
+  }
+  function openApi(mode2, deps, show, place2 = "screen") {
+    let stopped = false;
+    if (mode2 === "panel") {
+      show({ kind: "panel", line: PANEL_LINE });
+      return { press: () => void 0, stop: () => void 0 };
+    }
+    let doc;
+    let ref;
+    let reference = "waiting";
+    let tab = "routes";
+    let filter = "";
+    let opened2 = null;
+    let status = null;
+    const open = /* @__PURE__ */ new Set();
+    const openSections = /* @__PURE__ */ new Set();
+    const draw12 = () => {
+      if (stopped || doc === void 0) {
+        return;
+      }
+      const words = filter.trim();
+      const kept = tab === "routes" ? filtered(doc, words) : [];
+      const shownCount = kept.reduce((sum, group) => sum + group.routes.length, 0);
+      const sections = tab === "settings" && ref !== void 0 ? filteredSettings(ref, words) : [];
+      let empty = null;
+      if (tab === "routes" && kept.length === 0) {
+        empty = `No route matches "${words}".`;
+      } else if (tab === "settings" && ref !== void 0 && sections.length === 0) {
+        empty = `No setting matches "${words}".`;
+      }
+      const groups = kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes }));
+      const cards = sections.map((section) => ({ ...section, open: words !== "" || openSections.has(section.name) }));
+      const opens = tab === "routes" ? groups.map((group) => group.open) : cards.map((card2) => card2.open);
+      show({
+        kind: "shown",
+        doc,
+        newTab: place2 === "screen" ? DOCS_PATH : null,
+        tab,
+        filter,
+        groups,
+        count: tab === "routes" && words !== "" ? `${shownCount} of ${doc.total}` : null,
+        empty,
+        reference,
+        sections: cards,
+        opened: opened2,
+        status,
+        canExpand: words === "" && opens.includes(false),
+        canCollapse: words === "" && opens.includes(true)
+      });
+    };
+    const fold = (on) => {
+      const names = tab === "routes" ? (doc?.groups ?? []).map((group) => group.name) : (ref?.sections ?? []).map((section) => section.name);
+      const set = tab === "routes" ? open : openSections;
+      set.clear();
+      if (on) {
+        for (const name of names) {
+          set.add(name);
+        }
+      } else if (tab === "routes") {
+        opened2 = null;
+        status = null;
+      }
+    };
+    const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
+    show({ kind: "waiting" });
+    void deps.schema().then((value) => {
+      if (stopped) {
+        return;
+      }
+      ref = readSettings(value);
+      reference = ref === void 0 ? "failed" : "read";
+      const first = ref?.sections[0];
+      if (first !== void 0) {
+        openSections.add(first.name);
+      }
+      draw12();
+    });
+    void deps.describe().then((value) => {
+      if (stopped) {
+        return;
+      }
+      doc = readApiDoc(value);
+      if (doc === void 0) {
+        show({ kind: "failed" });
+        return;
+      }
+      const first = doc.groups[0];
+      if (first !== void 0) {
+        open.add(first.name);
+      }
+      draw12();
+    });
+    return {
+      press(press) {
+        if (doc === void 0) {
+          return;
+        }
+        switch (press.does) {
+          case "tab":
+            tab = press.tab;
+            filter = "";
+            opened2 = null;
+            status = null;
+            break;
+          case "filter":
+            filter = press.text;
+            opened2 = null;
+            status = null;
+            break;
+          case "group":
+            toggle(open, press.name);
+            break;
+          case "section":
+            toggle(openSections, press.name);
+            break;
+          case "all":
+            if (filter.trim() !== "") {
+              return;
+            }
+            fold(press.open);
+            break;
+          case "route":
+            if (opened2 === press.key) {
+              opened2 = null;
+              status = null;
+            } else {
+              opened2 = press.key;
+              status = route(press.key)?.answers[0]?.status ?? null;
+            }
+            break;
+          case "answer":
+            if (opened2 === press.key) {
+              status = press.status;
+            }
+            break;
+        }
+        draw12();
+      },
+      stop() {
+        stopped = true;
+      }
+    };
+  }
+
+  // src/screens/api/draw-view.ts
+  var NOTE = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly.";
+  var PLACEHOLDER = {
+    routes: "Filter by address, name or words",
+    settings: "Filter by section, setting or words"
+  };
+  var EXPAND_ALL = "Expand all";
+  var COLLAPSE_ALL = "Collapse all";
+  function button4(className, words, act) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.addEventListener("click", act);
+    return made;
+  }
+  function marksBox(marks2) {
+    const box = element("span", "rv-api-marks");
+    for (const mark2 of marks2) {
+      const one = element("span", `rv-api-mk rv-api-mk-${mark2.kind}`, mark2.words);
+      one.title = mark2.code;
+      box.append(one);
+    }
+    return box;
+  }
+  function signInBox(route) {
+    const box = element("span", "rv-api-signin");
+    if (route.signIn !== "key") {
+      box.textContent = signInWords(route.signIn);
+      return box;
+    }
+    box.append(
+      "The Gateway's key (",
+      element("code", "", "Authorization: Bearer"),
+      " or ",
+      element("code", "", "x-api-key"),
+      "), or the Settings page's sign-in"
+    );
+    return box;
+  }
+  function heading(words) {
+    return element("h4", "rv-api-h4", words);
+  }
+  function example(body) {
+    return element("pre", "rv-api-json", body);
+  }
+  function parameters(route) {
+    if (route.parameters.length === 0) {
+      return [];
+    }
+    const table = element("table", "rv-api-params");
+    const head2 = element("tr", "");
+    for (const words of ["Name", "Where", "What it is", "Example"]) {
+      head2.append(element("th", "", words));
+    }
+    table.append(head2);
+    for (const param of route.parameters) {
+      const row2 = element("tr", "rv-api-param");
+      const name = element("td", "rv-api-param-name", param.name);
+      if (param.required) {
+        name.append(element("span", "rv-api-required", "required"));
+      }
+      row2.append(name, element("td", "", param.where), element("td", "", param.description), element("td", "rv-api-param-example", param.example));
+      table.append(row2);
+    }
+    return [heading("Parameters"), table];
+  }
+  function answers2(route, status, act) {
+    if (route.answers.length === 0) {
+      return [];
+    }
+    const tabs = element("div", "rv-api-status-tabs");
+    for (const answer of route.answers) {
+      const one = button4(
+        `rv-api-st${answer.status === status ? " rv-on" : ""}`,
+        answer.label,
+        () => act({ does: "answer", key: route.key, status: answer.status })
+      );
+      one.dataset["status"] = answer.status;
+      one.setAttribute("aria-pressed", String(answer.status === status));
+      tabs.append(one);
+    }
+    const chosen = route.answers.find((answer) => answer.status === status) ?? route.answers[0];
+    const shown3 = [heading("Answers"), tabs];
+    if (chosen !== void 0) {
+      shown3.push(element("div", "rv-api-st-desc", chosen.description));
+      if (chosen.body !== null) {
+        shown3.push(example(chosen.body));
+      } else if (chosen.noBody) {
+        shown3.push(element("div", "rv-api-nobody", "No body."));
+      }
+    }
+    return shown3;
+  }
+  function detail(route, status, act) {
+    const box = element("div", "rv-api-detail");
+    const facts = element("div", "rv-api-kv");
+    facts.append(
+      element("span", "rv-api-kv-key", "Name for programs"),
+      element("span", "rv-api-name rv-api-kv-name", route.name),
+      element("span", "rv-api-kv-key", "Sign in"),
+      signInBox(route),
+      element("span", "rv-api-kv-key", "Marks"),
+      marksBox(route.marks)
+    );
+    box.append(element("p", "rv-api-desc", route.description), facts, ...parameters(route));
+    if (route.request !== null) {
+      box.append(heading("Example request body"), example(route.request));
+    }
+    box.append(...answers2(route, status, act));
+    return box;
+  }
+  function routeBox(route, view, act) {
+    const isOpen = view.opened === route.key;
+    const box = element("div", `rv-api-op${isOpen ? " rv-open" : ""}`);
+    box.dataset["key"] = route.key;
+    const row2 = element("button", "rv-api-op-row");
+    row2.type = "button";
+    row2.setAttribute("aria-expanded", String(isOpen));
+    row2.append(
+      element("span", `rv-api-meth rv-api-m-${route.method}`, route.method),
+      element("span", "rv-api-path", route.path),
+      element("span", "rv-api-name", route.name),
+      marksBox(route.marks)
+    );
+    row2.addEventListener("click", () => act({ does: "route", key: route.key }));
+    box.append(row2);
+    if (isOpen) {
+      box.append(detail(route, view.status, act));
+    }
+    return box;
+  }
+  function groupBox(group, view, act) {
+    const box = element("div", "rv-api-group");
+    box.dataset["group"] = group.name;
+    const head2 = element("button", "rv-api-g-head");
+    head2.type = "button";
+    head2.setAttribute("aria-expanded", String(group.open));
+    head2.append(element("span", "rv-api-arrow", group.open ? "▾" : "▸"), element("span", "rv-api-g-name", group.name), element("span", "rv-api-n", group.size));
+    head2.addEventListener("click", () => act({ does: "group", name: group.name }));
+    box.append(head2);
+    if (group.open) {
+      box.append(...group.routes.map((route) => routeBox(route, view, act)));
+    }
+    return box;
+  }
+  function sectionBox(section, act) {
+    const box = element("div", "rv-api-group rv-api-section");
+    box.dataset["section"] = section.name;
+    const head2 = element("button", "rv-api-g-head");
+    head2.type = "button";
+    head2.setAttribute("aria-expanded", String(section.open));
+    const count4 = section.rows.length;
+    head2.append(
+      element("span", "rv-api-arrow", section.open ? "▾" : "▸"),
+      element("span", "rv-api-path rv-api-sec-name", section.name),
+      element("span", "rv-api-n", `${count4} setting${count4 === 1 ? "" : "s"}`)
+    );
+    head2.addEventListener("click", () => act({ does: "section", name: section.name }));
+    box.append(head2);
+    if (!section.open) {
+      return box;
+    }
+    const table = element("table", "rv-api-setref");
+    for (const row2 of section.rows) {
+      const line3 = element("tr", "rv-api-setting");
+      line3.dataset["key"] = row2.key;
+      const key = element("td", "rv-api-set-key", row2.key);
+      key.append(element("small", "rv-api-set-kind", row2.kind));
+      const meaning = element("td", "rv-api-set-desc", row2.description);
+      meaning.append(element("small", "rv-api-set-line", settingLine(row2)));
+      const applies = element("td", "rv-api-set-applies");
+      if (row2.applies !== null) {
+        applies.append(marksBox([row2.applies]));
+      }
+      const marks2 = element("td", "rv-api-set-marks");
+      marks2.append(marksBox(row2.marks));
+      line3.append(key, meaning, applies, marks2);
+      table.append(line3);
+    }
+    const wrap = element("div", "rv-api-setref-wrap");
+    wrap.append(table);
+    box.append(wrap);
+    return box;
+  }
+  function emptyBox(words) {
+    const box = element("div", "rv-api-group");
+    box.append(element("div", "rv-api-empty", words));
+    return box;
+  }
+  function magnifier() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg2 = document.createElementNS(ns, "svg");
+    svg2.setAttribute("viewBox", "0 0 24 24");
+    svg2.setAttribute("aria-hidden", "true");
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", "11");
+    circle.setAttribute("cy", "11");
+    circle.setAttribute("r", "6");
+    const handle = document.createElementNS(ns, "path");
+    handle.setAttribute("d", "M16 16l4 4");
+    svg2.append(circle, handle);
+    return svg2;
+  }
+  function newTabLink(address2) {
+    const link = element("a", "rv-api-newtab", "Open in a new tab ↗");
+    link.href = address2;
+    link.target = "_blank";
+    link.rel = "noopener";
+    return link;
+  }
+  function browserView(host, act, newTab) {
+    const wrap = element("div", "rv-api");
+    const head2 = element("div", "rv-api-head");
+    const version = element("span", "rv-api-pill rv-api-version");
+    const openapi = element("span", "rv-api-pill rv-api-openapi");
+    head2.append(element("span", "rv-api-title", "Runvil Gateway API"), version, openapi);
+    if (newTab !== null) {
+      head2.append(newTabLink(newTab));
+    }
+    const routesTab = button4("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
+    const settingsTab = button4("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
+    const tabs = element("div", "rv-api-tabs");
+    tabs.append(routesTab, settingsTab);
+    const input = element("input", "rv-api-filter");
+    input.type = "text";
+    input.setAttribute("aria-label", "Filter");
+    input.addEventListener("input", () => act({ does: "filter", text: input.value }));
+    const search2 = element("label", "rv-api-search");
+    search2.append(magnifier(), input);
+    const expand = button4("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
+    const collapse = button4("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
+    const fold = element("span", "rv-api-fold");
+    fold.append(expand, collapse);
+    const count4 = element("span", "rv-api-count");
+    const tools = element("div", "rv-api-tools");
+    tools.append(tabs, search2, fold, count4);
+    const list2 = element("div", "rv-api-list");
+    wrap.append(head2, element("p", "rv-api-note", NOTE), tools, list2);
+    host.replaceChildren(wrap);
+    return (view) => {
+      version.textContent = `version ${view.doc.version}`;
+      openapi.textContent = `OpenAPI ${view.doc.openapi}`;
+      routesTab.textContent = `Routes ${view.doc.total}`;
+      for (const [tab, one] of [["routes", routesTab], ["settings", settingsTab]]) {
+        one.classList.toggle("rv-on", view.tab === tab);
+        one.setAttribute("aria-pressed", String(view.tab === tab));
+      }
+      input.placeholder = PLACEHOLDER[view.tab];
+      if (input.value !== view.filter) {
+        input.value = view.filter;
+      }
+      expand.disabled = !view.canExpand;
+      collapse.disabled = !view.canCollapse;
+      count4.textContent = view.count ?? "";
+      count4.hidden = view.count === null;
+      if (view.empty !== null) {
+        list2.replaceChildren(emptyBox(view.empty));
+      } else if (view.tab === "settings") {
+        list2.replaceChildren(...view.sections.map((section) => sectionBox(section, act)));
+      } else {
+        list2.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
+      }
+    };
+  }
+
+  // src/screens/api/draw.ts
+  var PAGE4 = {
+    describe: () => inBrowserOnly("/openapi.json"),
+    schema: () => call("GET", "/admin/schema")
+  };
+  function draw5(host, context) {
+    const onDocs = context.onDocs === true;
+    const own = onDocs ? host : element("div", "rv-api-screen");
+    if (!onDocs) {
+      host.append(own);
+    }
+    let update;
+    const screen = openApi(
+      context.mode,
+      PAGE4,
+      (view) => {
+        if (view.kind === "panel") {
+          own.replaceChildren(element("div", "rv-api-panel-only", view.line));
+        } else if (view.kind === "shown") {
+          update ??= browserView(own, (press) => screen.press(press), view.newTab);
+          update(view);
+        } else {
+          own.replaceChildren();
+          update = void 0;
+        }
+      },
+      onDocs ? "docs" : "screen"
+    );
+    return () => screen.stop();
+  }
+
+  // src/screens/api/register.ts
+  registerScreen({
+    hash: "#/api",
+    title: "API",
+    menu: { label: "API", icon: "{}", order: 50 },
+    modes: ["browser", "panel"],
+    alsoOnDocs: true,
+    render: draw5
   });
 
   // src/services/system.ts
@@ -9615,7 +9676,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   registerScreen({
     hash: "#/local",
     title: "Local",
-    menu: { label: "Local", icon: "▦" },
+    menu: { label: "Local", icon: "▦", order: 10 },
     modes: ["browser", "panel"],
     render: draw7
   });
@@ -10005,7 +10066,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     missing: { label: "Missing", tone: "bad" },
     permission_denied: { label: "No permission", tone: "bad" },
     unreadable: { label: "Unreadable", tone: "bad" },
-    partial: { label: "Partly read", tone: "warn" }
+    partial: { label: "Partly read", tone: "warn" },
+    slow: { label: "Slow", tone: "warn" }
   };
   function statusView(status) {
     return STATUS[status] ?? { label: status === "" ? "—" : status, tone: "plain" };
@@ -10520,13 +10582,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const status = at(value, "status");
     return {
       id,
-      protocol: text2(at(value, "protocol"), ""),
-      baseUrl: text2(at(value, "base_url"), ""),
+      protocol: text(at(value, "protocol"), ""),
+      baseUrl: text(at(value, "base_url"), ""),
       status: status === "set" || status === "reenter" ? status : "missing",
-      hint: text2(at(value, "hint"), null),
+      hint: text(at(value, "hint"), null),
       models: list(at(value, "models")).flatMap((model) => {
         const name = filled(at(model, "name"));
-        return name === null ? [] : [{ name, upstream: text2(at(model, "upstream"), "") }];
+        return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
       })
     };
   }
@@ -10656,8 +10718,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return {
       name,
       displayName: filled(at(value, "display_name")) ?? name,
-      tier: text2(at(value, "tier"), ""),
-      status: text2(at(value, "status"), ""),
+      tier: text(at(value, "tier"), ""),
+      status: text(at(value, "status"), ""),
       openaiBaseUrl: filled(at(value, "openai_base_url")),
       models: list(at(value, "models")).map(readModel).filter((model) => model !== void 0)
     };
@@ -11301,15 +11363,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     name.append(element("span", "rv-prov-mlabel", row2.label));
     if (row2.snapshots > 0) {
       const label = snapshotsLabel(row2.snapshots);
-      const toggle = element("button", "rv-prov-snaps", row2.open ? label.replace(/^\+/, "−") : label);
-      toggle.type = "button";
-      toggle.setAttribute("aria-expanded", String(row2.open));
-      toggle.setAttribute(FOCUS, `snaps ${row2.id}`);
-      toggle.addEventListener("click", (event) => {
+      const toggle2 = element("button", "rv-prov-snaps", row2.open ? label.replace(/^\+/, "−") : label);
+      toggle2.type = "button";
+      toggle2.setAttribute("aria-expanded", String(row2.open));
+      toggle2.setAttribute(FOCUS, `snaps ${row2.id}`);
+      toggle2.addEventListener("click", (event) => {
         event.preventDefault();
         actions.snapshots(row2.id);
       });
-      name.append(toggle);
+      name.append(toggle2);
     }
     const meta = element("div", "rv-prov-mmeta");
     meta.append(element("span", "rv-prov-mkind", row2.kind));
@@ -11557,7 +11619,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       kind: filled(at(value, "kind")) ?? "chat",
       context: positive(at(value, "context")),
       images: at(value, "images") === true,
-      upstream: text2(at(value, "upstream"), ""),
+      upstream: text(at(value, "upstream"), ""),
       endpoint: endpoints2[0] ?? null,
       endpoints: [...new Set(endpoints2)]
     };
@@ -12016,7 +12078,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   registerScreen({
     hash: "#/remote",
     title: "Remote",
-    menu: { label: "Remote", icon: "☁" },
+    menu: { label: "Remote", icon: "☁", order: 20 },
     modes: ["browser", "panel"],
     render: draw10
   });
@@ -12055,7 +12117,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   registerScreen({
     hash: "#/settings",
     title: "Settings",
-    menu: { label: "Settings", icon: "⚙" },
+    menu: { label: "Settings", icon: "⚙", order: 60 },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
     render: draw11

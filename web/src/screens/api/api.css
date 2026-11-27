@@ -1,7 +1,13 @@
-/* The API section (E-2.4), as the owner's approved sketch
-   sketches/settings-api.html draws it: the heading with its pills, the pill
+/* The API screen (E-2.4, decision 533), as the owner's approved sketch
+   sketches/settings-api.html draws it, with the screen's margins (none on
+   `/docs`, which has its own): the heading with its pills, the pill
    tabs and the round filter box, the groups as cards, each route with its
    method badge, path, name and marks, and an opened route below it. */
+
+.rv-api-screen {
+  padding: 16px 20px 30px;
+  max-width: 960px;
+}
 
 .rv-api-head {
   display: flex;
@@ -40,6 +46,35 @@
 
 .rv-api-newtab:hover {
   color: var(--text);
+}
+
+/* "Expand all" and "Collapse all" beside the filter box (decision 532), in
+   the same plain button look, placed as sketches/api-try-it.html places
+   them; faint while there is nothing for them to do. */
+.rv-api-fold {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.rv-api-fold-btn {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rv-api-fold-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.rv-api-fold-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .rv-api-note {
@@ -414,14 +449,9 @@
   font-size: 13px;
 }
 
-/* The Settings reference: a card per section (not opened or closed), a
-   table row per key, as the sketch draws it. */
-.rv-api-g-static,
-.rv-api-g-static:hover {
-  cursor: default;
-  background: none;
-}
-
+/* The Settings reference: a card per section, opened and closed by its head
+   like a route group (decision 532), a table row per key, as the sketch
+   draws it. */
 .rv-api-sec-name {
   font-weight: 600;
 }

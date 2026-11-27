@@ -82,11 +82,27 @@ test("s20_41_statuses_in_plain_words", () => {
   assert.deepEqual(statusView("permission_denied"), { label: "No permission", tone: "bad" });
   assert.deepEqual(statusView("unreadable"), { label: "Unreadable", tone: "bad" });
   assert.deepEqual(statusView("partial"), { label: "Partly read", tone: "warn" });
-  assert.deepEqual(statusView("slow"), { label: "slow", tone: "plain" }, "a word the page doesn't know, as the Gateway gives it");
+  assert.deepEqual(statusView("asleep"), { label: "asleep", tone: "plain" }, "a word the page doesn't know, as the Gateway gives it");
   assert.deepEqual(statusView(""), { label: "—", tone: "plain" });
   assert.equal(modelsText(0), "0 models");
   assert.equal(modelsText(1), "1 model");
   assert.equal(modelsText(200), "200 models");
+});
+
+test("s20_41_slow_pill", () => {
+  // S-19.41: a folder not looked at within 5 seconds reads "Slow" in an amber pill (decision 529).
+  assert.deepEqual(statusView("slow"), { label: "Slow", tone: "warn" });
+  const view = foldersView(
+    { known: true, entries: ["N:\\Share"], folders: [{ path: "N:\\Share", subfolders: false, source: "file", status: "slow", models: 3 }] },
+    null,
+    null,
+    false,
+  );
+  assert.deepEqual(
+    view.rows.map((row) => [row.status, row.count]),
+    [[{ label: "Slow", tone: "warn" }, "3 models"]],
+    "its models from the last look are still counted",
+  );
 });
 
 test("s20_41_chips_leave_out_listed_folders", () => {

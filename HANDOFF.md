@@ -39,27 +39,23 @@ proposed-and-accepted decisions: PLAN-31.md 487-496, PLAN-SWAP-INSTALLER.md
 497-503, PLAN-10.md 504-511, PLAN-38B.md 513-522, PLAN-22-LAST.md 523-530.
 New spec questions: SPEC-QUESTIONS.md rows 47 to 56.
 
-## Next, in order (decision 535)
+## Next, in order (decisions 535 and 536: the visible parts of the page first)
 
 1. **16.48** (PLAN-22-LAST.md 16.48 section and its two "Added to 16.48"
-   notes): the Model folders' "Slow" with the owner's 5 seconds per folder
-   (S-19.41; keep 16.44's one-walk-per-folder guard); API moved out of
-   Settings to its own menu item (decision 533; update caches.spec.ts,
-   llama-cpp.spec.ts, api-docs.spec.ts, docs-page.spec.ts); "Expand all" and
-   "Collapse all" beside the filter box on both API tabs (decision 532).
-2. **Try it** on the API page (ROADMAP-ORDER.md item 7a): a sketch helper
-   drew `sketches/api-try-it.html` (check it's there; if the sketch helper's
-   report is missing, look at the file and its note). Send it to the owner
-   with its questions, wait for the owner's OK, then plan (reading requests
-   first, then changing ones with "Are you sure?") and build.
-3. **16.49, web search leftovers** (decision 531): read Brave's one page
-   describing each web result's fields, only for the age and site-name
-   names (CLAUDE.md), read them, and add `extra_snippets=true` to the Brave
-   call (SPEC-QUESTIONS.md row 55). PLAN-31.md's Done sections say where
-   (`chat/web_search/answer.rs`, `ask.rs`).
-4. Then the rest of the Opus work: ROADMAP-ORDER.md items 9 to 15 (12, 14,
-   35, 27, 28, 39, 42), each with a plan helper first; then item 16 (16.32,
-   the installer file to try).
+   notes): API as its own menu item (decision 533), "Expand all"/"Collapse
+   all" on both API tabs (decision 532), the Model folders' "Slow" after 5 s
+   (decision 531). A builder was working on it at the handoff.
+2. **Try it** on the API page (ROADMAP-ORDER.md item 7b): sketch
+   sketches/api-try-it.html approved with all seven recommendations
+   (decision 537); plan, then build (reading requests first).
+3. **28 Logs and the request monitor** (item 7c): sketch sketches/logs.html
+   approved (decision 538); plan, then build.
+4. **Profiles as its own menu item** (item 7d, split out of 35): sketch
+   sketches/profiles.html approved (decision 538); plan, then build.
+5. **16.49, web search leftovers** (decision 531): Brave's result-fields page
+   for age and site name; extra_snippets=true (SPEC-QUESTIONS row 55).
+6. **27 Security extras**, then ROADMAP-ORDER.md items 9 to 13 (12, 14, 35,
+   39, 42), then item 14 (16.32, the installer file to try).
 
 ## How the conductor works (keep doing this)
 
@@ -93,13 +89,5 @@ New spec questions: SPEC-QUESTIONS.md rows 47 to 56.
 
 ## Waiting for the owner
 
-- The Try it sketch, `sketches/api-try-it.html` (sent to the owner at the
-  handoff), and its seven questions, each with a recommendation in the
-  page's note: (1) first version reading only (GET); (2) no Try it for
-  POST /shutdown, a red "Are you sure?" for apply, unload, clearing caches
-  and removing model files; (3) no Try it for routes whose body or header
-  is a key; (4) answer headers: only content type, size and ETag; (5) no
-  Try it for endless answers (GET /admin/progress), chats sent whole only;
-  (6) POSTs that change no settings (chat, web search, token check) in the
-  second version with a lighter warning that a provider may charge;
-  (7) Try it on /docs too. Build nothing of Try it before the owner's OK.
+- Nothing waiting. All three sketches (Try it, Logs, Profiles) are approved
+  (decisions 537, 538).

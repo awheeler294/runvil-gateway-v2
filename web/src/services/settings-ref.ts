@@ -1,5 +1,5 @@
 // Reading the settings schema (`GET /admin/schema`, E-2.3) into the rows of
-// the Settings reference tab of Settings > API (E-2.4, the approved sketch
+// the Settings reference tab of the API screen (E-2.4, the approved sketch
 // sketches/settings-api.html). One group per section, headed as in
 // gateway.toml (`[server]`, `[[local_model]]`); a table inside a section or
 // an entry is a group of its own after it (`[tools.web_search]`,

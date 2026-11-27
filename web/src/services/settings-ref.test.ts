@@ -1,5 +1,5 @@
 // Reading the settings schema (`GET /admin/schema`, E-2.3) into the
-// Settings reference tab of Settings > API (settings-ref.ts, E-2.4, the
+// Settings reference tab of the API screen (settings-ref.ts, E-2.4, the
 // approved sketch sketches/settings-api.html): one group per section or
 // list of entries, one row per key with its kind in plain words, meaning,
 // "Required", default (decision 514), allowed values, "Takes effect: …" and

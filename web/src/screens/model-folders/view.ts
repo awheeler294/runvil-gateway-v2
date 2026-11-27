@@ -56,13 +56,14 @@ export interface FoldersView {
   readonly busy: boolean;
 }
 
-/** The sketch's words for each status (S-19.18). */
+/** The sketch's words for each status (S-19.18), and S-19.41's `slow` in amber (decision 529). */
 const STATUS: Readonly<Record<string, StatusView>> = {
   ok: { label: "OK", tone: "good" },
   missing: { label: "Missing", tone: "bad" },
   permission_denied: { label: "No permission", tone: "bad" },
   unreadable: { label: "Unreadable", tone: "bad" },
   partial: { label: "Partly read", tone: "warn" },
+  slow: { label: "Slow", tone: "warn" },
 };
 
 /** A status in words; one the page doesn't know shows as the Gateway gives it. */

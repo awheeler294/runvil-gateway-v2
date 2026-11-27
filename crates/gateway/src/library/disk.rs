@@ -8,7 +8,8 @@
 //! when another is set (S-19.40), then other apps' folders ([`others`]:
 //! LM Studio's, Ollama's and Hermes', S-19.10 to S-19.13). Hidden models are
 //! left out ([`hidden`], S-19.5), then the scan folders ([`scan`], S-19.15 to
-//! S-19.17); the remembered download folders come later (S-19.19). Two Ollama tags
+//! S-19.17), each looked at for at most 5 seconds ([`scan_looks`], S-19.41);
+//! the remembered download folders come later (S-19.19). Two Ollama tags
 //! sharing one file are two models (S-19.1).
 //!
 //! S-19.3: a model found on disk is not added when a model of its name is
@@ -36,6 +37,7 @@ pub(crate) mod ollama;
 pub(crate) mod others;
 pub(crate) mod scan;
 pub(crate) mod scan_live;
+pub(crate) mod scan_looks;
 pub(crate) mod scan_report;
 pub(crate) mod scan_status;
 
@@ -120,6 +122,9 @@ pub(crate) struct Sources {
     /// own in effect ([`scan_live::InEffect`]) and fills this in for each
     /// look ([`super::Library::sources`]).
     pub(crate) scan: Vec<scan::ScanDir>,
+    /// The scan folders' looks, each waited for only so long, with what
+    /// each folder's last look found (S-19.41); shared by every copy.
+    pub(crate) looks: Arc<scan_looks::Looks>,
 }
 
 impl Sources {
@@ -186,7 +191,10 @@ pub(super) fn found(models_dir: &Path, sources: &Sources) -> Vec<Known> {
             found.push(known);
         }
     }
-    for model in scan::found(&sources.scan, models_dir, &sources.apps.links) {
+    for model in sources
+        .looks
+        .found(&sources.scan, models_dir, &sources.apps.links)
+    {
         let (repo, snapshot) = (model.repo.as_deref(), model.snapshot.as_deref());
         if !hides(&mut check, &model.known, repo, snapshot) {
             found.push(model.known);

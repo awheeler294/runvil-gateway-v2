@@ -1,30 +1,21 @@
-// Draws the API section (E-2.4) as the owner's approved sketch
-// sketches/settings-api.html has it: in a browser the heading, the version
-// and OpenAPI pills, "Open in a new tab ↗" (on Settings > API only, not on
-// `/docs`, which this same code draws), the note, the two pill tabs, the filter box with "n of
-// N", the groups and an opened route (description, name for programs,
-// sign-in, marks, parameters, example request, answers by status) and the
-// Settings reference (a card per section, a row per key with its kind,
-// meaning, default and allowed values, "Takes effect: …" and its marks);
-// inside Workshop's panel only the one line. The heading and the filter box are
-// drawn once, so typing never loses the box; the list is drawn again on
-// each change. Everything from the description is set as text.
+// The API screen's view in a browser (E-2.4), as the owner's approved
+// sketch sketches/settings-api.html draws it: the heading, the version and
+// OpenAPI pills, "Open in a new tab ↗" (on the API screen only, not on
+// `/docs`, which this same code draws), the note, the two pill tabs, the
+// filter box with "Expand all" and "Collapse all" beside it (decision 532,
+// placed as sketches/api-try-it.html places them) and "n of N", the groups
+// and an opened route (description, name for programs, sign-in, marks,
+// parameters, example request, answers by status) and the Settings
+// reference (a card per section, opened and closed by its head like a route
+// group, a row per key with its kind, meaning, default and allowed values,
+// "Takes effect: …" and its marks). The heading, the filter box and its
+// buttons are drawn once, so typing never loses the box; the list is drawn
+// again on each change. Everything from the description is set as text.
 
-import { call, inBrowserOnly } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
-import type { Context } from "../../core/registry.ts";
-import type { Stop } from "../../core/store.ts";
 import { type Mark, type RouteRow, signInWords } from "../../services/api-docs.ts";
-import { type SettingSection, settingLine } from "../../services/settings-ref.ts";
-import { type ApiDeps, type ApiView, type Press, type ShownGroup, type Tab, openApi } from "./controller.ts";
-
-import "./api.css";
-
-/** The page's own calls: the description, in a browser only (C-8.4), and the settings schema. */
-const PAGE: ApiDeps = {
-  describe: () => inBrowserOnly("/openapi.json"),
-  schema: () => call("GET", "/admin/schema"),
-};
+import { settingLine } from "../../services/settings-ref.ts";
+import type { ApiView, Press, ShownGroup, ShownSection, Tab } from "./controller.ts";
 
 /** The note under the heading (the sketch's). */
 const NOTE =
@@ -38,6 +29,10 @@ const PLACEHOLDER: Readonly<Record<Tab, string>> = {
 
 type Shown = Extract<ApiView, { kind: "shown" }>;
 type Act = (press: Press) => void;
+
+/** The words of the two buttons beside the filter box (decision 532). */
+export const EXPAND_ALL = "Expand all";
+export const COLLAPSE_ALL = "Collapse all";
 
 /** A button with its class and words, doing `act`. */
 function button(className: string, words: string, act: () => void): HTMLButtonElement {
@@ -193,13 +188,24 @@ function groupBox(group: ShownGroup, view: Shown, act: Act): HTMLElement {
   return box;
 }
 
-/** A section of the Settings reference: its card, a row per key. */
-function sectionBox(section: SettingSection): HTMLElement {
+/** A section of the Settings reference: its card, opened and closed by its head like a route group (decision 532), a row per key when open. */
+function sectionBox(section: ShownSection, act: Act): HTMLElement {
   const box = element("div", "rv-api-group rv-api-section");
   box.dataset["section"] = section.name;
-  const head = element("div", "rv-api-g-head rv-api-g-static");
+  const head = element("button", "rv-api-g-head");
+  head.type = "button";
+  head.setAttribute("aria-expanded", String(section.open));
   const count = section.rows.length;
-  head.append(element("span", "rv-api-path rv-api-sec-name", section.name), element("span", "rv-api-n", `${count} setting${count === 1 ? "" : "s"}`));
+  head.append(
+    element("span", "rv-api-arrow", section.open ? "▾" : "▸"),
+    element("span", "rv-api-path rv-api-sec-name", section.name),
+    element("span", "rv-api-n", `${count} setting${count === 1 ? "" : "s"}`),
+  );
+  head.addEventListener("click", () => act({ does: "section", name: section.name }));
+  box.append(head);
+  if (!section.open) {
+    return box;
+  }
   const table = element("table", "rv-api-setref");
   for (const row of section.rows) {
     const line = element("tr", "rv-api-setting");
@@ -219,7 +225,7 @@ function sectionBox(section: SettingSection): HTMLElement {
   }
   const wrap = element("div", "rv-api-setref-wrap");
   wrap.append(table);
-  box.append(head, wrap);
+  box.append(wrap);
   return box;
 }
 
@@ -256,7 +262,7 @@ function newTabLink(address: string): HTMLAnchorElement {
 }
 
 /** The browser's view: drawn once (with "Open in a new tab ↗" when `newTab` is given), then kept up to date. */
-function browserView(host: HTMLElement, act: Act, newTab: string | null): (view: Shown) => void {
+export function browserView(host: HTMLElement, act: Act, newTab: string | null): (view: Shown) => void {
   const wrap = element("div", "rv-api");
   const head = element("div", "rv-api-head");
   const version = element("span", "rv-api-pill rv-api-version");
@@ -275,9 +281,13 @@ function browserView(host: HTMLElement, act: Act, newTab: string | null): (view:
   input.addEventListener("input", () => act({ does: "filter", text: input.value }));
   const search = element("label", "rv-api-search");
   search.append(magnifier(), input);
+  const expand = button("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
+  const collapse = button("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
+  const fold = element("span", "rv-api-fold");
+  fold.append(expand, collapse);
   const count = element("span", "rv-api-count");
   const tools = element("div", "rv-api-tools");
-  tools.append(tabs, search, count);
+  tools.append(tabs, search, fold, count);
   const list = element("div", "rv-api-list");
   wrap.append(head, element("p", "rv-api-note", NOTE), tools, list);
   host.replaceChildren(wrap);
@@ -294,38 +304,16 @@ function browserView(host: HTMLElement, act: Act, newTab: string | null): (view:
     if (input.value !== view.filter) {
       input.value = view.filter;
     }
+    expand.disabled = !view.canExpand;
+    collapse.disabled = !view.canCollapse;
     count.textContent = view.count ?? "";
     count.hidden = view.count === null;
     if (view.empty !== null) {
       list.replaceChildren(emptyBox(view.empty));
     } else if (view.tab === "settings") {
-      list.replaceChildren(...view.sections.map(sectionBox));
+      list.replaceChildren(...view.sections.map((section) => sectionBox(section, act)));
     } else {
       list.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
     }
   };
-}
-
-/** Draws the section into `host`, on Settings > API or as the `/docs` page; gives what closes it. */
-export function draw(host: HTMLElement, context: Context): Stop {
-  let update: ((view: Shown) => void) | undefined;
-  const act: Act = (press) => section.press(press);
-  const place = context.onDocs === true ? "docs" : "settings";
-  const section = openApi(
-    context.mode,
-    PAGE,
-    (view) => {
-      if (view.kind === "panel") {
-        host.replaceChildren(element("div", "rv-api-panel-only", view.line));
-      } else if (view.kind === "shown") {
-        update ??= browserView(host, act, view.newTab);
-        update(view);
-      } else {
-        host.replaceChildren();
-        update = undefined;
-      }
-    },
-    place,
-  );
-  return () => section.stop();
 }

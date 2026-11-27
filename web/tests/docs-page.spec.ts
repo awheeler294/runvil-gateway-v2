@@ -1,10 +1,10 @@
-// The `/docs` page (E-2.4, decisions 512, 520 and 521; the owner's approved
-// sketch sketches/settings-api.html): the same view as Settings > API, alone
-// in its own tab, with no rail, title bar or hardware pills, reading only
-// `/openapi.json` and `/admin/schema` with the sign-in cookie (no polling);
-// without the cookie, S-20.3's words; "Open in a new tab ↗" on Settings >
-// API opens it, and is not shown on /docs itself nor inside Workshop's
-// panel.
+// The `/docs` page (E-2.4, decisions 512, 520, 521 and 533; the owner's
+// approved sketch sketches/settings-api.html): the same view as the API
+// screen, alone in its own tab, with no rail, title bar or hardware pills,
+// reading only `/openapi.json` and `/admin/schema` with the sign-in cookie
+// (no polling); without the cookie, S-20.3's words; "Open in a new tab ↗" on
+// the API screen opens it, and is not shown on /docs itself nor inside
+// Workshop's panel.
 
 import type { Page } from "@playwright/test";
 
@@ -51,12 +51,11 @@ async function openDocs(page: Page, gateway: TestGateway): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
 }
 
-/** Opens Settings from the rail, then its API section. */
+/** Opens the API screen from the rail (decision 533). */
 async function openApi(opened: Opened): Promise<Root> {
   const { root } = opened;
-  await root.locator(".rv-rail-item", { hasText: "Settings" }).click();
-  await root.locator(".rv-set-item", { hasText: "API" }).click();
-  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/api");
+  await root.locator(".rv-rail-item", { hasText: "API" }).click();
+  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/api");
   return root;
 }
 
@@ -83,6 +82,8 @@ test("e2_4_docs_shows_the_routes_and_the_settings_reference_alone_in_a_browser",
   await expect(page.locator(".rv-api-count")).toBeVisible();
   await page.locator(".rv-api-tab", { hasText: "Settings reference" }).click();
   await expect(page.locator(".rv-api-section").first()).toBeVisible();
+  // The cards open and close; Expand all opens every one (decision 532).
+  await page.locator(".rv-api-fold-btn", { hasText: "Expand all" }).click();
   await expect(page.locator('.rv-api-setting[data-key="bind"]').first()).toBeVisible();
 
   // Only its two reads went out, each once, and nothing is asked again.
@@ -107,7 +108,7 @@ test("e2_4_s20_3_docs_without_the_cookie_says_to_open_settings_from_the_tray", a
   expect(errors).toEqual([]);
 });
 
-test("e2_4_open_in_a_new_tab_opens_docs_from_settings_api_in_a_browser", async ({ page, gateway }) => {
+test("e2_4_open_in_a_new_tab_opens_docs_from_the_api_screen_in_a_browser", async ({ page, gateway }) => {
   const total = await operationCount(gateway);
   const opened = await inBrowser(page, gateway);
   const root = await openApi(opened);

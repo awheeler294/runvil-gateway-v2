@@ -1,6 +1,6 @@
 // The Remote page in both modes (R-72; S-20.14, S-20.7, S-20.26, S-20.29;
 // the owner's approved sketch sketches/remote-page-v2.html and decisions
-// 478 to 480): its rail item (Local, Remote, Settings), the kind filters
+// 478 to 480): its rail item (Local, Remote, API, Settings), the kind filters
 // with their counts, each connection as a heading row (mark, name, kind,
 // address, key chip) with its models under it, a model's panel and a
 // connection's panel (address, key chip and hint, its models), "No
@@ -138,9 +138,9 @@ async function remotePage(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Remote");
   await expect(root.locator(".rv-back")).toBeHidden();
 
-  // The rail: Local, Remote, Settings (decision 479; Profiles and Logs come later); Remote is lit.
+  // The rail: Local, Remote, API, Settings (decisions 479 and 533; Profiles and Logs come later); Remote is lit.
   const items = root.locator(".rv-rail-item");
-  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Settings"]);
+  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "API", "Settings"]);
   await expect(items.nth(1)).toHaveAttribute("href", "#/remote");
   await expect(items.nth(1).locator(".rv-rail-icon")).toHaveText("☁");
   await expect(items.nth(1)).toHaveAttribute("aria-current", "page");

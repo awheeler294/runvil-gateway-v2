@@ -7,14 +7,16 @@
 //! names them: a location as its location code for a caller with the key
 //! (S-3.9, S-3.11).
 //!
-//! A hanging drive never holds the report up: the walks run on threads of
-//! their own and are waited for at most [`WALK_WAIT`] in all; a folder not
-//! looked at by then reads `slow` (S-19.41's status), and the report is
-//! answered anyway. At most one walk of a folder runs at a time: while one
-//! from an earlier report still runs, the folder reads `slow` at once and no
-//! other walk of it starts, so stuck walks never pile up. S-19.41's limit
-//! per folder and the last status kept between looks come later
-//! (PLAN-22-LAST.md 16.48).
+//! A hanging drive never holds the report up (S-19.41): the walks run on
+//! threads of their own, all started at once, each waited for at most the
+//! library's limit per folder ([`super::scan_looks::FOLDER_WAIT`], 5
+//! seconds) and never past [`WALK_WAIT`] in all; a folder not looked at by
+//! then reads `slow`, and the report is answered anyway. A folder whose
+//! last library look was given up reads `slow` too, with the models its
+//! last finished look found, and is not walked. At most one walk of a folder
+//! runs at a time: while one from an earlier report still runs, the folder
+//! reads `slow` at once and no other walk of it starts, so stuck walks never
+//! pile up.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -129,8 +131,9 @@ enum Look {
     Walk(tokio::task::JoinHandle<Status>),
     /// As an earlier row's: the same folder, listed again.
     Same(usize),
-    /// Not at all: a walk of it from an earlier report still runs.
-    Busy,
+    /// Not at all: the library's last look of it was given up, or a walk
+    /// of it from an earlier report still runs. It reads `slow`.
+    Slow,
 }
 
 impl Library {
@@ -142,7 +145,8 @@ impl Library {
     }
 
     /// [`Self::scan_folders`], each folder's status worked out by `walk`,
-    /// the walks waited for at most `limit` in all.
+    /// each walk waited for at most the library's limit per folder, and
+    /// never past `limit` in all.
     pub(crate) async fn scan_folders_with(
         self: Arc<Self>,
         paths: bool,
@@ -160,7 +164,8 @@ impl Library {
                 Vec::new()
             }
         };
-        let deadline = tokio::time::Instant::now() + limit;
+        let looks = Arc::clone(&self.sources.looks);
+        let deadline = tokio::time::Instant::now() + limit.min(looks.limit());
         // Every walk starts first; then all are waited for by one deadline.
         // A folder listed twice (written one way) is walked once.
         let mut first: HashMap<String, usize> = HashMap::new();
@@ -177,7 +182,10 @@ impl Library {
                     Entry::Occupied(earlier) => Look::Same(*earlier.get()),
                     Entry::Vacant(place) => {
                         place.insert(index);
-                        self.walks.claim(&dir.path).map_or(Look::Busy, |claim| {
+                        let claim = (!looks.slow(&dir.path))
+                            .then(|| self.walks.claim(&dir.path))
+                            .flatten();
+                        claim.map_or(Look::Slow, |claim| {
                             let walk = Arc::clone(&walk);
                             let folder = dir.path.clone();
                             Look::Walk(tokio::task::spawn_blocking(move || {
@@ -194,7 +202,7 @@ impl Library {
         let mut report: Vec<Folder> = Vec::with_capacity(started.len());
         for (dir, models, look) in started {
             let status = match look {
-                Look::Busy => Status::Slow,
+                Look::Slow => Status::Slow,
                 Look::Same(earlier) => report.get(earlier).map_or(Status::Slow, |row| row.status),
                 Look::Walk(walking) => match tokio::time::timeout_at(deadline, walking).await {
                     Ok(Ok(status)) => status,

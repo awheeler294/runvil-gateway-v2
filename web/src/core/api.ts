@@ -213,7 +213,7 @@ export async function send<M extends Method>(
 
 /**
  * The documented routes outside `/admin/` the page reads, in a browser only:
- * the API description (E-2.1), for Settings > API, which stands in for
+ * the API description (E-2.1), for the API screen, which stands in for
  * `/docs` (decision 512). Workshop's proxy forwards only `/admin/` routes
  * (C-8.4), so inside its panel these are never asked for.
  */

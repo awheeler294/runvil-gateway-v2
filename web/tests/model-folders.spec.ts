@@ -9,7 +9,8 @@
 // reference and the hidden header as read), "Not applied yet", the orange
 // bar and its Review, a 422 shown as its messages with the typed path
 // kept, a 412 in S-20.21's words, "include subfolders", Remove, Apply, the
-// list asked every 5 seconds; Add and Enter with no form (Workshop's
+// list asked every 5 seconds, a slow folder's amber "Slow" (S-19.41, 16.48);
+// Add and Enter with no form (Workshop's
 // frame is sandboxed without forms); Browse… and its folder window (S-19.21
 // to S-19.23, decisions 527 and 528): opening at the home folder, "← Up",
 // "This PC" with the answer's places, going in, "Show hidden folders", a
@@ -375,6 +376,15 @@ async function modelFolders(page: Page, open: Open): Promise<void> {
   await page.clock.runFor(5_000);
   await expect.poll(() => fake.count("GET /admin/config")).toBeGreaterThan(asked);
   await expect(rows(root).nth(0).locator(".rv-folders-pill")).toHaveText("Missing");
+
+  // S-19.41: a folder not looked at within 5 seconds reads "Slow" in amber, its models still counted (16.48, decision 529).
+  fake.states["F:\\Locked"] = ["slow", 4];
+  const before = fake.count("GET /admin/config");
+  await page.clock.runFor(5_000);
+  await expect.poll(() => fake.count("GET /admin/config")).toBeGreaterThan(before);
+  await expect(rows(root).nth(1).locator(".rv-folders-pill")).toHaveText("Slow");
+  await expect(rows(root).nth(1).locator(".rv-folders-pill")).toHaveClass(/rv-tone-warn/);
+  await expect(rows(root).nth(1).locator(".rv-folders-count")).toHaveText("4 models");
 
   // "← Back" returns to Local.
   await root.locator(".rv-back").click();

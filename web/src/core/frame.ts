@@ -3,7 +3,7 @@
 // with an entry for each screen that has one, the parts above the screen,
 // and the screen. Built from the registries; it names no screen or part.
 
-import { type Context, type FrameSlot, type Screen, partsFor, screensFor } from "./registry.ts";
+import { type Context, type FrameSlot, type Screen, menuFor, partsFor } from "./registry.ts";
 import { type Outlet, litEntry } from "./router.ts";
 
 /** The product's name in the title bar (S-20.7). */
@@ -44,7 +44,7 @@ function titleBar(back: HTMLElement, screenName: HTMLElement, right: HTMLElement
   return bar;
 }
 
-/** The rail: its toggle, then one entry per screen with a menu entry. */
+/** The rail: its toggle, then one entry per screen with a menu entry, in the menu's order. */
 function rail(screens: readonly Screen[]): { nav: HTMLElement; entries: Map<string, HTMLAnchorElement> } {
   const nav = element("nav", "rv-rail rv-collapsed");
   nav.setAttribute("aria-label", "Screens");
@@ -94,7 +94,7 @@ export function buildFrame(root: HTMLElement, context: Context): Frame {
     "titlebar.right": element("div", "rv-slot rv-titlebar-right"),
     "screen.top": element("div", "rv-slot rv-screen-top"),
   };
-  const { nav, entries } = rail(screensFor(context.mode));
+  const { nav, entries } = rail(menuFor(context.mode));
   const host = element("section", "rv-screen");
   const content = element("main", "rv-content");
   content.append(slots["screen.top"], host);

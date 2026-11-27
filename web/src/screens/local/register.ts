@@ -9,7 +9,7 @@ import { draw } from "./draw.ts";
 registerScreen({
   hash: "#/local",
   title: "Local",
-  menu: { label: "Local", icon: "▦" },
+  menu: { label: "Local", icon: "▦", order: 10 },
   modes: ["browser", "panel"],
   render: draw,
 });

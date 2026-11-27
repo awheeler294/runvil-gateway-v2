@@ -10,7 +10,7 @@ import { draw } from "./draw.ts";
 registerScreen({
   hash: "#/remote",
   title: "Remote",
-  menu: { label: "Remote", icon: "☁" },
+  menu: { label: "Remote", icon: "☁", order: 20 },
   modes: ["browser", "panel"],
   render: draw,
 });

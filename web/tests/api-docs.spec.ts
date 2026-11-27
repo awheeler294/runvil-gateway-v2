@@ -1,14 +1,17 @@
-// Settings > API (E-2.4, decisions 512, 519 and 522; the owner's approved
-// sketch sketches/settings-api.html). In a browser: "API" last in Settings'
-// list at `#/settings/api`; the heading, the version and OpenAPI pills; the
-// tabs "Routes N" and "Settings reference"; every route of the Gateway's own
+// The API screen (E-2.4, decisions 512, 519, 522, 532 and 533; the owner's
+// approved sketch sketches/settings-api.html). In a browser: "API" in the
+// rail between Logs and Settings, at `#/api` (until 16.48 a section of
+// Settings); the heading, the version and OpenAPI pills; the tabs "Routes N"
+// and "Settings reference"; every route of the Gateway's own
 // `/openapi.json`, grouped by tag in the document's order, the first group
-// open; the filter (every word must appear; every group open; "n of N");
+// open; "Expand all" and "Collapse all" beside the filter box on both tabs;
+// the filter (every word must appear; every group open; "n of N");
 // a route opened with its description, name, sign-in, marks, parameters,
 // example request and answers by status; "No route matches …". The
 // description is read once, with the sign-in cookie and never a key. The
 // Settings reference tab: every key of the Gateway's own `/admin/schema`,
-// a card per section, each key's kind, meaning, default and allowed values,
+// a card per section that opens and closes like a route group (the first
+// open), each key's kind, meaning, default and allowed values,
 // "Takes effect: …" and its marks; the filter; "No setting matches …"
 // (16.42).
 // Inside Workshop's panel: only the one line, and nothing asked for
@@ -124,17 +127,20 @@ function settingRow(root: Root, section: string, key: string) {
   return root.locator(`.rv-api-section[data-section="${section}"] .rv-api-setting[data-key="${key}"]`);
 }
 
-/** Opens Settings from the rail, then its API section, last in the list. */
+/** Opens the API screen from the rail, between Logs and Settings (decision 533). */
 async function openApi(opened: Opened): Promise<Root> {
   const { root } = opened;
-  await root.locator(".rv-rail-item", { hasText: "Settings" }).click();
-  await expect(root.locator(".rv-screen-name")).toHaveText("Settings");
-  const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "Engines", "API"]);
-  await sections.nth(2).click();
-  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/api");
-  await expect(sections.nth(2)).toHaveAttribute("aria-current", "page");
+  await expect(root.locator(".rv-rail-item .rv-rail-label")).toHaveText(["Local", "Remote", "API", "Settings"]);
+  await root.locator(".rv-rail-item", { hasText: "API" }).click();
+  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/api");
+  await expect(root.locator(".rv-screen-name")).toHaveText("API");
+  await expect(root.locator(".rv-rail-item.rv-active .rv-rail-label")).toHaveText("API");
   return root;
+}
+
+/** The two buttons beside the filter box (decision 532). */
+function fold(root: Root) {
+  return { expand: root.locator(".rv-api-fold-btn", { hasText: "Expand all" }), collapse: root.locator(".rv-api-fold-btn", { hasText: "Collapse all" }) };
 }
 
 /** The page's errors, without Chrome's own line for an answer that was a 4xx or 5xx. */
@@ -142,7 +148,7 @@ function pageErrors(opened: Opened): string[] {
   return opened.errors.filter((error) => !error.includes("Failed to load resource"));
 }
 
-test("e2_4_s20_7_settings_api_lists_every_route_grouped_by_tag_with_the_first_group_open_in_a_browser", async ({ page, gateway }) => {
+test("e2_4_s20_7_the_api_screen_lists_every_route_grouped_by_tag_with_the_first_group_open_in_a_browser", async ({ page, gateway }) => {
   const { doc, ops } = await description(gateway);
   const asked: Request[] = [];
   page.on("request", (request) => {
@@ -187,6 +193,27 @@ test("e2_4_s20_7_settings_api_lists_every_route_grouped_by_tag_with_the_first_gr
   await expect(root.locator(".rv-api-group").nth(1).locator(".rv-api-op")).toHaveCount(ops.filter((op) => op.tag === names[1]).length);
   await second.click();
   await expect(root.locator(".rv-api-group").nth(1).locator(".rv-api-op")).toHaveCount(0);
+
+  // "Expand all" and "Collapse all" beside the filter box (decision 532).
+  await expect(root.locator(".rv-api-tools > *")).toHaveClass(["rv-api-tabs", "rv-api-search", "rv-api-fold", "rv-api-count"]);
+  const { expand, collapse } = fold(root);
+  await expect(root.locator(".rv-api-fold-btn")).toHaveText(["Expand all", "Collapse all"]);
+  await expect(expand).toBeEnabled();
+  await expect(collapse).toBeEnabled();
+  await expand.click();
+  await expect(root.locator(".rv-api-op")).toHaveCount(ops.length);
+  await expect(expand).toBeDisabled();
+  await collapse.click();
+  await expect(root.locator(".rv-api-op")).toHaveCount(0);
+  await expect(root.locator(".rv-api-g-name")).toHaveText(names);
+  await expect(collapse).toBeDisabled();
+  await expect(expand).toBeEnabled();
+  // While filtering every group is open, so both rest.
+  await root.locator(".rv-api-filter").fill("download");
+  await expect(expand).toBeDisabled();
+  await expect(collapse).toBeDisabled();
+  await root.locator(".rv-api-filter").fill("");
+  await expect(root.locator(".rv-api-op")).toHaveCount(0);
 
   // Read once, with the cookie and never a key (S-20.2).
   expect(asked).toHaveLength(1);
@@ -303,7 +330,7 @@ test("e2_4_e2_2_an_opened_route_shows_its_description_sign_in_marks_parameters_e
   expect(pageErrors(opened)).toEqual([]);
 });
 
-test("e2_4_inside_workshops_panel_the_api_section_shows_only_the_line_and_asks_for_nothing", async ({ page, standIn }) => {
+test("e2_4_inside_workshops_panel_the_api_screen_shows_only_the_line_and_asks_for_nothing", async ({ page, standIn }) => {
   const asked: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
@@ -341,9 +368,16 @@ test("e2_4_e2_3_the_settings_reference_shows_every_setting_with_its_kind_default
   await expect(root.locator(".rv-api-filter")).toHaveAttribute("placeholder", "Filter by section, setting or words");
   await expect(root.locator(".rv-api-count")).toBeHidden();
 
-  // A card per section, in the schema's order, each with every key.
+  // A card per section, in the schema's order; only the first open, like the
+  // route groups (decision 532); "Expand all" opens every one, each with
+  // every key.
   await expect(root.locator(".rv-api-sec-name")).toHaveText(sections.map(([name]) => name));
+  await expect(root.locator(".rv-api-section").first().locator(".rv-api-g-head")).toHaveAttribute("aria-expanded", "true");
+  await expect(root.locator(".rv-api-setting")).toHaveCount(sections[0]?.[1].length ?? 0);
+  const { expand, collapse } = fold(root);
+  await expand.click();
   await expect(root.locator(".rv-api-setting")).toHaveCount(total);
+  await expect(expand).toBeDisabled();
   for (const [index, [, keys]] of sections.entries()) {
     const card = root.locator(".rv-api-section").nth(index);
     await expect(card.locator(".rv-api-n")).toHaveText(`${keys.length} setting${keys.length === 1 ? "" : "s"}`);
@@ -378,6 +412,16 @@ test("e2_4_e2_3_the_settings_reference_shows_every_setting_with_its_kind_default
   // An entry's required key, and a table inside an entry as a section of its own.
   await expect(settingRow(root, "[[local_model]]", "name").locator(".rv-api-set-line")).toHaveText(/^Required · /);
   await expect(root.locator('.rv-api-section[data-section="[local_model.speculative]"]')).toBeVisible();
+
+  // "Collapse all" closes every card; a card's head opens it again.
+  await collapse.click();
+  await expect(root.locator(".rv-api-setting")).toHaveCount(0);
+  await expect(collapse).toBeDisabled();
+  const serverCard = root.locator('.rv-api-section[data-section="[server]"]');
+  await serverCard.locator(".rv-api-g-head").click();
+  await expect(serverCard.locator(".rv-api-g-head")).toHaveAttribute("aria-expanded", "true");
+  await expect(serverCard.locator(".rv-api-arrow")).toHaveText("▾");
+  await expect(root.locator(".rv-api-setting")).toHaveCount(sections.find(([name]) => name === "[server]")?.[1].length ?? 0);
 
   // Read once, with the cookie and never a key (S-20.2).
   expect(asked).toHaveLength(1);

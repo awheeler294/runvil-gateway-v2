@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: Logs and the request monitor (feature 28)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html)
+     and from the approved sketches api-try-it.html and changes-not-applied-bar.html. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; --mono:ui-monospace,Menlo,Consolas,monospace; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--text);padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  button,input{font-family:inherit;}
+  code{font-family:var(--mono);font-size:.92em;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-new{outline:2px dashed rgba(232,176,106,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#e8b06a;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:3px;border-radius:10px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;color:#e8b06a;background:rgba(232,161,58,.07);border:1px dashed rgba(232,176,106,.5);border-radius:7px;padding:3px 8px;margin:6px 0;max-width:640px;}
+  .snote b{background:#e8b06a;color:#1a1308;border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .hide-notes .snote{display:none;}
+  .hide-notes .new{outline:none;}
+
+  /* ---------- the window ---------- */
+  .win{position:relative;height:840px;margin:0 12px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);font-size:13px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .ri-icon{width:18px;text-align:center;flex:none;font-family:var(--mono);font-size:12px;}
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 10px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 12px;max-width:720px;line-height:1.6;}
+  .main{padding:0 20px 20px;max-width:1000px;}
+  .ghost{margin:0 0 10px;height:46px;border:1px solid var(--line-soft);border-radius:12px;background:var(--panel-2);opacity:.55;max-width:720px;}
+
+  /* mock pieces reused */
+  .dl{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;padding:6px 13px;border-radius:9px;cursor:pointer;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;}
+  .dl[disabled]{opacity:.5;cursor:not-allowed;}
+  .back{font-size:12.5px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;}
+  .back:hover{background:var(--panel-3);color:var(--text);}
+  .danger-btn{font-size:12.5px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:6px 13px;cursor:pointer;}
+  .subfilter{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line-soft);border-radius:20px;padding:3px;}
+  .subf{border:none;background:none;font-size:12.5px;padding:6px 14px;border-radius:18px;cursor:pointer;color:var(--faint2);}
+  .subf.on{background:rgba(255,138,30,.14);color:var(--accent);}
+  .pill{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .pill.good{color:#5fd08a;border-color:rgba(75,191,115,.4);}
+  .pill.acc{color:var(--accent);border-color:rgba(255,138,30,.4);}
+  .pill.bad{color:#f0a0a0;border-color:rgba(224,106,106,.4);}
+  .pill.warn{color:#e8b06a;border-color:rgba(232,176,106,.4);}
+  .spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* notices (as the built page has them) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span.t{flex:1;}
+  .notice.err{color:#f0a0a0;border-color:rgba(224,106,106,.35);background:rgba(224,106,106,.08);}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .notice .quote{display:block;margin-top:4px;font-family:var(--mono);font-size:11.5px;color:#d8b0b0;white-space:pre-wrap;}
+  .loglink{color:#8fb4ff;cursor:pointer;text-decoration:underline;white-space:nowrap;}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;flex:none;}
+
+  /* ---------- Logs tab ---------- */
+  .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 12px;}
+  .tools .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .logwrap{display:grid;grid-template-columns:250px 1fr;gap:12px;align-items:start;}
+  @media (max-width:1050px){ .logwrap{grid-template-columns:1fr;} .sources{max-height:210px;overflow:auto;} }
+  .sources{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .src-h{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;padding:9px 12px 5px;}
+  .src{display:block;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--line-soft);padding:8px 12px;cursor:pointer;color:var(--dim);}
+  .src:hover{background:var(--panel-3);}
+  .src.on{background:rgba(255,138,30,.09);color:var(--text);box-shadow:inset 3px 0 0 var(--accent);}
+  .src .nm{font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere;display:block;color:inherit;}
+  .src .meta{font-size:11px;color:var(--faint2);display:flex;gap:6px;align-items:center;margin-top:2px;flex-wrap:wrap;}
+  .src .run{color:#5fd08a;}
+  .logpane{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;min-width:0;}
+  .lp-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line-soft);}
+  .lp-path{font-family:var(--mono);font-size:11.5px;color:var(--dim);overflow-wrap:anywhere;flex:1;min-width:160px;}
+  .switch{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);cursor:pointer;user-select:none;}
+  .switch .tr{width:32px;height:18px;border-radius:10px;background:var(--panel-3);border:1px solid var(--line);position:relative;}
+  .switch .tr::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--faint2);transition:left .15s;}
+  .switch.on{color:var(--accent);}
+  .switch.on .tr{background:rgba(255,138,30,.25);border-color:var(--accent-dim);}
+  .switch.on .tr::after{left:16px;background:var(--accent);}
+  .lines{height:470px;overflow:auto;background:#0c0e14;font-family:var(--mono);font-size:11.5px;line-height:1.55;padding:6px 0;}
+  .ln{display:flex;gap:10px;padding:0 12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#cfd4e0;}
+  .ln .no{color:#454b5c;flex:none;width:34px;text-align:right;user-select:none;}
+  .ln.err{color:#f0a0a0;} .ln.warn{color:#e8b06a;} .ln.dbg{color:#8a91a3;} .ln.cmd{color:#8fb4ff;}
+  .ln.hl{background:rgba(224,106,106,.16);box-shadow:inset 3px 0 0 var(--bad);}
+  .ln.newl{animation:flash 1.2s ease-out;}
+  @keyframes flash{from{background:rgba(255,138,30,.18);}to{background:transparent;}}
+  .red{color:#1a1308;background:#e8b06a;border-radius:4px;padding:0 4px;font-size:10.5px;}
+  .divider{margin:6px 12px;padding:4px 10px;border:1px dashed var(--line);border-radius:7px;color:var(--faint2);font-size:11.5px;font-family:-apple-system,"Segoe UI",sans-serif;}
+  .lp-foot{display:flex;gap:10px;align-items:center;padding:7px 12px;border-top:1px solid var(--line-soft);font-size:11.5px;color:var(--faint2);flex-wrap:wrap;}
+  .emptybox{padding:40px 16px;text-align:center;color:var(--faint2);font-size:13px;}
+  .filterrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line-soft);background:rgba(232,176,106,.04);}
+  .finput{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:5px 9px;font-size:12.5px;outline:none;}
+  .lvl{font-size:11.5px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);color:var(--faint2);background:none;cursor:pointer;}
+  .lvl.on{color:var(--text);border-color:#4a5270;background:var(--panel-3);}
+  .panel-only{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:22px 18px;color:var(--dim);font-size:13.5px;line-height:1.6;}
+
+  /* ---------- Requests tab ---------- */
+  .mstat{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:10px 14px;margin-bottom:10px;font-size:12.5px;color:var(--dim);}
+  .mstat b{color:var(--text);font-weight:600;}
+  table.req{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.req th{text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;}
+  table.req td{padding:8px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top;color:var(--dim);}
+  table.req tr.row{cursor:pointer;}
+  table.req tr.row:hover td{background:rgba(255,255,255,.025);}
+  table.req tr.row.open td{background:var(--panel-3);}
+  table.req td.m{font-family:var(--mono);font-size:11.5px;color:var(--text);overflow-wrap:anywhere;}
+  table.req td.r{font-family:var(--mono);font-size:11px;}
+  table.req td.num{font-family:var(--mono);font-size:11.5px;white-space:nowrap;text-align:right;}
+  .prev{display:block;color:var(--faint2);font-size:11.5px;margin-top:2px;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:-apple-system,"Segoe UI",sans-serif;}
+  .st{font-size:11px;padding:2px 8px;border-radius:12px;border:1px solid;white-space:nowrap;}
+  .st.running{color:var(--accent);border-color:rgba(255,138,30,.4);}
+  .st.completed{color:#5fd08a;border-color:rgba(75,191,115,.4);}
+  .st.error{color:#f0a0a0;border-color:rgba(224,106,106,.4);}
+  .st.cancelled{color:var(--dim);border-color:var(--line);}
+  .tablebox{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:auto;}
+  .detail{padding:12px 16px 16px;background:#10121b;border-bottom:1px solid var(--line);}
+  .detail h4{margin:10px 0 6px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;display:flex;gap:8px;align-items:center;}
+  .detail pre{margin:0;background:#0c0e14;border:1px solid var(--line-soft);border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#cfd4e0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;}
+  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 14px;font-size:12px;margin-top:4px;}
+  .kv div span{display:block;color:var(--faint2);font-size:11px;}
+  .kv div b{font-family:var(--mono);font-weight:500;color:var(--text);font-size:12px;overflow-wrap:anywhere;}
+  .cut{font-size:11.5px;color:#e8b06a;margin-top:4px;}
+  .errbox{font-size:12.5px;color:#f0a0a0;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:8px;padding:7px 10px;margin-top:8px;}
+  .confirm{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px 14px;margin-bottom:10px;font-size:13px;line-height:1.5;}
+  .confirm .btns{display:flex;gap:8px;margin-top:8px;}
+  .privacy{font-size:12px;color:var(--faint2);margin:8px 0 0;line-height:1.55;max-width:760px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>Logs and the request monitor (feature 28; decision 479)</h2>
+  <b>Sketch only: fake data, nothing is read or sent anywhere.</b> Your mock has no Logs screen, so all of it is new
+  (outlined in <span class="legend-new">amber dashes</span>). Logs is its own menu item (decision 479), with two tabs:
+  <ul>
+    <li><b>Logs</b> (spec S-20.36, S-21.3 to S-21.10): the list of logs on the left (the 10 newest model server logs, then the Gateway's own log and its
+      5 earlier runs), the chosen log on the right, <b>Follow</b> (new lines appear as they are written) and <b>Export logs</b> (one ZIP file of all of them).
+      Keys are <b>always hidden</b> by the Gateway before a line reaches the page: they show as <span class="red">&lt;redacted&gt;</span>; nothing can show them.</li>
+    <li><b>Requests</b>, the request monitor (S-21.14 to S-21.23): the recent chats sent to the Gateway (newest 50, kept in memory only, gone after a restart),
+      with model, route, status, time, tokens and speed. Click a row to see its prompt and reply as text (never pictures or keys).</li>
+    <li><b>Links from errors</b> (decision 479): click <b>Local</b> in the menu. The red notice there ends with <b>Open its log</b>, which jumps to that model's
+      log with the failing lines marked in red.</li>
+    <li>Both tabs need the page opened <b>in a browser from the tray</b>. Inside Workshop's panel they show one line instead (tick the box below).</li>
+  </ul>
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="error">A red error with "Open its log"</button>
+    <button class="sbtn" data-act="jump" data-a="follow">Following the Gateway's log</button>
+    <button class="sbtn" data-act="jump" data-a="rotated">Log started again while following</button>
+    <button class="sbtn" data-act="jump" data-a="empty">An empty log</button>
+    <button class="sbtn" data-act="jump" data-a="export">Export already running</button>
+    <button class="sbtn" data-act="jump" data-a="requests">Requests</button>
+    <button class="sbtn" data-act="jump" data-a="reqopen">One request opened</button>
+    <button class="sbtn" data-act="jump" data-a="clear">Clear asks first</button>
+  </div>
+  <div class="sketch-controls">
+    <span class="lbl">Pretend:</span>
+    <label><input type="checkbox" id="c-filter" data-change="render"> With a filter (could come later, question 1)</label>
+    <label><input type="checkbox" id="c-prev" checked data-change="render"> Prompt previews in the list (question 2)</label>
+    <label><input type="checkbox" id="c-mon" checked data-change="render"> Recording requests is on</label>
+    <label><input type="checkbox" id="c-panel" data-change="render"> Inside Workshop's panel</label>
+    <label><input type="checkbox" id="c-notes" checked data-change="render"> Show the labels</label>
+  </div>
+  <b>Questions for you</b> (my recommendation first):
+  <ol>
+    <li><b>Filtering a log by level or words?</b> The spec doesn't ask for it. I recommend leaving it for later (the browser's Ctrl+F finds words meanwhile).
+      Tick "With a filter" above to see what it would look like.</li>
+    <li><b>The first line of each prompt in the Requests list?</b> The spec sends a short preview with each row. I recommend showing it, cut to one line, so you
+      can tell chats apart; the full prompt only when you open a row. Untick "Prompt previews" to see the list without them.</li>
+    <li><b>Which red errors link to a log?</b> I recommend: a model that failed to load links to that model's server log (the lines it quotes marked in red);
+      a failed start or Apply links to the Gateway's own log. Other errors (a refused setting, a wrong name) get no link: the log would say nothing more.</li>
+    <li><b>The page's address.</b> The spec says <code>#/settings/logs</code>; with Logs in its own menu item I recommend <code>#/logs</code> (part of
+      SPEC-QUESTIONS row 46, already open).</li>
+  </ol>
+  Already settled, nothing to decide: old model server logs pile up, one per start. The spec keeps them on purpose for now and only <i>shows</i> the 10 newest;
+  a clean-up rule is on the "later" list (S-1.12, D-97).
+  <br><span class="mine">My choices (each easy to change): Logs and Requests as two tabs; the log list on the left, newest first; errors in red and warnings in amber;
+  Follow reads again every 2 seconds and keeps the view at the bottom; the Requests list refreshes itself every 2 seconds while open; "Clear finished" asks first
+  in the page's own panel; times shown in your local time.</span>
+  <br><b>Could come later</b> (not drawn, not in the spec): filtering by level or words; finding a request by its monitor id; loads, unloads and downloads as rows in
+  the monitor (S-21.27, already on the later list); a clean-up of old model server logs; saving one log alone (Export saves all of them); copying a line.
+</div>
+
+<div class="win" id="win">
+  <div class="titlebar"><div class="pmark">R</div><div class="title">Runvil Gateway</div><div class="titlebar-section" id="tsec">Logs</div></div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function note(label, text){ return `<div class="snote"><b>${esc(label)}</b><span>${esc(text)}</span></div>`; }
+const fmtN = n => n==null ? '—' : Number(n).toLocaleString('en-US');
+const LOGDIR = 'C:\\Users\\me\\.runvil\\logs';
+
+// ---------- fake log sources, as GET /admin/logs/sources lists them ----------
+const CMD8 = '# C:\\Users\\me\\.runvil\\llama.cpp\\b6312\\llama-server.exe --model C:\\Users\\me\\.cache\\huggingface\\hub\\models--Qwen--Qwen3-8B-GGUF\\snapshots\\a1b2\\Qwen3-8B-Q4_K_M.gguf --alias Qwen3-8B-Q4_K_M --host 127.0.0.1 --port 52011 --ctx-size 32768 --cache-type-k q8_0 --cache-type-v q8_0 --metrics --slots --jinja';
+const SOURCES = [
+  {id:'llama-server:3f9c2a71d0e4b5a6', family:'llama-server', label:'llama-Qwen3-8B-Q4_K_M-52011.log', size:184320, mod:'14:22', cur:true, lines:[
+    CMD8,
+    'build: 6312 (4a1d2c9) with MSVC 19.40 for x64',
+    'system info: n_threads = 8, n_threads_batch = 8, total_threads = 16',
+    'ggml_cuda_init: found 1 CUDA devices: Device 0: NVIDIA GeForce RTX 4070, compute capability 8.9',
+    'llama_model_loader: loaded meta data with 32 key-value pairs and 399 tensors',
+    'llm_load_tensors: offloaded 37/37 layers to GPU',
+    'llama_context: n_ctx = 32768, n_batch = 2048, flash_attn = auto',
+    'main: server is listening on http://127.0.0.1:52011 - starting the main loop',
+    'srv  update_slots: all slots are idle',
+    'srv  log_server_r: request: GET /health 127.0.0.1 200',
+    'srv  params_from_: Chat format: Hermes 2 Pro',
+    'slot launch_slot_: id  0 | task 0 | processing task',
+    'slot update_slots: id  0 | task 0 | prompt processing done, n_past = 38',
+    'slot      release: id  0 | task 0 | stop processing: n_past = 450, truncated = 0',
+    'slot print_timing: id  0 | task 0 | prompt eval time = 61.20 ms / 38 tokens (1.61 ms per token, 620.92 tokens per second)',
+    'slot print_timing: id  0 | task 0 |        eval time = 6205.11 ms / 412 tokens (15.06 ms per token, 66.40 tokens per second)',
+    'srv  log_server_r: request: POST /v1/chat/completions 127.0.0.1 200',
+    'srv  log_server_r: request headers: Authorization: Bearer <redacted>',
+    'slot launch_slot_: id  0 | task 413 | processing task',
+  ]},
+  {id:'llama-server:9b1e7d3c5a2f8e04', family:'llama-server', label:'llama-gemma-3-12b-it-Q4_K_M-52013.log', size:41210, mod:'14:18', cur:false, lines:[
+    '# C:\\Users\\me\\.runvil\\llama.cpp\\b6312\\llama-server.exe --model D:\\Models\\gemma-3-12b-it-Q4_K_M.gguf --alias gemma-3-12b-it-Q4_K_M --host 127.0.0.1 --port 52013 --ctx-size 131072 --metrics --slots --jinja',
+    'build: 6312 (4a1d2c9) with MSVC 19.40 for x64',
+    'ggml_cuda_init: found 1 CUDA devices: Device 0: NVIDIA GeForce RTX 4070, compute capability 8.9',
+    'llama_model_loader: loaded meta data with 40 key-value pairs and 626 tensors',
+    'llm_load_tensors: offloaded 49/49 layers to GPU',
+    'llm_load_tensors:        CUDA0 model buffer size =  6956.38 MiB',
+    'llama_context: n_ctx = 131072, n_batch = 2048',
+    'ggml_backend_cuda_buffer_type_alloc_buffer: allocating 7372.00 MiB on device 0: cudaMalloc failed: out of memory',
+    'llama_kv_cache: failed to allocate buffer for kv cache',
+    'llama_init_from_model: failed to initialize the context: failed to allocate buffer for kv cache',
+    'common_init_from_params: failed to create context with model \'D:\\Models\\gemma-3-12b-it-Q4_K_M.gguf\'',
+    'srv    load_model: failed to load model, \'D:\\Models\\gemma-3-12b-it-Q4_K_M.gguf\'',
+    'main: exiting due to model loading error',
+  ], hl:[7,8,9,10,11,12]},
+  {id:'llama-server:57d0c3e19a6b2f88', family:'llama-server', label:'llama-Qwen3-4B-Q4_K_M-52009.log', size:96004, mod:'Yesterday 18:40', cur:false, lines:[
+    '# C:\\Users\\me\\.runvil\\llama.cpp\\b6312\\llama-server.exe --model C:\\Users\\me\\.cache\\huggingface\\hub\\models--Qwen--Qwen3-4B-GGUF\\snapshots\\c3d4\\Qwen3-4B-Q4_K_M.gguf --alias Qwen3-4B-Q4_K_M --port 52009 --ctx-size 32768 --metrics --slots --jinja',
+    'main: server is listening on http://127.0.0.1:52009 - starting the main loop',
+    'srv  update_slots: all slots are idle',
+    'srv  operator(): received signal, shutting down',
+  ]},
+  {id:'gateway:0c4b8e2d7f1a3956', family:'gateway', label:'gateway.log', size:58120, mod:'14:22', cur:true, lines:[
+    '2026-11-27 14:02:11.204  INFO gateway: Runvil Gateway 0.4.0 starting (home C:\\Users\\me\\.runvil)',
+    '2026-11-27 14:02:11.219  INFO gateway::config: read C:\\Users\\me\\.runvil\\gateway.toml (profile default)',
+    '2026-11-27 14:02:11.231  INFO gateway::config: endpoint openai: base_url=https://api.openai.com/v1 api_key=<redacted>',
+    '2026-11-27 14:02:11.240  INFO gateway::serve: listening on 127.0.0.1:52000',
+    '2026-11-27 14:02:11.512 DEBUG gateway::auth: sign-in link opened: /auth?key=<redacted>',
+    '2026-11-27 14:02:12.003  INFO gateway::start: loading start-up model Qwen3-8B-Q4_K_M (1 of 1)',
+    '2026-11-27 14:02:12.010  INFO gateway::local: model server for Qwen3-8B-Q4_K_M starting on port 52011',
+    '2026-11-27 14:02:19.877  INFO gateway::local: Qwen3-8B-Q4_K_M is ready (7.9 s)',
+    '2026-11-27 14:05:40.115  INFO gateway::hf: checking the Hugging Face token {"hf_token": "<redacted>"}',
+    '2026-11-27 14:17:58.660  INFO gateway::local: model server for gemma-3-12b-it-Q4_K_M starting on port 52013',
+    '2026-11-27 14:18:04.931 ERROR gateway::local: gemma-3-12b-it-Q4_K_M failed to load: the model server stopped while loading (exit code 1)',
+    '2026-11-27 14:18:04.932  WARN gateway::local: load failed; see llama-gemma-3-12b-it-Q4_K_M-52013.log',
+    '2026-11-27 14:21:10.402  INFO gateway::serve: POST /v1/chat/completions 200 6.3 s model=Qwen3-8B-Q4_K_M',
+    '2026-11-27 14:21:20.000  INFO model_speed model=Qwen3-8B-Q4_K_M generated_tokens_per_second=66.4 prompt_tokens_per_second=620.9 running=1 waiting=0 decode_calls_per_second=66.5',
+    '2026-11-27 14:21:52.871  INFO gateway::serve: POST /v1/chat/completions 200 2.4 s model=openai/gpt-4o-mini',
+    '2026-11-27 14:22:41.090  INFO gateway::serve: POST /v1/chat/completions (streaming) model=Qwen3-8B-Q4_K_M',
+  ], errHl:[10,11]},
+  {id:'gateway:a71f02c9e84d6b35', family:'gateway', label:'gateway.log.1', size:122880, mod:'Yesterday 18:41', cur:false, lines:[
+    '2026-11-26 09:12:03.551  INFO gateway: Runvil Gateway 0.4.0 starting (home C:\\Users\\me\\.runvil)',
+    '2026-11-26 09:12:03.570  WARN gateway::config: the saved profile "writing" is not defined; starting with no profile',
+    '2026-11-26 09:12:03.588  INFO gateway::serve: listening on 127.0.0.1:52000',
+    '2026-11-26 18:41:00.120  INFO gateway: stopping (asked from the tray)',
+    '2026-11-26 18:41:00.910  INFO gateway: stopped',
+  ]},
+  {id:'gateway:5e93b1d40c7a2f61', family:'gateway', label:'gateway.log.2', size:0, mod:'25 Nov 08:55', cur:false, lines:[]},
+];
+const FOLLOW_LINES = {
+  'llama-server': ['slot update_slots: id  0 | task 413 | prompt processing done, n_past = 52',
+    'slot update_slots: id  0 | task 413 | n_past = 180', 'slot update_slots: id  0 | task 413 | n_past = 310',
+    'slot      release: id  0 | task 413 | stop processing: n_past = 402, truncated = 0',
+    'srv  log_server_r: request: POST /v1/chat/completions 127.0.0.1 200', 'srv  update_slots: all slots are idle'],
+  'gateway': ['INFO model_speed model=Qwen3-8B-Q4_K_M generated_tokens_per_second=64.8 running=1 waiting=0 decode_calls_per_second=65.0',
+    'INFO gateway::serve: GET /v1/models 200 2 ms', 'DEBUG gateway::progress: busy=false text=""',
+    'INFO gateway::serve: POST /v1/chat/completions 200 5.9 s model=Qwen3-8B-Q4_K_M'],
+};
+
+// ---------- fake request monitor rows, as GET /admin/requests and /admin/requests/{id} give them ----------
+let REQS = [
+  {id:'mon-7f3a9c0d41b7e6a85c1d2e3f4a5b6c7d', at:'14:22:41', model:'Qwen3-8B-Q4_K_M', route:'/v1/chat/completions', key:true, status:'running', dur:4.2,
+    pt:52, ct:null, tps:null, ptps:null, dec:null, ft:280, stop:null, err:null,
+    prompt:'system: You are a helpful writing assistant.\n\nuser: Write a short poem about autumn leaves, four lines.', reply:'Amber and crimson drift slowly down,\nwhispering softly over the'},
+  {id:'mon-9d0e1f2a3b4c5d6e7f8091a2b3c4d5e6', at:'14:21:50', model:'openai/gpt-4o-mini', route:'/v1/chat/completions', key:true, status:'completed', dur:2.4,
+    pt:24, ct:96, tps:null, ptps:null, dec:null, ft:820, stop:'stop', err:null, online:true,
+    prompt:'user: Give me three names for a small bakery by the sea.', reply:'1. Salt & Crumb\n2. The Tide Loaf\n3. Harbour Oven'},
+  {id:'mon-2b8e4f6a1c3d5e7f9a0b2c4d6e8f0a1b', at:'14:21:10', model:'Qwen3-8B-Q4_K_M', route:'/v1/chat/completions', key:true, status:'completed', dur:6.3,
+    pt:38, ct:412, tps:66.4, ptps:620.9, dec:6205, ft:310, stop:'stop', err:null,
+    prompt:'user: Explain in plain words what a context size is, for someone new to local models.',
+    reply:'A context size is how much text a model can keep in mind at once: your messages, its own replies and any instructions, all counted in tokens (pieces of words). With a context of 32,768 tokens, about 25,000 words fit. When a chat grows past that, the oldest parts no longer fit…'},
+  {id:'mon-4c5d6e7f8091a2b3c4d5e6f708192a3b', at:'14:17:58', model:'gemma-3-12b-it-Q4_K_M', route:'/v1/chat/completions', key:true, status:'error', dur:6.9,
+    pt:null, ct:null, tps:null, ptps:null, dec:null, ft:null, stop:null, loadErr:true,
+    err:'Model gemma-3-12b-it-Q4_K_M failed to load: the model server stopped while loading (exit code 1).',
+    prompt:'user: Summarise this article in five bullet points.\n\n[the article text, 3,400 characters]', reply:''},
+  {id:'mon-1a2b3c4d5e6f708192a3b4c5d6e7f809', at:'14:12:30', model:'Qwen3-8B-Q4_K_M', route:'/v1/messages', key:false, status:'cancelled', dur:3.1,
+    pt:61, ct:118, tps:58.2, ptps:540.1, dec:2027, ft:350, stop:null, err:null,
+    prompt:'system: Answer briefly.\n\nuser: What is the capital of Australia, and why is it not Sydney?', reply:'Canberra. It was chosen as a compromise between Sydney and Melbourne, which'},
+  {id:'mon-6e7f8091a2b3c4d5e6f708192a3b4c5d', at:'14:08:02', model:'Qwen3-8B-Q4_K_M', route:'/v1/responses', key:true, status:'completed', dur:4.0,
+    pt:820, ct:140, tps:63.0, ptps:910.4, dec:2222, ft:null, stop:'stop', err:null,
+    prompt:'system: Describe images for a blind reader.\n\nuser: What is in this picture?\n[image]', reply:'A grey cat asleep on a sunny windowsill, with a potted basil plant beside it.'},
+  {id:'mon-8091a2b3c4d5e6f708192a3b4c5d6e7f', at:'13:40:15', model:'Qwen3-8B-Q4_K_M', route:'/v1/chat/completions', key:true, status:'completed', dur:41.7,
+    pt:28410, ct:2210, tps:55.1, ptps:1180.2, dec:40110, ft:24070, stop:'length', err:null, promptLetGo:true, replyCut:true,
+    prompt:null, preview:'system: You are a careful code reviewer.\n\nuser: Here is the whole file, please review it for bugs:\n\nuse std::collections::HashMap;\nuse std::sync::Arc;\n\npub struct Cache {\n    items: HashMap<String, Arc<Entry>>,\n    limit: usize,\n}\n\nimpl Cache {\n    pub fn new(limit: usize) -> Self {\n        Self { items: HashMap::new(), limit }\n    }\n\n    pub fn get(&self, k: &str...',
+    reply:'Here is my review, section by section.\n\n1. Cache::insert never removes old entries once the limit is reached…\n\n[… 12,000 characters kept; the rest of the reply was not kept]'},
+];
+
+const REQS0 = JSON.stringify(REQS);
+
+// ---------- page state ----------
+const S = { view:'logs', tab:'logs', src:SOURCES[0].id, follow:false, hl:null, extra:{}, divider:{}, exporting:false, exportMsg:null,
+  open:null, asking:false, filterText:'', levels:{ERROR:true,WARN:true,INFO:true,DEBUG:true}, errClosed:false, cleared:false, newCount:0 };
+const src = () => SOURCES.find(s=>s.id===S.src);
+
+function railHTML(){
+  const R=[['local','▦','Local'],['remote','☁','Remote'],['profiles','☺','Profiles'],['logs','☰','Logs'],['api','{}','API'],['settings','⚙','Settings']];
+  return R.map(([k,i,t])=>`<a class="${k===S.view?'active':''} ${k==='logs'?'new':''}" data-act="go" data-a="${k}"><span class="ri-icon">${i}</span><span>${t}</span></a>`).join('')
+    + note('New','Logs is its own item (decision 479); API sits between Logs and Settings (decision 533).');
+}
+
+// A line as text with keys shown as the amber <redacted> chip (the Gateway already hid them).
+function lineHTML(t){ return esc(t).replace(/&lt;redacted&gt;/g,'<span class="red">&lt;redacted&gt;</span>'); }
+function levelOf(s, t){
+  if(s.family==='gateway'){ const m=t.match(/^\S+ \S+\s+(ERROR|WARN|INFO|DEBUG)\b/) || t.match(/^(ERROR|WARN|INFO|DEBUG)\b/); return m?m[1]:'INFO'; }
+  if(t.startsWith('#')) return 'CMD';
+  return /fail|error|out of memory|exiting/i.test(t) ? 'ERROR' : 'INFO';
+}
+const LVCLASS = {ERROR:'err', WARN:'warn', DEBUG:'dbg', CMD:'cmd', INFO:''};
+
+function logsTabHTML(){
+  if($('c-panel').checked) return panelLine();
+  const s=src();
+  const groups=[['Model servers (newest first)','llama-server'],["The Gateway (this run, then earlier runs)",'gateway']];
+  const list=groups.map(([h,f])=>`<div class="src-h">${h}</div>`+SOURCES.filter(x=>x.family===f).map(x=>`
+      <button class="src ${x.id===S.src?'on':''}" data-act="src" data-a="${x.id}"><span class="nm">${esc(x.label)}</span>
+        <span class="meta">${x.size?fmtN(Math.round(x.size/1024))+' KB':'empty'} · ${esc(x.mod)}${x.cur?` · <span class="run">${f==='gateway'?'this run':'running'}</span>`:''}</span></button>`).join('')).join('');
+  const all=s.lines.concat(S.extra[s.id]||[]);
+  const filt=$('c-filter').checked;
+  const ft=S.filterText.trim().toLowerCase();
+  let body;
+  if(!all.length){
+    body=`<div class="emptybox">This log is empty.</div>`;
+  } else {
+    const hl = S.hl && S.hl.src===s.id ? S.hl.lines : [];
+    body = all.map((t,i)=>{
+      const lv=levelOf(s,t);
+      if(filt && ((lv in S.levels && !S.levels[lv]) || (ft && !t.toLowerCase().includes(ft)))) return '';
+      const div = S.divider[s.id] && S.divider[s.id].at===i ? `<div class="divider">${esc(S.divider[s.id].text)}</div>` : '';
+      const isNew = i>=s.lines.length && i>=all.length-S.newCount;
+      return `${div}<div class="ln ${LVCLASS[lv]||''} ${hl.includes(i)?'hl':''} ${isNew?'newl':''}" id="ln-${i}"><span class="no">${i+1}</span><span>${lineHTML(t)}</span></div>`;
+    }).join('');
+  }
+  const exportBtn = S.exporting ? `<button class="dl" disabled><span class="spin"></span> Preparing the ZIP…</button>` : `<button class="dl" data-act="export">Export logs</button>`;
+  const exportMsg = S.exportMsg ? `<div class="notice ${S.exportMsg.kind}" style="margin-bottom:10px"><span class="t">${esc(S.exportMsg.text)}</span><button class="nclose" data-act="closeExport">✕</button></div>` : '';
+  return `${exportMsg}<div class="logwrap new" style="border-radius:12px">
+    <div class="sources">${list}<div class="src-h" style="text-transform:none;letter-spacing:0;font-weight:400;padding:8px 12px">Folder: <span style="font-family:var(--mono)">${esc(LOGDIR)}</span></div></div>
+    <div class="logpane">
+      <div class="lp-head"><span class="lp-path">${esc(LOGDIR+'\\'+s.label)}</span>
+        <span class="switch ${S.follow?'on':''}" data-act="follow"><span class="tr"></span>Follow</span>
+        ${exportBtn}</div>
+      ${filt?`<div class="filterrow new"><input class="finput" id="ftext" placeholder="Show lines with these words" value="${esc(S.filterText)}" data-input="ftext" style="flex:1;min-width:160px">
+        ${['ERROR','WARN','INFO','DEBUG'].map(l=>`<button class="lvl ${S.levels[l]?'on':''}" data-act="lvl" data-a="${l}">${l[0]+l.slice(1).toLowerCase()}</button>`).join('')}
+        <span style="font-size:11px;color:#e8b06a">could come later</span></div>`:''}
+      ${all.length && s.size>100000 ? `<div class="divider" style="margin:6px 12px 0">Earlier lines are not shown: this is the end of the log (its last 1,000 lines). Export logs saves more.</div>`:''}
+      <div class="lines" id="lines">${body}</div>
+      <div class="lp-foot">${S.follow ? (s.cur ? '<span class="spin" style="width:10px;height:10px"></span> Following: new lines appear as they are written.' : 'Following, but nothing writes to this log any more.') : 'Follow is off: this is the log as it was when you opened it.'}
+        <span style="margin-left:auto">Keys are hidden by the Gateway: <span class="red">&lt;redacted&gt;</span></span></div>
+    </div></div>
+    ${note('Keys','The Gateway hides keys before the line leaves it (S-21.11 to S-21.13, S-21.28, S-21.29): the page gets only <redacted>, so there is nothing to un-hide.')}
+    ${note('Export','One ZIP of every listed log (S-21.10), saved by your browser as runvil-gateway-logs-<date>-<time>.zip.')}`;
+}
+function panelLine(){
+  return `<div class="panel-only new">Logs and requests can only be read with the page opened in a browser: open Settings from the tray.</div>
+    ${note("Inside Workshop's panel",'Only this line (S-20.36): the logs and the monitor answer only the page signed in from the tray, never the key Workshop uses (S-21.2).')}`;
+}
+
+function reqTabHTML(){
+  if($('c-panel').checked) return panelLine();
+  const running=REQS.filter(r=>r.status==='running').length;
+  const on=$('c-mon').checked;
+  const stat=running?'<span class="pill acc">Generating</span>':'<span class="pill good">Ready</span>';
+  const head=`<div class="mstat new">${stat}
+      <span>Model loaded: <b>Qwen3-8B-Q4_K_M</b> · context ${fmtN(32768)}</span>
+      <span>Queue: <b>${running}</b> running, <b>0</b> waiting, <b>${4-running}</b> free</span>
+      <span>${on?'Recording: <b>on</b>':'<span class="pill warn">Recording is off</span> new chats are not recorded (Settings &gt; Gateway)'}</span>
+      <span style="margin-left:auto;display:flex;gap:8px"><button class="back" data-act="askClear">Clear finished</button></span></div>`;
+  const ask = S.asking ? `<div class="confirm new">Clear the ${REQS.filter(r=>r.status!=='running').length} finished requests? Their prompts and replies are gone for good. Requests still running stay.
+      <div class="btns"><button class="danger-btn" data-act="clear">Clear</button><button class="back" data-act="noClear">Cancel</button></div></div>` : '';
+  const prev=$('c-prev').checked;
+  const rows = REQS.length ? REQS.map(r=>{
+    const isOpen=S.open===r.id;
+    const pl=(r.prompt||r.preview||'').split('\n').filter(x=>x.trim()); const p=pl.find(x=>x.startsWith('user:'))||pl[0]||'';
+    return `<tr class="row ${isOpen?'open':''}" data-act="openReq" data-a="${r.id}">
+      <td class="num" style="text-align:left">${esc(r.at)}</td>
+      <td class="m">${esc(r.model)}${prev?`<span class="prev">${esc(p.slice(0,90))}</span>`:''}</td>
+      <td class="r">${esc(r.route)}</td>
+      <td>${r.key?'A program with the key':'A program on this computer, no key'}</td>
+      <td><span class="st ${r.status}">${{running:'Running',completed:'Done',error:'Failed',cancelled:'Stopped'}[r.status]}</span></td>
+      <td class="num">${r.dur.toFixed(1)} s</td>
+      <td class="num">${r.pt==null&&r.ct==null?'—':`${fmtN(r.pt)} → ${fmtN(r.ct)}`}</td>
+      <td class="num">${r.tps==null?'—':r.tps.toFixed(1)+' /s'}</td>
+    </tr>${isOpen?`<tr><td colspan="8" style="padding:0">${detailHTML(r)}</td></tr>`:''}`;
+  }).join('') : `<tr><td colspan="8"><div class="emptybox">No requests recorded yet.</div></td></tr>`;
+  return `${head}${ask}<div class="tablebox new"><table class="req"><tr><th>Started</th><th>Model</th><th>Route</th><th>From</th><th>Status</th><th style="text-align:right">Time</th><th style="text-align:right">Tokens in → out</th><th style="text-align:right">Speed</th></tr>${rows}</table></div>
+    <p class="privacy">The newest 50 chats sent to the Gateway (Workshop's and other programs', local and online models), kept in memory only and emptied when the Gateway restarts.
+      Only this page, opened in a browser from the tray, can read them. Prompts are kept as text: pictures show as [image], and keys and headers are never kept.</p>
+    ${note('Privacy','What the spec keeps (S-21.14 to S-21.20): text only, newest 50, memory only, readable only with the page\'s sign-in (S-21.2). Clear finished drops them (S-21.23).')}`;
+}
+function detailHTML(r){
+  const promptBox = r.prompt!=null ? `<pre>${esc(r.prompt)}</pre>` :
+    `<pre>${esc(r.preview)}</pre><div class="cut">Only the first 360 characters were kept: the full prompt was let go to make room for newer ones.</div>`;
+  const replyBox = r.status==='error' && !r.reply ? `<pre style="color:var(--faint2)">(no reply)</pre>` : `<pre>${esc(r.reply)}${r.status==='running'?' ▍':''}</pre>${r.replyCut?'<div class="cut">The reply passed 12,000 characters; only the first 12,000 were kept.</div>':''}`;
+  const kv=[['Status',{running:'Running',completed:'Done',error:'Failed',cancelled:'Stopped (the program went away or stopped it)'}[r.status]],
+    ['Stop reason',r.stop||'—'],['Time',r.dur.toFixed(1)+' s'],['First words after',r.ft==null?'—':fmtN(r.ft)+' ms'],
+    ['Prompt tokens',fmtN(r.pt)],['Reply tokens',fmtN(r.ct)],['Total tokens',r.pt==null&&r.ct==null?'—':fmtN((r.pt||0)+(r.ct||0))],
+    ['Writing speed',r.tps==null?'—':r.tps.toFixed(1)+' tokens/s'],['Reading speed',r.ptps==null?'—':r.ptps.toFixed(1)+' tokens/s'],
+    ['Writing time',r.dec==null?'—':fmtN(r.dec)+' ms'],['From',r.key?'A program with the key':'A program on this computer, no key'],['Monitor id',r.id]];
+  return `<div class="detail">
+    ${r.err?`<div class="errbox">${esc(r.err)} ${r.loadErr?`<span class="loglink" data-act="toLog" data-a="gemma">Open its log</span>`:''}</div>`:''}
+    <h4>Prompt</h4>${promptBox}
+    <h4>Reply ${r.status==='running'?'<span class="pill acc" style="text-transform:none;letter-spacing:0">still writing</span>':''}</h4>${replyBox}
+    <h4>Numbers</h4><div class="kv">${kv.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    ${r.online?'<div class="cut" style="color:var(--faint2)">An online model: its provider gives no speeds, so they show as —.</div>':''}
+    ${note('Opened','GET /admin/requests/{id}: the prompt as text and the reply as gathered (S-21.16, S-21.17). Programs can find their row by the X-Runvil-Monitor-Id header (S-21.24).')}
+  </div>`;
+}
+
+function localHTML(){
+  const err = S.errClosed ? '' : `<div class="notice err new"><span class="t">gemma-3-12b-it-Q4_K_M could not load: the model server stopped while loading (exit code 1). Its last words:
+      <span class="quote">ggml_backend_cuda_buffer_type_alloc_buffer: allocating 7372.00 MiB on device 0: cudaMalloc failed: out of memory
+llama_kv_cache: failed to allocate buffer for kv cache
+…
+main: exiting due to model loading error</span>
+      <span class="loglink" data-act="toLog" data-a="gemma">${$('c-panel').checked?'':'Open its log →'}</span>${$('c-panel').checked?'<span style="color:var(--dim)">To see its whole log, open Settings in a browser from the tray.</span>':''}</span>
+      <button class="nclose" data-act="closeErr">✕</button></div>
+    <div class="notice err new"><span class="t">Settings were not applied: the settings file could not be written (it is open in another program). The changes stay waiting.
+      ${$('c-panel').checked?'':'<span class="loglink" data-act="toLog" data-a="gateway">Open the Gateway\'s log →</span>'}</span></div>`;
+  return `<div class="notices">${err}</div>
+    <div class="topbar"><div class="htitle"><h1>Local</h1></div><p class="page-note">(Your mock's Local page. Red notices from any screen can carry a link to the right log, question 3.)</p></div>
+    <div class="main"><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>
+    ${note('New','"Open its log" opens Logs with that model\'s server log chosen and the lines the error quotes marked in red (decision 479).')}</div>`;
+}
+
+function render(){
+  const content=$('content');
+  const lines=$('lines'); const atBottom = lines ? (lines.scrollTop+lines.clientHeight >= lines.scrollHeight-8) : false;
+  const lt = lines ? lines.scrollTop : 0, top=content.scrollTop;
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  const names={local:'Local',remote:'Remote',profiles:'Profiles',logs:'Logs',api:'API',settings:'Settings'};
+  $('tsec').textContent=names[S.view];
+  if(S.view==='local'){ content.innerHTML=localHTML(); }
+  else if(S.view!=='logs'){ content.innerHTML=`<div class="topbar"><div class="htitle"><h1>${names[S.view]}</h1></div><p class="page-note">(Not part of this sketch.)</p></div><div class="main"><div class="ghost"></div><div class="ghost"></div></div>`; }
+  else {
+    content.innerHTML=`<div class="topbar"><div class="htitle"><h1>Logs</h1></div>
+      <p class="page-note">See what the Gateway and its model servers wrote, for example why a model failed to load, and the recent chats sent to the Gateway.</p></div>
+      <div class="main"><div class="tools"><div class="subfilter new"><button class="subf ${S.tab==='logs'?'on':''}" data-act="tab" data-a="logs">Logs</button><button class="subf ${S.tab==='requests'?'on':''}" data-act="tab" data-a="requests">Requests ${REQS.length}</button></div></div>
+      ${S.tab==='logs'?logsTabHTML():reqTabHTML()}</div>`;
+  }
+  content.scrollTop=top;
+  const nl=$('lines');
+  if(nl){
+    if(S.scrollHl){ const el=document.getElementById('ln-'+S.scrollHl); if(el) nl.scrollTop=el.offsetTop-nl.offsetTop-120; S.scrollHl=null; }
+    else if(S.toBottom || (S.follow && atBottom)) { nl.scrollTop=nl.scrollHeight; }
+    else nl.scrollTop=lt;
+    S.toBottom=false;
+  }
+  if(S.focusFilter){ const i=$('ftext'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } S.focusFilter=false; }
+}
+
+// ---------- the pretend timers: Follow (S-21.7 reads again) and the monitor refreshing ----------
+let fi=0;
+setInterval(()=>{
+  if(!(S.view==='logs' && S.tab==='logs' && S.follow)) return;
+  const s=src(); if(!s.cur || $('c-panel').checked) return;
+  const pool=FOLLOW_LINES[s.family]; const t=pool[fi++%pool.length];
+  const line = s.family==='gateway' ? `2026-11-27 14:${String(23+Math.floor(fi/6)).padStart(2,'0')}:${String((fi*7)%60).padStart(2,'0')}.${String(100+fi*37%900)}  ${t.replace(/^(\w+) /,(m,l)=>l.padStart(5)+' ')}` : t;
+  (S.extra[s.id]=S.extra[s.id]||[]).push(line); S.newCount=1; render(); S.newCount=0;
+}, 2000);
+setInterval(()=>{
+  const r=REQS.find(x=>x.status==='running'); if(!r) return;
+  r.dur=+(r.dur+2).toFixed(1);
+  if(r.dur>=40){ Object.assign(r,{status:'completed',ct:402,tps:64.8,ptps:610.2,dec:6200,stop:'stop',
+    reply:'Amber and crimson drift slowly down,\nwhispering softly over the town;\nthe oak lets go of its summer gold,\nand the year grows quiet, and the air grows cold.'}); }
+  else if(r.dur<12) r.reply += [' town;\nthe oak',' lets go of',' its summer gold,\n',' and the year'][Math.floor(r.dur/2)%4];
+  if(S.view==='logs' && S.tab==='requests') render();
+}, 2000);
+
+const ACT = {
+  go(v){ S.view=v; render(); },
+  tab(t){ S.tab=t; render(); },
+  src(id){ S.src=id; S.toBottom=true; render(); },
+  follow(){ S.follow=!S.follow; if(S.follow) S.toBottom=true; render(); },
+  lvl(l){ S.levels[l]=!S.levels[l]; render(); },
+  export(){
+    if(S.exporting){ S.exportMsg={kind:'err',text:'A log export is already running. Wait for it to finish and try again.'}; render(); return; }
+    S.exporting=true; S.exportMsg=null; render();
+    setTimeout(()=>{ S.exporting=false; S.exportMsg={kind:'ok',text:'Saved runvil-gateway-logs-20261127-132245.zip (6 logs) to your Downloads folder.'}; render(); }, 1800);
+  },
+  closeExport(){ S.exportMsg=null; render(); },
+  openReq(id){ S.open = S.open===id ? null : id; render(); },
+  askClear(){ S.asking=true; render(); },
+  noClear(){ S.asking=false; render(); },
+  clear(){ REQS=REQS.filter(r=>r.status==='running'); S.asking=false; S.open=null; render(); },
+  closeErr(){ S.errClosed=true; render(); },
+  toLog(which){
+    S.view='logs'; S.tab='logs'; S.follow=false;
+    if(which==='gemma'){ const s=SOURCES[1]; S.src=s.id; S.hl={src:s.id,lines:s.hl}; S.scrollHl=s.hl[0]; }
+    else { const s=SOURCES[3]; S.src=s.id; S.hl={src:s.id,lines:s.errHl}; S.scrollHl=s.errHl[0]; }
+    render();
+  },
+  jump(a){
+    $('c-panel').checked=false; S.asking=false; S.open=null; S.exportMsg=null; S.exporting=false; S.hl=null; S.follow=false; S.errClosed=false; REQS=JSON.parse(REQS0);
+    if(a==='error'){ S.view='local'; }
+    if(a==='follow'){ S.view='logs'; S.tab='logs'; S.src=SOURCES[3].id; S.follow=true; S.toBottom=true; }
+    if(a==='rotated'){
+      S.view='logs'; S.tab='logs'; const s=SOURCES[3]; S.src=s.id; S.follow=true; S.toBottom=true;
+      const ex=S.extra[s.id]=S.extra[s.id]||[];
+      S.divider[s.id]={at:s.lines.length+ex.length, text:'The Gateway started again, so a new gateway.log began here (the earlier lines are now in gateway.log.1).'};
+      ex.push('2026-11-27 14:30:02.118  INFO gateway: Runvil Gateway 0.4.0 starting (home C:\\Users\\me\\.runvil)','2026-11-27 14:30:02.140  INFO gateway::serve: listening on 127.0.0.1:52000');
+    }
+    if(a==='empty'){ S.view='logs'; S.tab='logs'; S.src=SOURCES[5].id; }
+    if(a==='export'){ S.view='logs'; S.tab='logs'; S.exporting=true; render(); ACT.export(); setTimeout(()=>{S.exporting=false; render();}, 1800); return; }
+    if(a==='requests'){ S.view='logs'; S.tab='requests'; }
+    if(a==='reqopen'){ S.view='logs'; S.tab='requests'; S.open=(REQS[2]||REQS[0]||{}).id; }
+    if(a==='clear'){ S.view='logs'; S.tab='requests'; S.asking=true; }
+    render();
+  },
+};
+document.addEventListener('click', e=>{
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const f=ACT[el.dataset.act]; if(f){ e.preventDefault(); f(el.dataset.a); }
+});
+document.addEventListener('change', e=>{ if(e.target.dataset.change==='render') render(); });
+document.addEventListener('input', e=>{ if(e.target.dataset.input==='ftext'){ S.filterText=e.target.value; S.focusFilter=true; render(); } });
+render();
+</script>
+</body>
+</html>
