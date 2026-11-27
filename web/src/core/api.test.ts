@@ -233,3 +233,27 @@ test("e2_4_s2_12_try_it_sends_a_change_with_its_json_body_and_never_a_typed_key"
     globalThis.fetch = own;
   }
 });
+
+test("e2_4_try_it_the_sender_sends_chats_whole", async () => {
+  // The owner's decision 537, rule 5, checked again here whatever built the body.
+  const own = globalThis.fetch;
+  try {
+    const asked = standInFetch(200, '{"object":"chat.completion"}', { "content-type": "application/json" });
+    const stop = new AbortController();
+    connect("browser");
+    const whole = '{\n  "model": "m",\n  "stream": false\n}';
+    assert.equal((await tryRoute("POST", "/v1/chat/completions", {}, stop.signal, whole))?.status, 200);
+    assert.equal(asked[0]?.init.body, whole);
+    // A chat must say stream false; nothing else is sent.
+    for (const body of ['{"model":"m"}', '{"stream":true}', '{"stream":"false"}', '{"stream":null}', '{"stream":false,"stream":true}']) {
+      assert.equal(await tryRoute("POST", "/v1/chat/completions", {}, stop.signal, body), undefined, body);
+      assert.equal(await tryRoute("POST", "/v1/chat/completions?x=1", {}, stop.signal, body), undefined, body);
+    }
+    // Any other body asking for a stream is refused too.
+    assert.equal(await tryRoute("POST", "/v1/tools/web_search", {}, stop.signal, '{"query":"q","stream":true}'), undefined);
+    assert.equal((await tryRoute("POST", "/v1/tools/web_search", {}, stop.signal, '{"query":"q"}'))?.status, 200);
+    assert.equal(asked.length, 2);
+  } finally {
+    globalThis.fetch = own;
+  }
+});

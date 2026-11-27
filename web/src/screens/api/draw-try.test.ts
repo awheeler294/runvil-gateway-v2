@@ -1,7 +1,7 @@
 // Try it as drawn (draw-try.ts; E-2.4; the approved sketch
 // sketches/api-try-it.html; decisions 537 and 552): under a reading route
-// the orange Try it, under a changing route the same button greyed with the
-// first version's line, under a route with no Try it the dashed box with its
+// the orange Try it, under a changing route the same button with its line
+// (since 17.3, a POST that changes no settings too, with its own), under a route with no Try it the dashed box with its
 // reason; opened, the title, the sign-in pill and Close, the boxes by place
 // with "required" and their help lines (a key header left out), Send with
 // the address kept up to date while typing, "Sending…", and the answer with
@@ -19,7 +19,7 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { CHANGING_HINT, FIRST_VERSION, READING_HINT, tryPart } from "./draw-try.ts";
+import { CHANGING_HINT, LIGHT_HINT, READING_HINT, tryPart } from "./draw-try.ts";
 
 type RouteRow = Parameters<typeof tryPart>[0];
 type TryView = NonNullable<Parameters<typeof tryPart>[1]>;
@@ -102,7 +102,7 @@ function opened(row: RouteRow, extra: Partial<TryView> = {}): TryView {
   };
 }
 
-test("e2_4_try_it_light_routes_are_greyed_until_their_version", () => {
+test("e2_4_try_it_every_offered_route_has_its_button_and_line", () => {
   // A reading route: the orange Try it.
   const reading = drawn(route("GET /v1/models"), null);
   const button = reading.part.querySelector<HTMLButtonElement>(".rv-try-open");
@@ -112,12 +112,20 @@ test("e2_4_try_it_light_routes_are_greyed_until_their_version", () => {
   assert.equal(READING_HINT, "Sends a real request to this Gateway; it changes nothing.");
   button?.click();
   assert.deepEqual(reading.pressed, [{ does: "try", key: "GET /v1/models" }]);
-  // A POST that changes no settings: greyed until 17.3, with the first version's line.
-  const changing = drawn(route("POST /admin/reveal"), null);
-  const grey = changing.part.querySelector<HTMLButtonElement>(".rv-try-open");
-  assert.equal(grey?.disabled, true);
-  assert.equal(changing.part.querySelector(".rv-try-hint")?.textContent, FIRST_VERSION);
-  assert.equal(FIRST_VERSION, "In the first version, Try it is for reading requests (GET) only.");
+  // A POST that changes no settings (17.3): the orange Try it, with its own line.
+  const light = drawn(route("POST /admin/reveal"), null);
+  const lightButton = light.part.querySelector<HTMLButtonElement>(".rv-try-open");
+  assert.equal(lightButton?.disabled, false);
+  assert.equal(light.part.querySelector(".rv-try-hint")?.textContent, LIGHT_HINT);
+  assert.equal(LIGHT_HINT, "Sends a real request that changes no settings; you are asked first.");
+  lightButton?.click();
+  assert.deepEqual(light.pressed, [{ does: "try", key: "POST /admin/reveal" }]);
+  // Opened: Send… (asked first).
+  const lightRow = route("POST /admin/reveal");
+  const openedLight = drawn(lightRow, opened(lightRow, { kind: "light" }));
+  assert.equal(openedLight.part.querySelector(".rv-try-send")?.textContent, "Send…");
+  // A changing route that asks first: the orange Try it with the changing line.
+  assert.equal(drawn(route("PUT /admin/config"), null).part.querySelector(".rv-try-hint")?.textContent, CHANGING_HINT);
   // No Try it: the dashed box with the reason, and no button.
   const none = drawn(route("POST /shutdown"), null);
   assert.equal(none.part.className, "rv-try-none");
@@ -244,7 +252,7 @@ const CHANGE_ROW: RouteRow = {
     box("query", "dry_run", { help: "true to check only." }),
     box("header", "If-Match", { help: "The revision." }),
   ],
-  body: { example: BODY, writeOnly: ["api_key"] },
+  body: { example: BODY, writeOnly: ["api_key"], whole: false },
 };
 
 /** Try it opened on `CHANGE_ROW`, with `extra`. */

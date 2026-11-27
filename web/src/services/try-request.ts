@@ -18,6 +18,10 @@
 // adds the sketch's boxes: a 422's list of what to fix, a 412's "Read
 // again", a 428's "Fill it in", "Staged: …" (decision 549 on `/docs`) and
 // "Dry run: …".
+//
+// Chats are sent whole (milestone 17.3; the owner's decision 537, rule 5): a
+// body asking for a stream is never sent, and a chat with no `stream` is
+// sent with `"stream": false`, as "Are you sure?" shows it.
 
 import { type TryAnswer, THIS_COMPUTER_ONLY, envelopeMessage, parsed } from "../core/api.ts";
 import { UNREACHABLE } from "../core/notices.ts";
@@ -94,18 +98,37 @@ export interface BuiltBody {
   readonly error: string | null;
   /** Where a key is typed (a JSON pointer), or `null`. */
   readonly keyAt: string | null;
+  /** It asks for a stream (`stream` other than false): never sent (decision 537, rule 5). */
+  readonly streamed: boolean;
 }
 
-/** The body box's `typed` text read; `writeOnly` names the fields marked so. */
-export function buildBody(typed: string, writeOnly: readonly string[]): BuiltBody {
+/** The line when a body asks for a stream (decision 537, rule 5). */
+export const SENT_WHOLE = "Chats are sent whole here: set stream to false.";
+
+/** `value`'s fields when it is a JSON object, else `undefined`. */
+function objectFields(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+}
+
+/**
+ * The body box's `typed` text read; `writeOnly` names the fields marked so.
+ * A body asking for a stream is never sent; on a route sent `whole` (the
+ * chat), an object with no `stream` gets `"stream": false`, shown and sent.
+ */
+export function buildBody(typed: string, writeOnly: readonly string[], whole = false): BuiltBody {
   let value: unknown;
   try {
     value = JSON.parse(typed) as unknown;
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
-    return { text: null, error: `This is not valid JSON yet: ${why}`, keyAt: null };
+    return { text: null, error: `This is not valid JSON yet: ${why}`, keyAt: null, streamed: false };
   }
-  return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly) };
+  const object = objectFields(value);
+  if (whole && object !== undefined && !Object.hasOwn(object, "stream")) {
+    value = { ...object, stream: false };
+  }
+  const streamed = object !== undefined && Object.hasOwn(object, "stream") && object["stream"] !== false;
+  return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly), streamed };
 }
 
 /** The line when a key was typed in the body (the sketch's, decision 548). */

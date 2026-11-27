@@ -1,7 +1,7 @@
 // Try it as the owner's approved sketch sketches/api-try-it.html draws it
 // (E-2.4; decision 537), under an opened route's description: the orange
-// Try it with its line (reading, or a change asked first); greyed under a
-// POST that changes no settings until 17.3; the dashed box with the reason
+// Try it with its line (reading, a change asked first, or since 17.3 a POST
+// that changes no settings, asked first too); the dashed box with the reason
 // under a route with no Try it. Opened: "Try it", the sign-in pill and
 // Close; the boxes under "In the address", "After ? in the address" and
 // "Headers", with "required" and a help line (a key header gets no box,
@@ -33,8 +33,8 @@ export const READING_HINT = "Sends a real request to this Gateway; it changes no
 /** The line beside Try it on a changing route (the sketch's). */
 export const CHANGING_HINT = "Sends a real request that changes something; you are asked first.";
 
-/** The line beside the greyed Try it of a POST that changes no settings, until 17.3 (the sketch's). */
-export const FIRST_VERSION = "In the first version, Try it is for reading requests (GET) only.";
+/** The line beside Try it on a POST that changes no settings (milestone 17.3). */
+export const LIGHT_HINT = "Sends a real request that changes no settings; you are asked first.";
 
 /** The pill's words. */
 const PILL: Readonly<Record<Pill, string>> = {
@@ -196,7 +196,7 @@ function opened(route: RouteRow, trying: TryView, act: Act): HTMLElement {
   let bodyError: HTMLElement | null = null;
   const update = (): void => {
     const built = buildRequest(route.path, trying.boxes, values);
-    const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly);
+    const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly, route.body.whole);
     const dry = trying.boxes.some((one) => isDryRun(one) && (values[one.id] ?? "").trim() !== "");
     setAddress(address, route.method, built.address);
     send.disabled = trying.sending || !built.ready || body?.text === null;
@@ -261,15 +261,13 @@ export function tryPart(route: RouteRow, trying: TryView | null, act: Act): HTML
   if (trying !== null && trying.key === route.key) {
     return opened(route, trying, act);
   }
-  const ready = verdict.kind !== "light";
   const row = element("div", "rv-try-row");
   const open = button("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
-  open.disabled = !ready;
-  let hint = FIRST_VERSION;
+  let hint = CHANGING_HINT;
   if (verdict.kind === "reading") {
     hint = READING_HINT;
-  } else if (ready) {
-    hint = CHANGING_HINT;
+  } else if (verdict.kind === "light") {
+    hint = LIGHT_HINT;
   }
   row.append(open, element("span", "rv-try-hint", hint));
   return row;

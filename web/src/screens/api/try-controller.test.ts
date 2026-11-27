@@ -5,8 +5,8 @@
 // Close stops a request on its way and drops its late answer; Send rests
 // while an address box is empty. The screen's side (closing it when the
 // route, the filter or the screen changes; none in Workshop's panel) is in
-// controller.test.ts. Since 17.2, changing routes: asked first, Yes sends the
-// request shown, dry runs, no typed key, the revision, the changes bar.
+// controller.test.ts. Since 17.2, changing routes asked first; since 17.3,
+// POSTs that change no settings (the request on its way: try-send.test.ts).
 // Node's own test runner.
 
 import assert from "node:assert/strict";
@@ -121,16 +121,11 @@ test("e2_4_try_it_opens_on_a_reading_route_filled_from_its_examples", () => {
   assert.equal(tryIt.view()?.pill, "signed-out");
 });
 
-test("e2_4_try_it_light_routes_and_routes_without_it_do_not_open", () => {
-  // Changing routes that ask first open since 17.2 (try-change.test.ts); light ones wait for 17.3.
+test("e2_4_try_it_routes_without_it_do_not_open", () => {
+  // Changing routes open since 17.2, light ones since 17.3 (try-light.test.ts); a route with none never does.
   const { tryIt } = session();
-  for (const tryItFor of [
-    { offered: true, kind: "light" },
-    { offered: false, reason: "No Try it here." },
-  ] as const) {
-    tryIt.open(row({ method: "PUT", tryIt: tryItFor }));
-    assert.equal(tryIt.view(), null, JSON.stringify(tryItFor));
-  }
+  tryIt.open(row({ method: "PUT", tryIt: { offered: false, reason: "No Try it here." } }));
+  assert.equal(tryIt.view(), null);
 });
 
 test("e2_4_try_it_one_request_at_a_time_and_close_stops_it", async () => {
@@ -254,7 +249,7 @@ function changeRow(extra: Partial<Row> = {}): Row {
       { id: "query:dry_run", name: "dry_run", place: "query", required: false, help: "", value: "", secret: false },
       { id: "header:If-Match", name: "If-Match", place: "header", required: false, help: "", value: "", secret: false },
     ],
-    body: { example: PATCH_BODY, writeOnly: ["api_key"] },
+    body: { example: PATCH_BODY, writeOnly: ["api_key"], whole: false },
     ...extra,
   };
 }
@@ -377,9 +372,6 @@ test("e2_4_try_it_changing_routes_ask_first_and_red_for_destructive", async () =
   // Close closes the question too.
   tryIt.close();
   assert.equal(tryIt.view(), null);
-  // A light route waits for 17.3: no Try it yet.
-  tryIt.open(changeRow({ tryIt: { offered: true, kind: "light" } }));
-  assert.equal(tryIt.view(), null);
   assert.equal(sent.length, 1);
 });
 
@@ -474,27 +466,30 @@ test("e2_4_try_it_revision_filled_and_read_again", async () => {
   assert.equal(reads(), before);
 });
 
-test("e2_4_try_it_a_staged_change_reaches_the_changes_bar", async () => {
-  const screen = changeSession();
-  screen.tryIt.open(changeRow());
-  await settle();
-  screen.tryIt.send();
-  screen.tryIt.yes();
-  await screen.sent[0]?.answer(STAGED);
-  assert.equal(screen.tryIt.view()?.answer?.why?.words, "Staged: it waits in the orange bar at the top until you press Apply.");
-  assert.equal(screen.changed(), 1, "the changes bar is asked at once");
-  // A refusal changes nothing.
-  screen.tryIt.send();
-  screen.tryIt.yes();
-  await screen.sent[1]?.answer({ status: 422, body: "{}", contentType: "application/json", etag: null, ms: 1, bytes: 2 });
-  assert.equal(screen.changed(), 1);
-  // On /docs there is no bar: other words, nothing asked (decision 549).
-  const docs = changeSession("docs");
-  docs.tryIt.open(changeRow());
-  await settle();
-  docs.tryIt.send();
-  docs.tryIt.yes();
-  await docs.sent[0]?.answer(STAGED);
-  assert.equal(docs.tryIt.view()?.answer?.why?.words, "Staged: it waits for Apply on the Settings page.");
-  assert.equal(docs.changed(), 0);
+test("e2_4_try_it_posts_that_change_no_settings_open_and_ask_lightly", async () => {
+  // Milestone 17.3 (decision 537, rules 5 and 6); the changes bar and the time limits: try-send.test.ts.
+  const { tryIt, sent, changed } = changeSession();
+  const chat = '{\n  "model": "m",\n  "messages": [],\n  "stream": false\n}';
+  const body = { example: chat, writeOnly: [], whole: true };
+  tryIt.open(changeRow({ key: "POST /v1/chat/completions", method: "POST", path: "/v1/chat/completions", marks: [], tryIt: { offered: true, kind: "light" }, boxes: [], body }));
+  assert.equal(tryIt.view()?.kind, "light");
+  // "stream": true: its line, never asked about nor sent.
+  tryIt.type(BODY, '{"model":"m","messages":[],"stream":true}');
+  tryIt.send();
+  assert.deepEqual([tryIt.view()?.confirm, tryIt.view()?.line], [null, "Chats are sent whole here: set stream to false."]);
+  // No stream: the lighter question (no red) shows "stream": false added; Cancel sends nothing.
+  tryIt.type(BODY, '{"model":"m","messages":[]}');
+  tryIt.send();
+  const sure = tryIt.view()?.confirm;
+  assert.deepEqual([sure?.red, sure?.yes, tryIt.view()?.line], [false, "Yes, send it", null]);
+  assert.ok(sure?.words.startsWith("This changes no settings, but it runs the model m to write a reply."), sure?.words ?? "no question");
+  assert.ok(sure?.request.endsWith(`\n\n${chat}`), sure?.request ?? "no question");
+  tryIt.cancel();
+  assert.equal(sent.length, 0);
+  // Yes sends exactly what it showed; nothing asks the changes bar.
+  tryIt.send();
+  tryIt.yes();
+  assert.deepEqual([sent[0]?.method, sent[0]?.address, sent[0]?.body], ["POST", "/v1/chat/completions", chat]);
+  await sent[0]?.answer(STAGED);
+  assert.deepEqual([tryIt.view()?.answer?.status, tryIt.view()?.answer?.why, changed()], ["200 OK", null, 0]);
 });

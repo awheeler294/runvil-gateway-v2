@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DRY_RUN_DONE, SIGNED_OUT_WHY, STAGED_DOCS, STAGED_SCREEN, buildBody, buildRequest, notSentKey, shownAnswer } from "./try-request.ts";
+import { DRY_RUN_DONE, SENT_WHOLE, SIGNED_OUT_WHY, STAGED_DOCS, STAGED_SCREEN, buildBody, buildRequest, notSentKey, shownAnswer } from "./try-request.ts";
 
 type TryBox = Parameters<typeof buildRequest>[1][number];
 
@@ -145,6 +145,7 @@ test("e2_4_try_it_body_box_reads_json_and_finds_a_typed_key", () => {
     text: '{\n  "log_level": "debug",\n  "api_key": "***"\n}',
     error: null,
     keyAt: null,
+    streamed: false,
   });
   // Not JSON yet: the reason, and nothing to send.
   const bad = buildBody('{"log_level":', []);
@@ -203,4 +204,25 @@ test("e2_4_try_it_answer_words_for_412_422_428_staged_and_dry_run", () => {
   assert.equal(answer(200, "{}", { staged: false, dry: false, onDocs: false }).why, null);
   // Reading routes keep 17.1's words.
   assert.deepEqual(answer(412, envelope("config_revision_stale"), undefined).why, { tone: "err", words: "Refused: config_revision_stale." });
+});
+
+test("e2_4_try_it_chats_are_sent_whole", () => {
+  // The owner's decision 537, rule 5: a route that takes a body and may answer as a stream (the chat) is sent whole.
+  // (Which routes are sent whole: try-it.test.ts.)
+  // stream false: sent as typed.
+  const whole = buildBody('{"model":"m","stream":false}', [], true);
+  assert.deepEqual(whole, { text: '{\n  "model": "m",\n  "stream": false\n}', error: null, keyAt: null, streamed: false });
+  // No stream: "stream": false is added, so "Are you sure?" shows it and it is sent so.
+  assert.equal(buildBody('{"model":"m"}', [], true).text, '{\n  "model": "m",\n  "stream": false\n}');
+  // Anything else is refused, not rewritten; a repeated name counts as JSON reads it (the last).
+  for (const typed of ['{"stream":true}', '{"stream":"true"}', '{"stream":null}', '{"stream":1}', '{"stream":false,"stream":true}']) {
+    assert.equal(buildBody(typed, [], true).streamed, true, typed);
+  }
+  assert.equal(SENT_WHOLE, "Chats are sent whole here: set stream to false.");
+  // A body that is not an object has no stream to ask for (the Gateway refuses it). Other routes: no stream
+  // is added, but one asked for is refused too (no other body of the Gateway has one; the sender checks again).
+  assert.equal(buildBody("[1]", [], true).streamed, false);
+  assert.equal(buildBody('{"model":"m"}', []).text, '{\n  "model": "m"\n}');
+  assert.equal(buildBody('{"stream":true}', []).streamed, true);
+  assert.equal(buildBody('{"stream":false}', []).streamed, false);
 });

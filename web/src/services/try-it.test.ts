@@ -151,3 +151,11 @@ test("e2_4_try_it_body_box_starts_from_the_example_with_keys_as_stars", () => {
   const boxes = tryBoxes(op({ parameters: [{ name: "dry_run", in: "query" }, { name: "dry", in: "query" }] }));
   assert.deepEqual(boxes.map(isDryRun), [true, false]);
 });
+
+test("e2_4_try_it_chats_are_sent_whole_by_the_routes_marks", () => {
+  // A route that takes a body and may answer as a stream (the chat) is sent whole (decision 537, rule 5; try-request.ts).
+  const stream = { "200": { description: "A reply.", content: { "application/json": {}, "text/event-stream": {} } } };
+  const chat = op({ "x-applies": "none", requestBody: { content: { "application/json": { example: { model: "m", stream: false } } } }, responses: stream });
+  assert.equal(tryBody(chat, {})?.whole, true);
+  assert.equal(tryBody({ ...chat, responses: { "200": { description: "", content: { "application/json": {} } } } }, {})?.whole, false);
+});

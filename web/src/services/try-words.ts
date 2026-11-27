@@ -5,7 +5,10 @@
 // section, removing a connection, Apply, loading a model); any other route
 // says the first sentence of its own description, then when it takes
 // effect. Red for routes marked x-destructive (decision 550), with "Yes,
-// apply now" for Apply. The sign-in shows only as "(this page's sign-in,
+// apply now" for Apply. A POST that changes no settings (milestone 17.3; the
+// owner's decision 537, rule 6) gets the lighter question, never red: it
+// changes no settings, and what it still does (a chat runs the model and an
+// online provider may charge, Brave may charge for a search, …). The sign-in shows only as "(this page's sign-in,
 // not shown)"; no key is ever in the request (core/typed-keys.ts).
 
 import type { RouteRow, SignIn } from "./api-docs.ts";
@@ -72,6 +75,27 @@ function item([name, value]: [string, unknown]): string {
   return value === KEEP ? `${name} keeps its current key` : `${name} becomes ${JSON.stringify(value)}`;
 }
 
+/** What a POST that changes no settings still does when `sent` (the owner's decision 537, rule 6). */
+function lightWords(route: SureRoute, sent: Sent): string {
+  switch (route.key) {
+    case "POST /v1/chat/completions": {
+      const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
+      const named = typeof model === "string" ? model : "named in the body";
+      return `This changes no settings, but it runs the model ${named} to write a reply. For an online model, the provider may charge for it.`;
+    }
+    case "POST /v1/tools/web_search":
+      return "This changes no settings, but it sends your search to Brave Search. Brave may charge for it.";
+    case "POST /admin/hf/token/validate":
+      return "This changes no settings, but it asks Hugging Face whether it accepts the Gateway's saved token. The token is never shown here.";
+    case "POST /admin/library/remove-preview":
+      return "This changes no settings and deletes nothing: it only says how much space removing these files would free.";
+    case "POST /admin/reveal":
+      return "This changes no settings, but it opens a File Explorer window on this computer at the model's files.";
+  }
+  const own = route.description === "—" ? "" : firstSentence(route.description);
+  return own === "" ? "This changes no settings." : `This changes no settings. ${own}`;
+}
+
 /** What `route` will change when `sent`; `values` are the boxes typed, by id. */
 function changeWords(route: SureRoute, sent: Sent, values: Readonly<Record<string, string>>, later: string): string {
   const section = (values["path:section"] ?? "").trim();
@@ -105,8 +129,9 @@ export function sureOf(route: SureRoute, sent: Sent, values: Readonly<Record<str
     ? " It takes effect only when you press Apply on the Settings page."
     : " It takes effect only when you press Apply; until then it waits in the orange bar, and you can throw it away there.";
   const red = route.tryIt.offered && route.tryIt.kind === "red";
+  const light = route.tryIt.offered && route.tryIt.kind === "light";
   return {
-    words: changeWords(route, sent, values, later),
+    words: light ? lightWords(route, sent) : changeWords(route, sent, values, later),
     red,
     yes: route.key === "POST /admin/config-apply" ? "Yes, apply now" : "Yes, send it",
     request: requestText(route.method, sent, route.signIn),

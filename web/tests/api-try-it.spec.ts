@@ -7,14 +7,17 @@
 // words, the time, Content-Type, size and ETag and the body; a model the
 // Gateway does not know gives 404 and the Gateway's words; the settings
 // show keys only as "***"; stopping the Gateway and the endless progress
-// stream have the dashed no-Try-it box; a POST that changes no settings
-// shows Try it greyed until 17.3. Inside Workshop's panel there is none.
+// stream have the dashed no-Try-it box. Inside Workshop's panel there is none.
 // Milestone 17.2, changing requests: Send… asks "Are you sure?" first
 // (Cancel, Esc and Yes), a staged change reaches the orange bar, a bad value
 // gives 422 with what to fix, a change made elsewhere first gives 412 and
 // "Read again", Apply asks in red, a dry run sends at once, and a key typed
 // in a body is never sent. No test presses Yes on a route that downloads or
-// installs.
+// installs. Milestone 17.3, POSTs that change no settings: the lighter
+// "Are you sure?" (no red) for a web search and a chat, Cancel sending
+// nothing (nothing reaches Brave or a provider); a chat is sent whole:
+// "stream": true is never sent, a chat with no stream shows and sends
+// "stream": false (Yes only for a model the Gateway does not have: 404).
 
 import type { Request } from "@playwright/test";
 
@@ -136,7 +139,7 @@ test("e2_4_s2_12_try_it_shows_the_settings_with_keys_only_as_stars_in_a_browser"
   expect(pageErrors(opened)).toEqual([]);
 });
 
-test("e2_4_try_it_none_for_stopping_and_the_endless_stream_and_greyed_for_changes_in_a_browser", async ({ page, gateway }) => {
+test("e2_4_try_it_none_for_stopping_and_the_endless_stream_in_a_browser", async ({ page, gateway }) => {
   const opened = await inBrowser(page, gateway);
   const root = await openApi(opened);
   const sent: string[] = [];
@@ -149,10 +152,10 @@ test("e2_4_try_it_none_for_stopping_and_the_endless_stream_and_greyed_for_change
   await expect(progress.locator(".rv-try-open")).toHaveCount(0);
   const secret = await openRoute(root, "PUT /admin/secrets/{name}", "set_secret");
   await expect(secret.locator(".rv-try-none")).toHaveText("No Try it here: what this route takes is a key, and keys are never typed on this page.");
-  // A POST that changes no settings: Try it greyed until 17.3, with the first version's line.
+  // A POST that changes no settings (17.3): Try it, with its own line; nothing sent by opening the route.
   const change = await openRoute(root, "POST /admin/reveal", "reveal_model");
-  await expect(change.locator(".rv-try-open")).toBeDisabled();
-  await expect(change.locator(".rv-try-hint")).toHaveText("In the first version, Try it is for reading requests (GET) only.");
+  await expect(change.locator(".rv-try-open")).toBeEnabled();
+  await expect(change.locator(".rv-try-hint")).toHaveText("Sends a real request that changes no settings; you are asked first.");
   // A key header gets no box.
   const load = await openRoute(root, "GET /admin/hf/model/{owner}/{name}", "get_hugging_face_model");
   await load.locator(".rv-try-open").click();
@@ -327,5 +330,73 @@ test("e2_4_s2_12_try_it_apply_asks_in_red_and_a_typed_key_is_never_sent_in_a_bro
   await tryIt.locator(".rv-try-link", { hasText: "Back to the example" }).click();
   await expect(tryIt.locator(".rv-try-line")).toHaveCount(0);
   expect(sent.filter((line) => line.startsWith("POST /admin/config-apply") || line.startsWith("PATCH /admin/endpoints"))).toEqual([]);
+  expect(pageErrors(opened)).toEqual([]);
+});
+
+test("e2_4_try_it_posts_that_change_no_settings_ask_lightly_and_chats_are_sent_whole_in_a_browser", async ({ page, gateway }) => {
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  const sent: Request[] = [];
+  page.on("request", (request) => sent.push(request));
+  const posted = (path: string) => sent.filter((request) => request.method() === "POST" && new URL(request.url()).pathname === path);
+  const dialog = root.locator('.rv-sure[role="dialog"]');
+
+  // A web search: the lighter question, no red; Cancel sends nothing to Brave.
+  const search = await openRoute(root, "POST /v1/tools/web_search", "web_search");
+  await expect(search.locator(".rv-try-hint")).toHaveText("Sends a real request that changes no settings; you are asked first.");
+  await search.locator(".rv-try-open").click();
+  await expect(search.locator(".rv-try-body-box")).toHaveValue(/"query"/);
+  await expect(search.locator(".rv-try-send")).toHaveText("Send…");
+  await search.locator(".rv-try-send").click();
+  await expect(dialog.locator(".rv-sure-what")).toHaveText("This changes no settings, but it sends your search to Brave Search. Brave may charge for it.");
+  await expect(dialog.locator(".rv-sure-what")).not.toHaveClass(/rv-sure-danger/);
+  await expect(dialog.locator(".rv-sure-yes")).toHaveText("Yes, send it");
+  await expect(dialog.locator(".rv-sure-yes")).not.toHaveClass(/rv-sure-red/);
+  await expect(dialog.locator(".rv-sure-cancel")).toBeFocused();
+  await dialog.locator(".rv-sure-cancel").click();
+  await expect(dialog).toHaveCount(0);
+  expect(posted("/v1/tools/web_search")).toEqual([]);
+
+  // A chat: the lighter question with the provider's warning; Cancel sends nothing.
+  const chat = await openRoute(root, "POST /v1/chat/completions", "create_chat_completion");
+  await chat.locator(".rv-try-open").click();
+  const tryIt = chat.locator(".rv-try");
+  const body = tryIt.locator(".rv-try-body-box");
+  await expect(body).toHaveValue(/"stream": false/);
+  await tryIt.locator(".rv-try-send").click();
+  await expect(dialog.locator(".rv-sure-what")).toContainText("This changes no settings, but it runs the model");
+  await expect(dialog.locator(".rv-sure-what")).toContainText("For an online model, the provider may charge for it.");
+  await expect(dialog.locator(".rv-sure-yes")).not.toHaveClass(/rv-sure-red/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // "stream": true is never sent, nor asked about.
+  await body.fill('{"model": "nope", "messages": [{"role": "user", "content": "Say hello."}], "stream": true}');
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-line")).toHaveText("Chats are sent whole here: set stream to false.");
+  await expect(dialog).toHaveCount(0);
+  expect(posted("/v1/chat/completions")).toEqual([]);
+
+  // No stream: "stream": false is added, shown in the exact request and sent so. A model the
+  // Gateway does not have gets its 404 (no model runs, no provider is asked).
+  await body.fill('{"model": "nope", "messages": [{"role": "user", "content": "Say hello."}]}');
+  await tryIt.locator(".rv-try-send").click();
+  await expect(dialog.locator(".rv-sure-request")).toContainText('"stream": false');
+  await dialog.locator(".rv-sure-yes").click();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("404 Not Found");
+  await expect(tryIt.locator(".rv-try-why")).toContainText("nope");
+  expect(posted("/v1/chat/completions")).toHaveLength(1);
+  expect(JSON.parse(posted("/v1/chat/completions")[0]?.postData() ?? "null")).toEqual({
+    model: "nope",
+    messages: [{ role: "user", content: "Say hello." }],
+    stream: false,
+  });
+  const headers = await posted("/v1/chat/completions")[0]?.allHeaders();
+  expect(headers?.["authorization"]).toBeUndefined();
+  expect(headers?.["x-api-key"]).toBeUndefined();
+  // Nothing changed: no orange bar, no red notice.
+  await expect(root.locator(".rv-cbar")).toHaveCount(0);
+  await expect(root.locator(".rv-notice")).toHaveCount(0);
+  expect(posted("/v1/tools/web_search")).toEqual([]);
   expect(pageErrors(opened)).toEqual([]);
 });

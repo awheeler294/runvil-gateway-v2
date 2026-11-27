@@ -19,7 +19,8 @@
 // revision and `If-Match` start empty (the revision is filled from the
 // page's own read, decision 547), `dry_run` is a tick box, and a JSON body
 // starts from the route's example with "***" in every key's place
-// (decision 548, core/typed-keys.ts).
+// (decision 548, core/typed-keys.ts). A body on a route that may answer as a
+// stream (the chat) is sent whole (milestone 17.3; try-request.ts).
 
 import { starred } from "../core/typed-keys.ts";
 
@@ -195,6 +196,8 @@ export interface TryBody {
   readonly example: string;
   /** The names of the fields the description marks `writeOnly`, anywhere in the body. */
   readonly writeOnly: readonly string[];
+  /** Sent whole: the route may answer as a stream (the chat), so `"stream": false` is sent (decision 537, rule 5). */
+  readonly whole: boolean;
 }
 
 /** The names of fields marked `writeOnly` in `shape` and the shapes it names; `seen` stops loops. */
@@ -231,7 +234,8 @@ export function tryBody(op: unknown, schemas: unknown): TryBody | null {
   writeOnlyNames(media["schema"], schemas, new Set(), found);
   const writeOnly = [...found];
   const example = media["example"];
-  return { example: example === undefined ? "{}" : JSON.stringify(starred(example, writeOnly), null, 2), writeOnly };
+  const whole = answerTypes(fields(fields(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
+  return { example: example === undefined ? "{}" : JSON.stringify(starred(example, writeOnly), null, 2), writeOnly, whole };
 }
 
 /** `text`'s first sentence (up to the first ". "), or "" for none. */

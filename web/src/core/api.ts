@@ -287,12 +287,33 @@ export interface TryAnswer {
 /** Headers Try it never sends: the key and the sign-in are never typed (decision 537). */
 const NEVER_SENT: readonly string[] = ["authorization", "x-api-key", "cookie"];
 
-/** The methods Try it sends: reading (17.1), and changes asked first (17.2). */
+/** The methods Try it sends: reading (17.1), and changes and other POSTs asked first (17.2, 17.3). */
 const READING: readonly string[] = ["GET", "HEAD"];
 const CHANGING: readonly string[] = ["POST", "PUT", "PATCH", "DELETE"];
 
-/** Whether `body` may be sent with `method`: none on a read; on a change none, or JSON with no key typed (decision 548). */
-function sendable(method: string, body: string | null, writeOnly: readonly string[]): boolean {
+/** The one route Try it sends whole that could answer as a stream (decision 537, rule 5). */
+const CHAT = "/v1/chat/completions";
+
+/**
+ * Whether `value`, sent to `address`, asks for a stream: an object whose
+ * `stream` is there and not false, or a chat whose `stream` is not false.
+ */
+function asksForStream(address: string, value: unknown): boolean {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const has = Object.hasOwn(value, "stream");
+  const stream: unknown = (value as Record<string, unknown>)["stream"];
+  const chat = (address.split("?")[0] ?? "") === CHAT;
+  return (chat || has) && stream !== false;
+}
+
+/**
+ * Whether `body` may be sent with `method` to `address`: none on a read; on
+ * a change none, or JSON with no key typed (decision 548) that asks for no
+ * stream (chats are sent whole).
+ */
+function sendable(method: string, address: string, body: string | null, writeOnly: readonly string[]): boolean {
   if (body === null) {
     return true;
   }
@@ -300,7 +321,8 @@ function sendable(method: string, body: string | null, writeOnly: readonly strin
     return false;
   }
   try {
-    return typedKeyAt(JSON.parse(body) as unknown, writeOnly) === null;
+    const value = JSON.parse(body) as unknown;
+    return typedKeyAt(value, writeOnly) === null && !asksForStream(address, value);
   } catch {
     return false;
   }
@@ -336,8 +358,9 @@ const DOT_PART = /^(\.|%2e){1,2}$/i;
  * not call, for an address not on the page's own or `/shutdown`, a method
  * other than GET, HEAD, POST, PUT, PATCH and DELETE, or a `body` that is
  * not JSON, holds a typed key (checked again here, whatever built it, with
- * the fields the description marks `writeOnly`, decision 548) or comes with
- * a read. A body is sent as JSON.
+ * the fields the description marks `writeOnly`, decision 548), asks for a
+ * stream (a chat must say `"stream": false`: chats are sent whole, decision
+ * 537) or comes with a read. A body is sent as JSON.
  */
 export async function tryRoute(
   method: string,
@@ -348,7 +371,7 @@ export async function tryRoute(
   writeOnly: readonly string[] = [],
 ): Promise<TryAnswer | undefined> {
   const known = READING.includes(method) || CHANGING.includes(method);
-  if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address) || !known || !sendable(method, body, writeOnly)) {
+  if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address) || !known || !sendable(method, address, body, writeOnly)) {
     return undefined;
   }
   const sent: Record<string, string> = {};

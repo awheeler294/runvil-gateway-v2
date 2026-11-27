@@ -265,6 +265,8 @@ Accepted from the 17.1 build and review (conductor, 2026-11-27): **553** an addr
 
 Accepted from the 17.2 build and review (conductor, 2026-11-27): **560** the "Not sent" line says "…or change keys elsewhere on this page"; **561** the key check lives in `core/typed-keys.ts` and the sender checks again with the description's writeOnly names; **562** the body is sent re-written exactly as the dialog shows it; **563** other routes' "what will change" is their description's first sentence; **564** every change that goes through (not a dry run) asks the orange bar again; **565** Enter on Yes sends (Cancel has the focus first); **566** the revision box is not refilled after a change ("Read again" does it); **567** Yes sends exactly the request the dialog showed, and the dialog keeps the focus; **568** key names are compared lowercased, letters and digits only, by endings, beginnings and a few words anywhere (typed-keys.ts), with ordinary names such as `max_tokens` and `keys` kept ordinary and checked against every field in the API description; checking values shaped like keys is on the later list.
 
+Accepted from the 17.3 build (conductor, 2026-11-27): **569** a chat's `stream: true` is refused, and a missing `stream` is filled in as false and shown; **570** a chat through Try it waits up to 300 s (every other route 30 s); **571** the words for the token check, the removal preview and Show in Explorer are the builder's, and any other light route says "This changes no settings." with its first sentence.
+
 1. **The spec says the page never calls `/v1/` routes** (S-20.5, because
    Workshop's proxy forwards only `/admin/`), nor `GET /admin/progress`,
    nor any route outside its list; Try it calls whichever route you pick.
@@ -387,3 +389,33 @@ Gateway's own request bodies, only `api_key` and `token` (and the writeOnly
 `value`) read as keys and only `headers` and `env` hide values. The sender
 gets the description's writeOnly names too. Checking what a value looks
 like (such as "sk-…") is on the later list.
+
+## Done: 17.3 (milestone 17.3)
+
+What the Gateway now does: on the API page and on `/docs`, POSTs that change
+no settings (a chat, web search, the Hugging Face token check, the removal
+preview, Show in Explorer) get the orange Try it with "Sends a real request
+that changes no settings; you are asked first." **Send…** opens the lighter
+"Are you sure?" (never red) saying it changes no settings and what it still
+does: a chat runs the model ("For an online model, the provider may charge
+for it."), a web search goes to Brave ("Brave may charge for it."), the token
+check asks Hugging Face about the Gateway's saved token, the preview deletes
+nothing, Show in Explorer opens a window. Their answers are shown plainly and
+never ask the orange bar. Chats are sent whole: a body with `"stream"` other
+than false is not sent ("Chats are sent whole here: set stream to false."); a
+chat with no `stream` gets `"stream": false`, shown in "The exact request" and
+sent so; the sender checks again itself (a chat must say `"stream": false`,
+and no body may ask for a stream). A chat waits up to 300 s for its reply
+(other routes 30 s), and the "No answer within …" line says which.
+
+Files: web `src/services/try-it.ts` (`whole`), `try-request.ts` (stream
+check, `SENT_WHOLE`), `try-words.ts` (the lighter words), `core/api.ts` (the
+sender's stream check), `screens/api/try-controller.ts`, `draw-try.ts`
+(`LIGHT_HINT`; the first version's greyed line is gone), new
+`screens/api/try-send.ts` (the request on its way, its time limits and the
+changes bar, split from `try-controller.ts` for the 500-line limit) with
+`try-send.test.ts`; their tests; `tests/api-try-it.spec.ts` (one browser
+test changed, one new; not yet run); `web/dist`. No Rust change, no route
+change; the 96-route guard's verdicts are unchanged.
+
+What's left: the browser tests to run (conductor).

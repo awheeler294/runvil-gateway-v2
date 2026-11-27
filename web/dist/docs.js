@@ -337,7 +337,17 @@
   var NEVER_SENT = ["authorization", "x-api-key", "cookie"];
   var READING = ["GET", "HEAD"];
   var CHANGING = ["POST", "PUT", "PATCH", "DELETE"];
-  function sendable(method, body, writeOnly2) {
+  var CHAT = "/v1/chat/completions";
+  function asksForStream(address2, value) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return false;
+    }
+    const has = Object.hasOwn(value, "stream");
+    const stream = value["stream"];
+    const chat = (address2.split("?")[0] ?? "") === CHAT;
+    return (chat || has) && stream !== false;
+  }
+  function sendable(method, address2, body, writeOnly2) {
     if (body === null) {
       return true;
     }
@@ -345,7 +355,8 @@
       return false;
     }
     try {
-      return typedKeyAt(JSON.parse(body), writeOnly2) === null;
+      const value = JSON.parse(body);
+      return typedKeyAt(value, writeOnly2) === null && !asksForStream(address2, value);
     } catch {
       return false;
     }
@@ -359,7 +370,7 @@
   var DOT_PART = /^(\.|%2e){1,2}$/i;
   async function tryRoute(method, address2, headers, signal, body = null, writeOnly2 = []) {
     const known = READING.includes(method) || CHANGING.includes(method);
-    if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address2) || !known || !sendable(method, body, writeOnly2)) {
+    if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address2) || !known || !sendable(method, address2, body, writeOnly2)) {
       return void 0;
     }
     const sent = {};
@@ -3198,7 +3209,8 @@
     writeOnlyNames(media["schema"], schemas, /* @__PURE__ */ new Set(), found);
     const writeOnly2 = [...found];
     const example2 = media["example"];
-    return { example: example2 === void 0 ? "{}" : JSON.stringify(starred(example2, writeOnly2), null, 2), writeOnly: writeOnly2 };
+    const whole = answerTypes(fields3(fields3(op)?.["responses"]) ?? {}).all.includes("text/event-stream");
+    return { example: example2 === void 0 ? "{}" : JSON.stringify(starred(example2, writeOnly2), null, 2), writeOnly: writeOnly2, whole };
   }
   function firstSentence(text10) {
     if (typeof text10 !== "string") {
@@ -3680,15 +3692,24 @@
   var STAGED_SCREEN = "Staged: it waits in the orange bar at the top until you press Apply.";
   var STAGED_DOCS = "Staged: it waits for Apply on the Settings page.";
   var DRY_RUN_DONE = "Dry run: nothing was changed. This is what the review would show.";
-  function buildBody(typed, writeOnly2) {
+  var SENT_WHOLE = "Chats are sent whole here: set stream to false.";
+  function objectFields(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function buildBody(typed, writeOnly2, whole = false) {
     let value;
     try {
       value = JSON.parse(typed);
     } catch (error) {
       const why2 = error instanceof Error ? error.message : String(error);
-      return { text: null, error: `This is not valid JSON yet: ${why2}`, keyAt: null };
+      return { text: null, error: `This is not valid JSON yet: ${why2}`, keyAt: null, streamed: false };
     }
-    return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly2) };
+    const object = objectFields(value);
+    if (whole && object !== void 0 && !Object.hasOwn(object, "stream")) {
+      value = { ...object, stream: false };
+    }
+    const streamed = object !== void 0 && Object.hasOwn(object, "stream") && object["stream"] !== false;
+    return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly2), streamed };
   }
   function notSentKey(where) {
     return `Not sent: ${where} looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys elsewhere on this page.`;
@@ -3874,6 +3895,25 @@ ${sent.body}`;
     }
     return value === KEEP ? `${name} keeps its current key` : `${name} becomes ${JSON.stringify(value)}`;
   }
+  function lightWords(route, sent) {
+    switch (route.key) {
+      case "POST /v1/chat/completions": {
+        const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
+        const named2 = typeof model === "string" ? model : "named in the body";
+        return `This changes no settings, but it runs the model ${named2} to write a reply. For an online model, the provider may charge for it.`;
+      }
+      case "POST /v1/tools/web_search":
+        return "This changes no settings, but it sends your search to Brave Search. Brave may charge for it.";
+      case "POST /admin/hf/token/validate":
+        return "This changes no settings, but it asks Hugging Face whether it accepts the Gateway's saved token. The token is never shown here.";
+      case "POST /admin/library/remove-preview":
+        return "This changes no settings and deletes nothing: it only says how much space removing these files would free.";
+      case "POST /admin/reveal":
+        return "This changes no settings, but it opens a File Explorer window on this computer at the model's files.";
+    }
+    const own = route.description === "—" ? "" : firstSentence2(route.description);
+    return own === "" ? "This changes no settings." : `This changes no settings. ${own}`;
+  }
   function changeWords(route, sent, values, later) {
     const section = (values["path:section"] ?? "").trim();
     switch (route.key) {
@@ -3902,32 +3942,80 @@ ${sent.body}`;
   function sureOf(route, sent, values, onDocs) {
     const later = onDocs ? " It takes effect only when you press Apply on the Settings page." : " It takes effect only when you press Apply; until then it waits in the orange bar, and you can throw it away there.";
     const red = route.tryIt.offered && route.tryIt.kind === "red";
+    const light = route.tryIt.offered && route.tryIt.kind === "light";
     return {
-      words: changeWords(route, sent, values, later),
+      words: light ? lightWords(route, sent) : changeWords(route, sent, values, later),
       red,
       yes: route.key === "POST /admin/config-apply" ? "Yes, apply now" : "Yes, send it",
       request: requestText(route.method, sent, route.signIn)
     };
   }
 
-  // src/screens/api/try-controller.ts
-  var COPIED_MS = 1200;
+  // src/screens/api/try-send.ts
   var TIME_LIMIT_MS = 3e4;
+  var CHAT_LIMIT_MS = 3e5;
   var NOT_SENT = "Not sent: this page isn't signed in to the Gateway. Open Settings again from the tray, then try again.";
-  function timedOut() {
-    return `No answer within ${TIME_LIMIT_MS / 1e3} s: Try it stopped waiting.`;
+  function timedOut(limit = TIME_LIMIT_MS) {
+    return `No answer within ${limit / 1e3} s: Try it stopped waiting.`;
   }
-  var REVISION_ID = "query:revision";
   function prepared(route, values) {
     const built = buildRequest(route.path, route.boxes, values);
-    const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly);
+    const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly, route.body.whole);
     const dry = route.boxes.some((box) => isDryRun(box) && (values[box.id] ?? "").trim() !== "");
     return { built, body, dry, ready: built.ready && (body === null || body.text !== null) };
   }
+  function notSentLine(now) {
+    const keyAt = now.body?.keyAt ?? null;
+    if (keyAt !== null) {
+      return notSentKey(keyAt);
+    }
+    return now.body?.streamed === true ? SENT_WHOLE : null;
+  }
+  function limitOf(route) {
+    return route.body?.whole === true ? CHAT_LIMIT_MS : TIME_LIMIT_MS;
+  }
+  function sendOne(deps, route, now, place2, settle) {
+    const own = new AbortController();
+    const limit = limitOf(route);
+    const kind2 = route.tryIt.offered ? route.tryIt.kind : "reading";
+    const staged = route.marks.some((mark2) => mark2.kind === "staged");
+    const change2 = kind2 === "reading" || kind2 === "light" ? void 0 : { staged, dry: now.dry, onDocs: place2 === "docs" };
+    let open = true;
+    let timer;
+    const finish2 = (outcome2) => {
+      if (open) {
+        open = false;
+        clearTimeout(timer);
+        settle(outcome2);
+      }
+    };
+    timer = setTimeout(() => {
+      own.abort();
+      finish2({ answer: null, line: timedOut(limit) });
+    }, limit);
+    void deps.send(route.method, now.built.address, now.built.headers, own.signal, now.body?.text ?? null, route.body?.writeOnly ?? []).then((raw) => {
+      if (!open) {
+        return;
+      }
+      if (raw !== void 0 && change2 !== void 0 && !change2.dry && raw.status >= 200 && raw.status < 300 && place2 === "screen") {
+        deps.changed();
+      }
+      finish2(raw === void 0 ? { answer: null, line: NOT_SENT } : { answer: shownAnswer(raw, change2), line: null });
+    });
+    return () => {
+      open = false;
+      clearTimeout(timer);
+      own.abort();
+    };
+  }
+
+  // src/screens/api/try-controller.ts
+  var COPIED_MS = 1200;
+  var REVISION_ID = "query:revision";
   function trySession(deps, redraw, place2 = "screen") {
     let route = null;
     let values = {};
-    let request = null;
+    let stop = null;
     let answer = null;
     let line3 = null;
     let copied = false;
@@ -3935,15 +4023,13 @@ ${sent.body}`;
     let asked2 = null;
     let opening = 0;
     let copyTimer;
-    let limitTimer;
     const unCopy = () => {
       clearTimeout(copyTimer);
       copied = false;
     };
     const close = () => {
-      clearTimeout(limitTimer);
-      request?.abort();
-      request = null;
+      stop?.();
+      stop = null;
       route = null;
       values = {};
       answer = null;
@@ -3969,41 +4055,19 @@ ${sent.body}`;
       });
     };
     const sendNow = (now) => {
-      if (route === null || request !== null) {
+      if (route === null || stop !== null || !now.ready || notSentLine(now) !== null) {
         return;
       }
-      if (!now.ready || (now.body?.keyAt ?? null) !== null) {
-        return;
-      }
-      const kind2 = route.tryIt.offered ? route.tryIt.kind : "reading";
-      const change2 = kind2 === "reading" ? void 0 : { staged: route.marks.some((mark2) => mark2.kind === "staged"), dry: now.dry, onDocs: place2 === "docs" };
-      const own = new AbortController();
-      request = own;
       answer = null;
       line3 = null;
       unCopy();
-      limitTimer = setTimeout(() => {
-        if (request === own) {
-          own.abort();
-          request = null;
-          line3 = timedOut();
-          redraw();
-        }
-      }, TIME_LIMIT_MS);
-      redraw();
-      void deps.send(route.method, now.built.address, now.built.headers, own.signal, now.body?.text ?? null, route.body?.writeOnly ?? []).then((raw) => {
-        if (request !== own) {
-          return;
-        }
-        clearTimeout(limitTimer);
-        request = null;
-        answer = raw === void 0 ? null : shownAnswer(raw, change2);
-        line3 = raw === void 0 ? NOT_SENT : null;
-        if (raw !== void 0 && change2 !== void 0 && !change2.dry && raw.status >= 200 && raw.status < 300 && place2 === "screen") {
-          deps.changed();
-        }
+      stop = sendOne(deps, route, now, place2, (outcome2) => {
+        stop = null;
+        answer = outcome2.answer;
+        line3 = outcome2.line;
         redraw();
       });
+      redraw();
     };
     return {
       view() {
@@ -4027,7 +4091,7 @@ ${sent.body}`;
           ready: now.ready,
           bodyError: now.body?.error ?? null,
           dry: now.dry,
-          sending: request !== null,
+          sending: stop !== null,
           answer,
           line: line3,
           copied,
@@ -4036,7 +4100,7 @@ ${sent.body}`;
       },
       open(row2) {
         close();
-        if (!row2.tryIt.offered || row2.tryIt.kind === "light") {
+        if (!row2.tryIt.offered) {
           return;
         }
         route = row2;
@@ -4053,17 +4117,17 @@ ${sent.body}`;
         }
       },
       send() {
-        if (route === null || request !== null || confirm !== null) {
+        if (route === null || stop !== null || confirm !== null) {
           return;
         }
         const now = prepared(route, values);
         if (!now.ready) {
           return;
         }
-        const keyAt = now.body?.keyAt ?? null;
-        if (keyAt !== null) {
+        const refused = notSentLine(now);
+        if (refused !== null) {
           answer = null;
-          line3 = notSentKey(keyAt);
+          line3 = refused;
           redraw();
           return;
         }
@@ -4369,7 +4433,7 @@ ${sent.body}`;
   // src/screens/api/draw-try.ts
   var READING_HINT = "Sends a real request to this Gateway; it changes nothing.";
   var CHANGING_HINT = "Sends a real request that changes something; you are asked first.";
-  var FIRST_VERSION = "In the first version, Try it is for reading requests (GET) only.";
+  var LIGHT_HINT = "Sends a real request that changes no settings; you are asked first.";
   var PILL = {
     "signed-in": "Sent with this page's sign-in · no key typed or shown",
     open: "No sign-in needed",
@@ -4507,7 +4571,7 @@ ${sent.body}`;
     let bodyError = null;
     const update = () => {
       const built = buildRequest(route.path, trying.boxes, values);
-      const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly);
+      const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly, route.body.whole);
       const dry = trying.boxes.some((one) => isDryRun(one) && (values[one.id] ?? "").trim() !== "");
       setAddress(address2, route.method, built.address);
       send2.disabled = trying.sending || !built.ready || body?.text === null;
@@ -4570,15 +4634,13 @@ ${sent.body}`;
     if (trying !== null && trying.key === route.key) {
       return opened(route, trying, act);
     }
-    const ready = verdict.kind !== "light";
     const row2 = element("div", "rv-try-row");
     const open = button4("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
-    open.disabled = !ready;
-    let hint = FIRST_VERSION;
+    let hint = CHANGING_HINT;
     if (verdict.kind === "reading") {
       hint = READING_HINT;
-    } else if (ready) {
-      hint = CHANGING_HINT;
+    } else if (verdict.kind === "light") {
+      hint = LIGHT_HINT;
     }
     row2.append(open, element("span", "rv-try-hint", hint));
     return row2;

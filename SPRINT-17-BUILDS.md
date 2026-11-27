@@ -9,3 +9,6 @@ on what's new. Newest last.
 - **17.2, Try it (item 7b): changing requests, with "Are you sure?".**
   Routes that change something now have an orange Try it with a body box (keys shown only as "***"), a dry-run tick and "Are you sure?" before anything is sent;
   Apply, unload, clearing caches and removing model files ask in red, and a key typed into a body is refused before it can leave the page.
+- **17.3, Try it (item 7b): chats, web search and other requests that change no settings.**
+  These now have an orange Try it with a lighter "Are you sure?" (an online model or Brave may charge); chats are sent whole and wait up to 5 minutes.
+  Try it is now complete on the API page and /docs.

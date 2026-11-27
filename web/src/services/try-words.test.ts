@@ -81,3 +81,27 @@ test("e2_4_try_it_are_you_sure_says_what_will_change", () => {
   // A route open to everyone: no Cookie line.
   assert.equal(requestText("POST", { address: "/x", headers: {}, body: null }, "open"), "POST /x");
 });
+
+test("e2_4_try_it_posts_that_change_no_settings_get_the_lighter_warning", () => {
+  // Milestone 17.3 (the owner's decision 537, rule 6): no red, it changes no settings, and what it still does.
+  const light = (key: string, description = "Does a thing. More words.") =>
+    route(key, { description, marks: [], tryIt: { offered: true, kind: "light" } });
+  const chatBody = '{\n  "model": "Qwen3-8B-Q4_K_M",\n  "messages": [],\n  "stream": false\n}';
+  const chat = sureOf(light("POST /v1/chat/completions"), { address: "/v1/chat/completions", headers: {}, body: chatBody }, {}, false);
+  assert.equal(chat.words, "This changes no settings, but it runs the model Qwen3-8B-Q4_K_M to write a reply. For an online model, the provider may charge for it.");
+  assert.equal(chat.red, false);
+  assert.equal(chat.yes, "Yes, send it");
+  assert.equal(chat.request, `POST /v1/chat/completions\nContent-Type: application/json\nCookie: (this page's sign-in, not shown)\n\n${chatBody}`);
+  const words = (key: string, body: string | null = "{}") => sureOf(light(key), { address: key.split(" ")[1] ?? "", headers: {}, body }, {}, false).words;
+  assert.equal(words("POST /v1/chat/completions", "{}"), "This changes no settings, but it runs the model named in the body to write a reply. For an online model, the provider may charge for it.");
+  assert.equal(words("POST /v1/tools/web_search"), "This changes no settings, but it sends your search to Brave Search. Brave may charge for it.");
+  assert.equal(
+    words("POST /admin/hf/token/validate", null),
+    "This changes no settings, but it asks Hugging Face whether it accepts the Gateway's saved token. The token is never shown here.",
+  );
+  assert.equal(words("POST /admin/library/remove-preview"), "This changes no settings and deletes nothing: it only says how much space removing these files would free.");
+  assert.equal(words("POST /admin/reveal"), "This changes no settings, but it opens a File Explorer window on this computer at the model's files.");
+  // Another such route: its own first sentence; the same on /docs (nothing waits for Apply).
+  assert.equal(words("POST /admin/other"), "This changes no settings. Does a thing.");
+  assert.equal(sureOf(light("POST /admin/other", "—"), { address: "/admin/other", headers: {}, body: null }, {}, true).words, "This changes no settings.");
+});
