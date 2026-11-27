@@ -60,3 +60,5 @@ on what's new. Newest last.
   Anthropic is now offered in "＋ Add a model": tick its models, paste your key, Connect and Apply, and chat with it in Workshop like the others. An empty message you send is left out of an Anthropic chat (your decision 477).
 - **16.25, feature 31 part a: web search settings.**
   Behind the scenes, the Gateway now reads the web search settings and key (re-read at each Apply, never written to the log) and checks a search request's values; the search itself comes in 16.27.
+- **16.26, feature 31 part b: web search results cleaned.**
+  Behind the scenes, search results are now read and tidied (markup and tracking removed, lengths limited, your domain lists and per-site limit applied); reading Brave's titles and descriptions waits for your answer about Brave's pages.

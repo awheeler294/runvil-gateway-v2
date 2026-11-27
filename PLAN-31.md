@@ -314,3 +314,51 @@ lines say what is left).
 **Left:** 16.26 to 16.29 as planned; Brave's own `count` waits for
 question 1. No outside test yet: nothing is visible from outside until the
 route (16.27).
+
+## Done: 31 part (milestone 16.26)
+
+**What the Gateway now does (behind the scenes; no route yet):**
+- Reads Brave's answer one field at a time (decision 493). A JSON object
+  is Brave's answer; no `web` or no `web.results` list means no results; a
+  result with no `url` text is dropped and the rest are kept; anything else
+  (not JSON, or JSON that is not an object) is 502 `upstream_protocol`,
+  "web_search: the answer is not the provider's JSON".
+- **Not read yet:** each result's title, description, age, extra snippets
+  and Brave's own site name. The spec does not name Brave's fields for
+  them, so they are not guessed: they sit in one marked function
+  (`unnamed_fields` in `answer.rs`) that waits for owner question 2 and
+  for now reads nothing, so the title and description come back empty and
+  `site_name` is the link's host.
+- Cleans the results in S-23.9 step 4's order: markup removed, spaces
+  collapsed, character references decoded (decision 494), text cut to
+  512 / 4,096 / 8 × 1,024 / 64 characters with no mark added; tracking
+  parameters removed with `strip_tracking`; `site_name` the provider's
+  own, else the link's host (decision 495); links that are not
+  `http`/`https` or are longer than 2,048 characters dropped;
+  `include_domains` and `exclude_domains` matching the domain or its
+  subdomains; at most `max_per_host` per host, without case (decision
+  496); up to `count` results.
+- Builds C-6.1's reply: `query` and `results`, each with `title`, `url`,
+  `description` and `extra_snippets` always, and `age` and `site_name` only
+  when not empty. The link is trimmed and otherwise returned as Brave wrote
+  it (apart from tracking parameters); it is only parsed to check it.
+
+**Accepted decisions taken (the four proposals of 16.26):** text cut with
+no "…"; `age` and `site_name` left out when empty after cleaning; the
+first 8 snippet items that are text kept; the link checked by parsing but
+returned as given.
+
+**Files:** new `chat/web_search/answer.rs`, `clean.rs`, `text.rs`, each
+with its `-tests.rs`; `chat/web_search.rs`; `not-yet-built.txt` (S-23.9
+and C-6.1 lines say what is left).
+
+**Review fixes:** a long run of unclosed `<` is cleaned in one pass
+(no slow-down on a huge field); a numeric reference to a control
+character (tab and newline too) is left as written; a host's trailing `.`
+is dropped before the domain lists and the per-site count
+(`example.com.` is `example.com`); tests pin that a link's user
+information and port are not part of its host, and that fields that are
+not text never drop a result.
+
+**Left:** Brave's five field names (owner question 2); 16.27 to 16.29 as
+planned.
