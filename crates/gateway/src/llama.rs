@@ -58,6 +58,7 @@ mod routes;
 pub(crate) mod scratch;
 pub(crate) mod server;
 pub(crate) mod size;
+pub(crate) mod speed;
 pub(crate) mod template;
 pub(crate) mod template_check;
 pub(crate) mod unpack;

@@ -1,0 +1,395 @@
+/* The Logs screen (S-20.36), as the owner's approved sketch sketches/logs.html
+   draws it: the list of logs on the left, the chosen log on the right, errors
+   red, warnings amber, the command line blue, `<redacted>` as the amber chip. */
+
+.rv-logs-screen {
+  padding: 16px 20px 20px;
+  max-width: 1040px;
+}
+
+.rv-logs-title {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 650;
+}
+
+.rv-logs-note {
+  color: var(--faint2);
+  font-size: 13px;
+  margin: 0 0 12px;
+  max-width: 720px;
+  line-height: 1.6;
+}
+
+.rv-logs-panel-only {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 22px 18px;
+  color: var(--dim);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* The export's note, as the page's notices look. */
+.rv-logs-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: var(--r-sm);
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+}
+
+.rv-logs-notice[hidden] {
+  display: none;
+}
+
+.rv-logs-notice.rv-err {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.35);
+  background: rgba(224, 106, 106, 0.08);
+}
+
+.rv-logs-notice.rv-ok {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.35);
+  background: rgba(75, 191, 115, 0.08);
+}
+
+.rv-logs-notice-text {
+  flex: 1;
+}
+
+.rv-logs-close {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--faint2);
+  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  line-height: 1;
+  font-size: 11px;
+  flex: none;
+}
+
+.rv-logs-wrap {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1050px) {
+  .rv-logs-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .rv-logs-sources {
+    max-height: 210px;
+    overflow: auto;
+  }
+}
+
+/* The list of logs. */
+.rv-logs-sources {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.rv-logs-src-h {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint2);
+  font-weight: 600;
+  padding: 9px 12px 5px;
+}
+
+.rv-logs-src {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--dim);
+  font-family: inherit;
+}
+
+.rv-logs-src:hover {
+  background: var(--panel-3);
+}
+
+.rv-logs-src.rv-on {
+  background: rgba(255, 138, 30, 0.09);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.rv-logs-nm,
+.rv-logs-mono,
+.rv-logs-path {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.rv-logs-nm {
+  display: block;
+  color: inherit;
+}
+
+.rv-logs-meta {
+  display: block;
+  font-size: 11px;
+  color: var(--faint2);
+  margin-top: 2px;
+}
+
+.rv-logs-run {
+  color: #5fd08a;
+}
+
+.rv-logs-folder {
+  font-size: 10.5px;
+  color: var(--faint2);
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* The chosen log. */
+.rv-logs-pane {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.rv-logs-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rv-logs-path {
+  color: var(--dim);
+  flex: 1;
+  min-width: 160px;
+}
+
+.rv-logs-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--dim);
+  cursor: pointer;
+  user-select: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+}
+
+.rv-logs-track {
+  width: 32px;
+  height: 18px;
+  border-radius: 10px;
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  position: relative;
+}
+
+.rv-logs-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--faint2);
+  transition: left 0.15s;
+}
+
+.rv-logs-switch.rv-on {
+  color: var(--accent);
+}
+
+.rv-logs-switch.rv-on .rv-logs-track {
+  background: rgba(255, 138, 30, 0.25);
+  border-color: var(--accent-dim);
+}
+
+.rv-logs-switch.rv-on .rv-logs-track::after {
+  left: 16px;
+  background: var(--accent);
+}
+
+/* Export logs: the mock's orange button. */
+.rv-logs-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--accent-dim);
+  background: linear-gradient(180deg, rgba(255, 138, 30, 0.18), rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.rv-logs-export[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rv-logs-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  animation: rv-logs-spin 0.7s linear infinite;
+  display: inline-block;
+  flex: none;
+}
+
+@keyframes rv-logs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rv-logs-lines {
+  height: 470px;
+  overflow: auto;
+  background: #0c0e14;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  padding: 6px 0;
+}
+
+.rv-logs-ln {
+  display: flex;
+  gap: 10px;
+  padding: 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #cfd4e0;
+}
+
+.rv-logs-no {
+  color: #454b5c;
+  flex: none;
+  width: 34px;
+  text-align: right;
+  user-select: none;
+}
+
+.rv-logs-text {
+  min-width: 0;
+}
+
+.rv-logs-err {
+  color: #f0a0a0;
+}
+
+.rv-logs-warn {
+  color: #e8b06a;
+}
+
+.rv-logs-dbg {
+  color: #8a91a3;
+}
+
+.rv-logs-cmd {
+  color: #8fb4ff;
+}
+
+.rv-logs-new {
+  animation: rv-logs-flash 1.2s ease-out;
+}
+
+@keyframes rv-logs-flash {
+  from {
+    background: rgba(255, 138, 30, 0.18);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+.rv-logs-red {
+  color: #1a1308;
+  background: #e8b06a;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+
+.rv-logs-divider,
+.rv-logs-earlier {
+  margin: 6px 12px;
+  padding: 4px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  color: var(--faint2);
+  font-size: 11.5px;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+}
+
+.rv-logs-earlier {
+  margin-bottom: 0;
+}
+
+.rv-logs-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--faint2);
+  font-size: 13px;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+}
+
+.rv-logs-foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  color: var(--faint2);
+  flex-wrap: wrap;
+}
+
+.rv-logs-foot .rv-logs-spin {
+  width: 10px;
+  height: 10px;
+}
+
+.rv-logs-foot-keys {
+  margin-left: auto;
+}
+
+.rv-logs-save {
+  display: none;
+}

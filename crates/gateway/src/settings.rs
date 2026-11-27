@@ -42,7 +42,6 @@
 //! and checked, and used as their features are built.
 
 use std::fmt;
-use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -56,6 +55,7 @@ pub(crate) mod apply;
 pub(crate) mod change_log;
 mod checked;
 pub(crate) mod dot_env;
+pub(crate) mod error;
 mod expand;
 mod first_run;
 mod folders;
@@ -88,6 +88,7 @@ mod values;
 pub(crate) mod view;
 pub(crate) mod web_search;
 
+pub(crate) use error::SettingsError;
 pub(crate) use first_run::Speech;
 #[cfg(test)]
 pub(crate) use first_run::first_run_text;
@@ -102,6 +103,9 @@ pub(crate) use values::budget_problem;
 
 /// `[server] max_request_mb` when left out (S-2.29).
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
+
+/// `[local] stats_interval_seconds` when left out (S-2.23, S-21.25).
+pub(crate) const DEFAULT_STATS_INTERVAL_SECONDS: u64 = 10;
 
 /// The listen address when the file names none (S-2.21).
 pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:0";
@@ -213,6 +217,9 @@ pub(crate) struct Settings {
     pub(crate) web_search: Option<web_search::WebSearch>,
     /// `[server] request_monitor`: whether chats are recorded (S-21.14).
     pub(crate) request_monitor: bool,
+    /// `[local] stats_interval_seconds`: the speed lines' interval; 0 = off
+    /// (S-2.23, S-21.25).
+    pub(crate) stats_interval_seconds: u64,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -232,58 +239,6 @@ impl Settings {
             .filter(|name| self.local_models.iter().any(|model| model.name == *name))
             .collect()
     }
-}
-
-/// Why the settings could not be had.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum SettingsError {
-    /// The settings folder could not be made.
-    #[error("cannot make the settings folder {}", path.display())]
-    Folder {
-        /// The folder.
-        path: PathBuf,
-        /// Why.
-        source: io::Error,
-    },
-    /// The file could not be read.
-    #[error("cannot read config file {}", path.display())]
-    Read {
-        /// The file.
-        path: PathBuf,
-        /// Why.
-        source: io::Error,
-    },
-    /// The first-run file could not be written.
-    #[error("cannot write the first-run config file {}", path.display())]
-    Write {
-        /// The file.
-        path: PathBuf,
-        /// Why.
-        source: io::Error,
-    },
-    /// No random key could be made.
-    #[error("cannot make a random key: {0}")]
-    Random(String),
-    /// The file is not TOML of the right shape.
-    #[error("in config file {}: {message}", path.display())]
-    Parse {
-        /// The file.
-        path: PathBuf,
-        /// What the TOML reader said.
-        message: String,
-    },
-    /// The file's own path names another computer or a device (S-2.18):
-    /// S-2.18's message.
-    #[error("{0}")]
-    Refused(String),
-    /// The file breaks the checks (S-2.4's message form).
-    #[error("in config file {}: {} problem(s): {}", path.display(), problems.len(), problems.joined())]
-    Invalid {
-        /// The file.
-        path: PathBuf,
-        /// Every problem found, each where it is (E-1.5).
-        problems: Problems,
-    },
 }
 
 /// The settings file as written.
@@ -326,6 +281,7 @@ struct Local {
     model_storage_dir: Option<String>,
     scan_dirs: Option<toml::Value>,
     embedding_model: Option<String>,
+    stats_interval_seconds: Option<i64>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -479,6 +435,13 @@ pub(crate) fn parse_against(
             cloud_models_url: server.cloud_models_url,
             web_search: web_search::WebSearch::of(document.tools.as_ref()),
             request_monitor: server.request_monitor,
+            // A value below 0 is a problem already (S-2.23).
+            stats_interval_seconds: document
+                .local
+                .stats_interval_seconds
+                .map_or(DEFAULT_STATS_INTERVAL_SECONDS, |seconds| {
+                    u64::try_from(seconds).unwrap_or(DEFAULT_STATS_INTERVAL_SECONDS)
+                }),
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

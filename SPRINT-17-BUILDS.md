@@ -18,3 +18,6 @@ on what's new. Newest last.
 - **17.5, feature 28 (Logs) part b: the request monitor, behind the scenes.**
   The Gateway now keeps the last 50 chats (and any running ones) in memory with their prompt, reply, tokens and speed, for the page's sign-in only, with keys hidden;
   turning `request_monitor` off stops it. The Requests tab that shows them comes in 17.7.
+- **17.6, feature 28 (Logs) part c: the Logs screen, and speed lines.**
+  Logs is now in the left menu: pick the Gateway's log or a model's log, read it with errors in red, Follow it live, or Export all logs as one ZIP (keys show as "redacted");
+  every 10 seconds the Gateway's log also gets each loaded model's speed (`stats_interval_seconds`, 0 = off). The Requests tab comes in 17.7.

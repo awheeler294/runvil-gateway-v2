@@ -65,6 +65,7 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
     let model = shared.setup.args.model_name();
     let prompt_tokens = u64::try_from(request["messages"].to_string().len() / 4).unwrap_or(0);
     let completion_tokens = u64::try_from(reply.content.split_whitespace().count()).unwrap_or(0);
+    shared.counts.add(prompt_tokens, completion_tokens);
     let usage = json!({
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,

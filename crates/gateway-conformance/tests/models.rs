@@ -377,6 +377,10 @@ mod real;
 mod chat;
 
 #[cfg(test)]
+#[path = "models/speed.rs"]
+mod speed;
+
+#[cfg(test)]
 #[path = "models/chat_errors.rs"]
 mod chat_errors;
 

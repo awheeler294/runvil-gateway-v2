@@ -6,18 +6,17 @@
 //! touched; the log, started and rotated only by the lock holder (C-12.5,
 //! [`start_logging`]); the settings, written on first run; the profile
 //! (C-12.2, S-1.2); the listener; the discovery file (C-1.2). A failure before
-//! the discovery file is written goes to the log with its causes (to
-//! standard error only, before logging starts), and the
-//! process exits with a non-zero status; but a listener that cannot be
-//! bound keeps a Gateway showing a tray in it until Quit, having let go of
-//! `gateway.json` and the instance lock, until another Gateway starts
-//! ([`stopped`], S-1.28), as does serving that stops by itself later. A launch that loses the lock
-//! never touches the running Gateway's log. Once the discovery file is
-//! written, the Settings URL is printed or opened as the command line asks
-//! ([`hand_off`], C-3.6; S-1.1 step 5) and the tray appears unless the
-//! launch serves headless ([`tray`], C-3.9). A launch that finds the lock held waits for the
-//! holder instead of serving, then hands over its Settings page
-//! ([`second`], C-3.5).
+//! the discovery file is written goes to the log with its causes (to standard
+//! error only, before logging starts), and the process exits with a non-zero
+//! status; but a listener that cannot be bound keeps a Gateway showing a tray
+//! in it until Quit, having let go of `gateway.json` and the instance lock,
+//! until another Gateway starts ([`stopped`], S-1.28), as does serving that
+//! stops by itself later. A launch that loses the lock never touches the
+//! running Gateway's log. Once the discovery file is written, the Settings URL
+//! is printed or opened as the command line asks ([`hand_off`], C-3.6; S-1.1
+//! step 5) and the tray appears unless the launch serves headless ([`tray`],
+//! C-3.9). A launch that finds the lock held waits for the holder instead of
+//! serving, then hands over its Settings page ([`second`], C-3.5).
 //!
 //! Once serving, a background thread does the llama.cpp start-up work
 //! (S-1.1 steps 6 and 7, [`crate::llama`]): it repairs an interrupted
@@ -26,16 +25,15 @@
 //! models are downloaded and their model servers started (S-1.1 step 8,
 //! [`crate::download`], [`crate::llama::load`]).
 //!
-//! Ctrl+C, closing the console window, `POST /shutdown` and the tray's Quit run the same stop sequence (S-1.24, [`stop`]):
-//! `shutting down` is logged, event streams end, no new connections are
-//! accepted, open ones get up to 10 seconds,
-//! every model server is stopped (S-1.20), the discovery file is removed
-//! if it is still this process's (C-1.3), and the process exits with 0.
-//! The log first says which way the stop was asked for. Every wait in it
-//! has a time limit, the async runtime's end included
-//! ([`RUNTIME_END_LIMIT`]), so the process always exits. The tray icon
-//! stays meanwhile, as it was, and goes last, as the process exits
-//! (milestone 12.10).
+//! Ctrl+C, closing the console window, `POST /shutdown` and the tray's Quit run
+//! the same stop sequence (S-1.24, [`stop`]): `shutting down` is logged, event
+//! streams end, no new connections are accepted, open ones get up to 10
+//! seconds, every model server is stopped (S-1.20), the discovery file is
+//! removed if it is still this process's (C-1.3), and the process exits with 0.
+//! The log first says which way the stop was asked for. Every wait in it has a
+//! time limit, the async runtime's end included ([`RUNTIME_END_LIMIT`]), so the
+//! process always exits. The tray icon stays meanwhile, as it was, and goes
+//! last, as the process exits (milestone 12.10).
 
 pub(crate) mod cli;
 pub(crate) mod config_file;
@@ -435,6 +433,7 @@ async fn serving(
         sheets: sheets(places, settings)?,
         logs: services::logs(places, secrets, &models),
         monitor: services::monitor(settings, secrets),
+        speed: services::speed(settings, &models, &stop),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

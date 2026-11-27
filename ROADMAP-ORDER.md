@@ -16,6 +16,16 @@ build, a short summary, simple steps to try what's new, and HANDOFF.md
 updated. It follows the items of "A. Opus work" below.
 - **Sprint 17, visible screens:** Try it (7b), Logs (7c), Profiles (7d),
   from the approved sketches.
+- **End of sprint 17, the demo for Vinnie (the owner's addition,
+  2026-11-27):** sketches/gateway-demo.html, one self-contained file that
+  runs the real page in a demo mode with made-up sample data (no Gateway
+  needed): every built screen, Try it answering from the sample data, the
+  menu as it is (Local, Remote, Profiles, Logs, API, Settings), clearly
+  labelled placeholders for screens not built yet, and nothing real or
+  private (no keys, no folder paths from this computer). The demo's sample
+  data and build step live beside it in sketches/, never in the Gateway or
+  its page. Committed and pushed before sprint 18 starts. Profiles comes
+  first, even if that leaves the demo short of time (the owner, 2026-11-27).
 - **Sprint 18, security:** 27 Security extras (7f), plus the Secrets and
   Security screens under Settings (part of 35; a sketch first for anything
   not in the mock, built behind the scenes meanwhile).

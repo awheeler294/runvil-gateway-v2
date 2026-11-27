@@ -13,6 +13,7 @@ import {
   announce,
   connect,
   envelopeMessage,
+  fileInBrowser,
   inBrowserOnly,
   jsonOf,
   readHere,
@@ -253,6 +254,52 @@ test("e2_4_try_it_the_sender_sends_chats_whole", async () => {
     assert.equal(await tryRoute("POST", "/v1/tools/web_search", {}, stop.signal, '{"query":"q","stream":true}'), undefined);
     assert.equal((await tryRoute("POST", "/v1/tools/web_search", {}, stop.signal, '{"query":"q"}'))?.status, 200);
     assert.equal(asked.length, 2);
+  } finally {
+    globalThis.fetch = own;
+  }
+});
+
+test("s21_10_s20_36_decision_575_the_logs_zip_is_fetched_in_a_browser_only_with_the_gateways_file_name", async () => {
+  const own = globalThis.fetch;
+  try {
+    const bridged: string[] = [];
+    const bridge = (method: string, path: string) => {
+      bridged.push(`${method} ${path}`);
+      return Promise.resolve({ status: 200, body: "{}", contentType: "application/json" });
+    };
+    const zip = 'attachment; filename="runvil-gateway-logs-20261127-132245.zip"';
+    const asked = standInFetch(200, "PK", { "content-type": "application/zip", "content-disposition": zip });
+    // Inside Workshop's panel: nothing is asked, by either way.
+    connect("panel", bridge);
+    assert.equal(await fileInBrowser("/admin/logs/export"), undefined);
+    assert.equal(asked.length + bridged.length, 0);
+    connect("browser", bridge);
+    const got = await fileInBrowser("/admin/logs/export");
+    assert.ok(got !== undefined && "file" in got);
+    assert.equal(got.name, "runvil-gateway-logs-20261127-132245.zip");
+    assert.equal(await got.file.text(), "PK");
+    assert.equal(asked[0]?.address, "/admin/logs/export");
+    assert.equal(asked[0]?.init.credentials, "same-origin");
+    assert.equal(asked[0]?.init.cache, "no-store");
+    assert.equal(asked[0]?.init.headers, undefined, "no key header");
+    assert.equal(bridged.length, 0);
+    // A second export while one runs: the Gateway's message, as text (S-21.10).
+    const busy = '{"error":{"message":"A log export is already running. Wait for it to finish and try again.","code":"log_export_running"}}';
+    standInFetch(429, busy, { "content-type": "application/json" });
+    assert.deepEqual(await fileInBrowser("/admin/logs/export"), { words: "A log export is already running. Wait for it to finish and try again." });
+    standInFetch(500, "<html>", { "content-type": "text/html" });
+    assert.deepEqual(await fileInBrowser("/admin/logs/export"), { words: unreadable(500) });
+    // A file name that is not a plain one is not used.
+    for (const header of ['attachment; filename="../evil.zip"', "attachment", 'attachment; filename="a b<.zip"']) {
+      standInFetch(200, "PK", { "content-disposition": header });
+      const named = await fileInBrowser("/admin/logs/export");
+      assert.ok(named !== undefined && "file" in named);
+      assert.equal(named.name, null, header);
+    }
+    // No answer: the banner's words.
+    globalThis.fetch = () => Promise.reject(new Error("offline"));
+    const lost = await fileInBrowser("/admin/logs/export");
+    assert.ok(lost !== undefined && "words" in lost);
   } finally {
     globalThis.fetch = own;
   }

@@ -271,6 +271,8 @@ Accepted from the 17.4 build and review (conductor, 2026-11-27): **580** `lines`
 
 Accepted from the 17.5 build and review (conductor, 2026-11-27): **587** running rows first, then finished ones by finish time; **588** a model's slots are its `parallel` setting, else 1, until S-8.11; **589** a whole reply is gathered up to 4 MiB, and all running rows together gather at most 64 MiB (past it a row is marked cut; the reply itself is never touched); **590** a tool call is written "Tool call: name(arguments"; **591** `include_prompt` other than true or false is 400; **592** a caller who left is "cancelled" with no error; **593** a monitor read past 10 s is 500 `blocking_task_failed`; **594** the model name and stop reason are kept to 256 characters and hidden like prompts.
 
+Accepted from the 17.6 build and review (conductor, 2026-11-27): **595** the list of logs is read when the screen opens and when a log is chosen, and Follow reads only the chosen log; **596** at most 5,000 lines stay on screen; **597** a model server line is red on "fail", "error", "out of memory" or "exiting", amber on "warn" or "warning"; **598** the "keeps failing" debug line is written once, at the third failure in a row; **599** generation speed comes from `/slots`, else from `tokens_predicted_total`; **600** the export note keeps the sketch's "to your Downloads folder"; **601** the chats wording under the title waits for 17.7.
+
 ## Question for the owner
 
 Conductor: built meanwhile as recommended (decision 579, open for the owner): the monitor hides the Gateway's own key and the saved keys by their exact value, and leaves other text as written.
@@ -452,3 +454,72 @@ was not given `timings` (optional; the inside tests cover them).
 - The recording wraps a reply as a body, not a stream, so a whole reply
   keeps its exact size and is sent with `Content-Length`, as before 17.5. A
   reply with an empty body ends its row at once.
+
+## Done: 17.6 (milestone 17.6)
+
+Parts 17.8 (speed lines) and 17.9 (the Logs screen, Logs tab) of this plan.
+
+**What the Gateway now does.**
+- **Speed lines (S-21.25).** Every `[local] stats_interval_seconds` seconds
+  (default 10; 0 turns them off), each ready local model's model server is
+  asked for its `/metrics` with its own key, within 3 seconds, and for its
+  `/slots` while a request runs there. From two readings of the same model
+  server (the first after a load writes nothing), one line goes to
+  `gateway.log`: `model_speed model=<name> generated_tokens_per_second=…
+  prompt_tokens_per_second=… running=… waiting=… decode_calls_per_second=…`.
+  The parts that did not grow are left out, and nothing is written when
+  nothing moved. After 3 failed readings in a row, one debug line says
+  "model speed: reading /metrics keeps failing, still trying". The readings
+  go straight to the model server: the request monitor never records them,
+  and they never mark a model in use.
+- **`stats_interval_seconds` (S-2.23).** It is read from the settings file,
+  and an Apply changes it at once.
+- **The Logs screen (S-20.36, at `#/logs`, decision 538).** "Logs" is in
+  the rail (☰) between Remote and API. As in the approved sketch:
+  - The list on the left, in two groups: "Model servers (newest first)"
+    and "The Gateway (this run, then earlier runs)". Each log shows its
+    size, its local time and "running" or "this run". The folder is under
+    the list.
+  - The chosen log on the right: its path, numbered lines, errors red,
+    warnings amber, the command line blue, and each key as the amber
+    `<redacted>` chip. It shows "This log is empty." for an empty log and
+    the "Earlier lines are not shown" note when the start was left out.
+  - Follow reads again every 2 seconds and adds only the new lines. The
+    view stays at the end when it was there. A divider shows when the log
+    started again, or when lines were skipped (decision 578).
+  - Export logs shows "Preparing the ZIP…", then saves the Gateway's ZIP
+    under the name the Gateway gives (decision 575). The Gateway's message
+    (for example the 429) shows in the screen's own note.
+  - Inside Workshop's panel the screen shows only the sketch's one line and
+    asks for nothing: the log routes answer the sign-in cookie only.
+- The fake model server now answers `/metrics` (counting its chats' tokens)
+  and `/slots`.
+
+**Files.**
+- New: `llama/speed.rs` with `speed-tests.rs`; `settings/error.rs`
+  (`SettingsError` moved out of `settings.rs`, which would pass 500 lines);
+  `gateway-conformance/tests/models/speed.rs`; `web/src/services/logs.ts`
+  with its test; `web/src/screens/logs/` (`register.ts`, `controller.ts`,
+  `draw.ts`, `draw-logs.ts`, `logs.css`, two tests); `web/tests/logs.spec.ts`.
+- Changed: `settings.rs`, `settings/apply/effects.rs`, `http/gate.rs`,
+  `http-tests.rs`, `llama.rs`, `startup.rs` (two doc paragraphs rewrapped to
+  stay under 500 lines), `startup/services.rs`, `gateway-fakes` (`llama/server.rs`,
+  `llama/chat.rs`), `gateway-conformance/tests/models.rs`, `web/src/core/api.ts`
+  (`fileInBrowser`) with its test, the rail checks in
+  `web/tests/{frame,remote,api-docs}.spec.ts`, `web/dist`,
+  `not-yet-built.txt`, `LATER.md`.
+
+**Left:** the Requests tab and the "Open its log" links (17.7). The screen
+leaves out the Requests tab until then, because the sketch has no "comes
+next" state. The note under the title gets its words about chats with that
+tab.
+
+**Review fixes (17.6).**
+- The speed lines' memory of each model server shows its port but never
+  its key when printed for debugging.
+- A `/metrics` line that cannot be read is skipped; the rest of the reading
+  is still used.
+- Follow turned on while the chosen log's first read is still out waits
+  for that read, so it never reads without a cursor.
+- The export browser test allows the browser's own line for the expected
+  429, once, and nothing else.

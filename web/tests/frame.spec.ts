@@ -30,21 +30,23 @@ async function checkFrame(opened: Opened, gateway: TestGateway): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Local");
   expect(new URL(opened.frame().url()).hash).toBe("#/local");
 
-  // The rail: only what signed up, in the menu's order: Local, Remote, API
-  // and Settings (decisions 281, 479 and 533; Profiles and Logs come later);
-  // it widens and narrows.
+  // The rail: only what signed up, in the menu's order: Local, Remote, Logs,
+  // API and Settings (decisions 281, 479 and 533; Profiles comes later); it
+  // widens and narrows.
   const items = root.locator(".rv-rail-item");
-  await expect(items).toHaveCount(4);
+  await expect(items).toHaveCount(5);
   await expect(items.first()).toHaveAttribute("href", "#/local");
   await expect(items.first()).toHaveAttribute("aria-current", "page");
-  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "API", "Settings"]);
-  await expect(items.locator(".rv-rail-icon")).toHaveText(["▦", "☁", "{}", "⚙"]);
+  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Logs", "API", "Settings"]);
+  await expect(items.locator(".rv-rail-icon")).toHaveText(["▦", "☁", "☰", "{}", "⚙"]);
   await expect(items.nth(1)).toHaveAttribute("href", "#/remote");
   await expect(items.nth(1)).not.toHaveAttribute("aria-current", "page");
-  await expect(items.nth(2)).toHaveAttribute("href", "#/api");
+  await expect(items.nth(2)).toHaveAttribute("href", "#/logs");
   await expect(items.nth(2)).not.toHaveAttribute("aria-current", "page");
-  await expect(items.nth(3)).toHaveAttribute("href", "#/settings");
+  await expect(items.nth(3)).toHaveAttribute("href", "#/api");
   await expect(items.nth(3)).not.toHaveAttribute("aria-current", "page");
+  await expect(items.nth(4)).toHaveAttribute("href", "#/settings");
+  await expect(items.nth(4)).not.toHaveAttribute("aria-current", "page");
   const rail = root.locator(".rv-rail");
   const toggle = root.locator(".rv-rail-toggle");
   await expect(toggle).toHaveText("›");

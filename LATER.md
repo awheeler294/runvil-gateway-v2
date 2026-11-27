@@ -314,6 +314,11 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 ## From the Logs sketch (decision 538)
 
 - **Filtering a log** by level or words (the spec doesn't ask for it).
+- **Finding a request by its monitor id** (the `X-Runvil-Monitor-Id` a reply carries, S-21.24).
+- **Loads, unloads and downloads as rows of the request monitor** (S-21.27, on not-yet-built.txt as planned later).
+- **Saving one log alone** (Export logs saves all of them in one ZIP).
+- **Copying a line** of a log.
+- (A clean-up of old model server logs is already on this list, under S-1.12 and D-97.)
 
 ## Model folders: the "Slow" limit (the owner, 2026-11-27)
 

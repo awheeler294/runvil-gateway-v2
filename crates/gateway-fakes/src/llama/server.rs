@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::Router;
@@ -46,6 +46,24 @@ pub(super) struct Shared {
     load_released: AtomicBool,
     /// Asks the program to exit at once with the code sent.
     crash: mpsc::UnboundedSender<u8>,
+    /// The tokens its chats read and wrote, for `/metrics` (S-21.25).
+    pub(super) counts: Counts,
+}
+
+/// What `/metrics` counts: the prompt tokens read and the tokens written by
+/// the chats answered so far (one decode call per token written).
+#[derive(Debug, Default)]
+pub(super) struct Counts {
+    prompt: AtomicU64,
+    predicted: AtomicU64,
+}
+
+impl Counts {
+    /// A chat read `prompt` tokens and wrote `predicted`.
+    pub(super) fn add(&self, prompt: u64, predicted: u64) {
+        self.prompt.fetch_add(prompt, Ordering::Relaxed);
+        self.predicted.fetch_add(predicted, Ordering::Relaxed);
+    }
 }
 
 impl Shared {
@@ -109,6 +127,7 @@ pub(super) async fn serve(setup: Setup) -> u8 {
         ready_at,
         load_released: AtomicBool::new(false),
         crash,
+        counts: Counts::default(),
     });
     tokio::spawn(report_loading(Arc::clone(&shared), host, quiet));
     if let Some(ms) = shared.setup.start.exit_after_ready_ms {
@@ -188,6 +207,8 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
             error(500, "server_error", "props failed, as told")
         }
         ("GET", "/props") => props(&shared),
+        ("GET", "/metrics") => metrics(&shared),
+        ("GET", "/slots") => slots(&shared),
         ("GET", "/v1/models" | "/models") => models(&shared),
         ("POST", "/v1/chat/completions" | "/chat/completions") => {
             chat::answer_chat(&shared, &received).await
@@ -241,4 +262,35 @@ fn models(shared: &Shared) -> Response {
             }],
         }),
     )
+}
+
+/// `/metrics` as llama-server writes it (S-21.25): nothing ever runs or
+/// waits between two chats, and each word written counts as one decode call.
+fn metrics(shared: &Shared) -> Response {
+    let prompt = shared.counts.prompt.load(Ordering::Relaxed);
+    let predicted = shared.counts.predicted.load(Ordering::Relaxed);
+    let text = format!(
+        "# HELP llamacpp:prompt_tokens_total Number of prompt tokens processed.
+         # TYPE llamacpp:prompt_tokens_total counter
+         llamacpp:prompt_tokens_total {prompt}
+         llamacpp:tokens_predicted_total {predicted}
+         llamacpp:n_decode_total {predicted}
+         llamacpp:requests_processing 0
+         llamacpp:requests_deferred 0
+"
+    );
+    Response::builder()
+        .status(200)
+        .header(header::CONTENT_TYPE, "text/plain; version=0.0.4")
+        .body(axum::body::Body::from(text))
+        .unwrap_or_default()
+}
+
+/// `/slots`: every slot idle.
+fn slots(shared: &Shared) -> Response {
+    let count = shared.setup.args.parallel.unwrap_or(1);
+    let slots: Vec<_> = (0..count)
+        .map(|id| json!({"id": id, "is_processing": false, "next_token": [{"n_decoded": 0}]}))
+        .collect();
+    json(200, &json!(slots))
 }

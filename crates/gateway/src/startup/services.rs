@@ -278,6 +278,18 @@ pub(super) fn monitor(
     ))
 }
 
+/// The speed lines (S-21.25): every `[local] stats_interval_seconds`, the
+/// ready local models' model servers are read until the stop.
+pub(super) fn speed(
+    settings: &settings::Settings,
+    models: &llama::models::Models,
+    stop: &crate::startup::stop::Stop,
+) -> llama::speed::Speed {
+    let speed = llama::speed::Speed::new(settings.stats_interval_seconds);
+    speed.start(models, stop.clone());
+    speed
+}
+
 /// This run's sign-in secret (S-3.3). The sign-in cookie's value for `key`
 /// is hidden by value from every log line and log route from now on, like
 /// the key itself (S-3.15, S-21.28).

@@ -68,6 +68,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             true,
             crate::log::Secrets::default(),
         )),
+        speed: crate::llama::speed::Speed::new(10),
     }
 }
 

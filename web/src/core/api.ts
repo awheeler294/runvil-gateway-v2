@@ -233,6 +233,55 @@ export async function inBrowserOnly(path: BrowserOnlyPath): Promise<unknown> {
   return state === "live" ? read(answer) : undefined;
 }
 
+/**
+ * The documented routes that answer a file the page saves, in a browser
+ * only: the logs' ZIP (S-21.10), which answers the sign-in cookie only
+ * (S-21.2), so never through Workshop's panel.
+ */
+export type FilePath = Extract<Routes["GET"], "/admin/logs/export">;
+
+/** A file the Gateway gave, with the plain file name it named; or S-20.6's words for why not. */
+export type FileAnswer = { readonly file: Blob; readonly name: string | null } | { readonly words: string };
+
+/** A plain file name: letters, digits, `.`, `_` and `-`, not starting with `.`. */
+const PLAIN_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/** The plain file name of a `Content-Disposition` header, or `null`. */
+function fileName(disposition: string | null): string | null {
+  const name = /filename="([^"]*)"/.exec(disposition ?? "")?.[1] ?? null;
+  return name !== null && PLAIN_NAME.test(name) ? name : null;
+}
+
+/**
+ * `GET path` in a browser (decision 575): the page's own address with its
+ * cookie and no key, never a stored answer; the file, or the words for a
+ * failure as [`readHere`] gives them (the banner and S-20.3's alert still
+ * show). In Workshop's panel, or when the page may not call, nothing is
+ * sent and it gives `undefined`.
+ */
+export async function fileInBrowser(path: FilePath): Promise<FileAnswer | undefined> {
+  if (state !== "live" || mode !== "browser") {
+    return undefined;
+  }
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "GET", credentials: "same-origin", cache: "no-store" });
+  } catch {
+    const lost = readHere({ status: 0, body: "", contentType: null });
+    return "words" in lost ? { words: lost.words } : undefined;
+  }
+  if (state !== "live") {
+    return undefined;
+  }
+  if (response.ok) {
+    setUnreachable(false);
+    return { file: await response.blob(), name: fileName(response.headers.get("content-disposition")) };
+  }
+  const answer = { status: response.status, body: await response.text(), contentType: response.headers.get("content-type") };
+  const read = readHere(answer);
+  return "words" in read ? { words: read.words } : { words: unreadable(answer.status) };
+}
+
 /** Reads `answer` as S-20.6 says (notices, banner, S-20.3); its JSON, or `undefined`. */
 export function report(answer: Answer | undefined): unknown {
   return answer === undefined ? undefined : read(answer);

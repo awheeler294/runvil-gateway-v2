@@ -44,7 +44,7 @@ S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_serv
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` (also where a folder a staged edit adds resolves), `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir` folders and folders a staged edit adds), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
-S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path` and `scan_dirs` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
+S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `stats_interval_seconds` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.27  partly built: the sections are read and checked, and connections, online models and web search take effect at apply; speech (S-23.2, S-23.3) is not built
@@ -544,7 +544,7 @@ S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the pa
 S-20.4  partly built: the log viewer's line, which comes with that screen
 S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}`, the Local screen's `POST /admin/reveal` and the llama.cpp section's `/admin/llama/*` routes are called so far; `GET /admin/config-dirty` and the other screens' routes come later
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
-S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/profiles`, `#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is) and their rail entries (the rail shows Local, Remote and Settings so far; Profiles and Logs come with features 35 and 28, decision 479)
+S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/profiles`, `#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is) and their rail entries (the rail shows Local, Remote, Logs, API and Settings so far; Profiles comes with feature 35, decision 479; Logs is at `#/logs`, decision 538)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
 S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18); the row's `memory_warning` shown as text under the row (D-122), which needs the owner's sketch first (the Gateway already sends it)
 S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); browser tests written, not yet run
@@ -563,7 +563,6 @@ S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the Secr
 S-20.30
 S-20.32
 S-20.35
-S-20.36
 S-20.37
 S-20.38
 S-20.39
@@ -573,7 +572,6 @@ S-20.43
 S-20.44
 S-21.14  partly built: `/v1/completions`, `/v1/messages` and `/v1/responses` are recorded when those routes are built (their prompts and replies are already read)
 S-21.21  partly built: `queue` counts each loaded model's `parallel` (else 1) as its slots and none waiting until the waiting lines exist (S-8.11 to S-8.13)
-S-21.25
 S-21.27
 S-22.1
 S-22.2

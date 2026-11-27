@@ -64,4 +64,7 @@ pub(crate) struct Gate {
     pub(crate) logs: Arc<crate::log::sources::Logs>,
     /// The request monitor (`/admin/requests*`, S-21.14 to S-21.24).
     pub(crate) monitor: Arc<crate::log::monitor::Monitor>,
+    /// The speed lines' interval (`[local] stats_interval_seconds`,
+    /// S-21.25), changed at apply.
+    pub(crate) speed: crate::llama::speed::Speed,
 }
