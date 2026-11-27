@@ -217,8 +217,9 @@ fn s10_4_c7_4_s10_23_s9_1_a_downloaded_model_once_loaded_is_listed_and_shown_at_
         let loaded = answer.json().unwrap();
         assert_eq!(loaded["status"], "loaded", "{loaded}");
         assert_eq!(loaded["model"], MODEL, "{loaded}");
-        // Listed as soon as the load answers, without a restart.
-        assert_eq!(models(found), [MODEL], "{loaded}");
+        // Listed as soon as the load answers, without a restart, and its
+        // repo's plain name after it (S-9.22).
+        assert_eq!(models(found), [MODEL, REPO], "{loaded}");
     }
     let started: Vec<_> = llama::runs(&state)
         .unwrap()

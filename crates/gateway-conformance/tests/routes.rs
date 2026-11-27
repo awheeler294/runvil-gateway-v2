@@ -211,7 +211,7 @@ mod tests {
     fn s4_17_unknown_paths_and_wrong_methods_need_no_key() {
         let (home, gateway, found) = start("s4_17_unknown_paths_and_wrong_methods_need_no_key");
         for headers in [&[][..], &["Authorization: Bearer wrong"][..]] {
-            for path in ["/nope", "/admin/nope", "/v1/models/extra"] {
+            for path in ["/nope", "/admin/nope", "/v1/nope/extra"] {
                 let answer = request(found.port, "GET", path, headers).unwrap();
                 assert_envelope(
                     &answer,

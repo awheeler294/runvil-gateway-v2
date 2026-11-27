@@ -216,7 +216,13 @@ async fn send(
         return Err(crate::llama::loads::provisioning::installing());
     }
     let (upstream, own_parallel) = ready(&gate.models, name)?;
-    let body = body::build(request, (name, own_parallel), upstream.template.as_ref());
+    // The name its model server was started with (S-4.2, decision 512).
+    let started_as = crate::llama::server::command::server_name(name);
+    let body = body::build(
+        request,
+        (&started_as, own_parallel),
+        upstream.template.as_ref(),
+    );
     // Its errors, mid-stream ones included, name it by its public name.
     upstream::send(&gate.chat, &public_name(name), &upstream, &body, started).await
 }

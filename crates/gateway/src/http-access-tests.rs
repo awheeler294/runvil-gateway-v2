@@ -262,6 +262,17 @@ async fn s9_7_s9_17_the_library_and_model_details_are_for_this_computer_with_the
     assert_eq!(keyed.status(), StatusCode::OK);
 }
 
+#[tokio::test]
+async fn s9_19_s3_4_a_model_s_chat_template_is_for_any_computer_with_the_key() {
+    let path = "/admin/model-chat-template?model=nothing-here";
+    let keyed = answer(path, ELSEWHERE, &[("authorization", "Bearer the-key")]).await;
+    assert_eq!(keyed.status(), StatusCode::OK);
+    for peer in [HERE, ELSEWHERE] {
+        let keyless = answer(path, peer, &[]).await;
+        assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED, "{peer}");
+    }
+}
+
 /// A `POST` of `body` to `path` from this computer with `headers`.
 async fn post(path: &str, headers: &[(&str, &str)], body: &'static str) -> Response {
     let mut builder = Request::post(path).header("host", "127.0.0.1:8081");

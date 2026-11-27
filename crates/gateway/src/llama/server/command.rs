@@ -5,8 +5,11 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The model server's command line: the fixed start of S-1.7, then the
-/// load's own `options` ([`crate::llama::options`]).
+use crate::library::hide::public_name;
+
+/// The model server's command line: the fixed start of S-1.7, with
+/// `--alias` the model's public name ([`server_name`]), then the load's own
+/// `options` ([`crate::llama::options`]).
 pub(crate) fn arguments(name: &str, file: &Path, port: u16, options: &[OsString]) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["-m".into(), file.as_os_str().to_owned()];
     for arg in ["--host", "127.0.0.1", "--port"] {
@@ -14,11 +17,18 @@ pub(crate) fn arguments(name: &str, file: &Path, port: u16, options: &[OsString]
     }
     args.push(port.to_string().into());
     args.push("--alias".into());
-    args.push(name.into());
+    args.push(server_name(name).into());
     args.push("--jinja".into());
     args.push("--no-webui".into());
     args.extend_from_slice(options);
     args
+}
+
+/// The name a model server is started with, and that requests to it carry
+/// (S-4.2): the model's public name (S-9.9, decision 512), so a reply's
+/// `model` never shows where a file found on disk sits.
+pub(crate) fn server_name(name: &str) -> String {
+    public_name(name)
 }
 
 /// The command that starts `program` with `args`: its key only in

@@ -5605,6 +5605,68 @@
         }
       }
     },
+    "/admin/model-chat-template": {
+      "get": {
+        "operationId": "get_model_chat_template",
+        "description": "Gives the chat template stored in a local model's file, read without loading it: the same template its model server reports once loaded. It is null when the file is not on this computer, holds no template, the template is over 512 KiB, or the name is no local model. It changes nothing. For the model's other details, use get_model_info instead.",
+        "tags": [
+          "The model list and asking about a model"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model's name, alias or the public name list_models shows.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model's built-in chat template, or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelChatTemplate"
+                },
+                "example": {
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  "chat_template": "{%- for message in messages %}{{ '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>\n' }}{%- endfor %}"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/model-info": {
       "get": {
         "operationId": "get_model_info",
@@ -8410,7 +8472,7 @@
     "/v1/models": {
       "get": {
         "operationId": "list_models",
-        "description": "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. A model loaded from a file found on disk is listed by its short public name, never its path; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. It changes nothing, starts no model and reads no file. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        "description": "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. A model loaded from a file found on disk is listed by its short public name, never its path; a Hugging Face repo's preferred quant also appears under the repo's plain name (org/repo), and each alias as a copy of its model's entry with alias_for; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. It changes nothing, starts no model and reads no file. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         "tags": [
           "The model list and asking about a model"
         ],
@@ -8526,6 +8588,78 @@
                       "native_context": 40960
                     }
                   ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/{id}": {
+      "get": {
+        "operationId": "get_model",
+        "description": "Gives one model of list_models, exactly the entry the list shows for it: an alias gives its alias entry. The id may hold slashes (org/repo:QUANT); it is an exact name, an alias (any letter case) or the public name the list shows, never a shortened or differently cased name. It changes nothing, starts no model and reads no file. A model the Gateway knows that cannot answer now gets 404 model_not_found saying it is not ready; to load it, use load_model.",
+        "tags": [
+          "The model list and asking about a model"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The rest of the path; it may hold `/`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model's entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnyModelListEntry"
+                },
+                "example": {
+                  "id": "unsloth/Qwen3-8B-GGUF",
+                  "object": "model",
+                  "created": 1763712000,
+                  "owned_by": "runvil-gateway",
+                  "kind": "chat",
+                  "description": "",
+                  "context": 32768,
+                  "thinking": "switchable",
+                  "images": false,
+                  "parallel_tool_calls": true,
+                  "quant": "Q4_K_M",
+                  "native_context": 40960
                 }
               }
             }
@@ -11251,6 +11385,27 @@
           "entries"
         ],
         "description": "`GET /admin/config-log`'s answer (E-1.19)."
+      },
+      "ModelChatTemplate": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The name as given."
+          },
+          "chat_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The template stored in the model's file, or `null`."
+          }
+        },
+        "required": [
+          "model",
+          "chat_template"
+        ],
+        "description": "`GET /admin/model-chat-template`'s answer (S-9.19)."
       },
       "ModelInfo": {
         "type": "object",

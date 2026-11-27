@@ -3,7 +3,14 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { ProgressSummary, Ram } from "./api-2.ts";
+import type { ProgressSummary, Ram, Secret } from "./api-2.ts";
+
+/** A write's answer (E-1.6). */
+export interface SecretStaged {
+  staged: string[];
+  revision: string;
+  secret: Secret;
+}
 
 /** A secret's state (S-2.12). */
 export type SecretStatus = "set" | "missing" | "reenter";

@@ -74,3 +74,5 @@ on what's new. Newest last.
   Nicknames for models written in your settings file (`[[alias]]`) now work in chats, the model list and model details, local or online; every place now finds a model by name the same way.
 - **16.35, feature 10 part c: forgiving model names.**
   With the key, a chat or load can name a model loosely (any letter case, `org/repo`, the folder's name, `:latest`); asking for a quant you don't have lists the ones you do. Apps without the key still need the exact name.
+- **16.36, feature 10 part d: one model by name, and short names in replies.**
+  Apps can now ask about one model by name (`/v1/models/<name>`), name a downloaded model by just `org/repo`, and read a model's chat template; a chat with a model found on disk now names it by its short name in the reply, never its file path (your decision 512).

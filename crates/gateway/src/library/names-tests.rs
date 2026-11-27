@@ -129,6 +129,74 @@ mod matcher {
     }
 
     #[test]
+    fn s9_22_s9_10_a_repo_s_plain_name_reaches_its_preferred_quant_for_every_caller() {
+        let known: &[&str] = &[
+            "acme/Tiny-GGUF:Q8_0",
+            "acme/Tiny-GGUF:Q4_K_M",
+            "acme/Other-GGUF:F16",
+            "ollama/tiny:latest",
+        ];
+        let set = (known, &[][..], &[alias("tiny", "acme/Tiny-GGUF")][..]);
+        for forms in [Forms::Aliases, Forms::Codes] {
+            // Not loaded, and without forgiving names: the preferred quant.
+            assert_eq!(
+                reach(set, &[], "acme/Tiny-GGUF", forms),
+                local("acme/Tiny-GGUF:Q4_K_M")
+            );
+            assert_eq!(
+                reach(set, &["acme/Tiny-GGUF:Q8_0"], "acme/Tiny-GGUF", forms),
+                local("acme/Tiny-GGUF:Q4_K_M")
+            );
+            assert_eq!(
+                reach(set, &[], "acme/Other-GGUF", forms),
+                local("acme/Other-GGUF:F16")
+            );
+            // Exact text only; Ollama's names are not a repo's.
+            assert_eq!(reach(set, &[], "acme/tiny-gguf", forms), Reached::Nothing);
+            assert_eq!(reach(set, &[], "Tiny-GGUF", forms), Reached::Nothing);
+            assert_eq!(reach(set, &[], "ollama/tiny", forms), Reached::Nothing);
+        }
+        // An alias may name a repo by its plain name.
+        assert_eq!(
+            reach(set, &[], "TINY", Forms::Aliases),
+            local("acme/Tiny-GGUF:Q4_K_M")
+        );
+        // A model named exactly so, or a file whose public name it is, wins.
+        let set = (
+            &["acme/Tiny-GGUF:Q4_K_M", "acme/Tiny-GGUF"][..],
+            &[][..],
+            &[][..],
+        );
+        assert_eq!(
+            reach(set, &[], "acme/Tiny-GGUF", Forms::Aliases),
+            local("acme/Tiny-GGUF")
+        );
+        let cache = "D:/scan/models--acme--Tiny-GGUF/snapshots/1/Tiny-Q8_0.gguf";
+        let set = (&["acme/Tiny-GGUF:Q4_K_M", cache][..], &[][..], &[][..]);
+        assert_eq!(
+            reach(set, &[], "acme/Tiny-GGUF", Forms::Aliases),
+            local(cache)
+        );
+        // What counts as a repo's model.
+        assert_eq!(
+            super::super::repo_of("acme/Tiny-GGUF:Q4_K_M"),
+            Some(("acme/Tiny-GGUF", "Q4_K_M"))
+        );
+        for name in [
+            "ollama/tiny:latest",
+            "tiny:Q4_K_M",
+            "a/b/c:Q4_K_M",
+            "acme/Tiny-GGUF",
+            "acme/Tiny-GGUF:",
+            "../x:Q4_K_M",
+            "C:/models/x:Q4_K_M",
+            "acme/Ti ny:Q4_K_M",
+        ] {
+            assert_eq!(super::super::repo_of(name), None, "{name}");
+        }
+    }
+
+    #[test]
     fn s9_11_s3_11_location_codes_only_on_the_load_routes() {
         let set = (&["entry", FILE_A][..], &[][..], &[][..]);
         let code = "loc:qwen3-8b-q4_k_m";

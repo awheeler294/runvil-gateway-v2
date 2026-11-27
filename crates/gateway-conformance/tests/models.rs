@@ -362,46 +362,6 @@ mod tests {
             assert_eq!(request.header("authorization"), Some(bearer.as_str()));
         }
     }
-
-    #[test]
-    fn s6_21_s6_14_s11_4_thinking_and_context_come_from_the_entry_or_the_model_server() {
-        let control = Control {
-            starts: vec![
-                llama::Start {
-                    chat_template: llama::PLAIN_TEMPLATE.to_owned(),
-                    context: 8192,
-                    ..llama::Start::default()
-                },
-                llama::Start::default(),
-            ],
-            ..Control::default()
-        };
-        let setup = setup(
-            "thinking_and_context",
-            &control,
-            &[
-                ("plain", ""),
-                ("told", "context = 2048\nthinking = \"always\"\n"),
-            ],
-            "",
-        );
-        let (gateway, found) = launch(&setup);
-        let list = wait_for_list(&found, &["plain", "told"]);
-        assert_eq!(list["data"][0]["context"], 8192);
-        assert_eq!(list["data"][0]["thinking"], "never");
-        assert_eq!(list["data"][1]["context"], 2048);
-        assert_eq!(list["data"][1]["thinking"], "always");
-        let runs = runs(&setup);
-        assert!(!runs[0].args.argv.contains(&"-c".to_owned()));
-        assert!(
-            runs[1]
-                .args
-                .argv
-                .windows(2)
-                .any(|pair| pair == ["-c", "2048"])
-        );
-        finish(setup, gateway);
-    }
 }
 
 #[cfg(test)]
@@ -495,3 +455,19 @@ mod aliases;
 #[cfg(test)]
 #[path = "models/forgiving.rs"]
 mod forgiving;
+
+#[cfg(test)]
+#[path = "models/entry_context.rs"]
+mod entry_context;
+
+#[cfg(test)]
+#[path = "models/one_model.rs"]
+mod one_model;
+
+#[cfg(test)]
+#[path = "models/chat_template.rs"]
+mod chat_template;
+
+#[cfg(test)]
+#[path = "models/short_alias.rs"]
+mod short_alias;

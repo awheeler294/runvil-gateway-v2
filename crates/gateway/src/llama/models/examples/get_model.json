@@ -1,0 +1,14 @@
+{
+  "id": "unsloth/Qwen3-8B-GGUF",
+  "object": "model",
+  "created": 1763712000,
+  "owned_by": "runvil-gateway",
+  "kind": "chat",
+  "description": "",
+  "context": 32768,
+  "thinking": "switchable",
+  "images": false,
+  "parallel_tool_calls": true,
+  "quant": "Q4_K_M",
+  "native_context": 40960
+}

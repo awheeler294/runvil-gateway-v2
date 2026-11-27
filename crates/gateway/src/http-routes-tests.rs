@@ -22,6 +22,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/openapi.json", Access::KeyOrCookie),
         ("GET", "/v1/models", Access::KeyOrLoopbackTrust),
         ("GET", "/v1/models/", Access::KeyOrLoopbackTrust),
+        ("GET", "/v1/models/{*id}", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/chat/completions", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/tools/web_search", Access::KeyOrLoopbackTrust),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
@@ -61,6 +62,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
+        ("GET", "/admin/model-chat-template", Access::KeyOrCookie),
         (
             "POST",
             "/admin/library/remove",
@@ -306,6 +308,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             .replace("{*rest}", "app.js")
             .replace("{tag}", "0123456789ab")
             .replace("{*path}", "api/models")
+            .replace("{*id}", "org/name:Q4_K_M")
             .replace("{owner}", "Qwen")
             .replace("{name}", "Qwen3-4B-GGUF")
             .replace("{id}", "7")
@@ -325,6 +328,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
         } else if pattern.contains("{name}") {
             assert_eq!(params.get("name"), Some("Qwen3-4B-GGUF"));
+        } else if pattern.contains("{*id}") {
+            assert_eq!(params.get("id"), Some("org/name:Q4_K_M"));
         } else if pattern.contains("{id}") {
             assert_eq!(params.get("id"), Some("7"));
         } else if pattern.contains("{key}") {

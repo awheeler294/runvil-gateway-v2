@@ -418,3 +418,57 @@ changed.
 Left: `GET /v1/models/{id}` and the bare `org/repo` entry (16.36), the
 Hugging Face repo question (16.37), the folder keys of scan folders (with
 scan folders), the `--alias` name once question B1 is answered.
+
+## Done: 10 part (milestone 16.36)
+
+What the Gateway now does:
+- Decision 512: a model's server is started with `--alias <public name>`
+  and each request to it carries that name (S-9.9, S-4.2), so a chat
+  reply's `model` is a file's short name (`Hand-Q4_K_M`), streamed or not,
+  whether the chat named it by its short or its old full name. Models
+  named in the settings keep their own names.
+- `GET /v1/models/{id}` (S-9.6): `{id}` may hold `/`; `%XX` is decoded
+  (`+` kept), one trailing `/` dropped (decision 509). It takes exact
+  names, aliases (any letter case, giving the alias entry) and public
+  names, never forgiving names or location codes; it answers the very
+  entry the list shows. A name no model has: 404 `does not exist`; a model
+  the Gateway knows that is not listed now (not loaded, loading, died):
+  404 `is not ready to answer now`, a path the caller typed named by its
+  short name. Keyless callers on this computer may use it (S-3.2).
+- A Hugging Face repo's plain name (S-9.22): when the preferred quant
+  (S-9.14) of the models named `org/repo:QUANT` is listed, the list also
+  has `org/repo` right after it (decision 510), a copy with that quant in
+  `quant`. `org/repo` is matched at step 4 for every caller, on every
+  route that takes public names, and reaches the preferred quant even when
+  it is not loaded (then answering as an unloaded model does). Names that
+  count: not a location, not `ollama/...`, each repo part S-9.18's shape
+  (a `[[local_model]]` named so counts too). `/admin/status`'s `models`
+  leaves the plain-name entry out, as it does aliases.
+- `GET /admin/model-chat-template?model=` (S-9.19): the header's
+  `tokenizer.chat_template` of the model's first file, read without
+  loading it (the library's wait for a slow disk, one read per file);
+  `null` when the file is not on disk, has none, it is over 512 KiB, or
+  the name is no local model; 400 `malformed_request` for a missing
+  `model`, 400 `model_not_local` for an online model or its alias. Exact
+  name, alias or public name; no forgiving names. Any computer with the key
+  or the cookie (S-3.4); the cross-site check applies.
+- Model details now also take a repo's plain name (its preferred quant's
+  details), since it is a public name there too (S-9.11): so 16.37's
+  question to Hugging Face runs for `org/repo` only when no quant of it is
+  on the computer.
+
+Files: `llama/server/command.rs` (`server_name`), `chat.rs`,
+`library/names.rs` (`repo_of`, step 4), `llama/models/list.rs`, new
+`llama/models/one.rs`, `llama/models/routes.rs`, `library/gguf.rs`, new
+`library/template.rs`, `library.rs`, `library/routes.rs`, two examples,
+`docs/openapi.json`, the page's generated types, not-yet-built.txt; tests
+in `command-tests.rs`, `names-tests.rs`, `list-tests.rs`, new
+`one-tests.rs`, `gguf-tests.rs`, new `library/template-tests.rs`,
+`library-tests.rs`, the route, keyless, cross-site and access tests, and
+the outside tests `models/one_model.rs`, `models/chat_template.rs`,
+`models/short_alias.rs` (new), `forgiving.rs`, `routes.rs`, `access.rs`,
+`security/cross_site.rs`. `conformance/tests/models.rs` was split: its
+test of thinking and context moved to `models/entry_context.rs`.
+
+Left: the Hugging Face repo question (16.37); the folder keys of scan
+folders (with scan folders).

@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { SecretStatus, StagedChange, Thinking } from "./api-3.ts";
+import type { SecretStaged, SecretStatus, StagedChange, Thinking } from "./api-3.ts";
 
 /** `GET /admin/llama/release-notes`'s answer (S-13.28). */
 export interface LlamaReleaseNotes {
@@ -158,6 +158,12 @@ export type LocalModelsRead = LocalModels | LocalModel;
 /** `GET /admin/config-log`'s answer (E-1.19). */
 export interface LogAnswer {
   entries: ConfigLogEntry[];
+}
+
+/** `GET /admin/model-chat-template`'s answer (S-9.19). */
+export interface ModelChatTemplate {
+  model: string;
+  chat_template: string | null;
 }
 
 /** `GET /admin/model-info`'s answer for a local model (S-9.17). */
@@ -437,10 +443,3 @@ export interface SecretRequest {
 
 /** A write's answers, for the OpenAPI document only. */
 export type SecretResult = SecretStaged | DryRunAnswer;
-
-/** A write's answer (E-1.6). */
-export interface SecretStaged {
-  staged: string[];
-  revision: string;
-  secret: Secret;
-}

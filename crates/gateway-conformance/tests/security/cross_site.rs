@@ -23,6 +23,8 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/health", None),
         ("GET", "/v1/models", None),
         ("GET", "/v1/models/", None),
+        ("GET", "/v1/models/org/name:Q4_K_M", None),
+        ("GET", "/admin/model-chat-template?model=m", None),
         ("GET", "/admin/status", None),
         ("GET", "/admin/system", None),
         ("GET", "/admin/config", None),

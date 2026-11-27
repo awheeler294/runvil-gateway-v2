@@ -27,7 +27,7 @@ S-1.14  partly built: Linux and macOS (start times are not read there yet, so th
 S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is ever stopped there)
 S-1.16  partly built: Linux and macOS (nothing removed there yet)
 S-1.17  partly built: the restart count shown in `/admin/status` (`local_models`, S-10.25; it is counted); `POST /models/load` (S-4.13); the other routes that use a model (only chat is built)
-S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page; `GET /v1/models/{id}` (S-9.6)
+S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page
 S-1.19  partly built: only the load a chat request starts to restart a dead model server (S-1.17) is abandoned; loads by a request (`load_on_request`, S-10.2); other requests do not wait on a load (they are answered `model_loading`), so none starts a fresh one
 S-1.20  partly built: the warning when one does not exit within 5 seconds is built but has no test
 S-1.21
@@ -55,7 +55,7 @@ S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; t
 S-2.32  partly built: the keys with an effect have it only as their sections are built
 S-2.33  partly built: the shared safe writer is built and used for every settings file but the named-key file (S-3.16), which comes with its feature
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
-S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
@@ -201,22 +201,19 @@ S-8.30
 S-9.1  partly built: live-transcription models (feature 32)
 S-9.2  partly built: `images` (always `false` until pictures work, feature 19); `max_context` (needs the fitting plan, feature 13)
 S-9.3  partly built: live-transcription models' entries (S-23); online models' are built
-S-9.6
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
-S-9.9  partly built: the model server is still started with `--alias <model name>` (owner question B1, so replies name a file found on disk by its path); `GET /v1/models/{id}`, `GET /models`, `/health`'s `models` and `/props` use public names as they are built
-S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat and model details, then public names with the loaded model first, then forgiving names with the key or the cookie on chat and the load routes); the other routes
-S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
-S-9.12  partly built: requests by alias on the routes not built yet (`GET /v1/models/{id}`, S-9.6, and the other rows of S-9.11)
+S-9.9  partly built: `GET /models`, `/health`'s `models`, `/props` and `POST /models/load` and `/models/unload` use public names as they are built
+S-9.10  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat, one model and the model detail routes, then public names with the loaded model first and repos' plain names, then forgiving names with the key or the cookie on chat and the load routes); the other routes
+S-9.11  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
+S-9.12  partly built: requests by alias on the routes not built yet (the other rows of S-9.11)
 S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
 S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23
-S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by loading (S-10, S-15)
+S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, and `expert_count` (for later features); use by loading (S-10, S-15)
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; `load_settings` gives only the context
 S-9.18
-S-9.19
 S-9.20
 S-9.21
-S-9.22
 S-9.23
 S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load (S-1.19), which do not exist yet; the states shown in `/admin/status` `local_models` (S-10.25), `/health` and `GET /models`
 S-10.2

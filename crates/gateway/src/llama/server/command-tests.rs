@@ -30,3 +30,25 @@ fn s1_7_s11_6_the_key_and_the_loads_environment_are_set() {
     let built = command(Path::new("llama-server"), &args, "k", &[]);
     assert_eq!(built.get_envs().count(), 1);
 }
+
+#[test]
+fn s9_9_s1_7_the_model_server_is_started_with_the_public_name() {
+    let file = r"C:\Users\someone\.runvil\models\Hand-Q4_K_M.gguf";
+    let given = super::arguments(file, Path::new(file), 8123, &[]);
+    let at = given.iter().position(|arg| arg == "--alias").unwrap();
+    assert_eq!(given[at + 1], "Hand-Q4_K_M");
+    assert!(
+        !given
+            .iter()
+            .skip(at + 1)
+            .any(|arg| arg.to_string_lossy().contains("someone")),
+        "{given:?}"
+    );
+    // Other names are their own public names.
+    for name in ["m:Q4", "acme/Tiny-GGUF:Q4_K_M"] {
+        let given = super::arguments(name, Path::new("C:/m.gguf"), 1, &[]);
+        assert_eq!(given[7], name);
+        assert_eq!(super::server_name(name), name);
+    }
+    assert_eq!(super::server_name(file), "Hand-Q4_K_M");
+}

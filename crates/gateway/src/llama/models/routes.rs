@@ -1,5 +1,6 @@
-//! The routes the local models sign up: `GET /v1/models`, and the same
-//! list with a trailing `/` (S-9.1).
+//! The routes the local models sign up: `GET /v1/models`, the same list
+//! with a trailing `/` (S-9.1), and one model of it, `GET
+//! /v1/models/{id}` (S-9.6).
 
 use std::sync::Arc;
 
@@ -9,11 +10,13 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
-use super::list::List;
+use super::list::{Entry, List};
+use super::one::One;
+use crate::auth::decode;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route};
 
 /// The list's answer when it works.
 const LISTED: &[Answer] = &[Answer {
@@ -39,7 +42,7 @@ static MODELS: Route = Route {
     doc: Operation {
         id: "list_models",
         description: "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. \
-            A model loaded from a file found on disk is listed by its short public name, never its path; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. \
+            A model loaded from a file found on disk is listed by its short public name, never its path; a Hugging Face repo's preferred quant also appears under the repo's plain name (org/repo), and each alias as a copy of its model's entry with alias_for; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. \
             It changes nothing, starts no model and reads no file. \
             A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         tag: Tag::ModelList,
@@ -76,6 +79,39 @@ static MODELS_SLASH: Route = Route {
     },
 };
 
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static ONE_MODEL: Route = Route {
+    method: "GET",
+    pattern: "/v1/models/{*id}",
+    access: Access::KeyOrLoopbackTrust,
+    handler: one_model,
+    lists_problems: false,
+    doc: Operation {
+        id: "get_model",
+        description: "Gives one model of list_models, exactly the entry the list shows for it: an alias gives its alias entry. \
+            The id may hold slashes (org/repo:QUANT); it is an exact name, an alias (any letter case) or the public name the list shows, never a shortened or differently cased name. \
+            It changes nothing, starts no model and reads no file. \
+            A model the Gateway knows that cannot answer now gets 404 model_not_found saying it is not ready; to load it, use load_model.",
+        tag: Tag::ModelList,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The model's entry.",
+            content: Content::Json {
+                schema: schema::<Entry<'static>>,
+                example: include_str!("examples/get_model.json"),
+            },
+        }],
+    },
+};
+
 /// `GET /v1/models`: the models that can answer now (C-5.1, S-9.1), in the
 /// library's order, read without the disk.
 fn models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
@@ -84,6 +120,51 @@ fn models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let order = gate.library.order();
         let aliases = gate.library.aliases();
         answer(gate.models.list_with(&online.models, &order, &aliases))
+    })
+}
+
+/// The model `{id}` names in a path: one trailing `/` dropped (decision
+/// 509), then each `%XX` decoded, `+` kept as it is; as it came when that
+/// is not UTF-8.
+pub(super) fn id_of(raw: &str) -> String {
+    let raw = raw.strip_suffix('/').unwrap_or(raw);
+    decode(&raw.replace('+', "%2B")).unwrap_or_else(|| raw.to_owned())
+}
+
+/// `GET /v1/models/{id}`: one model of the list (S-9.6).
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the registry's handlers take the request by value"
+)]
+fn one_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let raw = request
+        .extensions()
+        .get::<Params>()
+        .and_then(|params| params.get("id"))
+        .unwrap_or_default()
+        .to_owned();
+    Box::pin(async move {
+        let given = id_of(&raw);
+        let online = gate.chat.providers.get();
+        let order = gate.library.order();
+        let aliases = gate.library.aliases();
+        let not_found = |message: String| {
+            ApiError::new(
+                StatusCode::NOT_FOUND,
+                ErrorType::InvalidRequest,
+                "model_not_found",
+                message,
+            )
+            .into_response()
+        };
+        match gate.models.one(&given, &online.models, &order, &aliases) {
+            Ok(One::Entry(body)) => json(StatusCode::OK, body),
+            Ok(One::Unknown(name)) => not_found(format!("The model `{name}` does not exist.")),
+            Ok(One::NotReady(name)) => {
+                not_found(format!("The model `{name}` is not ready to answer now."))
+            }
+            Err(reason) => answer(Err(reason)),
+        }
     })
 }
 

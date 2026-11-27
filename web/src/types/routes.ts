@@ -30,6 +30,7 @@ export interface Routes {
     | "/admin/llama/update"
     | "/admin/load-progress"
     | "/admin/local-models"
+    | "/admin/model-chat-template"
     | "/admin/model-info"
     | "/admin/model-path"
     | "/admin/models"
@@ -48,7 +49,8 @@ export interface Routes {
     | "/health"
     | "/openapi.json"
     | "/v1/models"
-    | "/v1/models/";
+    | "/v1/models/"
+    | `/v1/models/${string}`;
   POST:
     | "/admin/aliases"
     | "/admin/caches/clear"

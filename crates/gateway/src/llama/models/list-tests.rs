@@ -88,9 +88,17 @@ fn s9_1_the_entries_come_first_then_the_other_local_models_in_the_librarys_order
     );
     let order = strings(&["second", "first", "a/found:Q4_0", "z/found:Q8_0"]);
     let body = models.list_with(&[], &order, &[]).unwrap();
+    // Each repo's plain name follows its quant's entry (S-9.22).
     assert_eq!(
         ids(&body),
-        ["second", "first", "a/found:Q4_0", "z/found:Q8_0"]
+        [
+            "second",
+            "first",
+            "a/found:Q4_0",
+            "a/found",
+            "z/found:Q8_0",
+            "z/found"
+        ]
     );
     // A model the library's last list does not hold yet comes last, in
     // the order it loaded.
@@ -99,7 +107,14 @@ fn s9_1_the_entries_come_first_then_the_other_local_models_in_the_librarys_order
         .unwrap();
     assert_eq!(
         ids(&body),
-        ["second", "first", "z/found:Q8_0", "a/found:Q4_0"]
+        [
+            "second",
+            "first",
+            "z/found:Q8_0",
+            "z/found",
+            "a/found:Q4_0",
+            "a/found"
+        ]
     );
 }
 
@@ -340,4 +355,45 @@ fn s10_27_s9_1_a_removed_entry_still_answering_stays_listed_until_it_stops() {
     models.removing("m");
     // The apply took it out of the library's order.
     assert_eq!(ids(&models.list_with(&[], &[], &[]).unwrap()), ["m"]);
+}
+
+#[test]
+fn s9_22_s9_4_a_repo_s_plain_name_follows_its_preferred_quant_s_entry() {
+    let q4 = "acme/Tiny-GGUF:Q4_K_M";
+    let q8 = "acme/Tiny-GGUF:Q8_0";
+    let models = Models::new([q8.to_owned(), q4.to_owned(), "entry".to_owned()], 7);
+    let file = FileFacts {
+        embedding: false,
+        quant: Some("from the header".to_owned()),
+        native_context: Some(40_960),
+    };
+    models.ready(q4, listing(file), upstream());
+    ready(&models, &["entry"]);
+    let order = strings(&[q8, q4, "entry"]);
+    let aliases = [alias("tiny", "acme/Tiny-GGUF")];
+    let body = models.list_with(&[], &order, &aliases).unwrap();
+    assert_eq!(ids(&body), [q4, "acme/Tiny-GGUF", "entry", "tiny"]);
+    let list: Value = serde_json::from_slice(&body).unwrap();
+    let data = list["data"].as_array().unwrap();
+    // A copy of its quant's entry, with the quant in `quant`.
+    let mut copied = data[1].clone();
+    assert_eq!(copied["quant"], "Q4_K_M", "{copied}");
+    let object = copied.as_object_mut().unwrap();
+    object.insert("id".to_owned(), json!(q4));
+    object.insert("quant".to_owned(), json!("from the header"));
+    assert_eq!(copied, data[0]);
+    // An alias of the plain name copies the quant's entry.
+    assert_eq!(data[3]["alias_for"], q4, "{}", data[3]);
+    // `/admin/status`'s `models` stays the models' own ids.
+    assert_eq!(models.listed_ids(&order, &[], &aliases), [q4, "entry"]);
+    // Only when the preferred quant is listed.
+    let models = Models::new([q8.to_owned(), q4.to_owned()], 7);
+    ready(&models, &[q8]);
+    let body = models.list_with(&[], &order, &[]).unwrap();
+    assert_eq!(ids(&body), [q8]);
+    // A model named exactly so keeps the name.
+    let models = Models::new([q4.to_owned(), "acme/Tiny-GGUF".to_owned()], 7);
+    ready(&models, &[q4]);
+    let order = strings(&[q4, "acme/Tiny-GGUF"]);
+    assert_eq!(ids(&models.list_with(&[], &order, &[]).unwrap()), [q4]);
 }

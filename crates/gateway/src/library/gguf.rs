@@ -1,5 +1,6 @@
 //! Reading a model file's GGUF header (S-9.16): the keys S-9.16's rules
-//! use, and whether a tensor is named `cls.*`.
+//! use, and whether a tensor is named `cls.*`; and, on its own, the
+//! built-in chat template (S-9.19).
 //!
 //! A model file is outside input, so the reader never trusts it: it reads
 //! at most [`READ_LIMIT`] bytes, checks every count and length against what
@@ -31,6 +32,9 @@ const ARCHITECTURE_KEY_LIMIT: usize = 256;
 
 /// The longest text value kept; longer ones are skipped.
 const STRING_LIMIT: u64 = 4 * 1024;
+
+/// The longest built-in chat template answered (S-9.19): 512 KiB.
+pub(crate) const TEMPLATE_LIMIT: u64 = 512 * 1024;
 
 /// How deep arrays may nest.
 const NESTING_LIMIT: u32 = 3;
@@ -194,18 +198,24 @@ fn fixed_size(kind: u32) -> Option<u64> {
     }
 }
 
-/// The header of the file at `path`, or `None` when it is not a file or
-/// not GGUF.
-pub(crate) fn read(path: &Path) -> Option<Header> {
+/// The file at `path`, read through a buffer, when it is a file.
+fn open(path: &Path) -> Option<BufReader<File>> {
     let file = File::open(path).ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
-    parse(BufReader::new(file))
+    Some(BufReader::new(file))
 }
 
-/// The header read from `source`, or `None` when it is not GGUF.
-pub(crate) fn parse(source: impl Read) -> Option<Header> {
+/// The header of the file at `path`, or `None` when it is not a file or
+/// not GGUF.
+pub(crate) fn read(path: &Path) -> Option<Header> {
+    parse(open(path)?)
+}
+
+/// `source` read as GGUF up to its keys: the reader, the number of
+/// tensors and the number of keys; `None` when it is not GGUF.
+fn start<R: Read>(source: R) -> Option<(Limited<R>, u64, u64)> {
     let mut reader = Limited {
         inner: source,
         left: READ_LIMIT,
@@ -219,6 +229,34 @@ pub(crate) fn parse(source: impl Read) -> Option<Header> {
     }
     let tensor_count = reader.u64().ok()?;
     let key_count = reader.u64().ok()?;
+    Some((reader, tensor_count, key_count))
+}
+
+/// The built-in chat template, `tokenizer.chat_template` (S-9.19), of the
+/// file at `path`; `None` as [`template`] says.
+pub(crate) fn read_template(path: &Path) -> Option<String> {
+    template(open(path)?)
+}
+
+/// The built-in chat template read from `source` (S-9.19); `None` when
+/// it is not GGUF, has none, or the template is not text or is over
+/// [`TEMPLATE_LIMIT`]. The other keys are skipped as [`parse`] skips them.
+pub(crate) fn template(source: impl Read) -> Option<String> {
+    let (mut reader, _, key_count) = start(source)?;
+    for _ in 0..key_count {
+        let key = reader.text(KEY_LIMIT).ok()?.unwrap_or_default();
+        let kind = reader.u32().ok()?;
+        if key == "tokenizer.chat_template" && kind == STRING {
+            return reader.text(TEMPLATE_LIMIT).ok()?;
+        }
+        reader.value(kind, 0).ok()?;
+    }
+    None
+}
+
+/// The header read from `source`, or `None` when it is not GGUF.
+pub(crate) fn parse(source: impl Read) -> Option<Header> {
+    let (mut reader, tensor_count, key_count) = start(source)?;
     let mut header = Header::default();
     // Numbers of keys `<arch>.<field>`, resolved once the architecture is
     // known (it may come after them).

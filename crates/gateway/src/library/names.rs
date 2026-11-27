@@ -13,6 +13,7 @@ use super::Library;
 use super::forgiving::{Forgiven, Keyed, Missing, forgive};
 use super::hide::{is_location, public_name};
 use super::known::Known;
+use crate::download::label::preferred;
 use crate::settings::alias::Alias;
 
 /// Which forms of name a route takes beside exact and public names
@@ -65,7 +66,8 @@ impl Matcher<'_> {
     /// [`Forms::Codes`], a location code; (3) with [`Forms::Aliases`], an
     /// alias, its `model` then looked up by steps 1 and 4 only; (4) the
     /// public name of models named by their location, exact text, the
-    /// loaded one first, else the first in the library's order; (5) when
+    /// loaded one first, else the first in the library's order, then a
+    /// repo's plain name (S-9.22); (5) when
     /// [`Self::forgiving`] is given, a forgiving name (S-9.13).
     pub(crate) fn reach(&self, given: &str, forms: Forms) -> Reached {
         if let Some(reached) = self.exact(given) {
@@ -115,15 +117,35 @@ impl Matcher<'_> {
     }
 
     /// Step 4: of the models named by their location whose public name is
-    /// `given`, the loaded one, else the first.
+    /// `given`, the loaded one, else the first; else, for a repo's plain
+    /// name `org/repo`, the preferred quant of the models named
+    /// `org/repo:QUANT` (S-9.14, S-9.22), loaded or not.
     fn public(&self, given: &str) -> Option<Reached> {
         let mut named = self
             .local
             .iter()
             .filter(|name| has_public_name(name, given));
-        let first = named.clone().next()?;
+        let Some(first) = named.clone().next() else {
+            return self.bare(given);
+        };
         let chosen = named.find(|name| (self.loaded)(name)).unwrap_or(first);
         Some(Reached::Local(chosen.clone()))
+    }
+
+    /// The preferred quant of the repo `given` names by its plain name
+    /// (S-9.22), exact text.
+    fn bare(&self, given: &str) -> Option<Reached> {
+        let members: Vec<(&String, &str)> = self
+            .local
+            .iter()
+            .filter_map(|name| match repo_of(name) {
+                Some((repo, quant)) if repo == given => Some((name, quant)),
+                _ => None,
+            })
+            .collect();
+        let labels: Vec<&str> = members.iter().map(|(_, quant)| *quant).collect();
+        let (name, _) = members.get(preferred(&labels)?)?;
+        Some(Reached::Local((*name).clone()))
     }
 }
 
@@ -207,6 +229,28 @@ fn named_alias<'a>(aliases: &'a [Alias], given: &str) -> Option<&'a Alias> {
     aliases
         .iter()
         .find(|alias| alias.name.eq_ignore_ascii_case(wanted))
+}
+
+/// The repo `org/repo` and quant of a Hugging Face repo's model, one named
+/// `org/repo:QUANT` (S-9.8, S-9.22): each part of the repo letters, digits,
+/// `-`, `_` and `.`, and not `.` or `..` (S-9.18's shape), a quant after
+/// the last `:`; never a location, nor an Ollama tag (`ollama/...`).
+pub(crate) fn repo_of(name: &str) -> Option<(&str, &str)> {
+    if is_location(name) {
+        return None;
+    }
+    let (repo, quant) = name.rsplit_once(':')?;
+    let (org, model) = repo.split_once('/')?;
+    let part = |part: &str| {
+        !part.is_empty()
+            && part != "."
+            && part != ".."
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
+    (part(org) && part(model) && org != "ollama" && !quant.trim().is_empty())
+        .then_some((repo, quant))
 }
 
 /// Whether `name` is a location whose public name is `given`.

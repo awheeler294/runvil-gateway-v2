@@ -1,7 +1,9 @@
 //! The routes the library area signs up: `GET /admin/library` (S-9.7),
 //! `GET /admin/model-info?model=` (S-9.17) and `GET /admin/orphans`
 //! (S-19.27), for this computer only (C-10.4, S-3.4), with the key or the
-//! sign-in cookie (S-3.6). Only the sign-in cookie sees paths (S-3.9).
+//! sign-in cookie (S-3.6), and `GET /admin/model-chat-template?model=`
+//! (S-9.19), for any computer with either. Only the sign-in cookie sees
+//! paths (S-3.9).
 
 use std::sync::Arc;
 
@@ -145,6 +147,87 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 format!("The model `{missing}` does not exist."),
             )
             .into_response(),
+        }
+    })
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static MODEL_CHAT_TEMPLATE: Route = Route {
+    method: "GET",
+    pattern: "/admin/model-chat-template",
+    access: Access::KeyOrCookie,
+    handler: model_chat_template,
+    lists_problems: false,
+    doc: Operation {
+        id: "get_model_chat_template",
+        description: "Gives the chat template stored in a local model's file, read without loading it: the same template its model server reports once loaded. \
+            It is null when the file is not on this computer, holds no template, the template is over 512 KiB, or the name is no local model. \
+            It changes nothing. \
+            For the model's other details, use get_model_info instead.",
+        tag: Tag::ModelList,
+        marks: Marks::READ,
+        query: &[Parameter {
+            name: "model",
+            description: "The model's name, alias or the public name list_models shows.",
+            required: true,
+            schema: schema::<String>,
+            example: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+        }],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The model's built-in chat template, or null.",
+            content: Content::Json {
+                schema: schema::<ChatTemplate>,
+                example: include_str!("examples/get_model_chat_template.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/model-chat-template`'s answer (S-9.19).
+#[derive(Serialize, JsonSchema)]
+#[schemars(rename = "ModelChatTemplate")]
+pub(crate) struct ChatTemplate {
+    /// The name as given.
+    model: String,
+    /// The template stored in the model's file, or `null`.
+    chat_template: Option<String>,
+}
+
+/// `GET /admin/model-chat-template?model=`: a local model's built-in chat
+/// template (S-9.19), from any computer with the key or the cookie (S-3.4).
+fn model_chat_template(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let given = query_value(parts.uri.query().unwrap_or_default(), "model")
+        .filter(|model| !model.is_empty());
+    Box::pin(async move {
+        let Some(given) = given else {
+            return ApiError::malformed("`model` is required").into_response();
+        };
+        // An online model, by its name or an alias of it (S-9.10, S-9.11).
+        let alias = gate.library.alias_model(&given);
+        let online = |name: &str| gate.chat.providers.has(name);
+        if online(&given) || alias.as_deref().is_some_and(online) {
+            return crate::chat::online::not_local(&given, false).into_response();
+        }
+        match Arc::clone(&gate.library).chat_template(&given).await {
+            Ok(chat_template) => json(
+                StatusCode::OK,
+                serde_json::to_vec(&ChatTemplate {
+                    model: given,
+                    chat_template,
+                })
+                .unwrap_or_default(),
+            ),
+            Err(reason) => failed(&format!(
+                "reading the model's chat template failed: {reason}"
+            )),
         }
     })
 }

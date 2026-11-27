@@ -248,13 +248,15 @@ async fn s9_17_s9_16_details_read_the_header() {
             }
         })
     );
-    assert!(
-        Arc::clone(&library)
-            .details("acme/Vision-GGUF".to_owned())
-            .await
-            .unwrap()
-            .is_none()
-    );
+    // The repo's plain name is its preferred quant's (S-9.22, S-9.11).
+    let plain = Arc::clone(&library)
+        .details("acme/Vision-GGUF".to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+    let plain = serde_json::to_value(&plain).unwrap();
+    assert_eq!(plain["model"], "acme/Vision-GGUF");
+    assert_eq!(plain["name"], "acme/Vision-GGUF:Q4_K_M");
     assert!(
         Arc::clone(&library)
             .details("nothing".to_owned())

@@ -1,6 +1,7 @@
-//! Every local model on the computer, `GET /admin/library` (S-9.7), and
-//! one model's details, `GET /admin/model-info?model=` (S-9.17). Its routes
-//! are in [`routes`].
+//! Every local model on the computer, `GET /admin/library` (S-9.7), one
+//! model's details, `GET /admin/model-info?model=` (S-9.17), and its
+//! built-in chat template ([`template`], S-9.19). Its routes are in
+//! [`routes`].
 //!
 //! The library is the `[[local_model]]` entries, in the file's order,
 //! then the models found on disk ([`disk`]): the versions the Gateway
@@ -45,6 +46,7 @@ mod routes;
 pub(crate) mod shared;
 mod suggested;
 pub(crate) mod target;
+mod template;
 
 pub(crate) use context_note::{FOUND_CONTEXT, short_context_note};
 
@@ -155,6 +157,8 @@ pub(crate) struct Library {
     scans: Shared<(), Vec<Known>>,
     /// The header reads under way, by file.
     reads: Shared<PathBuf, Option<Header>>,
+    /// The chat template reads under way, by file (S-9.19).
+    templates: Shared<PathBuf, Option<String>>,
     /// The last list a scan gave.
     last: Mutex<Option<Vec<Known>>>,
     /// How long a request waits for the disk.
@@ -191,6 +195,7 @@ impl Library {
             headers: Mutex::new(HashMap::new()),
             scans: Shared::new(),
             reads: Shared::new(),
+            templates: Shared::new(),
             last: Mutex::new(None),
             wait: WAIT,
             opener: reveal::opener::Opener::default(),

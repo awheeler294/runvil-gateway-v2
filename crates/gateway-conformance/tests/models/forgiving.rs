@@ -57,11 +57,13 @@ fn s9_13_s9_14_s9_10_s9_11_s9_15_s3_2_forgiving_names_with_the_key_and_never_wit
     assert_no_path(&setup.home, &text);
     wait_for_list(&found, &["Qwen3-8B-Q8_0"]);
     // Chat: the file's name in another letter case reaches it, and its
-    // model server gets the model's own name.
+    // model server gets the name it was started with, the model's public
+    // name (decision 512).
     let (status, text) = with_key(&found, CHAT, "qwen3-8b-q8_0");
     assert_eq!(status, 200, "{text}");
     let sent: Value = serde_json::from_str(&chats(&setup).last().unwrap().body).unwrap();
-    assert_eq!(sent["model"], q8.to_string_lossy().as_ref(), "{sent}");
+    assert_eq!(sent["model"], "Qwen3-8B-Q8_0", "{sent}");
+    assert!(q8.is_file());
     wait_for_log(&setup.home, "model \"qwen3-8b-q8_0\" matched model \"");
     // A tag: the preferred quant, which is not loaded (S-10.3).
     let (status, text) = with_key(&found, CHAT, "Qwen3-8B:latest");

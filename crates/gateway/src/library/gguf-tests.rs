@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Header, READ_LIMIT, parse, read};
+use super::{Header, READ_LIMIT, TEMPLATE_LIMIT, parse, read, template};
 use crate::llama::scratch::Scratch;
 
 /// A GGUF header under construction, little-endian, version 3.
@@ -341,4 +341,38 @@ fn s9_16_names_repeated_by_a_hostile_file_are_kept_once_each_and_long_ones_never
         header.context_length, None,
         "an architecture key that long is not kept"
     );
+}
+
+#[test]
+fn s9_19_s9_16_the_built_in_chat_template_is_read_up_to_512_kib() {
+    assert_eq!(
+        template(&qwen3().bytes()[..]).as_deref(),
+        Some("{{ messages }}")
+    );
+    // None in the header, a file that is not GGUF, a template that is not
+    // text or is over 512 KiB (524,288 bytes): none.
+    let without = Builder::new().string("general.architecture", "qwen3");
+    assert_eq!(template(&without.bytes()[..]), None);
+    assert_eq!(template(&b"not a model"[..]), None);
+    let number = Builder::new().u32("tokenizer.chat_template", 3);
+    assert_eq!(template(&number.bytes()[..]), None);
+    assert_eq!(TEMPLATE_LIMIT, 524_288);
+    let at_limit = "x".repeat(524_288);
+    let big = Builder::new().string("tokenizer.chat_template", &at_limit);
+    assert_eq!(
+        template(&big.bytes()[..]).map(|text| text.len()),
+        Some(524_288)
+    );
+    let over = format!("{at_limit}y");
+    let big = Builder::new().string("tokenizer.chat_template", &over);
+    assert_eq!(template(&big.bytes()[..]), None);
+    // From a file on disk.
+    let scratch = Scratch::new("gguf-template");
+    let file = scratch.join("m.gguf");
+    std::fs::write(&file, qwen3().bytes()).unwrap();
+    assert_eq!(
+        super::read_template(&file).as_deref(),
+        Some("{{ messages }}")
+    );
+    assert_eq!(super::read_template(&scratch.join("missing.gguf")), None);
 }

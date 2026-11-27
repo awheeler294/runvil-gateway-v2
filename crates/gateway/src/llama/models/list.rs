@@ -5,6 +5,8 @@
 //! fields and what its file said ([`super::fields`]); then the online
 //! models in `[[model]]` order (S-9.3, S-16.3); then one entry per alias
 //! whose model is listed, a copy of its model's with `alias_for` (S-9.4).
+//! A Hugging Face repo's preferred quant (S-9.14) is also listed under the
+//! repo's plain name `org/repo`, right after its own entry (S-9.22).
 //! No two entries share an `id`: only the model a request naming it
 //! reaches keeps it ([`crate::library::names::Matcher`]), and an alias
 //! wins over a file's public name. Nothing is read from disk.
@@ -18,7 +20,7 @@ use serde_json::{Map, Value};
 
 use super::{Listing, Models, State};
 use crate::library::hide::public_name;
-use crate::library::names::{Forms, Matcher, Reached};
+use crate::library::names::{Forms, Matcher, Reached, repo_of};
 use crate::llama::template::Thinking;
 use crate::settings::alias::Alias;
 use crate::settings::online::OnlineModel;
@@ -125,7 +127,12 @@ pub(crate) struct List<'a> {
 }
 
 /// A listed local model: its `id`, its context and its listing.
-type Shown = (String, u32, Listing);
+pub(super) type Shown = (String, u32, Listing);
+
+/// A listed local entry: the model's own name and what is shown. Its `id`
+/// is the model's public name, or, for a repo's plain-name entry (S-9.22),
+/// `org/repo`.
+pub(super) type Row = (String, Shown);
 
 /// The model entry an alias's entry copies (S-9.4).
 enum Of {
@@ -137,8 +144,8 @@ enum Of {
 
 /// An alias's entry (S-9.4): the alias's name, the listed `id` of its
 /// model, and the entry it copies.
-struct Aliased {
-    name: String,
+pub(super) struct Aliased {
+    pub(super) name: String,
     alias_for: String,
     of: Of,
 }
@@ -147,7 +154,7 @@ impl Models {
     /// The ready models with their listings and known contexts, each with
     /// its name, in the library's order `order` (a model it does not hold
     /// yet after those, in the order the states know it).
-    fn ready_in(&self, order: &[String]) -> Vec<Shown> {
+    pub(super) fn ready_in(&self, order: &[String]) -> Vec<Shown> {
         let entries = self
             .0
             .entries
@@ -173,21 +180,14 @@ impl Models {
     /// or an alias has, is left out, and of several files with one public
     /// name the first stays; then the aliases in `aliases` whose model is
     /// listed, in their order.
-    fn shown(
+    pub(super) fn shown(
         &self,
         order: &[String],
         online: &[OnlineModel],
         aliases: &[Alias],
-    ) -> (Vec<Shown>, Vec<Aliased>) {
+    ) -> (Vec<Row>, Vec<Aliased>) {
         let ready = self.ready_in(order);
-        // A removed entry still answering is listed until it stops (S-10.27).
-        let mut local = self.known_in(order);
-        for (name, _, _) in &ready {
-            if !local.contains(name) {
-                local.push(name.clone());
-            }
-        }
-        let online_names: Vec<String> = online.iter().map(|model| model.name.clone()).collect();
+        let (local, online_names) = self.names_in(order, online, &ready);
         let loaded = |name: &str| self.is_ready(name);
         let matcher = Matcher {
             local: &local,
@@ -197,13 +197,25 @@ impl Models {
             code: &|_| None,
             forgiving: None,
         };
-        let mut shown: Vec<Shown> = Vec::new();
+        let mut shown: Vec<Row> = Vec::new();
+        let reaches = |id: &str, name: &str, shown: &[Row]| {
+            matcher.alias(id).is_none()
+                && matcher.reach(id, Forms::Aliases) == Reached::Local(name.to_owned())
+                && !shown.iter().any(|(_, (other, _, _))| other == id)
+        };
         for (name, context, listing) in &ready {
             let id = public_name(name);
-            let reaches = matcher.alias(&id).is_none()
-                && matcher.reach(&id, Forms::Aliases) == Reached::Local(name.clone());
-            if reaches && !shown.iter().any(|(other, _, _)| *other == id) {
-                shown.push((id, *context, listing.clone()));
+            if reaches(&id, name, &shown) {
+                shown.push((name.clone(), (id, *context, listing.clone())));
+            }
+            // A repo's plain name, right after its preferred quant (S-9.22,
+            // decision 510), with that quant in `quant`.
+            if let Some((repo, quant)) = repo_of(name)
+                && reaches(repo, name, &shown)
+            {
+                let mut listing = listing.clone();
+                listing.file.quant = Some(quant.to_owned());
+                shown.push((name.clone(), (repo.to_owned(), *context, listing)));
             }
         }
         let mut copies: Vec<Aliased> = Vec::new();
@@ -219,7 +231,7 @@ impl Models {
                     .map(|at| (name, Of::Online(at))),
                 Reached::Dangling(_) | Reached::Nothing | Reached::QuantMissing(_) => None,
             };
-            let taken = shown.iter().any(|(id, _, _)| *id == alias.name)
+            let taken = shown.iter().any(|(_, (id, _, _))| *id == alias.name)
                 || online_names.contains(&alias.name)
                 || copies.iter().any(|other| other.name == alias.name);
             if let Some((alias_for, of)) = of.filter(|_| !taken) {
@@ -233,9 +245,29 @@ impl Models {
         (shown, copies)
     }
 
+    /// Every local model a request could name, the ready ones the library
+    /// does not hold included (a removed entry still answering is listed
+    /// until it stops, S-10.27), and the online models' names.
+    pub(super) fn names_in(
+        &self,
+        order: &[String],
+        online: &[OnlineModel],
+        ready: &[Shown],
+    ) -> (Vec<String>, Vec<String>) {
+        let mut local = self.known_in(order);
+        for (name, _, _) in ready {
+            if !local.contains(name) {
+                local.push(name.clone());
+            }
+        }
+        let online_names = online.iter().map(|model| model.name.clone()).collect();
+        (local, online_names)
+    }
+
     /// The `id`s `GET /v1/models` lists now for the local models, in its
     /// order (`models`, S-10.24), with the library's order `order` and the
-    /// online models `online`.
+    /// online models `online`: each model's own entry, not a repo's
+    /// plain-name entry (S-9.22) nor an alias's.
     pub(crate) fn listed_ids(
         &self,
         order: &[String],
@@ -245,7 +277,8 @@ impl Models {
         self.shown(order, online, aliases)
             .0
             .into_iter()
-            .map(|(id, _, _)| id)
+            .filter(|(name, (id, _, _))| *id == public_name(name))
+            .map(|(_, (id, _, _))| id)
             .collect()
     }
 
@@ -287,7 +320,7 @@ impl Models {
     ) -> Result<Vec<u8>, String> {
         let (listed, copies) = self.shown(order, online, aliases);
         let body = |extras: bool| {
-            let local = listed.iter().map(|(id, context, listing)| {
+            let local = listed.iter().map(|(_, (id, context, listing))| {
                 self.local_entry(id, (*context, listing), extras, None)
             });
             let online_entries = online
