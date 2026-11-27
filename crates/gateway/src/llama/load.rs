@@ -118,13 +118,14 @@ impl Loader {
     /// thread, until it is ready, has failed or is cancelled. `projector`
     /// counts toward the bytes to load (S-10.22). `own_limit` is a model
     /// found on disk's own context limit below 32,768 tokens, for its load
-    /// report's note (S-11.4, S-12.37).
+    /// report's note (S-11.4, S-12.37); `quant` the quant of the name it
+    /// was downloaded or cached as, for the model list (S-9.16).
     pub(crate) fn load(
         &self,
         program: &Path,
         model: &LocalModel,
         file: &Path,
-        (projector, own_limit): (Option<&Path>, Option<u32>),
+        (projector, own_limit, quant): (Option<&Path>, Option<u32>, Option<&str>),
     ) -> Outcome {
         let name = model.name.as_str();
         if self.models.is_stopping() {
@@ -179,7 +180,9 @@ impl Loader {
             .and_then(|runtime| runtime.block_on(self.fallback.start(&launch, &self.models)));
         let outcome = match started {
             Ok(started) => {
-                let fields = Fields::of(model);
+                // What the list shows of its file, read now (decision 506).
+                let facts = crate::library::facts::at_load(model, file, quant);
+                let fields = Fields::of(model, facts.embedding);
                 let listing = Listing {
                     context: started.context.or(model.context),
                     thinking: Thinking::of(
@@ -189,6 +192,7 @@ impl Loader {
                     ),
                     own_limit,
                     fields,
+                    file: facts,
                 };
                 if listing.context.is_none() {
                     tracing::warn!(

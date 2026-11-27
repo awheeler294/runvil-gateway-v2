@@ -2,9 +2,9 @@
 //! S-4.2, S-4.3).
 //!
 //! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
-//! The model is chosen by its exact name, or, with no `model`, as S-4.1
-//! says. A known model that is not ready is answered at once, before any
-//! stream starts (S-10.3): 503 `model_provisioning` while it downloads
+//! The model is chosen by its exact name or a model file's public name
+//! (S-9.9), or, with no `model`, as S-4.1 says. A known model that is not
+//! ready is answered at once, before any stream starts (S-10.3): 503 `model_provisioning` while it downloads
 //! (S-18.34) and, for a start-up model, while llama.cpp is installed
 //! automatically (S-13.41), `model_loading` while it starts, `model_not_loaded`
 //! otherwise, each with `Retry-After: 5` (C-11.3). A ready model's server
@@ -47,6 +47,7 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::Credential;
+use crate::library::hide::{hide_paths, is_location, public_name};
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 
@@ -135,7 +136,7 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
         let started = tokio::time::Instant::now();
         return online::answer(&gate.chat, &name, request, keyless, started).await;
     }
-    let name = choose(&gate.models, &request)?;
+    let name = choose(&gate.models, &gate.library.order(), &request)?;
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
     // The first-word clock starts here (S-8.5).
@@ -144,12 +145,22 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     let response = match sent {
         // The request certainly never left: sent once more, to a model
         // server started again if this one died (S-1.13, S-1.17).
-        Err(error) if error.code() == CONNECT_FAILED => {
-            send(gate, &name, &request, started).await?
-        }
-        sent => sent?,
-    };
+        Err(error) if error.code() == CONNECT_FAILED => send(gate, &name, &request, started).await,
+        sent => sent,
+    }
+    .map_err(|error| named_as(error, &name))?;
     Ok(held(response, in_progress))
+}
+
+/// `error` about the model `name` as a caller sees it (S-3.9, S-3.10): a
+/// model named by its file's location is named by its public name (S-9.9),
+/// and no path is shown; other errors are kept as they are.
+fn named_as(error: ApiError, name: &str) -> ApiError {
+    if !is_location(name) {
+        return error;
+    }
+    let shown = public_name(name);
+    error.map_message(|message| hide_paths(&message.replace(name, &shown)))
 }
 
 /// The code of a request that could not connect to its model server.
@@ -176,7 +187,8 @@ async fn send(
     }
     let (upstream, own_parallel) = ready(&gate.models, name)?;
     let body = body::build(request, (name, own_parallel), upstream.template.as_ref());
-    upstream::send(&gate.chat, name, &upstream, &body, started).await
+    // Its errors, mid-stream ones included, name it by its public name.
+    upstream::send(&gate.chat, &public_name(name), &upstream, &body, started).await
 }
 
 /// Before a model is used: a model server found exited is noticed, and a
@@ -208,12 +220,23 @@ async fn read_body(request: Request) -> Result<Vec<u8>, ApiError> {
 }
 
 /// The model the request names (S-4.1): its exact name, letter case
-/// counting; with no `model`, the only model the Gateway knows, else the
-/// only one running.
-fn choose(models: &Models, request: &Map<String, Value>) -> Result<String, ApiError> {
+/// counting, else the public name of a model named by its location, as the
+/// model list shows it (S-9.9, [`Models::reached`] with the library's order
+/// `order`); with no `model`, the only model the Gateway knows, else the
+/// only one running. The model's own name is what goes on (S-9.10).
+fn choose(
+    models: &Models,
+    order: &[String],
+    request: &Map<String, Value>,
+) -> Result<String, ApiError> {
     match request.get("model") {
-        Some(Value::String(name)) => match models.find(name) {
-            Some(_) => Ok(name.clone()),
+        Some(Value::String(name)) => match models.reached(name, order) {
+            Some(reached) => {
+                if reached != *name {
+                    tracing::info!("model \"{name}\" matched model \"{reached}\"");
+                }
+                Ok(reached)
+            }
             None => Err(ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,

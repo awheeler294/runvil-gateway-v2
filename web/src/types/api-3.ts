@@ -3,7 +3,10 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { ProgressSummary, Ram, SecretStatus } from "./api-2.ts";
+import type { ProgressSummary, Ram } from "./api-2.ts";
+
+/** A secret's state (S-2.12). */
+export type SecretStatus = "set" | "missing" | "reenter";
 
 /** One setting of a section (E-1.7): its entry as `GET /admin/config` gives it, and its staged value when a staged edit changes it. */
 export interface SectionSetting {

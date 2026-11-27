@@ -416,7 +416,11 @@ impl Loads {
             program,
             &target.model,
             &file,
-            (projector.as_deref(), target.own_limit),
+            (
+                projector.as_deref(),
+                target.own_limit,
+                target.quant.as_deref(),
+            ),
         )
     }
 

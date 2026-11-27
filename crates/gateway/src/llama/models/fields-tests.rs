@@ -17,12 +17,13 @@ fn entry(lines: &str) -> LocalModel {
 /// The list entry of the ready model `m` loaded from `model`.
 fn listed(model: &LocalModel) -> Value {
     let models = Models::new(["m".to_owned()], 1_700_000_000);
-    let fields = Fields::of(model);
+    let fields = Fields::of(model, false);
     let listing = Listing {
         context: Some(8192),
         thinking: Thinking::of(fields.kind, model.thinking.as_deref(), None),
         own_limit: None,
         fields,
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 1,
@@ -41,7 +42,7 @@ fn s9_2_entry_kind_description_and_capabilities_are_listed() {
          max_output = 512\ndefault_temperature = 0.6\n",
     );
     assert_eq!(
-        Fields::of(&model),
+        Fields::of(&model, false),
         Fields {
             kind: ModelKind::Embedding,
             description: "Finds similar notes".to_owned(),
@@ -69,15 +70,17 @@ fn s9_2_entry_kind_description_and_capabilities_are_listed() {
     );
     // S-9.2's order: the capability fields after `thinking`.
     let models = Models::new(["c".to_owned()], 0);
-    let fields = Fields::of(&entry(
-        "kind = \"classifier\"\nmax_output = 7\ndefault_temperature = 1\n",
-    ));
+    let fields = Fields::of(
+        &entry("kind = \"classifier\"\nmax_output = 7\ndefault_temperature = 1\n"),
+        false,
+    );
     assert_eq!(fields.kind, ModelKind::Classifier);
     let listing = Listing {
         context: Some(4),
         thinking: Thinking::Never,
         own_limit: None,
         fields,
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 1,
@@ -108,8 +111,8 @@ fn s9_2_max_output_and_default_temperature_left_out_when_not_set() {
     assert_eq!(found["description"], "");
     assert_eq!(found["parallel_tool_calls"], true);
     // Left out altogether: the same defaults.
-    assert_eq!(Fields::of(&entry("")), Fields::of(&model));
-    assert_eq!(Fields::of(&entry("")), Fields::default());
+    assert_eq!(Fields::of(&entry(""), false), Fields::of(&model, false));
+    assert_eq!(Fields::of(&entry(""), false), Fields::default());
 }
 
 #[test]
@@ -138,4 +141,24 @@ fn s9_2_parallel_tool_calls_is_the_entry_s_else_true_for_a_chat_model() {
             "{lines:?}: {found}"
         );
     }
+}
+
+#[test]
+fn s9_2_s9_16_without_a_kind_key_the_file_decides_embedding() {
+    // No `kind`: the file's rules say (S-9.16), and such a model makes no
+    // tool calls and never thinks.
+    let found = Fields::of(&entry(""), true);
+    assert_eq!(found.kind, ModelKind::Embedding);
+    assert!(!found.parallel_tool_calls());
+    assert!(found.kind.never_thinks());
+    // The entry's `kind` comes first.
+    assert_eq!(
+        Fields::of(&entry("kind = \"chat\"\n"), true).kind,
+        ModelKind::Chat
+    );
+    assert_eq!(
+        Fields::of(&entry("kind = \"classifier\"\n"), true).kind,
+        ModelKind::Classifier
+    );
+    assert_eq!(Fields::of(&entry(""), false).kind, ModelKind::Chat);
 }

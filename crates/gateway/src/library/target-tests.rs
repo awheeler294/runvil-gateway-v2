@@ -240,7 +240,7 @@ async fn s9_2_a_model_found_on_disk_takes_the_defaults() {
         max_output: None,
         default_temperature: None,
     };
-    assert_eq!(Fields::of(&found.model), defaults);
+    assert_eq!(Fields::of(&found.model, false), defaults);
     // Listed as asking for several tool calls (S-9.2, D-141).
     assert!(defaults.parallel_tool_calls());
 }
@@ -395,4 +395,30 @@ fn e1_8_s2_7_a_disk_that_does_not_answer_in_time_fails_the_lookup() {
     assert!(on_disk_in(Outcome::TimedOut, "acme/Late-GGUF:Q4_K_M").is_err());
     assert!(on_disk_in(Outcome::Failed("stopped".to_owned()), "m").is_err());
     assert_eq!(on_disk_in(Outcome::Done(Vec::new()), "m"), Ok(None));
+}
+
+#[tokio::test]
+async fn s9_16_a_found_model_s_load_carries_the_quant_of_its_name() {
+    // Its header's file type says Q4_K_M; the name it was downloaded as
+    // says otherwise, and the name wins (S-9.16's order).
+    let scratch = Scratch::new("target-quant");
+    let models_dir = scratch.join("models");
+    download(
+        &models_dir,
+        ("acme", "X-GGUF", "UD-Q4_K_XL"),
+        &[("X-UD-Q4_K_XL.gguf", &qwen3().bytes())],
+        None,
+        true,
+    );
+    let hand_put = models_dir.join("Loose.gguf");
+    std::fs::write(&hand_put, qwen3().bytes()).unwrap();
+    let library = library(&models_dir, Vec::new());
+    let found = target(&library, Some("acme/X-GGUF:UD-Q4_K_XL"))
+        .await
+        .unwrap();
+    assert_eq!(found.quant.as_deref(), Some("UD-Q4_K_XL"));
+    let loose = target(&library, Some(&hand_put.to_string_lossy()))
+        .await
+        .unwrap();
+    assert_eq!(loose.quant, None, "a file put by hand has no name's quant");
 }

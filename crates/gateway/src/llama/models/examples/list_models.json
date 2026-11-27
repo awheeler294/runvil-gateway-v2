@@ -13,7 +13,9 @@
       "images": false,
       "parallel_tool_calls": true,
       "max_output": 8192,
-      "default_temperature": 0.6
+      "default_temperature": 0.6,
+      "quant": "Q4_K_M",
+      "native_context": 40960
     }
   ]
 }

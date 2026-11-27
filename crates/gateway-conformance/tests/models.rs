@@ -483,3 +483,7 @@ mod old_template;
 #[cfg(test)]
 #[path = "models/applied.rs"]
 mod applied;
+
+#[cfg(test)]
+#[path = "models/list_names.rs"]
+mod list_names;

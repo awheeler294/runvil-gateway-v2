@@ -201,6 +201,7 @@ mod tests {
         let document: Value = document.json().unwrap();
         let keyless = [
             "/v1/models",
+            "/v1/models/",
             "/v1/chat/completions",
             "/v1/tools/web_search",
             "/health",

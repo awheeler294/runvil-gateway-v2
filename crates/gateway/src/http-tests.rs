@@ -119,7 +119,8 @@ fn s4_17_unknown_paths_are_not_found_and_other_methods_not_allowed() {
     assert!(matches!(table.find("GET", "/nope"), Found::Missing));
     assert!(matches!(table.find("GET", "/admin/nope"), Found::Missing));
     assert!(matches!(table.find("GET", "/Health"), Found::Missing));
-    assert!(matches!(table.find("GET", "/v1/models/"), Found::Missing));
+    // `/v1/models/` is the list too (S-9.1); a path one letter off is not.
+    assert!(matches!(table.find("GET", "/v1/model"), Found::Missing));
     let Found::MethodNotAllowed(methods) = table.find("POST", "/v1/models") else {
         panic!("POST /v1/models was not refused as a method");
     };

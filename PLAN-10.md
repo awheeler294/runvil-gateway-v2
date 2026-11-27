@@ -283,3 +283,52 @@ Code placement (decision 504): no new code area.
 3. Start Workshop and load the model. Its model list now shows `my-model`
    beside the model; choose it and chat as usual.
 4. To undo: put your safe copy back.
+
+## Done: 10 part a (milestone 16.33)
+
+What the Gateway now does:
+- `GET /v1/models` lists a model loaded from a file found on disk by its
+  short public name (`Hand-Q4_K_M`), never its path, keyless callers
+  included; `/admin/status`'s `models` follows the list.
+- Local models come in the library's order: the `[[local_model]]` entries
+  in the file's order, then the other local models (read from memory, never
+  the disk).
+- One entry per `id`: a file's public name that another model has as its
+  own name (a local model, even one not loaded, or an online model) is
+  left out; of several files with one public name, the loaded one first in
+  the library's order stays.
+- Each local entry gains `quant` and `native_context` when known (left out
+  above 48 KiB, S-9.5), and a model without a `kind` key that its file
+  shows to be an embedding model is listed `kind: "embedding"`,
+  `thinking: "never"`, `parallel_tool_calls: false`. These are read once,
+  when the model loads (decision 506), and kept across an apply.
+- `GET /v1/models/` answers the same list; a list that cannot be built is
+  500 `blocking_task_failed`, `listing models failed: <reason>`, never an
+  empty body.
+- So Workshop keeps working with those names, chat now also reaches a model
+  by the public name the list shows (S-9.10 step 4, against the models the
+  Gateway already knows; the model server still gets the model's own name,
+  and the log says which model the name matched).
+- `--alias` is unchanged (owner question B1 is still open): the model
+  server still gets the full name, so a chat reply's `model` can still
+  carry a file's path.
+- After review: chat's own errors (not loaded, loading, failed, cannot
+  reach the model server, mid-stream) name a file found on disk by its
+  public name and show no path; `/admin/status`'s `loading_models` gives
+  public names (S-10.24); a model downloaded or found in the Hugging Face
+  cache lists the quant of its own name (`org/repo:QUANT`) before the
+  header's file type (S-9.16).
+
+Files: `llama/models/list.rs`, `library/target.rs`, `llama/loads.rs`,
+`download.rs`, `http/error.rs`, `routes.rs`, `fields.rs`, `launched.rs`,
+`llama/models.rs`, `llama/load.rs`, `library/facts.rs`, new
+`library/names.rs` (the library's order), `library.rs`, `chat.rs`,
+`progress/routes.rs`, the list example, `docs/openapi.json`, the page's
+generated types; tests in `list-tests.rs`, `names-tests.rs`,
+`facts-tests.rs`, `fields-tests.rs`, `launched-tests.rs`, `chat-tests.rs`,
+the route lists of the access, keyless, cross-site and route tests, and
+the outside test `gateway-conformance/tests/models/list_names.rs`.
+
+Left: aliases and the full matcher (16.34), forgiving names (16.35),
+`GET /v1/models/{id}` and the bare `org/repo` entry (16.36), the `--alias`
+name once question B1 is answered.

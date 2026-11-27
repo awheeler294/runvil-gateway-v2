@@ -1,11 +1,18 @@
 //! What a model's file says (S-9.16): its quant from the header's file
 //! type, whether it is an embedding model, and its native context.
 //!
-//! The MVP's `[[local_model]]` entries have no `kind`, `extra_args` or
-//! projector keys, so embedding starts at the header's pooling type, and
-//! vision is decided by the projector a download recorded.
+//! The MVP's `[[local_model]]` entries have no `extra_args` or projector
+//! keys, so embedding starts at the header's pooling type (the entry's
+//! `kind`, when set, comes first where it is read: the model list), and
+//! vision is decided by the projector a download recorded. A load reads
+//! what the model list shows ([`at_load`], decision 506).
 
-use super::gguf::Header;
+use std::path::Path;
+
+use super::gguf::{self, Header};
+use super::known::file_title;
+use crate::llama::models::FileFacts;
+use crate::settings::LocalModel;
 
 /// llama.cpp's `llama_ftype` names, by number (S-9.16).
 const FILE_TYPES: [(u64, &str); 33] = [
@@ -118,6 +125,41 @@ pub(crate) fn embedding(header: Option<&Header>, names: &[&str]) -> bool {
     names
         .iter()
         .any(|name| EMBEDDING_WORDS.iter().any(|word| name.contains(word)))
+}
+
+/// What the model list needs from the file `file` that `model` loads
+/// from (S-9.2, S-9.16), read once, when it loads (decision 506): whether
+/// its header and names (its `source`'s `org/repo`, its file's name)
+/// make it an embedding model, its quant (a `source` `org/repo:QUANT`'s,
+/// else `name_quant`, the `QUANT` of the `org/repo:QUANT` a model found on
+/// disk was downloaded or cached as, else the header's file type) and its
+/// native context. A file that cannot be read leaves them unknown, and only
+/// the names decide embedding.
+pub(crate) fn at_load(model: &LocalModel, file: &Path, name_quant: Option<&str>) -> FileFacts {
+    let header = gguf::read(file);
+    let hub = (!crate::download::is_path_or_link(&model.source)).then_some(model.source.as_str());
+    let (repo, source_quant) = match hub.map(|source| source.rsplit_once(':')) {
+        Some(Some((repo, quant))) => (Some(repo), Some(quant)),
+        Some(None) => (hub, None),
+        None => (None, None),
+    };
+    let title = file_title(&file.to_string_lossy());
+    let names: Vec<&str> = repo.into_iter().chain([title.as_str()]).collect();
+    FileFacts {
+        embedding: embedding(header.as_ref(), &names),
+        quant: source_quant
+            .or(name_quant)
+            .filter(|quant| !quant.is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                header
+                    .as_ref()
+                    .and_then(|header| header.file_type)
+                    .and_then(file_type_name)
+                    .map(str::to_owned)
+            }),
+        native_context: native_context(header.as_ref()),
+    }
 }
 
 #[cfg(test)]

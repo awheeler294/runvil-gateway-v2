@@ -121,6 +121,7 @@ async fn s11_4_s12_37_s9_7_a_loaded_model_below_32768_tokens_carries_the_note() 
             thinking: Thinking::Never,
             own_limit,
             fields: Fields::default(),
+            file: crate::llama::models::FileFacts::default(),
         };
         let upstream = Upstream {
             port: 1,
@@ -424,6 +425,7 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
         thinking: Thinking::Never,
         own_limit: None,
         fields: Fields::default(),
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 1,

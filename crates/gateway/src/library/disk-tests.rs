@@ -244,6 +244,7 @@ fn listing() -> Listing {
         thinking: Thinking::Never,
         own_limit: None,
         fields: Fields::default(),
+        file: crate::llama::models::FileFacts::default(),
     }
 }
 

@@ -22,6 +22,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
     let mut routes: Vec<(&str, &str, Option<&str>)> = vec![
         ("GET", "/health", None),
         ("GET", "/v1/models", None),
+        ("GET", "/v1/models/", None),
         ("GET", "/admin/status", None),
         ("GET", "/admin/system", None),
         ("GET", "/admin/config", None),

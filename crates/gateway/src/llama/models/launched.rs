@@ -103,7 +103,6 @@ impl Models {
     /// A ready `name`'s list fields and `thinking`, which take effect at
     /// apply (S-11.1, S-9.2), from its entry `model` now.
     pub(crate) fn refresh_listing(&self, name: &str, model: &LocalModel) {
-        let fields = Fields::of(model);
         let mut entries = self
             .0
             .entries
@@ -113,6 +112,11 @@ impl Models {
             .iter_mut()
             .find(|entry| entry.name == name && entry.state == State::Ready);
         if let Some(entry) = ready {
+            let embedding = entry
+                .listing
+                .as_ref()
+                .is_some_and(|listing| listing.file.embedding);
+            let fields = Fields::of(model, embedding);
             let template = entry.upstream.as_ref().and_then(|up| up.template.as_ref());
             let thinking = Thinking::of_kind(
                 fields.kind,

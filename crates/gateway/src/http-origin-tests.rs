@@ -56,9 +56,10 @@ async fn signed_in(served: &Served) -> String {
 /// One route of each kind: open, key or cookie, for this computer with the
 /// key or cookie, the page's (no key from this computer), the sign-in link
 /// (its own checks), and routes that change something.
-const ROUTES: [(&str, &str, &str); 9] = [
+const ROUTES: [(&str, &str, &str); 10] = [
     ("GET", "/health", ""),
     ("GET", "/v1/models", ""),
+    ("GET", "/v1/models/", ""),
     ("GET", "/admin/status", ""),
     ("GET", "/admin/system", ""),
     ("GET", "/config/", ""),

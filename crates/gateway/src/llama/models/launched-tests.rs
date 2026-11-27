@@ -17,7 +17,8 @@ fn ready(models: &Models, launched: &LocalModel) {
         context: launched.context,
         thinking: Thinking::Never,
         own_limit: None,
-        fields: Fields::of(launched),
+        fields: Fields::of(launched, false),
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 4321,
@@ -78,4 +79,39 @@ fn s10_7_a_new_model_file_needs_a_reload_and_a_new_pin_does_not() {
         ..started.clone()
     };
     assert!(!models.reload_required("m", Some(&pinned)));
+}
+
+#[test]
+fn s2_9_s9_2_an_apply_keeps_what_the_file_said() {
+    let models = Models::new(["m".to_owned()], 0);
+    let started = entry(8192);
+    models.launched("m", &started);
+    let file = crate::llama::models::FileFacts {
+        embedding: true,
+        quant: Some("F16".to_owned()),
+        native_context: Some(2048),
+    };
+    let listing = Listing {
+        context: started.context,
+        thinking: Thinking::Never,
+        own_limit: None,
+        fields: Fields::of(&started, file.embedding),
+        file,
+    };
+    let upstream = Upstream {
+        port: 4321,
+        key: "server-key".to_owned(),
+        template: None,
+    };
+    assert!(models.ready("m", listing, upstream));
+    let described = LocalModel {
+        description: Some("vectors".to_owned()),
+        ..started
+    };
+    models.refresh_listing("m", &described);
+    let list: serde_json::Value = serde_json::from_slice(&models.list_body()).unwrap();
+    assert_eq!(list["data"][0]["kind"], "embedding");
+    assert_eq!(list["data"][0]["description"], "vectors");
+    assert_eq!(list["data"][0]["quant"], "F16");
+    assert_eq!(list["data"][0]["native_context"], 2048);
 }

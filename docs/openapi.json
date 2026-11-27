@@ -8410,7 +8410,7 @@
     "/v1/models": {
       "get": {
         "operationId": "list_models",
-        "description": "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. max_output and default_temperature appear only when the model's settings set them. It changes nothing and starts no model. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
+        "description": "Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. A model loaded from a file found on disk is listed by its short public name, never its path; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. It changes nothing, starts no model and reads no file. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         "tags": [
           "The model list and asking about a model"
         ],
@@ -8453,7 +8453,77 @@
                       "images": false,
                       "parallel_tool_calls": true,
                       "max_output": 8192,
-                      "default_temperature": 0.6
+                      "default_temperature": 0.6,
+                      "quant": "Q4_K_M",
+                      "native_context": 40960
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/": {
+      "get": {
+        "operationId": "list_models_with_slash",
+        "description": "The same list as list_models, for callers that add a trailing slash. It changes nothing and starts no model. Prefer list_models.",
+        "tags": [
+          "The model list and asking about a model"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models that can answer now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                },
+                "example": {
+                  "object": "list",
+                  "data": [
+                    {
+                      "id": "Qwen3-8B-Q4_K_M",
+                      "object": "model",
+                      "created": 1763712000,
+                      "owned_by": "runvil-gateway",
+                      "kind": "chat",
+                      "description": "Everyday chat",
+                      "context": 32768,
+                      "thinking": "switchable",
+                      "images": false,
+                      "parallel_tool_calls": true,
+                      "max_output": 8192,
+                      "default_temperature": 0.6,
+                      "quant": "Q4_K_M",
+                      "native_context": 40960
                     }
                   ]
                 }
@@ -11270,7 +11340,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "The model's name, or the public name of a model named by its\nfile's location (S-9.9)."
           },
           "object": {
             "type": "string"
@@ -11319,6 +11390,22 @@
             "type": "number",
             "format": "double",
             "description": "The entry's `default_temperature`, a number; left out (never `null`)\nwhen the entry does not set it."
+          },
+          "quant": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its quant (S-9.16); left out when not known, or in a list over\n48 KiB (S-9.5)."
+          },
+          "native_context": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The context length in its file's header; left out when not known,\nor in a list over 48 KiB (S-9.5)."
           }
         },
         "required": [

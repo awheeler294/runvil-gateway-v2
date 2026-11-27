@@ -115,5 +115,6 @@ export type GetOpenapiDocumentAnswer = Record<string, unknown>;
 export type CreateChatCompletionAnswer = Record<string, unknown>;
 export type CreateChatCompletionBody = Record<string, unknown>;
 export type ListModelsAnswer = ModelList;
+export type ListModelsWithSlashAnswer = ModelList;
 export type WebSearchAnswer = WebSearchReply;
 export type WebSearchBody = WebSearchRequest;

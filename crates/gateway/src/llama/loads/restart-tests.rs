@@ -46,6 +46,7 @@ fn died_beside_a_ready_model(scratch: &Scratch) -> (Arc<Loads>, Models) {
         thinking: Thinking::Switchable,
         own_limit: None,
         fields: Fields::default(),
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 1,

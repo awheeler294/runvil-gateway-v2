@@ -77,3 +77,102 @@ fn s9_16_otherwise_the_names_decide() {
         "only the last part counts"
     );
 }
+
+/// A model file in its own scratch folder holding `bytes`.
+fn file_with(
+    scratch: &crate::llama::scratch::Scratch,
+    name: &str,
+    bytes: &[u8],
+) -> std::path::PathBuf {
+    let file = scratch.join(name);
+    std::fs::write(&file, bytes).unwrap();
+    file
+}
+
+#[test]
+fn s9_16_s9_2_a_load_reads_embedding_quant_and_native_context_from_the_file() {
+    use crate::library::gguf::tests::{Builder, qwen3};
+    use crate::settings::LocalModel;
+    let scratch = crate::llama::scratch::Scratch::new("facts-at-load");
+    // A chat model: the header's file type names the quant.
+    let chat = file_with(&scratch, "Chat.gguf", &qwen3().bytes());
+    let model = LocalModel {
+        name: "chat".to_owned(),
+        source: chat.to_string_lossy().into_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &chat, None);
+    assert!(!facts.embedding);
+    assert_eq!(facts.quant.as_deref(), Some("Q4_K_M"));
+    assert_eq!(facts.native_context, Some(40_960));
+    // Pooling type 1: an embedding model by its file.
+    let vectors = Builder::new()
+        .string("general.architecture", "qwen3")
+        .u32("general.file_type", 1)
+        .u32("qwen3.pooling_type", 1)
+        .u32("qwen3.context_length", 2048)
+        .bytes();
+    let vectors = file_with(&scratch, "Vectors.gguf", &vectors);
+    let model = LocalModel {
+        name: "vectors".to_owned(),
+        source: vectors.to_string_lossy().into_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &vectors, None);
+    assert!(facts.embedding);
+    assert_eq!(facts.quant.as_deref(), Some("F16"));
+    assert_eq!(facts.native_context, Some(2048));
+}
+
+#[test]
+fn s9_16_a_hugging_face_source_names_the_quant_and_its_repo_counts_as_a_name() {
+    use crate::settings::LocalModel;
+    let scratch = crate::llama::scratch::Scratch::new("facts-at-load-hub");
+    // An unreadable header: only the names decide, and the source's quant
+    // is taken.
+    let file = file_with(&scratch, "model.gguf", b"not a header");
+    let model = LocalModel {
+        name: "mine".to_owned(),
+        source: "acme/nomic-embed-text-GGUF:Q8_0".to_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &file, None);
+    assert!(facts.embedding, "the repo's name holds an embedding word");
+    assert_eq!(facts.quant.as_deref(), Some("Q8_0"));
+    assert_eq!(facts.native_context, None);
+    // The file's own name counts too; nothing known stays unknown.
+    let file = file_with(&scratch, "bge-small.gguf", b"not a header");
+    let model = LocalModel {
+        name: "small".to_owned(),
+        source: file.to_string_lossy().into_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &file, None);
+    assert!(facts.embedding);
+    assert_eq!(facts.quant, None);
+}
+
+#[test]
+fn s9_16_a_found_model_s_name_quant_comes_before_the_header() {
+    use crate::library::gguf::tests::qwen3;
+    use crate::settings::LocalModel;
+    let scratch = crate::llama::scratch::Scratch::new("facts-at-load-named");
+    let file = file_with(&scratch, "X-UD-Q4_K_XL.gguf", &qwen3().bytes());
+    // A download's entry has its file as `source`; its name's quant wins
+    // over the header's file type (Q4_K_M).
+    let model = LocalModel {
+        name: "acme/X-GGUF:UD-Q4_K_XL".to_owned(),
+        source: file.to_string_lossy().into_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &file, Some("UD-Q4_K_XL"));
+    assert_eq!(facts.quant.as_deref(), Some("UD-Q4_K_XL"));
+    // A `source` org/repo:QUANT still comes first.
+    let model = LocalModel {
+        name: "mine".to_owned(),
+        source: "acme/X-GGUF:Q8_0".to_owned(),
+        ..LocalModel::default()
+    };
+    let facts = super::at_load(&model, &file, Some("UD-Q4_K_XL"));
+    assert_eq!(facts.quant.as_deref(), Some("Q8_0"));
+}

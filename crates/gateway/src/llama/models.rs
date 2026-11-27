@@ -5,8 +5,9 @@
 //! its model through `downloading` (Hugging Face models, S-18) and
 //! `loading` to `ready`, or to `failed` with the reason; a ready model whose
 //! model server dies is `failed` too (S-1.18). Only `ready` models with a
-//! known context are listed, in the entries' order, one entry per name,
-//! with their entries' own fields ([`fields`]). Clones share the states.
+//! known context are listed, by their public names, in the library's order,
+//! one entry per `id`, with their entries' own fields and what their files
+//! said ([`fields`], [`list`]). Clones share the states.
 
 pub(crate) mod fields;
 mod launched;
@@ -15,7 +16,7 @@ mod routes;
 mod stopping;
 mod usage;
 
-pub(crate) use fields::{Fields, ModelKind};
+pub(crate) use fields::{Fields, FileFacts, ModelKind};
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
 
 use std::sync::atomic::AtomicBool;
@@ -76,6 +77,8 @@ pub(crate) struct Listing {
     pub(crate) own_limit: Option<u32>,
     /// Its own fields from its entry (S-9.2).
     pub(crate) fields: Fields,
+    /// What its load read of its file (S-9.2, S-9.16).
+    pub(crate) file: FileFacts,
 }
 
 /// How requests reach a ready model's server (S-1.7, S-4.2), and what its

@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { StagedChange, Thinking } from "./api-3.ts";
+import type { SecretStatus, StagedChange, Thinking } from "./api-3.ts";
 
 /** `GET /admin/llama/release-notes`'s answer (S-13.28). */
 export interface LlamaReleaseNotes {
@@ -194,7 +194,9 @@ export interface ModelListEntry {
   created?: number | null;
   default_temperature?: number;
   max_output?: number;
+  native_context?: number | null;
   owned_by?: string | null;
+  quant?: string | null;
 }
 
 /** `GET /admin/model-path`'s answer (S-19.30). */
@@ -440,6 +442,3 @@ export interface SecretStaged {
   revision: string;
   secret: Secret;
 }
-
-/** A secret's state (S-2.12). */
-export type SecretStatus = "set" | "missing" | "reenter";

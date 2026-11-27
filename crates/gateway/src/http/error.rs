@@ -162,6 +162,12 @@ impl ApiError {
         self
     }
 
+    /// The same failure with its message rewritten by `rewrite`.
+    pub(crate) fn map_message(mut self, rewrite: impl FnOnce(&str) -> String) -> Self {
+        self.message = rewrite(&self.message);
+        self
+    }
+
     /// The same failure, answered with `Retry-After: 5` (C-11.3).
     pub(crate) fn retry_after(mut self) -> Self {
         self.retry_after = Some(Box::new(HeaderValue::from_static("5")));

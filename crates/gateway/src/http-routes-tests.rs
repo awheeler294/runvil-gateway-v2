@@ -21,6 +21,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/health", Access::Open),
         ("GET", "/openapi.json", Access::KeyOrCookie),
         ("GET", "/v1/models", Access::KeyOrLoopbackTrust),
+        ("GET", "/v1/models/", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/chat/completions", Access::KeyOrLoopbackTrust),
         ("POST", "/v1/tools/web_search", Access::KeyOrLoopbackTrust),
         ("GET", "/admin/profiles", Access::KeyOrCookie),

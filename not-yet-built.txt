@@ -55,7 +55,7 @@ S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; t
 S-2.32  partly built: the keys with an effect have it only as their sections are built
 S-2.33  partly built: the shared safe writer is built and used for every settings file but the named-key file (S-3.16), which comes with its feature
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
-S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
@@ -73,7 +73,7 @@ S-3.19
 S-3.20
 S-3.21
 S-3.22
-S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name (aliases, public names, forgiving names, location codes); a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
+S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name and public names (aliases, forgiving names, location codes); a known model found on disk that the states do not know answering S-10.3's 503 instead of 404; a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
 S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
@@ -140,7 +140,7 @@ S-6.17
 S-6.18  partly built: only the check at start-up; `--reasoning-budget` is not passed to the model server yet
 S-6.19
 S-6.20
-S-6.21  partly built: embedding and rerank models known only by S-9.16's file rules reporting `never` (only the `kind` key counts yet); online models (section 16)
+S-6.21  partly built: online models (section 16)
 S-6.22
 S-7.1
 S-7.2
@@ -198,21 +198,21 @@ S-8.27
 S-8.28
 S-8.29
 S-8.30
-S-9.1  partly built: live-transcription models and aliases in the list; a trailing `/`; the 500 `blocking_task_failed`; other local models in the library's order (S-9.7)
-S-9.2  partly built: `images` (always `false` until pictures work, feature 19); vision models and `kind` `embedding` by S-9.16's file rules (only the `kind` key counts yet); `quant`, `native_context` and `max_context`; public names of models named by a location (S-9.9)
+S-9.1  partly built: live-transcription models (feature 32) and aliases (S-9.4) in the list
+S-9.2  partly built: `images` (always `false` until pictures work, feature 19); `max_context` (needs the fitting plan, feature 13)
 S-9.3  partly built: live-transcription models' entries (S-23); online models' are built
-S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and choosing between a model's name, a file's public name and an alias; only repeated `[[local_model]]` names are listed once
+S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and an alias winning over a file's public name
 S-9.6
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
-S-9.9  partly built: public names are used only by `GET /admin/model-info`; the model lists, `--alias` and requests (S-9.2, S-9.10) do not use them yet
-S-9.10  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
-S-9.11  partly built: only `GET /admin/model-info` and the load, unload and load-progress routes take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
+S-9.9  partly built: the model server is still started with `--alias <model name>` (owner question B1, so replies name a file found on disk by its path); `GET /v1/models/{id}`, `GET /models`, `/health`'s `models`, `alias_for` and `/props` use public names as they are built
+S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
+S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat (exact and public names) take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
 S-9.12  partly built: only the checks at start-up; requests by alias (S-9.10), aliases in the model list (S-9.4), staged edits (S-2.7)
 S-9.13
 S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
-S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by the model list and loading
+S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by loading (S-10, S-15)
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); `load_settings` gives only the context
 S-9.18
 S-9.19

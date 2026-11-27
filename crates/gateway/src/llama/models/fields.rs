@@ -4,10 +4,10 @@
 //! `chat`, `""`, parallel tool calls (`true`, D-116, D-141), and no
 //! `max_output` or `default_temperature`.
 //!
-//! `images` is always `false` until pictures work (feature 19), and `kind`
-//! comes only from the entry (S-9.16's embedding rules are not yet used by
-//! the list). Embedding and classifier models never think (S-6.21,
-//! [`crate::llama::template::Thinking::of`]).
+//! `images` is always `false` until pictures work (feature 19). Without a
+//! `kind` key, S-9.16's embedding rules decide from what the load read of
+//! the model's file ([`FileFacts`], decision 506). Embedding and classifier
+//! models never think (S-6.21, [`crate::llama::template::Thinking::of`]).
 
 use crate::settings::LocalModel;
 
@@ -50,6 +50,19 @@ impl ModelKind {
     }
 }
 
+/// What a load read of a model's file for the list (S-9.2, S-9.16,
+/// decision 506), so the list never reads a file (S-9.1).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct FileFacts {
+    /// Whether S-9.16's rules make it an embedding model by its file and
+    /// names (its entry's `kind`, when set, comes first: [`Fields::of`]).
+    pub(crate) embedding: bool,
+    /// Its quant, when known.
+    pub(crate) quant: Option<String>,
+    /// The context length in its file's header, when above 0.
+    pub(crate) native_context: Option<u64>,
+}
+
 /// A local model's list fields from its entry (S-9.2).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Fields {
@@ -68,10 +81,15 @@ pub(crate) struct Fields {
 }
 
 impl Fields {
-    /// The list fields `model`'s entry gives.
-    pub(crate) fn of(model: &LocalModel) -> Self {
+    /// The list fields `model`'s entry gives; without a `kind` key, an
+    /// `embedding` model by its file (S-9.16) is listed as one.
+    pub(crate) fn of(model: &LocalModel, embedding: bool) -> Self {
+        let kind = match model.kind.as_deref() {
+            None if embedding => ModelKind::Embedding,
+            written => ModelKind::of(written),
+        };
         Self {
-            kind: ModelKind::of(model.kind.as_deref()),
+            kind,
             description: model.description.clone().unwrap_or_default(),
             parallel_tool_calls: model.parallel_tool_calls,
             max_output: model.max_output,

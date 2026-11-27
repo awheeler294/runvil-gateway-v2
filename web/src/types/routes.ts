@@ -47,7 +47,8 @@ export interface Routes {
     | `/config/${string}`
     | "/health"
     | "/openapi.json"
-    | "/v1/models";
+    | "/v1/models"
+    | "/v1/models/";
   POST:
     | "/admin/aliases"
     | "/admin/caches/clear"

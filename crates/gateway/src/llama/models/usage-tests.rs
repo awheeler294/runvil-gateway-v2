@@ -10,6 +10,7 @@ fn ready(models: &Models, name: &str) -> bool {
             thinking: Thinking::Never,
             own_limit: None,
             fields: Fields::default(),
+            file: crate::llama::models::FileFacts::default(),
         },
         Upstream {
             port: 1,
@@ -286,6 +287,7 @@ fn s17_7_a_load_read_without_the_token_ends_its_memory_warning_with_the_notice()
         thinking: Thinking::Never,
         own_limit: Some(8192),
         fields: Fields::default(),
+        file: crate::llama::models::FileFacts::default(),
     };
     let upstream = Upstream {
         port: 2,

@@ -78,7 +78,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     let reason = format!("model \"m\": chat_template_file ({path}): Path does not exist");
     let program = scratch.join("llama-server.exe");
     assert_eq!(
-        loader.load(&program, &model, &file, (None, None)),
+        loader.load(&program, &model, &file, (None, None, None)),
         Outcome::Failed(reason.clone())
     );
     assert_eq!(models.state("m"), Some((State::Failed, Some(reason))));

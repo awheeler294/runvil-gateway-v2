@@ -58,6 +58,9 @@ pub(crate) struct Target {
     /// For a version loaded with an entry made for it: its own context
     /// limit when below 32,768 tokens, for S-11.4's note (D-122).
     pub(crate) own_limit: Option<u32>,
+    /// The `QUANT` of the `org/repo:QUANT` it was downloaded or cached
+    /// as, for the model list (S-9.16); none for a file put by hand.
+    pub(crate) quant: Option<String>,
 }
 
 /// What a route's name finds.
@@ -239,6 +242,7 @@ impl Library {
                 .map_or(Source::File, |tag| Source::Ollama(Box::new(tag)));
             (entry, source)
         };
+        let quant = known.source_quant;
         let files = known.files.unwrap_or_default();
         let projector = known.vision.then(|| files.last().cloned()).flatten();
         Ok(Named::Model(Box::new(Target {
@@ -248,6 +252,7 @@ impl Library {
             file: files.first().cloned(),
             projector,
             own_limit,
+            quant,
         })))
     }
 }

@@ -103,8 +103,15 @@ fn status(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let body = Status {
             profile: gate.profiles.running().map(str::to_owned),
             progress: gate.progress.snapshot(),
-            models: gate.models.listed_ids(),
-            loading_models: gate.models.loading_names(),
+            models: gate
+                .models
+                .listed_ids(&gate.library.order(), &gate.chat.providers.get().models),
+            loading_models: gate
+                .models
+                .loading_names()
+                .iter()
+                .map(|name| crate::library::hide::public_name(name))
+                .collect(),
         };
         json(
             StatusCode::OK,
