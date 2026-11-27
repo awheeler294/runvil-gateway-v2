@@ -419,3 +419,57 @@ C-6.2, C-11.2 shortened).
 **Left:** 16.28 (the provider's errors and messages, redirects, a caller
 going away, the failures' outside tests); 16.29 (the real `GatewaySearch`,
 the build to try); Brave's five field names (owner question 2).
+
+## Done: 31 part (milestone 16.28)
+
+**What the Gateway now does when the search provider fails:**
+- Brave's own error answer keeps its status, with S-4.18's type and code
+  (429 `upstream_rate_limited`, 401 and 403 `authentication_error`, other
+  4xx `upstream_client_error`, 5xx `upstream_error`). The message is
+  `web_search: ` plus S-4.18's message: the body's `error.message` when it
+  is JSON with one, else the body's text, else (an empty body) "the search
+  provider answered <status>". Every copy of the key in it becomes
+  `<redacted>` before the cut: as written, JSON-escaped, and
+  percent-encoded (upper- or lowercase hex), and a start of the key of 4
+  or more characters where the body read was cut. Then line breaks become
+  spaces, and the whole message is cut at 4,096 characters. A copy of the
+  key changed in other ways (base64, another letter case) is not
+  recognized, an accepted limit.
+- **Brave's own error field names:** S-4.18 itself names `error.message`,
+  so nothing is guessed. If owner question 2 shows that Brave puts its
+  message in another field, that one field is read in `provider_message`
+  (`chat/web_search/failure.rs`). Until then a Brave error without
+  `error.message` reaches the program as its body's text.
+- Can't connect, an answer that breaks off, too slow (25 seconds), a
+  redirect not followed, or more than 20 redirects: 502
+  `upstream_transport`. Not Brave's JSON, an answer over 8 MiB (stopped as
+  it streams in, not after it ends), or a redirect with no address to
+  follow (300, 304, or no `Location`): 502 `upstream_protocol`. No message
+  holds the key or the address asked.
+- Redirects follow online chat's rule (decision 489): the key goes only to
+  `base_url`'s own place, and once a redirect leaves it, the key is not
+  sent again for that search. A redirect to a forbidden address, or to
+  another server on this computer or the home network, is not followed.
+- A key that a header can't carry (one with a control character) gives
+  503 `upstream_unavailable`, and nothing is sent.
+- A caller that goes away stops the call to Brave (tested inside).
+
+**Accepted decisions taken (the four proposals of 16.28):** a 3xx that
+can't be followed gives 502 `upstream_protocol`; a refused redirect gives
+`upstream_transport` (S-23.9 has no `upstream_connect`); the 4,096 cut
+includes `web_search: `; the body text comes before the status message
+(S-4.18).
+
+**Files:** new `chat/web_search/failure.rs` (+ `failure-tests.rs`) and
+`ask-failure-tests.rs`; `chat/web_search/ask.rs` (redirects, the new
+failures), `chat/web_search.rs` (module notes); fake:
+`gateway-fakes/src/provider/search.rs` (new `oversized` and `breaks_off`
+answers), `tests/provider_search.rs`; outside: the conformance file
+`web_search.rs` split, within its area, into `web_search/setup.rs`,
+`answers.rs` (the 16.27 tests, unchanged) and a new `failures.rs`;
+`not-yet-built.txt` (S-4.18, S-23.9 and C-6.2 shortened).
+
+**Left:** 16.29 (the real `GatewaySearch`, the build to try); Brave's five
+result field names (owner question 2). The 25-second limit has no outside
+test (it would take 25 seconds); the inside test covers it with a short
+limit.

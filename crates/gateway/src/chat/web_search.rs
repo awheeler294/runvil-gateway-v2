@@ -9,17 +9,20 @@
 //! effect; the provider asked once within 25 seconds (step 3, [`ask`]);
 //! Brave's answer read field by field ([`answer`]) and its results
 //! cleaned (step 4, [`clean`] and [`text`]) into C-6.1's reply
-//! (milestone 16.26). The search in effect ([`Search`]) is set at start-up
-//! and replaced at each apply, from [`crate::settings::web_search`].
+//! (milestone 16.26). The provider's failures, its own error message
+//! (S-4.18) and redirects ([`failure`], [`ask`], milestone 16.28); a caller
+//! going away drops the route's future, and with it the call to the
+//! provider. The search in effect ([`Search`]) is set at start-up and
+//! replaced at each apply, from [`crate::settings::web_search`].
 //!
 //! Not built yet: reading each result's title, description, age, extra
 //! snippets and site name from Brave's answer (their names wait for the
-//! owner's question 2); the provider's own error message, redirects and a
-//! caller going away (milestone 16.28).
+//! owner's question 2).
 
 pub(crate) mod answer;
 mod ask;
 pub(crate) mod clean;
+mod failure;
 pub(crate) mod request;
 mod route;
 mod routes;
@@ -35,7 +38,7 @@ use crate::settings::web_search::WebSearch;
 pub(crate) struct Search {
     /// The client for the provider: the system's proxy settings, no
     /// compression asked for, connecting within 10 seconds (decision 489),
-    /// no redirects followed (milestone 16.28).
+    /// redirects followed by [`ask`] itself, by online chat's rule.
     client: reqwest::Client,
     /// The search `[tools.web_search]` sets up, with its key in effect;
     /// `None` without the section. Replaced whole at apply (S-2.9).

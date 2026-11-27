@@ -6,11 +6,17 @@
 //! names none of Brave's result fields. A `count` above 20 is refused, as
 //! Brave refuses it, with 422; the refusal's body is the fake's own shape.
 
+use std::convert::Infallible;
+use std::io;
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
 use axum::response::Response;
+use futures_util::stream::{self, StreamExt as _};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::{Received, json as json_answer};
+use crate::http::{Received, answer as plain_answer, json as json_answer};
 
 /// The most results Brave lets a search ask for.
 const MOST: u64 = 20;
@@ -21,7 +27,14 @@ const MOST: u64 = 20;
 pub struct SearchConfig {
     /// The results, in order, in `web.results`.
     pub results: Vec<Value>,
+    /// Answer 200 with 9 MiB of spaces, no length, and never end it.
+    pub oversized: bool,
+    /// Answer 200 promising 100 bytes, send 7, then drop the connection.
+    pub breaks_off: bool,
 }
+
+/// One MiB.
+const MIB: usize = 1024 * 1024;
 
 /// Whether `received` is a web search.
 pub(super) fn asked(received: &Received) -> bool {
@@ -30,6 +43,29 @@ pub(super) fn asked(received: &Received) -> bool {
 
 /// The answer to the web search `received`.
 pub(super) fn answer(config: &SearchConfig, received: &Received) -> Response {
+    if config.oversized {
+        let pieces =
+            stream::iter((0..9).map(|_| Ok::<_, Infallible>(Bytes::from(vec![b' '; MIB]))));
+        let body = Body::from_stream(pieces.chain(stream::pending()));
+        return plain_answer(200, &[("content-type", "application/json")], body);
+    }
+    if config.breaks_off {
+        // A pause first, so the head and the first piece go out before the
+        // connection is dropped.
+        let pieces =
+            stream::iter([Ok(Bytes::from_static(b"{\"web\":"))]).chain(stream::once(async {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                Err(io::Error::other("fake-provider: broken off"))
+            }));
+        return plain_answer(
+            200,
+            &[
+                ("content-type", "application/json"),
+                ("content-length", "100"),
+            ],
+            Body::from_stream(pieces),
+        );
+    }
     let count = received
         .query_value("count")
         .and_then(|count| count.parse::<u64>().ok());

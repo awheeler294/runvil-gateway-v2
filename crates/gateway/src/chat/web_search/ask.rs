@@ -10,13 +10,19 @@
 //! connecting may take at most [`CONNECT_LIMIT`] of it (decision 489); at
 //! most [`ANSWER_LIMIT`] of the answer is read (decision 490).
 //!
-//! Failures, every message starting `web_search: ` and never holding the
-//! key or the address asked (S-3.15): not reached, broken off or too slow,
-//! 502 `upstream_transport`; an answer that is not the provider's JSON, or
-//! larger than the cap, 502 `upstream_protocol`. The provider's own error
-//! answer keeps its status with S-4.18's codes; its message and redirects
-//! come in milestone 16.28 (for now a redirect is not followed and is 502
-//! `upstream_transport`).
+//! Redirects are followed here by online chat's rule (decision 489,
+//! S-16.12, S-16.24): the key goes only to `base_url`'s own place, and once
+//! a redirect leaves it the key is not sent again for that search; a
+//! redirect to an address S-16.24 refuses, or to another server on this
+//! computer or the home network, is not followed; at most 20 are followed.
+//!
+//! Failures ([`super::failure`]), every message starting `web_search: ` and
+//! never holding the key or the address asked (S-3.15): not reached, broken
+//! off, too slow, a redirect not followed or too many, 502
+//! `upstream_transport`; an answer that is not the provider's JSON, larger
+//! than the cap, or a redirect with no address to follow, 502
+//! `upstream_protocol`; the provider's own error answer, its status and
+//! message as S-4.18 says.
 
 use std::time::Duration;
 
@@ -24,11 +30,17 @@ use axum::http::{HeaderValue, StatusCode};
 use reqwest::Url;
 
 use super::answer::{self, Found};
+use super::failure::{broke_off, protocol, provider_error, transport};
 use super::request::Prepared;
-use crate::chat::upstream::{own_error, read_bounded};
+use crate::chat::online::allowed;
+use crate::chat::upstream::read_bounded;
+use crate::download::hub::{MAX_REDIRECTS, redirect, same_place};
 use crate::http::error::{ApiError, ErrorType};
 use crate::settings::web_search::WebSearch;
 use crate::startup::causes;
+
+/// The header that carries the key.
+const TOKEN: &str = "x-subscription-token";
 
 /// WAITS FOR THE OWNER'S QUESTION 1 (PLAN-31.md): the most results the
 /// provider is ever asked for. Brave refuses a search asking for more than
@@ -96,7 +108,7 @@ pub(super) fn request(
     token.set_sensitive(true);
     client
         .get(url)
-        .header("x-subscription-token", token)
+        .header(TOKEN, token)
         .build()
         .map_err(|error| transport(&causes(&error.without_url())))
 }
@@ -112,40 +124,16 @@ pub(super) async fn ask(
 ) -> Result<Vec<Found>, ApiError> {
     let request = request(client, settings, key, search)?;
     let asking = async {
-        let reply = client.execute(request).await.map_err(|error| {
-            transport(&format!(
-                "could not reach the search provider: {}",
-                causes(&error.without_url())
-            ))
-        })?;
+        let reply = follow(client, &settings.base_url, request).await?;
         let status = reply.status();
-        if status.is_redirection() {
-            return Err(transport(
-                "the search provider answered with a redirect, which is not followed",
-            ));
-        }
         if !status.is_success() {
-            let said = format!(
-                "web_search: the search provider answered {}",
-                status.as_u16()
-            );
-            return Err(own_error(status, said.as_bytes()));
+            return Err(provider_error(reply, key).await);
         }
         let body = read_bounded(reply, ANSWER_LIMIT + 1)
             .await
-            .map_err(|error| {
-                transport(&format!(
-                    "the search provider's answer broke off: {}",
-                    causes(&error.without_url())
-                ))
-            })?;
+            .map_err(broke_off)?;
         if body.len() > ANSWER_LIMIT {
-            return Err(ApiError::new(
-                StatusCode::BAD_GATEWAY,
-                ErrorType::Server,
-                "upstream_protocol",
-                "web_search: the answer is larger than 8 MiB",
-            ));
+            return Err(protocol("the answer is larger than 8 MiB"));
         }
         answer::read(&body)
     };
@@ -159,16 +147,68 @@ pub(super) async fn ask(
         })
 }
 
-/// The 502 `upstream_transport` saying `detail`.
-fn transport(detail: &str) -> ApiError {
-    ApiError::new(
-        StatusCode::BAD_GATEWAY,
-        ErrorType::Server,
-        "upstream_transport",
-        format!("web_search: {detail}"),
-    )
+/// Whether a redirect to `next` may carry the key, from a provider at
+/// `base`: inside `base`'s place (S-16.12, decision 489); the 502 when the
+/// redirect is not followed at all (an address S-16.24 refuses, or another
+/// server on this computer or the home network, decision 439).
+pub(super) fn inside(base: Option<&Url>, next: &Url) -> Result<bool, ApiError> {
+    if !allowed(base, next) {
+        return Err(transport(
+            "the search provider redirected to an address that is not allowed",
+        ));
+    }
+    Ok(base.is_some_and(|base| same_place(base, next)))
+}
+
+/// Sends `first`, following redirects by online chat's rule: the answer
+/// that is not a redirect. The key `first` carries goes along only while
+/// each address is inside `base_url`'s place.
+async fn follow(
+    client: &reqwest::Client,
+    base_url: &str,
+    first: reqwest::Request,
+) -> Result<reqwest::Response, ApiError> {
+    let base = Url::parse(base_url).ok();
+    let token = first.headers().get(TOKEN).cloned();
+    let mut url = first.url().clone();
+    let mut request = first;
+    let mut carry = true;
+    for _ in 0..=MAX_REDIRECTS {
+        let reply = client.execute(request).await.map_err(|error| {
+            transport(&format!(
+                "could not reach the search provider: {}",
+                causes(&error.without_url())
+            ))
+        })?;
+        let status = reply.status();
+        let Some(next) = redirect(&url, &reply) else {
+            if status.is_redirection() {
+                return Err(protocol(&format!(
+                    "the search provider answered {}, a redirect with no address to follow",
+                    status.as_u16()
+                )));
+            }
+            return Ok(reply);
+        };
+        // Checked on every hop, also once the key is no longer sent.
+        let place = inside(base.as_ref(), &next)?;
+        carry = carry && place;
+        let mut again = client.get(next.clone());
+        if let Some(token) = token.clone().filter(|_| carry) {
+            again = again.header(TOKEN, token);
+        }
+        request = again
+            .build()
+            .map_err(|error| transport(&causes(&error.without_url())))?;
+        url = next;
+    }
+    Err(transport(&format!("more than {MAX_REDIRECTS} redirects")))
 }
 
 #[cfg(test)]
 #[path = "ask-tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "ask-failure-tests.rs"]
+mod failure_tests;

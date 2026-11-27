@@ -51,6 +51,7 @@ mod tests {
         let config = ProviderConfig {
             search: SearchConfig {
                 results: results.clone(),
+                ..SearchConfig::default()
             },
             ..ProviderConfig::default()
         };
@@ -113,6 +114,55 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status().as_u16(), 429);
+        finish(dir, server);
+    }
+
+    #[tokio::test]
+    async fn an_oversized_answer_sends_9_mib_and_never_ends() {
+        let config = ProviderConfig {
+            search: SearchConfig {
+                oversized: true,
+                ..SearchConfig::default()
+            },
+            ..ProviderConfig::default()
+        };
+        let (dir, server) = serving("provider-search-oversized", &config);
+        let mut response = client()
+            .get(format!("{}/web/search?q=x", server.url()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 200);
+        assert!(response.headers().get("content-length").is_none());
+        let mut read = 0;
+        while read < 9 * 1024 * 1024 {
+            read += response.chunk().await.unwrap().unwrap().len();
+        }
+        assert_eq!(read, 9 * 1024 * 1024);
+        let more =
+            tokio::time::timeout(std::time::Duration::from_millis(300), response.chunk()).await;
+        assert!(more.is_err(), "the answer ended");
+        drop(response);
+        finish(dir, server);
+    }
+
+    #[tokio::test]
+    async fn a_broken_off_answer_drops_the_connection() {
+        let config = ProviderConfig {
+            search: SearchConfig {
+                breaks_off: true,
+                ..SearchConfig::default()
+            },
+            ..ProviderConfig::default()
+        };
+        let (dir, server) = serving("provider-search-breaks-off", &config);
+        let response = client()
+            .get(format!("{}/web/search?q=x", server.url()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 200);
+        assert!(response.bytes().await.is_err());
         finish(dir, server);
     }
 }

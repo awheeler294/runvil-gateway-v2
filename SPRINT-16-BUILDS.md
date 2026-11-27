@@ -64,3 +64,5 @@ on what's new. Newest last.
   Behind the scenes, search results are now read and tidied (markup and tracking removed, lengths limited, your domain lists and per-site limit applied); reading Brave's titles and descriptions waits for your answer about Brave's pages.
 - **16.27, feature 31 part c: the web search route.**
   The Gateway now answers web searches (`/v1/tools/web_search`) through Brave with your key, within its time limits, for apps on this computer; tested only against a stand-in Brave. Titles and descriptions wait for your answer about Brave's pages.
+- **16.28, feature 31 part d: when Brave fails.**
+  Brave's own errors are passed on with your key hidden; a slow, broken or oversized answer gives a clear error; a redirect never carries your key elsewhere and never reaches this computer or your home network.
