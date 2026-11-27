@@ -2,32 +2,33 @@
 // sketches/settings-api.html has it: in a browser the heading, the version
 // and OpenAPI pills, the note, the two pill tabs, the filter box with "n of
 // N", the groups and an opened route (description, name for programs,
-// sign-in, marks, parameters, example request, answers by status); inside
-// Workshop's panel only the one line. The heading and the filter box are
+// sign-in, marks, parameters, example request, answers by status) and the
+// Settings reference (a card per section, a row per key with its kind,
+// meaning, default and allowed values, "Takes effect: …" and its marks);
+// inside Workshop's panel only the one line. The heading and the filter box are
 // drawn once, so typing never loses the box; the list is drawn again on
 // each change. Everything from the description is set as text.
 
-import { inBrowserOnly } from "../../core/api.ts";
+import { call, inBrowserOnly } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import type { Context } from "../../core/registry.ts";
 import type { Stop } from "../../core/store.ts";
 import { type Mark, type RouteRow, signInWords } from "../../services/api-docs.ts";
+import { type SettingSection, settingLine } from "../../services/settings-ref.ts";
 import { type ApiDeps, type ApiView, type Press, type ShownGroup, type Tab, openApi } from "./controller.ts";
 
 import "./api.css";
 
-/** The page's own call: the description, in a browser only (C-8.4). */
+/** The page's own calls: the description, in a browser only (C-8.4), and the settings schema. */
 const PAGE: ApiDeps = {
   describe: () => inBrowserOnly("/openapi.json"),
+  schema: () => call("GET", "/admin/schema"),
 };
 
 /** The note under the heading (the sketch's). */
 const NOTE =
   "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. " +
   "For people and programs that use the Gateway directly.";
-
-/** The Settings reference tab until it is built (16.42). */
-const SETTINGS_LATER = "The settings reference is not built yet.";
 
 const PLACEHOLDER: Readonly<Record<Tab, string>> = {
   routes: "Filter by address, name or words",
@@ -191,6 +192,36 @@ function groupBox(group: ShownGroup, view: Shown, act: Act): HTMLElement {
   return box;
 }
 
+/** A section of the Settings reference: its card, a row per key. */
+function sectionBox(section: SettingSection): HTMLElement {
+  const box = element("div", "rv-api-group rv-api-section");
+  box.dataset["section"] = section.name;
+  const head = element("div", "rv-api-g-head rv-api-g-static");
+  const count = section.rows.length;
+  head.append(element("span", "rv-api-path rv-api-sec-name", section.name), element("span", "rv-api-n", `${count} setting${count === 1 ? "" : "s"}`));
+  const table = element("table", "rv-api-setref");
+  for (const row of section.rows) {
+    const line = element("tr", "rv-api-setting");
+    line.dataset["key"] = row.key;
+    const key = element("td", "rv-api-set-key", row.key);
+    key.append(element("small", "rv-api-set-kind", row.kind));
+    const meaning = element("td", "rv-api-set-desc", row.description);
+    meaning.append(element("small", "rv-api-set-line", settingLine(row)));
+    const applies = element("td", "rv-api-set-applies");
+    if (row.applies !== null) {
+      applies.append(marksBox([row.applies]));
+    }
+    const marks = element("td", "rv-api-set-marks");
+    marks.append(marksBox(row.marks));
+    line.append(key, meaning, applies, marks);
+    table.append(line);
+  }
+  const wrap = element("div", "rv-api-setref-wrap");
+  wrap.append(table);
+  box.append(head, wrap);
+  return box;
+}
+
 /** A group holding only words. */
 function emptyBox(words: string): HTMLElement {
   const box = element("div", "rv-api-group");
@@ -252,10 +283,10 @@ function browserView(host: HTMLElement, act: Act): (view: Shown) => void {
     }
     count.textContent = view.count ?? "";
     count.hidden = view.count === null;
-    if (view.tab === "settings") {
-      list.replaceChildren(emptyBox(SETTINGS_LATER));
-    } else if (view.empty !== null) {
+    if (view.empty !== null) {
       list.replaceChildren(emptyBox(view.empty));
+    } else if (view.tab === "settings") {
+      list.replaceChildren(...view.sections.map(sectionBox));
     } else {
       list.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
     }

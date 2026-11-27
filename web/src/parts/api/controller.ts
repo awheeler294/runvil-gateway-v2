@@ -2,25 +2,32 @@
 // drawing it. Inside Workshop's panel it shows only the one line and asks
 // for nothing (Workshop's proxy forwards only `/admin/` routes, C-8.4, and
 // not even `/admin/schema` is asked). In a browser it reads the description
-// once when opened and keeps what the owner chose, as the approved sketch
-// does: the tab, the filter (every group open while filtering, with "n of
-// N"), the groups opened (the first at the start), the route opened and its
-// answer shown.
+// and the settings schema once when opened, at the same time, and keeps what
+// the owner chose, as the approved sketch does: the tab, the filter (on
+// Routes every group open while filtering, with "n of N"; on the Settings
+// reference the sections kept, with no count), the groups opened (the first
+// at the start), the route opened and its answer shown.
 
 import type { Mode } from "../../core/registry.ts";
 import { type ApiDoc, type Group, type RouteRow, filtered, readApiDoc } from "../../services/api-docs.ts";
+import { type SettingSection, type SettingsRef, filteredSettings, readSettings } from "../../services/settings-ref.ts";
 
 /** The one line shown inside Workshop's panel (decision 512). */
 export const PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
 
-/** The tabs: Routes, and the Settings reference (16.42). */
+/** The tabs: Routes, and the Settings reference. */
 export type Tab = "routes" | "settings";
 
 /** What the section uses: the page's own call, or a test's. */
 export interface ApiDeps {
   /** `GET /openapi.json`; `undefined` when it failed (the reason was shown). */
   describe(): Promise<unknown>;
+  /** `GET /admin/schema`; `undefined` when it failed (the reason was shown). */
+  schema(): Promise<unknown>;
 }
+
+/** Where the settings schema stands. */
+export type Reference = "waiting" | "failed" | "read";
 
 /** A group as shown. */
 export interface ShownGroup {
@@ -44,8 +51,12 @@ export type ApiView =
       readonly groups: readonly ShownGroup[];
       /** "n of N" while filtering the routes, else `null`. */
       readonly count: string | null;
-      /** "No route matches "…"." when nothing does, else `null`. */
+      /** "No route matches "…"." or "No setting matches "…"." when nothing does, else `null`. */
       readonly empty: string | null;
+      /** Where the settings schema stands. */
+      readonly reference: Reference;
+      /** On the Settings reference tab, the sections the filter keeps; else none. */
+      readonly sections: readonly SettingSection[];
       /** The opened route's key, or `null`. */
       readonly opened: string | null;
       /** The opened route's answer shown, or `null`. */
@@ -80,6 +91,8 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
     return { press: () => undefined, stop: () => undefined };
   }
   let doc: ApiDoc | undefined;
+  let ref: SettingsRef | undefined;
+  let reference: Reference = "waiting";
   let tab: Tab = "routes";
   let filter = "";
   let opened: string | null = null;
@@ -93,6 +106,13 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
     const words = filter.trim();
     const kept: Group[] = tab === "routes" ? filtered(doc, words) : [];
     const shownCount = kept.reduce((sum, group) => sum + group.routes.length, 0);
+    const sections = tab === "settings" && ref !== undefined ? filteredSettings(ref, words) : [];
+    let empty: string | null = null;
+    if (tab === "routes" && kept.length === 0) {
+      empty = `No route matches "${words}".`;
+    } else if (tab === "settings" && ref !== undefined && sections.length === 0) {
+      empty = `No setting matches "${words}".`;
+    }
     show({
       kind: "shown",
       doc,
@@ -100,7 +120,9 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
       filter,
       groups: kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes })),
       count: tab === "routes" && words !== "" ? `${shownCount} of ${doc.total}` : null,
-      empty: tab === "routes" && kept.length === 0 ? `No route matches "${words}".` : null,
+      empty,
+      reference,
+      sections,
       opened,
       status,
     });
@@ -109,6 +131,14 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
   const route = (key: string): RouteRow | undefined => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
 
   show({ kind: "waiting" });
+  void deps.schema().then((value) => {
+    if (stopped) {
+      return;
+    }
+    ref = readSettings(value);
+    reference = ref === undefined ? "failed" : "read";
+    draw();
+  });
   void deps.describe().then((value) => {
     if (stopped) {
       return;

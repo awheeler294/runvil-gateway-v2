@@ -6,7 +6,11 @@
 // open; the filter (every word must appear; every group open; "n of N");
 // a route opened with its description, name, sign-in, marks, parameters,
 // example request and answers by status; "No route matches …". The
-// description is read once, with the sign-in cookie and never a key.
+// description is read once, with the sign-in cookie and never a key. The
+// Settings reference tab: every key of the Gateway's own `/admin/schema`,
+// a card per section, each key's kind, meaning, default and allowed values,
+// "Takes effect: …" and its marks; the filter; "No setting matches …"
+// (16.42).
 // Inside Workshop's panel: only the one line, and nothing asked for
 // (C-8.4: Workshop's proxy forwards only `/admin/` routes).
 
@@ -72,6 +76,52 @@ function markWords(op: Op): string[] {
   if (op.json["x-this-computer-only"] === true) words.push("This computer only");
   if (Array.isArray(op.json["security"]) && op.json["security"].length === 0) words.push("No key needed");
   return words;
+}
+
+/** The Gateway's own settings schema, read by the test with the key. */
+async function settingsSchema(gateway: TestGateway): Promise<Json> {
+  const answer = await fetch(`${gateway.origin}/admin/schema`, { headers: { authorization: `Bearer ${gateway.apiKey}` } });
+  expect(answer.status).toBe(200);
+  return (await answer.json()) as Json;
+}
+
+/** The sections the reference shows and their keys: keys outside a section first, nested tables after their parent. */
+function settingSections(schema: Json): [string, string[]][] {
+  const top: string[] = [];
+  const out: [string, string[]][] = [];
+  const table = (path: string, name: string, shape: Json): void => {
+    const keys: string[] = [];
+    const inner: [string, Json][] = [];
+    for (const [key, value] of Object.entries(shape["properties"] as Record<string, Json>)) {
+      if (value["properties"] === undefined) {
+        keys.push(key);
+      } else {
+        inner.push([key, value]);
+      }
+    }
+    if (keys.length > 0) {
+      out.push([name, keys]);
+    }
+    for (const [key, value] of inner) {
+      table(`${path}.${key}`, `[${path}.${key}]`, value);
+    }
+  };
+  for (const [key, value] of Object.entries(schema["properties"] as Record<string, Json>)) {
+    const items = value["items"] as Json | undefined;
+    if (value["properties"] !== undefined) {
+      table(key, `[${key}]`, value);
+    } else if (value["type"] === "array" && items?.["properties"] !== undefined) {
+      table(key, `[[${key}]]`, items);
+    } else {
+      top.push(key);
+    }
+  }
+  return top.length > 0 ? [["Top of the file", top], ...out] : out;
+}
+
+/** The row of `key` in the section `section`. */
+function settingRow(root: Root, section: string, key: string) {
+  return root.locator(`.rv-api-section[data-section="${section}"] .rv-api-setting[data-key="${key}"]`);
 }
 
 /** Opens Settings from the rail, then its API section, last in the list. */
@@ -186,7 +236,7 @@ test("e2_4_the_filter_keeps_routes_with_every_word_opens_their_groups_and_says_w
   await expect(root.locator(".rv-api-count")).toBeHidden();
   await expect(root.locator(".rv-api-g-name")).toHaveText(groupNames(doc, ops));
 
-  // The Settings reference tab (built in 16.42) starts with an empty filter.
+  // The Settings reference tab starts with an empty filter.
   await filter.fill("download");
   await root.locator(".rv-api-tab", { hasText: "Settings reference" }).click();
   await expect(filter).toHaveValue("");
@@ -271,5 +321,108 @@ test("e2_4_inside_workshops_panel_the_api_section_shows_only_the_line_and_asks_f
   await page.waitForTimeout(500);
   expect(asked).toEqual([]);
   await expect(root.locator(".rv-notice")).toHaveCount(0);
+  expect(pageErrors(opened)).toEqual([]);
+});
+
+test("e2_4_e2_3_the_settings_reference_shows_every_setting_with_its_kind_default_effect_and_marks_in_a_browser", async ({ page, gateway }) => {
+  const schema = await settingsSchema(gateway);
+  const sections = settingSections(schema);
+  const total = sections.reduce((sum, [, keys]) => sum + keys.length, 0);
+  const asked: Request[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/admin/schema") {
+      asked.push(request);
+    }
+  });
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  await root.locator(".rv-api-tab", { hasText: "Settings reference" }).click();
+  await expect(root.locator(".rv-api-tab").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(root.locator(".rv-api-filter")).toHaveAttribute("placeholder", "Filter by section, setting or words");
+  await expect(root.locator(".rv-api-count")).toBeHidden();
+
+  // A card per section, in the schema's order, each with every key.
+  await expect(root.locator(".rv-api-sec-name")).toHaveText(sections.map(([name]) => name));
+  await expect(root.locator(".rv-api-setting")).toHaveCount(total);
+  for (const [index, [, keys]] of sections.entries()) {
+    const card = root.locator(".rv-api-section").nth(index);
+    await expect(card.locator(".rv-api-n")).toHaveText(`${keys.length} setting${keys.length === 1 ? "" : "s"}`);
+    expect(await card.locator(".rv-api-setting").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["key"]))).toEqual(keys);
+  }
+
+  // A row: key and kind; meaning with default and allowed values; when it takes effect; marks.
+  const server = ((schema["properties"] as Record<string, Json>)["server"] as Json)["properties"] as Record<string, Json>;
+  const bind = settingRow(root, "[server]", "bind");
+  await expect(bind.locator(".rv-api-set-kind")).toHaveText("text");
+  await expect(bind.locator(".rv-api-set-desc")).toContainText(String(server["bind"]?.["description"]));
+  await expect(bind.locator(".rv-api-set-line")).toHaveText(`Default: ${String(server["bind"]?.["default"])} · Allowed: any text`);
+  await expect(bind.locator(".rv-api-set-applies .rv-api-mk")).toHaveText("Takes effect: Next start");
+  await expect(bind.locator(".rv-api-set-applies .rv-api-mk")).toHaveAttribute("title", /^x-applies: next_start\./);
+  await expect(bind.locator(".rv-api-set-marks .rv-api-mk")).toHaveText(["Edit gateway.toml by hand"]);
+  await expect(bind.locator(".rv-api-set-marks .rv-api-mk")).toHaveAttribute("title", /^x-changeable: false\./);
+  const port = settingRow(root, "[server]", "lan_port");
+  await expect(port.locator(".rv-api-set-kind")).toHaveText("whole number");
+  await expect(port.locator(".rv-api-set-line")).toHaveText(`Default: ${String(server["lan_port"]?.["default"])} · Allowed: 1 to 65535`);
+  await expect(settingRow(root, "[server]", "log_level").locator(".rv-api-set-kind")).toHaveText("choice");
+  await expect(settingRow(root, "[server]", "request_monitor").locator(".rv-api-set-applies .rv-api-mk")).toHaveText("Takes effect: Next request");
+  // A secret: "none" as its default and its mark; the key itself is never on the page.
+  const secret = settingRow(root, "[server]", "api_key");
+  await expect(secret.locator(".rv-api-set-line")).toHaveText(/^Default: none · /);
+  await expect(secret.locator(".rv-api-set-marks .rv-api-mk")).toHaveText(["Edit gateway.toml by hand", "Secret: never shown"]);
+  await expect(secret.locator(".rv-api-mk-danger")).toHaveAttribute("title", /^writeOnly: true\./);
+  expect(await root.locator(".rv-api").innerText()).not.toContain(gateway.apiKey);
+  // Kept with no effect: its mark, and no "Takes effect".
+  const kept = settingRow(root, "[local]", "llama_backend");
+  await expect(kept.locator(".rv-api-set-marks .rv-api-mk")).toHaveText(["Kept, no effect"]);
+  await expect(kept.locator(".rv-api-set-applies .rv-api-mk")).toHaveCount(0);
+  // An entry's required key, and a table inside an entry as a section of its own.
+  await expect(settingRow(root, "[[local_model]]", "name").locator(".rv-api-set-line")).toHaveText(/^Required · /);
+  await expect(root.locator('.rv-api-section[data-section="[local_model.speculative]"]')).toBeVisible();
+
+  // Read once, with the cookie and never a key (S-20.2).
+  expect(asked).toHaveLength(1);
+  const headers = await asked[0]?.allHeaders();
+  expect(headers?.["authorization"]).toBeUndefined();
+  expect(headers?.["x-api-key"]).toBeUndefined();
+  expect(headers?.["cookie"]).toContain("runvil-gateway-session=");
+  expect((await asked[0]?.response())?.status()).toBe(200);
+  await expect(root.locator(".rv-notice")).toHaveCount(0);
+  expect(pageErrors(opened)).toEqual([]);
+});
+
+test("e2_4_the_settings_filter_keeps_rows_with_every_word_and_says_when_nothing_matches_in_a_browser", async ({ page, gateway }) => {
+  const sections = settingSections(await settingsSchema(gateway));
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  await root.locator(".rv-api-tab", { hasText: "Settings reference" }).click();
+  const filter = root.locator(".rv-api-filter");
+
+  // By section.
+  await filter.fill("web_search");
+  await expect(root.locator(".rv-api-sec-name")).toHaveText(["[tools.web_search]"]);
+  const search = sections.find(([name]) => name === "[tools.web_search]")?.[1] ?? [];
+  await expect(root.locator(".rv-api-setting")).toHaveCount(search.length);
+  // By section and key: every word must appear; no count on this tab (the sketch).
+  await filter.fill("server max_request");
+  await expect(root.locator(".rv-api-sec-name")).toHaveText(["[server]"]);
+  await expect(root.locator(".rv-api-setting")).toHaveCount(1);
+  await expect(settingRow(root, "[server]", "max_request_mb")).toBeVisible();
+  await expect(root.locator(".rv-api-count")).toBeHidden();
+  // The box keeps what was typed; nothing matches.
+  await filter.press("End");
+  await filter.pressSequentially(" teleport");
+  await expect(filter).toHaveValue("server max_request teleport");
+  await expect(filter).toBeFocused();
+  await expect(root.locator(".rv-api-empty")).toHaveText('No setting matches "server max_request teleport".');
+  await expect(root.locator(".rv-api-setting")).toHaveCount(0);
+
+  // Cleared: every section again.
+  await filter.fill("");
+  await expect(root.locator(".rv-api-sec-name")).toHaveText(sections.map(([name]) => name));
+  // Back on Routes the filter starts empty and the settings go.
+  await filter.fill("token");
+  await root.locator(".rv-api-tab").first().click();
+  await expect(filter).toHaveValue("");
+  await expect(root.locator(".rv-api-setting")).toHaveCount(0);
   expect(pageErrors(opened)).toEqual([]);
 });

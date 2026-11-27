@@ -2,7 +2,9 @@
 // and 519): inside Workshop's panel only the one line and no call at all;
 // in a browser the description read once, the first group open, every group
 // open while filtering with "n of N", a route opened with its first answer,
-// the answers switched, and "No route matches …". Node's own test runner.
+// the answers switched, and "No route matches …"; the settings schema read
+// once with it, the Settings reference tab and its filter, "No setting
+// matches …" (16.42). Node's own test runner.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -32,10 +34,25 @@ const DOCUMENT = {
   },
 };
 
-/** The section opened in `mode` against a fake description; its views and calls. */
-function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT) {
+const SCHEMA = {
+  type: "object",
+  properties: {
+    server: {
+      type: "object",
+      properties: {
+        bind: { type: "string", description: "The address the Gateway listens on.", "x-applies": "next_start", "x-changeable": false },
+        request_monitor: { type: "boolean", description: "Keep recent requests.", default: true, "x-applies": "next_request" },
+      },
+    },
+    hf: { type: "object", properties: { token: { type: "string", description: "The Hugging Face token.", writeOnly: true, "x-applies": "next_request" } } },
+  },
+};
+
+/** The section opened in `mode` against a fake description and schema; its views and calls. */
+function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: unknown = SCHEMA) {
   const views: ApiView[] = [];
   let calls = 0;
+  let schemaCalls = 0;
   let release: (value: unknown) => void = () => undefined;
   const deps: ApiDeps = {
     describe() {
@@ -44,12 +61,17 @@ function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT) {
         release = resolve;
       });
     },
+    schema() {
+      schemaCalls += 1;
+      return Promise.resolve(schema);
+    },
   };
   const section = openApi(mode, deps, (view) => views.push(view));
   return {
     section,
     views,
     calls: () => calls,
+    schemaCalls: () => schemaCalls,
     answer: async () => {
       release(answer);
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -69,6 +91,7 @@ test("e2_4_panel_shows_only_the_line", async () => {
   assert.equal(PANEL_LINE, "The API reference opens in a browser: open Settings from the tray.");
   // Not even /admin/schema, which Workshop's proxy would pass (decision 519).
   assert.equal(panel.calls(), 0);
+  assert.equal(panel.schemaCalls(), 0);
   panel.section.press({ does: "filter", text: "download" });
   assert.equal(panel.views.length, 1);
 });
@@ -151,4 +174,59 @@ test("e2_4_a_closed_section_shows_nothing_more", async () => {
   tab.section.stop();
   await tab.answer();
   assert.deepEqual(tab.views, [{ kind: "waiting" }]);
+});
+
+test("e2_4_the_settings_reference_is_read_once_with_the_description", async () => {
+  const tab = opened("browser");
+  // Both asked when the section opens, once each (the plan: "reads both once").
+  assert.equal(tab.calls(), 1);
+  assert.equal(tab.schemaCalls(), 1);
+  await tab.answer();
+  let view = tab.last();
+  assert.equal(view.reference, "read");
+  assert.deepEqual(view.sections, [], "the Routes tab shows no settings");
+  tab.section.press({ does: "tab", tab: "settings" });
+  view = tab.last();
+  assert.deepEqual(view.groups, []);
+  assert.deepEqual(
+    view.sections.map((section) => [section.name, section.rows.map((row) => row.key)]),
+    [
+      ["[server]", ["bind", "request_monitor"]],
+      ["[hf]", ["token"]],
+    ],
+  );
+  assert.equal(view.count, null, "the sketch shows no count on this tab");
+  assert.equal(view.empty, null);
+  // The filter: every word in the section, key or meaning.
+  tab.section.press({ does: "filter", text: "server keep" });
+  view = tab.last();
+  assert.deepEqual(
+    view.sections.map((section) => [section.name, section.rows.map((row) => row.key)]),
+    [["[server]", ["request_monitor"]]],
+  );
+  assert.equal(view.count, null);
+  tab.section.press({ does: "filter", text: "teleport" });
+  view = tab.last();
+  assert.deepEqual(view.sections, []);
+  assert.equal(view.empty, 'No setting matches "teleport".');
+  // Back on Routes, the filter starts empty and the settings go.
+  tab.section.press({ does: "tab", tab: "routes" });
+  view = tab.last();
+  assert.equal(view.filter, "");
+  assert.deepEqual(view.sections, []);
+  assert.equal(view.empty, null);
+  assert.equal(tab.schemaCalls(), 1);
+});
+
+test("e2_4_a_schema_that_cannot_be_read_leaves_the_routes_working", async () => {
+  const tab = opened("browser", DOCUMENT, null);
+  await tab.answer();
+  let view = tab.last();
+  assert.equal(view.reference, "failed");
+  assert.equal(view.groups.length, 2);
+  tab.section.press({ does: "tab", tab: "settings" });
+  view = tab.last();
+  // The reason was shown by the page's calls; the tab stays empty, without "No setting matches".
+  assert.deepEqual(view.sections, []);
+  assert.equal(view.empty, null);
 });

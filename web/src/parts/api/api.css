@@ -397,6 +397,56 @@
   font-size: 13px;
 }
 
+/* The Settings reference: a card per section (not opened or closed), a
+   table row per key, as the sketch draws it. */
+.rv-api-g-static,
+.rv-api-g-static:hover {
+  cursor: default;
+  background: none;
+}
+
+.rv-api-sec-name {
+  font-weight: 600;
+}
+
+.rv-api-setref-wrap {
+  padding: 0 14px 8px;
+}
+
+.rv-api-setref {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.rv-api-setref td {
+  padding: 8px;
+  border-top: 1px solid var(--line-soft);
+  vertical-align: top;
+  color: var(--dim);
+}
+
+.rv-api-setref td.rv-api-set-key {
+  font-family: ui-monospace, Menlo, monospace;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.rv-api-setref td small {
+  display: block;
+  color: var(--faint2);
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+.rv-api-setref td.rv-api-set-applies {
+  white-space: nowrap;
+}
+
+.rv-api-setref .rv-api-marks {
+  margin-left: 0;
+}
+
 .rv-api-panel-only {
   border: 1px solid var(--line);
   border-radius: 12px;

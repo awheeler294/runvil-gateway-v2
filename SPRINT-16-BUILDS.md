@@ -86,3 +86,5 @@ on what's new. Newest last.
   The settings description now covers the model, alias, connection, profile and speech entries as well, every key with its words from the spec; it never refuses a file the Gateway itself accepts.
 - **16.41, feature 38b part c: Settings > API, the routes.**
   Settings now has an API section listing every route of the Gateway, grouped and searchable, with each route's details and examples (your approved sketch); inside Workshop's panel it tells you to open Settings from the tray.
+- **16.42, feature 38b part d: Settings > API, the settings reference.**
+  The API section's second tab now lists every setting of your settings file, section by section, with what it means, its default, what values it takes, when a change takes effect, and which ones are secret or hand-edit only.

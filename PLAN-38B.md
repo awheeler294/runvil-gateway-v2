@@ -488,3 +488,54 @@ panel's one line with no call.
 **Left.** 16.42: the Settings reference tab (a placeholder line until
 then). 16.43: `/docs` and "Open in a new tab ↗" (not shown yet, since
 `/docs` doesn't exist).
+
+## Done: 38b part (milestone 16.42)
+
+Feature 38b part d, the Settings reference tab of Settings > API.
+
+**What the Gateway now does.** In a browser, the **Settings reference** tab
+lists every setting of `gateway.toml`, read from the Gateway's own
+`GET /admin/schema` (with the sign-in cookie, never a key). The schema is
+read once, at the same time as the description, when the section opens.
+It looks like the approved sketch: a card per section headed as in the
+file (`[server]`, `[[local_model]]`), with "n settings". A table inside a
+section or an entry is a card of its own after it (`[tools.web_search]`,
+`[local_model.speculative]`, `[model.capabilities]`), and `config-version`
+is under "Top of the file". Each row shows:
+- the key, with its kind in plain words (text, true / false, whole number,
+  number, choice, list of …, table);
+- its meaning, with "Required · Default: … · Allowed: …" under it ("Default"
+  only when the schema gives one, a secret's "none", decision 514);
+- "Takes effect: Next start / Next request / Apply / Next download / Next
+  load" (none for a key kept with no effect);
+- the marks "Edit gateway.toml by hand", "Secret: never shown" and "Kept, no
+  effect", each with its code name on hover.
+
+The filter keeps a row when every typed word appears in its section, key or
+meaning. "No setting matches "…"." shows when none does, and there is no
+count on this tab, as the sketch draws it. A field the page can't read shows
+"—". If the schema can't be read, the reason shows as a notice, the tab
+stays empty and the Routes tab still works. Inside Workshop's panel nothing
+changed: the one line, and no call. Everything is set as text.
+
+The owner accepted three choices: no count and no open/close on this tab;
+"Top of the file", with nested tables as cards of their own (their own
+one-line words are not shown; their keys' words are); "Required" in the line
+under the meaning.
+
+**Files.** New: `web/src/services/settings-ref.ts` (the reader and the
+filter; beside `api-docs.ts`, which would have gone over 500 lines) and its
+test. Changed: `web/src/parts/api/controller.ts`, `draw.ts`, `api.css`,
+`controller.test.ts`; `web/tests/api-docs.spec.ts`; `web/dist`;
+`not-yet-built.txt` (E-2.4 keeps only `/docs`).
+
+**Tests.** Node: `e2_4_settings_reference_rows_from_the_schema`,
+`e2_4_settings_reference_marks`, `e2_4_settings_filter`,
+`e2_4_the_settings_reference_is_read_once_with_the_description`,
+`e2_4_a_schema_that_cannot_be_read_leaves_the_routes_working`; the panel
+test now also checks that the schema is never asked for. Browser
+(`api-docs.spec.ts`, for the conductor to run):
+`e2_4_e2_3_the_settings_reference_shows_every_setting_with_its_kind_default_effect_and_marks_in_a_browser`,
+`e2_4_the_settings_filter_keeps_rows_with_every_word_and_says_when_nothing_matches_in_a_browser`.
+
+**Left.** 16.43: `/docs` and "Open in a new tab ↗".
