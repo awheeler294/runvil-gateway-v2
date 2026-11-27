@@ -44,6 +44,7 @@ static LIBRARY: Route = Route {
             For one model's details, use get_model_info; for the models that can answer now, use list_models instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -78,6 +79,7 @@ static MODEL_INFO: Route = Route {
             To list every local model, use list_library instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "model",
             description: "The model's name, as list_library gives it, or a Hugging Face repo.",
@@ -198,6 +200,7 @@ static MODEL_CHAT_TEMPLATE: Route = Route {
             For the model's other details, use get_model_info instead.",
         tag: Tag::ModelList,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "model",
             description: "The model's name, alias or the public name list_models shows.",
@@ -279,6 +282,7 @@ static ORPHANS: Route = Route {
             To free space taken by a local model, use remove_model_files instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,

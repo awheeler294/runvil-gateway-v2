@@ -38,6 +38,7 @@ const VIEW: Shown = {
   ],
   opened: null,
   status: null,
+  trying: null,
   canExpand: true,
   canCollapse: true,
 };

@@ -60,6 +60,7 @@ static LIST: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Online,
         marks: Marks::READ,
+        path: &[],
         query: &[NAME_READ],
         headers: &[],
         body: None,
@@ -94,6 +95,7 @@ static ADD: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -141,6 +143,7 @@ static REPLACE: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -178,6 +181,7 @@ static UPDATE: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -215,6 +219,7 @@ static REMOVE: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

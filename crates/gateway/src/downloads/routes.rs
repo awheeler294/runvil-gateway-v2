@@ -23,9 +23,16 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
-    Answer, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+
+/// The words for one download's path (E-2.2).
+const ID_PATH: &[Parameter] = &[piece(
+    "id",
+    "The download's `id`, as list_downloads gives it.",
+    "1",
+)];
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -46,6 +53,7 @@ static START: Route = Route {
             To follow it, use list_downloads; to stop it, use cancel_download.",
         tag: Tag::Downloads,
         marks: Marks::AT_ONCE,
+        path: &[],
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: Some(RequestBody {
@@ -92,6 +100,7 @@ static LIST: Route = Route {
             To start a download, use start_download instead.",
         tag: Tag::Downloads,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -125,6 +134,7 @@ static CANCEL: Route = Route {
             To remove a finished model's files, use remove_model_files instead.",
         tag: Tag::Downloads,
         marks: Marks::DESTRUCTIVE,
+        path: ID_PATH,
         query: &[],
         headers: &[],
         body: None,

@@ -11,8 +11,15 @@ use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
 use crate::http::Gate;
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece};
 use crate::http::registry::{Access, Params, ROUTES, Route, now};
+
+/// The words for the page's files' path (E-2.2).
+const REST_PATH: &[Parameter] = &[piece(
+    "rest",
+    "The rest of the path, the name of one of the page's files; it may hold `/`.",
+    "app.js",
+)];
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -32,6 +39,7 @@ static CONFIG: Route = Route {
             Programs that want data should call the `/admin/` routes instead.",
         tag: Tag::Pages,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -61,6 +69,7 @@ static PAGE: Route = Route {
             The page itself reads its data from the `/admin/` routes with the sign-in cookie; programs should call those routes instead.",
         tag: Tag::Pages,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -93,6 +102,7 @@ static PAGE_FILE: Route = Route {
             Only the page loads these; programs should call the `/admin/` routes instead.",
         tag: Tag::Pages,
         marks: Marks::READ,
+        path: REST_PATH,
         query: &[],
         headers: &[],
         body: None,

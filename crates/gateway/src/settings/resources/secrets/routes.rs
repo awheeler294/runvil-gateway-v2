@@ -26,7 +26,7 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorItem, ErrorType};
 use crate::http::registry::operation::{
-    Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 use crate::settings::resources::endpoints::pointer;
@@ -40,6 +40,13 @@ use crate::settings::stage::routes::write::{Done, Outcome, staging_write};
 use crate::settings::stage::routes::{late, not_set_up, ok, pending_error, server_error, texts};
 use crate::settings::view::secrets::STARS;
 use crate::settings::view::{Staging, View, config};
+
+/// The words for one secret's path (E-2.2).
+const ONE_PATH: &[Parameter] = &[piece(
+    "name",
+    "The secret's name, as list_secrets gives it.",
+    "endpoint.openai.api_key",
+)];
 
 /// How long the read may take, waiting for an edit included.
 const DISK_WAIT: Duration = Duration::from_secs(10);
@@ -73,6 +80,7 @@ static GET: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -108,6 +116,7 @@ static PUT: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -145,6 +154,7 @@ static DELETE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

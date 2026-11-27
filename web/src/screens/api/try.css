@@ -1,0 +1,299 @@
+/* Try it on the API screen and /docs (E-2.4, decision 537), as the owner's
+   approved sketch sketches/api-try-it.html draws it: the orange button and
+   its line (greyed for a changing route in this first version), the dashed
+   box of a route with no Try it, and Try it opened: its head with the
+   sign-in pill, the boxes in a two-column grid, Send with the address, and
+   the answer with its status, facts, boxes and body. */
+
+.rv-try-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0 6px;
+}
+
+.rv-try-open,
+.rv-try-send {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #1a1006;
+  background: var(--accent);
+  border: none;
+  border-radius: 9px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.rv-try-open:disabled,
+.rv-try-send:disabled {
+  background: var(--panel-3);
+  color: var(--faint2);
+  border: 1px solid var(--line);
+  cursor: not-allowed;
+  font-weight: 500;
+}
+
+.rv-try-hint {
+  font-size: 12px;
+  color: var(--faint2);
+}
+
+.rv-try-none {
+  font-size: 12.5px;
+  color: var(--dim);
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  padding: 7px 12px;
+  margin: 4px 0 6px;
+}
+
+.rv-try {
+  margin: 8px 0 4px;
+  border: 1px solid rgba(255, 138, 30, 0.35);
+  border-radius: 11px;
+  background: #10121b;
+  padding: 12px 14px;
+}
+
+.rv-try-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.rv-try-title {
+  font-weight: 650;
+  font-size: 13.5px;
+}
+
+.rv-try-btn {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 4px 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rv-try-btn:hover {
+  color: var(--text);
+}
+
+.rv-try-close {
+  margin-left: auto;
+}
+
+.rv-try-signin {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--good);
+  border: 1px solid rgba(75, 191, 115, 0.35);
+  border-radius: 14px;
+  padding: 2px 10px;
+}
+
+.rv-try-pill-signed-out {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.4);
+}
+
+.rv-try-pill-open {
+  color: var(--dim);
+  border-color: var(--line);
+}
+
+.rv-try-grid {
+  display: grid;
+  grid-template-columns: 165px 1fr;
+  gap: 8px 12px;
+  align-items: start;
+  font-size: 12.5px;
+}
+
+.rv-try-sec {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint2);
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.rv-try-label {
+  font-family: ui-monospace, Menlo, monospace;
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.rv-try-label small {
+  display: block;
+  font-family: -apple-system, "Segoe UI", sans-serif;
+  color: var(--faint2);
+  font-size: 11px;
+}
+
+.rv-try-input {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 6px 9px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.rv-try-input:focus {
+  border-color: rgba(255, 138, 30, 0.6);
+}
+
+.rv-try-help {
+  font-size: 11.5px;
+  color: var(--faint2);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.rv-try-left-out {
+  padding-top: 6px;
+}
+
+.rv-try-sendrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.rv-try-addr {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+
+.rv-try-addr b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rv-try-line {
+  font-size: 12.5px;
+  color: #cfd4e0;
+  background: rgba(232, 176, 106, 0.07);
+  border: 1px solid rgba(232, 176, 106, 0.35);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-top: 12px;
+}
+
+.rv-try-sending {
+  font-size: 12.5px;
+  color: var(--faint2);
+  margin-top: 12px;
+}
+
+.rv-try-answer {
+  margin-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+
+.rv-try-ans-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.rv-try-stat {
+  font-family: ui-monospace, Menlo, monospace;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid;
+}
+
+.rv-try-stat.rv-try-ok {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.45);
+  background: rgba(75, 191, 115, 0.08);
+}
+
+.rv-try-stat.rv-try-err {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.45);
+  background: rgba(224, 106, 106, 0.08);
+}
+
+.rv-try-stat.rv-try-warn {
+  color: #e8b06a;
+  border-color: rgba(232, 176, 106, 0.45);
+  background: rgba(232, 176, 106, 0.08);
+}
+
+.rv-try-plain {
+  color: #cfd4e0;
+}
+
+.rv-try-ms {
+  color: var(--faint2);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.rv-try-copy {
+  margin-left: auto;
+}
+
+.rv-try-facts {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11.5px;
+  gap: 2px 10px;
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.rv-try-facts span:nth-child(odd) {
+  color: var(--faint2);
+}
+
+.rv-try-why {
+  font-size: 12.5px;
+  color: #cfd4e0;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin: 6px 0 8px;
+  line-height: 1.5;
+}
+
+.rv-try-why.rv-try-amber {
+  background: rgba(232, 176, 106, 0.07);
+  border-color: rgba(232, 176, 106, 0.35);
+}
+
+.rv-try-body {
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

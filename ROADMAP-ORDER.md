@@ -8,6 +8,25 @@ plan only: no code was changed. Feature numbers are the menu's. "a" and "b"
 mark the parts of a split feature. The work is done in six groups, in this
 order.
 
+## Today's sprints (the owner's plan, 2026-11-27)
+
+One themed sprint at a time, in this order, until 6:30 PM; no new
+milestone after 5:45 PM. Each sprint ends with a checkpoint: a release
+build, a short summary, simple steps to try what's new, and HANDOFF.md
+updated. It follows the items of "A. Opus work" below.
+- **Sprint 17, visible screens:** Try it (7b), Logs (7c), Profiles (7d),
+  from the approved sketches.
+- **Sprint 18, security:** 27 Security extras (7f), plus the Secrets and
+  Security screens under Settings (part of 35; a sketch first for anything
+  not in the mock, built behind the scenes meanwhile).
+- **Sprint 19, models and requests:** 12 per-model load settings (9),
+  14 more chat routes (10), and the two web search leftovers (7e).
+- **Sprint 20, Vinnie's extras:** 39 Agent tools (12), plus the Gateway
+  screen under Settings with the Stop button (part of 35).
+- **Sprint 21, quality check:** 42 the spec's "later" checks (13) and the
+  old bugs' third check (15).
+- **Sprint 22, installer:** the swap installer's last part (14).
+
 ## The order from 2026-11-26: Opus work first, then Fable work
 
 Your planning change of 2026-11-26 (decision 484): Opus runs around the

@@ -2,7 +2,7 @@
 // view of draw-view.ts, inside Workshop's panel only the one line. The same
 // code draws the `/docs` page, without the screen's margins.
 
-import { call, inBrowserOnly } from "../../core/api.ts";
+import { call, inBrowserOnly, live, tryRoute } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import type { Context } from "../../core/registry.ts";
 import type { Stop } from "../../core/store.ts";
@@ -10,11 +10,21 @@ import { type ApiDeps, type ApiView, openApi } from "./controller.ts";
 import { browserView } from "./draw-view.ts";
 
 import "./api.css";
+import "./try.css";
 
-/** The page's own calls: the description, in a browser only (C-8.4), and the settings schema. */
+/** Copies `text` to the clipboard; nothing when the browser refuses. */
+function copy(text: string): void {
+  void navigator.clipboard?.writeText(text).catch(() => undefined);
+}
+
+/**
+ * The page's own calls: the description, in a browser only (C-8.4), the
+ * settings schema, and Try it's sender, in a browser only (decision 537).
+ */
 const PAGE: ApiDeps = {
   describe: () => inBrowserOnly("/openapi.json"),
   schema: () => call("GET", "/admin/schema"),
+  tryIt: { send: tryRoute, copy, signedIn: live },
 };
 
 type Shown = Extract<ApiView, { kind: "shown" }>;

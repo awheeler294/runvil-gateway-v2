@@ -25,7 +25,7 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{
-    Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 use crate::settings::resources::named::staging_words;
@@ -36,6 +36,13 @@ use crate::settings::stage::review::by::By;
 use crate::settings::stage::routes::write::{Done, Outcome, staging_write};
 use crate::settings::stage::routes::{late, not_set_up, ok, pending_error, server_error, texts};
 use crate::settings::view::{Staging, View, config};
+
+/// The words for one connection's path (E-2.2), also used by `one`'s routes.
+pub(super) const ID_PATH: &[Parameter] = &[piece(
+    "id",
+    "The provider connection's `id`, as list_endpoints gives it.",
+    "openai",
+)];
 
 /// How long the list may take, waiting for an edit included.
 const DISK_WAIT: Duration = Duration::from_secs(10);
@@ -65,6 +72,7 @@ static LIST: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Online,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -100,6 +108,7 @@ static CONNECT: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: ID_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -137,6 +146,7 @@ static DISCONNECT: Route = Route {
         ),
         tag: Tag::Online,
         marks: WRITE_MARKS,
+        path: ID_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

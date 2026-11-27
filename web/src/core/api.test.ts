@@ -6,7 +6,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { KEY_REFUSED, NOT_SIGNED_IN, THIS_COMPUTER_ONLY, announce, connect, envelopeMessage, inBrowserOnly, jsonOf, readHere, send, unreadable } from "./api.ts";
+import {
+  KEY_REFUSED,
+  NOT_SIGNED_IN,
+  THIS_COMPUTER_ONLY,
+  announce,
+  connect,
+  envelopeMessage,
+  inBrowserOnly,
+  jsonOf,
+  readHere,
+  send,
+  tryRoute,
+  unreadable,
+} from "./api.ts";
 
 test("s20_10_a_quiet_call_gives_the_answer_as_it_came", async () => {
   const sent: string[] = [];
@@ -99,4 +112,86 @@ test("s20_6_s20_41_read_here_gives_s20_6s_words_for_the_caller_to_show", () => {
   assert.deepEqual(readHere({ status: 401, body: "", contentType: null }), { words: NOT_SIGNED_IN });
   connect("panel", quiet);
   assert.deepEqual(readHere({ status: 401, body: "", contentType: null }), { words: KEY_REFUSED });
+});
+
+/** What Try it's sender gave `fetch`: the address and the request's settings. */
+interface Fetched {
+  readonly address: string;
+  readonly init: RequestInit;
+}
+
+/** Puts a stand-in for `fetch` answering `status` with `body`; gives what it was asked. */
+function standInFetch(status: number, body: string, headers: Record<string, string> = {}): Fetched[] {
+  const asked: Fetched[] = [];
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+    asked.push({ address: String(input), init: init ?? {} });
+    return Promise.resolve(new Response(status === 204 ? null : body, { status, headers }));
+  };
+  return asked;
+}
+
+test("e2_4_s20_5_try_it_sends_only_in_a_browser_and_never_a_key", async () => {
+  const own = globalThis.fetch;
+  try {
+    const bridged: string[] = [];
+    const bridge = (method: string, path: string) => {
+      bridged.push(`${method} ${path}`);
+      return Promise.resolve({ status: 200, body: "{}", contentType: "application/json" });
+    };
+    const asked = standInFetch(200, '{"object":"list","data":[]}', { "content-type": "application/json", etag: '"3f2a"' });
+    const stop = new AbortController();
+    // Inside Workshop's panel: nothing is sent, by either way.
+    connect("panel", bridge);
+    assert.equal(await tryRoute("GET", "/v1/models", {}, stop.signal), undefined);
+    assert.equal(asked.length, 0);
+    assert.equal(bridged.length, 0);
+    // In a browser: the page's own address, its cookie, never a stored answer, never a key header.
+    connect("browser", bridge);
+    const answer = await tryRoute("GET", "/v1/models", { "X-Team": "a", Authorization: "Bearer k", "x-api-key": "k", cookie: "c=1", "X-API-KEY": "k" }, stop.signal);
+    assert.equal(answer?.status, 200);
+    assert.equal(answer?.body, '{"object":"list","data":[]}');
+    assert.equal(answer?.contentType, "application/json");
+    assert.equal(answer?.etag, '"3f2a"');
+    assert.equal(answer?.bytes, 27);
+    assert.ok(typeof answer?.ms === "number" && answer.ms >= 0);
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0]?.address, "/v1/models");
+    assert.equal(asked[0]?.init.method, "GET");
+    assert.equal(asked[0]?.init.credentials, "same-origin");
+    assert.equal(asked[0]?.init.cache, "no-store");
+    assert.equal(asked[0]?.init.redirect, "manual", "a redirect is never followed");
+    assert.equal(asked[0]?.init.signal, stop.signal);
+    assert.equal(asked[0]?.init.body, undefined);
+    assert.deepEqual(asked[0]?.init.headers, { "X-Team": "a" });
+    assert.equal(bridged.length, 0, "Try it never goes through the page's other calls");
+    // Each Send is a call of its own: answers are never shared.
+    await tryRoute("GET", "/v1/models", {}, stop.signal);
+    assert.equal(asked.length, 2);
+    // Only the page's own address, only reading requests in this first version. A part that is
+    // `.` or `..` (in any spelling the browser reads so) would step to another route.
+    const steps = ["/v1/models/../admin/config", "/v1/models/./x", "/v1/models/%2e%2E/admin", "/v1/models/.%2e", "/v1/models/%2E", "/v1/models/x/..?a=b"];
+    for (const address of [...steps, "//evil.example/x", "https://evil.example/x", "/\\evil.example", "v1/models", ""]) {
+      assert.equal(await tryRoute("GET", address, {}, stop.signal), undefined, address);
+    }
+    assert.equal(await tryRoute("POST", "/admin/config-apply", {}, stop.signal), undefined);
+    assert.equal(asked.length, 2);
+    // A HEAD is reading (decision 543).
+    assert.equal((await tryRoute("HEAD", "/v1/models", {}, stop.signal))?.status, 200);
+    // A stopped request gives nothing.
+    stop.abort();
+    assert.equal(await tryRoute("GET", "/v1/models", {}, stop.signal), undefined);
+    // Dots elsewhere, and in the query, are fine.
+    assert.equal((await tryRoute("GET", "/v1/models/Qwen3.5..x?q=..", {}, new AbortController().signal))?.status, 200);
+    // A redirect, not followed: the browser gives no status, so it says so.
+    globalThis.fetch = () =>
+      Promise.resolve({ type: "opaqueredirect", status: 0, headers: new Headers(), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as Response);
+    const redirect = await tryRoute("GET", "/config", {}, new AbortController().signal);
+    assert.equal(redirect?.redirect, true);
+    assert.equal(redirect?.status, 0);
+    // No answer: status 0.
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+    assert.equal((await tryRoute("GET", "/v1/models", {}, new AbortController().signal))?.status, 0);
+  } finally {
+    globalThis.fetch = own;
+  }
 });

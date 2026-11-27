@@ -5,12 +5,19 @@ use linkme::distributed_slice;
 
 use super::{AliasValues, ListAnswer, OneAnswer, RemoveResult, StagedAnswer, WriteResult};
 use crate::http::registry::operation::{
-    Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
+
+/// The words for one alias's path (E-2.2).
+const ONE_PATH: &[Parameter] = &[piece(
+    "name",
+    "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
+    "code",
+)];
 
 /// The list's path.
 const LIST: &str = "/admin/aliases";
@@ -43,6 +50,7 @@ static LIST_ALIASES: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -77,6 +85,7 @@ static ADD_ALIAS: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -122,6 +131,7 @@ static GET_ALIAS: Route = Route {
             It also gives the settings' revision (also in ETag) and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: ONE_PATH,
         query: &[],
         headers: &[],
         body: None,
@@ -157,6 +167,7 @@ static REPLACE_ALIAS: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -194,6 +205,7 @@ static UPDATE_ALIAS: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -230,6 +242,7 @@ static REMOVE_ALIAS: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

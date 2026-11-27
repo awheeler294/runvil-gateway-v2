@@ -55,6 +55,7 @@ static CONFIG_LOG: Route = Route {
             Keys show only as \"***\" or null, and a ${NAME} reference as written, never its value. Dry runs and refused writes are not listed; the newest 1000 entries are kept. It changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[LIMIT],
         headers: &[],
         body: None,

@@ -22,8 +22,22 @@ use crate::download::hub::{Hub, Unreached};
 use crate::hf::{Hf, TOKEN_PARAMETER};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag};
+use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece};
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+
+/// The words for the relay's path (E-2.2).
+const RELAY_PATH: &[Parameter] = &[
+    piece(
+        "tag",
+        "This start's tag of the Hugging Face address in use: the last part of `hf_relay` in check_health's answer.",
+        "3f2a9c0d41b7",
+    ),
+    piece(
+        "path",
+        "The rest of the path, the address on Hugging Face to fetch; it may hold `/`.",
+        "api/models/Qwen/Qwen3-8B-GGUF",
+    ),
+];
 
 /// The route's pieces, in the OpenAPI document.
 const DESCRIPTION: &str = "Fetches <path>?<query> from the Hugging Face address in use (Hugging Face or the mirror in hf.base_url) and streams its answer back as it came, any status included, marked X-Runvil-HF-Upstream: 1. \
@@ -50,6 +64,7 @@ static RELAY_GET: Route = Route {
         description: DESCRIPTION,
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: RELAY_PATH,
         query: &[],
         headers: HEADERS,
         body: None,
@@ -81,6 +96,7 @@ static RELAY_HEAD: Route = Route {
         description: DESCRIPTION,
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: RELAY_PATH,
         query: &[],
         headers: HEADERS,
         body: None,

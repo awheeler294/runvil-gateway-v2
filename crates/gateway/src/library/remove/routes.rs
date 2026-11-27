@@ -54,6 +54,7 @@ static REMOVE: Route = Route {
             To learn how much it would free first, use preview_model_removal; to only free its memory, use unload_model instead.",
         tag: Tag::OnComputer,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {
@@ -89,6 +90,7 @@ static PREVIEW: Route = Route {
             To delete the files, use remove_model_files instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

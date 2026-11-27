@@ -38,6 +38,7 @@ static VALIDATE: Route = Route {
             Answers are remembered for a while, and each caller may reach Hugging Face 3 times an hour. It takes no body and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: None,

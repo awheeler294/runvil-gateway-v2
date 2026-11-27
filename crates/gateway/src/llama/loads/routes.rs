@@ -50,6 +50,7 @@ static LOAD_MODEL: Route = Route {
             To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         tag: Tag::Loading,
         marks: Marks::AT_ONCE,
+        path: &[],
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: Some(RequestBody {
@@ -86,6 +87,7 @@ static UNLOAD_MODEL: Route = Route {
             To delete the model's files, use remove_model_files instead.",
         tag: Tag::Loading,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {
@@ -122,6 +124,7 @@ static LOAD_PROGRESS: Route = Route {
             `model` may be left out when only one local model is known.",
         tag: Tag::Loading,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "model",
             description: "The model's name, as list_library gives it.",

@@ -6,12 +6,19 @@ use linkme::distributed_slice;
 
 use super::{OneAnswer, ProfileValues, RemoveResult, StagedAnswer, WriteResult};
 use crate::http::registry::operation::{
-    Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, ROUTES, Route};
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
+
+/// The words for one profile's path (E-2.2).
+const ONE_PATH: &[Parameter] = &[piece(
+    "name",
+    "The profile's name, exactly as list_profiles gives it.",
+    "work",
+)];
 
 /// The path `POST` adds to (whose `GET` is the contract's list, C-7.1).
 const LIST: &str = "/admin/profiles";
@@ -47,6 +54,7 @@ static ADD_PROFILE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -92,6 +100,7 @@ static GET_PROFILE: Route = Route {
             It also gives the settings' revision (also in ETag) and changes nothing. To list the profiles, use list_profiles.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: ONE_PATH,
         query: &[],
         headers: &[],
         body: None,
@@ -127,6 +136,7 @@ static REPLACE_PROFILE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -164,6 +174,7 @@ static UPDATE_PROFILE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -201,6 +212,7 @@ static REMOVE_PROFILE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: ONE_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

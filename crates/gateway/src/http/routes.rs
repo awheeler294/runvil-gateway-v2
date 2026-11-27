@@ -33,6 +33,7 @@ static HEALTH: Route = Route {
             To learn which models can answer, use list_models or get_status instead.",
         tag: Tag::Running,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,

@@ -67,6 +67,8 @@ function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: u
       schemaCalls += 1;
       return Promise.resolve(schema);
     },
+    // Try it is tested in try-controller.test.ts.
+    tryIt: { send: () => Promise.resolve(undefined), copy: () => undefined, signedIn: () => true },
   };
   const section = openApi(mode, deps, (view) => views.push(view), place);
   return {
@@ -374,4 +376,81 @@ test("e2_4_expand_all_and_collapse_all_on_the_settings_reference_tab", async () 
   assert.deepEqual([failed.last().canExpand, failed.last().canCollapse], [false, false]);
   failed.section.press({ does: "all", open: true });
   assert.deepEqual(failed.last().sections, []);
+});
+
+/** The section opened in `mode` with Try it's sends kept (each signal, by address); the views. */
+async function trying(mode: "browser" | "panel") {
+  const views: ApiView[] = [];
+  const signals: [string, AbortSignal][] = [];
+  const deps: ApiDeps = {
+    describe: () => Promise.resolve(DOCUMENT),
+    schema: () => Promise.resolve(SCHEMA),
+    tryIt: {
+      send(_method, address, _headers, signal) {
+        signals.push([address, signal]);
+        return new Promise(() => undefined);
+      },
+      copy: () => undefined,
+      signedIn: () => true,
+    },
+  };
+  const section = openApi(mode, deps, (view) => views.push(view));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const last = (): Extract<ApiView, { kind: "shown" }> => {
+    const view = views.at(-1);
+    assert.equal(view?.kind, "shown");
+    return view as Extract<ApiView, { kind: "shown" }>;
+  };
+  return { section, views, signals, last };
+}
+
+test("e2_4_try_it_opens_under_the_opened_route_and_stops_when_it_or_the_screen_changes", async () => {
+  const { section, signals, last } = await trying("browser");
+  // Only under the opened route.
+  section.press({ does: "try", key: "GET /admin/config" });
+  assert.equal(last().trying, null);
+  section.press({ does: "route", key: "GET /admin/config" });
+  section.press({ does: "try", key: "GET /admin/config" });
+  assert.equal(last().trying?.key, "GET /admin/config");
+  assert.equal(last().trying?.address, "/admin/config");
+  section.press({ does: "try-send" });
+  assert.equal(last().trying?.sending, true);
+  // Another answer tab keeps it; closing the route stops it.
+  section.press({ does: "answer", key: "GET /admin/config", status: "default" });
+  assert.equal(last().trying?.sending, true);
+  section.press({ does: "route", key: "GET /admin/config" });
+  assert.equal(signals[0]?.[1].aborted, true);
+  assert.equal(last().trying, null);
+  // The filter, the tab and Collapse all close the route, and Try it with it; Close too.
+  for (const leave of [{ does: "filter", text: "config" }, { does: "tab", tab: "settings" }, { does: "all", open: false }, { does: "try-close" }] as const) {
+    section.press({ does: "tab", tab: "routes" });
+    section.press({ does: "group", name: "Settings" });
+    section.press({ does: "route", key: "GET /admin/config" });
+    section.press({ does: "try", key: "GET /admin/config" });
+    section.press({ does: "try-send" });
+    section.press(leave);
+    assert.equal(signals.at(-1)?.[1].aborted, true, leave.does);
+    assert.equal(last().trying, null, leave.does);
+  }
+  // A changing route: none in this first version.
+  section.press({ does: "group", name: "Downloads" });
+  section.press({ does: "route", key: "POST /admin/downloads" });
+  section.press({ does: "try", key: "POST /admin/downloads" });
+  assert.equal(last().trying, null);
+  // Leaving the screen stops it.
+  section.press({ does: "route", key: "GET /admin/downloads" });
+  section.press({ does: "try", key: "GET /admin/downloads" });
+  section.press({ does: "try-send" });
+  section.stop();
+  assert.equal(signals.at(-1)?.[0], "/admin/downloads");
+  assert.equal(signals.at(-1)?.[1].aborted, true);
+});
+
+test("e2_4_try_it_inside_workshops_panel_there_is_none", async () => {
+  const { section, signals, views } = await trying("panel");
+  section.press({ does: "route", key: "GET /admin/config" });
+  section.press({ does: "try", key: "GET /admin/config" });
+  section.press({ does: "try-send" });
+  assert.deepEqual(views, [{ kind: "panel", line: PANEL_LINE }]);
+  assert.equal(signals.length, 0);
 });

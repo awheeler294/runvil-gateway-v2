@@ -4,7 +4,9 @@
 // reading only `/openapi.json` and `/admin/schema` with the sign-in cookie
 // (no polling); without the cookie, S-20.3's words; "Open in a new tab ↗" on
 // the API screen opens it, and is not shown on /docs itself nor inside
-// Workshop's panel.
+// Workshop's panel. Try it works on /docs with the same sign-in, and once
+// the cookie is gone it gives the 401 words and signs the page out
+// (milestone 17.1).
 
 import type { Page } from "@playwright/test";
 
@@ -130,4 +132,34 @@ test("e2_4_inside_workshops_panel_there_is_no_open_in_a_new_tab", async ({ page,
   const root = await openApi(opened);
   await expect(root.locator(".rv-api-panel-only")).toBeVisible();
   await expect(root.locator(".rv-api-newtab")).toHaveCount(0);
+});
+
+test("e2_4_s20_3_docs_has_try_it_and_without_the_cookie_gives_the_401_words", async ({ page, gateway }) => {
+  // Signed in through the Settings URL, as after opening Settings from the tray.
+  await inBrowser(page, gateway);
+  const errors = collect(page);
+  await openDocs(page, gateway);
+  await page.locator(".rv-api-filter").fill("get_status");
+  const box = page.locator('.rv-api-op[data-key="GET /admin/status"]');
+  await box.locator(".rv-api-op-row").click();
+  await box.locator(".rv-try-open").click();
+  const tryIt = box.locator(".rv-try");
+  await expect(tryIt.locator(".rv-try-signin")).toHaveText("Sent with this page's sign-in · no key typed or shown");
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("200 OK");
+
+  // The sign-in cookie is gone (as after the browser was closed): the next Send gives 401.
+  await page.context().clearCookies();
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("401 Unauthorized");
+  await expect(tryIt.locator(".rv-try-why")).toHaveText(
+    "You're not signed in to this page any more, so the Gateway refused it. Open Settings again from the tray, then try again. (No key is asked for here.)",
+  );
+  // S-20.3: the page is signed out and says so, once.
+  await expect(page.locator(".rv-signed-out")).toHaveText(NOT_SIGNED_IN);
+  await expect(page.locator(".rv-signed-out")).toHaveCount(1);
+  // The alert is the only line at the top: no red notice (decision 546).
+  await expect(page.locator(".rv-notice")).toHaveCount(1);
+  await expect(page.locator(".rv-notice.rv-error")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

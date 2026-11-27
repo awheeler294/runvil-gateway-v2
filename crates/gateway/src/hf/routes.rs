@@ -21,10 +21,26 @@ use crate::download::list::{self, Advice, ListError};
 use crate::download::record::Copies;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, Parameter, Tag, piece, schema,
+};
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 use crate::library::WAIT;
 use crate::library::shared::Outcome;
+
+/// The words for a Hugging Face repo's path (E-2.2).
+const REPO_PATH: &[Parameter] = &[
+    piece(
+        "owner",
+        "The Hugging Face repo's owner: the part of `owner/repo` before the `/`.",
+        "Qwen",
+    ),
+    piece(
+        "name",
+        "The Hugging Face repo's name: the part of `owner/repo` after the `/`.",
+        "Qwen3-8B-GGUF",
+    ),
+];
 
 /// The search's query fields (S-17.13), each optional.
 const SEARCH_QUERY: &[Parameter] = &[
@@ -98,6 +114,7 @@ static SEARCH: Route = Route {
             For one repo's downloadable versions, use list_model_versions instead.",
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: &[],
         query: SEARCH_QUERY,
         headers: &[TOKEN_PARAMETER],
         body: None,
@@ -130,6 +147,7 @@ static MODEL: Route = Route {
             For the versions the Gateway can download from it, use list_model_versions instead; for its model card, use get_model_readme.",
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: REPO_PATH,
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: None,
@@ -162,6 +180,7 @@ static VERSIONS: Route = Route {
             To download a version, pass `owner/repo:QUANT` to start_download.",
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: REPO_PATH,
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: None,
@@ -195,6 +214,7 @@ static README: Route = Route {
             For the repo's files and sizes, use get_hugging_face_model instead.",
         tag: Tag::Finding,
         marks: Marks::READ,
+        path: REPO_PATH,
         query: &[],
         headers: &[TOKEN_PARAMETER],
         body: None,

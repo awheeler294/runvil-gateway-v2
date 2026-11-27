@@ -264,3 +264,99 @@ export function get(path: PathOf<"GET">): Promise<unknown> {
 export function forget(path: string): void {
   asked.delete(path);
 }
+
+/** An answer to Try it, as it came (E-2.4). */
+export interface TryAnswer {
+  /** The HTTP status; 0 when the Gateway could not be reached. */
+  readonly status: number;
+  /** The body, as text. */
+  readonly body: string;
+  /** Its `Content-Type`, or `null`. */
+  readonly contentType: string | null;
+  /** Its `ETag`, or `null`. */
+  readonly etag: string | null;
+  /** How long it took, in milliseconds, the body included. */
+  readonly ms: number;
+  /** The bytes of body received (decision 544). */
+  readonly bytes: number;
+  /** A redirect, not followed: the browser tells neither its status nor where it leads. */
+  readonly redirect?: boolean;
+}
+
+/** Headers Try it never sends: the key and the sign-in are never typed (decision 537). */
+const NEVER_SENT: readonly string[] = ["authorization", "x-api-key", "cookie"];
+
+/** The methods Try it sends in this first version: reading only (milestone 17.1). */
+const READING: readonly string[] = ["GET", "HEAD"];
+
+/**
+ * Whether `address` is a path on the page's own address (not `//host`,
+ * `/\host` or another site), with no part that steps to another route
+ * (checked again here, whatever built the address).
+ */
+function ownAddress(address: string): boolean {
+  const path = address.split("?")[0] ?? "";
+  const steps = path.split("/").some((part) => DOT_PART.test(part));
+  return address.startsWith("/") && !address.startsWith("//") && !address.startsWith("/\\") && !steps;
+}
+
+/** A path part the browser reads as `.` or `..` (`%2e` included): it would step to another route. */
+const DOT_PART = /^(\.|%2e){1,2}$/i;
+
+/**
+ * Try it's own sender (E-2.4, decision 540), in a browser only: `method
+ * address` sent to the page's own address with its cookie, as the page's
+ * other calls, but to any route the description lists and Try it allows,
+ * `/v1/` routes included (decision 537), never through Workshop's panel.
+ * It sends no key header, never shares an answer with another request and
+ * keeps nothing, and never follows a redirect; `signal` stops it (Close, or leaving the screen), and then
+ * it gives nothing. Each route keeps its own time limits. A 401 signs the
+ * page out as S-20.3 says (its alert shows, and the page asks for nothing
+ * more); Try it shows the answer itself, with no red notice (decision 546).
+ * `undefined` when nothing was sent: in Workshop's panel, when the page may
+ * not call, for an address not on the page's own, or a method other than
+ * GET and HEAD.
+ */
+export async function tryRoute(
+  method: string,
+  address: string,
+  headers: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+): Promise<TryAnswer | undefined> {
+  if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address) || !READING.includes(method)) {
+    return undefined;
+  }
+  const sent: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!NEVER_SENT.includes(name.toLowerCase())) {
+      sent[name] = value;
+    }
+  }
+  const started = performance.now();
+  let answer: TryAnswer;
+  try {
+    const response = await fetch(address, { method, credentials: "same-origin", cache: "no-store", redirect: "manual", headers: sent, signal });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    answer = {
+      status: response.status,
+      body: new TextDecoder().decode(bytes),
+      contentType: response.headers.get("content-type"),
+      etag: response.headers.get("etag"),
+      ms: performance.now() - started,
+      bytes: bytes.length,
+    };
+    if (response.type === "opaqueredirect") {
+      answer = { ...answer, redirect: true };
+    }
+  } catch {
+    answer = { status: 0, body: "", contentType: null, etag: null, ms: performance.now() - started, bytes: 0 };
+  }
+  if (signal.aborted || state !== "live") {
+    return undefined;
+  }
+  if (answer.status === 401) {
+    state = "signed-out";
+    setAlert(NOT_SIGNED_IN);
+  }
+  return answer;
+}

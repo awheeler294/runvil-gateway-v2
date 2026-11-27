@@ -46,6 +46,7 @@ static MODEL_PATH: Route = Route {
             To open the file manager there, use reveal_model instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "model",
             description: "The repo, <org>/<repo>, or one version of it, <org>/<repo>:<label>.",
@@ -85,6 +86,7 @@ static REVEAL: Route = Route {
             To only learn where a model sits, use get_model_path instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

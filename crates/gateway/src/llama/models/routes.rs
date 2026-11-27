@@ -15,8 +15,17 @@ use super::one::One;
 use crate::auth::decode;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
-use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
+use crate::http::registry::operation::{
+    Answer, Content, Marks, Operation, Parameter, Tag, piece, schema,
+};
 use crate::http::registry::{Access, Params, ROUTES, Route};
+
+/// The words for one model's path (E-2.2).
+const ID_PATH: &[Parameter] = &[piece(
+    "id",
+    "The rest of the path, the model's name as list_models shows it; it may hold `/` (org/repo:QUANT).",
+    "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+)];
 
 /// The list's answer when it works.
 const LISTED: &[Answer] = &[Answer {
@@ -47,6 +56,7 @@ static MODELS: Route = Route {
             A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.",
         tag: Tag::ModelList,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -72,6 +82,7 @@ static MODELS_SLASH: Route = Route {
             Prefer list_models.",
         tag: Tag::ModelList,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -98,6 +109,7 @@ static ONE_MODEL: Route = Route {
             A model the Gateway knows that cannot answer now gets 404 model_not_found saying it is not ready; to load it, use load_model.",
         tag: Tag::ModelList,
         marks: Marks::READ,
+        path: ID_PATH,
         query: &[],
         headers: &[],
         body: None,

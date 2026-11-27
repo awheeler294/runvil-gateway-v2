@@ -6,7 +6,9 @@
 // example request and answers by status. A field missing or of another kind
 // reads as "—" and never breaks the list (S-20.6's rule). The filter keeps a
 // route when every typed word appears in its method, path, name, group or
-// description.
+// description. Each route also gets Try it's verdict and boxes (try-it.ts).
+
+import { type TryBox, type Verdict, tryBoxes, tryItFor } from "./try-it.ts";
 
 /** What a field that cannot be read shows. */
 export const DASH = "—";
@@ -70,6 +72,10 @@ export interface RouteRow {
   /** The example request body, as text, or `null`. */
   readonly request: string | null;
   readonly answers: readonly AnswerRow[];
+  /** Whether it gets Try it, and how, or why not (try-it.ts). */
+  readonly tryIt: Verdict;
+  /** Try it's boxes for what it takes. */
+  readonly boxes: readonly TryBox[];
 }
 
 /** One group: a tag of the document and its routes. */
@@ -229,8 +235,8 @@ function readAnswers(responses: unknown): AnswerRow[] {
   });
 }
 
-/** The route `method path` read from `op`. */
-function readRoute(method: string, path: string, op: Record<string, unknown>): RouteRow {
+/** The route `method path` read from `op`; `schemas` are the document's named shapes. */
+function readRoute(method: string, path: string, op: Record<string, unknown>, schemas: unknown): RouteRow {
   const tags = op["tags"];
   const group = Array.isArray(tags) ? text(tags[0]) : DASH;
   const kind = signIn(op["security"]);
@@ -248,6 +254,8 @@ function readRoute(method: string, path: string, op: Record<string, unknown>): R
     parameters: parameters.map(readParam).filter((param) => param !== undefined),
     request: contentExample(fields(fields(op["requestBody"])?.["content"]), 2),
     answers: readAnswers(op["responses"]),
+    tryIt: tryItFor(upper, path, op, schemas),
+    boxes: tryBoxes(op),
   };
 }
 
@@ -265,12 +273,13 @@ export function readApiDoc(value: unknown): ApiDoc | undefined {
     return undefined;
   }
   const rows: RouteRow[] = [];
+  const schemas = fields(doc["components"])?.["schemas"];
   for (const [path, item] of Object.entries(paths)) {
     const methods = fields(item) ?? {};
     for (const [method, op] of Object.entries(methods)) {
       const operation = fields(op);
       if (METHODS.includes(method) && operation !== undefined) {
-        rows.push(readRoute(method, path, operation));
+        rows.push(readRoute(method, path, operation, schemas));
       }
     }
   }

@@ -8,7 +8,8 @@
 // parameters, example request, answers by status) and the Settings
 // reference (a card per section, opened and closed by its head like a route
 // group, a row per key with its kind, meaning, default and allowed values,
-// "Takes effect: …" and its marks). The heading, the filter box and its
+// "Takes effect: …" and its marks). Under an opened route's description,
+// Try it (draw-try.ts, decision 537). The heading, the filter box and its
 // buttons are drawn once, so typing never loses the box; the list is drawn
 // again on each change. Everything from the description is set as text.
 
@@ -16,11 +17,14 @@ import { element } from "../../core/frame.ts";
 import { type Mark, type RouteRow, signInWords } from "../../services/api-docs.ts";
 import { settingLine } from "../../services/settings-ref.ts";
 import type { ApiView, Press, ShownGroup, ShownSection, Tab } from "./controller.ts";
+import { tryPart } from "./draw-try.ts";
+import type { TryView } from "./try-controller.ts";
 
 /** The note under the heading (the sketch's). */
 const NOTE =
   "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. " +
-  "For people and programs that use the Gateway directly.";
+  "For people and programs that use the Gateway directly. " +
+  "Open a route and press Try it to send it to this Gateway and see the real answer.";
 
 const PLACEHOLDER: Readonly<Record<Tab, string>> = {
   routes: "Filter by address, name or words",
@@ -130,8 +134,8 @@ function answers(route: RouteRow, status: string | null, act: Act): HTMLElement[
   return shown;
 }
 
-/** An opened route. */
-function detail(route: RouteRow, status: string | null, act: Act): HTMLElement {
+/** An opened route, with Try it under its description. */
+function detail(route: RouteRow, status: string | null, trying: TryView | null, act: Act): HTMLElement {
   const box = element("div", "rv-api-detail");
   const facts = element("div", "rv-api-kv");
   facts.append(
@@ -142,7 +146,7 @@ function detail(route: RouteRow, status: string | null, act: Act): HTMLElement {
     element("span", "rv-api-kv-key", "Marks"),
     marksBox(route.marks),
   );
-  box.append(element("p", "rv-api-desc", route.description), facts, ...parameters(route));
+  box.append(element("p", "rv-api-desc", route.description), tryPart(route, trying, act), facts, ...parameters(route));
   if (route.request !== null) {
     box.append(heading("Example request body"), example(route.request));
   }
@@ -167,7 +171,7 @@ function routeBox(route: RouteRow, view: Shown, act: Act): HTMLElement {
   row.addEventListener("click", () => act({ does: "route", key: route.key }));
   box.append(row);
   if (isOpen) {
-    box.append(detail(route, view.status, act));
+    box.append(detail(route, view.status, view.trying, act));
   }
   return box;
 }

@@ -34,6 +34,7 @@ static SHUTDOWN: Route = Route {
             To free one model's memory without stopping the Gateway, use unload_model instead.",
         tag: Tag::Running,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,

@@ -186,6 +186,7 @@ fn parameter(parameter: &Parameter, place: &str, generators: &mut Generators) ->
 
 /// A route's parameters: its path pieces, query fields and headers.
 fn parameters(route: &Route, generators: &mut Generators) -> Vec<Value> {
+    let doc = &route.doc;
     let mut parameters: Vec<Value> = path_pieces(route.pattern)
         .into_iter()
         .map(|(name, rest)| {
@@ -198,10 +199,14 @@ fn parameters(route: &Route, generators: &mut Generators) -> Vec<Value> {
             if rest {
                 parameter["description"] = json!("The rest of the path; it may hold `/`.");
             }
+            // The route's own words for it (E-2.2).
+            if let Some(words) = doc.path.iter().find(|words| words.name == name) {
+                parameter["description"] = json!(words.description);
+                parameter["example"] = json!(words.example);
+            }
             parameter
         })
         .collect();
-    let doc = &route.doc;
     parameters.extend(
         doc.query
             .iter()

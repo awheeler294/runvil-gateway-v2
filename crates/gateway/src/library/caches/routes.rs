@@ -23,9 +23,16 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
-    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
+    Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, Params, ROUTES, Route};
+
+/// The words for one cache's path (E-2.2).
+const KEY_PATH: &[Parameter] = &[piece(
+    "key",
+    "Which Hugging Face cache: `hf_xet`, `hf_assets`, `hf_datasets` or `hf_hub`, as list_caches gives it.",
+    "hf_hub",
+)];
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -46,6 +53,7 @@ static SIZES: Route = Route {
             To see what is in one Hugging Face cache, use list_cache_entries instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "refresh",
             description: "Whether every cache is measured again now: 1, true, yes, on, t or y (any letter case); 0, false, no, off, f, n or left out keeps sizes measured in the last minute.",
@@ -85,6 +93,7 @@ static ENTRIES: Route = Route {
             To get every cache's size, use list_caches instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: KEY_PATH,
         query: &[],
         headers: &[],
         body: None,
@@ -120,6 +129,7 @@ static CLEAR: Route = Route {
             The answer ends with the cache sizes measured again; to see what a clear would remove first, use list_caches.",
         tag: Tag::OnComputer,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

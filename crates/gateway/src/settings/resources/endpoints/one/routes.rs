@@ -9,6 +9,7 @@ use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
 use crate::http::registry::{Access, ROUTES, Route};
+use crate::settings::resources::endpoints::routes::ID_PATH;
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
 use crate::settings::stage::dry_run;
@@ -35,6 +36,7 @@ static GET: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Online,
         marks: Marks::READ,
+        path: ID_PATH,
         query: &[],
         headers: &[],
         body: None,
@@ -74,6 +76,7 @@ static PATCH: Route = Route {
             restart: false,
             destructive: false,
         },
+        path: ID_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {

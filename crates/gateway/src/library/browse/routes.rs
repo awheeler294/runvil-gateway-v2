@@ -41,6 +41,7 @@ static SUGGESTED: Route = Route {
             To look inside a folder, use browse_folders instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -74,6 +75,7 @@ static BROWSE: Route = Route {
             To get folders worth starting from, use suggest_folders instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
+        path: &[],
         query: &[
             Parameter {
                 name: "path",

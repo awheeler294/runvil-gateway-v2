@@ -36,6 +36,7 @@ static AUTH: Route = Route {
             The key travels in the address, so only the tray's Open Settings uses it; programs send the key in a header on each call instead.",
         tag: Tag::Access,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "key",
             description: "The Gateway's key.",

@@ -50,6 +50,7 @@ static LLAMA_UPDATE: Route = Route {
             The latest release is asked of GitHub at most once a day unless `force_refresh` is true.",
         tag: Tag::Llama,
         marks: Marks::READ,
+        path: &[],
         query: &[Parameter {
             name: "force_refresh",
             description: "`true` to ask GitHub again instead of using the answer kept for a day (not while GitHub is rate limiting).",
@@ -90,6 +91,7 @@ static LLAMA_BACKEND: Route = Route {
             The options are listed for the Gateway's own install, a llama-server found on PATH or none (the Install button's choice); they are empty for one named in the settings or by RUNVIL_LLAMA_SERVER, or when the latest release cannot be read.",
         tag: Tag::Llama,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -123,6 +125,7 @@ static LLAMA_INSTALL: Route = Route {
             Nothing is unloaded: a model already running keeps running and uses the new install the next time it loads.",
         tag: Tag::Llama,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {
@@ -229,6 +232,7 @@ static LLAMA_UPDATE_RUN: Route = Route {
             Only the Gateway's own install can be updated, and if the update fails the installed build is kept.",
         tag: Tag::Llama,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {
@@ -265,6 +269,7 @@ static LLAMA_SWITCH: Route = Route {
             Follow it with the job in get_llama_backend or get_llama_update; a build over 1 GB needs `confirm_large`, and if the switch fails the old build stays.",
         tag: Tag::Llama,
         marks: Marks::DESTRUCTIVE,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {
@@ -302,6 +307,7 @@ static LLAMA_RELEASE_NOTES: Route = Route {
             Each read of the releases is kept for a day; `force_refresh` reads them again at most every 30 seconds, never while GitHub is rate limiting.",
         tag: Tag::Llama,
         marks: Marks::READ,
+        path: &[],
         query: &[
             Parameter {
                 name: "force_refresh",

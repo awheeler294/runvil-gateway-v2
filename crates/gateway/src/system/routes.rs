@@ -35,6 +35,7 @@ static SYSTEM: Route = Route {
             To learn whether a model fits, read this before calling load_model.",
         tag: Tag::Cards,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,

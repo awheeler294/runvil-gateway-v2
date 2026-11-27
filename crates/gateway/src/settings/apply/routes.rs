@@ -64,6 +64,7 @@ static APPLY: Route = Route {
             restart: true,
             destructive: true,
         },
+        path: &[],
         query: &[revision::QUERY],
         headers: &[revision::HEADER],
         body: None,

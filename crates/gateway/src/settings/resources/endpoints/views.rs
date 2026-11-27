@@ -24,6 +24,8 @@ use crate::settings::view::secrets::Status;
 )]
 pub(crate) struct ConnectBody {
     /// A new key, saved encrypted; left out to keep the current one.
+    /// Marked `writeOnly` (E-2.1): the Gateway never sends it back.
+    #[schemars(extend("writeOnly" = true))]
     pub(super) api_key: Option<String>,
     /// The connection's address; left out for a listed provider or to keep
     /// the current one.

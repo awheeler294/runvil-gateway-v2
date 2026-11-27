@@ -69,6 +69,7 @@ static GET: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -102,6 +103,7 @@ static PUT: Route = Route {
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -137,6 +139,7 @@ static DELETE: Route = Route {
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,

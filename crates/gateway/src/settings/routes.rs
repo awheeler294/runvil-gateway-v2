@@ -42,6 +42,7 @@ static PROFILES: Route = Route {
             To see which profile is running, use get_status; to choose the one the next start uses, use switch_profile instead.",
         tag: Tag::Status,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: None,
@@ -79,6 +80,7 @@ static SWITCH: Route = Route {
             restart: true,
             destructive: false,
         },
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

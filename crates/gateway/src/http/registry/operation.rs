@@ -174,6 +174,28 @@ pub(crate) struct Parameter {
     pub(crate) example: &'static str,
 }
 
+/// The shape of a piece of a route's path: text.
+fn text(_: &mut SchemaGenerator) -> Schema {
+    schemars::json_schema!({"type": "string"})
+}
+
+/// The words for the piece `name` of a route's path (`{name}` or
+/// `{*name}`): what it is and an example (E-2.2), so a reader, and Try it's
+/// box on the API page, knows what to put there.
+pub(crate) const fn piece(
+    name: &'static str,
+    description: &'static str,
+    example: &'static str,
+) -> Parameter {
+    Parameter {
+        name,
+        description,
+        required: true,
+        schema: text,
+        example,
+    }
+}
+
 /// A request body: always JSON.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RequestBody {
@@ -240,6 +262,9 @@ pub(crate) struct Operation {
     pub(crate) tag: Tag,
     /// Its marks.
     pub(crate) marks: Marks,
+    /// The words for each named piece of its path, made by [`piece`]
+    /// (every piece has its words: the document's tests check it).
+    pub(crate) path: &'static [Parameter],
     /// Its query parameters.
     pub(crate) query: &'static [Parameter],
     /// Its request headers beyond sign-in, such as a Hugging Face token;
@@ -259,6 +284,7 @@ pub(crate) const FOR_TESTS: Operation = Operation {
     description: "A route made by a test.",
     tag: Tag::Running,
     marks: Marks::READ,
+    path: &[],
     query: &[],
     headers: &[],
     body: None,

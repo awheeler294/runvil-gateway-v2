@@ -37,6 +37,7 @@ static WEB_SEARCH: Route = Route {
             Each call asks the provider once and uses the owner's search quota; it is given up after 25 seconds.",
         tag: Tag::Search,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

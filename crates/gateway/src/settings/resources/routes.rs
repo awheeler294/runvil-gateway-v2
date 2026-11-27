@@ -25,7 +25,7 @@ use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::ApiError;
 use crate::http::registry::operation::{
-    Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
+    Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
 use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
 use crate::settings::revision;
@@ -34,6 +34,13 @@ use crate::settings::stage::review::{self, by::By};
 use crate::settings::stage::routes::write::{Done, Outcome, staging_write};
 use crate::settings::stage::routes::{late, ok, pending_error, server_error, texts};
 use crate::settings::view::{Staging, View};
+
+/// The words for one section's path (E-2.2).
+const SECTION_PATH: &[Parameter] = &[piece(
+    "section",
+    "One of: server, timeouts, local, downloads, hf, ui, stt or tools.web_search.",
+    "server",
+)];
 
 /// How long a read may take, waiting for an edit included.
 const DISK_WAIT: Duration = Duration::from_secs(10);
@@ -64,6 +71,7 @@ static GET: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing; an unknown section is 404 settings_section_not_found.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: SECTION_PATH,
         query: &[],
         headers: &[],
         body: None,
@@ -97,6 +105,7 @@ static PUT: Route = Route {
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.",
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: SECTION_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -133,6 +142,7 @@ static PATCH: Route = Route {
             Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: SECTION_PATH,
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {

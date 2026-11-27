@@ -34,6 +34,7 @@ static COMPLETIONS: Route = Route {
             To load a model first, use load_model.",
         tag: Tag::Serving,
         marks: Marks::READ,
+        path: &[],
         query: &[],
         headers: &[],
         body: Some(RequestBody {

@@ -285,7 +285,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
+            "example": "code"
           }
         ],
         "responses": {
@@ -351,7 +353,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
+            "example": "code"
           },
           {
             "name": "revision",
@@ -460,7 +464,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
+            "example": "code"
           },
           {
             "name": "revision",
@@ -568,7 +574,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The alias's name, as list_aliases gives it; spaces and letter case are ignored.",
+            "example": "code"
           },
           {
             "name": "revision",
@@ -1274,7 +1282,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Which Hugging Face cache: `hf_xet`, `hf_assets`, `hf_datasets` or `hf_hub`, as list_caches gives it.",
+            "example": "hf_hub"
           }
         ],
         "responses": {
@@ -2452,7 +2462,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The download's `id`, as list_downloads gives it.",
+            "example": "1"
           }
         ],
         "responses": {
@@ -2593,7 +2605,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The provider connection's `id`, as list_endpoints gives it.",
+            "example": "openai"
           }
         ],
         "responses": {
@@ -2681,7 +2695,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The provider connection's `id`, as list_endpoints gives it.",
+            "example": "openai"
           },
           {
             "name": "revision",
@@ -2809,7 +2825,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The provider connection's `id`, as list_endpoints gives it.",
+            "example": "openai"
           },
           {
             "name": "revision",
@@ -2932,7 +2950,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The provider connection's `id`, as list_endpoints gives it.",
+            "example": "openai"
           },
           {
             "name": "revision",
@@ -3324,7 +3344,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's owner: the part of `owner/repo` before the `/`.",
+            "example": "Qwen"
           },
           {
             "name": "name",
@@ -3332,7 +3354,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's name: the part of `owner/repo` after the `/`.",
+            "example": "Qwen3-8B-GGUF"
           },
           {
             "name": "X-Runvil-HF-Token",
@@ -3412,7 +3436,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's owner: the part of `owner/repo` before the `/`.",
+            "example": "Qwen"
           },
           {
             "name": "name",
@@ -3420,7 +3446,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's name: the part of `owner/repo` after the `/`.",
+            "example": "Qwen3-8B-GGUF"
           },
           {
             "name": "X-Runvil-HF-Token",
@@ -3488,7 +3516,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's owner: the part of `owner/repo` before the `/`.",
+            "example": "Qwen"
           },
           {
             "name": "name",
@@ -3496,7 +3526,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The Hugging Face repo's name: the part of `owner/repo` after the `/`.",
+            "example": "Qwen3-8B-GGUF"
           },
           {
             "name": "X-Runvil-HF-Token",
@@ -3585,7 +3617,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "This start's tag of the Hugging Face address in use: the last part of `hf_relay` in check_health's answer.",
+            "example": "3f2a9c0d41b7"
           },
           {
             "name": "path",
@@ -3594,7 +3628,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "The rest of the path; it may hold `/`."
+            "description": "The rest of the path, the address on Hugging Face to fetch; it may hold `/`.",
+            "example": "api/models/Qwen/Qwen3-8B-GGUF"
           },
           {
             "name": "X-Runvil-HF-Token",
@@ -3660,7 +3695,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "This start's tag of the Hugging Face address in use: the last part of `hf_relay` in check_health's answer.",
+            "example": "3f2a9c0d41b7"
           },
           {
             "name": "path",
@@ -3669,7 +3706,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "The rest of the path; it may hold `/`."
+            "description": "The rest of the path, the address on Hugging Face to fetch; it may hold `/`.",
+            "example": "api/models/Qwen/Qwen3-8B-GGUF"
           },
           {
             "name": "X-Runvil-HF-Token",
@@ -6702,7 +6740,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The profile's name, exactly as list_profiles gives it.",
+            "example": "work"
           }
         ],
         "responses": {
@@ -6773,7 +6813,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The profile's name, exactly as list_profiles gives it.",
+            "example": "work"
           },
           {
             "name": "revision",
@@ -6888,7 +6930,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The profile's name, exactly as list_profiles gives it.",
+            "example": "work"
           },
           {
             "name": "revision",
@@ -7000,7 +7044,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The profile's name, exactly as list_profiles gives it.",
+            "example": "work"
           },
           {
             "name": "revision",
@@ -7387,7 +7433,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The secret's name, as list_secrets gives it.",
+            "example": "endpoint.openai.api_key"
           },
           {
             "name": "revision",
@@ -7502,7 +7550,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "The secret's name, as list_secrets gives it.",
+            "example": "endpoint.openai.api_key"
           },
           {
             "name": "revision",
@@ -7606,7 +7656,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "One of: server, timeouts, local, downloads, hf, ui, stt or tools.web_search.",
+            "example": "server"
           }
         ],
         "responses": {
@@ -7696,7 +7748,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "One of: server, timeouts, local, downloads, hf, ui, stt or tools.web_search.",
+            "example": "server"
           },
           {
             "name": "revision",
@@ -7820,7 +7874,9 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "One of: server, timeouts, local, downloads, hf, ui, stt or tools.web_search.",
+            "example": "server"
           },
           {
             "name": "revision",
@@ -8332,7 +8388,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "The rest of the path; it may hold `/`."
+            "description": "The rest of the path, the name of one of the page's files; it may hold `/`.",
+            "example": "app.js"
           }
         ],
         "responses": {
@@ -8810,7 +8867,8 @@
             "schema": {
               "type": "string"
             },
-            "description": "The rest of the path; it may hold `/`."
+            "description": "The rest of the path, the model's name as list_models shows it; it may hold `/` (org/repo:QUANT).",
+            "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
           }
         ],
         "responses": {
@@ -9690,7 +9748,8 @@
               "string",
               "null"
             ],
-            "description": "A new key, saved encrypted; left out to keep the current one."
+            "description": "A new key, saved encrypted; left out to keep the current one.\nMarked `writeOnly` (E-2.1): the Gateway never sends it back.",
+            "writeOnly": true
           },
           "base_url": {
             "type": [

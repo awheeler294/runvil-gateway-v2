@@ -15,12 +15,15 @@
 // so both rest, as they do when all are already open or closed. On the API
 // screen in a browser it offers "Open in a new tab ↗", which opens `/docs`,
 // the same view alone (decisions 512 and 520); on `/docs` itself it does
-// not.
+// not. Under the opened route, Try it (try-controller.ts, decision 537),
+// closed again, and its request stopped, when the route closes, the tab or
+// the filter changes, Collapse all closes the route, or the screen closes.
 
 import type { Mode } from "../../core/registry.ts";
 import { type ApiDoc, type Group, type RouteRow, filtered, readApiDoc } from "../../services/api-docs.ts";
 import { type SettingSection, type SettingsRef, filteredSettings, readSettings } from "../../services/settings-ref.ts";
 import type { Routes } from "../../types/routes.ts";
+import { type TryDeps, type TryView, trySession } from "./try-controller.ts";
 
 /** The one line shown inside Workshop's panel (decision 512). */
 export const PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
@@ -40,6 +43,8 @@ export interface ApiDeps {
   describe(): Promise<unknown>;
   /** `GET /admin/schema`; `undefined` when it failed (the reason was shown). */
   schema(): Promise<unknown>;
+  /** What Try it uses. */
+  readonly tryIt: TryDeps;
 }
 
 /** Where the settings schema stands. */
@@ -84,6 +89,8 @@ export type ApiView =
       readonly opened: string | null;
       /** The opened route's answer shown, or `null`. */
       readonly status: string | null;
+      /** Try it under the opened route, or `null` when closed. */
+      readonly trying: TryView | null;
       /** Whether "Expand all" has a closed group or card to open on this tab. */
       readonly canExpand: boolean;
       /** Whether "Collapse all" has an open group or card to close on this tab. */
@@ -98,7 +105,12 @@ export type Press =
   | { readonly does: "section"; readonly name: string }
   | { readonly does: "all"; readonly open: boolean }
   | { readonly does: "route"; readonly key: string }
-  | { readonly does: "answer"; readonly key: string; readonly status: string };
+  | { readonly does: "answer"; readonly key: string; readonly status: string }
+  | { readonly does: "try"; readonly key: string }
+  | { readonly does: "try-close" }
+  | { readonly does: "try-type"; readonly id: string; readonly value: string }
+  | { readonly does: "try-send" }
+  | { readonly does: "try-copy" };
 
 /** The section, open. */
 export interface ApiSection {
@@ -168,6 +180,7 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
       sections: cards,
       opened,
       status,
+      trying: trying.view(),
       canExpand: words === "" && opens.includes(false),
       canCollapse: words === "" && opens.includes(true),
     });
@@ -187,6 +200,8 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
       status = null;
     }
   };
+
+  const trying = trySession(deps.tryIt, () => draw());
 
   const route = (key: string): RouteRow | undefined => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
 
@@ -224,6 +239,7 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
       if (doc === undefined) {
         return;
       }
+      const before = opened;
       switch (press.does) {
         case "tab":
           tab = press.tab;
@@ -262,11 +278,35 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
             status = press.status;
           }
           break;
+        case "try": {
+          const row = opened === press.key ? route(press.key) : undefined;
+          if (row !== undefined) {
+            trying.open(row);
+          }
+          break;
+        }
+        case "try-close":
+          trying.close();
+          break;
+        // These draw again themselves when what is shown changes; typing never does.
+        case "try-type":
+          trying.type(press.id, press.value);
+          return;
+        case "try-send":
+          trying.send();
+          return;
+        case "try-copy":
+          trying.copy();
+          return;
+      }
+      if (opened !== before) {
+        trying.close();
       }
       draw();
     },
     stop() {
       stopped = true;
+      trying.close();
     },
   };
 }

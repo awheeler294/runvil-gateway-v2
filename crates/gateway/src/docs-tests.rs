@@ -217,3 +217,109 @@ fn e2_1_s17_8_the_token_sent_to_be_saved_is_marked_write_only() {
     assert_eq!(token["type"], "string", "{token}");
     assert_eq!(token["writeOnly"], true, "{token}");
 }
+
+#[test]
+fn e2_2_every_path_parameter_has_a_description_and_an_example() {
+    let made = made();
+    for (path, item) in made["paths"].as_object().unwrap() {
+        for (method, found) in item.as_object().unwrap() {
+            let pieces = found["parameters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|parameter| parameter["in"] == "path");
+            for piece in pieces {
+                let name = &piece["name"];
+                let description = piece["description"].as_str().unwrap_or_default();
+                assert!(!description.is_empty(), "{method} {path}: {name}");
+                let example = piece["example"].as_str().unwrap_or_default();
+                assert!(!example.is_empty(), "{method} {path}: {name}");
+            }
+        }
+    }
+}
+
+/// Whether a field named `name` holds a key: `key`, `token`, `secret` or
+/// `password`, or a name ending in `_key`, `_token`, `_secret` or
+/// `_password` (decision 548).
+fn names_a_key(name: &str) -> bool {
+    ["key", "token", "secret", "password"]
+        .iter()
+        .any(|word| name == *word || name.ends_with(&format!("_{word}")))
+}
+
+/// The fields of `shape` (and of the shapes it names in the document)
+/// whose names hold a key, with where each is; `seen` stops loops.
+fn key_fields<'a>(
+    made: &'a Value,
+    shape: &'a Value,
+    at: &str,
+    seen: &mut Vec<String>,
+    found: &mut Vec<(String, &'a Value)>,
+) {
+    if let Some(reference) = shape["$ref"].as_str() {
+        if let Some(name) = reference.strip_prefix("#/components/schemas/")
+            && !seen.iter().any(|known| known == name)
+        {
+            seen.push(name.to_owned());
+            key_fields(made, &made["components"]["schemas"][name], at, seen, found);
+        }
+        return;
+    }
+    for (name, field) in shape["properties"].as_object().into_iter().flatten() {
+        let place = format!("{at}/{name}");
+        if names_a_key(name) {
+            found.push((place.clone(), field));
+        }
+        key_fields(made, field, &place, seen, found);
+    }
+    for inner in ["items", "additionalProperties"] {
+        if shape[inner].is_object() {
+            key_fields(made, &shape[inner], at, seen, found);
+        }
+    }
+    for list in ["anyOf", "oneOf", "allOf"] {
+        for one in shape[list].as_array().into_iter().flatten() {
+            key_fields(made, one, at, seen, found);
+        }
+    }
+}
+
+#[test]
+fn e2_1_every_secret_field_of_a_request_body_is_write_only() {
+    let made = made();
+    let mut checked = 0;
+    for (path, item) in made["paths"].as_object().unwrap() {
+        for (method, found) in item.as_object().unwrap() {
+            let shape = &found["requestBody"]["content"]["application/json"]["schema"];
+            let mut fields = Vec::new();
+            key_fields(&made, shape, "", &mut Vec::new(), &mut fields);
+            for (place, field) in fields {
+                assert_eq!(
+                    field["writeOnly"], true,
+                    "{method} {path}: {place}: {field}"
+                );
+                checked += 1;
+            }
+        }
+    }
+    // The connection's key (connect and change) and the Hugging Face token.
+    assert!(checked >= 3, "{checked}");
+}
+
+#[test]
+fn e2_2_the_path_words_name_pieces_of_the_routes_own_path() {
+    for route in ROUTES {
+        for words in route.doc.path {
+            let piece = format!("{{{}}}", words.name);
+            let rest = format!("{{*{}}}", words.name);
+            assert!(
+                route.pattern.contains(&piece) || route.pattern.contains(&rest),
+                "{} {}: {}",
+                route.method,
+                route.pattern,
+                words.name
+            );
+        }
+    }
+}

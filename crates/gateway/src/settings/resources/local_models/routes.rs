@@ -101,6 +101,7 @@ static GET: Route = Route {
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
+        path: &[],
         query: &[NAME_READ],
         headers: &[],
         body: None,
@@ -136,6 +137,7 @@ static POST: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -184,6 +186,7 @@ static PUT: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -221,6 +224,7 @@ static PATCH: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: Some(RequestBody {
@@ -258,6 +262,7 @@ static DELETE: Route = Route {
         ),
         tag: Tag::Settings,
         marks: WRITE_MARKS,
+        path: &[],
         query: &[NAME_WRITE, revision::QUERY, dry_run::QUERY],
         headers: &[revision::HEADER],
         body: None,
