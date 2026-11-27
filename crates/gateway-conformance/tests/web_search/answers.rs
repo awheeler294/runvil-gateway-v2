@@ -4,6 +4,7 @@
 use std::fs;
 
 use gateway_conformance::discovery::log_path;
+use gateway_fakes::provider::brave_result;
 use serde_json::json;
 
 use super::setup::{KEY, SEARCH_KEY, Setup, files, refusal, section};
@@ -233,5 +234,45 @@ fn s23_8_s2_9_s2_13_s3_15_a_section_and_key_staged_take_effect_at_apply_and_the_
             path.display()
         );
     }
+    setup.finish();
+}
+
+#[test]
+fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
+    // Milestone 16.38: Brave's `title`, `description` and `extra_snippets`
+    // (the names on the page S-23.9 links), cleaned by step 4. The age and
+    // Brave's own site name are not read (the page names neither): a
+    // result's `age` is left out and `site_name` is its link's host.
+    let snippets: Vec<String> = (0..10).map(|n| format!("<i>s{n}</i>")).collect();
+    let mut first = brave_result(
+        "https://news.example/a",
+        "  <b>Rust</b> &amp;\n you ",
+        "The <strong>Rust</strong>   language &#39;24&hellip;",
+        &[],
+    );
+    first["extra_snippets"] = json!(snippets);
+    first["age"] = json!("2 days ago");
+    first["profile"] = json!({"name": "News"});
+    let long = brave_result(
+        "https://b.example/",
+        &"T".repeat(600),
+        &"d".repeat(5000),
+        &[&"x".repeat(2000)],
+    );
+    let setup = Setup::new("s23_9_c6_1_cleaned_text", vec![first, long], &section(""));
+    let answer = setup.search_keyed(&json!({"query": "rust"}));
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let kept: Vec<String> = (0..8).map(|n| format!("s{n}")).collect();
+    assert_eq!(
+        answer.json().unwrap(),
+        json!({"query": "rust", "results": [
+            {"title": "Rust & you", "url": "https://news.example/a",
+             "description": "The Rust language '24\u{2026}", "site_name": "news.example",
+             "extra_snippets": kept},
+            {"title": "T".repeat(512), "url": "https://b.example/",
+             "description": "d".repeat(4096), "site_name": "b.example",
+             "extra_snippets": ["x".repeat(1024)]},
+        ]})
+    );
     setup.finish();
 }

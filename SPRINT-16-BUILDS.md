@@ -78,3 +78,5 @@ on what's new. Newest last.
   Apps can now ask about one model by name (`/v1/models/<name>`), name a downloaded model by just `org/repo`, and read a model's chat template; a chat with a model found on disk now names it by its short name in the reply, never its file path (your decision 512).
 - **16.37, feature 10 part e: asking about a model that isn't downloaded yet.**
   Model details for a Hugging Face name like `org/repo` that isn't on the computer now ask Hugging Face whether it has GGUF files, a vision part, or is an embedding model, without downloading anything, within 15 seconds. Feature 10 is done except what later features bring.
+- **16.38, feature 31 part f: search results get titles and descriptions; no unencrypted key.**
+  Web search results now come back with their titles and descriptions (cleaned); a web search address with plain `http://` is refused unless it is on this computer, so your Brave key is never sent unencrypted (your decision 512).

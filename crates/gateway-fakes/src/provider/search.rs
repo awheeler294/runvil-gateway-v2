@@ -2,8 +2,8 @@
 //! the Gateway asks Brave Search (S-23.9 step 3).
 //!
 //! It answers `{"web": {"results": [...]}}` with the results the test
-//! chose ([`SearchConfig`]), each any JSON the test likes, so the fake
-//! names none of Brave's result fields. A `count` above 20 is refused, as
+//! chose ([`SearchConfig`]), each any JSON the test likes; [`brave_result`]
+//! builds one with the field names Brave documents. A `count` above 20 is refused, as
 //! Brave refuses it, with 422; the refusal's body is the fake's own shape.
 
 use std::convert::Infallible;
@@ -31,6 +31,20 @@ pub struct SearchConfig {
     pub oversized: bool,
     /// Answer 200 promising 100 bytes, send 7, then drop the connection.
     pub breaks_off: bool,
+}
+
+/// One web result in Brave's shape, with the field names Brave's web search
+/// documentation page gives (the page S-23.9 links; milestone 16.38):
+/// `title`, `url`, `description` and `extra_snippets`. That page names no
+/// age or site name field, so none is sent.
+#[must_use]
+pub fn brave_result(url: &str, title: &str, description: &str, extra_snippets: &[&str]) -> Value {
+    json!({
+        "title": title,
+        "url": url,
+        "description": description,
+        "extra_snippets": extra_snippets,
+    })
 }
 
 /// One MiB.

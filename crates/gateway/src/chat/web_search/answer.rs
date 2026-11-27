@@ -3,10 +3,10 @@
 //! `web.results` list means no results; a result with no `url` text is
 //! dropped; anything that is not a JSON object is 502 `upstream_protocol`.
 //!
-//! Not read yet: Brave's names for each result's title, description, age,
-//! extra snippets and site name are not in the spec, and wait for the
-//! owner's question 2 in PLAN-31.md ([`unnamed_fields`]). Until then those
-//! fields read as nothing.
+//! Each result's `title`, `description` and `extra_snippets` are read by
+//! the names on Brave's web search documentation page (the one S-23.9
+//! links; decision 512). Its age and Brave's own site name are not read:
+//! that page does not name them ([`result`]).
 
 use axum::http::StatusCode;
 use serde_json::{Map, Value};
@@ -58,18 +58,31 @@ pub(crate) fn read(body: &[u8]) -> Result<Vec<Found>, ApiError> {
         .collect())
 }
 
-/// One result of `web.results`, unless it has no `url` text.
+/// One result of `web.results`, unless it has no `url` text: its `title`,
+/// `description` and `extra_snippets` (the text items), by the names of
+/// Brave's web search documentation page that S-23.9 links. A field that is
+/// not text reads as none.
+///
+/// NOT READ: the age and Brave's own site name. That page names neither,
+/// and they are not guessed (milestone 16.38; a question for the owner),
+/// so they stay none and `site_name` becomes the link's host.
 fn result(result: &Map<String, Value>) -> Option<Found> {
     let url = result.get("url")?.as_str()?;
-    Some(unnamed_fields(result, Found::at(url)))
-}
-
-/// WAITS FOR THE OWNER'S QUESTION 2 (PLAN-31.md): reading each result's
-/// title, description, age, extra snippets and site name. The spec does
-/// not name Brave's fields for them, and they are not guessed; until the
-/// names are known, `found` is given back with none of them.
-fn unnamed_fields(_result: &Map<String, Value>, found: Found) -> Found {
-    found
+    let text = |name: &str| result.get(name).and_then(Value::as_str).map(str::to_owned);
+    let extra_snippets = result
+        .get("extra_snippets")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    Some(Found {
+        title: text("title"),
+        description: text("description"),
+        extra_snippets,
+        ..Found::at(url)
+    })
 }
 
 /// The 502 `upstream_protocol` for an answer that is not Brave's JSON.

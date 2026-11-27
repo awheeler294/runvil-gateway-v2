@@ -1,4 +1,4 @@
-//! Web search from outside (milestones 16.27 and 16.28, feature 31): `POST
+//! Web search from outside (milestones 16.27 to 16.38, feature 31): `POST
 //! /v1/tools/web_search` (C-6.1, C-6.2, S-23.8, S-23.9) answered through
 //! the fake online provider, which stands in for Brave Search at a
 //! `base_url` written in `[tools.web_search]` (never the real Brave).
@@ -11,7 +11,9 @@
 //! (S-2.9), with the key reaching the fake and nowhere else (S-3.15)), and
 //! `failures.rs` (the provider's failures, its own errors (S-4.18) and
 //! redirects, milestone 16.28), and `harness.rs` (the Harness client's real
-//! `GatewaySearch` against the Gateway, C-17.1, milestone 16.29).
+//! `GatewaySearch` against the Gateway, C-17.1, milestone 16.29), and
+//! `plain_http.rs` (a plain `http://` address off this computer refused,
+//! milestone 16.38).
 
 #[cfg(test)]
 #[path = "web_search/setup.rs"]
@@ -28,3 +30,7 @@ mod answers;
 #[cfg(test)]
 #[path = "web_search/failures.rs"]
 mod failures;
+
+#[cfg(test)]
+#[path = "web_search/plain_http.rs"]
+mod plain_http;

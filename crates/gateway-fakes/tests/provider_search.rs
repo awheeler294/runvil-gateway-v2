@@ -79,6 +79,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sends_a_result_in_brave_s_shape_with_its_named_fields() {
+        // The names on Brave's web search documentation page (16.38).
+        let result = provider::brave_result(
+            "https://a.example/1",
+            "<b>Title</b>",
+            "A &amp; B",
+            &["one", "two"],
+        );
+        assert_eq!(
+            result,
+            json!({"title": "<b>Title</b>", "url": "https://a.example/1",
+                   "description": "A &amp; B", "extra_snippets": ["one", "two"]})
+        );
+        let config = ProviderConfig {
+            search: SearchConfig {
+                results: vec![result.clone()],
+                ..SearchConfig::default()
+            },
+            ..ProviderConfig::default()
+        };
+        let (dir, server) = serving("provider-search-brave-shape", &config);
+        let (status, body) = search(&format!("{}/web/search?q=x", server.url())).await;
+        assert_eq!(status, 200);
+        assert_eq!(body, json!({"web": {"results": [result]}}));
+        finish(dir, server);
+    }
+
+    #[tokio::test]
     async fn answers_no_results_when_none_are_chosen() {
         let (dir, server) = serving("provider-search-none", &ProviderConfig::default());
         let (status, body) = search(&format!("{}/web/search?q=x", server.url())).await;

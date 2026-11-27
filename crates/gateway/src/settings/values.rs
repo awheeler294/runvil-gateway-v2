@@ -2,7 +2,10 @@
 //! giving the spec's message (with `{at}` and `{key}` to fill in) when the
 //! value breaks it.
 
+use std::net::IpAddr;
+
 use axum::http::{HeaderName, HeaderValue};
+use reqwest::Url;
 use toml::Value;
 
 use super::schema::number;
@@ -54,14 +57,41 @@ pub(super) fn https_address(value: &Value) -> Option<String> {
     (!ok).then(|| "server.cloud_models_url must be an https:// address".to_owned())
 }
 
-/// `[tools.web_search] base_url` (S-23.8).
+/// `[tools.web_search] base_url` (S-23.8): an `http://` or `https://`
+/// address, and a plain `http://` one only on this computer (decision 512
+/// item 9), so the provider's key never travels unencrypted.
 pub(super) fn web_address(value: &Value) -> Option<String> {
-    let ok = value.as_str().is_some_and(|text| {
-        text.strip_prefix("http://")
-            .or_else(|| text.strip_prefix("https://"))
-            .is_some_and(|rest| !rest.is_empty())
-    });
-    (!ok).then(|| "tools.web_search.base_url must be an http:// or https:// address".to_owned())
+    let text = value.as_str().unwrap_or_default();
+    let plain = text.strip_prefix("http://");
+    let ok = plain
+        .or_else(|| text.strip_prefix("https://"))
+        .is_some_and(|rest| !rest.is_empty());
+    if !ok {
+        return Some("tools.web_search.base_url must be an http:// or https:// address".to_owned());
+    }
+    (plain.is_some() && !on_this_computer(text)).then(|| {
+        "tools.web_search.base_url must be an https:// address unless it is on this computer \
+         (localhost, 127.x.x.x or ::1), so the key is never sent unencrypted"
+            .to_owned()
+    })
+}
+
+/// Whether the address `text` names this computer: `localhost` (one
+/// closing `.` allowed), an address in 127.0.0.0/8, or `::1` (an IPv4 one
+/// written as IPv6 too). Other names, even ones ending `.localhost`, are
+/// not.
+fn on_this_computer(text: &str) -> bool {
+    let Some(host) = Url::parse(text)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+    else {
+        return false;
+    };
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    match bare.parse::<IpAddr>() {
+        Ok(ip) => ip.to_canonical().is_loopback(),
+        Err(_) => matches!(bare, "localhost" | "localhost."),
+    }
 }
 
 /// `[tools.web_search]` counts (S-23.8): a whole number from 1 to 255.

@@ -119,6 +119,44 @@ async fn s23_9_c6_1_a_search_gives_the_cleaned_reply() {
 }
 
 #[tokio::test]
+async fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
+    // Milestone 16.38: Brave's `title`, `description` and `extra_snippets`,
+    // cleaned by step 4 (markup, spaces, references, lengths). Age and
+    // Brave's own site name are not read (the page names neither).
+    let long_title = "T".repeat(600);
+    let snippets: Vec<String> = (0..10).map(|n| format!("<i>s{n}</i>")).collect();
+    let body = json!({"web": {"results": [
+        {
+            "title": "  <b>Rust</b> &amp;\n  you ",
+            "url": "https://a.example/1",
+            "description": "The <strong>Rust</strong> language &#39;24&hellip;",
+            "extra_snippets": snippets,
+            "age": "2 days ago",
+            "profile": {"name": "A Example"},
+        },
+        {"title": long_title, "url": "https://b.example/2", "description": "d".repeat(5000),
+         "extra_snippets": ["x".repeat(2000)]},
+    ]}})
+    .to_string();
+    let (address, _) = serving(http("200 OK", body.as_bytes()), Duration::ZERO).await;
+    let search = search_at(Some(&address));
+    let reply = searched(&search, r#"{"query": "rust"}"#).await.unwrap();
+    let first: Vec<String> = (0..8).map(|n| format!("s{n}")).collect();
+    assert_eq!(
+        reply["results"][0],
+        json!({"title": "Rust & you", "url": "https://a.example/1",
+               "description": "The Rust language '24\u{2026}", "site_name": "a.example",
+               "extra_snippets": first})
+    );
+    let second = &reply["results"][1];
+    assert_eq!(second["title"], "T".repeat(512));
+    assert_eq!(second["description"], "d".repeat(4096));
+    assert_eq!(second["extra_snippets"], json!(["x".repeat(1024)]));
+    assert_eq!(second["site_name"], "b.example");
+    assert!(second.get("age").is_none());
+}
+
+#[tokio::test]
 async fn s23_8_s2_9_the_search_in_effect_is_used_from_the_next_request() {
     let (address, _) = serving(http("200 OK", b"{}"), Duration::ZERO).await;
     let search = search_at(None);

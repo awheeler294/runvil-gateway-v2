@@ -304,9 +304,19 @@ will decide to search at all; some models use tools better than others. If
 the answer has no links from the web, that may be the model, not the
 Gateway.
 
-**For now the results have links and site names but no titles or
-descriptions.** Reading those from Brave's answer waits for your answer to
-question 2.
+**The results now have titles and descriptions** (cleaned of formatting),
+with their links and site names. Two things are still missing: how old a
+result is, and Brave's own name for the site (the site name shown is the
+link's address, such as `www.rust-lang.org`). The one Brave page the spec
+links doesn't name those two fields, so they wait for your answer. Extra
+snippets are read too, but Brave only sends them when asked, and the spec
+doesn't ask (also waiting for you).
+
+**Only `https://` for Brave's address:** if you ever change `base_url`
+under `[tools.web_search]`, it must start with `https://` (plain `http://`
+is allowed only for a test server on this same computer), so your Brave
+key is never sent unencrypted. Otherwise the Gateway refuses the setting
+and says so.
 
 **If something goes wrong:** open `%USERPROFILE%\.runvil\logs\gateway.log`
 in Notepad and look at the last lines; they say what failed. Your Brave key
@@ -537,4 +547,48 @@ shortened); "How you try it" above, rewritten.
 most 20 for now); owner question 2 (Brave's five result field names, so
 titles, descriptions, ages, extra snippets and Brave's site names: S-23.9
 and C-6.1 stay partly built); the release build for you to try; the
+Workshop steps of "How you try it" are not confirmed.
+
+## Done: 31 part (milestone 16.38)
+
+**The Brave page read (decision 512 item 2):** only the one page the spec
+links (S-23.9),
+https://api-dashboard.search.brave.com/app/documentation/web-search/query,
+only for field names. Each item of `web.results` there has `title`, `url`,
+`description` and `extra_snippets` (a list of text). The page names **no
+age field and no site name of Brave's own**, and says nothing about the
+error body. It also says extra snippets come only when the call adds
+`extra_snippets=true`, which S-23.9 step 3 does not list. No other page
+was read.
+
+**What the Gateway now does:**
+- Reads each result's `title`, `description` and `extra_snippets` (the
+  items that are text) and cleans them by 16.26's rules: markup removed,
+  spaces collapsed, references decoded, cut to 512 / 4,096 / 8 × 1,024
+  characters. A field that is not text reads as none and never drops the
+  result.
+- **Not read:** the age and Brave's own site name, since the linked page
+  names neither (not guessed). `age` stays out of the reply and
+  `site_name` is the link's host. The Gateway does not send
+  `extra_snippets=true`, so real Brave sends no snippets yet. Both are
+  questions for the owner.
+- Decision 512 item 9: a `tools.web_search.base_url` with plain `http://`
+  is refused unless its host is on this computer (`localhost`, 127.0.0.0/8
+  or `::1`, also written as IPv6), with "tools.web_search.base_url must be
+  an https:// address unless it is on this computer (localhost, 127.x.x.x
+  or ::1), so the key is never sent unencrypted". This holds at start-up
+  (the Gateway does not start; the log says why) and for staged changes
+  (422). Names ending `.localhost`, private addresses and `0.0.0.0` count
+  as off this computer. The fake on `http://127.0.0.1` still works.
+
+**Files:** `chat/web_search/answer.rs` (+ tests), `route-tests.rs`;
+`settings/values.rs`, `settings/web_search-tests.rs`; fake:
+`gateway-fakes/src/provider/search.rs` (new `brave_result`),
+`provider.rs`, `tests/provider_search.rs`; outside: `web_search/answers.rs`,
+`harness.rs`, new `web_search/plain_http.rs`, `tests/web_search.rs`;
+`not-yet-built.txt` (S-23.9 and C-6.1 shrink to the age and site name).
+
+**Left for feature 31:** the age and Brave's site name (the owner may allow
+reading Brave's response-objects page); whether to ask Brave for
+`extra_snippets=true`; the release build for the owner to try; the
 Workshop steps of "How you try it" are not confirmed.

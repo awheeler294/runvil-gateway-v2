@@ -11,7 +11,7 @@
 
 use std::future::Future;
 
-use gateway_fakes::provider::ProviderConfig;
+use gateway_fakes::provider::{ProviderConfig, brave_result};
 use gateway_fakes::rule::Rule;
 use harness_gateway_client::{GatewayEndpoint, GatewaySearch, SecretString};
 use plugin_web::{
@@ -61,8 +61,8 @@ fn plain(text: &str) -> SearchQuery {
     }
 }
 
-/// A result row as the Gateway gives it today: the link and its host
-/// (titles and descriptions wait for owner question 2, PLAN-31.md).
+/// A result row with only the link and its host, as the Gateway gives a
+/// result the fake sent with only a `url`.
 fn row(url: &str, site: &str) -> SearchResult {
     SearchResult {
         url: url.to_owned(),
@@ -174,6 +174,41 @@ fn c17_1_c6_1_r31_gatewaysearch_with_no_options_gets_the_gateway_s_defaults() {
     assert_eq!(
         sent[0].target,
         format!("{SEARCH_PATH}?q=hi&count=20&freshness=pm&safesearch=off")
+    );
+    setup.finish();
+}
+
+#[test]
+fn c17_1_c6_1_s23_9_gatewaysearch_gets_titles_descriptions_and_snippets_cleaned() {
+    // Milestone 16.38: the fake sends Brave's named fields with markup,
+    // references and extra spaces; the client gets them cleaned. Age and
+    // Brave's own site name are not read (Brave's linked page names
+    // neither), so `site_name` is the link's host.
+    let results = vec![
+        brave_result(
+            "https://news.example/a",
+            "  <b>Rust</b> &amp;\n you ",
+            "The <strong>Rust</strong> language &#39;24&hellip;",
+            &["<i>first</i>", "second &lt;3"],
+        ),
+        brave_result("https://b.example/", &"T".repeat(600), "", &[]),
+    ];
+    let setup = Setup::new("c17_1_c6_1_cleaned_text", results, &section(""));
+    let found = search(&setup, plain("rust")).unwrap();
+    assert_eq!(
+        found.results,
+        [
+            SearchResult {
+                title: "Rust & you".to_owned(),
+                description: "The Rust language '24\u{2026}".to_owned(),
+                extra_snippets: vec!["first".to_owned(), "second <3".to_owned()],
+                ..row("https://news.example/a", "news.example")
+            },
+            SearchResult {
+                title: "T".repeat(512),
+                ..row("https://b.example/", "b.example")
+            },
+        ]
     );
     setup.finish();
 }

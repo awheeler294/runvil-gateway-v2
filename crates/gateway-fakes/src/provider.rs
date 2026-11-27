@@ -22,7 +22,7 @@ mod anthropic;
 mod search;
 
 pub use anthropic::{AnthropicConfig, FakeToolUse};
-pub use search::SearchConfig;
+pub use search::{SearchConfig, brave_result};
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

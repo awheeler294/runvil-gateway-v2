@@ -172,3 +172,68 @@ fn s23_9_freshness_is_a_period_or_a_date_range() {
         assert!(!is_freshness(bad), "{bad}");
     }
 }
+
+/// The problems the settings `text` (after [`KEY`]) have.
+fn problems(text: &str) -> Vec<String> {
+    match parse(Path::new("gateway.toml"), &format!("{KEY}{text}")) {
+        Err(crate::settings::SettingsError::Invalid { problems, .. }) => problems.messages(),
+        other => panic!("expected problems, got {other:?}"),
+    }
+}
+
+/// A section with `base_url` set to `address`.
+fn at(address: &str) -> String {
+    format!("[tools.web_search]\nprovider = \"brave\"\nbase_url = \"{address}\"\n")
+}
+
+#[test]
+fn s23_8_a_plain_http_base_url_off_this_computer_is_refused() {
+    // Decision 512 item 9: the key never travels unencrypted.
+    let said = "tools.web_search.base_url must be an https:// address unless it is on this computer (localhost, 127.x.x.x or ::1), so the key is never sent unencrypted";
+    for address in [
+        "http://search.example/res/v1",
+        "http://api.search.brave.com/res/v1",
+        "http://192.168.1.2:8080/res/v1",
+        "http://10.0.0.1/",
+        "http://128.0.0.1/",
+        "http://0.0.0.0:9/",
+        "http://[::]:9/",
+        "http://[fe80::1]/",
+        "http://localhost.example/",
+        "http://my.localhost/",
+        "http://127.0.0.1.example/",
+        "http://user@search.example/",
+        "http://127.0.0.1@search.example/",
+    ] {
+        assert_eq!(problems(&at(address)), [said], "{address}");
+    }
+    // Not an address at all keeps S-23.8's own message.
+    for address in ["ftp://a.example/", "http://", "search.example"] {
+        assert_eq!(
+            problems(&at(address)),
+            ["tools.web_search.base_url must be an http:// or https:// address"],
+            "{address}"
+        );
+    }
+}
+
+#[test]
+fn s23_8_a_plain_http_base_url_on_this_computer_or_https_is_accepted() {
+    for address in [
+        "http://127.0.0.1:9/res/v1",
+        "http://127.255.0.9/",
+        "http://localhost:9/res/v1",
+        "http://LOCALHOST/",
+        "http://localhost./",
+        "http://[::1]:9/",
+        "http://[::ffff:127.0.0.1]:9/",
+        "https://search.example/res/v1",
+        "https://192.168.1.2/",
+    ] {
+        assert_eq!(
+            search(&at(address)).base_url,
+            address.trim_end_matches('/'),
+            "{address}"
+        );
+    }
+}
