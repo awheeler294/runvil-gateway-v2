@@ -42,7 +42,10 @@ fn s19_18_status_ok_missing_permission_denied_unreadable_partial() {
     fs::create_dir_all(folder.join("a").join("b")).unwrap();
     assert_eq!(status(&folder, false), Status::Ok);
     assert_eq!(status(&scratch.join("gone"), false), Status::Missing);
-    assert_eq!(Status::PermissionDenied.as_str(), "permission_denied");
+    assert_eq!(
+        serde_json::to_value(Status::PermissionDenied).unwrap(),
+        "permission_denied"
+    );
     if cfg!(windows) {
         for code in [2, 3, 15, 20, 21, 53, 55, 67, 161, 206, 267] {
             assert_eq!(

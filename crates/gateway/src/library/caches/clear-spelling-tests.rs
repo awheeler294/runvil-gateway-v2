@@ -134,10 +134,7 @@ async fn s19_26_s19_38_a_scan_folder_reached_through_a_junction_keeps_the_juncti
     fs::create_dir_all(&own.models).unwrap();
     link_folder(&elsewhere, &junction);
     write(&own.models.join("hand.gguf"), 2);
-    let dirs = vec![ScanDir {
-        path: junction.clone(),
-        subfolders: false,
-    }];
+    let dirs = vec![ScanDir::in_file(&junction, false)];
     let library = made(&scratch, &own, Vec::new(), &nobody(), move |library| {
         library.with_scan_dirs(dirs)
     });
@@ -158,10 +155,7 @@ async fn s19_26_s19_38_kept_places_spelled_another_way_still_count() {
     write(&own.models.join("hand.gguf"), 2);
     // A scan folder in capitals with a trailing separator.
     let scan = PathBuf::from(format!("{}\\", shouted(&own.models.join("scan")).display()));
-    let dirs = vec![ScanDir {
-        path: scan,
-        subfolders: false,
-    }];
+    let dirs = vec![ScanDir::in_file(&scan, false)];
     let library = made(&scratch, &own, Vec::new(), &nobody(), move |library| {
         library.with_scan_dirs(dirs)
     });

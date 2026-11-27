@@ -53,10 +53,7 @@ fn text(path: &Path) -> String {
 }
 
 fn dir(path: &Path, subfolders: bool) -> ScanDir {
-    ScanDir {
-        path: path.to_path_buf(),
-        subfolders,
-    }
+    ScanDir::in_file(path, subfolders)
 }
 
 #[test]

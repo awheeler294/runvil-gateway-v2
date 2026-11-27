@@ -46,10 +46,7 @@ fn text(path: &Path) -> String {
 }
 
 fn scan_dir(path: &Path) -> ScanDir {
-    ScanDir {
-        path: path.to_path_buf(),
-        subfolders: false,
-    }
+    ScanDir::in_file(path, false)
 }
 
 /// Sources with LM Studio's and Hermes' folders `lm_studio` and `hermes`
@@ -375,6 +372,7 @@ fn s19_24_an_unknown_kind_gets_the_general_refusal() {
         context: None,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     };
     let kept = Kept::default();
     let refused =

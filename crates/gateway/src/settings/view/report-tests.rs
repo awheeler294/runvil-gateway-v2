@@ -51,10 +51,7 @@ fn report(
     let var_os = |name: &str| var(name).map(std::ffi::OsString::from);
     let scan: Vec<ScanDir> = scan
         .iter()
-        .map(|(path, subfolders)| ScanDir {
-            path: PathBuf::from(path),
-            subfolders: *subfolders,
-        })
+        .map(|(path, subfolders)| ScanDir::in_file(&PathBuf::from(path), *subfolders))
         .collect();
     let home = Path::new("/home/me");
     let report = Report::at_start(&Start {

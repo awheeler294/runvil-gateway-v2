@@ -171,6 +171,8 @@ pub(crate) struct Library {
     folders: browse::Folders,
     /// The cache sizes (S-19.36).
     caches: caches::Caches,
+    /// The scan folders whose status walk runs now (S-19.18).
+    walks: disk::scan_report::Walks,
 }
 
 /// The time left until `deadline`.
@@ -203,6 +205,7 @@ impl Library {
             opener: reveal::opener::Opener::default(),
             folders: browse::Folders::default(),
             caches: caches::Caches::default(),
+            walks: disk::scan_report::Walks::default(),
         })
     }
 

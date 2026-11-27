@@ -90,3 +90,5 @@ on what's new. Newest last.
   The API section's second tab now lists every setting of your settings file, section by section, with what it means, its default, what values it takes, when a change takes effect, and which ones are secret or hand-edit only.
 - **16.43, feature 38b part e: the API reference on its own page.**
   The same API reference now also opens on its own page (`/docs`, "Open in a new tab ↗" in Settings > API); only this computer can open it. Settings > API is done (your approved sketch).
+- **16.44, feature 22 last part a: each model folder reports how it's doing.**
+  Behind the scenes, the Gateway now tells the page each model folder's status (fine, missing, no permission, slow…) and which models it holds; a hanging drive never stops the page loading. The Model folders screen comes in 16.46.

@@ -6,7 +6,11 @@
       "trust_loopback": true
     },
     "local": {
-      "max_loaded_models": 2
+      "max_loaded_models": 2,
+      "scan_dirs": [
+        "D:\\Models",
+        { "path": "E:\\More models", "subfolders": true }
+      ]
     },
     "hf": {
       "token": "${HF_TOKEN_FOR_RUNVIL}"
@@ -57,6 +61,32 @@
       "source": "file",
       "applies": "next_load",
       "changeable": true
+    },
+    "local.scan_dirs": {
+      "value": [
+        "D:\\Models",
+        { "path": "E:\\More models", "subfolders": true }
+      ],
+      "default": [],
+      "source": "file",
+      "applies": "apply",
+      "changeable": true,
+      "folders": [
+        {
+          "path": "D:\\Models",
+          "subfolders": false,
+          "source": "file",
+          "status": "ok",
+          "models": ["D:\\Models\\Qwen3-4B-Q4_K_M.gguf"]
+        },
+        {
+          "path": "E:\\More models",
+          "subfolders": true,
+          "source": "file",
+          "status": "missing",
+          "models": []
+        }
+      ]
     },
     "server.trust_loopback": {
       "value": true,

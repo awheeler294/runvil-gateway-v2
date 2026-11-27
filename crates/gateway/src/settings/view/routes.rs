@@ -20,7 +20,7 @@ use serde::Serialize;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route};
 
 use super::entries::Entry;
 use super::{View, config, env};
@@ -77,7 +77,8 @@ static CONFIG: Route = Route {
         description: "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. \
             A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. \
             The values in effect can differ from the file when it was changed by hand after the start. \
-            It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing.",
+            The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key. \
+            It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
         query: &[],
@@ -135,8 +136,12 @@ pub(crate) fn config_answer(
     .map_err(|reason| (view.settings_file().to_path_buf(), reason))
 }
 
-/// `GET /admin/config` (S-2.6).
-fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+/// `GET /admin/config` (S-2.6), with the scan folders' report under
+/// `local.scan_dirs` (S-19.18): models named by their location codes unless
+/// the caller came with the sign-in cookie (S-3.9).
+fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
+    let (parts, _) = request.into_parts();
+    let paths = parts.extensions.get::<Credential>() == Some(&Credential::Cookie);
     Box::pin(async move {
         let view = Arc::clone(&gate.view);
         // A hand edit is noticed only while no edit runs: this never waits.
@@ -158,13 +163,19 @@ fn get_config(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
             Err(_) => return task_failed("the settings file", "the disk did not answer in time"),
         };
         match read {
-            Ok(answer) => crate::settings::revision::with_etag(
-                json(
-                    StatusCode::OK,
-                    serde_json::to_vec(&answer).unwrap_or_default(),
-                ),
-                &answer.revision,
-            ),
+            Ok(mut answer) => {
+                if let Some(entry) = answer.settings.get_mut("local.scan_dirs") {
+                    // Answered in time whatever the drives do (S-19.41).
+                    entry.folders = Some(Arc::clone(&gate.library).scan_folders(paths).await);
+                }
+                crate::settings::revision::with_etag(
+                    json(
+                        StatusCode::OK,
+                        serde_json::to_vec(&answer).unwrap_or_default(),
+                    ),
+                    &answer.revision,
+                )
+            }
             Err((file, reason)) => {
                 // The reason names the file and a line, never a value.
                 tracing::error!(

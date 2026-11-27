@@ -39,6 +39,9 @@ pub(super) struct Known {
     /// For a model given by a pinned link (S-18.37): the Gateway's own
     /// folder of its file, in use as a whole while it loads (S-19.38).
     pub(super) link_folder: Option<PathBuf>,
+    /// For a model found in a scan folder: that folder, as placed, whose
+    /// look found it (S-19.18).
+    pub(super) scan_folder: Option<PathBuf>,
 }
 
 /// `path`'s file name without a final `.gguf` (any letter case).
@@ -115,6 +118,7 @@ pub(super) fn entry(
         context: model.context,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     };
     if crate::download::link::is_link(source) {
         // Its file once downloaded (S-18.37), in the Gateway's own place
@@ -200,6 +204,7 @@ pub(super) fn download(version: &Version) -> Known {
         context: None,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     }
 }
 
@@ -224,6 +229,7 @@ pub(super) fn hand_put(model: &FolderModel) -> Known {
         context: None,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     }
 }
 

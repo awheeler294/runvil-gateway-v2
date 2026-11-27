@@ -35,6 +35,7 @@ pub(crate) mod models_folder;
 pub(crate) mod ollama;
 pub(crate) mod others;
 pub(crate) mod scan;
+pub(crate) mod scan_report;
 pub(crate) mod scan_status;
 
 use std::collections::{HashMap, HashSet};
@@ -82,6 +83,7 @@ pub(super) fn cached(version: &CacheVersion) -> Known {
         context: None,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     }
 }
 

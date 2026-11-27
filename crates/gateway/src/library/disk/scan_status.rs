@@ -10,19 +10,14 @@
 //! inside the folder and models were found in it. A folder that vanishes
 //! during the walk is passed over.
 //!
-//! The report in `GET /admin/config` comes with feature 26 (PLAN-22.md
-//! question 4); until then only the tests use this.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the report in GET /admin/config comes with feature 26 (PLAN-22.md question 4)"
-    )
-)]
+//! The report in `GET /admin/config` is [`super::scan_report`]'s.
 
 use std::fs;
 use std::io;
 use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::Serialize;
 
 use crate::settings::protected::is_private;
 
@@ -33,7 +28,9 @@ pub(crate) const OPENS: usize = 64;
 const LEVELS: usize = 2;
 
 /// A scan folder's status (S-19.18).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "ScanFolderStatus")]
 pub(crate) enum Status {
     /// Everything opened.
     Ok,
@@ -45,19 +42,9 @@ pub(crate) enum Status {
     Unreadable,
     /// A refusal inside the folder, with models found in it.
     Partial,
-}
-
-impl Status {
-    /// The status as the report writes it.
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Ok => "ok",
-            Self::Missing => "missing",
-            Self::PermissionDenied => "permission_denied",
-            Self::Unreadable => "unreadable",
-            Self::Partial => "partial",
-        }
-    }
+    /// Not looked at in time (S-19.41): the walk ran past the report's time
+    /// limit, or a walk of the folder from an earlier report still runs.
+    Slow,
 }
 
 /// The Windows system errors S-19.18 reads as `missing`.

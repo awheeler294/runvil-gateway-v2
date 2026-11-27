@@ -3,7 +3,22 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { ProgressSummary, Ram, Secret } from "./api-2.ts";
+import type { ProgressSummary, Ram, ScanFolder, Secret } from "./api-2.ts";
+
+/** `GET /admin/secrets`' answer (E-1.14). */
+export interface SecretList {
+  revision: string;
+  secrets: Secret[];
+}
+
+/** `PUT /admin/secrets/{name}`'s body, for the OpenAPI document only: the route reads the body itself. */
+export interface SecretRequest {
+  value: string;
+  variable?: string | null;
+}
+
+/** A write's answers, for the OpenAPI document only. */
+export type SecretResult = SecretStaged | DryRunAnswer;
 
 /** A write's answer (E-1.6). */
 export interface SecretStaged {
@@ -22,6 +37,7 @@ export interface SectionSetting {
   applies: Applies;
   changeable: boolean;
   exists?: boolean;
+  folders?: ScanFolder[] | null;
   free_bytes?: number | null;
   hint?: string | null;
   home_dir?: string;
@@ -41,6 +57,7 @@ export interface SettingEntry {
   applies: Applies;
   changeable: boolean;
   exists?: boolean;
+  folders?: ScanFolder[] | null;
   free_bytes?: number | null;
   hint?: string | null;
   home_dir?: string;

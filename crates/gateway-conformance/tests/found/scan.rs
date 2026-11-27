@@ -12,7 +12,10 @@ use gateway_conformance::discovery::{Discovery, log_path, settings_path, start_l
 use gateway_conformance::{GatewayCommand, NO_HF, TestHome, test_settings_text};
 use gateway_fakes::apps::Untouched;
 
-use super::models_folder::library;
+use gateway_conformance::http::request;
+use serde_json::{Value, json};
+
+use super::models_folder::{library, page};
 use super::tests::EXIT_TIMEOUT;
 
 /// Writes `bytes` at `path` (with `/`) under `root`; the file.
@@ -228,5 +231,84 @@ fn s1_5_scan_dir_without_a_value_prints_usage_non_zero() {
         finished.stderr
     );
     assert!(finished.stderr.contains("Usage:"), "{}", finished.stderr);
+    home.remove().unwrap();
+}
+
+/// `GET /admin/config`'s `settings["local.scan_dirs"].folders`, asked with
+/// `headers`.
+fn folders(found: &Discovery, headers: &[&str]) -> Vec<Value> {
+    let answer = request(found.port, "GET", "/admin/config", headers).unwrap();
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    answer.json().unwrap()["settings"]["local.scan_dirs"]["folders"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn s19_18_s2_6_folders_report_in_get_admin_config() {
+    let home = TestHome::new("s19_18_s2_6_folders_report").unwrap();
+    let with = home.root().join("with");
+    let model = write(&with, "Held-Q4_K_M.gguf", b"m");
+    // Saved in the settings file, never made: kept and reported missing.
+    let missing = home.root().join("missing");
+    let run = home.root().join("run-only");
+    let only = write(&run, "Run.gguf", b"r");
+    let before_with = Untouched::record(&with).unwrap();
+    let before_run = Untouched::record(&run).unwrap();
+    settings_with(
+        &home,
+        &format!(
+            "[\"{}\", {{ path = \"{}\", subfolders = true }}]",
+            toml_text(&with),
+            toml_text(&missing)
+        ),
+    );
+    let command = GatewayCommand::new(&home).arg("--scan-dir").arg(&run);
+    let (gateway, found) = start_live(&home, command).unwrap();
+    let cookie = page(&found);
+    let cookie: Vec<&str> = cookie.iter().map(String::as_str).collect();
+    let rows = folders(&found, &cookie);
+    // Named as the library names them: as the settings file spells them.
+    let names = scanned(&found);
+    let spelled = |file: &Path| {
+        names
+            .iter()
+            .find(|name| name.replace('/', "\\").eq_ignore_ascii_case(&text(file)))
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        rows,
+        [
+            json!({"path": toml_text(&with), "subfolders": false, "source": "file",
+                "status": "ok", "models": [spelled(&model)]}),
+            json!({"path": toml_text(&missing), "subfolders": true, "source": "file",
+                "status": "missing", "models": []}),
+            json!({"path": text(&run), "subfolders": false, "source": "command_line",
+                "status": "ok", "models": [spelled(&only)]}),
+        ]
+    );
+    // With the key: the models by their location codes, as `/admin/library`
+    // gives them; the folders as written.
+    let bearer = found.bearer();
+    let keyed = folders(&found, &[&bearer]);
+    let listed = request(found.port, "GET", "/admin/library", &[&bearer]).unwrap();
+    let codes: Vec<Value> = listed.json().unwrap()["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["added_by"] == "scan_folder")
+        .map(|row| row["name"].clone())
+        .collect();
+    assert_eq!(keyed[0]["models"], json!([codes[0]]));
+    assert_eq!(keyed[2]["models"], json!([codes[1]]));
+    assert!(codes[0].as_str().unwrap().starts_with("loc:"), "{codes:?}");
+    assert_eq!(keyed[0]["path"], toml_text(&with));
+    assert!(!format!("{keyed:?}").contains("Held-Q4_K_M"), "{keyed:?}");
+    gateway.kill().unwrap();
+    before_with.check(&with).unwrap();
+    before_run.check(&run).unwrap();
+    assert!(!missing.exists());
     home.remove().unwrap();
 }

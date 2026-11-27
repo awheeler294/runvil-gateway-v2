@@ -1562,7 +1562,7 @@
     "/admin/config": {
       "get": {
         "operationId": "get_config",
-        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing.",
+        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         "tags": [
           "Settings"
         ],
@@ -1597,7 +1597,14 @@
                       "trust_loopback": true
                     },
                     "local": {
-                      "max_loaded_models": 2
+                      "max_loaded_models": 2,
+                      "scan_dirs": [
+                        "D:\\Models",
+                        {
+                          "path": "E:\\More models",
+                          "subfolders": true
+                        }
+                      ]
                     },
                     "hf": {
                       "token": "${HF_TOKEN_FOR_RUNVIL}"
@@ -1648,6 +1655,37 @@
                       "source": "file",
                       "applies": "next_load",
                       "changeable": true
+                    },
+                    "local.scan_dirs": {
+                      "value": [
+                        "D:\\Models",
+                        {
+                          "path": "E:\\More models",
+                          "subfolders": true
+                        }
+                      ],
+                      "default": [],
+                      "source": "file",
+                      "applies": "apply",
+                      "changeable": true,
+                      "folders": [
+                        {
+                          "path": "D:\\Models",
+                          "subfolders": false,
+                          "source": "file",
+                          "status": "ok",
+                          "models": [
+                            "D:\\Models\\Qwen3-4B-Q4_K_M.gguf"
+                          ]
+                        },
+                        {
+                          "path": "E:\\More models",
+                          "subfolders": true,
+                          "source": "file",
+                          "status": "missing",
+                          "models": []
+                        }
+                      ]
                     },
                     "server.trust_loopback": {
                       "value": true,
@@ -12525,6 +12563,92 @@
         ],
         "description": "`POST /admin/config-revert`'s answer (S-2.10)."
       },
+      "ScanFolder": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The folder as written (without surrounding spaces)."
+          },
+          "subfolders": {
+            "type": "boolean",
+            "description": "Whether every folder below it is searched too."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ScanFolderSource",
+            "description": "`file` for `[local] scan_dirs`, `command_line` for `--scan-dir`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScanFolderStatus",
+            "description": "Its status, worked out now; `slow` when it was not looked at in time."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the scan-folder models whose file is inside it, as the\nlibrary names them (location codes for a caller with the key)."
+          }
+        },
+        "required": [
+          "path",
+          "subfolders",
+          "source",
+          "status",
+          "models"
+        ],
+        "description": "One scan folder in the report (S-19.18)."
+      },
+      "ScanFolderSource": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "file",
+            "description": "`[local] scan_dirs` in the settings file."
+          },
+          {
+            "type": "string",
+            "const": "command_line",
+            "description": "`--scan-dir`, for this run only."
+          }
+        ],
+        "description": "Where a scan folder comes from (S-1.5, S-19.18)."
+      },
+      "ScanFolderStatus": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "ok",
+            "description": "Everything opened."
+          },
+          {
+            "type": "string",
+            "const": "missing",
+            "description": "Gone."
+          },
+          {
+            "type": "string",
+            "const": "permission_denied",
+            "description": "Access denied."
+          },
+          {
+            "type": "string",
+            "const": "unreadable",
+            "description": "Any other error."
+          },
+          {
+            "type": "string",
+            "const": "partial",
+            "description": "A refusal inside the folder, with models found in it."
+          },
+          {
+            "type": "string",
+            "const": "slow",
+            "description": "Not looked at in time (S-19.41): the walk ran past the report's time\nlimit, or a walk of the folder from an earlier report still runs."
+          }
+        ],
+        "description": "A scan folder's status (S-19.18)."
+      },
       "Secret": {
         "type": "object",
         "properties": {
@@ -12776,6 +12900,16 @@
             ],
             "description": "The environment variable that decides the cache, or null."
           },
+          "folders": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ScanFolder"
+            },
+            "description": "Each scan folder in effect, with its status and models (S-19.18);\nonly for `local.scan_dirs`."
+          },
           "staged": {
             "type": [
               "string",
@@ -12886,6 +13020,16 @@
               "null"
             ],
             "description": "The environment variable that decides the cache, or null."
+          },
+          "folders": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ScanFolder"
+            },
+            "description": "Each scan folder in effect, with its status and models (S-19.18);\nonly for `local.scan_dirs`."
           }
         },
         "required": [

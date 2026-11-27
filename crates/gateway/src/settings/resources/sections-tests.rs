@@ -127,6 +127,7 @@ fn entry(value: Value) -> Entry {
         status: None,
         hint: None,
         cache: None,
+        folders: None,
     }
 }
 

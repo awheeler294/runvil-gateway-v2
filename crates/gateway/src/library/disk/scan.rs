@@ -29,6 +29,9 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
+use serde::Serialize;
+
 use super::super::known::{Known, normalised};
 use super::folder::{self, FolderModel, Kind};
 use super::links::{followable, plain};
@@ -55,6 +58,17 @@ const ADDED_BY: &str = "scan_folder";
 /// The name `--scan-dir` refusals give the folder's setting.
 pub(crate) const COMMAND_LINE: &str = "--scan-dir";
 
+/// Where a scan folder comes from (S-1.5, S-19.18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "ScanFolderSource")]
+pub(crate) enum FolderSource {
+    /// `[local] scan_dirs` in the settings file.
+    File,
+    /// `--scan-dir`, for this run only.
+    CommandLine,
+}
+
 /// One scan folder (S-19.15).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ScanDir {
@@ -62,9 +76,25 @@ pub(crate) struct ScanDir {
     pub(crate) path: PathBuf,
     /// Whether every folder below it is searched too.
     pub(crate) subfolders: bool,
+    /// The folder as written, without surrounding spaces (S-19.18).
+    pub(crate) written: String,
+    /// Where it comes from.
+    pub(crate) source: FolderSource,
 }
 
 impl ScanDir {
+    /// The `[local] scan_dirs` folder at `path`, written as placed, for the
+    /// tests.
+    #[cfg(test)]
+    pub(crate) fn in_file(path: &Path, subfolders: bool) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            subfolders,
+            written: path.to_string_lossy().into_owned(),
+            source: FolderSource::File,
+        }
+    }
+
     /// Whether `path`, written one way (letter case ignored on Windows),
     /// is this folder.
     pub(crate) fn is(&self, path: &Path) -> bool {
@@ -272,6 +302,9 @@ fn in_folder(dir: &ScanDir, models_dir: &Path, links: &Path) -> Vec<Found> {
         taken.push(known, Some(model.tag.repo.clone()), None);
     }
     taken.found.truncate(MODELS);
+    for found in &mut taken.found {
+        found.known.scan_folder = Some(folder.to_path_buf());
+    }
     taken.found
 }
 

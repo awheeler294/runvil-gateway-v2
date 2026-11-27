@@ -35,7 +35,7 @@ S-1.23
 S-1.24  partly built: the `gateway_stopping` error event for a stream still open after 10 seconds (S-8.7); stopping model servers on Linux and macOS (S-1.21)
 S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit and `POST /shutdown` are built
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
-S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`
+S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`
 S-2.7  partly built: `force` is not read (choosing the embedding model, S-15.39, is not built); the page's new entry for a model found on disk (S-20.30) comes with the page
 S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `local.scan_dirs`, `model_storage_dir`, `embedding_model`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built; `POST /admin/queue/cancel` stopping an apply (feature 18)
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
@@ -528,7 +528,6 @@ S-19.12  partly built: the projector's link is made but not yet given to the mod
 S-19.14  partly built: the rows of remembered download folders (S-19.19) come with that place
 S-19.15  partly built: adding, changing and removing scan folders by a staged edit from the Settings page, and finding or dropping their models at apply (S-2.7, S-2.9, feature 26)
 S-19.16  partly built: staged edits (feature 26); the steps on disk (5, 6, 9, 10) run for `--scan-dir` folders only so far
-S-19.18  partly built: the status is worked out (tested inside only); the report under `settings["local.scan_dirs"].folders` in `GET /admin/config`, with `source` and `models`, comes later (it needs the library's models matched to each folder)
 S-19.19
 S-19.24  partly built: versions downloaded into folders the owner chose (S-19.19, S-18.25), which are not listed yet (feature 23 writes those folders)
 S-19.26  partly built: Remove from disk in remembered download folders (S-19.19, feature 23)

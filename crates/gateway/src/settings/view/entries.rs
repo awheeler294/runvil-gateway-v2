@@ -264,6 +264,10 @@ pub(crate) struct Entry {
     /// The Hugging Face cache's report (S-2.17); only for `hf.cache_dir`.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub(crate) cache: Option<super::hf_cache::Report>,
+    /// Each scan folder in effect, with its status and models (S-19.18);
+    /// only for `local.scan_dirs`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) folders: Option<Vec<crate::library::disk::scan_report::Folder>>,
 }
 
 /// The shape of a setting's value: any JSON value.

@@ -64,10 +64,7 @@ async fn s19_26_s19_38_an_app_or_scan_folder_that_is_or_holds_the_models_folder_
         ),
         (
             {
-                let dirs = vec![ScanDir {
-                    path: own.models.clone(),
-                    subfolders: false,
-                }];
+                let dirs = vec![ScanDir::in_file(&own.models, false)];
                 Box::new(move |library| library.with_scan_dirs(dirs))
             },
             format!("{models_text} is or lies inside a scan folder; it is not cleared"),

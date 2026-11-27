@@ -79,6 +79,7 @@ pub(super) fn by_path(model: &FolderModel, added_by: &'static str) -> Known {
         context: None,
         ollama: None,
         link_folder: None,
+        scan_folder: None,
     }
 }
 
@@ -106,6 +107,7 @@ pub(super) fn tag(model: &OllamaModel) -> Known {
         context: None,
         ollama: Some(model.tag.clone()),
         link_folder: None,
+        scan_folder: None,
     }
 }
 

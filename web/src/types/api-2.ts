@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { SecretStaged, SecretStatus, StagedChange, Thinking } from "./api-3.ts";
+import type { SecretStatus, StagedChange, Thinking } from "./api-3.ts";
 
 /** `GET /admin/llama/release-notes`'s answer (S-13.28). */
 export interface LlamaReleaseNotes {
@@ -418,6 +418,21 @@ export interface RevertAnswer {
   revision: string;
 }
 
+/** One scan folder in the report (S-19.18). */
+export interface ScanFolder {
+  path: string;
+  subfolders: boolean;
+  source: ScanFolderSource;
+  status: ScanFolderStatus;
+  models: string[];
+}
+
+/** Where a scan folder comes from (S-1.5, S-19.18). */
+export type ScanFolderSource = "file" | "command_line";
+
+/** A scan folder's status (S-19.18). */
+export type ScanFolderStatus = "ok" | "missing" | "permission_denied" | "unreadable" | "partial" | "slow";
+
 /** One secret as `GET /admin/secrets` shows it (E-1.14). */
 export interface Secret {
   name: string;
@@ -428,18 +443,3 @@ export interface Secret {
   changeable: boolean;
   pending: EntryPending | null;
 }
-
-/** `GET /admin/secrets`' answer (E-1.14). */
-export interface SecretList {
-  revision: string;
-  secrets: Secret[];
-}
-
-/** `PUT /admin/secrets/{name}`'s body, for the OpenAPI document only: the route reads the body itself. */
-export interface SecretRequest {
-  value: string;
-  variable?: string | null;
-}
-
-/** A write's answers, for the OpenAPI document only. */
-export type SecretResult = SecretStaged | DryRunAnswer;

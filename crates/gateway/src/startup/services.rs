@@ -9,7 +9,7 @@ use super::StartError;
 use super::places::Places;
 use super::tray::StartedMark;
 use crate::download;
-use crate::library::disk::scan::ScanDir;
+use crate::library::disk::scan::{FolderSource, ScanDir};
 use crate::llama;
 use crate::log::Secrets;
 use crate::progress::Progress;
@@ -114,13 +114,17 @@ fn scan_dirs(
     var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> Vec<ScanDir> {
     let switches = settings.folders.scan_subfolders.iter().copied();
+    let texts = settings.folders.scan_dirs.iter().map(Some);
     let mut dirs: Vec<ScanDir> = places
         .scan_dirs
         .iter()
         .zip(switches.chain(std::iter::repeat(false)))
-        .map(|(path, subfolders)| ScanDir {
+        .zip(texts.chain(std::iter::repeat(None)))
+        .map(|((path, subfolders), text)| ScanDir {
             path: path.clone(),
             subfolders,
+            written: text.map_or_else(|| path.to_string_lossy().into_owned(), Clone::clone),
+            source: FolderSource::File,
         })
         .collect();
     for (text, leads) in places.command_line_scan_dirs() {
@@ -132,6 +136,8 @@ fn scan_dirs(
             Ok(path) if !dirs.iter().any(|dir| dir.is(&path)) => dirs.push(ScanDir {
                 path,
                 subfolders: false,
+                written: text,
+                source: FolderSource::CommandLine,
             }),
             Ok(_) => {}
         }

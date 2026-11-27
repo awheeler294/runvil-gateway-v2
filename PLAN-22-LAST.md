@@ -324,3 +324,80 @@ Behind the scenes.
 5. Click **← Back**: the folder's models are on Local and can be loaded.
 6. To undo, click **Remove** on the folder and Apply again: its models leave
    the list. Nothing in the folder itself is ever moved or deleted.
+
+## Done: 22 last part (milestone 16.44)
+
+**What the Gateway now does.** `GET /admin/config`'s entry for
+`local.scan_dirs` has `folders`, one row per scan folder in effect
+(`[local] scan_dirs` first, then `--scan-dir`): `{path, subfolders, source,
+status, models}` (S-19.18, S-2.6).
+- `path` is the folder as written, without surrounding spaces. `source` is
+  `file` or `command_line`.
+- `status` is looked at again on every call: `ok`, `missing`,
+  `permission_denied`, `unreadable` or `partial`.
+- `models` lists the scan-folder models whose file is inside the folder (an
+  Ollama tag by its blob), named the way `GET /admin/library` names them.
+  With the sign-in cookie they are paths; with the key they are location
+  codes (S-3.9, S-3.11). Keyless callers never reach this route.
+- `folders` is always there, and empty when there are no scan folders (then
+  no walk and no library scan happen).
+- **A hanging drive never holds the answer up.** Each folder's walk runs on
+  its own thread, and all the walks together are waited for at most 10
+  seconds (the existing overall limit).
+  - A folder not looked at by then reads `slow`. That is S-19.41's status,
+    so no row is ever `null`. The log warns how many folders were slow.
+    The answer is still 200.
+  - At most one walk per folder runs at a time. While a walk from an
+    earlier call still runs, the folder reads `slow` at once and no second
+    walk starts, so stuck walks never pile up.
+- **The same folder listed twice** (written the same way, or on Windows in
+  other letters) is walked once, and both rows share its status and models.
+- **Without "include subfolders"**, a model in a folder below counts only
+  if the folder's own look found it, or if it lies directly in the folder.
+  The folder's own look includes its caches, download records, LM Studio's
+  layout one and two folders down, and Ollama's layout (S-19.17). A model
+  that another scan folder's look found does not count. Each model of a
+  scan folder now remembers which folder's look found it.
+- If the library's model list cannot be read, the folders still appear,
+  with empty `models`, and the log says why.
+- The route's description, its example, `docs/openapi.json` and the page's
+  generated types are updated.
+
+**Files.**
+- New: `library/disk/scan_report.rs` (+ `-tests.rs`).
+- Changed:
+  - `library/disk/scan.rs`: `ScanDir` keeps `written` and `source`
+    (`FolderSource`).
+  - `library/disk/scan_status.rs`: statuses are written as the spec's words,
+    plus `slow`.
+  - `library.rs`: the walks running now.
+  - `library/known.rs`: `scan_folder`, the folder whose look found a model.
+  - `startup/services.rs`: fills in the written text and source.
+  - `settings/view/entries.rs`: `folders` on the entry.
+  - `settings/view/routes.rs`.
+  - `settings/examples/get_config.json`.
+  - Test spots that build `ScanDir`.
+  - `gateway-conformance/tests/found/scan.rs`.
+- not-yet-built.txt: the S-19.18 line is gone; S-2.6 lost its `folders`
+  part.
+
+**Tests.**
+- Inside: `s19_18_each_status_in_the_report`,
+  `s19_18_models_matched_to_their_folder`,
+  `s19_18_key_callers_get_location_codes`,
+  `s19_18_folders_not_checked_in_time_are_slow` (a held stand-in walk, a
+  2-second limit the trivial walk always meets),
+  `s19_18_one_walk_per_folder_at_a_time` (two calls while a walk is held:
+  one walk of that folder), `s19_18_the_same_folder_twice_shares_one_walk`
+  and `s19_18_s19_17_subfolders_off_lists_no_model_below`. A held walk is
+  released by a drop guard, also when an assertion fails.
+- Outside: `s19_18_s2_6_folders_report_in_get_admin_config` (a folder with
+  a model, a missing one, a `--scan-dir` one; cookie and key).
+
+**Left.**
+- 16.45: changes take effect at apply.
+- 16.46 and 16.47: the screen and the folder window.
+- 16.48 (S-19.41, after question 1): the limit for each folder, keeping
+  each folder's last status between looks, and the "Slow" pill. Until then
+  `slow` is used only for the overall 10 seconds and for a folder whose
+  earlier walk still runs. S-19.41 stays in not-yet-built.txt.

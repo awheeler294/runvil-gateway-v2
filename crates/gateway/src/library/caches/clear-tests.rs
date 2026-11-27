@@ -266,10 +266,7 @@ async fn s19_38_models_folder_cleared_except_scan_and_remembered_folders_and_in_
     let chosen_before = snapshot(&chosen);
     let models = Models::new(["acme/Busy-GGUF:Q8_0".to_owned()], 0);
     assert!(models.try_begin("acme/Busy-GGUF:Q8_0", State::Loading));
-    let dirs = vec![ScanDir {
-        path: scan.clone(),
-        subfolders: false,
-    }];
+    let dirs = vec![ScanDir::in_file(&scan, false)];
     let library = made(&scratch, &own, Vec::new(), &models, move |library| {
         library.with_scan_dirs(dirs)
     });
