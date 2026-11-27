@@ -325,3 +325,57 @@ links from a setting to the routes that change it.
    shows one line telling you to open Settings from the tray.
 
 Nothing you do here changes a setting: the view only reads.
+
+## Done: 38b part (milestone 16.39)
+
+Feature 38b part a, the settings schema for the sections.
+
+**What the Gateway now does.** `GET /admin/schema` (key or sign-in cookie,
+any peer the listener admits, as E-2.3 says; cross-site requests refused,
+S-3.18) answers `gateway.toml` described in JSON Schema 2020-12, sent as
+`application/schema+json`, in the JSON shape `get_config` shows as `config`.
+It is made from the same key lists the Gateway checks the settings with:
+every section key of `[server]`, `[timeouts]`, `[local]`, `[downloads]`,
+`[hf]`, `[tools.web_search]`, `[stt]`, `[ui]` and `[workshop]` has its type,
+range or choices, its words, its fixed default, `x-applies`,
+`x-changeable: false` (S-2.11), `writeOnly: true` (secrets) and
+`x-no-effect: true` (S-2.32's kept keys); `config-version` is `const 0`.
+The entry lists (`[[local_model]]` and the rest) are lists of tables for
+now. The committed copy `docs/config.schema.json` is refreshed by
+`cargo xtask docs` with `docs/openapi.json`; the configuration bodies of
+`get_config`, `stage_config` and the review refer to it by address
+(`"$ref": "/admin/schema"`, decision 516). Nothing else any caller gets
+changed.
+
+**Files.** Split inside the settings area (no approval needed):
+`settings/keys.rs` is now `keys.rs` plus `keys/sections.rs` (with the
+words) and `keys/entries.rs` (unchanged keys). `settings/schema.rs` (a
+key's words; a custom check carries its JSON shape, decision 515),
+`settings/values.rs` (the sections' check shapes), `docs/config_schema.rs`
+(the builder), `docs/routes.rs` (the route), `http/registry/operation.rs`
+(`Content::JsonAs`, the schema reference), `docs/openapi.rs`, the three
+configuration body types, `xtask` (`ts_gen.rs` reads the reference as a
+loose object and reads `application/schema+json`; `openapi_check.rs`
+writes both copies), `openapi-snapshot` (fetches both), the route table
+(`http-routes-tests.rs`), READMEs,
+`not-yet-built.txt` (E-2.3 now "partly built"; E-2.5 loses the schema copy
+item).
+
+**Tests.** Inside: `e2_3_the_schema_is_json_schema_2020_12_in_the_spec_s_order`,
+`e2_3_section_keys_have_type_default_range_and_marks`,
+`e2_3_hand_edit_secret_and_no_effect_marks_match_the_key_lists`,
+`e2_3_entry_lists_are_lists_of_tables_for_now`,
+`e2_3_configuration_bodies_refer_to_the_schema`,
+`e2_3_every_top_level_name_has_a_shape_and_words`. Outside (built
+Gateway): `e2_3_schema_served_as_schema_json_with_key_or_cookie` (401
+without), `s3_18_e2_3_the_schema_refuses_another_website`,
+`e2_5_committed_schema_equals_the_served_one`,
+`e2_3_every_setting_of_get_config_is_in_the_schema_and_back`.
+
+**Left for 16.40.** Words, shapes, required keys and `x-applies` for the
+entry lists' keys; shapes for the entries' custom checks; the "every key
+has a description" and "every changeable setting can be written" checks.
+`server.mcp_server` has words only (no default or `x-applies` in the
+schema) until its entry comes with feature 39.
+
+**Known, temporary difference (16.39 review):** the schema's `x-applies` follows what this build does, so six keys the spec says apply live (`server.lan_access`, `server.lan_port`, `local.scan_dirs`, `local.embedding_model`, `hf.cache_dir`; `local.model_storage_dir` at the next download) say `next_start` until their features make them live (16.45 does `local.scan_dirs`). The committed schema changes as each one goes live.

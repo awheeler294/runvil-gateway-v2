@@ -61,7 +61,8 @@ fn e2_2_every_example_parses() {
                 .unwrap_or_else(|problem| panic!("{name}'s request example: {problem}"));
         }
         for answer in route.doc.answers {
-            if let Content::Json { example, .. } = answer.content {
+            if let Content::Json { example, .. } | Content::JsonAs { example, .. } = answer.content
+            {
                 serde_json::from_str::<Value>(example).unwrap_or_else(|problem| {
                     panic!("{name}'s {} example: {problem}", answer.status)
                 });

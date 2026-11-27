@@ -96,6 +96,7 @@ export type UpdateProfileBody = ProfileValues;
 export type RemoveProfileAnswer = ProfileRemoveResult;
 export type RevealModelAnswer = Revealed;
 export type RevealModelBody = RevealRequest;
+export type GetConfigSchemaAnswer = Record<string, unknown>;
 export type ListSecretsAnswer = SecretList;
 export type SetSecretAnswer = SecretResult;
 export type SetSecretBody = SecretRequest;

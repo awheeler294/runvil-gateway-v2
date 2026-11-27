@@ -1,6 +1,7 @@
 //! The OpenAPI document, `GET /openapi.json`, from outside: who may read it,
 //! that it is the committed copy `docs/openapi.json`, and that every route
-//! it lists is one the Gateway answers (E-2.1, E-2.5).
+//! it lists is one the Gateway answers (E-2.1, E-2.5). The settings schema,
+//! `GET /admin/schema` (E-2.3), is in `docs/schema.rs`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -16,13 +17,13 @@ mod tests {
     /// The methods tried on a documented path that does not serve them.
     const METHODS: [&str; 5] = ["PATCH", "PUT", "DELETE", "POST", "GET"];
 
-    fn start(test: &str) -> (TestHome, RunningGateway, Discovery) {
+    pub(super) fn start(test: &str) -> (TestHome, RunningGateway, Discovery) {
         let home = TestHome::new(test).unwrap();
         let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
         (home, gateway, found)
     }
 
-    fn finish(home: TestHome, gateway: RunningGateway) {
+    pub(super) fn finish(home: TestHome, gateway: RunningGateway) {
         gateway.kill().unwrap();
         home.remove().unwrap();
     }
@@ -42,7 +43,7 @@ mod tests {
     }
 
     /// The sign-in cookie `/auth` sets, as a `Cookie` header.
-    fn cookie(found: &Discovery) -> String {
+    pub(super) fn cookie(found: &Discovery) -> String {
         let path = format!("/auth?key={}", found.api_key);
         let answer = request(found.port, "GET", &path, &[]).unwrap();
         assert_eq!(answer.status, 302);
@@ -183,3 +184,7 @@ mod tests {
         finish(home, gateway);
     }
 }
+
+#[cfg(test)]
+#[path = "docs/schema.rs"]
+mod schema;

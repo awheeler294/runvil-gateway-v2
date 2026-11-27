@@ -1,11 +1,13 @@
-//! Fetches the Gateway's OpenAPI document (E-2.1) for `cargo xtask docs`,
-//! which keeps the committed copy `docs/openapi.json` (E-2.5).
+//! Fetches the Gateway's OpenAPI document (E-2.1) and settings schema
+//! (E-2.3) for `cargo xtask docs`, which keeps the committed copies
+//! `docs/openapi.json` and `docs/config.schema.json` (E-2.5).
 //!
-//! Usage: `openapi-snapshot <file>`. It starts the test build of the
-//! Gateway in a [`TestHome`] of its own, exactly as the conformance tests
-//! do, asks `GET /openapi.json` with the key, stops the Gateway by its
-//! handle, removes the test folder and checks it is gone, then writes the
-//! answer's body to `<file>` as it came. On any failure it prints the
+//! Usage: `openapi-snapshot <document file> <schema file>`. It starts the
+//! test build of the Gateway in a [`TestHome`] of its own, exactly as the
+//! conformance tests do, asks `GET /openapi.json` and `GET /admin/schema`
+//! with the key, stops the Gateway by its handle, removes the test folder
+//! and checks it is gone, then writes each answer's body to its file as
+//! it came. On any failure it prints the
 //! reason to standard error and exits with failure, still stopping the
 //! Gateway and removing the folder.
 
@@ -15,48 +17,57 @@ use gateway_conformance::discovery::start_live;
 use gateway_conformance::http::{PAGE_FILE_LIMIT, request_within};
 use gateway_conformance::{GatewayCommand, HarnessError, TestHome};
 
-/// The document's body, fetched from a Gateway of its own.
-fn fetch() -> Result<Vec<u8>, String> {
+/// The paths fetched, in the order of the files they are written to.
+const PATHS: [&str; 2] = ["/openapi.json", "/admin/schema"];
+
+/// Each path's body, fetched from a Gateway of its own.
+fn fetch() -> Result<Vec<Vec<u8>>, String> {
     let home = TestHome::new("openapi-snapshot").map_err(|error| error.to_string())?;
     let started = start_live(&home, GatewayCommand::new(&home));
     let answer = match started {
         Ok((gateway, found)) => {
-            let answer = request_within(
-                found.port,
-                "GET",
-                "/openapi.json",
-                &[&found.bearer()],
-                PAGE_FILE_LIMIT,
-            );
+            let answers: Result<Vec<_>, HarnessError> = PATHS
+                .iter()
+                .map(|path| {
+                    request_within(found.port, "GET", path, &[&found.bearer()], PAGE_FILE_LIMIT)
+                })
+                .collect();
             let stopped = gateway.kill().map(|_| ());
-            answer.and_then(|answer| stopped.map(|()| answer))
+            answers.and_then(|answers| stopped.map(|()| answers))
         }
         Err(error) => Err(error),
     };
     let removed = home.remove();
-    let answer = answer.map_err(|error: HarnessError| error.to_string())?;
+    let answers = answer.map_err(|error: HarnessError| error.to_string())?;
     removed.map_err(|error| error.to_string())?;
-    if answer.status != 200 {
-        return Err(format!(
-            "GET /openapi.json answered {}: {}",
-            answer.status,
-            answer.text()
-        ));
+    let mut bodies = Vec::new();
+    for (path, answer) in PATHS.iter().zip(answers) {
+        if answer.status != 200 {
+            return Err(format!(
+                "GET {path} answered {}: {}",
+                answer.status,
+                answer.text()
+            ));
+        }
+        bodies.push(answer.body);
     }
-    Ok(answer.body)
+    Ok(bodies)
 }
 
 fn main() -> ExitCode {
-    let Some(file) = std::env::args_os().nth(1) else {
-        eprintln!("usage: openapi-snapshot <file>");
+    let files: Vec<_> = std::env::args_os().skip(1).collect();
+    if files.len() != PATHS.len() {
+        eprintln!("usage: openapi-snapshot <document file> <schema file>");
         return ExitCode::FAILURE;
-    };
-    let written = fetch().and_then(|body| {
-        std::fs::write(&file, body).map_err(|error| {
-            format!(
-                "cannot write {}: {error}",
-                std::path::Path::new(&file).display()
-            )
+    }
+    let written = fetch().and_then(|bodies| {
+        files.iter().zip(bodies).try_for_each(|(file, body)| {
+            std::fs::write(file, body).map_err(|error| {
+                format!(
+                    "cannot write {}: {error}",
+                    std::path::Path::new(file).display()
+                )
+            })
         })
     });
     match written {

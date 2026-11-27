@@ -77,6 +77,7 @@ pub(crate) struct Pending {
     pub(crate) pending: bool,
     /// The staged settings file, shaped as `get_config`'s `config`; null
     /// when nothing is staged.
+    #[schemars(schema_with = "crate::http::registry::operation::settings_file_or_null")]
     pub(crate) config: Option<Map<String, Value>>,
     /// One row per changed setting or entry.
     pub(crate) changes: Vec<rows::Change>,

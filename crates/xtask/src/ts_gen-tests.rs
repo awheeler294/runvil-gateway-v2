@@ -31,6 +31,11 @@ fn shapes_become_typescript_types() {
             "Record<string, unknown>",
         ),
         (json!(true), "unknown"),
+        (json!({"$ref": "/admin/schema"}), "Record<string, unknown>"),
+        (
+            json!({"anyOf": [{"$ref": "/admin/schema"}, {"type": "null"}]}),
+            "Record<string, unknown> | null",
+        ),
         (
             json!({"type": "object", "properties": {"a": {"type": "boolean"}}, "required": ["a"]}),
             "{ a: boolean; }",

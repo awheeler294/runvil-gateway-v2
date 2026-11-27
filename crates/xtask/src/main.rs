@@ -8,9 +8,10 @@
 //! pinned commit in a temporary checkout ([`harness`]); it is not one of the
 //! checks before a push. `cargo xtask web-check` runs the page's checks
 //! ([`web`]), which need Node.js and `npm ci` in `web` for the build.
-//! `cargo xtask docs` refreshes the committed OpenAPI document
-//! `docs/openapi.json` from a test Gateway and the page's types made from it
-//! ([`openapi_check`], [`ts_gen`]).
+//! `cargo xtask docs` refreshes the committed OpenAPI document and settings
+//! schema (`docs/openapi.json`, `docs/config.schema.json`) from a test
+//! Gateway and the page's types made from the document ([`openapi_check`],
+//! [`ts_gen`]).
 
 mod checks;
 mod coverage;

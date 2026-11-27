@@ -8,7 +8,7 @@ use axum::http::{HeaderName, HeaderValue};
 use reqwest::Url;
 use toml::Value;
 
-use super::schema::number;
+use super::schema::{Check, number};
 
 /// `[server] cors_origins` (S-3.19): a list of website origins.
 pub(super) fn origins(value: &Value) -> Option<String> {
@@ -23,6 +23,10 @@ pub(super) fn origins(value: &Value) -> Option<String> {
         )),
     })
 }
+
+/// A list of website origins: [`origins`], with its shape (E-2.3).
+pub(super) const ORIGINS: Check =
+    Check::new(origins).shaped(r#"{"type": "array", "items": {"type": "string"}}"#);
 
 /// Whether `text` is `http://` or `https://`, a host name or address, an
 /// optional port, and nothing after it.
@@ -57,6 +61,10 @@ pub(super) fn https_address(value: &Value) -> Option<String> {
     (!ok).then(|| "server.cloud_models_url must be an https:// address".to_owned())
 }
 
+/// An `https://` address: [`https_address`], with its shape (E-2.3).
+pub(super) const HTTPS_ADDRESS: Check =
+    Check::new(https_address).shaped(r#"{"type": "string", "pattern": "^https://."}"#);
+
 /// `[tools.web_search] base_url` (S-23.8): an `http://` or `https://`
 /// address, and a plain `http://` one only on this computer (decision 512
 /// item 9), so the provider's key never travels unencrypted.
@@ -75,6 +83,10 @@ pub(super) fn web_address(value: &Value) -> Option<String> {
             .to_owned()
     })
 }
+
+/// An `http://` or `https://` address: [`web_address`], with its shape (E-2.3).
+pub(super) const WEB_ADDRESS: Check =
+    Check::new(web_address).shaped(r#"{"type": "string", "pattern": "^https?://."}"#);
 
 /// Whether the address `text` names this computer: `localhost` (one
 /// closing `.` allowed), an address in 127.0.0.0/8, or `::1` (an IPv4 one
@@ -103,6 +115,10 @@ pub(super) fn count(value: &Value) -> Option<String> {
     }
 }
 
+/// A count from 1 to 255: [`count`], with its shape (E-2.3).
+pub(super) const COUNT: Check =
+    Check::new(count).shaped(r#"{"type": "integer", "minimum": 1, "maximum": 255}"#);
+
 /// `[tools.web_search] default_freshness` (S-23.8).
 pub(super) fn freshness(value: &Value) -> Option<String> {
     let text = value.as_str().unwrap_or("?");
@@ -110,6 +126,11 @@ pub(super) fn freshness(value: &Value) -> Option<String> {
         format!("tools.web_search.default_freshness \"{text}\" is not one of pd, pw, pm, py or a date range")
     })
 }
+
+/// A freshness, or empty: [`freshness`], with its shape (E-2.3).
+pub(super) const FRESHNESS: Check = Check::new(freshness).shaped(
+    r#"{"type": "string", "pattern": "^(|pd|pw|pm|py|[0-9]{4}-[0-9]{2}-[0-9]{2}to[0-9]{4}-[0-9]{2}-[0-9]{2})$"}"#,
+);
 
 /// `[tools.web_search] default_safesearch` (S-23.8).
 pub(super) fn safesearch(value: &Value) -> Option<String> {
@@ -121,6 +142,10 @@ pub(super) fn safesearch(value: &Value) -> Option<String> {
     })
 }
 
+/// A safe search value, or empty: [`safesearch`], with its shape (E-2.3).
+pub(super) const SAFESEARCH: Check = Check::new(safesearch)
+    .shaped(r#"{"type": "string", "enum": ["", "off", "moderate", "strict"]}"#);
+
 /// `[downloads] speed_limit_mbps` (S-2.24): 0, or a number above zero.
 pub(super) fn speed_limit(value: &Value) -> Option<String> {
     (!number(value).is_some_and(|number| number >= 0.0)).then(|| {
@@ -129,11 +154,19 @@ pub(super) fn speed_limit(value: &Value) -> Option<String> {
     })
 }
 
+/// A speed limit, 0 for none: [`speed_limit`], with its shape (E-2.3).
+pub(super) const SPEED_LIMIT: Check =
+    Check::new(speed_limit).shaped(r#"{"type": "number", "minimum": 0}"#);
+
 /// `[local] idle_unload_seconds` (S-10.15): 0, or at least 60.
 pub(super) fn idle_unload(value: &Value) -> Option<String> {
     (!matches!(value.as_integer(), Some(0 | 60..)))
         .then(|| "local.idle_unload_seconds must be 0 (off) or at least 60".to_owned())
 }
+
+/// 0, or at least 60: [`idle_unload`], with its shape (E-2.3).
+pub(super) const IDLE_UNLOAD: Check = Check::new(idle_unload)
+    .shaped(r#"{"anyOf": [{"type": "integer", "const": 0}, {"type": "integer", "minimum": 60}]}"#);
 
 /// `[local] scan_dirs` (S-2.23): folders, or `{ path, subfolders }` tables.
 pub(super) fn scan_dirs(value: &Value) -> Option<String> {
@@ -154,6 +187,11 @@ pub(super) fn scan_dirs(value: &Value) -> Option<String> {
             .to_owned()
     })
 }
+
+/// Folders, or `{ path, subfolders }` tables: [`scan_dirs`], with its shape (E-2.3).
+pub(super) const SCAN_DIRS: Check = Check::new(scan_dirs).shaped(
+    r#"{"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "properties": {"path": {"type": "string"}, "subfolders": {"type": "boolean"}}, "required": ["path"], "additionalProperties": false}]}}"#,
+);
 
 /// `gpu_layers` (S-11.2): `"auto"`, or a whole number from -1 up; `true` or
 /// `false` is a boolean where a number belongs (S-11.2, S-11.7).

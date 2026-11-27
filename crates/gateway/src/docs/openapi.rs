@@ -257,6 +257,18 @@ fn operation(route: &Route, generators: &mut Generators) -> Result<Value, String
                     "example": example(text, doc.id)?,
                 }});
             }
+            Content::JsonAs {
+                media,
+                schema,
+                example: text,
+            } => {
+                let mut content = Map::new();
+                content.insert(
+                    media.to_owned(),
+                    json!({"schema": schema(&mut generators.sent), "example": example(text, doc.id)?}),
+                );
+                made["content"] = Value::Object(content);
+            }
             Content::Text { media, example } => {
                 let mut content = Map::new();
                 content.insert(

@@ -1,14 +1,17 @@
-//! The route the docs area signs up: `GET /openapi.json` (E-2.1), for any
-//! caller with the key or the sign-in cookie.
+//! The routes the docs area signs up, for any caller with the key or the
+//! sign-in cookie: `GET /openapi.json` (E-2.1) and the settings schema
+//! `GET /admin/schema` (E-2.3).
 
 use std::sync::Arc;
 
 use axum::extract::Request;
-use axum::http::StatusCode;
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 
+use super::config_schema::{MEDIA, schema as settings_schema};
 use super::openapi::{Document, document};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
@@ -52,6 +55,61 @@ static OPENAPI: Route = Route {
 fn openapi(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     now(match document(&ROUTES) {
         Ok(made) => json(StatusCode::OK, made.into_bytes()),
+        Err(problem) => ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorType::Server,
+            "internal_error",
+            problem,
+        )
+        .into_response(),
+    })
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static CONFIG_SCHEMA: Route = Route {
+    method: "GET",
+    pattern: "/admin/schema",
+    access: Access::KeyOrCookie,
+    handler: config_schema,
+    lists_problems: false,
+    doc: Operation {
+        id: "get_config_schema",
+        description: "Gives the settings schema: gateway.toml described in JSON Schema 2020-12, in the JSON shape get_config shows as config and stage_config takes. \
+            Each section and key has its type, its words, its default, its allowed values or range, and the marks x-applies (when a change takes effect), x-changeable false (changed only by editing the file), writeOnly (a secret) and x-no-effect (accepted and kept with no effect). \
+            It is made from the same lists the Gateway checks the settings with, and it changes nothing. \
+            Read it before writing a configuration with stage_config; it holds no setting's value, so use get_config for those.",
+        tag: Tag::Docs,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The schema (the example shows a part of it).",
+            content: Content::JsonAs {
+                media: MEDIA,
+                schema: schema::<Document>,
+                example: include_str!("examples/get_config_schema.json"),
+            },
+        }],
+    },
+};
+
+/// `GET /admin/schema`: the settings schema, made from the key lists
+/// (E-2.3).
+fn config_schema(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    now(match settings_schema() {
+        Ok(made) => {
+            let mut response = json(StatusCode::OK, made.into_bytes());
+            response
+                .headers_mut()
+                .insert(CONTENT_TYPE, HeaderValue::from_static(MEDIA));
+            response
+        }
         Err(problem) => ApiError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             ErrorType::Server,

@@ -1,0 +1,595 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gateway.toml",
+  "description": "The Runvil Gateway's settings file, gateway.toml, as JSON in TOML's shape: sections as objects, lists of entries as arrays. get_config shows it as `config` and stage_config takes it; a secret shows as \"***\". x-applies says when a change takes effect, x-changeable false marks a setting changed only by editing the file, writeOnly a secret, and x-no-effect a key accepted and kept with no effect.",
+  "type": "object",
+  "properties": {
+    "config-version": {
+      "type": "integer",
+      "const": 0,
+      "description": "The settings file's format version; it must be 0."
+    },
+    "server": {
+      "type": "object",
+      "description": "How the Gateway listens and who may call it.",
+      "properties": {
+        "bind": {
+          "type": "string",
+          "description": "The address and port the Gateway listens on; port 0 takes any free port on this computer.",
+          "default": "127.0.0.1:0",
+          "x-applies": "next_start",
+          "x-changeable": false
+        },
+        "api_key": {
+          "type": "string",
+          "description": "The one key programs send to use the Gateway, a secret; never empty. With none in the file, the Gateway makes its own and saves it.",
+          "x-applies": "next_start",
+          "x-changeable": false,
+          "writeOnly": true
+        },
+        "trust_loopback": {
+          "type": "boolean",
+          "description": "Admit callers on this computer without the key, to the routes the owner allowed.",
+          "default": true,
+          "x-applies": "next_start",
+          "x-changeable": false
+        },
+        "request_monitor": {
+          "type": "boolean",
+          "description": "Keep recent requests and replies in memory.",
+          "default": true,
+          "x-applies": "next_request"
+        },
+        "lan_access": {
+          "type": "boolean",
+          "description": "Let phones and other computers at home use the models: the Gateway also listens on this computer's network addresses, on lan_port. Callers arriving this way always need the key.",
+          "default": false,
+          "x-applies": "next_start"
+        },
+        "lan_port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The port other computers at home use while lan_access is on; the same at every start.",
+          "default": 8090,
+          "x-applies": "next_start"
+        },
+        "max_request_mb": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The largest request body accepted on every route, in MiB (1,048,576 bytes).",
+          "default": 64,
+          "x-applies": "next_request"
+        },
+        "public_tunnel": {
+          "type": "boolean",
+          "description": "Give the Gateway a temporary public address through Cloudflare, so its models can be reached from anywhere.",
+          "default": false,
+          "x-applies": "apply"
+        },
+        "cors_origins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Websites allowed to call the Gateway from a browser, as origins (scheme://host[:port], no path; \"*\" is not allowed). Such a site must send the key.",
+          "default": [],
+          "x-applies": "apply"
+        },
+        "log_level": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug",
+            "trace"
+          ],
+          "description": "How much gateway.log records. When RUST_LOG is set, it decides instead.",
+          "default": "info",
+          "x-applies": "apply"
+        },
+        "cloud_models_url": {
+          "type": "string",
+          "pattern": "^https://.",
+          "description": "The https:// address the cloud model sheet is downloaded from. When RUNVIL_MODELS_SHEET_URL is set, it decides instead.",
+          "default": "https://github.com/cppalliance/runvil-cloud-providers/releases/download/models/cloud-provider-models.json",
+          "x-applies": "next_download"
+        },
+        "mcp_server": {
+          "type": "boolean",
+          "description": "Turns on the agent tools over the Model Context Protocol, for this computer only; off by default, and a change takes effect at apply. The agent tools are not in this build yet, so for now it changes nothing."
+        }
+      },
+      "additionalProperties": false
+    },
+    "timeouts": {
+      "type": "object",
+      "description": "Time limits on loads and replies, in whole seconds.",
+      "properties": {
+        "load_stall_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A model load fails after this many seconds without progress.",
+          "default": 600,
+          "x-applies": "next_load"
+        },
+        "load_max_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A model load fails after this many seconds in all.",
+          "default": 3600,
+          "x-applies": "next_load"
+        },
+        "first_token_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "A reply must start within this many seconds; 0 means no limit.",
+          "default": 1200,
+          "x-applies": "next_request"
+        },
+        "stream_stall_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The longest gap, in seconds, once a reply has started.",
+          "default": 120,
+          "x-applies": "next_request"
+        },
+        "keepalive_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How often, in seconds, a keep-alive is sent in a streamed reply.",
+          "default": 5,
+          "x-applies": "next_request"
+        },
+        "queue_wait_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The longest wait, in seconds, in a model's waiting line; 0 means no limit.",
+          "default": 0,
+          "x-applies": "next_request"
+        }
+      },
+      "additionalProperties": false
+    },
+    "local": {
+      "type": "object",
+      "description": "Local models: folders, the model server, loading and unloading.",
+      "properties": {
+        "cache_dir": {
+          "type": "string",
+          "description": "The cache root; the program's llama.cpp install is in its llama.cpp folder. Default: the .runvil folder in the home folder.",
+          "x-applies": "next_start",
+          "x-changeable": false
+        },
+        "model_storage_dir": {
+          "type": "string",
+          "description": "Where downloaded models go; listings and Remove from disk use it too. Default: the models folder inside cache_dir.",
+          "x-applies": "next_start"
+        },
+        "llama_server_path": {
+          "type": "string",
+          "description": "An exact model server program, used instead of the program's own llama.cpp install. Default: none.",
+          "x-applies": "next_start",
+          "x-changeable": false
+        },
+        "llama_backend": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cuda-blackwell",
+            "cuda",
+            "vulkan"
+          ],
+          "description": "The existing format's llama.cpp build choice; accepted and kept, with no effect.",
+          "x-no-effect": true
+        },
+        "scan_dirs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "subfolders": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "description": "Extra folders to look for models in: each a folder (its subfolders not searched) or a table { path, subfolders = true }. A folder appears once.",
+          "default": [],
+          "x-applies": "next_start"
+        },
+        "max_loaded_models": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The most local models loaded at once; 0 means no limit.",
+          "default": 1,
+          "x-applies": "next_load"
+        },
+        "max_queue": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The waiting-line limit per model. Left out: 16 per request slot, at least 64.",
+          "x-applies": "next_load"
+        },
+        "idle_unload_seconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "const": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 60
+            }
+          ],
+          "description": "Unload a model after this many seconds unused: 0 (never) or at least 60.",
+          "default": 0,
+          "x-applies": "apply"
+        },
+        "load_on_request": {
+          "type": "boolean",
+          "description": "Load the model a request names.",
+          "default": false,
+          "x-applies": "next_request"
+        },
+        "idle_unload_save_slots": {
+          "type": "boolean",
+          "description": "Save conversations when a model is unloaded for idleness.",
+          "default": true,
+          "x-applies": "apply"
+        },
+        "idle_unload_requested_only": {
+          "type": "boolean",
+          "description": "Unload for idleness only the models a request loaded.",
+          "default": false,
+          "x-applies": "apply"
+        },
+        "pin_in_memory": {
+          "type": "boolean",
+          "description": "Keep models in memory; they are never unloaded for idleness.",
+          "default": false,
+          "x-applies": "next_load"
+        },
+        "reserve_ram": {
+          "type": "boolean",
+          "description": "Whether a model file may be locked into the computer's memory; false leaves that memory free for the computer.",
+          "default": true,
+          "x-applies": "next_load"
+        },
+        "co_residency": {
+          "type": "string",
+          "enum": [
+            "off",
+            "fit",
+            "always"
+          ],
+          "description": "Several models side by side: off, fit or always.",
+          "default": "off",
+          "x-applies": "next_load"
+        },
+        "vram_fraction": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1.0,
+          "description": "The share of a graphics card a model load may use.",
+          "default": 0.97,
+          "x-applies": "next_load"
+        },
+        "stats_interval_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Speed statistics in the log every this many seconds; 0 means off.",
+          "default": 10,
+          "x-applies": "apply"
+        },
+        "embedding_model": {
+          "type": "string",
+          "description": "The model that answers embeddings by default. Left out: the built-in default.",
+          "x-applies": "next_start"
+        },
+        "embedding_device": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "description": "Where the embedding model runs: auto, cpu or gpu.",
+          "default": "auto",
+          "x-applies": "apply"
+        }
+      },
+      "additionalProperties": false
+    },
+    "downloads": {
+      "type": "object",
+      "description": "Where and how models are downloaded.",
+      "properties": {
+        "hub": {
+          "type": "string",
+          "enum": [
+            "huggingface",
+            "modelscope"
+          ],
+          "description": "Where models are listed and downloaded from. Left out: chosen automatically.",
+          "x-applies": "apply"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "http",
+            "xet",
+            "auto"
+          ],
+          "description": "How files are fetched: http, xet or auto.",
+          "default": "auto",
+          "x-applies": "next_download"
+        },
+        "speed_limit_mbps": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Download speed limit in Mbit/s (1 Mbit/s is 125,000 bytes a second); 0 means none. Running downloads keep their speed.",
+          "default": 0,
+          "x-applies": "next_download"
+        },
+        "on_request": {
+          "type": "boolean",
+          "description": "Download a model a request names (only with [local] load_on_request on).",
+          "default": false,
+          "x-applies": "next_request"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hf": {
+      "type": "object",
+      "description": "Hugging Face: its address, its cache and the token.",
+      "properties": {
+        "base_url": {
+          "type": "string",
+          "description": "The Hugging Face address; a mirror may be named.",
+          "default": "https://huggingface.co",
+          "x-applies": "next_start",
+          "x-changeable": false
+        },
+        "cache_dir": {
+          "type": "string",
+          "description": "The Hugging Face hub cache, read only. Default: from HF_HUB_CACHE or HF_HOME, else the .cache folder's huggingface hub folder in the home folder.",
+          "x-applies": "next_start"
+        },
+        "token": {
+          "type": "string",
+          "description": "The Hugging Face token, a secret. HF_TOKEN, when set, wins over a token saved from the Settings page. Default: none.",
+          "x-applies": "next_request",
+          "writeOnly": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "tools": {
+      "type": "object",
+      "description": "Tools the Gateway serves to programs: the web search.",
+      "properties": {
+        "web_search": {
+          "type": "object",
+          "description": "The web search for programs. Without this table the search route answers 404.",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "brave"
+              ],
+              "description": "The search provider: brave (Brave Search). Needed when the section is there.",
+              "x-applies": "apply"
+            },
+            "api_key": {
+              "type": "string",
+              "description": "The provider's key, a secret: text, or a ${VAR} reference. Default: none.",
+              "x-applies": "apply",
+              "writeOnly": true
+            },
+            "base_url": {
+              "type": "string",
+              "pattern": "^https?://.",
+              "description": "The provider's address: an https:// address, or a plain http:// one only on this computer.",
+              "default": "https://api.search.brave.com/res/v1",
+              "x-applies": "apply"
+            },
+            "default_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255,
+              "description": "Results when a request gives no count; not above max_count.",
+              "default": 10,
+              "x-applies": "apply"
+            },
+            "max_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255,
+              "description": "The most results a request can get.",
+              "default": 20,
+              "x-applies": "apply"
+            },
+            "max_per_host": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255,
+              "description": "The most results from one site.",
+              "default": 2,
+              "x-applies": "apply"
+            },
+            "default_freshness": {
+              "type": "string",
+              "pattern": "^(|pd|pw|pm|py|[0-9]{4}-[0-9]{2}-[0-9]{2}to[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+              "description": "Freshness when a request gives none: \"\" (none), pd, pw, pm, py or YYYY-MM-DDtoYYYY-MM-DD.",
+              "default": "",
+              "x-applies": "apply"
+            },
+            "default_safesearch": {
+              "type": "string",
+              "enum": [
+                "",
+                "off",
+                "moderate",
+                "strict"
+              ],
+              "description": "Safe search when a request gives none: \"\" (the provider's own), off, moderate or strict.",
+              "default": "",
+              "x-applies": "apply"
+            },
+            "strip_tracking": {
+              "type": "boolean",
+              "description": "Remove tracking parameters from result links.",
+              "default": true,
+              "x-applies": "apply"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stt": {
+      "type": "object",
+      "description": "Live transcription's tuning.",
+      "properties": {
+        "window_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds of the latest audio transcribed in each pass.",
+          "default": 15,
+          "x-applies": "next_start"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Milliseconds between passes while a take records.",
+          "default": 500,
+          "x-applies": "next_start"
+        },
+        "vocabulary": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Words both passes are steered toward (names, terms). One longer than the speech model's prompt room is cut to fit.",
+          "default": [],
+          "x-applies": "next_start"
+        },
+        "whisper_backend": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cpu",
+            "cuda"
+          ],
+          "description": "Which build of the speech runtime to use on Windows x86-64 and Linux x86-64.",
+          "default": "auto",
+          "x-applies": "next_start"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ui": {
+      "type": "object",
+      "description": "The Settings page's own settings.",
+      "properties": {
+        "favorite_models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Models shown first, marked as favourites and in this order, in the Settings page's model lists and pickers. A name that matches no model is kept and skipped.",
+          "default": [],
+          "x-applies": "apply"
+        }
+      },
+      "additionalProperties": false
+    },
+    "workshop": {
+      "type": "object",
+      "description": "The existing format's Workshop section; accepted and kept, with no effect.",
+      "properties": {
+        "bind": {
+          "type": "string",
+          "description": "The existing format's Workshop address; accepted and kept, with no effect.",
+          "x-no-effect": true
+        },
+        "open_browser": {
+          "type": "boolean",
+          "description": "The existing format's browser switch for Workshop; accepted and kept, with no effect.",
+          "x-no-effect": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "local_model": {
+      "type": "array",
+      "description": "Local models with settings of their own (load settings, sampling defaults, companions), one entry each.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "model": {
+      "type": "array",
+      "description": "Online models, one entry each, served through a provider connection.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "endpoint": {
+      "type": "array",
+      "description": "Provider connections to online providers, one entry each.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "alias": {
+      "type": "array",
+      "description": "Extra names for models, one entry each.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "stt_model": {
+      "type": "array",
+      "description": "Speech models for live transcription, one entry each.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "profile": {
+      "type": "array",
+      "description": "Profiles: the models loaded at start-up, one entry each.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "dominion": {
+      "type": "array",
+      "description": "The existing format's dominions; accepted and kept, with no effect.",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "config-version"
+  ],
+  "additionalProperties": false
+}

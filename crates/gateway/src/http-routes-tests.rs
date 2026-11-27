@@ -20,6 +20,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
     let mut expected = vec![
         ("GET", "/health", Access::Open),
         ("GET", "/openapi.json", Access::KeyOrCookie),
+        ("GET", "/admin/schema", Access::KeyOrCookie),
         ("GET", "/v1/models", Access::KeyOrLoopbackTrust),
         ("GET", "/v1/models/", Access::KeyOrLoopbackTrust),
         ("GET", "/v1/models/{*id}", Access::KeyOrLoopbackTrust),

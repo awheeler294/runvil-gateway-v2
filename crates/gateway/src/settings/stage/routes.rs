@@ -187,6 +187,7 @@ static REVERT: Route = Route {
 pub(crate) struct StageRequest {
     /// The whole configuration, as get_config's `config`; other fields of
     /// get_config's answer are ignored.
+    #[schemars(schema_with = "crate::http::registry::operation::settings_file")]
     pub(crate) config: serde_json::Map<String, serde_json::Value>,
     /// Used only when choosing the embedding model.
     pub(crate) force: Option<bool>,

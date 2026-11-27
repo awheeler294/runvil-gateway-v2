@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gateway.toml",
+  "type": "object",
+  "properties": {
+    "config-version": {
+      "type": "integer",
+      "const": 0,
+      "description": "The settings file's format version; it must be 0."
+    },
+    "timeouts": {
+      "type": "object",
+      "description": "Time limits on loads and replies, in whole seconds.",
+      "properties": {
+        "load_stall_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A model load fails after this many seconds without progress.",
+          "default": 600,
+          "x-applies": "next_load"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "config-version"
+  ],
+  "additionalProperties": false
+}

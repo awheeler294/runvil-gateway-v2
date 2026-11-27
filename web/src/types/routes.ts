@@ -38,6 +38,7 @@ export interface Routes {
     | "/admin/profiles"
     | `/admin/profiles/${string}`
     | "/admin/progress"
+    | "/admin/schema"
     | "/admin/secrets"
     | `/admin/settings/${string}`
     | "/admin/status"

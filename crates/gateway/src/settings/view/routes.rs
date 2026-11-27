@@ -98,6 +98,7 @@ static CONFIG: Route = Route {
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct ConfigAnswer {
     /// The settings file as it is on disk now; secrets as `"***"`.
+    #[schemars(schema_with = "crate::http::registry::operation::settings_file")]
     config: serde_json::Map<String, serde_json::Value>,
     /// Every setting's entry, by `<section>.<key>`.
     settings: BTreeMap<String, Entry>,

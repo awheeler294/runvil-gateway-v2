@@ -15,6 +15,9 @@ use crate::ts_gen;
 /// The committed document, under the repository root.
 pub(crate) const DOCUMENT: &str = "docs/openapi.json";
 
+/// The committed settings schema (E-2.3), under the repository root.
+pub(crate) const SCHEMA: &str = "docs/config.schema.json";
+
 /// The values `x-applies` may have (E-2.2).
 const APPLIES: [&str; 3] = ["none", "staged", "at_once"];
 
@@ -187,8 +190,9 @@ pub(crate) fn page_types(root: &Path) -> Vec<String> {
     problems
 }
 
-/// `cargo xtask docs`: fetches the document from a test Gateway into
-/// [`DOCUMENT`], then writes the page's types from it.
+/// `cargo xtask docs`: fetches the document and the settings schema from
+/// a test Gateway into [`DOCUMENT`] and [`SCHEMA`], then writes the page's
+/// types from the document.
 ///
 /// # Errors
 ///
@@ -208,6 +212,7 @@ pub(crate) fn refresh(root: &Path) -> Result<String, String> {
             "--",
         ])
         .arg(root.join(DOCUMENT))
+        .arg(root.join(SCHEMA))
         .status()
         .map_err(|error| format!("cannot run cargo: {error}"))?;
     if !status.success() {
@@ -222,7 +227,7 @@ pub(crate) fn refresh(root: &Path) -> Result<String, String> {
         fs::write(&path, text)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     }
-    Ok(format!("wrote {DOCUMENT} and {}", ts_gen::FOLDER))
+    Ok(format!("wrote {DOCUMENT}, {SCHEMA} and {}", ts_gen::FOLDER))
 }
 
 #[cfg(test)]

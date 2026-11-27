@@ -24,6 +24,20 @@ pub(crate) fn secret(_: &mut SchemaGenerator) -> Schema {
     schemars::json_schema!({"type": "string", "writeOnly": true})
 }
 
+/// Where the settings schema is (E-2.3).
+const SETTINGS_SCHEMA: &str = "/admin/schema";
+
+/// The shape of the settings file as JSON (`get_config`'s `config`): a
+/// reference to the settings schema by its address (E-2.3, decision 516).
+pub(crate) fn settings_file(_: &mut SchemaGenerator) -> Schema {
+    schemars::json_schema!({"$ref": SETTINGS_SCHEMA})
+}
+
+/// As [`settings_file`], or null.
+pub(crate) fn settings_file_or_null(_: &mut SchemaGenerator) -> Schema {
+    schemars::json_schema!({"anyOf": [{"$ref": SETTINGS_SCHEMA}, {"type": "null"}]})
+}
+
 /// The section an operation belongs to (E-2.2's `tags`): SPEC.md's
 /// sections, COMPATIBILITY.md's for the contract's own status routes, and
 /// ENHANCEMENTS.md's for the document itself.
@@ -174,6 +188,17 @@ pub(crate) struct RequestBody {
 pub(crate) enum Content {
     /// JSON of `schema`, with an example as JSON text.
     Json {
+        /// Its shape.
+        schema: SchemaFn,
+        /// An example, as JSON text.
+        example: &'static str,
+    },
+    /// JSON of `schema` sent as the JSON media type `media`, such as the
+    /// settings schema's `application/schema+json` (E-2.3), with an example
+    /// as JSON text.
+    JsonAs {
+        /// The media type.
+        media: &'static str,
         /// Its shape.
         schema: SchemaFn,
         /// An example, as JSON text.

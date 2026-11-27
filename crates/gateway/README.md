@@ -251,6 +251,15 @@ bodies in an `examples/` folder beside each area's `routes.rs`; body shapes
 come from the Rust types through `schemars`. The committed copy is
 `docs/openapi.json`; after changing a route, run `cargo xtask docs` to
 refresh it and the page's types (`web/src/types`).
+`GET /admin/schema` (E-2.3, milestone 16.39; key or cookie) gives the
+settings schema: `gateway.toml` in JSON Schema 2020-12, sent as
+`application/schema+json`, made by `docs/config_schema.rs` from the key
+lists (`settings/keys/`, each key with its words) and each setting's entry
+(default, `x-applies`, hand-edit only, secret), with keys kept with no
+effect marked. The entry lists are loose lists of tables until 38b part b.
+Its committed copy is `docs/config.schema.json`, refreshed by the same
+command; the configuration bodies in the OpenAPI document refer to it by
+address.
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
 waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `protected` (other apps' private folders, system and credential folders, S-2.19), `scan_dirs` (S-19.16 at start-up), `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
@@ -260,7 +269,8 @@ llama.cpp; starting, watching and
 stopping model servers, their record and leftovers; the models' states and list), `download` (Hugging
 Face), `downloads` (the download manager), `system` (the computer and its cards), `hf` (Hugging Face through the
 Gateway), `docs` (the OpenAPI document `GET /openapi.json`, made from each
-route's description in the registry), `library` (every local model
+route's description in the registry, and the settings schema
+`GET /admin/schema`), `library` (every local model
 and its details), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the

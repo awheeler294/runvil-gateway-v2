@@ -2,7 +2,8 @@
 //! and range (S-2.4, S-2.5, S-2.32): a key or section that neither the spec
 //! nor the existing format names is a problem, and so is a value of the
 //! wrong kind or out of its range. The keys themselves are listed in
-//! [`super::keys`].
+//! [`super::keys`], each with its meaning, which the settings schema
+//! (`GET /admin/schema`, E-2.3, [`crate::docs::config_schema`]) shows.
 //!
 //! A value found wrong, an unknown key and an entry missing a key it must
 //! have are removed from the document after their problem is noted, so the
@@ -16,7 +17,7 @@ use super::problem::{Kept, Place, Problems};
 
 /// What a key's value must be.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Rule {
+pub(crate) enum Rule {
     /// Text.
     Text,
     /// `true` or `false`.
@@ -35,25 +36,55 @@ pub(super) enum Rule {
     Table(&'static [Key]),
     /// A load setting's whole number (S-11.2): its own two messages.
     Load(i64, i64),
-    /// Checked by this function, which gives the problem's message (with
-    /// `{at}` and `{key}` to fill in), if any.
-    Custom(fn(&Value) -> Option<String>),
+    /// Checked by its own check.
+    Custom(Check),
+}
+
+/// A key's own check, beside its value's JSON shape for the settings
+/// schema (E-2.3).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Check {
+    /// Gives the problem's message (with `{at}` and `{key}` to fill in),
+    /// if any.
+    pub(crate) check: fn(&Value) -> Option<String>,
+    /// The JSON shape of the values it accepts, as JSON Schema text;
+    /// `None` until the entries' shapes are written (feature 38b part b).
+    pub(crate) shape: Option<&'static str>,
+}
+
+impl Check {
+    /// The check `check`, with no shape yet.
+    pub(super) const fn new(check: fn(&Value) -> Option<String>) -> Self {
+        Self { check, shape: None }
+    }
+
+    /// The same check, accepting values of the JSON shape `shape`.
+    pub(super) const fn shaped(self, shape: &'static str) -> Self {
+        Self {
+            shape: Some(shape),
+            ..self
+        }
+    }
 }
 
 /// One key a section or entry may hold.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Key {
+pub(crate) struct Key {
     /// Its name.
-    pub(super) name: &'static str,
+    pub(crate) name: &'static str,
     /// What its value must be.
-    pub(super) rule: Rule,
+    pub(crate) rule: Rule,
+    /// What it means, in the spec's words (decision 513), for the settings
+    /// schema (E-2.3); `None` until the entries' words are written
+    /// (feature 38b part b).
+    pub(crate) meaning: Option<&'static str>,
     /// The spec's message for a value that breaks the rule, with `{at}`
     /// (the section or entry) and `{key}` to fill in; `None` gives the
     /// rule's own.
     pub(super) message: Option<&'static str>,
     /// Whether it has an effect; `false` for the keys S-2.32 accepts with
     /// none.
-    pub(super) used: bool,
+    pub(crate) used: bool,
 }
 
 impl Key {
@@ -62,8 +93,17 @@ impl Key {
         Self {
             name,
             rule,
+            meaning: None,
             message: None,
             used: true,
+        }
+    }
+
+    /// The same key, meaning `meaning`.
+    pub(super) const fn means(self, meaning: &'static str) -> Self {
+        Self {
+            meaning: Some(meaning),
+            ..self
         }
     }
 
@@ -86,7 +126,7 @@ impl Key {
 
 /// How a top-level name is written.
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Shape {
+pub(crate) enum Shape {
     /// A section, `[name]`.
     Section(&'static [Key]),
     /// A list of entries, `[[name]]`, each named by its key `label` and
@@ -102,7 +142,7 @@ pub(super) enum Shape {
 }
 
 /// The top-level key that must be 0 (S-2.5).
-pub(super) const VERSION: &str = "config-version";
+pub(crate) const VERSION: &str = "config-version";
 
 /// Checks `document`, removing what is wrong, adding a problem for each
 /// and a note for each key accepted with no effect; also where each entry
@@ -297,7 +337,7 @@ fn fault(rule: Rule, value: &Value) -> Option<Fault> {
                 "{{at}}: `{{key}}` must be a whole number from {low} to {high}"
             ))),
         },
-        (Rule::Custom(check), value) => check(value).map(Fault::Own),
+        (Rule::Custom(check), value) => (check.check)(value).map(Fault::Own),
     }
 }
 

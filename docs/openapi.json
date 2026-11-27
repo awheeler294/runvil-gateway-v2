@@ -7137,6 +7137,83 @@
         }
       }
     },
+    "/admin/schema": {
+      "get": {
+        "operationId": "get_config_schema",
+        "description": "Gives the settings schema: gateway.toml described in JSON Schema 2020-12, in the JSON shape get_config shows as config and stage_config takes. Each section and key has its type, its words, its default, its allowed values or range, and the marks x-applies (when a change takes effect), x-changeable false (changed only by editing the file), writeOnly (a secret) and x-no-effect (accepted and kept with no effect). It is made from the same lists the Gateway checks the settings with, and it changes nothing. Read it before writing a configuration with stage_config; it holds no setting's value, so use get_config for those.",
+        "tags": [
+          "Docs generated from the code"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The schema (the example shows a part of it).",
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "gateway.toml",
+                  "type": "object",
+                  "properties": {
+                    "config-version": {
+                      "type": "integer",
+                      "const": 0,
+                      "description": "The settings file's format version; it must be 0."
+                    },
+                    "timeouts": {
+                      "type": "object",
+                      "description": "Time limits on loads and replies, in whole seconds.",
+                      "properties": {
+                        "load_stall_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "description": "A model load fails after this many seconds without progress.",
+                          "default": 600,
+                          "x-applies": "next_load"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "config-version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/secrets": {
       "get": {
         "operationId": "list_secrets",
@@ -9068,8 +9145,7 @@
         "type": "object",
         "properties": {
           "config": {
-            "type": "object",
-            "additionalProperties": true,
+            "$ref": "/admin/schema",
             "description": "The settings file as it is on disk now; secrets as `\"***\"`."
           },
           "settings": {
@@ -12026,11 +12102,14 @@
             "description": "Whether an edit is staged."
           },
           "config": {
-            "type": [
-              "object",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "/admin/schema"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "additionalProperties": true,
             "description": "The staged settings file, shaped as `get_config`'s `config`; null\nwhen nothing is staged."
           },
           "changes": {
@@ -12916,8 +12995,7 @@
         "type": "object",
         "properties": {
           "config": {
-            "type": "object",
-            "additionalProperties": true,
+            "$ref": "/admin/schema",
             "description": "The whole configuration, as get_config's `config`; other fields of\nget_config's answer are ignored."
           },
           "force": {

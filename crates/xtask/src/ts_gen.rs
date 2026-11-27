@@ -27,6 +27,13 @@ pub(crate) const FOLDER: &str = "web/src/types";
 /// Where named shapes live in the document.
 const DEFINITIONS: &str = "#/components/schemas/";
 
+/// The settings schema's address (E-2.3): a reference to it is read as a
+/// loose object, as the settings file was before it (decision 516).
+const SETTINGS_SCHEMA: &str = "/admin/schema";
+
+/// The JSON media types an answer may be sent as.
+const JSON_MEDIA: [&str; 2] = ["application/json", "application/schema+json"];
+
 /// The methods, in the order the files list them.
 const METHODS: [&str; 5] = ["get", "post", "put", "patch", "delete"];
 
@@ -173,6 +180,9 @@ fn type_of(schema: &Value, at: &str) -> Result<String, String> {
         return Err(format!("{at}: the shape key `{unknown}` is not supported"));
     }
     if let Some(reference) = shape.get("$ref") {
+        if reference.as_str() == Some(SETTINGS_SCHEMA) {
+            return Ok("Record<string, unknown>".to_owned());
+        }
         return match reference
             .as_str()
             .and_then(|text| text.strip_prefix(DEFINITIONS))
@@ -282,9 +292,10 @@ fn operations(document: &Value) -> Result<Vec<(&'static str, &str, &Value)>, Str
 
 /// The JSON shape of `holder`'s `content`, if it has one.
 fn json_schema(holder: &Value) -> Option<&Value> {
-    holder
-        .get("content")?
-        .get("application/json")?
+    let content = holder.get("content")?;
+    JSON_MEDIA
+        .iter()
+        .find_map(|media| content.get(*media))?
         .get("schema")
 }
 

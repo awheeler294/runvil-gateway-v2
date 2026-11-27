@@ -80,3 +80,5 @@ on what's new. Newest last.
   Model details for a Hugging Face name like `org/repo` that isn't on the computer now ask Hugging Face whether it has GGUF files, a vision part, or is an embedding model, without downloading anything, within 15 seconds. Feature 10 is done except what later features bring.
 - **16.38, feature 31 part f: search results get titles and descriptions; no unencrypted key.**
   Web search results now come back with their titles and descriptions (cleaned); a web search address with plain `http://` is refused unless it is on this computer, so your Brave key is never sent unencrypted (your decision 512).
+- **16.39, feature 38b part a: the settings file described.**
+  The Gateway now describes every setting in its settings file (type, range, default, when a change takes effect) at `/admin/schema` and in `docs/config.schema.json`; the Settings > API screen will show it.

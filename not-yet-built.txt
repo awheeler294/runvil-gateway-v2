@@ -683,9 +683,9 @@ E-1.19  partly built: the named keys' entries (api_key_create, api_key_revoke), 
 E-1.20
 E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet)
 E-2.2  partly built: x-scope (with scoped keys, feature 27); x-applies staged and x-restart true have no route yet
-E-2.3
+E-2.3  partly built: the entry lists' keys ([[local_model]] and the rest) have no words, shapes or marks yet (feature 38b part b)
 E-2.4
-E-2.5  partly built: docs/config.schema.json and its freshness (E-2.3); every changeable setting has a route; the breaking-change check against the last release's copy (no release yet)
+E-2.5  partly built: every changeable setting has a route; the breaking-change check against the last release's copy (no release yet)
 E-3.1
 E-3.2
 E-3.3
