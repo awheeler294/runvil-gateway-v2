@@ -21,7 +21,7 @@ function short(verdict: Verdict): string {
   return Object.entries(NO_TRY).find(([, words]) => words === verdict.reason)?.[0] ?? `unknown reason: ${verdict.reason}`;
 }
 
-/** Every route of the committed description and its verdict, written out (96 routes). */
+/** Every route of the committed description and its verdict, written out (99 routes). */
 const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/aliases": "reading",
   "POST /admin/aliases": "ask",
@@ -80,6 +80,10 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "PUT /admin/local-models": "ask",
   "PATCH /admin/local-models": "ask",
   "DELETE /admin/local-models": "ask",
+  "GET /admin/logs": "reading",
+  // A ZIP file to save (17.4); following a log is reading it again, so it has no route of its own.
+  "GET /admin/logs/export": "file",
+  "GET /admin/logs/sources": "reading",
   "GET /admin/model-chat-template": "reading",
   "GET /admin/model-info": "reading",
   "GET /admin/model-path": "reading",
@@ -128,6 +132,6 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 96);
+  assert.equal(Object.keys(VERDICTS).length, 99);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });

@@ -287,6 +287,7 @@ fn s10_23_s10_22_s1_11_memory_loaded_shows_as_the_bytes_and_the_percent_below_th
         options: &crate::llama::options::LoadOptions::default(),
         gpu_layers: None,
         logs_dir: Path::new("logs"),
+        secrets: &crate::log::Secrets::default(),
         ports: &ports,
         limits: Limits {
             stall: Duration::from_secs(1),
@@ -414,6 +415,7 @@ fn s1_20_s1_24_the_stop_sequence_waits_for_a_model_server_start_under_way() {
                 options: &options,
                 gpu_layers: None,
                 logs_dir: &logs,
+                secrets: &crate::log::Secrets::default(),
                 ports: &ports,
                 limits: Limits {
                     stall: Duration::from_secs(30),

@@ -85,6 +85,8 @@ pub(crate) struct Launch<'a> {
     pub(crate) gpu_layers: Option<i64>,
     /// Where its log file goes (S-1.12).
     pub(crate) logs_dir: &'a Path,
+    /// The values hidden from its log by value (S-3.15).
+    pub(crate) secrets: &'a crate::log::Secrets,
     /// The Gateway's ports (S-1.8, S-1.9).
     pub(crate) ports: &'a Ports,
     /// The time limits (S-1.11).
@@ -294,6 +296,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
     let output = Output::create(
         &output::log_path(launch.logs_dir, name, port),
         &command_line,
+        launch.secrets,
     );
     if let Some(stdout) = child.stdout.take() {
         output.read(stdout);

@@ -72,7 +72,7 @@ const FIXED: Readonly<Record<string, string>> = {
 export const KEY_HEADERS: readonly string[] = ["authorization", "x-api-key", "cookie"];
 
 /** Answers that are files (rule 4). */
-const FILE_TYPES: readonly string[] = ["*/*", "application/octet-stream"];
+const FILE_TYPES: readonly string[] = ["*/*", "application/octet-stream", "application/zip"];
 
 /** Where a parameter may be, as the description writes it. */
 const PLACES: readonly string[] = ["path", "query", "header", "cookie"];

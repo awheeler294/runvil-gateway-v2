@@ -416,7 +416,7 @@ async fn serving(
     let gate = Arc::new(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
-        session: crate::auth::Session::new().map_err(StartError::Session)?,
+        session: services::session(&settings.api_key, secrets)?,
         check_host: address.ip().is_loopback(),
         trust_loopback: settings.trust_loopback,
         progress: progress.clone(),
@@ -434,6 +434,7 @@ async fn serving(
         view: Arc::new(view),
         log_level: level.started(settings.log_level),
         sheets: sheets(places, settings)?,
+        logs: services::logs(places, secrets, &models),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

@@ -12,3 +12,6 @@ on what's new. Newest last.
 - **17.3, Try it (item 7b): chats, web search and other requests that change no settings.**
   These now have an orange Try it with a lighter "Are you sure?" (an online model or Brave may charge); chats are sent whole and wait up to 5 minutes.
   Try it is now complete on the API page and /docs.
+- **17.4, feature 28 (Logs) part a: reading, following and exporting the logs, behind the scenes.**
+  The Gateway can now list its logs and the model servers' logs, read and follow them, and export them all as one ZIP, only for the page's sign-in on this computer;
+  keys and the sign-in are hidden in every line, and model server logs now hide keys as they are written. The Logs screen comes in 17.6.

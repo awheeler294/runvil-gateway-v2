@@ -59,7 +59,23 @@ pub(crate) fn gate(check_host: bool) -> Gate {
         view: Arc::new(crate::settings::view::View::new(std::path::Path::new(""))),
         log_level: crate::log::Level::default(),
         sheets: Arc::new(crate::download::sheet::Sheets::for_tests()),
+        logs: Arc::new(crate::log::sources::Logs::new(
+            std::path::PathBuf::new(),
+            crate::log::Secrets::default(),
+            Arc::new(Vec::new),
+        )),
     }
+}
+
+/// The answer to `request` from `gate` through the real route table, as
+/// the main listener gets it.
+pub(crate) async fn call(gate: &Arc<Gate>, request: Request) -> Response {
+    let served = Served {
+        gate: Arc::clone(gate),
+        table: real_table(),
+        listener: super::Listener::Main,
+    };
+    respond(&served, request).await
 }
 
 /// The table the Gateway builds from every signed-up route.

@@ -51,6 +51,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     let models = Models::new(["m".to_owned()], 0);
     let loader = Loader {
         logs_dir: scratch.join("logs"),
+        secrets: crate::log::Secrets::default(),
         ports: crate::llama::port::Ports::default(),
         limits: std::sync::Mutex::new(crate::llama::server::Limits {
             stall: Duration::from_secs(5),

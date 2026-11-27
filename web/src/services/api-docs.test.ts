@@ -275,3 +275,31 @@ test("e2_4_a_bad_field_shows_a_dash", () => {
     ["Downloads", "Starting, running and stopping", "Settings"],
   );
 });
+
+test("s21_2_a_route_for_the_page_s_sign_in_only_says_so", () => {
+  const doc = {
+    openapi: "3.1.0",
+    info: { title: "Runvil Gateway", version: "0.4.0-dev" },
+    tags: [{ name: "Logs, monitoring and statistics" }],
+    paths: {
+      "/admin/logs": {
+        get: {
+          operationId: "read_log",
+          description: "Gives the end of one log.",
+          tags: ["Logs, monitoring and statistics"],
+          "x-applies": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [{ cookie: [] }],
+          responses: { "200": { description: "The lines." }, default: ENVELOPE },
+        },
+      },
+    },
+  };
+  assert.equal(route(doc, "GET /admin/logs").signIn, "cookie-only");
+  assert.equal(
+    signInWords("cookie-only"),
+    "Only the Settings page's sign-in, in a browser opened from the tray; the key alone is refused",
+  );
+});

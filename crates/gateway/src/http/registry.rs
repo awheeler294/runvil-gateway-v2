@@ -41,6 +41,11 @@ pub(crate) enum Access {
     KeyOrLoopbackTrust,
     /// Callers on this computer with the key or the sign-in cookie (C-3.7).
     ThisComputerKeyOrCookie,
+    /// Callers on this computer with the Settings page's sign-in cookie
+    /// only: the key alone is refused with 403 `sign_in_required`, and
+    /// loopback trust never lets a request in (S-21.2). The log routes and
+    /// the request monitor.
+    ThisComputerCookieOnly,
     /// Callers on this computer; with no key at all, a program there is
     /// let in on the conditions of loopback trust (C-10.2, S-3.2), else it
     /// needs the key or the sign-in cookie. The page's files (C-8.1).

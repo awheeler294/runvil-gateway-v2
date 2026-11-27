@@ -94,6 +94,14 @@ fn e2_1_e2_2_marks_and_sign_in_follow_the_routes_access() {
             Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
                 assert_eq!(security.len(), 3, "{}", route.pattern);
             }
+            Access::ThisComputerCookieOnly => {
+                assert_eq!(
+                    found["security"],
+                    serde_json::json!([{"cookie": []}]),
+                    "{}",
+                    route.pattern
+                );
+            }
             Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => {
                 assert_eq!(security[0], serde_json::json!({}));
             }

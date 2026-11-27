@@ -181,7 +181,12 @@ pub(super) fn services(
         places.llama_dir.clone(),
         manage.shared_source(),
     );
-    let loader = loader(places, settings, progress, (&models, &jobs, fallback));
+    let loader = loader(
+        places,
+        (settings, secrets),
+        progress,
+        (&models, &jobs, fallback),
+    );
     let token = crate::hf::OwnToken::new(hf_token(settings, secrets));
     let downloads = Arc::new(crate::downloads::Downloads::new(
         jobs,
@@ -217,7 +222,7 @@ pub(super) fn services(
 /// progress summary.
 fn loader(
     places: &Places,
-    settings: &settings::Settings,
+    (settings, secrets): (&settings::Settings, &Secrets),
     progress: &Progress,
     (models, jobs, fallback): (
         &llama::models::Models,
@@ -227,6 +232,7 @@ fn loader(
 ) -> Arc<llama::load::Loader> {
     Arc::new(llama::load::Loader {
         logs_dir: places.logs_dir.clone(),
+        secrets: secrets.clone(),
         ports: llama::port::Ports::default(),
         limits: std::sync::Mutex::new(llama::server::Limits {
             stall: Duration::from_secs(settings.load_stall_seconds),
@@ -241,6 +247,34 @@ fn loader(
         fallback,
         home: places.home.clone(),
     })
+}
+
+/// The logs the log routes read (S-21.3 to S-21.5): the logs folder, with
+/// the values hidden by value (the Gateway's key first, S-21.28) and the
+/// logs the running model servers write now.
+pub(super) fn logs(
+    places: &Places,
+    secrets: &Secrets,
+    models: &llama::models::Models,
+) -> Arc<crate::log::sources::Logs> {
+    let models = models.clone();
+    Arc::new(crate::log::sources::Logs::new(
+        places.logs_dir.clone(),
+        secrets.clone(),
+        Arc::new(move || models.writing_logs()),
+    ))
+}
+
+/// This run's sign-in secret (S-3.3). The sign-in cookie's value for `key`
+/// is hidden by value from every log line and log route from now on, like
+/// the key itself (S-3.15, S-21.28).
+pub(super) fn session(
+    key: &settings::ApiKey,
+    secrets: &Secrets,
+) -> Result<crate::auth::Session, StartError> {
+    let session = crate::auth::Session::new().map_err(StartError::Session)?;
+    secrets.hide(&session.value(key.as_str()));
+    Ok(session)
 }
 
 /// Starts the background start-up work (S-1.1 steps 6 to 8): the
@@ -336,4 +370,17 @@ fn test_opener(library: crate::library::Library, places: &Places) -> crate::libr
 #[cfg(not(debug_assertions))]
 fn test_opener(library: crate::library::Library, _: &Places) -> crate::library::Library {
     library
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn s3_15_the_sign_in_cookie_is_hidden_by_value() {
+        let secrets = crate::log::Secrets::default();
+        let key = crate::settings::ApiKey::for_tests("the-key");
+        let session = super::session(&key, &secrets).unwrap();
+        let cookie = session.value("the-key");
+        let line = crate::log::mask::mask(&format!("seen {cookie} here"), &secrets.values());
+        assert_eq!(line, "seen <redacted> here");
+    }
 }

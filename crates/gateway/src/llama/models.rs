@@ -16,6 +16,7 @@ mod one;
 mod routes;
 mod stopping;
 mod usage;
+mod writing;
 
 pub(crate) use fields::{Fields, FileFacts, ModelKind};
 pub(crate) use usage::{InProgress, LoadProgress, Unload};

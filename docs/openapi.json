@@ -46,6 +46,9 @@
       "name": "The web pages"
     },
     {
+      "name": "Logs, monitoring and statistics"
+    },
+    {
       "name": "Live transcription and web search"
     },
     {
@@ -5681,6 +5684,210 @@
         }
       }
     },
+    "/admin/logs": {
+      "get": {
+        "operationId": "read_log",
+        "description": "Gives the end of one log, so you can see why a model failed to load: its last lines, or, sent back with the cursor of the last read, only the whole lines added since (following). It only reads; keys in the lines are shown as `<redacted>`, colour codes are removed and a line longer than 32 KiB comes as several. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To list the logs, use list_log_sources; to save them all, use export_logs.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "description": "The log's id, as list_log_sources gives it; left out, the log list_log_sources names as its default.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "llama-server:0123456789abcdef"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the last read, to get only the lines added since; left out, the log's last lines.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "c1.5d2f8e0a4b1c9d7300000000000000000000000000000b8a6c6c616d612d7365727665723a33663961316332376230346436653835"
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "description": "The most lines to give, a whole number from 1 to 2000; 1000 when left out.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "200"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines, or why there are none, and the cursor for the next read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogRead"
+                },
+                "example": {
+                  "status": "ok",
+                  "reason": null,
+                  "source_id": "llama-server:3f9a1c27b04d6e85",
+                  "path": "C:\\Users\\me\\.runvil\\logs\\llama-Qwen_Qwen3-4B-GGUF_Q4_K_M-58001.log",
+                  "lines": [
+                    "# C:\\Users\\me\\.runvil\\llama\\llama-server.exe -m Qwen3-4B-Q4_K_M.gguf --port 58001 --hf-token <redacted>",
+                    "load_tensors: offloaded 37/37 layers to GPU",
+                    "main: model loaded"
+                  ],
+                  "cursor": "c1.5d2f8e0a4b1c9d7300000000000000000000000000000b8a6c6c616d612d7365727665723a33663961316332376230346436653835",
+                  "reset": true,
+                  "reset_reason": "initial",
+                  "dropped_bytes": 0,
+                  "truncated_head": false,
+                  "more_pending": false,
+                  "size_bytes": 2954
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/logs/export": {
+      "get": {
+        "operationId": "export_logs",
+        "description": "Gives every listed log packed in one ZIP file to save or send: the last 8 MiB of each at most, and 32 MiB for all together, with keys shown as `<redacted>`. It only reads, and one export is built at a time. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To look at one log here, use read_log instead.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ZIP file, to save with the name `Content-Disposition` gives.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "(the ZIP file's bytes)"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/logs/sources": {
+      "get": {
+        "operationId": "list_log_sources",
+        "description": "Lists the logs that can be read: the 10 most recently changed model server logs, newest first, then the Gateway's own log and its earlier runs, with each one's id, path, size and whether it is being written now. It only reads. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To read one log, use read_log with its id.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The logs, the one shown first and the log folder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed"
+                },
+                "example": {
+                  "sources": [
+                    {
+                      "id": "llama-server:3f9a1c27b04d6e85",
+                      "family": "llama-server",
+                      "label": "llama-Qwen_Qwen3-4B-GGUF_Q4_K_M-58001.log",
+                      "path": "C:\\Users\\me\\.runvil\\logs\\llama-Qwen_Qwen3-4B-GGUF_Q4_K_M-58001.log",
+                      "size_bytes": 48211,
+                      "modified_at": 1795000000,
+                      "is_current": true
+                    },
+                    {
+                      "id": "gateway:9c04e2b6a1f37d58",
+                      "family": "gateway",
+                      "label": "gateway.log",
+                      "path": "C:\\Users\\me\\.runvil\\logs\\gateway.log",
+                      "size_bytes": 12034,
+                      "modified_at": 1795000012,
+                      "is_current": true
+                    },
+                    {
+                      "id": "gateway:51d7f0a83c92be46",
+                      "family": "gateway",
+                      "label": "gateway.log.1",
+                      "path": "C:\\Users\\me\\.runvil\\logs\\gateway.log.1",
+                      "size_bytes": 30210,
+                      "modified_at": 1794990000,
+                      "is_current": false
+                    }
+                  ],
+                  "default_source_id": "llama-server:3f9a1c27b04d6e85",
+                  "log_dir": "C:\\Users\\me\\.runvil\\logs"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/model-chat-template": {
       "get": {
         "operationId": "get_model_chat_template",
@@ -10304,6 +10511,21 @@
         ],
         "description": "The error types of the envelope (C-11.1)."
       },
+      "Family": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "llama-server",
+            "description": "A model server's log (S-1.12)."
+          },
+          {
+            "type": "string",
+            "const": "gateway",
+            "description": "The Gateway's own log (S-21.1)."
+          }
+        ],
+        "description": "A log's family (S-21.5)."
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -10593,6 +10815,35 @@
           "memory_warning"
         ],
         "description": "One row of `GET /admin/library` (S-9.7), in its order."
+      },
+      "Listed": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "description": "The model server logs, then the Gateway's own."
+          },
+          "default_source_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The log shown when none is asked for: the newest log of a running\nmodel server, else the newest model server log, else\n`gateway.log`, else null."
+          },
+          "log_dir": {
+            "type": "string",
+            "description": "The log folder."
+          }
+        },
+        "required": [
+          "sources",
+          "default_source_id",
+          "log_dir"
+        ],
+        "description": "`GET /admin/logs/sources`'s answer (S-21.5)."
       },
       "LlamaBuildOption": {
         "type": "object",
@@ -11616,6 +11867,100 @@
         ],
         "description": "`GET /admin/config-log`'s answer (E-1.19)."
       },
+      "LogRead": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status",
+            "description": "What was found."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there are no lines, with keys hidden, or null."
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The log read, or null when there is none."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its full path, or null."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The lines, oldest first, prepared as S-21.8 says."
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor for the next read, or null."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "Whether the read started again from the log's end."
+          },
+          "reset_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it started again, or null when the cursor fitted."
+          },
+          "dropped_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Bytes added since the cursor that were skipped (over 512 KiB)."
+          },
+          "truncated_head": {
+            "type": "boolean",
+            "description": "Whether lines before these were left out."
+          },
+          "more_pending": {
+            "type": "boolean",
+            "description": "Whether more whole lines wait for the next read."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "The file's size in bytes."
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "source_id",
+          "path",
+          "lines",
+          "cursor",
+          "reset",
+          "reset_reason",
+          "dropped_bytes",
+          "truncated_head",
+          "more_pending",
+          "size_bytes"
+        ],
+        "description": "`GET /admin/logs`'s answer (S-21.6)."
+      },
       "ModelChatTemplate": {
         "type": "object",
         "properties": {
@@ -12566,6 +12911,31 @@
         ],
         "description": "`POST /admin/library/remove`'s answer (S-19.24)."
       },
+      "Reset": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "initial",
+            "description": "No cursor was sent."
+          },
+          {
+            "type": "string",
+            "const": "cursor_stale",
+            "description": "Not a cursor this Gateway made."
+          },
+          {
+            "type": "string",
+            "const": "rotated",
+            "description": "A cursor made for another file."
+          },
+          {
+            "type": "string",
+            "const": "truncated",
+            "description": "A cursor pointing past the file's end."
+          }
+        ],
+        "description": "Why a read starts again from the end of the log (S-21.6)."
+      },
       "RevealRequest": {
         "type": "object",
         "properties": {
@@ -13205,6 +13575,53 @@
         ],
         "description": "Where a setting's value comes from (S-2.2)."
       },
+      "Source2": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id: the family, `:`, then 16 hexadecimal digits."
+          },
+          "family": {
+            "$ref": "#/components/schemas/Family",
+            "description": "Which program writes it."
+          },
+          "label": {
+            "type": "string",
+            "description": "Its file name."
+          },
+          "path": {
+            "type": "string",
+            "description": "Its full path."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Its size in bytes."
+          },
+          "modified_at": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "When it last changed, in seconds since 1970."
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "Whether a running model server writes it, or it is the current\n`gateway.log`."
+          }
+        },
+        "required": [
+          "id",
+          "family",
+          "label",
+          "path",
+          "size_bytes",
+          "modified_at",
+          "is_current"
+        ],
+        "description": "One log source (S-21.5)."
+      },
       "StageAnswer": {
         "type": "object",
         "properties": {
@@ -13391,6 +13808,26 @@
           }
         ],
         "description": "How a change came (E-1.19's `via`)."
+      },
+      "Status": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "ok",
+            "description": "Lines were read (perhaps none new)."
+          },
+          {
+            "type": "string",
+            "const": "empty",
+            "description": "No log at all, or an empty file."
+          },
+          {
+            "type": "string",
+            "const": "unreadable",
+            "description": "The file could not be read; `reason` says why."
+          }
+        ],
+        "description": "What a read found (S-21.6, S-21.9)."
       },
       "StatusReport": {
         "type": "object",

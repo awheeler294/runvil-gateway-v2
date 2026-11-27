@@ -172,6 +172,7 @@ impl Loads {
     pub(crate) fn for_tests(models: super::models::Models, library: Arc<Library>) -> Self {
         let loader = Loader {
             logs_dir: PathBuf::new(),
+            secrets: crate::log::Secrets::default(),
             ports: super::port::Ports::default(),
             limits: std::sync::Mutex::new(super::server::Limits {
                 stall: std::time::Duration::from_secs(1),

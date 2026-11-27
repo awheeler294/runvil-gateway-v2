@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry, NamedEntry, OnlineModelListEntry, Operation } from "./api-2.ts";
-import type { SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Variable } from "./api-3.ts";
+import type { LlamaReleaseNoteLink, ModelListEntry, NamedEntry, OnlineModelListEntry, Operation } from "./api-2.ts";
+import type { SecretStatus, SettingEntry, Source, Source2, StagedChange, StagedVia, Variable } from "./api-3.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -306,6 +306,9 @@ export interface ErrorProblem {
 /** The error types of the envelope (C-11.1). */
 export type ErrorType = "authentication_error" | "invalid_request_error" | "rate_limit_error" | "server_error";
 
+/** A log's family (S-21.5). */
+export type Family = "llama-server" | "gateway";
+
 /** `GET /health`'s body (C-2.1). */
 export interface Health {
   status: string;
@@ -371,6 +374,13 @@ export interface LibraryModel {
   memory_warning: string | null;
 }
 
+/** `GET /admin/logs/sources`'s answer (S-21.5). */
+export interface Listed {
+  sources: Source2[];
+  default_source_id: string | null;
+  log_dir: string;
+}
+
 /** One backend and the latest release's build of it for this computer. */
 export interface LlamaBuildOption {
   backend: string;
@@ -429,12 +439,6 @@ export interface LlamaJob {
 export interface LlamaReleaseChange {
   summary: string;
   links: LlamaReleaseNoteLink[];
-}
-
-/** One link in a change (S-13.30): only to `https://github.com/`. */
-export interface LlamaReleaseNoteLink {
-  label: string;
-  url: string;
 }
 
 export * from "./api-2.ts";

@@ -9,10 +9,11 @@ use super::{KEPT_LOGS, Sink};
 use crate::startup::places::{HOME_VARIABLE, Places};
 
 /// A folder for one test inside the temporary folder, removed at the end.
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(PathBuf);
 
 impl Scratch {
-    fn new(test: &str) -> Self {
+    /// A fresh folder for the test `test`.
+    pub(crate) fn new(test: &str) -> Self {
         static COUNTER: AtomicUsize = AtomicUsize::new(0);
         let count = COUNTER.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
@@ -21,6 +22,11 @@ impl Scratch {
         ));
         fs::create_dir(&root).unwrap();
         Self(root)
+    }
+
+    /// The folder.
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.0
     }
 
     fn places(&self) -> Places {

@@ -60,4 +60,6 @@ pub(crate) struct Gate {
     pub(crate) log_level: crate::log::Level,
     /// The Runvil cloud model sheet (`/admin/cloud-models`, S-16.29).
     pub(crate) sheets: Arc<crate::download::sheet::Sheets>,
+    /// The logs the log routes read (`/admin/logs*`, S-21.2 to S-21.10).
+    pub(crate) logs: Arc<crate::log::sources::Logs>,
 }

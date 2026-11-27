@@ -22,8 +22,18 @@ const PREFIXES: &[&str] = &[
 /// How many key characters must follow a prefix.
 const MIN_KEY_RUN: usize = 16;
 
-/// S-21.13 and S-21.26: a well-known key shape starting at `at`.
-pub(super) fn key_shape(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
+/// What one line's reading has learnt so far: before which place no web
+/// token can start. A web token's first part runs to the end of its run of
+/// key characters, so every `eyJ` inside the same run reaches the same
+/// parts: when one fails, the others do too, and are not read again.
+#[derive(Debug, Default)]
+pub(super) struct Seen {
+    no_token_before: usize,
+}
+
+/// S-21.13 and S-21.26: a well-known key shape starting at `at`, the
+/// places of one line asked in order with the same `seen`.
+pub(super) fn key_shape(bytes: &[u8], at: usize, seen: &mut Seen) -> Option<(usize, usize)> {
     let rest = &bytes[at..];
     for prefix in PREFIXES {
         if rest.starts_with(prefix.as_bytes()) {
@@ -45,7 +55,14 @@ pub(super) fn key_shape(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
         });
     }
     if rest.starts_with(b"eyJ") {
-        return web_token(bytes, at);
+        if at < seen.no_token_before {
+            return None;
+        }
+        let found = web_token(bytes, at);
+        if found.is_none() {
+            seen.no_token_before = run_end(bytes, at, is_key_char);
+        }
+        return found;
     }
     None
 }

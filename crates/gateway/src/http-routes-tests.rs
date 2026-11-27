@@ -64,6 +64,9 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-chat-template", Access::KeyOrCookie),
+        ("GET", "/admin/logs", Access::ThisComputerCookieOnly),
+        ("GET", "/admin/logs/sources", Access::ThisComputerCookieOnly),
+        ("GET", "/admin/logs/export", Access::ThisComputerCookieOnly),
         (
             "POST",
             "/admin/library/remove",

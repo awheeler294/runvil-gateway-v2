@@ -267,6 +267,8 @@ and `timings` in 17.6 and 17.8).
 7. **Logs and Requests as two tabs** in the page's memory, `#/logs` only
    (no sub-address), Logs first, as the sketch.
 
+Accepted from the 17.4 build and review (conductor, 2026-11-27): **580** `lines` counts whole lines in the file (SPEC-QUESTIONS row 58); **581** EXPORT_WARNINGS.txt only when a log was left out; **582** the cookie with the right key is let in, a wrong key is refused even with the cookie; **583** a follow read never starts mid-line (it skips to the next line start); **584** a list or read past its time limit is 500 `blocking_task_failed`; **585** a second export waits (429) until the first one's work really ends; **586** the sign-in cookie's value is hidden in logs like the key.
+
 ## Question for the owner
 
 Conductor: built meanwhile as recommended (decision 579, open for the owner): the monitor hides the Gateway's own key and the saved keys by their exact value, and leaves other text as written.
@@ -287,3 +289,77 @@ loads, unloads and downloads as monitor rows (S-21.27, stays on
 not-yet-built.txt as planned later); a clean-up of old model server logs
 (S-1.12, D-97); saving one log alone; copying a line. Builders' hard
 stops are the helper rules' (no new library or top-level area is needed).
+
+## Done: 17.4 (milestone 17.4)
+
+Parts 17.4 and 17.5 of this plan, behind the scenes only (no screen).
+
+**What the Gateway now does.**
+- Three new routes, for this computer and the Settings page's sign-in
+  cookie only (S-21.2). The key alone gets 403 `sign_in_required`. No
+  credential gets 401 with S-3.2's message, even with loopback trust on.
+  Another website gets 403 `origin_not_allowed` (S-3.18).
+  - `GET /admin/logs/sources` lists logs: the 10 newest `llama-*.log`
+    (regular files only), then `gateway.log` and its 5 copies. Ids come
+    from SHA-256 of the full path. It names the default log (S-21.3 to
+    S-21.5).
+  - `GET /admin/logs` gives a log's last lines from its last 1 MiB, or
+    with a cursor only the new whole lines (at most 512 KiB, the rest
+    counted in `dropped_bytes`, `more_pending`). A cursor from another
+    run, for another file or past the end starts again with its reason.
+    The answer is `empty` when there is no log or the file is empty,
+    `unreadable` with its reason (keys hidden), and 404 for an unknown
+    source (S-21.6 to S-21.9).
+  - `GET /admin/logs/export` gives one ZIP built in memory. Each member is
+    `llama-server/<file>` or `gateway/<file>`, at most 8 MiB per log and
+    32 MiB in all, with a "skipped" line first when the start is cut.
+    `EXPORT_WARNINGS.txt` names left-out logs by member name. One export
+    runs at a time (429). It has the spec's headers and a UTC file name
+    (S-21.10).
+- Every returned or exported line has these done to it: a half line is
+  held back, colour codes are removed, keys are hidden (the Gateway's own
+  key by value first, S-21.28), and lines over 32 KiB are cut. Keys are
+  hidden before a line is cut, so a cut never splits a key.
+- Time limits: 10 s to list or read (past it, a read is `unreadable`
+  "Reading the log took too long." and the list is a 500), and 60 s to
+  export (500 `log_export_failed`; the one-export lock is let go).
+- Model server logs now hide keys as each line is written, the first line
+  too. The 200 lines kept in memory are hidden too, so load errors quote
+  hidden lines (S-3.15). The header comment of `llama/output.rs` now
+  names the right folder.
+- The API page shows the log routes as "Only the Settings page's sign-in,
+  in a browser opened from the tray; the key alone is refused". A ZIP
+  answer counts as a file for Try it.
+
+**Try it verdicts:** sources and read are "reading"; the export is "file"
+(no Try it). Following has no route of its own: it is reading again.
+
+**Files.** New: `log/{sources,read,cursor,lines,export,routes}.rs` and
+their tests, `log/examples/*.json`, `llama/models/writing.rs`,
+`gateway-conformance/tests/logs.rs`. Changed: `http.rs`,
+`http/{registry,error,gate}.rs`, `http/registry/operation.rs`
+(`Tag::Logs`), `docs/openapi.rs`, `log.rs`, `llama/{output,server,load,
+loads,models}.rs`, `startup.rs`, `startup/services.rs`, tests touching
+these, `docs/openapi.json`, `web/src/types/*`,
+`web/src/services/{api-docs,try-it}.ts`,
+`web/tests/try-it-guard.test.ts` (99 routes), `not-yet-built.txt`,
+`gateway-conformance/Cargo.toml` (`zip` for the tests; already in the
+tree).
+
+**Left:** the request monitor's routes (S-21.2 stays partly built until
+then), the screen (17.6, 17.7) and the speed lines.
+
+**Review fixes (17.4).**
+- A follow read whose cursor is inside a line skips to the next line
+  start, and the skip counts in `dropped_bytes`. When no line break falls
+  in a log's last 1 MiB, that line's rest is never given later as a line.
+- The one-export lock is held by the export's own work, so an export
+  past its time limit still blocks another until its work ends.
+- `lines` takes digits only, so `+5` is refused.
+- The sign-in cookie's value is hidden by value in every log line and
+  log route, like the key.
+- The web-token rule no longer reads the same stretch again and again,
+  so a long line is read through once. New tests check that a 1 MiB line
+  (plain, or built to make the rules look far ahead) is masked within
+  5 s in a test build (about 0.5 s seen). They also check that an 8 MiB
+  log exports within 60 s (about 5.5 s seen).

@@ -158,6 +158,7 @@ fn security(access: Access) -> Value {
     match access {
         Access::Open | Access::ThisComputerRouteChecks => json!([]),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => json!(signed_in),
+        Access::ThisComputerCookieOnly => json!([{"cookie": []}]),
         Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => {
             let mut all = vec![json!({})];
             all.extend(signed_in);

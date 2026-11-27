@@ -59,13 +59,13 @@ S-3.2  partly built: the routes it lists that are not built yet (the other model
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
-S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the request monitor's routes (with S-21.2's cookie-only rule) come with those
 S-3.7  partly built: the other model-round routes (`/v1/completions`, `/v1/messages`, `/v1/responses`, embeddings: features 14 and 21); only chats are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
-S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys and the `.env` values (none exists yet; keys saved from the page are hidden as soon as read); keys kept out of the model servers' logs (S-1.12); the `key` of `/auth?key=` logged as `<redacted>`
+S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys and the `.env` values (none exists yet; keys saved from the page are hidden as soon as read); the `key` of `/auth?key=` logged as `<redacted>`
 S-3.16
 S-3.17
 S-3.18  partly built: no website other than the Gateway's own address is let through yet, since the allow-list (S-3.19, `[server] cors_origins` is read and checked but has no effect) and the public address (S-3.21) are not built; the refusal names no allow-list until S-3.19 is built (D-124)
@@ -572,15 +572,7 @@ S-20.40
 S-20.42
 S-20.43
 S-20.44
-S-21.2
-S-21.3
-S-21.4
-S-21.5
-S-21.6
-S-21.7
-S-21.8
-S-21.9
-S-21.10
+S-21.2  partly built: the request monitor's routes (`GET /admin/requests`, `GET /admin/requests/{id}`, `DELETE /admin/requests`) come with the monitor; the log routes are built
 S-21.14
 S-21.15
 S-21.16
@@ -594,7 +586,6 @@ S-21.23
 S-21.24
 S-21.25
 S-21.27
-S-21.28  partly built: only `gateway.log` (S-3.15); the log routes' lines and the model servers' logs as they return them come with the log routes (S-21.4 and the others)
 S-22.1
 S-22.2
 S-22.3

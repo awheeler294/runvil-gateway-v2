@@ -36,6 +36,8 @@ const DIED_LINES: usize = 10;
 pub(crate) struct Loader {
     /// The model server logs folder (S-1.12).
     pub(crate) logs_dir: PathBuf,
+    /// The values hidden from the model servers' logs by value (S-3.15).
+    pub(crate) secrets: crate::log::Secrets,
     /// The ports handed to model servers (S-1.8, S-1.9).
     pub(crate) ports: Ports,
     /// The load time limits (S-1.11), replaced at apply and read at each
@@ -160,6 +162,7 @@ impl Loader {
             options: &options,
             gpu_layers: model.gpu_layers.setting(),
             logs_dir: &self.logs_dir,
+            secrets: &self.secrets,
             ports: &self.ports,
             limits: *self
                 .limits

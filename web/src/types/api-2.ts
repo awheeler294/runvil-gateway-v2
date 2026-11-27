@@ -3,7 +3,13 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { SecretStatus, StagedChange, Thinking } from "./api-3.ts";
+import type { StagedChange, Status, Thinking } from "./api-3.ts";
+
+/** One link in a change (S-13.30): only to `https://github.com/`. */
+export interface LlamaReleaseNoteLink {
+  label: string;
+  url: string;
+}
 
 /** `GET /admin/llama/release-notes`'s answer (S-13.28). */
 export interface LlamaReleaseNotes {
@@ -158,6 +164,22 @@ export type LocalModelsRead = LocalModels | LocalModel;
 /** `GET /admin/config-log`'s answer (E-1.19). */
 export interface LogAnswer {
   entries: ConfigLogEntry[];
+}
+
+/** `GET /admin/logs`'s answer (S-21.6). */
+export interface LogRead {
+  status: Status;
+  reason: string | null;
+  source_id: string | null;
+  path: string | null;
+  lines: string[];
+  cursor: string | null;
+  reset: boolean;
+  reset_reason: Reset | null;
+  dropped_bytes: number;
+  truncated_head: boolean;
+  more_pending: boolean;
+  size_bytes: number;
 }
 
 /** `GET /admin/model-chat-template`'s answer (S-9.19). */
@@ -401,6 +423,9 @@ export interface RemovedModel {
   freed_bytes: number;
 }
 
+/** Why a read starts again from the end of the log (S-21.6). */
+export type Reset = "initial" | "cursor_stale" | "rotated" | "truncated";
+
 /** What to show in the file manager (S-19.31). */
 export interface RevealRequest {
   model?: string | null;
@@ -416,30 +441,4 @@ export interface Revealed {
 export interface RevertAnswer {
   reverted: string[];
   revision: string;
-}
-
-/** One scan folder in the report (S-19.18). */
-export interface ScanFolder {
-  path: string;
-  subfolders: boolean;
-  source: ScanFolderSource;
-  status: ScanFolderStatus;
-  models: string[];
-}
-
-/** Where a scan folder comes from (S-1.5, S-19.18). */
-export type ScanFolderSource = "file" | "command_line";
-
-/** A scan folder's status (S-19.18). */
-export type ScanFolderStatus = "ok" | "missing" | "permission_denied" | "unreadable" | "partial" | "slow";
-
-/** One secret as `GET /admin/secrets` shows it (E-1.14). */
-export interface Secret {
-  name: string;
-  status: SecretStatus;
-  hint: string | null;
-  variable: string | null;
-  used_by: string[];
-  changeable: boolean;
-  pending: EntryPending | null;
 }

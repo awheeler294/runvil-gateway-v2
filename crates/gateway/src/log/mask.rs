@@ -70,19 +70,21 @@ pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
             text = text.replace(secret.as_str(), REDACTED);
         }
     }
-    let rules: [Rule; 7] = [
+    let rules: [Rule; 6] = [
         quoted_pair,
         quoted_after_name,
         address_password,
         after_bearer,
         after_option,
         after_name,
-        key_shape,
     ];
     for rule in rules {
         text = rewrite(&text, rule);
     }
-    text
+    // The key shapes last; they remember where a web token cannot start, so
+    // a long line is read through once (`shapes::Seen`).
+    let mut seen = shapes::Seen::default();
+    rewrite(&text, |bytes, at| key_shape(bytes, at, &mut seen))
 }
 
 /// A rule: given a line's bytes and a position, the span `(start, end)` to
@@ -90,8 +92,8 @@ pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
 /// `None`.
 type Rule = fn(&[u8], usize) -> Option<(usize, usize)>;
 
-/// Runs `rule` at every position of `text`.
-fn rewrite(text: &str, rule: Rule) -> String {
+/// Runs `rule` at every position of `text`, in order.
+fn rewrite(text: &str, mut rule: impl FnMut(&[u8], usize) -> Option<(usize, usize)>) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -431,3 +433,7 @@ fn after_name(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
 #[cfg(test)]
 #[path = "mask-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mask-speed-tests.rs"]
+mod speed_tests;

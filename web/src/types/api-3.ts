@@ -2,8 +2,34 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
-import type { ProgressSummary, Ram, ScanFolder, Secret } from "./api-2.ts";
+import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
+import type { ProgressSummary, Ram } from "./api-2.ts";
+
+/** One scan folder in the report (S-19.18). */
+export interface ScanFolder {
+  path: string;
+  subfolders: boolean;
+  source: ScanFolderSource;
+  status: ScanFolderStatus;
+  models: string[];
+}
+
+/** Where a scan folder comes from (S-1.5, S-19.18). */
+export type ScanFolderSource = "file" | "command_line";
+
+/** A scan folder's status (S-19.18). */
+export type ScanFolderStatus = "ok" | "missing" | "permission_denied" | "unreadable" | "partial" | "slow";
+
+/** One secret as `GET /admin/secrets` shows it (E-1.14). */
+export interface Secret {
+  name: string;
+  status: SecretStatus;
+  hint: string | null;
+  variable: string | null;
+  used_by: string[];
+  changeable: boolean;
+  pending: EntryPending | null;
+}
 
 /** `GET /admin/secrets`' answer (E-1.14). */
 export interface SecretList {
@@ -93,6 +119,17 @@ export type SettingsSectionValues = Record<string, unknown>;
 /** Where a setting's value comes from (S-2.2). */
 export type Source = "command_line" | "file" | "environment" | "stored" | "default";
 
+/** One log source (S-21.5). */
+export interface Source2 {
+  id: string;
+  family: Family;
+  label: string;
+  path: string;
+  size_bytes: number;
+  modified_at: number;
+  is_current: boolean;
+}
+
 /** `PUT /admin/config`'s answer (S-2.7). */
 export interface StageAnswer {
   staged: string[];
@@ -134,6 +171,9 @@ export interface StagedChange {
 
 /** How a change came (E-1.19's `via`). */
 export type StagedVia = "admin_api";
+
+/** What a read found (S-21.6, S-21.9). */
+export type Status = "ok" | "empty" | "unreadable";
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
 export interface StatusReport {

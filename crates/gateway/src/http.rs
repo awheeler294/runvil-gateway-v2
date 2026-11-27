@@ -128,6 +128,7 @@ fn checked(
     let this_computer_only = matches!(
         route.access,
         Access::ThisComputerKeyOrCookie
+            | Access::ThisComputerCookieOnly
             | Access::ThisComputerNoKey
             | Access::ThisComputerRouteChecks
     );
@@ -154,6 +155,7 @@ fn checked(
             key_or_cookie(gate, request, caller)
         }
         Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => no_key(gate, request, caller),
+        Access::ThisComputerCookieOnly => cookie_only(gate, request, caller),
     };
     let credential = admitted.map_err(refused)?;
     Ok((route, params, credential))
@@ -208,6 +210,20 @@ fn key_or_cookie(
             Err(refusal) => refusal,
         }),
     }
+}
+
+/// Admits a request with the Settings page's sign-in cookie only (S-21.2):
+/// a wrong key is refused as [`key_or_cookie`] refuses it, the right key
+/// without the cookie with 403 `sign_in_required`, and a request with
+/// neither as [`key_or_cookie`] tells it; loopback trust never admits.
+fn cookie_only(gate: &Gate, request: &Request, caller: Caller<'_>) -> Result<Credential, ApiError> {
+    let headers = request.headers();
+    let wrong = key::check(headers, gate.key.as_str()) == Err(key::Refusal::Wrong);
+    if !wrong && gate.session.admits(headers, gate.key.as_str()) {
+        return Ok(Credential::Cookie);
+    }
+    key_or_cookie(gate, request, caller)?;
+    Err(ApiError::sign_in_required())
 }
 
 /// Whether loopback trust lets in a request that presents no key and no

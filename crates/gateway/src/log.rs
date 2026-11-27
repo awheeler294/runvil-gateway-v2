@@ -9,8 +9,18 @@
 //! error only, so a second launch leaves the running Gateway's log alone.
 //! `RUST_LOG` sets how much is written; when it is not set, `[server]
 //! log_level` does (E-1.23, [`Level`]); the default is `info`.
+//!
+//! The log routes (S-21.2 to S-21.10) read this folder's logs: [`sources`]
+//! lists them, `read` reads one and `export` packs them all, every line
+//! prepared by `lines` (S-21.8).
 
+pub(crate) mod cursor;
+mod export;
+mod lines;
 pub(crate) mod mask;
+mod read;
+mod routes;
+pub(crate) mod sources;
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -53,7 +63,8 @@ impl Secrets {
         }
     }
 
-    fn values(&self) -> Vec<String> {
+    /// The values hidden, the Gateway's key among them (S-21.28).
+    pub(crate) fn values(&self) -> Vec<String> {
         self.0
             .read()
             .unwrap_or_else(PoisonError::into_inner)

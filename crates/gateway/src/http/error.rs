@@ -254,6 +254,17 @@ impl ApiError {
         )
     }
 
+    /// 403 for a request with the key but without the Settings page's
+    /// sign-in cookie on a route for the page only (S-21.2).
+    pub(crate) fn sign_in_required() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorType::Authentication,
+            "sign_in_required",
+            "Only the Settings page can read this: open it in a browser from the tray.",
+        )
+    }
+
     /// 403 for a request from a website that is not the Gateway's own
     /// (S-3.18). Until the allow-list (S-3.19) is built, the message names
     /// no setting (DECISIONS.md D-124).

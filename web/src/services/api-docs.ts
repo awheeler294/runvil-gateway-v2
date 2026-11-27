@@ -21,7 +21,7 @@ export const ERROR_SAMPLE = '{\n  "error": {\n    "message": "…",\n    "type":
  * page's sign-in; no key at all (`/health`); no key from a program on this
  * computer (S-3.2's keyless routes); or not readable.
  */
-export type SignIn = "key" | "open" | "keyless-here" | "unknown";
+export type SignIn = "key" | "open" | "keyless-here" | "cookie-only" | "unknown";
 
 /** A mark's look: the sketch's colours. */
 export type MarkKind = "staged" | "once" | "restart" | "danger" | "plain" | "open";
@@ -113,6 +113,7 @@ const SIGN_IN: Readonly<Record<SignIn, string>> = {
   key: "The Gateway's key (Authorization: Bearer or x-api-key), or the Settings page's sign-in",
   open: "No key needed",
   "keyless-here": "No key needed from a program on this computer; otherwise the key or sign-in",
+  "cookie-only": "Only the Settings page's sign-in, in a browser opened from the tray; the key alone is refused",
   unknown: DASH,
 };
 
@@ -159,6 +160,14 @@ function signIn(security: unknown): SignIn {
   }
   if (security.length === 0) {
     return "open";
+  }
+  // The page's sign-in alone (S-21.2): the log routes and the request monitor.
+  const cookieOnly = security.every((one) => {
+    const entry = fields(one);
+    return entry !== undefined && Object.keys(entry).length === 1 && "cookie" in entry;
+  });
+  if (cookieOnly) {
+    return "cookie-only";
   }
   const optional = security.some((one) => {
     const entry = fields(one);

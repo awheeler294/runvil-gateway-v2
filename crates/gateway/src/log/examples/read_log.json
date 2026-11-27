@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "reason": null,
+  "source_id": "llama-server:3f9a1c27b04d6e85",
+  "path": "C:\\Users\\me\\.runvil\\logs\\llama-Qwen_Qwen3-4B-GGUF_Q4_K_M-58001.log",
+  "lines": [
+    "# C:\\Users\\me\\.runvil\\llama\\llama-server.exe -m Qwen3-4B-Q4_K_M.gguf --port 58001 --hf-token <redacted>",
+    "load_tensors: offloaded 37/37 layers to GPU",
+    "main: model loaded"
+  ],
+  "cursor": "c1.5d2f8e0a4b1c9d7300000000000000000000000000000b8a6c6c616d612d7365727665723a33663961316332376230346436653835",
+  "reset": true,
+  "reset_reason": "initial",
+  "dropped_bytes": 0,
+  "truncated_head": false,
+  "more_pending": false,
+  "size_bytes": 2954
+}
