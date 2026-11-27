@@ -98,3 +98,5 @@ on what's new. Newest last.
   Local now has a "📁 Model folders" button: see each folder's status and how many models it holds, type a folder to add, switch "include subfolders", or remove one; each change waits in the orange bar until you press Apply (your approved sketch). Browse… comes next.
 - **16.47, feature 22 last part d: Browse… for a model folder.**
   On the Model folders screen, "Browse…" opens a folder window: click into folders, go up, show hidden ones, and "Use this folder" to add it. Model folders are done except the "Slow" limit, which waits for your answer.
+- **16.30, the Windows swap installer part a: the swap itself.**
+  Behind the scenes, the installer program can now find a Runvil install, check itself, ask, make sure nothing is running, and swap in the new Gateway safely (a re-run finishes a half-done swap; no backup is ever deleted). Its windows come in 16.31; not ready to try yet.

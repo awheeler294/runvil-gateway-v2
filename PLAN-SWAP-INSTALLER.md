@@ -306,3 +306,60 @@ it.
   file.
 - macOS and Linux versions.
 - Noticing a Runvil update undid the swap, and offering to swap again.
+
+## Done: 16.30, swap installer (a) (milestone 16.30)
+
+What it does now, from a command line (`swap-installer [--yes] [FOLDER]`;
+the message boxes come in 16.31):
+- It checks the Gateway at the end of its own file (length, SHA-256, and the
+  new Gateway's mark); otherwise "This file is damaged", nothing changed.
+- It finds Runvil: the folder given (dragged onto it), then the registry's
+  folder (read only, release builds; a stand-in in tests), then
+  `%LOCALAPPDATA%\Runvil`. "Not found" and "needs administrator" (under
+  Program Files) stop with nothing changed.
+- It asks first; "already in place" when this very build is there.
+- It stops, changing nothing, while the Gateway or Workshop runs from that
+  folder (exclusive open), never ending anything; Gateways elsewhere don't
+  count.
+- It writes `runvil-gateway.exe.new`, checks it, then renames; a failed
+  rename undoes the earlier ones. Backup rules as step 5, with the
+  conductor's change for questions-in-waiting: a backup is never deleted or
+  overwritten. Where step 5 would replace the older backup, the older one is
+  kept as `runvil-gateway.exe.original.<yyyy-mm-dd-hhmmss>` (UTC), and the
+  "Done" message says where. Only an earlier new Gateway, recognised by its
+  mark, is ever replaced.
+- The Gateway now carries the mark (one line in `crates/gateway/src/main.rs`).
+- Test builds refuse any folder outside the temporary folder or at the real
+  `%LOCALAPPDATA%\Runvil` (as Windows reports it) before looking at anything.
+
+Files: new `crates/swap-installer` (src: lib, cli, find, messages, paths,
+payload, running, safeguard, swap, main; tests/swap.rs with tests/swap/*;
+README.md, AGENTS.md); `crates/gateway/src/main.rs` (the mark);
+`Cargo.lock` (the new crate only, no new library).
+
+Left: 16.31 (switch back, message boxes and Try again, the `.runvil` backup
+copy, the build date in the question); 16.32 (`cargo xtask swap-installer`,
+which should also refuse a release Gateway without the mark; retiring the
+`.cmd` files after the owner's try). The owner to confirm the
+"never delete or overwrite a backup" reading.
+
+### 16.30 review fixes (milestone 16.30)
+- A run stopped half-way (crash, power cut) is finished by running again:
+  a `runvil-gateway.exe.new` left behind is reused when it matches the
+  checksum and written again when it does not.
+- Every rename is a move that never replaces a file (a second link, then
+  the old name removed; Windows refuses a taken name at once), undo
+  included.
+- Right before the first rename it reads the folder again (stops with
+  "changed while this was waiting", nothing changed) and checks for running
+  programs again.
+- A Gateway or Workshop file that cannot be checked for another reason than
+  being in use (read-only, permissions) gets its own message; no swap.
+- A Runvil install is a folder holding `runvil-workshop.exe`: a build
+  folder with a stray `runvil-gateway.exe` is never taken for one, and a
+  dragged-on folder that is not Runvil stops with a clear message.
+- A test reads both sources to tie the Gateway's mark to the installer's.
+- Left as before; also: moves need a drive that allows links (NTFS, where
+  `%LOCALAPPDATA%` is); on another, a rename fails and is undone.
+
+**For 16.31 (from the 16.30 re-check):** when an undo can't put something back, add "or run this file again" (a re-run finishes any half-done swap); on a drive that can't make file links, say so in plain words instead of the raw system error.

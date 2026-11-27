@@ -45,8 +45,16 @@ use dirs as _;
 #[cfg(all(test, not(debug_assertions)))]
 compile_error!("test builds need debug assertions on, so the test safeguard (R-41) is compiled in");
 
+/// The fixed text the swap installer tells this Gateway from Workshop's own
+/// by, reading the file, never running it (PLAN-SWAP-INSTALLER.md,
+/// OVERNIGHT-DECISIONS.md 499; the same text is `MARK` in
+/// `crates/swap-installer/src/payload.rs`). Kept in every build.
+#[used]
+static SWAP_MARK: [u8; 64] = *b"runvil-gateway-v2 swap mark 5f0c9e2a-8b14-4d6e-a3c7-91d2e6b04f38";
+
 /// Program entry point.
 fn main() -> ExitCode {
+    std::hint::black_box(&SWAP_MARK);
     let var = |name: &str| std::env::var_os(name);
     let command_line = cli::parse(std::env::args_os());
     // `--scan-dir` folders are places too (S-1.5, R-41.3); a relative one is

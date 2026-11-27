@@ -1,0 +1,38 @@
+[package]
+name = "swap-installer"
+description = "Puts the new Runvil Gateway in place of Workshop's own in an existing Runvil install, keeping Workshop's as a backup (PLAN-SWAP-INSTALLER.md)."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# It ships separately from the Gateway and never depends on the `gateway`
+# crate. The Gateway travels at the end of the program's own file
+# (OVERNIGHT-DECISIONS.md 498); `cargo xtask swap-installer` (16.32) makes
+# that file, `Swap-In-New-Gateway.exe`.
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "swap-installer"
+path = "src/main.rs"
+
+[dependencies]
+# Where Windows says the user's local app-data folder is (release builds),
+# and the test safeguard's real one (test builds), never from a variable.
+dirs.workspace = true
+# The checksum of the Gateway inside the file.
+sha2.workspace = true
+# The date in the name an older backup is kept under.
+time.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Reads (never writes) the folder Workshop's installer recorded, release
+# builds only (the owner's answer, OVERNIGHT-DECISIONS.md 512).
+windows-registry.workspace = true
+
+[lints]
+workspace = true
