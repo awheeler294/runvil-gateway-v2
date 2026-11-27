@@ -2985,3 +2985,11 @@ The owner is asleep; these are within the spec and easy to change later.
    written reason (`#[expect(unsafe_code, reason)]` and a SAFETY comment),
    checked in review (16.31's review found it correct). That one file is on
    xtask's unsafe allowlist; nothing else.
+
+535. **Priority change (the owner, 2026-11-27):** the swap installer can
+   wait: 16.30 and 16.31 are done and pushed; the rest (16.32) moves after
+   the rest of the Opus work (ROADMAP-ORDER.md item 16). Next, in order:
+   16.48 (API as its own menu item, with "Expand all"/"Collapse all" and the
+   Model folders' "Slow" after 5 s), then Try it (sketch first, the owner's
+   OK before building), then the two web search leftovers (16.49), then the
+   rest of the Opus work (items 9 to 15).

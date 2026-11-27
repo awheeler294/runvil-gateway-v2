@@ -30,14 +30,21 @@ still hold. Groups 1 to 4 are done.
 6. 22, the last part: the Model folders screen, now under Local
    (decision 479; its approved sketch gets a quick update first if the
    move changes it noticeably).
-7. The Windows swap installer (your OK on the proposed details first).
-7a. "Try it" on Settings > API (your addition, 2026-11-27): each route gets
+7. The Windows swap installer: 16.30 and 16.31 done; the rest (16.32, the
+   file to try) moved to item 16 below (your priority change, 2026-11-27,
+   decision 535).
+7a. (Next after 16.48, which moves API to its own menu item and finishes the
+    Model folders' "Slow", decisions 531 to 533.)
+    "Try it" on the API page (your addition, 2026-11-27): each route gets
     a Try it button that builds its input boxes from the API description,
     sends the request with the page's sign-in, and shows the real answer.
     First reading requests (GET) only; then changing requests, each with a
     clear "Are you sure?" step showing what will change. A sketch first, and
     your OK on it before anything is built.
-8. 10 Model names and the model list, the rest.
+7b. 31 Web search, the two leftovers (16.49): Brave's age and site-name
+    fields, and asking Brave for snippets (decision 531).
+8. 10 Model names and the model list, the rest: done in 16.33 to 16.37
+   (only what later features bring is left).
 9. 12 Load settings and model server options, the rest.
 10. 14 More request routes.
 11. 35 Settings, Secrets and Profiles screens (Profiles as its own menu
@@ -46,6 +53,8 @@ still hold. Groups 1 to 4 are done.
 13. 28 Logs and the request monitor (Logs as its own menu item).
 14. 39 Agent tools, with the last pieces of 37.
 15. 42 The spec's own "later" items.
+16. The Windows swap installer, the rest: 16.32, the file to try (moved
+    here from item 7, decision 535).
 
 **B. Fable work** (in this order; the Opus-suited items marked † are here
 only because they need Fable work first)
