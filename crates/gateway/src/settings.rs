@@ -211,6 +211,8 @@ pub(crate) struct Settings {
     pub(crate) cloud_models_url: Option<String>,
     /// The web search `[tools.web_search]` sets up (S-23.8); `None` without it.
     pub(crate) web_search: Option<web_search::WebSearch>,
+    /// `[server] request_monitor`: whether chats are recorded (S-21.14).
+    pub(crate) request_monitor: bool,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -476,6 +478,7 @@ pub(crate) fn parse_against(
             online: online::Online::of(&document.endpoint, &document.model),
             cloud_models_url: server.cloud_models_url,
             web_search: web_search::WebSearch::of(document.tools.as_ref()),
+            request_monitor: server.request_monitor,
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

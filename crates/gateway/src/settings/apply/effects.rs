@@ -9,6 +9,7 @@
 //! - the load time limits (next load) and the chat limits and largest
 //!   request body (next request);
 //! - the log level, unless `RUST_LOG` decides (E-1.23);
+//! - whether the request monitor records, from the next request (S-2.21);
 //! - the Gateway's own Hugging Face token (S-2.2's order: the file, then
 //!   `HF_TOKEN`, then the saved token), hidden from the log and used from
 //!   the next request to Hugging Face (S-2.25);
@@ -119,6 +120,7 @@ pub(crate) fn take_effect(
         .store(after.request_limit, Ordering::Relaxed);
     gate.profiles.set_defined(&after.profiles);
     gate.log_level.set(after.log_level);
+    gate.monitor.set_enabled(after.request_monitor);
     gate.sheets.set_file_address(after.cloud_models_url.clone());
     let scan_changed = (before.folders.scan_dirs != after.folders.scan_dirs
         || before.folders.scan_subfolders != after.folders.scan_subfolders)

@@ -62,4 +62,6 @@ pub(crate) struct Gate {
     pub(crate) sheets: Arc<crate::download::sheet::Sheets>,
     /// The logs the log routes read (`/admin/logs*`, S-21.2 to S-21.10).
     pub(crate) logs: Arc<crate::log::sources::Logs>,
+    /// The request monitor (`/admin/requests*`, S-21.14 to S-21.24).
+    pub(crate) monitor: Arc<crate::log::monitor::Monitor>,
 }

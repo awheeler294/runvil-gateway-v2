@@ -1,6 +1,6 @@
 //! `[server]` (S-2.21, S-2.28, S-2.29): where to listen, the key, loopback
-//! trust, home-network access, the request size limit and the log level
-//! (E-1.23), each defaulted
+//! trust, home-network access, the request size limit, the log level
+//! (E-1.23) and the request monitor (S-21.14), each defaulted
 //! and checked (S-2.4). The kinds and ranges are checked before by
 //! [`super::schema`].
 
@@ -26,6 +26,7 @@ pub(super) struct Server {
     lan_port: Option<u16>,
     log_level: Option<String>,
     cloud_models_url: Option<String>,
+    request_monitor: Option<bool>,
 }
 
 /// `[server]` defaulted and checked; `bind` and `api_key` are `None` when
@@ -43,6 +44,8 @@ pub(super) struct Checked {
     pub(super) log_level: LevelFilter,
     /// `cloud_models_url`, when written and not blank (E-1.23).
     pub(super) cloud_models_url: Option<String>,
+    /// `request_monitor`, default true (S-2.21, S-21.14).
+    pub(super) request_monitor: bool,
 }
 
 impl Server {
@@ -84,6 +87,7 @@ impl Server {
         };
         Checked {
             log_level,
+            request_monitor: self.request_monitor.unwrap_or(true),
             cloud_models_url: self
                 .cloud_models_url
                 .map(|url| url.trim().to_owned())

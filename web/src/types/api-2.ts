@@ -2,8 +2,80 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, EntryPending, LlamaJob, LlamaReleaseChange } from "./api.ts";
-import type { StagedChange, Status, Thinking } from "./api-3.ts";
+import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending, JobState } from "./api.ts";
+import type { Queue, Reset, StagedChange, Status, Thinking } from "./api-3.ts";
+
+/** `GET /admin/requests`'s answer (S-21.21). */
+export interface Listed2 {
+  status: string;
+  server_time: number;
+  active_model: string | null;
+  context_length: number | null;
+  active_requests: number;
+  queue: Queue | null;
+  enabled: boolean;
+  entries: Entry[];
+}
+
+/** One backend and the latest release's build of it for this computer. */
+export interface LlamaBuildOption {
+  backend: string;
+  available: boolean;
+  unavailable_reason: string | null;
+  release_tag: string;
+  asset: string | null;
+  download_size_bytes: number | null;
+}
+
+/** `GET /admin/llama/backend`'s answer (S-13.31). */
+export interface LlamaBuilds {
+  supported: boolean;
+  reason: string | null;
+  source: string;
+  backend: string | null;
+  automatic: string;
+  installed_tag: string | null;
+  backend_choice: string;
+  backend_choice_applied: boolean;
+  options: LlamaBuildOption[];
+  error: string | null;
+  job: LlamaJob;
+}
+
+/** `POST /admin/llama/install`'s body (S-13.42), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
+export interface LlamaInstallRequest {
+  backend?: string | null;
+  confirm_large?: boolean | null;
+  replace?: boolean | null;
+}
+
+/** `POST /admin/llama/install`'s answer (S-13.42). */
+export interface LlamaInstallStarted {
+  started: boolean;
+  job: LlamaJob;
+}
+
+/** The job as the routes show it (S-13.26). */
+export interface LlamaJob {
+  state: JobState;
+  operation: Operation | null;
+  requested_backend: string | null;
+  message: string | null;
+  from_tag: string | null;
+  to_tag: string | null;
+  reload_required: boolean | null;
+  error: string | null;
+  progress: number | null;
+  phase: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+/** One change (S-13.29). */
+export interface LlamaReleaseChange {
+  summary: string;
+  links: LlamaReleaseNoteLink[];
+}
 
 /** One link in a change (S-13.30): only to `https://github.com/`. */
 export interface LlamaReleaseNoteLink {
@@ -367,78 +439,4 @@ export interface ProfileRemovedStaged {
   staged: string[];
   revision: string;
   removed: ProfileRemoved;
-}
-
-/** A write's answer (E-1.6). */
-export interface ProfileStaged {
-  staged: string[];
-  revision: string;
-  profile: NamedEntry;
-}
-
-/** A [[profile]] entry's keys: name and models, the [[local_model]] and [[stt_model]] entries it loads at start-up, in order. */
-export type ProfileValues = Record<string, unknown>;
-
-/** A write's answers, for the OpenAPI document only. */
-export type ProfileWriteResult = ProfileStaged | DryRunAnswer;
-
-/** `GET /admin/profiles`'s body (C-7.1). */
-export interface Profiles {
-  profiles: string[];
-}
-
-/** The summary: exactly the contract's two fields (C-7.4). */
-export interface ProgressSummary {
-  busy: boolean;
-  text: string;
-}
-
-/** The computer's memory: total, and available ("free"). */
-export interface Ram {
-  total_bytes: number;
-  free_bytes: number;
-}
-
-/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
-export interface RemovalPreview {
-  repo: string;
-  version: string | null;
-  freed_bytes: number;
-}
-
-/** What to preview the removal of (S-19.28). */
-export interface RemovePreviewRequest {
-  repo: string;
-  version?: string | null;
-}
-
-/** The model to remove (S-19.24). */
-export interface RemoveRequest {
-  model: string;
-}
-
-/** `POST /admin/library/remove`'s answer (S-19.24). */
-export interface RemovedModel {
-  removed: string;
-  freed_bytes: number;
-}
-
-/** Why a read starts again from the end of the log (S-21.6). */
-export type Reset = "initial" | "cursor_stale" | "rotated" | "truncated";
-
-/** What to show in the file manager (S-19.31). */
-export interface RevealRequest {
-  model?: string | null;
-  path?: string | null;
-}
-
-/** `POST /admin/reveal`'s answer (S-19.31). */
-export interface Revealed {
-  path: string;
-}
-
-/** `POST /admin/config-revert`'s answer (S-2.10). */
-export interface RevertAnswer {
-  reverted: string[];
-  revision: string;
 }

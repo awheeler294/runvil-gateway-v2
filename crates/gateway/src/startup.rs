@@ -1,12 +1,11 @@
 //! Start-up, serving and the clean stop.
 //!
-//! The order (S-1.1, DECISIONS.md D-105): the test safeguard
-//! in test builds; the command line, where `--version` and `--help` answer
-//! before any file is touched; the run folder and the instance lock (C-3.3),
-//! before the log is touched; the log, started and rotated only by the lock
-//! holder (C-12.5, [`start_logging`]); the settings, written
-//! on first run; the profile (C-12.2, S-1.2); the listener; the discovery
-//! file (C-1.2). A failure before
+//! The order (S-1.1, DECISIONS.md D-105): the test safeguard in test builds;
+//! the command line, where `--version` and `--help` answer before any file is
+//! touched; the run folder and the instance lock (C-3.3), before the log is
+//! touched; the log, started and rotated only by the lock holder (C-12.5,
+//! [`start_logging`]); the settings, written on first run; the profile
+//! (C-12.2, S-1.2); the listener; the discovery file (C-1.2). A failure before
 //! the discovery file is written goes to the log with its causes (to
 //! standard error only, before logging starts), and the
 //! process exits with a non-zero status; but a listener that cannot be
@@ -435,6 +434,7 @@ async fn serving(
         log_level: level.started(settings.log_level),
         sheets: sheets(places, settings)?,
         logs: services::logs(places, secrets, &models),
+        monitor: services::monitor(settings, secrets),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

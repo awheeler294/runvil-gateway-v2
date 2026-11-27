@@ -131,6 +131,34 @@ impl Models {
         drop(entries);
         self.woken();
     }
+
+    /// The ready local models, in order, each with the context its model
+    /// server runs with and its request slots (S-21.21, decision 574): its
+    /// `parallel` when started with one, else 1 until S-8.11 reads the
+    /// model server's own count.
+    pub(crate) fn serving(&self) -> Vec<(String, Option<u32>, u32)> {
+        let entries = self
+            .0
+            .entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        entries
+            .iter()
+            .filter(|entry| {
+                entry.state == State::Ready && entry.upstream.is_some() && !entry.removed
+            })
+            .map(|entry| {
+                let context = entry.listing.as_ref().and_then(|listing| listing.context);
+                let slots = entry
+                    .launched
+                    .as_ref()
+                    .and_then(|model| model.parallel)
+                    .unwrap_or(1)
+                    .max(1);
+                (entry.name.clone(), context, slots)
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]

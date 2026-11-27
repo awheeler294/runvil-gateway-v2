@@ -15,3 +15,6 @@ on what's new. Newest last.
 - **17.4, feature 28 (Logs) part a: reading, following and exporting the logs, behind the scenes.**
   The Gateway can now list its logs and the model servers' logs, read and follow them, and export them all as one ZIP, only for the page's sign-in on this computer;
   keys and the sign-in are hidden in every line, and model server logs now hide keys as they are written. The Logs screen comes in 17.6.
+- **17.5, feature 28 (Logs) part b: the request monitor, behind the scenes.**
+  The Gateway now keeps the last 50 chats (and any running ones) in memory with their prompt, reply, tokens and speed, for the page's sign-in only, with keys hidden;
+  turning `request_monitor` off stops it. The Requests tab that shows them comes in 17.7.

@@ -12,12 +12,14 @@
 //!
 //! The log routes (S-21.2 to S-21.10) read this folder's logs: [`sources`]
 //! lists them, `read` reads one and `export` packs them all, every line
-//! prepared by `lines` (S-21.8).
+//! prepared by `lines` (S-21.8). The request monitor ([`monitor`],
+//! S-21.14 to S-21.24) keeps recent chats in memory only.
 
 pub(crate) mod cursor;
 mod export;
 mod lines;
 pub(crate) mod mask;
+pub(crate) mod monitor;
 mod read;
 mod routes;
 pub(crate) mod sources;

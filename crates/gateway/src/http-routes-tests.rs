@@ -67,6 +67,13 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/admin/logs", Access::ThisComputerCookieOnly),
         ("GET", "/admin/logs/sources", Access::ThisComputerCookieOnly),
         ("GET", "/admin/logs/export", Access::ThisComputerCookieOnly),
+        ("GET", "/admin/requests", Access::ThisComputerCookieOnly),
+        (
+            "GET",
+            "/admin/requests/{id}",
+            Access::ThisComputerCookieOnly,
+        ),
+        ("DELETE", "/admin/requests", Access::ThisComputerCookieOnly),
         (
             "POST",
             "/admin/library/remove",

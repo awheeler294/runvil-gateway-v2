@@ -64,6 +64,10 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             crate::log::Secrets::default(),
             Arc::new(Vec::new),
         )),
+        monitor: Arc::new(crate::log::monitor::Monitor::new(
+            true,
+            crate::log::Secrets::default(),
+        )),
     }
 }
 

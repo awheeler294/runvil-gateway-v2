@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { LlamaReleaseNoteLink, ModelListEntry, NamedEntry, OnlineModelListEntry, Operation } from "./api-2.ts";
-import type { SecretStatus, SettingEntry, Source, Source2, StagedChange, StagedVia, Variable } from "./api-3.ts";
+import type { ModelListEntry, NamedEntry, OnlineModelListEntry } from "./api-2.ts";
+import type { SecretStatus, SettingEntry, Source, Source2, StagedChange, StagedVia, Status2, Variable } from "./api-3.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -76,6 +76,11 @@ export interface Card {
   total_bytes: number;
   free_bytes: number;
   integrated: boolean | null;
+}
+
+/** `DELETE /admin/requests`'s answer (S-21.23). */
+export interface Cleared {
+  cleared: boolean;
 }
 
 /** `GET /admin/config`'s body (S-2.6). */
@@ -273,6 +278,34 @@ export interface EndpointStaged {
   endpoint: Endpoint;
 }
 
+/** A row as the routes show it (S-21.15). */
+export interface Entry {
+  id: string;
+  route: string;
+  method: string;
+  model: string | null;
+  with_key: boolean;
+  kind: string;
+  status: Status2;
+  started_at: number;
+  updated_at: number;
+  finished_at: number | null;
+  duration_ms: number;
+  prompt_preview: string;
+  reply_preview: string;
+  prompt_truncated: boolean;
+  reply_truncated: boolean;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  tokens_per_second: number | null;
+  prompt_tokens_per_second: number | null;
+  decode_ms: number | null;
+  first_token_ms: number | null;
+  stop_reason: string | null;
+  error: string | null;
+}
+
 /** How an entry differs from what runs (E-1.6). */
 export type EntryPending = "added" | "changed" | "removed";
 
@@ -308,6 +341,36 @@ export type ErrorType = "authentication_error" | "invalid_request_error" | "rate
 
 /** A log's family (S-21.5). */
 export type Family = "llama-server" | "gateway";
+
+/** One row in full (S-21.22). */
+export interface Full {
+  id: string;
+  route: string;
+  method: string;
+  model: string | null;
+  with_key: boolean;
+  kind: string;
+  status: Status2;
+  started_at: number;
+  updated_at: number;
+  finished_at: number | null;
+  duration_ms: number;
+  prompt_preview: string;
+  reply_preview: string;
+  prompt_truncated: boolean;
+  reply_truncated: boolean;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  tokens_per_second: number | null;
+  prompt_tokens_per_second: number | null;
+  decode_ms: number | null;
+  first_token_ms: number | null;
+  stop_reason: string | null;
+  error: string | null;
+  reply: string;
+  prompt: string | null;
+}
 
 /** `GET /health`'s body (C-2.1). */
 export interface Health {
@@ -379,66 +442,6 @@ export interface Listed {
   sources: Source2[];
   default_source_id: string | null;
   log_dir: string;
-}
-
-/** One backend and the latest release's build of it for this computer. */
-export interface LlamaBuildOption {
-  backend: string;
-  available: boolean;
-  unavailable_reason: string | null;
-  release_tag: string;
-  asset: string | null;
-  download_size_bytes: number | null;
-}
-
-/** `GET /admin/llama/backend`'s answer (S-13.31). */
-export interface LlamaBuilds {
-  supported: boolean;
-  reason: string | null;
-  source: string;
-  backend: string | null;
-  automatic: string;
-  installed_tag: string | null;
-  backend_choice: string;
-  backend_choice_applied: boolean;
-  options: LlamaBuildOption[];
-  error: string | null;
-  job: LlamaJob;
-}
-
-/** `POST /admin/llama/install`'s body (S-13.42), for the OpenAPI document only: [`parse`] reads the body itself, so its refusals keep the spec's words. The body may be empty. */
-export interface LlamaInstallRequest {
-  backend?: string | null;
-  confirm_large?: boolean | null;
-  replace?: boolean | null;
-}
-
-/** `POST /admin/llama/install`'s answer (S-13.42). */
-export interface LlamaInstallStarted {
-  started: boolean;
-  job: LlamaJob;
-}
-
-/** The job as the routes show it (S-13.26). */
-export interface LlamaJob {
-  state: JobState;
-  operation: Operation | null;
-  requested_backend: string | null;
-  message: string | null;
-  from_tag: string | null;
-  to_tag: string | null;
-  reload_required: boolean | null;
-  error: string | null;
-  progress: number | null;
-  phase: string | null;
-  started_at: string | null;
-  finished_at: string | null;
-}
-
-/** One change (S-13.29). */
-export interface LlamaReleaseChange {
-  summary: string;
-  links: LlamaReleaseNoteLink[];
 }
 
 export * from "./api-2.ts";

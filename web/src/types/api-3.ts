@@ -3,7 +3,89 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { ProgressSummary, Ram } from "./api-2.ts";
+import type { NamedEntry } from "./api-2.ts";
+
+/** A write's answer (E-1.6). */
+export interface ProfileStaged {
+  staged: string[];
+  revision: string;
+  profile: NamedEntry;
+}
+
+/** A [[profile]] entry's keys: name and models, the [[local_model]] and [[stt_model]] entries it loads at start-up, in order. */
+export type ProfileValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type ProfileWriteResult = ProfileStaged | DryRunAnswer;
+
+/** `GET /admin/profiles`'s body (C-7.1). */
+export interface Profiles {
+  profiles: string[];
+}
+
+/** The summary: exactly the contract's two fields (C-7.4). */
+export interface ProgressSummary {
+  busy: boolean;
+  text: string;
+}
+
+/** The slots, running requests, waiting requests and free slots of the loaded local models (S-21.21, decision 574). */
+export interface Queue {
+  capacity: number;
+  active: number;
+  queued: number;
+  free: number;
+}
+
+/** The computer's memory: total, and available ("free"). */
+export interface Ram {
+  total_bytes: number;
+  free_bytes: number;
+}
+
+/** `POST /admin/library/remove-preview`'s answer (S-19.28). */
+export interface RemovalPreview {
+  repo: string;
+  version: string | null;
+  freed_bytes: number;
+}
+
+/** What to preview the removal of (S-19.28). */
+export interface RemovePreviewRequest {
+  repo: string;
+  version?: string | null;
+}
+
+/** The model to remove (S-19.24). */
+export interface RemoveRequest {
+  model: string;
+}
+
+/** `POST /admin/library/remove`'s answer (S-19.24). */
+export interface RemovedModel {
+  removed: string;
+  freed_bytes: number;
+}
+
+/** Why a read starts again from the end of the log (S-21.6). */
+export type Reset = "initial" | "cursor_stale" | "rotated" | "truncated";
+
+/** What to show in the file manager (S-19.31). */
+export interface RevealRequest {
+  model?: string | null;
+  path?: string | null;
+}
+
+/** `POST /admin/reveal`'s answer (S-19.31). */
+export interface Revealed {
+  path: string;
+}
+
+/** `POST /admin/config-revert`'s answer (S-2.10). */
+export interface RevertAnswer {
+  reverted: string[];
+  revision: string;
+}
 
 /** One scan folder in the report (S-19.18). */
 export interface ScanFolder {
@@ -174,6 +256,9 @@ export type StagedVia = "admin_api";
 
 /** What a read found (S-21.6, S-21.9). */
 export type Status = "ok" | "empty" | "unreadable";
+
+/** Where a row stands (S-21.19). */
+export type Status2 = "running" | "completed" | "error" | "cancelled";
 
 /** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
 export interface StatusReport {

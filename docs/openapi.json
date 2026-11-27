@@ -7366,6 +7366,219 @@
         }
       }
     },
+    "/admin/requests": {
+      "get": {
+        "operationId": "list_requests",
+        "description": "Lists the recent chats the Gateway recorded, newest first, with the start of each prompt and reply, tokens and speed, and what the local models are doing now. It only reads; keys are shown as `<redacted>`. Recent chats are kept in memory only. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To see one chat whole, use read_request; to empty the list, use clear_requests.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the local models are doing and the recorded chats.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed2"
+                },
+                "example": {
+                  "status": "ready",
+                  "server_time": 1795000010.0,
+                  "active_model": "qwen3-8b",
+                  "context_length": 32768,
+                  "active_requests": 0,
+                  "queue": {
+                    "capacity": 1,
+                    "active": 0,
+                    "queued": 0,
+                    "free": 1
+                  },
+                  "enabled": true,
+                  "entries": [
+                    {
+                      "id": "mon-0123456789abcdef0123456789abcdef",
+                      "route": "/v1/chat/completions",
+                      "method": "POST",
+                      "model": "qwen3-8b",
+                      "with_key": true,
+                      "kind": "request",
+                      "status": "completed",
+                      "started_at": 1795000000.125,
+                      "updated_at": 1795000002.5,
+                      "finished_at": 1795000002.5,
+                      "duration_ms": 2375,
+                      "prompt_preview": "system: Answer briefly.\n\nuser: What is the capital of France?",
+                      "reply_preview": "Paris.",
+                      "prompt_truncated": false,
+                      "reply_truncated": false,
+                      "prompt_tokens": 24,
+                      "completion_tokens": 3,
+                      "total_tokens": 27,
+                      "tokens_per_second": 41.5,
+                      "prompt_tokens_per_second": 910.2,
+                      "decode_ms": 72.3,
+                      "first_token_ms": 180,
+                      "stop_reason": "stop",
+                      "error": null
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clear_requests",
+        "description": "Empties the list of recorded chats: every finished chat is dropped and cannot be read again; chats still running stay and are recorded to their end. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To look at the list first, use list_requests.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The finished chats were dropped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cleared"
+                },
+                "example": {
+                  "cleared": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/requests/{id}": {
+      "get": {
+        "operationId": "read_request",
+        "description": "Gives one recorded chat whole: its prompt as text, the reply as gathered (at most 12,000 characters), tokens and speed. It only reads; keys are shown as `<redacted>`. Only the Settings page, opened in a browser from the tray, may call it: the key alone is refused. To list the chats, use list_requests.",
+        "tags": [
+          "Logs, monitoring and statistics"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The chat's id, as list_requests or a reply's X-Runvil-Monitor-Id header gives it.",
+            "example": "mon-0123456789abcdef0123456789abcdef"
+          },
+          {
+            "name": "include_prompt",
+            "in": "query",
+            "description": "`false` to leave the prompt out; `true` when left out.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "false"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chat, with its prompt and reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Full"
+                },
+                "example": {
+                  "id": "mon-0123456789abcdef0123456789abcdef",
+                  "route": "/v1/chat/completions",
+                  "method": "POST",
+                  "model": "qwen3-8b",
+                  "with_key": true,
+                  "kind": "request",
+                  "status": "completed",
+                  "started_at": 1795000000.125,
+                  "updated_at": 1795000002.5,
+                  "finished_at": 1795000002.5,
+                  "duration_ms": 2375,
+                  "prompt_preview": "system: Answer briefly.\n\nuser: What is the capital of France?",
+                  "reply_preview": "Paris.",
+                  "prompt_truncated": false,
+                  "reply_truncated": false,
+                  "prompt_tokens": 24,
+                  "completion_tokens": 3,
+                  "total_tokens": 27,
+                  "tokens_per_second": 41.5,
+                  "prompt_tokens_per_second": 910.2,
+                  "decode_ms": 72.3,
+                  "first_token_ms": 180,
+                  "stop_reason": "stop",
+                  "error": null,
+                  "reply": "Paris.",
+                  "prompt": "system: Answer briefly.\n\nuser: What is the capital of France?"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/reveal": {
       "post": {
         "operationId": "reveal_model",
@@ -9492,6 +9705,19 @@
         ],
         "description": "One graphics card (S-12.9)."
       },
+      "Cleared": {
+        "type": "object",
+        "properties": {
+          "cleared": {
+            "type": "boolean",
+            "description": "Always true."
+          }
+        },
+        "required": [
+          "cleared"
+        ],
+        "description": "`DELETE /admin/requests`'s answer (S-21.23)."
+      },
       "ConfigAnswer": {
         "type": "object",
         "properties": {
@@ -10364,6 +10590,183 @@
         ],
         "description": "A connect's answer (S-16.27)."
       },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`mon-` and 32 lower-case hexadecimal digits."
+          },
+          "route": {
+            "type": "string",
+            "description": "The path asked."
+          },
+          "method": {
+            "type": "string",
+            "description": "`POST`."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `model` the request sent, or null."
+          },
+          "with_key": {
+            "type": "boolean",
+            "description": "Whether it came with the key or the sign-in cookie."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`request`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status2",
+            "description": "`running`, `completed`, `error` or `cancelled`."
+          },
+          "started_at": {
+            "type": "number",
+            "format": "double",
+            "description": "When it arrived, in seconds since 1970."
+          },
+          "updated_at": {
+            "type": "number",
+            "format": "double",
+            "description": "When it last changed, in seconds since 1970."
+          },
+          "finished_at": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "When it ended, in seconds since 1970; null while running."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Milliseconds to its end, or to now while running."
+          },
+          "prompt_preview": {
+            "type": "string",
+            "description": "The prompt's first 360 characters."
+          },
+          "reply_preview": {
+            "type": "string",
+            "description": "The reply's first 360 characters."
+          },
+          "prompt_truncated": {
+            "type": "boolean",
+            "description": "Whether the preview is shorter than the prompt, or the full prompt\nwas let go."
+          },
+          "reply_truncated": {
+            "type": "boolean",
+            "description": "Whether the reply passed 12,000 characters, or its gathering\nstopped to keep the monitor's memory within its limit."
+          },
+          "prompt_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "From the reply's usage, else the model server's timings."
+          },
+          "completion_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "From the reply's usage, else the model server's timings."
+          },
+          "total_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Their sum when either is known."
+          },
+          "tokens_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `predicted_per_second`."
+          },
+          "prompt_tokens_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `prompt_per_second`."
+          },
+          "decode_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `predicted_ms`."
+          },
+          "first_token_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "For a stream: milliseconds from arrival to the first text."
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first choice's `finish_reason`, or Anthropic's `stop_reason`."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The error's message, at most 1,000 characters."
+          }
+        },
+        "required": [
+          "id",
+          "route",
+          "method",
+          "model",
+          "with_key",
+          "kind",
+          "status",
+          "started_at",
+          "updated_at",
+          "finished_at",
+          "duration_ms",
+          "prompt_preview",
+          "reply_preview",
+          "prompt_truncated",
+          "reply_truncated",
+          "prompt_tokens",
+          "completion_tokens",
+          "total_tokens",
+          "tokens_per_second",
+          "prompt_tokens_per_second",
+          "decode_ms",
+          "first_token_ms",
+          "stop_reason",
+          "error"
+        ],
+        "description": "A row as the routes show it (S-21.15)."
+      },
       "EntryPending": {
         "oneOf": [
           {
@@ -10525,6 +10928,196 @@
           }
         ],
         "description": "A log's family (S-21.5)."
+      },
+      "Full": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`mon-` and 32 lower-case hexadecimal digits."
+          },
+          "route": {
+            "type": "string",
+            "description": "The path asked."
+          },
+          "method": {
+            "type": "string",
+            "description": "`POST`."
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `model` the request sent, or null."
+          },
+          "with_key": {
+            "type": "boolean",
+            "description": "Whether it came with the key or the sign-in cookie."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`request`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status2",
+            "description": "`running`, `completed`, `error` or `cancelled`."
+          },
+          "started_at": {
+            "type": "number",
+            "format": "double",
+            "description": "When it arrived, in seconds since 1970."
+          },
+          "updated_at": {
+            "type": "number",
+            "format": "double",
+            "description": "When it last changed, in seconds since 1970."
+          },
+          "finished_at": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "When it ended, in seconds since 1970; null while running."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Milliseconds to its end, or to now while running."
+          },
+          "prompt_preview": {
+            "type": "string",
+            "description": "The prompt's first 360 characters."
+          },
+          "reply_preview": {
+            "type": "string",
+            "description": "The reply's first 360 characters."
+          },
+          "prompt_truncated": {
+            "type": "boolean",
+            "description": "Whether the preview is shorter than the prompt, or the full prompt\nwas let go."
+          },
+          "reply_truncated": {
+            "type": "boolean",
+            "description": "Whether the reply passed 12,000 characters, or its gathering\nstopped to keep the monitor's memory within its limit."
+          },
+          "prompt_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "From the reply's usage, else the model server's timings."
+          },
+          "completion_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "From the reply's usage, else the model server's timings."
+          },
+          "total_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "Their sum when either is known."
+          },
+          "tokens_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `predicted_per_second`."
+          },
+          "prompt_tokens_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `prompt_per_second`."
+          },
+          "decode_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The model server's `predicted_ms`."
+          },
+          "first_token_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0,
+            "description": "For a stream: milliseconds from arrival to the first text."
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first choice's `finish_reason`, or Anthropic's `stop_reason`."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The error's message, at most 1,000 characters."
+          },
+          "reply": {
+            "type": "string",
+            "description": "The gathered reply, at most 12,000 characters."
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The prompt text, or null when not asked for or let go."
+          }
+        },
+        "required": [
+          "id",
+          "route",
+          "method",
+          "model",
+          "with_key",
+          "kind",
+          "status",
+          "started_at",
+          "updated_at",
+          "finished_at",
+          "duration_ms",
+          "prompt_preview",
+          "reply_preview",
+          "prompt_truncated",
+          "reply_truncated",
+          "prompt_tokens",
+          "completion_tokens",
+          "total_tokens",
+          "tokens_per_second",
+          "prompt_tokens_per_second",
+          "decode_ms",
+          "first_token_ms",
+          "stop_reason",
+          "error",
+          "reply",
+          "prompt"
+        ],
+        "description": "One row in full (S-21.22)."
       },
       "Health": {
         "type": "object",
@@ -10844,6 +11437,75 @@
           "log_dir"
         ],
         "description": "`GET /admin/logs/sources`'s answer (S-21.5)."
+      },
+      "Listed2": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`generating` while any row runs, else `ready` with a local model\nloaded, else `idle`."
+          },
+          "server_time": {
+            "type": "number",
+            "format": "double",
+            "description": "Now, in seconds since 1970."
+          },
+          "active_model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first loaded local model, or null."
+          },
+          "context_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Its context, or null."
+          },
+          "active_requests": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "How many rows are running."
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Queue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The loaded local models' slots, or null when none is loaded."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "`[server] request_monitor`."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "description": "The rows, newest first, without their full prompt and reply."
+          }
+        },
+        "required": [
+          "status",
+          "server_time",
+          "active_model",
+          "context_length",
+          "active_requests",
+          "queue",
+          "enabled",
+          "entries"
+        ],
+        "description": "`GET /admin/requests`'s answer (S-21.21)."
       },
       "LlamaBuildOption": {
         "type": "object",
@@ -12808,6 +13470,42 @@
         ],
         "description": "The summary: exactly the contract's two fields (C-7.4)."
       },
+      "Queue": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Their request slots."
+          },
+          "active": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Their running requests."
+          },
+          "queued": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Their waiting requests (none until waiting lines exist, S-8.12)."
+          },
+          "free": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Their free slots."
+          }
+        },
+        "required": [
+          "capacity",
+          "active",
+          "queued",
+          "free"
+        ],
+        "description": "The slots, running requests, waiting requests and free slots of the\nloaded local models (S-21.21, decision 574)."
+      },
       "Ram": {
         "type": "object",
         "properties": {
@@ -13828,6 +14526,31 @@
           }
         ],
         "description": "What a read found (S-21.6, S-21.9)."
+      },
+      "Status2": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "running",
+            "description": "Its reply has not been sent yet."
+          },
+          {
+            "type": "string",
+            "const": "completed",
+            "description": "The reply ended normally."
+          },
+          {
+            "type": "string",
+            "const": "error",
+            "description": "The reply was an error, carried an error event or broke."
+          },
+          {
+            "type": "string",
+            "const": "cancelled",
+            "description": "The request was stopped, or the caller went away first."
+          }
+        ],
+        "description": "Where a row stands (S-21.19)."
       },
       "StatusReport": {
         "type": "object",

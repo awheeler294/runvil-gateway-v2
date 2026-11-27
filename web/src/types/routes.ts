@@ -41,6 +41,8 @@ export interface Routes {
     | "/admin/profiles"
     | `/admin/profiles/${string}`
     | "/admin/progress"
+    | "/admin/requests"
+    | `/admin/requests/${string}`
     | "/admin/schema"
     | "/admin/secrets"
     | `/admin/settings/${string}`
@@ -104,6 +106,7 @@ export interface Routes {
     | "/admin/local-models"
     | "/admin/models"
     | `/admin/profiles/${string}`
+    | "/admin/requests"
     | `/admin/secrets/${string}`;
 }
 

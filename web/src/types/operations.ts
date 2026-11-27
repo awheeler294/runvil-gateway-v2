@@ -1,7 +1,7 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
 // Each operation's answer when it works, and its request body (E-2.1).
 
-import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApplyAnswer, CancelledDownload, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, Listed, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
+import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApplyAnswer, CancelledDownload, Cleared, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Full, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, Listed, Listed2, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
 
 export type ListAliasesAnswer = Aliases;
 export type AddAliasAnswer = DryRunAnswer;
@@ -96,6 +96,9 @@ export type ReplaceProfileBody = ProfileValues;
 export type UpdateProfileAnswer = ProfileWriteResult;
 export type UpdateProfileBody = ProfileValues;
 export type RemoveProfileAnswer = ProfileRemoveResult;
+export type ListRequestsAnswer = Listed2;
+export type ClearRequestsAnswer = Cleared;
+export type ReadRequestAnswer = Full;
 export type RevealModelAnswer = Revealed;
 export type RevealModelBody = RevealRequest;
 export type GetConfigSchemaAnswer = Record<string, unknown>;

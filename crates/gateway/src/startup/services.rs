@@ -265,6 +265,19 @@ pub(super) fn logs(
     ))
 }
 
+/// The request monitor (S-21.14), recording while `[server]
+/// request_monitor` is on, hiding the Gateway's key and the saved keys by
+/// value when read (decision 579).
+pub(super) fn monitor(
+    settings: &settings::Settings,
+    secrets: &Secrets,
+) -> Arc<crate::log::monitor::Monitor> {
+    Arc::new(crate::log::monitor::Monitor::new(
+        settings.request_monitor,
+        secrets.clone(),
+    ))
+}
+
 /// This run's sign-in secret (S-3.3). The sign-in cookie's value for `key`
 /// is hidden by value from every log line and log route from now on, like
 /// the key itself (S-3.15, S-21.28).

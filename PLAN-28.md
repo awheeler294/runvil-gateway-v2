@@ -269,6 +269,8 @@ and `timings` in 17.6 and 17.8).
 
 Accepted from the 17.4 build and review (conductor, 2026-11-27): **580** `lines` counts whole lines in the file (SPEC-QUESTIONS row 58); **581** EXPORT_WARNINGS.txt only when a log was left out; **582** the cookie with the right key is let in, a wrong key is refused even with the cookie; **583** a follow read never starts mid-line (it skips to the next line start); **584** a list or read past its time limit is 500 `blocking_task_failed`; **585** a second export waits (429) until the first one's work really ends; **586** the sign-in cookie's value is hidden in logs like the key.
 
+Accepted from the 17.5 build and review (conductor, 2026-11-27): **587** running rows first, then finished ones by finish time; **588** a model's slots are its `parallel` setting, else 1, until S-8.11; **589** a whole reply is gathered up to 4 MiB, and all running rows together gather at most 64 MiB (past it a row is marked cut; the reply itself is never touched); **590** a tool call is written "Tool call: name(arguments"; **591** `include_prompt` other than true or false is 400; **592** a caller who left is "cancelled" with no error; **593** a monitor read past 10 s is 500 `blocking_task_failed`; **594** the model name and stop reason are kept to 256 characters and hidden like prompts.
+
 ## Question for the owner
 
 Conductor: built meanwhile as recommended (decision 579, open for the owner): the monitor hides the Gateway's own key and the saved keys by their exact value, and leaves other text as written.
@@ -363,3 +365,87 @@ then), the screen (17.6, 17.7) and the speed lines.
   (plain, or built to make the rules look far ahead) is masked within
   5 s in a test build (about 0.5 s seen). They also check that an 8 MiB
   log exports within 60 s (about 5.5 s seen).
+
+## Done: 17.5 (milestone 17.5)
+
+Parts 17.6 and 17.7 of this plan, behind the scenes only (no screen).
+
+**What the Gateway now does.**
+- **Recording (S-21.14 to S-21.20, S-21.24).** While `[server]
+  request_monitor` is on (the default), every `POST /v1/chat/completions`
+  whose body is a JSON object is recorded in memory. This covers local and
+  online models, keyless callers too, and requests the route refuses (kept
+  with their error). A body that is not a JSON object is not recorded.
+  - The prompt is kept as readable text (roles, `[image]`, `[tool calls]`),
+    never the body, headers or picture data.
+  - The reply is gathered as it passes to the caller, never held back: text,
+    tool calls ("Tool call: name(arguments", on a line of their own), usage,
+    else the model server's `timings`, the stop reason and the time to the
+    first word for a stream.
+  - Each row ends completed, error (a status that is not 2xx, an error
+    event, a body that broke) or cancelled (`request_cancelled`, or the
+    caller gone before the end).
+  - The reply carries `X-Runvil-Monitor-Id`.
+  - The reading of replies for `/v1/completions`, `/v1/messages` and
+    `/v1/responses` is built too; those routes are recorded once they exist.
+- **What is kept.**
+  - Running rows and the newest 50 finished rows. Running rows are listed
+    first, then finished rows by when they finished.
+  - Full prompts up to 64 MiB in all; older full prompts are let go, and
+    their preview stays.
+  - Replies up to 12,000 characters and errors up to 1,000.
+  - A whole reply is gathered up to 4 MiB; a longer one passes on with its
+    text not gathered.
+  - Nothing is ever written to disk or to the log.
+- **Keys (decision 579).** When a row is read, the Gateway's key, the saved
+  keys and the sign-in cookie are hidden by exact value, also ones saved
+  later. Other text is left as written.
+- **`request_monitor` (S-2.21).** It takes effect at the next request after
+  an apply.
+- **Routes (S-21.21 to S-21.23, S-21.2 now whole).** All are for this
+  computer with the sign-in cookie only. Cross-site requests are refused.
+  - `GET /admin/requests` gives status, active model and context, the queue
+    and the rows. The queue's slots are each model's `parallel`, else 1, and
+    none waiting until the waiting lines exist (S-21.21 stays partly built).
+  - `GET /admin/requests/{id}` gives one row with its reply and prompt.
+    `include_prompt=false` leaves the prompt out; any other value is a 400.
+    An unknown id is 404 `request_not_found`.
+  - `DELETE /admin/requests` drops the finished rows. Try it shows it as
+    "red", so it asks first.
+  - Reading runs off the request threads within 10 s; past that it gives
+    500 `blocking_task_failed`.
+- **Found while building.** When a reply has a known length, the server
+  stops reading at its last byte and drops the body without reaching its
+  end. A row now ends at that last byte, so it is not wrongly marked
+  cancelled.
+
+**Files.**
+- New: `log/monitor.rs` and `log/monitor/{row,prompt,reply,keep,watch,routes}.rs`
+  with their tests, `log/monitor/examples/*.json`, `chat/monitor-tests.rs`,
+  `gateway-conformance/tests/requests.rs`.
+- Changed: `chat.rs`, `http/gate.rs`, `log.rs`, `log/mask.rs` (exact-value
+  hiding split out as `hide_values`), `llama/models/launched.rs`
+  (`serving`), `settings.rs`, `settings/server.rs`,
+  `settings/apply/effects.rs`, `startup.rs` (one doc paragraph reflowed to
+  stay at 500 lines), `startup/services.rs`, the route-list and gate tests,
+  `docs/openapi.json`, `web/src/types/*` (`web/dist` unchanged by a fresh
+  build), `web/tests/try-it-guard.test.ts` (102 routes), `not-yet-built.txt`.
+
+**Left:** the speed lines (part 17.8), the screen (17.9, 17.10); S-21.14 and
+S-21.21 stay partly built as not-yet-built.txt says. The fake model server
+was not given `timings` (optional; the inside tests cover them).
+
+**Review fixes (17.5).**
+- All running recordings together hold at most 64 MiB while gathering
+  replies (line buffers, whole replies, error answers and gathered text).
+  Past that, a row stops gathering and shows `reply_truncated`; the reply
+  itself passes on unchanged.
+- The model name and the stop reason are kept to 256 characters, with keys
+  hidden by value when read, like the prompt and the reply.
+- The prompt text is copied once when a row starts.
+- Token sums never overflow; they stop at the largest number.
+- A stream ends its row at `data: [DONE]` (or Anthropic's `message_stop`).
+  A caller that leaves after that point still gets a completed row.
+- Accepted: `include_prompt` other than true/false is a 400; a caller gone
+  early is "cancelled" with no error message; a read past 10 s is 500
+  `blocking_task_failed`.

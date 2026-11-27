@@ -114,26 +114,51 @@ impl Relay {
     }
 }
 
-/// Answers `POST /v1/chat/completions`.
+/// Answers `POST /v1/chat/completions`. A body that is a JSON object is
+/// recorded in the request monitor while it is on, refused or not, and
+/// its reply carries the row's id (S-21.14, S-21.24); recording never
+/// changes the answer.
 async fn completions(gate: &Gate, request: Request) -> Response {
-    match answer(gate, request).await {
-        Ok(response) => response,
-        Err(error) => error.into_response(),
+    let arrived = std::time::Instant::now();
+    let credential = request.extensions().get::<Credential>().copied();
+    let route = request.uri().path().to_owned();
+    let body = match read_object(request).await {
+        Ok(body) => body,
+        Err(error) => return error.into_response(),
+    };
+    let with_key = matches!(credential, Some(Credential::Key | Credential::Cookie));
+    let recording = gate.monitor.start(&route, &body, with_key, arrived);
+    let response = answer(gate, credential, body, recording.as_ref())
+        .await
+        .unwrap_or_else(ApiError::into_response);
+    match recording {
+        Some(recording) => recording.reply(response),
+        None => response,
     }
 }
 
-/// The answer, or the failure before any reply started.
-async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
-    let credential = request.extensions().get::<Credential>();
-    let keyless = credential == Some(&Credential::Nothing);
-    // Forgiving names only with the key or the cookie (S-9.11, S-3.2).
-    let forgiving = matches!(credential, Some(Credential::Key | Credential::Cookie));
+/// The request's body, which must be a JSON object (S-4.2).
+async fn read_object(request: Request) -> Result<Map<String, Value>, ApiError> {
     let bytes = read_body(request).await?;
     let request: Value = serde_json::from_slice(&bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
-    let Value::Object(mut request) = request else {
-        return Err(ApiError::malformed("request body must be a JSON object"));
-    };
+    match request {
+        Value::Object(request) => Ok(request),
+        _ => Err(ApiError::malformed("request body must be a JSON object")),
+    }
+}
+
+/// The answer to `request`, let in by `credential`, or the failure before
+/// any reply started; `recording` learns the local model chosen.
+async fn answer(
+    gate: &Gate,
+    credential: Option<Credential>,
+    mut request: Map<String, Value>,
+    recording: Option<&crate::log::monitor::Recording>,
+) -> Result<Response, ApiError> {
+    let keyless = credential == Some(Credential::Nothing);
+    // Forgiving names only with the key or the cookie (S-9.11, S-3.2).
+    let forgiving = matches!(credential, Some(Credential::Key | Credential::Cookie));
     // `n` comes right after the body, before the model (S-5.2).
     online::count(&mut request)?;
     let name = match chosen(gate, &request, forgiving)? {
@@ -143,6 +168,9 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
             return online::answer(&gate.chat, &name, request, keyless, started).await;
         }
     };
+    if let Some(recording) = recording {
+        recording.chose_local(&name);
+    }
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
     // The first-word clock starts here (S-8.5).
@@ -307,3 +335,7 @@ fn ready(models: &Models, name: &str) -> Result<(Upstream, Option<bool>), ApiErr
 #[cfg(test)]
 #[path = "chat-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "chat/monitor-tests.rs"]
+mod monitor_tests;

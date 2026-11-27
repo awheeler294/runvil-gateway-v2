@@ -115,3 +115,17 @@ fn s2_9_s9_2_an_apply_keeps_what_the_file_said() {
     assert_eq!(list["data"][0]["quant"], "F16");
     assert_eq!(list["data"][0]["native_context"], 2048);
 }
+
+#[test]
+fn s21_21_serving_lists_ready_models_with_their_context_and_slots() {
+    let models = Models::new(["m".to_owned(), "other".to_owned()], 0);
+    assert!(models.serving().is_empty());
+    let mut started = entry(8192);
+    started.parallel = Some(3);
+    ready(&models, &started);
+    models.loading("other");
+    assert_eq!(models.serving(), vec![("m".to_owned(), Some(8192), 3)]);
+    // Without `parallel`, one slot until S-8.11's reported count (decision of 17.5).
+    ready(&models, &entry(4096));
+    assert_eq!(models.serving(), vec![("m".to_owned(), Some(4096), 1)]);
+}

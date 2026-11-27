@@ -64,12 +64,7 @@ const NAMES: &[&str] = &[
 /// Hides keys in `line`; `secrets` are hidden wherever their exact value
 /// appears.
 pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
-    let mut text = line.to_owned();
-    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
-        if text.contains(secret.as_str()) {
-            text = text.replace(secret.as_str(), REDACTED);
-        }
-    }
+    let mut text = hide_values(line, secrets);
     let rules: [Rule; 6] = [
         quoted_pair,
         quoted_after_name,
@@ -85,6 +80,19 @@ pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
     // a long line is read through once (`shapes::Seen`).
     let mut seen = shapes::Seen::default();
     rewrite(&text, |bytes, at| key_shape(bytes, at, &mut seen))
+}
+
+/// `text` with each of `secrets` hidden wherever its exact value appears,
+/// case kept (S-21.28); nothing else is changed. The request monitor hides
+/// keys this way only (decision 579).
+pub(crate) fn hide_values(text: &str, secrets: &[String]) -> String {
+    let mut text = text.to_owned();
+    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
+        if text.contains(secret.as_str()) {
+            text = text.replace(secret.as_str(), REDACTED);
+        }
+    }
+    text
 }
 
 /// A rule: given a line's bytes and a position, the span `(start, end)` to

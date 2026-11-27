@@ -21,7 +21,7 @@ function short(verdict: Verdict): string {
   return Object.entries(NO_TRY).find(([, words]) => words === verdict.reason)?.[0] ?? `unknown reason: ${verdict.reason}`;
 }
 
-/** Every route of the committed description and its verdict, written out (99 routes). */
+/** Every route of the committed description and its verdict, written out (102 routes). */
 const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/aliases": "reading",
   "POST /admin/aliases": "ask",
@@ -100,6 +100,10 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "PATCH /admin/profiles/{name}": "ask",
   "DELETE /admin/profiles/{name}": "ask",
   "GET /admin/progress": "endless",
+  // The request monitor (17.5): reading it is reading; clearing drops the finished chats for good, so it asks first (red).
+  "GET /admin/requests": "reading",
+  "DELETE /admin/requests": "red",
+  "GET /admin/requests/{id}": "reading",
   "POST /admin/reveal": "light",
   "GET /admin/schema": "reading",
   "GET /admin/secrets": "reading",
@@ -132,6 +136,6 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 99);
+  assert.equal(Object.keys(VERDICTS).length, 102);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
