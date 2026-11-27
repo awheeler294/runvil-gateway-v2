@@ -241,16 +241,19 @@ pub(crate) fn repo_of(name: &str) -> Option<(&str, &str)> {
     }
     let (repo, quant) = name.rsplit_once(':')?;
     let (org, model) = repo.split_once('/')?;
-    let part = |part: &str| {
-        !part.is_empty()
-            && part != "."
-            && part != ".."
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-    };
-    (part(org) && part(model) && org != "ollama" && !quant.trim().is_empty())
+    (shaped_part(org) && shaped_part(model) && org != "ollama" && !quant.trim().is_empty())
         .then_some((repo, quant))
+}
+
+/// Whether `part` is a part of S-9.18's repo shape: letters, digits, `-`,
+/// `_` and `.`, and not empty, `.` or `..`.
+pub(crate) fn shaped_part(part: &str) -> bool {
+    !part.is_empty()
+        && part != "."
+        && part != ".."
+        && part
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 /// Whether `name` is a location whose public name is `given`.

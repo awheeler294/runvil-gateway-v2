@@ -166,10 +166,10 @@ export interface ModelChatTemplate {
   chat_template: string | null;
 }
 
-/** `GET /admin/model-info`'s answer for a local model (S-9.17). */
+/** `GET /admin/model-info`'s answer: a local model's details (S-9.17), or what Hugging Face says about a repo not on the computer (S-9.18). */
 export interface ModelInfo {
   model: string;
-  name: string;
+  name: string | null;
   vision: boolean;
   embedding: boolean;
   gguf: boolean;
@@ -178,7 +178,7 @@ export interface ModelInfo {
   size_bytes: number | null;
   downloaded: boolean;
   loaded: boolean;
-  load_settings: LoadSettings;
+  load_settings: LoadSettings | null;
 }
 
 /** The model list (C-5.1). */

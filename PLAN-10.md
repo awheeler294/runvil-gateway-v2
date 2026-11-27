@@ -269,20 +269,40 @@ Code placement (decision 504): no new code area.
 
 ## How you try it (after 16.37)
 
-1. Quit the Runvil tray icon, then swap in the new Gateway (the swap
-   installer, or `SWAP-IN-NEW-GATEWAY.cmd` until it is ready).
-2. Copy `%USERPROFILE%\.runvil\gateway.toml` to your desktop as a safe copy.
-   Open it in Notepad and add at the end, with your loaded model's exact
-   name in place of `unsloth/Qwen3-8B-GGUF:Q4_K_M`:
+**Before you start:** quit the Runvil tray icon, then swap in the new
+Gateway (the swap installer, or `SWAP-IN-NEW-GATEWAY.cmd` until it is
+ready).
+
+**A second name for a model (an alias):**
+1. Copy `%USERPROFILE%\.runvil\gateway.toml` to your desktop as a safe copy.
+2. Open the original in Notepad and add these three lines at the end. Put
+   your model's exact name in place of `unsloth/Qwen3-8B-GGUF:Q4_K_M`
+   (the Local page shows it):
    ```
    [[alias]]
    name = "my-model"
    model = "unsloth/Qwen3-8B-GGUF:Q4_K_M"
    ```
    Save and close.
-3. Start Workshop and load the model. Its model list now shows `my-model`
-   beside the model; choose it and chat as usual.
-4. To undo: put your safe copy back.
+3. Start Workshop and load the model. The model list now has `my-model`
+   beside it. Pick `my-model` and chat as usual: you get the same model.
+4. To undo, put your safe copy back.
+
+**Short names:** a model you loaded from a file now shows in Workshop by its
+short name (for example `Qwen3-8B-Q4_K_M`), not its full folder path. A
+model you downloaded also shows a second time under its plain name, without
+the quant (`unsloth/Qwen3-8B-GGUF`).
+
+**Asking about a model you have not downloaded:**
+1. Open the Gateway's Settings page in your browser, as usual.
+2. In the address bar, keep everything up to and including the port number,
+   then type after it
+   `/admin/model-info?model=unsloth/Qwen3-8B-GGUF:Q4_K_M` (any Hugging Face
+   model you have not downloaded) and press Enter.
+3. The page shows a short block of text. `"gguf": true` means the Gateway
+   can run that model; `"vision": true` means it can look at pictures;
+   `"embedding": true` means it is a model for searching text, not for
+   chat. Nothing is downloaded. If you are offline, all three say `false`.
 
 ## Done: 10 part a (milestone 16.33)
 
@@ -472,3 +492,48 @@ test of thinking and context moved to `models/entry_context.rs`.
 
 Left: the Hugging Face repo question (16.37); the folder keys of scan
 folders (with scan folders).
+
+## Done: 10 part (milestone 16.37)
+
+What the Gateway now does:
+- `GET /admin/model-info` for a name shaped `org/repo` or `org/repo:QUANT`
+  (each part, the quant too, letters, digits, `-`, `_`, `.`, not `.` or
+  `..`; accepted decision 1) that matches no local model asks Hugging Face
+  without downloading anything (S-9.18). The repo's file list gives `gguf`
+  and `vision` (a `.gguf` file whose path holds `mmproj`); the model API
+  (`/api/models/<org>/<repo>`, 15 seconds in all, at most 8 MiB read) gives
+  `embedding` (its tags or `pipeline_tag`). Both run side by side; any
+  failure reads as `false`. The answer: `name`, `native_context`,
+  `size_bytes` and `load_settings` `null`, `quant` the `QUANT` part or
+  `null`, `downloaded` and `loaded` `false` (`recommended_sampling` left out,
+  OVERNIGHT-DECISIONS.md 8).
+- The order is pinned: a repo with any quant on the computer is answered
+  from the preferred local one (16.36) and nothing is asked; only a name
+  that matches nothing local is asked. An alias is never asked (accepted
+  decision 4); other names stay 404.
+- The token is S-17.5's (the caller's header, else the owner's token only
+  with the sign-in cookie, else none), on both lookups; a bad header is 400
+  before anything is sent, checked only when Hugging Face is asked
+  (accepted decision 2). A refused token is read again without it (S-17.6),
+  one record per question. No token reaches an answer or the log.
+- The file list keeps its existing limits (16 MiB per page, 100,000
+  entries; accepted decision 3), and after review has the same 15 seconds
+  in all, every page together, so the whole question ends within 15
+  seconds (proposed decision: the spec gives no overall limit for it); a
+  list cut off reads as `false`.
+- The route's description and its `X-Runvil-HF-Token` header are in the API
+  document; the page's types now allow `name` and `load_settings` to be
+  `null` (the page reads neither).
+
+Files: new `hf/question.rs` (the two lookups), new `library/repo.rs` (the
+shape and the repo's details), `library/routes.rs`, `library.rs`,
+`library/names.rs` (the shared part check), `hf.rs`,
+`download/hub/refused.rs` (comments), `docs/openapi.json`,
+`web/src/types/api-2.ts`, not-yet-built.txt; the fake Hugging Face's new
+`page_wait_for` (a slow model page); tests in new `hf/question-tests.rs`,
+new `library/repo-tests.rs`, `docs-tests.rs`, `library-tests.rs`, and the
+new outside test `gateway-conformance/tests/hf/repo_question.rs`.
+
+Left of feature 10: the folder keys of scan folders (with scan folders).
+What other features owe stays in not-yet-built.txt (S-9.18's and S-9.17's
+`recommended_sampling`, feature 16; ModelScope as the source, S-17.1).

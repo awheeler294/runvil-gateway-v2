@@ -41,6 +41,7 @@ pub(crate) mod hide;
 mod known;
 pub(crate) mod names;
 pub(crate) mod remove;
+mod repo;
 pub(crate) mod reveal;
 mod routes;
 pub(crate) mod shared;
@@ -113,7 +114,8 @@ struct LoadSettings {
     tensor_split: Option<Vec<f64>>,
 }
 
-/// `GET /admin/model-info`'s answer for a local model (S-9.17).
+/// `GET /admin/model-info`'s answer: a local model's details (S-9.17), or
+/// what Hugging Face says about a repo not on the computer (S-9.18).
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -122,7 +124,7 @@ struct LoadSettings {
 #[schemars(rename = "ModelInfo")]
 pub(crate) struct Details {
     model: String,
-    name: String,
+    name: Option<String>,
     vision: bool,
     embedding: bool,
     gguf: bool,
@@ -131,7 +133,7 @@ pub(crate) struct Details {
     size_bytes: Option<u64>,
     downloaded: bool,
     loaded: bool,
-    load_settings: LoadSettings,
+    load_settings: Option<LoadSettings>,
 }
 
 /// A header read, with the file's size and modification time then.
@@ -426,7 +428,7 @@ impl Library {
         };
         Details {
             model: given,
-            name: public_name(&known.name),
+            name: Some(public_name(&known.name)),
             vision: known.vision,
             embedding: facts::embedding(header, &names),
             gguf: true,
@@ -440,14 +442,14 @@ impl Library {
             size_bytes: known.files.is_some().then_some(known.size),
             downloaded: known.files.is_some(),
             loaded: self.is_loaded(&known.name),
-            load_settings: LoadSettings {
+            load_settings: Some(LoadSettings {
                 context,
                 gpu_layers: None,
                 parallel: None,
                 extra_args: Vec::new(),
                 gpus: None,
                 tensor_split: None,
-            },
+            }),
         }
     }
 }

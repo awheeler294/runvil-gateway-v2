@@ -156,6 +156,9 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         }
         ["api", "models"] if read => super::pages::search(&shared.root, &config, &received),
         ["api", "models", org, repo] if read => {
+            if let Some(gate) = config.page_wait_for.as_deref() {
+                wait_for_gate(&shared.root, gate).await;
+            }
             // A gated repo's page is public; only its files are gated.
             let lookup = Lookup::new(&shared, &config, None, org, repo, "main", &[]);
             lookup.map_or_else(

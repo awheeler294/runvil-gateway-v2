@@ -76,3 +76,5 @@ on what's new. Newest last.
   With the key, a chat or load can name a model loosely (any letter case, `org/repo`, the folder's name, `:latest`); asking for a quant you don't have lists the ones you do. Apps without the key still need the exact name.
 - **16.36, feature 10 part d: one model by name, and short names in replies.**
   Apps can now ask about one model by name (`/v1/models/<name>`), name a downloaded model by just `org/repo`, and read a model's chat template; a chat with a model found on disk now names it by its short name in the reply, never its file path (your decision 512).
+- **16.37, feature 10 part e: asking about a model that isn't downloaded yet.**
+  Model details for a Hugging Face name like `org/repo` that isn't on the computer now ask Hugging Face whether it has GGUF files, a vision part, or is an embedding model, without downloading anything, within 15 seconds. Feature 10 is done except what later features bring.

@@ -5670,7 +5670,7 @@
     "/admin/model-info": {
       "get": {
         "operationId": "get_model_info",
-        "description": "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. It changes nothing. A model the Gateway does not know gets 404 `model_not_found`. To list every local model, use list_library instead.",
+        "description": "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. For a Hugging Face repo that is not on this computer (owner/repo or owner/repo:QUANT), it asks Hugging Face, without downloading anything, whether the repo has GGUF files, a vision part and an embedding model; what Hugging Face cannot answer reads as false, and the local fields are null. It changes nothing on this computer. Any other name the Gateway does not know gets 404 `model_not_found`. To list every local model, use list_library instead.",
         "tags": [
           "Models already on the computer"
         ],
@@ -5693,12 +5693,23 @@
           {
             "name": "model",
             "in": "query",
-            "description": "The model's name, as list_library gives it.",
+            "description": "The model's name, as list_library gives it, or a Hugging Face repo.",
             "required": true,
             "schema": {
               "type": "string"
             },
             "example": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+          },
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
           }
         ],
         "responses": {
@@ -11414,7 +11425,10 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vision": {
             "type": "boolean"
@@ -11454,7 +11468,14 @@
             "type": "boolean"
           },
           "load_settings": {
-            "$ref": "#/components/schemas/LoadSettings"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LoadSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11470,7 +11491,7 @@
           "loaded",
           "load_settings"
         ],
-        "description": "`GET /admin/model-info`'s answer for a local model (S-9.17)."
+        "description": "`GET /admin/model-info`'s answer: a local model's details (S-9.17), or\nwhat Hugging Face says about a repo not on the computer (S-9.18)."
       },
       "ModelList": {
         "type": "object",

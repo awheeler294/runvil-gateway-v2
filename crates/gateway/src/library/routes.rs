@@ -1,9 +1,10 @@
 //! The routes the library area signs up: `GET /admin/library` (S-9.7),
 //! `GET /admin/model-info?model=` (S-9.17) and `GET /admin/orphans`
 //! (S-19.27), for this computer only (C-10.4, S-3.4), with the key or the
-//! sign-in cookie (S-3.6), and `GET /admin/model-chat-template?model=`
-//! (S-9.19), for any computer with either. Only the sign-in cookie sees
-//! paths (S-3.9).
+//! sign-in cookie (S-3.6); model details for a Hugging Face repo that is no
+//! local model ask Hugging Face ([`super::repo`], S-9.18); and
+//! `GET /admin/model-chat-template?model=` (S-9.19), for any computer with
+//! either. Only the sign-in cookie sees paths (S-3.9).
 
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use serde_json::{Map, Value};
 
 use super::{Details, Row};
 use crate::auth::query_value;
+use crate::hf::TOKEN_PARAMETER;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
@@ -70,19 +72,20 @@ static MODEL_INFO: Route = Route {
     doc: Operation {
         id: "get_model_info",
         description: "Gives one local model's details: what it can do, its quantization, its native context, its size and the settings it would load with now. \
-            It changes nothing. \
-            A model the Gateway does not know gets 404 `model_not_found`. \
+            For a Hugging Face repo that is not on this computer (owner/repo or owner/repo:QUANT), it asks Hugging Face, without downloading anything, whether the repo has GGUF files, a vision part and an embedding model; what Hugging Face cannot answer reads as false, and the local fields are null. \
+            It changes nothing on this computer. \
+            Any other name the Gateway does not know gets 404 `model_not_found`. \
             To list every local model, use list_library instead.",
         tag: Tag::OnComputer,
         marks: Marks::READ,
         query: &[Parameter {
             name: "model",
-            description: "The model's name, as list_library gives it.",
+            description: "The model's name, as list_library gives it, or a Hugging Face repo.",
             required: true,
             schema: schema::<String>,
             example: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
         }],
-        headers: &[],
+        headers: &[TOKEN_PARAMETER],
         body: None,
         answers: &[Answer {
             status: 200,
@@ -117,9 +120,11 @@ fn library(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     })
 }
 
-/// `GET /admin/model-info?model=`: one local model's details (S-9.17).
+/// `GET /admin/model-info?model=`: one local model's details (S-9.17), or
+/// what Hugging Face says about a repo that is no local model (S-9.18).
 fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     let (parts, _) = request.into_parts();
+    let credential = parts.extensions.get::<Credential>().copied();
     let given = query_value(parts.uri.query().unwrap_or_default(), "model")
         .filter(|model| !model.is_empty());
     Box::pin(async move {
@@ -132,7 +137,12 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         if online(&given) || alias.as_deref().is_some_and(online) {
             return crate::chat::online::not_local(&given, false).into_response();
         }
-        // An alias whose model matches nothing names that model (S-9.10).
+        // An alias whose model matches nothing names that model (S-9.10);
+        // it is never asked of Hugging Face (decision 4 of 16.37).
+        let repo = alias
+            .is_none()
+            .then(|| super::repo::shape(&given))
+            .flatten();
         let missing = alias.map_or_else(|| given.clone(), |model| super::hide::public_name(&model));
         match Arc::clone(&gate.library).details(given.clone()).await {
             Ok(Some(details)) => json(
@@ -140,6 +150,24 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 serde_json::to_vec(&details).unwrap_or_default(),
             ),
             Err(reason) => failed(&format!("reading the model's details failed: {reason}")),
+            // Only once no local model matched (S-9.18).
+            Ok(None) if let Some(repo) = repo => {
+                // S-17.5's token; a bad header is 400 before anything is
+                // sent (decision 2 of 16.37).
+                let token = match gate.hf.token(&parts.headers, credential.as_ref()) {
+                    Ok(token) => token,
+                    Err(error) => return error.into_response(),
+                };
+                let facts = gate
+                    .hf
+                    .ask_about(token.as_deref(), &repo.org, &repo.repo)
+                    .await;
+                let details = Details::of_repo(given, repo.quant, facts);
+                json(
+                    StatusCode::OK,
+                    serde_json::to_vec(&details).unwrap_or_default(),
+                )
+            }
             Ok(None) => ApiError::new(
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,

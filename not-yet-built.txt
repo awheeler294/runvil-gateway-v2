@@ -61,7 +61,7 @@ S-3.4  partly built: the routes it lists that are not built yet join as they are
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
 S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, `/slots`, `/metrics`, the embedding model, the replies routes, the settings routes and the log routes (with S-21.2's cookie-only rule) come with those
 S-3.7  partly built: the other model-round routes (`/v1/completions`, `/v1/messages`, `/v1/responses`, embeddings: features 14 and 21); only chats are built
-S-3.8  partly built: `GET /admin/download-progress` (S-18.26) and S-9.18's question about a repo not on the computer (not built yet)
+S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
 S-3.12
@@ -210,8 +210,8 @@ S-9.12  partly built: requests by alias on the routes not built yet (the other r
 S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
 S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, and `expert_count` (for later features); use by loading (S-10, S-15)
-S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; `load_settings` gives only the context
-S-9.18
+S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; `load_settings` gives only the context
+S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECISIONS.md 8) is left out; the file list from ModelScope when it is the source (S-17.1)
 S-9.20
 S-9.21
 S-9.23
@@ -458,10 +458,9 @@ S-16.53
 S-16.54
 S-17.1
 S-17.2
-S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); callers other than the start-up download (S-9.18, S-15.41, S-17.17, request loads)
-S-17.5  partly built: S-9.18's question is not built yet
-S-17.6  partly built: questions about a repo not on the computer (S-9.18) and the Xet check (S-18.10), not built yet
-S-17.7  partly built: the notice in `/admin/status` (S-10.25); falling back to the files on the computer (S-18.7); a repo question (S-9.18)
+S-17.3  partly built: listing from ModelScope (S-17.1 always gives Hugging Face in the MVP); callers other than the start-up download and the question about a repo not on the computer (S-15.41, S-17.17, request loads)
+S-17.6  partly built: the Xet check (S-18.10), not built yet
+S-17.7  partly built: the notice in `/admin/status` (S-10.25); falling back to the files on the computer (S-18.7)
 S-17.15  partly built: ModelScope's fields (S-17.29) are not built yet
 S-17.16  partly built: calibration files other than names starting `imatrix`
 S-17.17  partly built: the list built from the computer when Hugging Face cannot be read (S-17.22, `from_disk` is always false); helper files in `download_bytes` (S-15.28); ModelScope (S-17.1)

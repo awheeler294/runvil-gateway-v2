@@ -147,6 +147,9 @@ fn e2_1_the_key_in_the_sign_in_link_is_marked_write_only() {
 fn reads_the_token(route: &Route) -> bool {
     (route.method == "POST"
         && matches!(route.pattern, "/admin/downloads" | "/admin/load-model"))
+        // Model details ask Hugging Face about a repo not on the computer
+        // (S-9.18).
+        || (route.method == "GET" && route.pattern == "/admin/model-info")
         // Saving the owner's token asks nothing of Hugging Face (S-17.8).
         || (route.pattern.starts_with("/admin/hf/") && route.pattern != "/admin/hf/token")
 }

@@ -418,7 +418,7 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
     let ask = || Arc::clone(&library).details("Same".to_owned());
     let found = ask().await.unwrap().unwrap();
     assert_eq!(
-        found.load_settings.context,
+        found.load_settings.as_ref().unwrap().context,
         Some(1),
         "none loaded: the first"
     );
@@ -436,7 +436,11 @@ async fn s9_10_a_public_name_finds_the_loaded_model_first() {
     };
     models.ready(&second, listing, upstream);
     let found = ask().await.unwrap().unwrap();
-    assert_eq!(found.load_settings.context, Some(2), "the loaded one");
+    assert_eq!(
+        found.load_settings.as_ref().unwrap().context,
+        Some(2),
+        "the loaded one"
+    );
     assert!(found.loaded);
 }
 
@@ -484,7 +488,7 @@ async fn s9_7_s9_17_a_hung_disk_is_waited_for_only_so_long() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(details.load_settings.context, Some(9));
+    assert_eq!(details.load_settings.as_ref().unwrap().context, Some(9));
     release.send(()).unwrap();
     blocked.await.unwrap();
     let listed = rows(&library, true).await;

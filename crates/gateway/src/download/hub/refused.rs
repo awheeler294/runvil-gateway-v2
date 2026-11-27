@@ -1,6 +1,7 @@
 //! A token Hugging Face refuses: reading again without it (S-17.6), for
 //! the reads of a load of `org/repo:QUANT`, a download from the download
-//! routes and a version list, each with a record of its own, forgotten when
+//! routes, a version list and a question about a repo not on the computer
+//! (S-9.18), each with a record of its own, forgotten when
 //! it ends. The relay, the token check, the search and model routes and a
 //! pinned link's file never go through here: their reads are sent once.
 //!
@@ -12,11 +13,11 @@
 //! S-17.6's warning; a 404 `EntryNotFound` the same, without the warning.
 //! Anything else: the first 401 is used, the record notes "failed too",
 //! and S-17.6's info line names the kind. Once "read without the token": in
-//! a load or a version list later reads go without the token first and only
-//! a 401 sends them again with it (a 401 then notes "failed too"); in a
-//! download they never carry it again (nor after "failed too": once
-//! refused, never again, S-18.14), and S-17.6's download line is logged
-//! once. No read is sent more than twice, and the token never goes
+//! a load, a version list or a repo question later reads go without the
+//! token first and only a 401 sends them again with it (a 401 then notes
+//! "failed too"); in a download they never carry it again (nor after
+//! "failed too": once refused, never again, S-18.14), and S-17.6's download
+//! line is logged once. No read is sent more than twice, and the token never goes
 //! anywhere it would not go anyway (S-17.4); the log names no token.
 
 use std::sync::{Mutex, PoisonError};
@@ -28,8 +29,8 @@ use super::{GetError, Hub, Redirects};
 /// How later reads go once the record notes "read without the token".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Retry {
-    /// A load or a version list: without the token first, with it again
-    /// only after a 401.
+    /// A load, a version list or a repo question: without the token first,
+    /// with it again only after a 401.
     Load,
     /// A download from the download routes: never with the token again.
     Download,

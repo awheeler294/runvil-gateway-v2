@@ -29,7 +29,7 @@
 //!   the same fields with `sha`, `disabled`, `usedStorage` and `siblings`;
 //!   with `blobs=true` each sibling also has `blobId`, `size` and, unless
 //!   listed without a checksum, `lfs` (`{"sha256", "size",
-//!   "pointerSize"}`).
+//!   "pointerSize"}`); held while [`HfConfig::page_wait_for`] says so.
 //! - `GET /<org>/<repo>/raw/main/<path>`: the file as text (the model
 //!   card, S-17.14, is `README.md`): 200 with `text/plain; charset=utf-8`,
 //!   or 404 with `X-Error-Code: EntryNotFound` when the repo has no such
@@ -120,6 +120,11 @@ pub struct HfConfig {
     /// the fake's folder, so a test decides when the check answers; at most
     /// a minute, then it goes on anyway.
     pub whoami_wait_for: Option<String>,
+    /// Hold each model page (`GET /api/models/<org>/<repo>`) until a file
+    /// of this name exists in the fake's folder, so a test decides when it
+    /// answers (a slow Hugging Face, S-9.18); at most a minute, then it goes
+    /// on anyway.
+    pub page_wait_for: Option<String>,
 }
 
 /// A repo's details on the search and model pages. Every field may be left
