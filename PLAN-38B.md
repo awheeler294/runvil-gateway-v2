@@ -437,3 +437,54 @@ them, S-11.2); an adapter's path has no longest length in the schema, its
 words say 1 to 512 characters with spaces around not counted (S-15.1). No
 other key is trimmed or case-folded before its check. Test:
 `e2_3_s11_2_s15_1_values_the_gateway_accepts_pass_the_schema`.
+
+## Done: 38b part (milestone 16.41)
+
+Feature 38b part c, Settings > API with the Routes tab.
+
+**What the Gateway now does.** The Settings page has an **API** item, last
+in its list (`#/settings/api`, order 90, decision 522). Opened in a browser,
+it looks like the approved sketch. You see "Runvil Gateway API", a version
+pill (the description's `info.version`), an "OpenAPI 3.1" pill, the note,
+and the pill tabs "Routes 95" and "Settings reference". Every route in the
+Gateway's own `/openapi.json` is listed, grouped by tag in the document's
+order. Only the first group is open, and a click opens or closes the
+others. Each row shows its method badge, path, name and marks; the marks
+are in plain words, with the code name on hover, and open routes get the
+green "No key needed". The filter box keeps a route only when every typed
+word appears in its method, path, name, group or description. While you
+type, every group left is open, "n of N" shows how many routes match, and
+"No route matches "…"." shows when none do. Clicking a route opens it:
+what it does, "Name for programs", "Sign in" (decision 518), its marks, a
+parameters table, the example request body, and the answers as status
+buttons ("refusal or failure" for the error answer, "No body." where there
+is none). A field the page can't read shows "—" and never breaks the list.
+The description is read once, with the sign-in cookie and never a key,
+through a new browser-only call in `core/api.ts` (`inBrowserOnly`, typed to
+`/openapi.json`). Inside Workshop's panel the section shows only "The API
+reference opens in a browser: open Settings from the tray." and asks for
+nothing (decision 519, C-8.4).
+
+**Files.** New: `web/src/services/api-docs.ts` (the reader and the filter),
+`web/src/parts/api/` (`register.ts`, `controller.ts`, `draw.ts`,
+`api.css`), `web/tests/api-docs.spec.ts`. Changed: `web/src/core/api.ts`
+(`inBrowserOnly`); `web/tests/caches.spec.ts` and
+`web/tests/llama-cpp.spec.ts` (Settings' list is now System, Engines,
+API); `web/dist`; `not-yet-built.txt` (E-2.4 is "partly built": the ID
+check needs that once E-2.4 has tests).
+
+**Tests.** Node: `e2_4_routes_grouped_by_tag_in_document_order`,
+`e2_4_filter_needs_every_word`, `e2_4_marks_in_plain_words`,
+`e2_4_a_bad_field_shows_a_dash`, `e2_4_panel_shows_only_the_line`,
+`e2_4_the_description_is_read_once_with_the_first_group_open`,
+`e2_4_filtering_opens_every_group_counts_and_says_when_nothing_matches`,
+`e2_4_a_route_opens_with_its_first_answer_and_the_answers_switch`,
+`e2_4_a_closed_section_shows_nothing_more`,
+`e2_4_the_description_is_read_only_in_a_browser`. Browser
+(`api-docs.spec.ts`, for the conductor to run): the list in a browser, the
+filter and nothing matching, an opened route and its answers, and the
+panel's one line with no call.
+
+**Left.** 16.42: the Settings reference tab (a placeholder line until
+then). 16.43: `/docs` and "Open in a new tab ↗" (not shown yet, since
+`/docs` doesn't exist).

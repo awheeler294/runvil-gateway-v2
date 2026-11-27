@@ -84,3 +84,5 @@ on what's new. Newest last.
   The Gateway now describes every setting in its settings file (type, range, default, when a change takes effect) at `/admin/schema` and in `docs/config.schema.json`; the Settings > API screen will show it.
 - **16.40, feature 38b part b: every model and connection entry described too.**
   The settings description now covers the model, alias, connection, profile and speech entries as well, every key with its words from the spec; it never refuses a file the Gateway itself accepts.
+- **16.41, feature 38b part c: Settings > API, the routes.**
+  Settings now has an API section listing every route of the Gateway, grouped and searchable, with each route's details and examples (your approved sketch); inside Workshop's panel it tells you to open Settings from the tray.

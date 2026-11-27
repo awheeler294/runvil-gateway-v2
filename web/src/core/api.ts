@@ -182,6 +182,27 @@ export async function send<M extends Method>(
   return usable() ? answer : undefined;
 }
 
+/**
+ * The documented routes outside `/admin/` the page reads, in a browser only:
+ * the API description (E-2.1), for Settings > API, which stands in for
+ * `/docs` (decision 512). Workshop's proxy forwards only `/admin/` routes
+ * (C-8.4), so inside its panel these are never asked for.
+ */
+export type BrowserOnlyPath = Extract<Routes["GET"], "/openapi.json">;
+
+/**
+ * `GET path` in a browser, read as S-20.6 says (a 401 shows S-20.3's
+ * message); its JSON, or `undefined`. In Workshop's panel, or when the page
+ * may not call, nothing is sent and it gives `undefined`.
+ */
+export async function inBrowserOnly(path: BrowserOnlyPath): Promise<unknown> {
+  if (state !== "live" || mode !== "browser") {
+    return undefined;
+  }
+  const answer = await transport("GET", path, null);
+  return state === "live" ? read(answer) : undefined;
+}
+
 /** Reads `answer` as S-20.6 says (notices, banner, S-20.3); its JSON, or `undefined`. */
 export function report(answer: Answer | undefined): unknown {
   return answer === undefined ? undefined : read(answer);

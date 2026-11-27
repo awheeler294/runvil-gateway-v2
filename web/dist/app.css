@@ -1,3 +1,371 @@
+/* src/parts/api/api.css */
+.rv-api-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.rv-api-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+.rv-api-pill {
+  font-size: 11.5px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.rv-api-note {
+  color: var(--faint2);
+  font-size: 13px;
+  margin: 0 0 8px;
+  max-width: 680px;
+  line-height: 1.6;
+}
+.rv-api-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0 12px;
+}
+.rv-api-tabs {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  padding: 3px;
+}
+.rv-api-tab {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 13px;
+  border-radius: 18px;
+  cursor: pointer;
+  color: var(--faint2);
+}
+.rv-api-tab.rv-on {
+  background: rgba(255, 138, 30, 0.14);
+  color: var(--accent);
+}
+.rv-api-search {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 8px 14px;
+}
+.rv-api-search svg {
+  opacity: 0.5;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1.8;
+}
+.rv-api-filter {
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  width: 100%;
+}
+.rv-api-count {
+  font-size: 12px;
+  color: var(--faint2);
+}
+.rv-api-group {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.rv-api-g-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.rv-api-g-head:hover {
+  background: var(--panel-3);
+}
+.rv-api-arrow {
+  color: var(--faint2);
+  width: 12px;
+}
+.rv-api-n {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--faint2);
+}
+.rv-api-op {
+  border-top: 1px solid var(--line-soft);
+}
+.rv-api-op-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  cursor: pointer;
+  flex-wrap: wrap;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.rv-api-op-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+.rv-api-op.rv-open .rv-api-op-row {
+  background: var(--panel-3);
+}
+.rv-api-meth {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  width: 58px;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 6px;
+  flex: none;
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+.rv-api-m-GET {
+  color: #8fb4ff;
+  border-color: rgba(77, 141, 254, 0.4);
+  background: rgba(77, 141, 254, 0.08);
+}
+.rv-api-m-POST {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.4);
+  background: rgba(75, 191, 115, 0.08);
+}
+.rv-api-m-PUT,
+.rv-api-m-PATCH {
+  color: #e8b06a;
+  border-color: rgba(232, 176, 106, 0.4);
+  background: rgba(232, 176, 106, 0.08);
+}
+.rv-api-m-DELETE {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.4);
+  background: rgba(224, 106, 106, 0.08);
+}
+.rv-api-path {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  font-size: 12.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rv-api-name {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  font-size: 11.5px;
+  color: var(--faint2);
+}
+.rv-api-kv-name {
+  color: var(--text);
+}
+.rv-api-marks {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.rv-api-kv .rv-api-marks {
+  margin-left: 0;
+}
+.rv-api-mk {
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.rv-api-mk-staged {
+  color: #e8b06a;
+  border-color: rgba(232, 176, 106, 0.35);
+}
+.rv-api-mk-once {
+  color: #8fb4ff;
+  border-color: rgba(77, 141, 254, 0.35);
+}
+.rv-api-mk-restart {
+  color: #c9a0ff;
+  border-color: rgba(196, 140, 255, 0.35);
+}
+.rv-api-mk-danger {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.35);
+}
+.rv-api-mk-open {
+  color: var(--good);
+  border-color: rgba(75, 191, 115, 0.35);
+}
+.rv-api-detail {
+  padding: 4px 16px 16px 82px;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+.rv-api-desc {
+  margin: 6px 0 10px;
+  color: #cfd4e0;
+}
+.rv-api-h4 {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint2);
+  font-weight: 600;
+}
+.rv-api-kv {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 4px 12px;
+  font-size: 12.5px;
+}
+.rv-api-kv-key {
+  color: var(--faint2);
+}
+.rv-api-params {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.rv-api-params td,
+.rv-api-params th {
+  padding: 6px;
+  border-top: 1px solid var(--line-soft);
+  vertical-align: top;
+  text-align: left;
+}
+.rv-api-params th {
+  color: var(--faint2);
+  font-weight: 500;
+  font-size: 11px;
+  border-top: none;
+}
+.rv-api-param-name {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rv-api-param-example {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--faint2);
+  overflow-wrap: anywhere;
+  max-width: 180px;
+}
+.rv-api-required {
+  font-size: 10px;
+  color: #e8b06a;
+  margin-left: 4px;
+}
+.rv-api-json {
+  margin: 0;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #cfd4e0;
+  overflow: auto;
+  max-height: 260px;
+  white-space: pre;
+}
+.rv-api-status-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.rv-api-st {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  font-size: 11.5px;
+  padding: 3px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--dim);
+  cursor: pointer;
+}
+.rv-api-st.rv-on {
+  color: var(--accent);
+  border-color: rgba(255, 138, 30, 0.45);
+}
+.rv-api-st-desc {
+  font-size: 12.5px;
+  margin: 4px 0 6px;
+}
+.rv-api-nobody {
+  font-size: 12px;
+  color: var(--faint2);
+  margin: 6px 0 0;
+}
+.rv-api-empty {
+  padding: 30px 16px;
+  text-align: center;
+  color: var(--faint2);
+  font-size: 13px;
+}
+.rv-api-panel-only {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 22px 18px;
+  color: var(--dim);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
 /* src/parts/changes/bar.css */
 .rv-cbar-wrap {
   padding: 12px 20px 0;

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { announce, connect, envelopeMessage, jsonOf, send } from "./api.ts";
+import { announce, connect, envelopeMessage, inBrowserOnly, jsonOf, send } from "./api.ts";
 
 test("s20_10_a_quiet_call_gives_the_answer_as_it_came", async () => {
   const sent: string[] = [];
@@ -65,4 +65,18 @@ test("s20_15_a_stopped_call_gives_nothing_and_is_never_shown_as_a_lost_gateway",
   assert.equal(signals[0], stop.signal, "the signal reaches the call");
   assert.equal(await send("GET", "/admin/hf/search", null, stop.signal), undefined, "a stopped call is not sent");
   assert.equal(signals.length, 1);
+});
+
+test("e2_4_the_description_is_read_only_in_a_browser", async () => {
+  const sent: string[] = [];
+  const answer = (method: string, path: string) => {
+    sent.push(`${method} ${path}`);
+    return Promise.resolve({ status: 200, body: '{"openapi":"3.1.0"}', contentType: "application/json" });
+  };
+  connect("panel", answer);
+  assert.equal(await inBrowserOnly("/openapi.json"), undefined);
+  assert.deepEqual(sent, [], "Workshop's proxy forwards only /admin/ routes (C-8.4)");
+  connect("browser", answer);
+  assert.deepEqual(await inBrowserOnly("/openapi.json"), { openapi: "3.1.0" });
+  assert.deepEqual(sent, ["GET /openapi.json"]);
 });

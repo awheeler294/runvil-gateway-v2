@@ -215,9 +215,9 @@ async function settingsShowsLlama(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-rail-item.rv-active .rv-rail-label")).toHaveText("Settings");
   // Only the sections built, in the design's order: System (shown at
   // #/settings), then Engines (decision 479) at its own address, with
-  // llama.cpp inside under its own heading.
+  // llama.cpp inside under its own heading, and API last (decision 522).
   const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "Engines"]);
+  await expect(sections).toHaveText(["System", "Engines", "API"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
   await sections.nth(1).click();
   await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/engines");
