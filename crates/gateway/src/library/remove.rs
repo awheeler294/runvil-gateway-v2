@@ -342,7 +342,7 @@ impl Library {
         let library = Arc::clone(&self);
         let name = model.name.clone();
         let checked = tokio::task::spawn_blocking(move || {
-            let kept = Kept::new(&library.models_dir, &library.sources);
+            let kept = Kept::new(&library.models_dir, &library.sources());
             plan_of(&library.models_dir, &kept, &known, &name).map(|_| ())
         })
         .await
@@ -398,7 +398,7 @@ impl Library {
             before();
             remove_now(
                 &library.models_dir,
-                &library.sources,
+                &library.sources(),
                 &library.local_models(),
                 &name,
             )
@@ -420,7 +420,7 @@ impl Library {
         let work = tokio::task::spawn_blocking(move || {
             would_free(
                 &library.models_dir,
-                &library.sources,
+                &library.sources(),
                 &known,
                 &repo,
                 version.as_deref(),

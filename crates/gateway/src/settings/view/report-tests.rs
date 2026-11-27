@@ -121,7 +121,7 @@ fn s2_2_source_order_for_ordinary_settings() {
     );
     assert_eq!(
         shown(&settings["local.scan_dirs"]),
-        json!({"value": ["E:/typed"], "default": [], "source": "command_line", "applies": "next_start", "changeable": true})
+        json!({"value": ["E:/typed"], "default": [], "source": "command_line", "applies": "apply", "changeable": true})
     );
     assert_eq!(
         shown(&settings["local.cache_dir"])["default"],

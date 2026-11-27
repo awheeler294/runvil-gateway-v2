@@ -131,11 +131,20 @@ impl View {
     }
 
     /// Works the report out again for the settings in effect `settings`
-    /// after an apply (S-2.9): what waits for the next start keeps its
+    /// after an apply (S-2.9), with the scan folders now in use
+    /// `scan_dirs` (S-19.15): what waits for the next start keeps its
     /// entry as it was.
-    pub(crate) fn applied(&self, settings: &crate::settings::Settings) {
+    pub(crate) fn applied(
+        &self,
+        settings: &crate::settings::Settings,
+        scan_dirs: &[crate::library::disk::scan::ScanDir],
+    ) {
         let Some(places) = &self.rebuild else {
             return;
+        };
+        let places = report::Places {
+            scan_dirs: scan_dirs.to_vec(),
+            ..places.clone()
         };
         let var = |name: &str| std::env::var(name).ok();
         let fresh =

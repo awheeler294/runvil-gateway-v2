@@ -5,12 +5,13 @@
 //! What waits for the next start: the settings only a hand edit changes
 //! (S-2.11: `bind`, the key, `trust_loopback`, `llama_server_path`,
 //! `[hf] base_url`, `cache_dir`), and, until this build makes them take
-//! effect while running, the home-network listener (S-2.28), the scan
-//! folders (S-19.15), the models folder, the Hugging Face cache (S-2.17)
-//! and the embedding model ([`NOT_YET_LIVE`]; the conductor's decision for
-//! 13.6). Those keep the values they ran with, and a change to them answers
-//! `restart_required`. The Hugging Face token is used from the next request
-//! to Hugging Face (S-2.25, milestone 14.7).
+//! effect while running, the home-network listener (S-2.28), the models
+//! folder, the Hugging Face cache (S-2.17) and the embedding model
+//! ([`NOT_YET_LIVE`]; the conductor's decision for 13.6). Those keep the
+//! values they ran with, and a change to them answers `restart_required`.
+//! The Hugging Face token is used from the next request to Hugging Face
+//! (S-2.25, milestone 14.7). The scan folders take effect at apply (S-19.15,
+//! milestone 16.45).
 
 use std::sync::{Arc, PoisonError, RwLock};
 
@@ -23,7 +24,6 @@ use super::stage::review::rows::Change;
 pub(crate) const NOT_YET_LIVE: &[&str] = &[
     "server.lan_access",
     "server.lan_port",
-    "local.scan_dirs",
     "local.model_storage_dir",
     "local.embedding_model",
     "hf.cache_dir",
@@ -71,6 +71,12 @@ impl Live {
 /// The settings in effect after an apply: `applied`, with what waits for
 /// the next start as it was in `running`.
 pub(crate) fn in_effect(running: &Settings, applied: Settings) -> Settings {
+    // The scan folders are taken; the other folders wait for the next start.
+    let folders = super::Folders {
+        scan_dirs: applied.folders.scan_dirs.clone(),
+        scan_subfolders: applied.folders.scan_subfolders.clone(),
+        ..running.folders.clone()
+    };
     Settings {
         bind: running.bind,
         api_key: running.api_key.clone(),
@@ -78,7 +84,7 @@ pub(crate) fn in_effect(running: &Settings, applied: Settings) -> Settings {
         home_network: running.home_network,
         llama_server_path: running.llama_server_path.clone(),
         hf_base_url: running.hf_base_url.clone(),
-        folders: running.folders.clone(),
+        folders,
         embedding_model: running.embedding_model.clone(),
         ..applied
     }

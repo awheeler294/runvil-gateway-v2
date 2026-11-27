@@ -329,18 +329,19 @@ fn s2_8_s2_6_s2_9_what_waits_for_a_restart_says_so_in_the_review_and_config() {
     let setup = setup("s2_8_not_yet_live", &Control::default(), &[], "");
     let (gateway, found) = launch(&setup);
     let settings = get(&found, "/admin/config")["settings"].clone();
-    assert_eq!(settings["local.scan_dirs"]["applies"], "next_start");
+    // Scan folders take effect at apply since 16.45 (S-19.15).
+    assert_eq!(settings["local.scan_dirs"]["applies"], "apply");
     assert_eq!(settings["server.lan_access"]["applies"], "next_start");
-    let folder = setup.home.root().join("scan-here");
-    fs::create_dir_all(&folder).unwrap();
+    assert_eq!(settings["server.lan_port"]["applies"], "next_start");
     let mut edited = config(&found);
-    edited["local"]["scan_dirs"] = json!([toml_path(&folder)]);
+    // Only staged and written: nothing listens on it in this build.
+    edited["server"]["lan_port"] = json!(18_093);
     let body = json!({ "config": edited }).to_string();
     let staged = send(&found, "PUT", &revised(&found, "/admin/config"), &body);
     assert_eq!(staged.status, 200, "{}", staged.text());
     assert_eq!(
         pending_applies(&found),
-        json!({"rows": {"local.scan_dirs": "next_start"}, "restart_required": true})
+        json!({"rows": {"server.lan_port": "next_start"}, "restart_required": true})
     );
     let applied = send(&found, "POST", &revised(&found, "/admin/config-apply"), "");
     let mut applied = applied.json().unwrap();

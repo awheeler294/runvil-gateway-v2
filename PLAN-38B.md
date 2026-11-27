@@ -384,7 +384,7 @@ has a description" and "every changeable setting can be written" checks.
 `server.mcp_server` has words only (no default or `x-applies` in the
 schema) until its entry comes with feature 39.
 
-**Known, temporary difference (16.39 review):** the schema's `x-applies` follows what this build does, so six keys the spec says apply live (`server.lan_access`, `server.lan_port`, `local.scan_dirs`, `local.embedding_model`, `hf.cache_dir`; `local.model_storage_dir` at the next download) say `next_start` until their features make them live (16.45 does `local.scan_dirs`). The committed schema changes as each one goes live.
+**Known, temporary difference (16.39 review; 16.45):** the schema's `x-applies` follows what this build does, so five keys the spec says apply live (`server.lan_access`, `server.lan_port`, `local.embedding_model`, `hf.cache_dir`; `local.model_storage_dir` at the next download) say `next_start` until their features make them live. `local.scan_dirs` went live in 16.45 and now says `apply`. The committed schema changes as each one goes live.
 
 ## Done: 38b part (milestone 16.40)
 

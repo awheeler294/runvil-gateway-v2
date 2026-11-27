@@ -144,3 +144,27 @@ fn s2_9_s23_8_a_changed_search_section_takes_effect_at_apply() {
     let (_, after) = live.apply(parse(path, APPLIED).unwrap());
     assert_eq!(after.web_search, None);
 }
+
+#[test]
+fn s2_9_s19_15_scan_folders_take_effect_at_apply() {
+    let path = Path::new("gateway.toml");
+    let running =
+        format!("{RUNNING}[local]\nmodel_storage_dir = \"C:/kept\"\nscan_dirs = [\"C:/a\"]\n");
+    let applied = format!(
+        "{APPLIED}[local]\nmodel_storage_dir = \"C:/changed\"\nscan_dirs = [{{ path = \"C:/b\", subfolders = true }}]\n"
+    );
+    let live = Live::new(parse(path, &running).unwrap());
+    let (before, after) = live.apply(parse(path, &applied).unwrap());
+    assert_eq!(before.folders.scan_dirs, ["C:/a"]);
+    assert_eq!(after.folders.scan_dirs, ["C:/b"]);
+    assert_eq!(after.folders.scan_subfolders, [true]);
+    // The models folder still waits for the next start in this build.
+    assert_eq!(after.folders.model_storage_dir.as_deref(), Some("C:/kept"));
+    assert!(!not_yet_live("local.scan_dirs"));
+    let when = crate::settings::view::entries::SETTINGS
+        .iter()
+        .find(|setting| setting.name == "local.scan_dirs")
+        .unwrap()
+        .applies();
+    assert_eq!(when, Applies::Apply);
+}

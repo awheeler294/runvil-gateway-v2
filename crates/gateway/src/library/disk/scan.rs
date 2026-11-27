@@ -38,9 +38,9 @@ use super::links::{followable, plain};
 use super::others::{by_path, tag};
 use super::{hf_cache, lmstudio, ollama};
 use crate::settings::protected::{
-    is_at_or_inside, is_private, never_walked, private_problem, system_folder,
+    PRIVATE_REASON, is_at_or_inside, is_private, never_walked, private_problem, system_folders,
 };
-use crate::settings::scan_dirs::{NETWORK, early_refusal, late_refusal};
+use crate::settings::scan_dirs::{NETWORK, early_reason, early_refusal, late_refusal};
 
 /// The most models listed from one scan folder (S-19.9, S-19.17).
 pub(crate) const MODELS: usize = 200;
@@ -113,20 +113,47 @@ pub(super) struct Found {
     pub(super) snapshot: Option<PathBuf>,
 }
 
-/// All of S-19.16's steps, in its order, for the folder written `text`,
-/// placed at `placed` (`~` read, a relative folder read from its base): 1 to
-/// 3 on the text, 5 and 6 on disk, 7 and 8 on the text, 9 and 10 on disk,
-/// with the system's variables read
-/// through `var`. Gives the folder as the disk resolves it, or the
-/// refusal's message. A link on the way that may not be followed is refused
-/// with step 2's words, before it is followed.
+/// All of S-19.16's steps, in its order, for the `--scan-dir` folder
+/// written `text`, placed at `placed` (`~` read, a relative folder read
+/// from its base): 1 to 3 on the text, 5 and 6 on disk, 7 and 8 on the text,
+/// 9 and 10 on disk, with the system's variables read through `var`. Gives
+/// the folder as the disk resolves it, or the refusal's message. A link on
+/// the way that may not be followed is refused with step 2's words, before
+/// it is followed.
 pub(crate) fn checked_on_disk(
     text: &str,
     placed: &Path,
     var: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<PathBuf, String> {
+    checked_against(
+        text,
+        placed,
+        FolderSource::CommandLine,
+        &system_folders(var),
+    )
+}
+
+/// [`checked_on_disk`] for a folder from `source`, with the system folders
+/// `systems` (S-2.19): a `[local] scan_dirs` folder's step 3 message is
+/// S-2.19's without its leading `local.scan_dirs (<folder>)`, which its
+/// problem starts with. Needs nothing borrowed, so it can run on a thread
+/// of its own (a staged folder on a slow drive).
+pub(crate) fn checked_against(
+    text: &str,
+    placed: &Path,
+    source: FolderSource,
+    systems: &[PathBuf],
+) -> Result<PathBuf, String> {
     let text = text.trim();
-    if let Some(message) = early_refusal(COMMAND_LINE, text) {
+    let private = || match source {
+        FolderSource::CommandLine => private_problem(COMMAND_LINE, text),
+        FolderSource::File => PRIVATE_REASON.to_owned(),
+    };
+    let early = match source {
+        FolderSource::CommandLine => early_refusal(COMMAND_LINE, text),
+        FolderSource::File => early_reason(text),
+    };
+    if let Some(message) = early {
         return Err(message);
     }
     // A drive letter with no device now (a network drive not connected) is
@@ -148,7 +175,7 @@ pub(crate) fn checked_on_disk(
         return Err(NETWORK.to_owned());
     };
     if is_private(&resolved) {
-        return Err(private_problem(COMMAND_LINE, text));
+        return Err(private());
     }
     if !resolved.is_dir() {
         return Err("Path must be a directory, not a file".to_owned());
@@ -156,7 +183,10 @@ pub(crate) fn checked_on_disk(
     if let Some(message) = late_refusal(text) {
         return Err(message);
     }
-    if let Some(system) = system_folder(&resolved, var) {
+    if let Some(system) = systems
+        .iter()
+        .find(|system| is_at_or_inside(&resolved, system))
+    {
         return Err(format!("Path under {} is not allowed", system.display()));
     }
     if fs::read_dir(&resolved).is_err() {

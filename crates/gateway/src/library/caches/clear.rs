@@ -77,12 +77,13 @@ impl Library {
         if !fresh && let Some(last) = locked(&self.last).clone() {
             return last;
         }
-        known::scan(&self.models_dir, &self.sources, &self.local_models())
+        known::scan(&self.models_dir, &self.sources(), &self.local_models())
     }
 
     /// What clearing the resolved `folder` keeps, with the local models
     /// `known`.
     fn keeper_for(&self, folder: &Path, known: &[Known]) -> Keeper {
+        let sources = self.sources();
         let drives = Arc::clone(&self.folders.drives);
         let local = move |place: &Path| place_of(drives.as_ref(), place) == Place::Local;
         let links = self.caches.links();
@@ -95,7 +96,7 @@ impl Library {
             folder,
             own: &self.caches.setup.own,
             models_dir: &self.models_dir,
-            sources: &self.sources,
+            sources: &sources,
             known,
             models: &self.models,
             may_touch: &may_touch,

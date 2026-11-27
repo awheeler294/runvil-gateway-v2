@@ -412,7 +412,7 @@ async fn serving(
     let (stop, progress) = (Stop::new(), Progress::new());
     let (models, system, library, loader, loads, token, downloads, manage) =
         services(places, settings, secrets, &progress, &start_up_models)?;
-    let view = config_file::view(settings, places, library.scan_dirs(), secrets);
+    let view = config_file::view(settings, places, &library.scan_dirs(), secrets);
     let gate = Arc::new(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),

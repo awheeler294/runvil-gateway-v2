@@ -163,12 +163,20 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             // Step 4, under the lock, so the next edit sees it in effect; the
             // removed entries' unloads start here, so a request that stops
             // waiting cannot drop them (S-10.27).
-            let removed = outcome.settings.map_or_else(Vec::new, |settings| {
-                effects::take_effect(&services, &staging.live, settings, &staging.secrets)
-            });
-            for name in removed {
+            let effects = outcome
+                .settings
+                .map_or_else(effects::Effects::default, |settings| {
+                    effects::take_effect(&services, &staging.live, settings, &staging.secrets)
+                });
+            for name in effects.removed {
                 let loads = Arc::clone(&services.loads);
                 drop(runtime.spawn(async move { loads.unload_removed(&name).await }));
+            }
+            // A new scan folder's models are found at once, a removed
+            // one's dropped once they answer nothing (S-19.15, S-19.2).
+            if effects.scan_changed {
+                let library = Arc::clone(&services.library);
+                drop(runtime.spawn(library.follow_scan_change()));
             }
             if outcome.applied.applied {
                 checked.log_change(Action::Apply, &caller, &outcome.changes);

@@ -8,8 +8,8 @@
 //! downloaded into its models folder ([`found`], S-19.7) and the files put
 //! into it by hand (S-19.8), then those in the Hugging Face caches (S-19.6,
 //! S-19.40), then LM Studio's, Ollama's and Hermes' (S-19.10 to S-19.13),
-//! each listed once (S-19.3, [`known`]), hidden models left out (S-19.5).
-//! Scan folders come in a later part of feature 22 (PLAN-22.md). The models found
+//! each listed once (S-19.3, [`known`]), hidden models left out (S-19.5);
+//! the scan folders' models come last (S-19.15 to S-19.17). The models found
 //! on disk are kept between updates (S-19.2); each call brings them up to
 //! date with the disk first, as do start-up and a finished download.
 //!
@@ -146,6 +146,8 @@ pub(crate) struct Library {
     /// The Hugging Face caches (S-2.17, S-19.40), only ever read, and the
     /// hidden models (S-19.5); set by the builders in [`disk`].
     sources: disk::Sources,
+    /// The scan folders in effect, replaced at apply (S-19.15).
+    scan: disk::scan_live::InEffect,
     /// The models found on disk, kept between updates (S-19.2).
     disk: disk::Disk,
     /// The `[[local_model]]` entries in effect, replaced at apply (S-2.9).
@@ -191,6 +193,7 @@ impl Library {
         Ok(Self {
             models_dir,
             sources: disk::Sources::default(),
+            scan: disk::scan_live::InEffect::default(),
             disk: disk::Disk::default(),
             local_models: RwLock::new(Arc::new(local_models)),
             aliases: RwLock::new(Arc::new(Vec::new())),
@@ -240,7 +243,7 @@ impl Library {
     fn updated(&self) -> Vec<Known> {
         let scan = || {
             let entries = self.local_models();
-            let mut all = known::scan(&self.models_dir, &self.sources, &entries);
+            let mut all = known::scan(&self.models_dir, &self.sources(), &entries);
             let found = all.split_off(entries.len().min(all.len()));
             (all, found)
         };

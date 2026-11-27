@@ -18,6 +18,9 @@
 //!   from the log, read from the settings in effect at each search;
 //! - the defined profiles, so one an apply added can be switched to
 //!   (C-7.3); the running profile's models wait for the next start;
+//! - the scan folders (S-19.15): the library takes the new `[local]
+//!   scan_dirs` folders, the `--scan-dir` ones kept; the apply route then
+//!   has it look at the disk at once ([`Effects::scan_changed`]);
 //! - `GET /admin/config`'s values in effect (S-2.6).
 //!
 //! A removed entry's model is unloaded once it answers nothing, its load
@@ -55,16 +58,26 @@ pub(crate) fn own_hf_token(
     crate::settings::store::hf_token(after.hf_token.as_deref(), variable.as_deref(), &after.saved)
 }
 
+/// What the apply route starts once the changes are in effect.
+#[derive(Debug, Default)]
+pub(crate) struct Effects {
+    /// The names of the `[[local_model]]` entries the apply removed, for
+    /// [`crate::llama::loads::Loads::unload_removed`].
+    pub(crate) removed: Vec<String>,
+    /// Whether the scan folders changed, for
+    /// [`crate::library::Library::follow_scan_change`].
+    pub(crate) scan_changed: bool,
+}
+
 /// Takes `applied` into effect in `gate`'s services, `live` holding the
 /// settings in effect; a new Hugging Face token is added to `secrets`, so
-/// the log never shows it. The names of the `[[local_model]]` entries the apply
-/// removed, for [`crate::llama::loads::Loads::unload_removed`].
+/// the log never shows it.
 pub(crate) fn take_effect(
     gate: &Gate,
     live: &Live,
     applied: Settings,
     secrets: &Secrets,
-) -> Vec<String> {
+) -> Effects {
     let (before, after) = live.apply(applied);
     let token = own_hf_token(&after, &|name| std::env::var(name).ok());
     if let Some(token) = &token {
@@ -107,8 +120,38 @@ pub(crate) fn take_effect(
     gate.profiles.set_defined(&after.profiles);
     gate.log_level.set(after.log_level);
     gate.sheets.set_file_address(after.cloud_models_url.clone());
-    gate.view.applied(&after);
-    removed
+    let scan_changed = (before.folders.scan_dirs != after.folders.scan_dirs
+        || before.folders.scan_subfolders != after.folders.scan_subfolders)
+        && set_scan_dirs(gate, &after);
+    gate.view.applied(&after, &gate.library.scan_dirs());
+    Effects {
+        removed,
+        scan_changed,
+    }
+}
+
+/// Gives the library the `[local] scan_dirs` folders of `after`, placed
+/// as at start-up (`~` the home folder, a relative folder read from the
+/// settings file's folder); whether its scan folders changed.
+fn set_scan_dirs(gate: &Gate, after: &Settings) -> bool {
+    let Some(staging) = gate.view.staging() else {
+        // Unreachable: an apply runs only with staging set up.
+        tracing::warn!("the scan folders were not changed: staging is not set up");
+        return false;
+    };
+    let base = gate
+        .view
+        .settings_file()
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new(""));
+    let placed = after.folders.placed(&staging.places.home, base).scan_dirs;
+    let folders = &after.folders;
+    gate.library
+        .set_file_scan_dirs(crate::library::disk::scan_live::in_file(
+            &folders.scan_dirs,
+            &folders.scan_subfolders,
+            &placed,
+        ))
 }
 
 #[cfg(test)]

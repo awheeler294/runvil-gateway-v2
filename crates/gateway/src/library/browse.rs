@@ -311,8 +311,7 @@ impl Library {
             folders: self.folders.clone(),
             cache: self.sources.cache.clone(),
             scan: self
-                .sources
-                .scan
+                .scan_dirs()
                 .iter()
                 .map(|dir| dir.path.clone())
                 .collect(),

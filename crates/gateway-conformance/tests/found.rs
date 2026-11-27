@@ -118,3 +118,7 @@ mod caches;
 #[cfg(test)]
 #[path = "found/clear.rs"]
 mod clear;
+
+#[cfg(test)]
+#[path = "found/scan_apply.rs"]
+mod scan_apply;

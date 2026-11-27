@@ -47,6 +47,7 @@ mod references;
 pub(crate) mod refusals;
 pub(crate) mod review;
 pub(crate) mod routes;
+mod scan_disk;
 mod sealed;
 mod secrets;
 
@@ -377,7 +378,8 @@ fn cache_text(table: &Table) -> Option<&toml::Value> {
 /// Every problem of the staged file `text` (S-2.4), checked as a load
 /// would check it, with the file on disk `disk` to compare models with
 /// (S-11.16, S-11.21), S-2.17's checks when the edit changes the cache
-/// (the table `staged`), S-2.20's overlaps, and `more` (the keys'). A
+/// (the table `staged`), S-2.20's overlaps, S-19.16's steps on disk for
+/// the scan folders it adds ([`scan_disk`]), and `more` (the keys'). A
 /// problem found twice is said once. Also the settings it gives, when it
 /// could be read as settings.
 fn checked(
@@ -437,6 +439,10 @@ fn checked(
     if !matches!(cache_problem, Some(Some(_))) {
         problems.extend(overlaps(place, staged, &var));
     }
+    // S-19.16's steps on disk for the scan folders the edit adds.
+    let mut resolved = staged.clone();
+    expand::expand(&mut resolved, &var, &mut Problems::default());
+    problems.extend(scan_disk::problems(place, &resolved, &on_disk));
     if let Some(found) = cache_problem {
         // S-2.17's own checks take the place of the start-up ones.
         problems.retain(|problem| !problem.message.starts_with("hf.cache_dir ("));

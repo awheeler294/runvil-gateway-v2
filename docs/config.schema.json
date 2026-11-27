@@ -210,7 +210,7 @@
           },
           "description": "Extra folders to look for models in: each a folder (its subfolders not searched) or a table { path, subfolders = true }. A folder appears once.",
           "default": [],
-          "x-applies": "next_start"
+          "x-applies": "apply"
         },
         "max_loaded_models": {
           "type": "integer",

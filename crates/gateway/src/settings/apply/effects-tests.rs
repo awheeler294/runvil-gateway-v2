@@ -17,7 +17,7 @@ fn s2_9_reloaded_and_restart_required_follow_the_rows() {
     let at_once = change("local_model.n", Applies::Apply);
     let next_load = change("local_model.m.context", Applies::NextLoad);
     let next_start = change("profile.default.models", Applies::NextStart);
-    let not_yet = change("local.scan_dirs", Applies::NextStart);
+    let not_yet = change("hf.cache_dir", Applies::NextStart);
     assert_eq!(answer(std::slice::from_ref(&at_once)), (true, false));
     assert_eq!(answer(&[next_load]), (true, false));
     assert_eq!(answer(std::slice::from_ref(&next_start)), (false, true));

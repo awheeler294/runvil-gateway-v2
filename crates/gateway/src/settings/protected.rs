@@ -139,7 +139,7 @@ pub(crate) fn credential_folder(path: &Path) -> bool {
 /// (else `C:\Windows`), `%ProgramFiles%` (else `C:\Program Files`) and
 /// `%ProgramFiles(x86)%` (else `C:\Program Files (x86)`), read through
 /// `var`.
-fn system_folders(var: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+pub(crate) fn system_folders(var: &dyn Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     if cfg!(windows) {
         [
             ("SystemRoot", r"C:\Windows"),

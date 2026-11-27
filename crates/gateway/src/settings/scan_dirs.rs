@@ -51,6 +51,30 @@ pub(super) fn with_subfolders(
     value: Option<&toml::Value>,
     problems: &mut super::problem::Problems,
 ) -> Vec<(String, bool)> {
+    listed(value, &mut |index, text, message| {
+        problems.at(
+            super::problem::Place::setting(SETTING).at(index),
+            format!("{SETTING} ({text}): {message}"),
+        );
+    })
+    .into_iter()
+    .map(|(_, text, subfolders)| (text, subfolders))
+    .collect()
+}
+
+/// The folders `[local] scan_dirs` lists (`value`) that S-19.16's text
+/// steps accept, without surrounding spaces, each with its place in the
+/// list and its `subfolders` switch (for the staged steps on disk).
+pub(super) fn accepted(value: Option<&toml::Value>) -> Vec<(usize, String, bool)> {
+    listed(value, &mut |_, _, _| {})
+}
+
+/// [`accepted`], giving each folder refused to `refused` with its place in
+/// the list, its text and the refusal's message.
+fn listed(
+    value: Option<&toml::Value>,
+    refused: &mut dyn FnMut(usize, &str, String),
+) -> Vec<(usize, String, bool)> {
     let items = value
         .and_then(toml::Value::as_array)
         .map_or(&[][..], Vec::as_slice);
@@ -70,11 +94,8 @@ pub(super) fn with_subfolders(
             continue;
         };
         match text_refusal(text) {
-            Some(message) => problems.at(
-                super::problem::Place::setting(SETTING).at(index),
-                format!("{SETTING} ({text}): {message}"),
-            ),
-            None => folders.push((text.to_owned(), subfolders)),
+            Some(message) => refused(index, text, message),
+            None => folders.push((index, text.to_owned(), subfolders)),
         }
     }
     folders
@@ -85,11 +106,7 @@ pub(super) fn with_subfolders(
 /// S-2.19's without its leading `local.scan_dirs (<folder>)`, which the
 /// problem already starts with (OVERNIGHT-DECISIONS.md 227 and 346).
 fn text_refusal(text: &str) -> Option<String> {
-    match early(text) {
-        Some(Early::Private) => Some(protected::PRIVATE_REASON.to_owned()),
-        Some(Early::Message(message)) => Some(message.to_owned()),
-        None => late_refusal(text),
-    }
+    early_reason(text).or_else(|| late_refusal(text))
 }
 
 /// A refusal by S-19.16's steps 1 to 3.
@@ -119,6 +136,16 @@ pub(crate) fn early_refusal(setting: &str, text: &str) -> Option<String> {
     early(text).map(|refusal| match refusal {
         Early::Message(message) => message.to_owned(),
         Early::Private => protected::private_problem(setting, text),
+    })
+}
+
+/// S-19.16's steps 1 to 3 on the text `text` of a `[local] scan_dirs`
+/// folder: step 3's message is S-2.19's without its leading
+/// `local.scan_dirs (<folder>)`, which the problem starts with.
+pub(crate) fn early_reason(text: &str) -> Option<String> {
+    early(text).map(|refusal| match refusal {
+        Early::Message(message) => message.to_owned(),
+        Early::Private => protected::PRIVATE_REASON.to_owned(),
     })
 }
 

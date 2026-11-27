@@ -35,13 +35,14 @@ pub(crate) mod models_folder;
 pub(crate) mod ollama;
 pub(crate) mod others;
 pub(crate) mod scan;
+pub(crate) mod scan_live;
 pub(crate) mod scan_report;
 pub(crate) mod scan_status;
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::known::{Known, normalised};
 use crate::downloads::Jobs;
@@ -57,6 +58,9 @@ pub(super) struct Disk {
     found: Mutex<Vec<Known>>,
     /// Held for the whole of an update, so one runs at a time.
     updating: Mutex<()>,
+    /// Whether the last update kept a model no longer found, because it
+    /// still answers or loads (S-19.2).
+    lingering: Mutex<bool>,
 }
 
 /// `mutex`'s value, also after a panic elsewhere.
@@ -112,7 +116,9 @@ pub(crate) struct Sources {
     pub(crate) jobs: Option<Jobs>,
     /// Other apps' folders (S-19.10, S-19.11, S-19.13), only ever read.
     pub(crate) apps: others::OtherApps,
-    /// The scan folders (S-19.15), only ever read.
+    /// The scan folders (S-19.15), only ever read. The library keeps its
+    /// own in effect ([`scan_live::InEffect`]) and fills this in for each
+    /// look ([`super::Library::sources`]).
     pub(crate) scan: Vec<scan::ScanDir>,
 }
 
@@ -270,14 +276,15 @@ impl super::Library {
     /// folders `dirs` (S-19.15, S-19.17), after every other place.
     #[must_use]
     pub(crate) fn with_scan_dirs(mut self, dirs: Vec<scan::ScanDir>) -> Self {
-        self.sources.scan = dirs;
+        self.scan = scan_live::InEffect::new(dirs);
         self
     }
 
-    /// The scan folders in use (S-19.15): `[local] scan_dirs`, then each
-    /// `--scan-dir` folder accepted at start-up, none twice (S-1.5).
-    pub(crate) fn scan_dirs(&self) -> &[scan::ScanDir] {
-        &self.sources.scan
+    /// The scan folders in use (S-19.15): `[local] scan_dirs` in effect,
+    /// then each `--scan-dir` folder accepted at start-up not already
+    /// among them (S-1.5).
+    pub(crate) fn scan_dirs(&self) -> Arc<Vec<scan::ScanDir>> {
+        self.scan.all()
     }
 
     /// The same library, asking the download manager's `jobs` which repos
@@ -340,6 +347,12 @@ pub(super) fn listed(
 }
 
 impl Disk {
+    /// Whether the last update kept a model no longer found on disk, which
+    /// a later update removes once it answers nothing (S-19.2).
+    pub(super) fn lingering(&self) -> bool {
+        *locked(&self.lingering)
+    }
+
     /// Brings the models found on disk up to date (S-19.2), one update at a
     /// time: `scan` gives the `[[local_model]]` entries and the models
     /// found now (S-19.3 applied). Every local model after the update, also
@@ -355,11 +368,14 @@ impl Disk {
         let (mut list, mut found) = scan();
         let now: HashSet<String> = found.iter().map(|model| model.name.clone()).collect();
         let before = std::mem::take(&mut *locked(&self.found));
+        let mut lingering = false;
         for gone in before {
             if !now.contains(&gone.name) && stays(&gone.name, models) {
                 found.push(gone);
+                lingering = true;
             }
         }
+        *locked(&self.lingering) = lingering;
         locked(&self.found).clone_from(&found);
         list.extend(found);
         publish(&list);

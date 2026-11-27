@@ -104,42 +104,34 @@ fn caches(places: &Places, settings: &settings::Settings) -> crate::library::cac
 }
 
 /// The scan folders (S-19.15): `[local] scan_dirs` with their `subfolders`
-/// switch, then each `--scan-dir` folder S-19.16's steps accept (S-1.5), not
-/// added twice; a refused one is logged as `--scan-dir folder skipped:
-/// <reason>` (S-1.5's words) and start-up goes on. The system's variables
-/// are read through `var`.
+/// switch, then each `--scan-dir` folder S-19.16's steps accept (S-1.5),
+/// kept for the whole run (the library lists one the file names too only
+/// once, [`crate::library::disk::scan_live`]); a refused one is logged as
+/// `--scan-dir folder skipped: <reason>` (S-1.5's words) and start-up goes
+/// on. The system's variables are read through `var`.
 fn scan_dirs(
     places: &Places,
     settings: &settings::Settings,
     var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> Vec<ScanDir> {
-    let switches = settings.folders.scan_subfolders.iter().copied();
-    let texts = settings.folders.scan_dirs.iter().map(Some);
-    let mut dirs: Vec<ScanDir> = places
-        .scan_dirs
-        .iter()
-        .zip(switches.chain(std::iter::repeat(false)))
-        .zip(texts.chain(std::iter::repeat(None)))
-        .map(|((path, subfolders), text)| ScanDir {
-            path: path.clone(),
-            subfolders,
-            written: text.map_or_else(|| path.to_string_lossy().into_owned(), Clone::clone),
-            source: FolderSource::File,
-        })
-        .collect();
+    let folders = &settings.folders;
+    let mut dirs = crate::library::disk::scan_live::in_file(
+        &folders.scan_dirs,
+        &folders.scan_subfolders,
+        &places.scan_dirs,
+    );
     for (text, leads) in places.command_line_scan_dirs() {
         let checked = leads.and_then(|path| {
             crate::library::disk::scan::checked_on_disk(&text, &path, var).map(|_| path)
         });
         match checked {
             Err(reason) => tracing::warn!("--scan-dir folder skipped: {reason}"),
-            Ok(path) if !dirs.iter().any(|dir| dir.is(&path)) => dirs.push(ScanDir {
+            Ok(path) => dirs.push(ScanDir {
                 path,
                 subfolders: false,
                 written: text,
                 source: FolderSource::CommandLine,
             }),
-            Ok(_) => {}
         }
     }
     dirs

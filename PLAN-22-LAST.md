@@ -401,3 +401,82 @@ status, models}` (S-19.18, S-2.6).
   each folder's last status between looks, and the "Slow" pill. Until then
   `slow` is used only for the overall 10 seconds and for a folder whose
   earlier walk still runs. S-19.41 stays in not-yet-built.txt.
+
+## Done: 22 last part (milestone 16.45)
+
+**What the Gateway now does.** A change to the model folders (`[local]
+scan_dirs`) takes effect at Apply, with no restart (S-19.15, S-2.9, S-2.23),
+and a folder an edit adds is checked on disk when it is staged (S-19.16).
+- **Staging.** S-19.16 steps 5, 6, 9 and 10 run for each folder the edit
+  adds or changes compared with `gateway.toml` on disk. Folders are compared
+  by where they lead, letter case ignored on Windows. A refusal is 422
+  `config_write_rejected` with `local.scan_dirs (<folder>): <message>` among
+  its problems, pointing at the folder in the document.
+  - A saved folder that is missing now (an unplugged drive) is kept and not
+    looked at again.
+  - Changing only "include subfolders" is no change (decision accepted).
+  - A folder written twice is looked at once, and its problem is said
+    once. The file keeps both entries as sent (decision accepted).
+  - Apply's recheck runs the same steps against the disk as it is then.
+- **A slow drive never holds an edit up.** Each new folder is looked at on
+  its own thread, all of them waited for at most 10 seconds in all (less
+  when the request stops waiting sooner). A folder not answered by then is
+  refused as "Path is not readable", and the log says it did not answer in
+  time (decision accepted). While a look at a folder from an earlier edit
+  still runs, it is refused at once and no second look starts.
+- **At Apply.** `local.scan_dirs` is no longer on the restart-only list:
+  its `applies` is `apply` in `GET /admin/config`, in the review and in the
+  schema (`docs/config.schema.json`). Applying gives `reloaded` true and
+  `restart_required` false.
+  - The library takes the new folders, with the `--scan-dir` folders kept
+    after them for the whole run (also one the file named too, so it stays
+    when the file drops it). It looks at the disk at once: a new folder's
+    models appear, a removed folder's models leave the lists.
+  - A removed folder's model that is loaded is unloaded as soon as it
+    answers nothing (S-19.2). Until then it stays listed and ready, and the
+    library looks again each time the models' requests change, without
+    anyone asking.
+  - `GET /admin/config`'s value and `folders` show the new folders.
+  - No file in any folder is touched.
+
+**Files.**
+- New: `settings/stage/scan_disk.rs` (+ `-tests.rs`),
+  `library/disk/scan_live.rs` (+ `-tests.rs`),
+  `gateway-conformance/tests/found/scan_apply.rs`.
+- Changed:
+  - `library/disk/scan.rs`: `checked_on_disk` split so the disk steps can
+    run on a thread (`checked_against`); same behaviour.
+  - `settings/scan_dirs.rs`: the accepted folders with their place in the
+    list; step 3's words for a file folder.
+  - `settings/protected.rs`: the system folders list readable.
+  - `settings/stage.rs`: the disk steps in every check.
+  - `settings/live.rs`: `local.scan_dirs` off `NOT_YET_LIVE`.
+  - `settings/apply/effects.rs`, `settings/apply/routes.rs`: the library's
+    folders replaced and looked at again.
+  - `settings/view.rs`: the report worked out with the folders in use.
+  - `library.rs`, `library/disk.rs`, `library/browse.rs`,
+    `library/caches/clear.rs`, `library/remove.rs`: the folders in effect
+    read at each look.
+  - `startup/services.rs`, `startup.rs`.
+  - `gateway-conformance/tests/models/applied.rs`: the restart test now
+    stages `server.lan_port`.
+  - `docs/config.schema.json` (`cargo xtask docs`), PLAN-38B.md's note.
+- not-yet-built.txt: the S-19.15 and S-19.16 lines are gone (the page is
+  S-20.41's); S-2.9, S-19.2, S-2.19 and S-2.23 are shorter.
+
+**Tests.**
+- Inside: `s19_16_staged_disk_steps_only_for_added_or_changed`,
+  `s19_16_saved_missing_folder_is_kept_when_staging_others`,
+  `s19_16_staged_disk_steps_are_bounded_on_a_slow_drive` (a held stand-in
+  check), `s19_15_apply_adds_and_drops_scan_folder_models`,
+  `s19_15_s1_5_a_scan_dir_folder_also_in_the_file_stays_when_the_file_drops_it`,
+  `s19_15_removed_folder_model_unloaded_once_idle`,
+  `s2_9_s19_15_scan_folders_take_effect_at_apply`.
+- Outside: `s19_15_stage_and_apply_a_scan_folder_without_restart`,
+  `s19_16_staged_missing_folder_is_422` (`Untouched` on every folder).
+
+**Left.**
+- 16.46 and 16.47: the screen and the folder window.
+- 16.48 (S-19.41, after question 1): each folder's own time limit for the
+  library's look and the status walk. Until then a hanging drive can still
+  slow the library's own scan (not staging, which is bounded here).
