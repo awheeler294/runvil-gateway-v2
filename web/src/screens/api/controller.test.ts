@@ -68,7 +68,7 @@ function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: u
       return Promise.resolve(schema);
     },
     // Try it is tested in try-controller.test.ts.
-    tryIt: { send: () => Promise.resolve(undefined), copy: () => undefined, signedIn: () => true },
+    tryIt: { send: () => Promise.resolve(undefined), copy: () => undefined, signedIn: () => true, revision: () => Promise.resolve(undefined), changed: () => undefined },
   };
   const section = openApi(mode, deps, (view) => views.push(view), place);
   return {
@@ -392,6 +392,8 @@ async function trying(mode: "browser" | "panel") {
       },
       copy: () => undefined,
       signedIn: () => true,
+      revision: () => Promise.resolve(undefined),
+      changed: () => undefined,
     },
   };
   const section = openApi(mode, deps, (view) => views.push(view));
@@ -432,7 +434,7 @@ test("e2_4_try_it_opens_under_the_opened_route_and_stops_when_it_or_the_screen_c
     assert.equal(signals.at(-1)?.[1].aborted, true, leave.does);
     assert.equal(last().trying, null, leave.does);
   }
-  // A changing route: none in this first version.
+  // A changing route the description does not mark: none.
   section.press({ does: "group", name: "Downloads" });
   section.press({ does: "route", key: "POST /admin/downloads" });
   section.press({ does: "try", key: "POST /admin/downloads" });

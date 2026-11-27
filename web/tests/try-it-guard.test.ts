@@ -47,8 +47,8 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/endpoints": "reading",
   "GET /admin/endpoints/{id}": "reading",
   "POST /admin/endpoints/{id}": "key",
-  // Its description marks api_key (writeOnly) as required, so rule 2 gives it none.
-  "PATCH /admin/endpoints/{id}": "key",
+  // A merge patch: api_key (writeOnly) is not required (17.2); a typed key is refused before sending.
+  "PATCH /admin/endpoints/{id}": "ask",
   "DELETE /admin/endpoints/{id}": "ask",
   "GET /admin/env": "reading",
   "GET /admin/folders": "reading",

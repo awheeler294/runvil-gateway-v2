@@ -173,7 +173,13 @@ test("e2_4_s20_5_try_it_sends_only_in_a_browser_and_never_a_key", async () => {
     for (const address of [...steps, "//evil.example/x", "https://evil.example/x", "/\\evil.example", "v1/models", ""]) {
       assert.equal(await tryRoute("GET", address, {}, stop.signal), undefined, address);
     }
-    assert.equal(await tryRoute("POST", "/admin/config-apply", {}, stop.signal), undefined);
+    assert.equal(asked.length, 2);
+    // Never stopping the Gateway, never a method the description does not use (decision 537).
+    assert.equal(await tryRoute("POST", "/shutdown", {}, stop.signal), undefined);
+    assert.equal(await tryRoute("POST", "/shutdown?x=1", {}, stop.signal), undefined);
+    for (const method of ["TRACE", "OPTIONS", "CONNECT", "get"]) {
+      assert.equal(await tryRoute(method, "/v1/models", {}, stop.signal), undefined, method);
+    }
     assert.equal(asked.length, 2);
     // A HEAD is reading (decision 543).
     assert.equal((await tryRoute("HEAD", "/v1/models", {}, stop.signal))?.status, 200);
@@ -191,6 +197,38 @@ test("e2_4_s20_5_try_it_sends_only_in_a_browser_and_never_a_key", async () => {
     // No answer: status 0.
     globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
     assert.equal((await tryRoute("GET", "/v1/models", {}, new AbortController().signal))?.status, 0);
+  } finally {
+    globalThis.fetch = own;
+  }
+});
+
+test("e2_4_s2_12_try_it_sends_a_change_with_its_json_body_and_never_a_typed_key", async () => {
+  const own = globalThis.fetch;
+  try {
+    const asked = standInFetch(200, '{"staged":[],"revision":"8c1d"}', { "content-type": "application/json" });
+    const stop = new AbortController();
+    connect("browser");
+    // A change: its JSON body, as JSON.
+    const body = '{\n  "log_level": "debug",\n  "api_key": "***"\n}';
+    const answer = await tryRoute("PATCH", "/admin/settings/server?revision=3f2a", { "If-Match": '"3f2a"' }, stop.signal, body);
+    assert.equal(answer?.status, 200);
+    assert.equal(asked[0]?.init.method, "PATCH");
+    assert.equal(asked[0]?.init.body, body);
+    assert.deepEqual(asked[0]?.init.headers, { "If-Match": '"3f2a"', "content-type": "application/json" });
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      assert.equal((await tryRoute(method, "/admin/aliases/chat", {}, stop.signal))?.status, 200, method);
+    }
+    assert.equal(asked.length, 4);
+    // The sender checks again itself: a key typed anywhere, a body that is not JSON, a body on a read.
+    const typedKeys = ['{"api_key":"sk-typed"}', '{"api_key":"***","api_key":"sk-typed"}', '{"headers":{"X-Team":"t"}}', '[{"token":"t"}]', "{bad", ""];
+    typedKeys.push('{"apiKey":"k"}', '{"x-api-key":"k"}', '{"accessToken":"t"}', '{"extra_headers":{"a":"b"}}', '{"environment":{"A":"1"}}');
+    for (const typed of typedKeys) {
+      assert.equal(await tryRoute("PATCH", "/admin/endpoints/openai", {}, stop.signal, typed), undefined, typed);
+    }
+    // The description's writeOnly names, as the builder checks them: no weaker here.
+    assert.equal(await tryRoute("PUT", "/admin/secrets/x", {}, stop.signal, '{"value":"sk-typed"}', ["value"]), undefined);
+    assert.equal(await tryRoute("GET", "/v1/models", {}, stop.signal, "{}"), undefined);
+    assert.equal(asked.length, 4);
   } finally {
     globalThis.fetch = own;
   }

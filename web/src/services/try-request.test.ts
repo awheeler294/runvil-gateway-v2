@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SIGNED_OUT_WHY, buildRequest, shownAnswer } from "./try-request.ts";
+import { DRY_RUN_DONE, SIGNED_OUT_WHY, STAGED_DOCS, STAGED_SCREEN, buildBody, buildRequest, notSentKey, shownAnswer } from "./try-request.ts";
 
 type TryBox = Parameters<typeof buildRequest>[1][number];
 
@@ -137,4 +137,70 @@ test("e2_4_try_it_answer_words_by_status", () => {
   assert.deepEqual(answer(403).why, { tone: "err", words: "The Settings page works only on the computer the Gateway runs on." });
   assert.equal(answer(500, "oops", "text/plain").why, null);
   assert.equal(answer(200, envelope, JSON_TYPE).why, null);
+});
+
+test("e2_4_try_it_body_box_reads_json_and_finds_a_typed_key", () => {
+  // Valid JSON: sent pretty-printed, as "The exact request" shows it.
+  assert.deepEqual(buildBody('{"log_level":"debug","api_key":"***"}', []), {
+    text: '{\n  "log_level": "debug",\n  "api_key": "***"\n}',
+    error: null,
+    keyAt: null,
+  });
+  // Not JSON yet: the reason, and nothing to send.
+  const bad = buildBody('{"log_level":', []);
+  assert.equal(bad.text, null);
+  assert.ok(bad.error?.startsWith("This is not valid JSON yet: "), bad.error ?? "");
+  assert.equal(bad.keyAt, null);
+  // A key typed: where it is. A repeated name counts as JSON reads it (the last), and only that is sent.
+  assert.equal(buildBody('{"api_key":"sk-typed"}', []).keyAt, "/api_key");
+  assert.equal(buildBody('{"api_key":"***","api_key":"sk-typed"}', []).keyAt, "/api_key");
+  assert.equal(buildBody('{"value":"sk-typed"}', ["value"]).keyAt, "/value");
+  assert.equal(
+    notSentKey("/api_key"),
+    'Not sent: /api_key looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys elsewhere on this page.',
+  );
+});
+
+test("e2_4_try_it_answer_words_for_412_422_428_staged_and_dry_run", () => {
+  const envelope = (code: string, errors: unknown[] = []) => JSON.stringify({ error: { message: `Refused: ${code}.`, type: "invalid_request_error", code, errors } });
+  const answer = (status: number, body: string, change: Parameters<typeof shownAnswer>[1]) =>
+    shownAnswer({ status, body, contentType: JSON_TYPE, etag: null, ms: 1, bytes: body.length }, change);
+  const staged = { staged: true, dry: false, onDocs: false };
+  // 422: what to fix, by the place each problem points at.
+  const refused = answer(422, envelope("config_invalid", [{ pointer: "/log_level", message: "Not one of: info, debug." }, { pointer: "", message: "Whole." }]), staged);
+  assert.deepEqual(refused.why, {
+    tone: "err",
+    words: "The Gateway refused the change and staged nothing. What to fix:",
+    items: [
+      { pointer: "/log_level", message: "Not one of: info, debug." },
+      { pointer: "(the whole body)", message: "Whole." },
+    ],
+  });
+  // A 422 with no list: its message, as before.
+  assert.deepEqual(answer(422, envelope("x"), staged).why, { tone: "err", words: "Refused: x." });
+  // 412: someone changed the settings; Read again.
+  assert.deepEqual(answer(412, envelope("config_revision_stale"), staged).why, {
+    tone: "amber",
+    words: "Someone (another window, Workshop or a program) changed the settings after this page read them, so nothing was changed.",
+    link: { label: "Read again", after: ", check, and send again." },
+  });
+  // 428: the revision box is empty; Fill it in.
+  assert.deepEqual(answer(428, envelope("config_revision_required"), staged).why, {
+    tone: "amber",
+    words: "The revision box is empty.",
+    link: { label: "Fill it in", after: " and send again." },
+  });
+  // Staged: on the API screen the orange bar, on /docs the Settings page (decision 549).
+  const done = '{"staged":["C:/x/gateway.toml.next"],"revision":"8c1d"}';
+  assert.deepEqual(answer(200, done, staged).why, { tone: "good", words: STAGED_SCREEN });
+  assert.deepEqual(answer(200, done, { ...staged, onDocs: true }).why, { tone: "good", words: STAGED_DOCS });
+  assert.equal(STAGED_SCREEN, "Staged: it waits in the orange bar at the top until you press Apply.");
+  assert.equal(STAGED_DOCS, "Staged: it waits for Apply on the Settings page.");
+  // A dry run: nothing changed.
+  assert.deepEqual(answer(200, done, { ...staged, dry: true }).why, { tone: "good", words: DRY_RUN_DONE });
+  assert.equal(DRY_RUN_DONE, "Dry run: nothing was changed. This is what the review would show.");
+  // A change that applies at once: no staged words.
+  assert.equal(answer(200, "{}", { staged: false, dry: false, onDocs: false }).why, null);
+  // Reading routes keep 17.1's words.
+  assert.deepEqual(answer(412, envelope("config_revision_stale"), undefined).why, { tone: "err", words: "Refused: config_revision_stale." });
 });

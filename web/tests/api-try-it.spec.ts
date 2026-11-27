@@ -7,8 +7,14 @@
 // words, the time, Content-Type, size and ETag and the body; a model the
 // Gateway does not know gives 404 and the Gateway's words; the settings
 // show keys only as "***"; stopping the Gateway and the endless progress
-// stream have the dashed no-Try-it box; a changing route shows Try it
-// greyed in this first version. Inside Workshop's panel there is none.
+// stream have the dashed no-Try-it box; a POST that changes no settings
+// shows Try it greyed until 17.3. Inside Workshop's panel there is none.
+// Milestone 17.2, changing requests: Send… asks "Are you sure?" first
+// (Cancel, Esc and Yes), a staged change reaches the orange bar, a bad value
+// gives 422 with what to fix, a change made elsewhere first gives 412 and
+// "Read again", Apply asks in red, a dry run sends at once, and a key typed
+// in a body is never sent. No test presses Yes on a route that downloads or
+// installs.
 
 import type { Request } from "@playwright/test";
 
@@ -143,8 +149,8 @@ test("e2_4_try_it_none_for_stopping_and_the_endless_stream_and_greyed_for_change
   await expect(progress.locator(".rv-try-open")).toHaveCount(0);
   const secret = await openRoute(root, "PUT /admin/secrets/{name}", "set_secret");
   await expect(secret.locator(".rv-try-none")).toHaveText("No Try it here: what this route takes is a key, and keys are never typed on this page.");
-  // A changing route: Try it greyed, with the first version's line.
-  const change = await openRoute(root, "PATCH /admin/settings/{section}", "update_settings_section");
+  // A POST that changes no settings: Try it greyed until 17.3, with the first version's line.
+  const change = await openRoute(root, "POST /admin/reveal", "reveal_model");
   await expect(change.locator(".rv-try-open")).toBeDisabled();
   await expect(change.locator(".rv-try-hint")).toHaveText("In the first version, Try it is for reading requests (GET) only.");
   // A key header gets no box.
@@ -153,7 +159,7 @@ test("e2_4_try_it_none_for_stopping_and_the_endless_stream_and_greyed_for_change
   await expect(load.locator(".rv-try-left-out")).toHaveText("Left out: it carries a key, and keys are never typed here.");
   await expect(load.locator('.rv-try-input[data-id="header:X-Runvil-HF-Token"]')).toHaveCount(0);
   await expect(load.locator(".rv-try-input")).toHaveCount(2);
-  expect(sent.filter((path) => ["/shutdown", "/admin/progress", "/admin/settings/server"].includes(path))).toEqual([]);
+  expect(sent.filter((path) => ["/shutdown", "/admin/progress", "/admin/reveal"].includes(path))).toEqual([]);
   expect(pageErrors(opened)).toEqual([]);
 });
 
@@ -163,4 +169,163 @@ test("e2_4_try_it_inside_workshops_panel_there_is_none", async ({ page, standIn 
   await expect(root.locator(".rv-api-panel-only")).toBeVisible();
   await expect(root.locator(".rv-try-open")).toHaveCount(0);
   await expect(root.locator(".rv-try")).toHaveCount(0);
+});
+
+/** Calls the test Gateway from outside the page, with its key, as another program would. */
+async function outside(gateway: { origin: string; apiKey: string }, method: string, path: string, body?: unknown): Promise<unknown> {
+  const init: RequestInit = { method, headers: { authorization: `Bearer ${gateway.apiKey}`, "content-type": "application/json" } };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+  const answer = await fetch(`${gateway.origin}${path}`, init);
+  expect(answer.status, path).toBeLessThan(300);
+  return answer.json();
+}
+
+/** Opens Try it on `PATCH /admin/settings/{section}`, the revision filled in; gives its box. */
+async function settingsChange(root: Root) {
+  const box = await openRoute(root, "PATCH /admin/settings/{section}", "update_settings_section");
+  await expect(box.locator(".rv-try-hint")).toHaveText("Sends a real request that changes something; you are asked first.");
+  await box.locator(".rv-try-open").click();
+  const tryIt = box.locator(".rv-try");
+  await expect(tryIt.locator('.rv-try-input[data-id="path:section"]')).toHaveValue("server");
+  await expect(tryIt.locator('.rv-try-input[data-id="query:revision"]')).not.toHaveValue("");
+  await expect(tryIt.locator('.rv-try-input[data-id="header:If-Match"]')).toHaveValue("");
+  return tryIt;
+}
+
+test("e2_4_try_it_a_settings_change_asks_first_then_stages_in_a_browser", async ({ page, gateway }) => {
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  const sent: Request[] = [];
+  page.on("request", (request) => sent.push(request));
+  const changes = () => sent.filter((request) => request.method() === "PATCH");
+  const tryIt = await settingsChange(root);
+  await expect(tryIt.locator(".rv-try-body-box")).toHaveValue(/"log_level"/);
+  await tryIt.locator(".rv-try-body-box").fill('{"log_level": "debug"}');
+  const send = tryIt.locator(".rv-try-send");
+  await expect(send).toHaveText("Send…");
+
+  // Are you sure? Cancel has the focus; Esc and Cancel send nothing.
+  await send.click();
+  const dialog = root.locator('.rv-sure[role="dialog"]');
+  await expect(dialog.locator(".rv-sure-title")).toHaveText("Are you sure?");
+  await expect(dialog.locator(".rv-sure-what")).toContainText('This stages a change to your [server] settings: log_level becomes "debug".');
+  await expect(dialog.locator(".rv-sure-request")).toContainText("Cookie: (this page's sign-in, not shown)");
+  await expect(dialog.locator(".rv-sure-cancel")).toBeFocused();
+  // The focus stays in the dialog.
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(".rv-sure-yes")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.locator(".rv-sure-cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await send.click();
+  await dialog.locator(".rv-sure-cancel").click();
+  await expect(dialog).toHaveCount(0);
+  expect(changes()).toHaveLength(0);
+
+  // Yes: staged, and the orange bar shows it at once.
+  await send.click();
+  await dialog.locator(".rv-sure-yes").click();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("200 OK");
+  await expect(tryIt.locator(".rv-try-why")).toHaveText("Staged: it waits in the orange bar at the top until you press Apply.");
+  await expect(root.locator(".rv-cbar-count")).toHaveText("· 1 change");
+  expect(changes()).toHaveLength(1);
+  const headers = await changes()[0]?.allHeaders();
+  expect(headers?.["authorization"]).toBeUndefined();
+  expect(headers?.["x-api-key"]).toBeUndefined();
+  expect(headers?.["cookie"]).toContain("runvil-gateway-session=");
+  expect(JSON.parse(changes()[0]?.postData() ?? "null")).toEqual({ log_level: "debug" });
+  expect(new URL(changes()[0]?.url() ?? "").searchParams.get("revision")).not.toBeNull();
+
+  // A dry run sends at once, with no question (the revision read again first: the change above moved it).
+  const revision = tryIt.locator('.rv-try-input[data-id="query:revision"]');
+  const old = await revision.inputValue();
+  await tryIt.locator(".rv-try-link", { hasText: "Read again" }).click();
+  await expect(revision).not.toHaveValue(old);
+  await tryIt.locator('[data-id="query:dry_run"]').check();
+  await expect(send).toHaveText("Send (dry run: changes nothing)");
+  await send.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(tryIt.locator(".rv-try-why")).toHaveText("Dry run: nothing was changed. This is what the review would show.");
+  expect(changes()).toHaveLength(2);
+  await expect(root.locator(".rv-notice")).toHaveCount(0);
+  expect(pageErrors(opened)).toEqual([]);
+});
+
+test("e2_4_try_it_a_bad_value_gives_422_and_a_change_elsewhere_412_in_a_browser", async ({ page, gateway }) => {
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  const tryIt = await settingsChange(root);
+  const yes = async () => {
+    await tryIt.locator(".rv-try-send").click();
+    await root.locator(".rv-sure-yes").click();
+  };
+  // A bad value: 422, with what to fix; nothing staged.
+  await tryIt.locator(".rv-try-body-box").fill('{"log_level": "loud"}');
+  await yes();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("422 Unprocessable Content");
+  await expect(tryIt.locator(".rv-try-why")).toContainText("log_level");
+  await expect(root.locator(".rv-cbar")).toHaveCount(0);
+
+  // A change made elsewhere first: 412, and Read again brings the new revision.
+  const before = await tryIt.locator('.rv-try-input[data-id="query:revision"]').inputValue();
+  const dirty = (await outside(gateway, "GET", "/admin/config-dirty")) as { revision: string };
+  expect(dirty.revision).toBe(before);
+  await outside(gateway, "PATCH", `/admin/settings/server?revision=${dirty.revision}`, { max_request_mb: 64 });
+  await tryIt.locator(".rv-try-body-box").fill('{"log_level": "debug"}');
+  await yes();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("412 Precondition Failed");
+  await expect(tryIt.locator(".rv-try-why")).toContainText("changed the settings after this page read them");
+  await tryIt.locator(".rv-try-why .rv-try-link").click();
+  await expect(tryIt.locator('.rv-try-input[data-id="query:revision"]')).not.toHaveValue(before);
+  await yes();
+  await expect(tryIt.locator(".rv-try-stat")).toHaveText("200 OK");
+  await expect(root.locator(".rv-notice")).toHaveCount(0);
+  expect(pageErrors(opened)).toEqual([]);
+});
+
+test("e2_4_s2_12_try_it_apply_asks_in_red_and_a_typed_key_is_never_sent_in_a_browser", async ({ page, gateway }) => {
+  const opened = await inBrowser(page, gateway);
+  const root = await openApi(opened);
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(`${request.method()} ${new URL(request.url()).pathname}`));
+  // Apply: the red question; Cancel sends nothing.
+  const apply = await openRoute(root, "POST /admin/config-apply", "apply_staged_config");
+  await apply.locator(".rv-try-open").click();
+  await apply.locator(".rv-try-send").click();
+  const dialog = root.locator('.rv-sure[role="dialog"]');
+  await expect(dialog.locator(".rv-sure-what")).toHaveClass(/rv-sure-danger/);
+  await expect(dialog.locator(".rv-sure-yes")).toHaveText("Yes, apply now");
+  await expect(dialog.locator(".rv-sure-yes")).toHaveClass(/rv-sure-red/);
+  await dialog.locator(".rv-sure-cancel").click();
+  await expect(dialog).toHaveCount(0);
+
+  // A key typed in a body: not sent, with or without a dry run.
+  const endpoint = await openRoute(root, "PATCH /admin/endpoints/{id}", "update_endpoint");
+  await endpoint.locator(".rv-try-open").click();
+  const tryIt = endpoint.locator(".rv-try");
+  await expect(tryIt.locator(".rv-try-body-box")).toHaveValue(/"X-Team": "\*\*\*"/);
+  await tryIt.locator(".rv-try-body-box").fill('{"api_key": "sk-typed-in-a-test-0123"}');
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-line")).toHaveText(
+    'Not sent: /api_key looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys elsewhere on this page.',
+  );
+  await expect(dialog).toHaveCount(0);
+  await tryIt.locator('[data-id="query:dry_run"]').check();
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-line")).toContainText("Not sent: /api_key looks like a key.");
+  // Other spellings of a key, and values under other header names, are refused too.
+  await tryIt.locator(".rv-try-body-box").fill('{"apiKey": "sk-typed-in-a-test-0123"}');
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-line")).toContainText("Not sent: /apiKey looks like a key.");
+  await tryIt.locator(".rv-try-body-box").fill('{"extra_headers": {"X-Team": "typed"}}');
+  await tryIt.locator(".rv-try-send").click();
+  await expect(tryIt.locator(".rv-try-line")).toContainText("Not sent: /extra_headers/X-Team looks like a key.");
+  // Back to the example: the line goes.
+  await tryIt.locator(".rv-try-link", { hasText: "Back to the example" }).click();
+  await expect(tryIt.locator(".rv-try-line")).toHaveCount(0);
+  expect(sent.filter((line) => line.startsWith("POST /admin/config-apply") || line.startsWith("PATCH /admin/endpoints"))).toEqual([]);
+  expect(pageErrors(opened)).toEqual([]);
 });

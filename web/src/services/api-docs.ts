@@ -8,7 +8,7 @@
 // route when every typed word appears in its method, path, name, group or
 // description. Each route also gets Try it's verdict and boxes (try-it.ts).
 
-import { type TryBox, type Verdict, tryBoxes, tryItFor } from "./try-it.ts";
+import { type TryBody, type TryBox, type Verdict, tryBody, tryBoxes, tryItFor } from "./try-it.ts";
 
 /** What a field that cannot be read shows. */
 export const DASH = "—";
@@ -76,6 +76,8 @@ export interface RouteRow {
   readonly tryIt: Verdict;
   /** Try it's boxes for what it takes. */
   readonly boxes: readonly TryBox[];
+  /** Try it's request body box, or `null` when it takes no JSON body. */
+  readonly body: TryBody | null;
 }
 
 /** One group: a tag of the document and its routes. */
@@ -256,6 +258,7 @@ function readRoute(method: string, path: string, op: Record<string, unknown>, sc
     answers: readAnswers(op["responses"]),
     tryIt: tryItFor(upper, path, op, schemas),
     boxes: tryBoxes(op),
+    body: tryBody(op, schemas),
   };
 }
 

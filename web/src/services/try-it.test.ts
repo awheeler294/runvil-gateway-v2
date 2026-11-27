@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { NO_TRY, tryBoxes, tryItFor } from "./try-it.ts";
+import { NO_TRY, isDryRun, tryBody, tryBoxes, tryItFor } from "./try-it.ts";
 
 /** A small operation: `extra` over a read that answers JSON. */
 function op(extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -108,14 +108,46 @@ test("e2_4_try_it_key_headers_get_no_box", () => {
   );
   assert.deepEqual(boxes, [
     { id: "path:section", name: "section", place: "path", required: true, help: "One of: server, timeouts.", value: "server", secret: false },
-    { id: "query:revision", name: "revision", place: "query", required: false, help: "The revision you read.", value: "3f2a", secret: false },
+    // The revision starts empty: it is filled from the page's own read (decision 547), never the example.
+    { id: "query:revision", name: "revision", place: "query", required: false, help: "The revision you read.", value: "", secret: false },
     { id: "query:dry_run", name: "dry_run", place: "query", required: false, help: "", value: "", secret: false },
     // Left out: it carries a key; its example is never kept.
     { id: "header:X-Runvil-HF-Token", name: "X-Runvil-HF-Token", place: "header", required: false, help: "Your token.", value: "", secret: true },
     { id: "header:Authorization", name: "Authorization", place: "header", required: false, help: "", value: "", secret: true },
     { id: "header:x-api-key", name: "x-api-key", place: "header", required: false, help: "", value: "", secret: true },
     { id: "header:Cookie", name: "Cookie", place: "header", required: false, help: "", value: "", secret: true },
-    { id: "header:If-Match", name: "If-Match", place: "header", required: false, help: "The revision.", value: '"3f2a"', secret: false },
+    // If-Match starts empty (the sketch's).
+    { id: "header:If-Match", name: "If-Match", place: "header", required: false, help: "The revision.", value: "", secret: false },
   ]);
   assert.deepEqual(tryBoxes(null), []);
+});
+
+test("e2_4_try_it_body_box_starts_from_the_example_with_keys_as_stars", () => {
+  const schemas = {
+    Patch: {
+      type: "object",
+      properties: {
+        api_key: { type: "string", writeOnly: true },
+        headers: { type: ["object", "null"] },
+        nested: { $ref: "#/components/schemas/Inner" },
+        list: { type: "array", items: { anyOf: [{ $ref: "#/components/schemas/Inner" }, { type: "null" }] } },
+      },
+    },
+    Inner: { type: "object", properties: { value: { type: "string", writeOnly: true }, me: { $ref: "#/components/schemas/Inner" } } },
+  };
+  const example = { api_key: "sk-typed", headers: { "X-Team": "research", "X-Old": null }, nested: { value: "v-typed" }, model: "qwen" };
+  const patch = op({ "x-applies": "staged", requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/Patch" }, example } } } });
+  const body = tryBody(patch, schemas);
+  assert.ok(body !== null);
+  // Every name the description marks writeOnly, behind references, lists and loops.
+  assert.deepEqual([...body.writeOnly].sort(), ["api_key", "value"]);
+  assert.equal(body.example, JSON.stringify({ api_key: "***", headers: { "X-Team": "***", "X-Old": null }, nested: { value: "***" }, model: "qwen" }, null, 2));
+  // A body with no example starts as {}; a route with no JSON body has none.
+  assert.equal(tryBody(op({ requestBody: { content: { "application/json": { schema: { type: "object" } } } } }), {})?.example, "{}");
+  assert.equal(tryBody(op(), {}), null);
+  assert.equal(tryBody(op({ requestBody: { content: { "text/plain": { example: "x" } } } }), {}), null);
+  assert.equal(tryBody(null, {}), null);
+  // The dry run's box is a tick box.
+  const boxes = tryBoxes(op({ parameters: [{ name: "dry_run", in: "query" }, { name: "dry", in: "query" }] }));
+  assert.deepEqual(boxes.map(isDryRun), [true, false]);
 });

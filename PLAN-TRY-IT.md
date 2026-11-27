@@ -263,6 +263,8 @@ Conductor: question 1 is settled by the owner's decision 537 (the approved sketc
 
 Accepted from the 17.1 build and review (conductor, 2026-11-27): **553** an address part that is `.` or `..` (any spelling) is never sent and Send stays greyed; **554** a route this page cannot read gets no Try it, with the line "this page can't tell what this route takes"; **555** the size shows as "Bytes received", and "No answer" shows only inside Try it; **556** each route area keeps its own path words (a `path` field), since R-25 refuses a route list in the docs area; **557** the Hugging Face relay's HEAD gets no Try it either (it reaches Hugging Face); **558** Try it stops waiting after 30 s and never follows a redirect; **559** "No sign-in needed" shows only on routes open to everyone (`/health`); other routes say they use the page's sign-in.
 
+Accepted from the 17.2 build and review (conductor, 2026-11-27): **560** the "Not sent" line says "…or change keys elsewhere on this page"; **561** the key check lives in `core/typed-keys.ts` and the sender checks again with the description's writeOnly names; **562** the body is sent re-written exactly as the dialog shows it; **563** other routes' "what will change" is their description's first sentence; **564** every change that goes through (not a dry run) asks the orange bar again; **565** Enter on Yes sends (Cancel has the focus first); **566** the revision box is not refilled after a change ("Read again" does it); **567** Yes sends exactly the request the dialog showed, and the dialog keeps the focus; **568** key names are compared lowercased, letters and digits only, by endings, beginnings and a few words anywhere (typed-keys.ts), with ordinary names such as `max_tokens` and `keys` kept ordinary and checked against every field in the API description; checking values shaped like keys is on the later list.
+
 1. **The spec says the page never calls `/v1/` routes** (S-20.5, because
    Workshop's proxy forwards only `/admin/`), nor `GET /admin/progress`,
    nor any route outside its list; Try it calls whichever route you pick.
@@ -332,3 +334,56 @@ size is labelled "Bytes received"; the relay's HEAD has no Try it, like its
 GET. Browser tests corrected: `GET /v1/models` shows the signed-in pill (a
 browser's request carries the cookie; only `/health` needs no sign-in at
 all), and on `/docs` the S-20.3 alert is the one `.rv-notice` (no red one).
+
+## Done: 17.2 (milestone 17.2)
+
+What the Gateway now does: on the API page and on `/docs`, routes that
+change settings or do something (marked "waits for Apply" or "changes at
+once") get the orange Try it with "Sends a real request that changes
+something; you are asked first." Try it shows the body box filled from the
+route's example, with "***" wherever a key would go, "A key may only be sent
+back as "***"…", "Back to the example" and, while typing, "This is not valid
+JSON yet: …"; the revision filled in from the page's own read, with "Read
+again"; If-Match empty; the dry run as a tick box. **Send…** opens **Are you
+sure?**: what will change in plain words, the exact request (the sign-in
+shown only as "(this page's sign-in, not shown)"), **Cancel** focused (Enter,
+Esc or a click outside cancel) and **Yes, send it**; red edge and button for
+routes that delete or stop something ("Yes, apply now" for Apply). A dry run
+sends at once. A key typed anywhere in a body is never sent ("Not sent: …
+looks like a key…"), checked by Try it and again by its sender. Answers add
+a 422's list of what to fix, a 412's "Read again", a 428's "Fill it in",
+"Staged: …" (on `/docs`: "waits for Apply on the Settings page") and "Dry
+run: …"; after a change goes through, the orange bar is asked at once. POSTs
+that change no settings stay greyed (17.3).
+
+`PATCH /admin/endpoints/{id}`: its description no longer marks `api_key`
+and `dominion` as required (E-1.10 says the body is a merge patch), so it is
+now an "ask" route; a new Rust test checks that no PATCH body requires a
+field.
+
+Files: web `src/core/typed-keys.ts` (the key guard, shared with the sender),
+`core/api.ts` (`tryRoute`: changing methods, JSON body, never `/shutdown`),
+`services/try-it.ts` (body box, dry run, revision start empty),
+`services/try-request.ts` (body, change answers), new `services/try-words.ts`,
+`services/api-docs.ts`, `screens/api/try-controller.ts`, `draw-try.ts`, new
+`draw-sure.ts`, `controller.ts`, `draw.ts`, `try.css`, their tests;
+`tests/try-it-guard.test.ts` (one verdict changed);
+`tests/api-try-it.spec.ts` (three new browser tests, one changed; not yet
+run); `web/dist`. Rust: `settings/resources/endpoints/one.rs`,
+`docs-tests.rs`; `docs/openapi.json`, `web/src/types/api.ts`.
+
+What's left: 17.3; the browser tests to run (conductor).
+
+Fixes after the review (17.2): Yes sends exactly the request "Are you
+sure?" showed (kept when it opened; typing, "Read again" and a late revision
+read change nothing while it is open), and the focus stays in the dialog
+(Tab and Shift+Tab between Cancel and Yes). The key guard compares names in
+lower case with only letters and digits (so `apiKey`, `x-api-key`,
+`accessToken`, `authorization`, `bearer`, `credentials`, `passwd`, `secrets`
+are keys) and hides every value under any name holding header or env
+(`extra_headers`, `env_vars`, `environment`); a new test
+(`tests/typed-keys-guard.test.ts`) checks that, of every field name in the
+Gateway's own request bodies, only `api_key` and `token` (and the writeOnly
+`value`) read as keys and only `headers` and `env` hide values. The sender
+gets the description's writeOnly names too. Checking what a value looks
+like (such as "sk-…") is on the later list.

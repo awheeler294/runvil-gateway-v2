@@ -57,12 +57,14 @@ pub(crate) struct PatchBody {
     /// The connection's address; a new one clears the saved key.
     base_url: Option<String>,
     /// A new key, saved encrypted; `"***"` keeps the current one; null
-    /// removes it.
+    /// removes it. Left out, like every field of a merge patch.
+    #[serde(default)]
     #[schemars(schema_with = "secret")]
     api_key: Option<String>,
     /// Headers to add, change (text, or `"***"` to keep) or remove (null).
     headers: Option<Map<String, Value>>,
     /// Accepted and kept, with no effect.
+    #[serde(default)]
     #[schemars(schema_with = "crate::settings::view::entries::any_json")]
     dominion: Option<Value>,
 }

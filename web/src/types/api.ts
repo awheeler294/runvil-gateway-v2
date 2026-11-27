@@ -234,9 +234,9 @@ export interface EndpointOne {
 
 /** `PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document only: the route reads the body itself. */
 export interface EndpointPatch {
-  api_key: string;
-  dominion: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  api_key?: string;
   base_url?: string | null;
+  dominion?: string | number | boolean | null | unknown[] | Record<string, unknown>;
   headers?: Record<string, unknown> | null;
   id?: string | null;
   protocol?: string | null;

@@ -10011,7 +10011,8 @@
           "api_key": {
             "type": "string",
             "writeOnly": true,
-            "description": "A new key, saved encrypted; `\"***\"` keeps the current one; null\nremoves it."
+            "description": "A new key, saved encrypted; `\"***\"` keeps the current one; null\nremoves it. Left out, like every field of a merge patch.",
+            "default": null
           },
           "headers": {
             "type": [
@@ -10030,13 +10031,10 @@
               "array",
               "object"
             ],
-            "description": "Accepted and kept, with no effect."
+            "description": "Accepted and kept, with no effect.",
+            "default": null
           }
         },
-        "required": [
-          "api_key",
-          "dominion"
-        ],
         "description": "`PATCH /admin/endpoints/{id}`'s body (E-1.10), for the OpenAPI document\nonly: the route reads the body itself."
       },
       "EndpointPatchResult": {

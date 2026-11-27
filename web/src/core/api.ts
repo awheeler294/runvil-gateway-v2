@@ -7,6 +7,7 @@ import type { Answer } from "./bridge.ts";
 import { UNREACHABLE, notify, setAlert, setUnreachable } from "./notices.ts";
 import type { Mode } from "./registry.ts";
 import type { Method, Routes } from "../types/routes.ts";
+import { typedKeyAt } from "./typed-keys.ts";
 
 /**
  * A path the Gateway documents for `M` (`web/src/types/routes.ts`, made from
@@ -286,8 +287,24 @@ export interface TryAnswer {
 /** Headers Try it never sends: the key and the sign-in are never typed (decision 537). */
 const NEVER_SENT: readonly string[] = ["authorization", "x-api-key", "cookie"];
 
-/** The methods Try it sends in this first version: reading only (milestone 17.1). */
+/** The methods Try it sends: reading (17.1), and changes asked first (17.2). */
 const READING: readonly string[] = ["GET", "HEAD"];
+const CHANGING: readonly string[] = ["POST", "PUT", "PATCH", "DELETE"];
+
+/** Whether `body` may be sent with `method`: none on a read; on a change none, or JSON with no key typed (decision 548). */
+function sendable(method: string, body: string | null, writeOnly: readonly string[]): boolean {
+  if (body === null) {
+    return true;
+  }
+  if (READING.includes(method)) {
+    return false;
+  }
+  try {
+    return typedKeyAt(JSON.parse(body) as unknown, writeOnly) === null;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Whether `address` is a path on the page's own address (not `//host`,
@@ -297,7 +314,9 @@ const READING: readonly string[] = ["GET", "HEAD"];
 function ownAddress(address: string): boolean {
   const path = address.split("?")[0] ?? "";
   const steps = path.split("/").some((part) => DOT_PART.test(part));
-  return address.startsWith("/") && !address.startsWith("//") && !address.startsWith("/\\") && !steps;
+  // Never stopping the Gateway, and this page with it (decision 537).
+  const stops = path === "/shutdown";
+  return address.startsWith("/") && !address.startsWith("//") && !address.startsWith("/\\") && !steps && !stops;
 }
 
 /** A path part the browser reads as `.` or `..` (`%2e` included): it would step to another route. */
@@ -314,28 +333,41 @@ const DOT_PART = /^(\.|%2e){1,2}$/i;
  * page out as S-20.3 says (its alert shows, and the page asks for nothing
  * more); Try it shows the answer itself, with no red notice (decision 546).
  * `undefined` when nothing was sent: in Workshop's panel, when the page may
- * not call, for an address not on the page's own, or a method other than
- * GET and HEAD.
+ * not call, for an address not on the page's own or `/shutdown`, a method
+ * other than GET, HEAD, POST, PUT, PATCH and DELETE, or a `body` that is
+ * not JSON, holds a typed key (checked again here, whatever built it, with
+ * the fields the description marks `writeOnly`, decision 548) or comes with
+ * a read. A body is sent as JSON.
  */
 export async function tryRoute(
   method: string,
   address: string,
   headers: Readonly<Record<string, string>>,
   signal: AbortSignal,
+  body: string | null = null,
+  writeOnly: readonly string[] = [],
 ): Promise<TryAnswer | undefined> {
-  if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address) || !READING.includes(method)) {
+  const known = READING.includes(method) || CHANGING.includes(method);
+  if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address) || !known || !sendable(method, body, writeOnly)) {
     return undefined;
   }
   const sent: Record<string, string> = {};
   for (const [name, value] of Object.entries(headers)) {
-    if (!NEVER_SENT.includes(name.toLowerCase())) {
+    if (!NEVER_SENT.includes(name.toLowerCase()) && name.toLowerCase() !== "content-type") {
       sent[name] = value;
     }
+  }
+  if (body !== null) {
+    sent["content-type"] = "application/json";
   }
   const started = performance.now();
   let answer: TryAnswer;
   try {
-    const response = await fetch(address, { method, credentials: "same-origin", cache: "no-store", redirect: "manual", headers: sent, signal });
+    const init: RequestInit = { method, credentials: "same-origin", cache: "no-store", redirect: "manual", headers: sent, signal };
+    if (body !== null) {
+      init.body = body;
+    }
+    const response = await fetch(address, init);
     const bytes = new Uint8Array(await response.arrayBuffer());
     answer = {
       status: response.status,

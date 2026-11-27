@@ -15,7 +15,13 @@
 //    `x-applies` is `none`, ask when `staged` or `at_once`, and none when
 //    the mark is missing or unknown.
 // A header marked `writeOnly`, and `Authorization`, `x-api-key` and
-// `Cookie`, never get a box: a key is never typed on this page.
+// `Cookie`, never get a box: a key is never typed on this page. The
+// revision and `If-Match` start empty (the revision is filled from the
+// page's own read, decision 547), `dry_run` is a tick box, and a JSON body
+// starts from the route's example with "***" in every key's place
+// (decision 548, core/typed-keys.ts).
+
+import { starred } from "../core/typed-keys.ts";
 
 /** How an offered route is sent. */
 export type TryKind = "reading" | "ask" | "red" | "light";
@@ -175,6 +181,59 @@ export function tryItFor(method: string, path: string, op: unknown, schemas: unk
   return { offered: true, kind: applies === "none" ? "light" : "ask" };
 }
 
+/** The boxes that start empty whatever the example: filled from the page's read, or left empty (the sketch's). */
+const START_EMPTY: readonly string[] = ["query:revision", "header:If-Match"];
+
+/** Whether `box` is the dry run's tick box. */
+export function isDryRun(box: TryBox): boolean {
+  return box.place === "query" && box.name === "dry_run";
+}
+
+/** Try it's request body: its example as first shown, and the field names marked `writeOnly`. */
+export interface TryBody {
+  /** The example, pretty-printed, with "***" in every key's place; "{}" when there is none. */
+  readonly example: string;
+  /** The names of the fields the description marks `writeOnly`, anywhere in the body. */
+  readonly writeOnly: readonly string[];
+}
+
+/** The names of fields marked `writeOnly` in `shape` and the shapes it names; `seen` stops loops. */
+function writeOnlyNames(shape: unknown, schemas: unknown, seen: Set<unknown>, found: Set<string>): void {
+  const here = resolved(shape, schemas);
+  if (here === undefined || seen.has(here)) {
+    return;
+  }
+  seen.add(here);
+  for (const [name, field] of Object.entries(fields(here["properties"]) ?? {})) {
+    if (resolved(field, schemas)?.["writeOnly"] === true) {
+      found.add(name);
+    }
+    writeOnlyNames(field, schemas, seen, found);
+  }
+  for (const inner of ["items", "additionalProperties"]) {
+    writeOnlyNames(here[inner], schemas, seen, found);
+  }
+  for (const list of ["anyOf", "oneOf", "allOf"]) {
+    const many = here[list];
+    for (const one of Array.isArray(many) ? many : []) {
+      writeOnlyNames(one, schemas, seen, found);
+    }
+  }
+}
+
+/** The JSON body `op` takes, as Try it starts it; `null` when it takes none. */
+export function tryBody(op: unknown, schemas: unknown): TryBody | null {
+  const media = fields(fields(fields(fields(op)?.["requestBody"])?.["content"])?.["application/json"]);
+  if (media === undefined) {
+    return null;
+  }
+  const found = new Set<string>();
+  writeOnlyNames(media["schema"], schemas, new Set(), found);
+  const writeOnly = [...found];
+  const example = media["example"];
+  return { example: example === undefined ? "{}" : JSON.stringify(starred(example, writeOnly), null, 2), writeOnly };
+}
+
 /** `text`'s first sentence (up to the first ". "), or "" for none. */
 function firstSentence(text: unknown): string {
   if (typeof text !== "string") {
@@ -210,7 +269,7 @@ export function tryBoxes(op: unknown): TryBox[] {
       place,
       required: place === "path" || param["required"] === true,
       help: firstSentence(param["description"]),
-      value: secret ? "" : exampleValue(param["example"]),
+      value: secret || START_EMPTY.includes(`${place}:${name}`) || (place === "query" && name === "dry_run") ? "" : exampleValue(param["example"]),
       secret,
     });
   }

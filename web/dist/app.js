@@ -13,9 +13,9 @@
     }
     screens.push(screen);
   }
-  function registerPart(part) {
-    if (part.slot === "settings") {
-      const key = part.key;
+  function registerPart(part2) {
+    if (part2.slot === "settings") {
+      const key = part2.key;
       if (!KEY.test(key)) {
         throw new Error(`the settings section ${JSON.stringify(key)} is not a plain lower-case name`);
       }
@@ -23,7 +23,7 @@
         throw new Error(`the settings section ${key} is signed up twice`);
       }
     }
-    parts.push(part);
+    parts.push(part2);
   }
   function screensFor(mode2) {
     return screens.filter((screen) => screen.modes.includes(mode2));
@@ -36,11 +36,11 @@
   }
   function partsFor(slot, mode2) {
     return ordered(
-      parts.filter((part) => part.slot === slot && part.modes.includes(mode2))
+      parts.filter((part2) => part2.slot === slot && part2.modes.includes(mode2))
     );
   }
   function sectionsFor(mode2) {
-    return ordered(parts.filter((part) => part.slot === "settings" && part.modes.includes(mode2)));
+    return ordered(parts.filter((part2) => part2.slot === "settings" && part2.modes.includes(mode2)));
   }
 
   // src/core/router.ts
@@ -158,10 +158,10 @@
     return { nav, entries: entries2 };
   }
   function mountParts(slot, host, context) {
-    for (const part of partsFor(slot, context.mode)) {
+    for (const part2 of partsFor(slot, context.mode)) {
       const own = element("div", "rv-part");
       host.append(own);
-      part.mount(own, context);
+      part2.mount(own, context);
     }
   }
   function buildFrame(root, context) {
@@ -255,6 +255,92 @@
     return () => {
       watchers.delete(own);
     };
+  }
+
+  // src/core/typed-keys.ts
+  var KEEP = "***";
+  var REFERENCE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/;
+  var KEY_ENDINGS = [
+    "key",
+    "keys",
+    "token",
+    "tokens",
+    "password",
+    "passwords",
+    "pwd",
+    "pass",
+    "passphrase",
+    "secret",
+    "secrets",
+    "credential",
+    "credentials"
+  ];
+  var KEY_STARTS = ["key", "token", "secret", "password"];
+  var KEY_PARTS = ["secret", "passw", "credential", "bearer", "apikey", "privatekey", "accesskey", "cookie", "jwt", "sessionid", "authorization"];
+  function ordinary(plain) {
+    return plain === "keys" || plain.endsWith("maxtokens") || plain.endsWith("completiontokens");
+  }
+  function normalised(name) {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function namesAKey(name, writeOnly2) {
+    const plain = normalised(name);
+    if (writeOnly2.some((marked) => normalised(marked) === plain)) {
+      return true;
+    }
+    if (plain === "" || ordinary(plain)) {
+      return false;
+    }
+    return KEY_ENDINGS.some((end) => plain.endsWith(end)) || KEY_STARTS.some((start2) => plain.startsWith(start2)) || KEY_PARTS.some((part2) => plain.includes(part2));
+  }
+  function hidesValues(name) {
+    const plain = normalised(name);
+    return plain.includes("header") || plain.includes("env");
+  }
+  function allowed(value) {
+    return value === null || value === KEEP || typeof value === "string" && REFERENCE.test(value);
+  }
+  function part(name) {
+    return name.replaceAll("~", "~0").replaceAll("/", "~1");
+  }
+  function find(value, at7, hidden, writeOnly2) {
+    if (Array.isArray(value)) {
+      for (const [index, one] of value.entries()) {
+        const found = find(one, `${at7}/${index}`, hidden, writeOnly2);
+        if (found !== null) {
+          return found;
+        }
+      }
+      return null;
+    }
+    if (value !== null && typeof value === "object") {
+      for (const [name, one] of Object.entries(value)) {
+        const keyPlace = hidden || namesAKey(name, writeOnly2) || hidesValues(name);
+        const found = find(one, `${at7}/${part(name)}`, keyPlace, writeOnly2);
+        if (found !== null) {
+          return found;
+        }
+      }
+      return null;
+    }
+    return hidden && !allowed(value) ? at7 : null;
+  }
+  function typedKeyAt(value, writeOnly2 = []) {
+    return find(value, "", false, writeOnly2);
+  }
+  function star(value, hidden, writeOnly2) {
+    if (Array.isArray(value)) {
+      return value.map((one) => star(one, hidden, writeOnly2));
+    }
+    if (value !== null && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value).map(([name, one]) => [name, star(one, hidden || namesAKey(name, writeOnly2) || hidesValues(name), writeOnly2)])
+      );
+    }
+    return hidden && value !== null ? KEEP : value;
+  }
+  function starred(value, writeOnly2 = []) {
+    return star(value, false, writeOnly2);
   }
 
   // src/core/api.ts
@@ -406,26 +492,49 @@
   }
   var NEVER_SENT = ["authorization", "x-api-key", "cookie"];
   var READING = ["GET", "HEAD"];
+  var CHANGING = ["POST", "PUT", "PATCH", "DELETE"];
+  function sendable(method, body, writeOnly2) {
+    if (body === null) {
+      return true;
+    }
+    if (READING.includes(method)) {
+      return false;
+    }
+    try {
+      return typedKeyAt(JSON.parse(body), writeOnly2) === null;
+    } catch {
+      return false;
+    }
+  }
   function ownAddress(address2) {
     const path = address2.split("?")[0] ?? "";
-    const steps = path.split("/").some((part) => DOT_PART.test(part));
-    return address2.startsWith("/") && !address2.startsWith("//") && !address2.startsWith("/\\") && !steps;
+    const steps = path.split("/").some((part2) => DOT_PART.test(part2));
+    const stops = path === "/shutdown";
+    return address2.startsWith("/") && !address2.startsWith("//") && !address2.startsWith("/\\") && !steps && !stops;
   }
   var DOT_PART = /^(\.|%2e){1,2}$/i;
-  async function tryRoute(method, address2, headers, signal) {
-    if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address2) || !READING.includes(method)) {
+  async function tryRoute(method, address2, headers, signal, body = null, writeOnly2 = []) {
+    const known = READING.includes(method) || CHANGING.includes(method);
+    if (state !== "live" || mode !== "browser" || signal.aborted || !ownAddress(address2) || !known || !sendable(method, body, writeOnly2)) {
       return void 0;
     }
     const sent = {};
     for (const [name, value] of Object.entries(headers)) {
-      if (!NEVER_SENT.includes(name.toLowerCase())) {
+      if (!NEVER_SENT.includes(name.toLowerCase()) && name.toLowerCase() !== "content-type") {
         sent[name] = value;
       }
+    }
+    if (body !== null) {
+      sent["content-type"] = "application/json";
     }
     const started = performance.now();
     let answer;
     try {
-      const response = await fetch(address2, { method, credentials: "same-origin", cache: "no-store", redirect: "manual", headers: sent, signal });
+      const init = { method, credentials: "same-origin", cache: "no-store", redirect: "manual", headers: sent, signal };
+      if (body !== null) {
+        init.body = body;
+      }
+      const response = await fetch(address2, init);
       const bytes = new Uint8Array(await response.arrayBuffer());
       answer = {
         status: response.status,
@@ -925,7 +1034,7 @@
   function changesStore(deps) {
     let asked2 = 0;
     let used = 0;
-    let revision = null;
+    let revision2 = null;
     let failed2 = null;
     const made = makeStore(
       { known: false, dirty: false, busy: null, restart: false, review: null },
@@ -950,7 +1059,7 @@
       if (now.busy !== null) {
         return;
       }
-      const newer = read2.revision !== null && read2.revision !== revision;
+      const newer = read2.revision !== null && read2.revision !== revision2;
       if (read2.dirty && (now.review === null || newer)) {
         if (read2.revision !== null && read2.revision === failed2) {
           return;
@@ -970,18 +1079,18 @@
         deps.unreadable();
         return void 0;
       }
-      revision = read2.revision;
+      revision2 = read2.revision;
       change2({ review: read2 });
       return read2;
     }
     async function write(path) {
-      if (revision === null && await review() === void 0) {
+      if (revision2 === null && await review() === void 0) {
         return { kind: "failed" };
       }
-      if (revision === null) {
+      if (revision2 === null) {
         return { kind: "failed" };
       }
-      const answer = await deps.send("POST", `${path}?revision=${encodeURIComponent(revision)}`, null);
+      const answer = await deps.send("POST", `${path}?revision=${encodeURIComponent(revision2)}`, null);
       if (answer !== void 0 && answer.status === 200) {
         return answer;
       }
@@ -996,7 +1105,7 @@
       return { kind: "refused", refusal };
     }
     async function done(action, answer, words) {
-      revision = filled(at(jsonBody(answer), "revision")) ?? revision;
+      revision2 = filled(at(jsonBody(answer), "revision")) ?? revision2;
       change2({ review: null });
       deps.announce(action);
       deps.notify("success", words);
@@ -1030,7 +1139,7 @@
           return { kind: "failed" };
         }
         if (!applied) {
-          revision = filled(at(body, "revision")) ?? revision;
+          revision2 = filled(at(body, "revision")) ?? revision2;
           await ask(true);
           return { kind: "nothing" };
         }
@@ -1797,19 +1906,19 @@
     }
     const list2 = element("ul", "rv-llama-notes");
     for (const change2 of view.notes.items) {
-      const item = element("li", "rv-llama-change");
+      const item2 = element("li", "rv-llama-change");
       if (change2.tag !== null) {
-        item.append(element("b", "rv-llama-change-tag", change2.tag));
+        item2.append(element("b", "rv-llama-change-tag", change2.tag));
       }
-      item.append(element("span", "rv-llama-summary", change2.summary));
+      item2.append(element("span", "rv-llama-summary", change2.summary));
       if (change2.url !== null) {
         const anchor = element("a", "rv-llama-link", "release page");
         anchor.href = change2.url;
         anchor.target = "_blank";
         anchor.rel = "noopener noreferrer";
-        item.append(" ", anchor);
+        item2.append(" ", anchor);
       }
-      list2.append(item);
+      list2.append(item2);
     }
     for (const line3 of [view.notes.more, view.notes.problem]) {
       if (line3 !== null) {
@@ -2536,11 +2645,11 @@
   }
   function contentsList(contents) {
     const list2 = element("ul", "rv-cache-entries");
-    for (const item of contents.items) {
+    for (const item2 of contents.items) {
       const line3 = element("li", "rv-cache-entry");
-      const name = element("span", "rv-cache-entry-name", item.name);
-      name.title = item.path;
-      line3.append(name, element("span", "rv-cache-entry-size", item.size));
+      const name = element("span", "rv-cache-entry-name", item2.name);
+      name.title = item2.path;
+      line3.append(name, element("span", "rv-cache-entry-size", item2.size));
       list2.append(line3);
     }
     for (const words of contents.lines) {
@@ -2601,8 +2710,8 @@
     box.setAttribute("role", "alertdialog");
     const said = element("div", "rv-caches-question-text", asked2.text);
     const list2 = element("ul", "rv-caches-question-list");
-    for (const item of asked2.items) {
-      list2.append(element("li", "rv-caches-question-item", item));
+    for (const item2 of asked2.items) {
+      list2.append(element("li", "rv-caches-question-item", item2));
     }
     said.append(list2);
     if (asked2.note !== null) {
@@ -3210,6 +3319,43 @@
     }
     return { offered: true, kind: applies === "none" ? "light" : "ask" };
   }
+  var START_EMPTY = ["query:revision", "header:If-Match"];
+  function isDryRun(box) {
+    return box.place === "query" && box.name === "dry_run";
+  }
+  function writeOnlyNames(shape, schemas, seen, found) {
+    const here = resolved(shape, schemas);
+    if (here === void 0 || seen.has(here)) {
+      return;
+    }
+    seen.add(here);
+    for (const [name, field2] of Object.entries(fields3(here["properties"]) ?? {})) {
+      if (resolved(field2, schemas)?.["writeOnly"] === true) {
+        found.add(name);
+      }
+      writeOnlyNames(field2, schemas, seen, found);
+    }
+    for (const inner of ["items", "additionalProperties"]) {
+      writeOnlyNames(here[inner], schemas, seen, found);
+    }
+    for (const list2 of ["anyOf", "oneOf", "allOf"]) {
+      const many = here[list2];
+      for (const one of Array.isArray(many) ? many : []) {
+        writeOnlyNames(one, schemas, seen, found);
+      }
+    }
+  }
+  function tryBody(op, schemas) {
+    const media = fields3(fields3(fields3(fields3(op)?.["requestBody"])?.["content"])?.["application/json"]);
+    if (media === void 0) {
+      return null;
+    }
+    const found = /* @__PURE__ */ new Set();
+    writeOnlyNames(media["schema"], schemas, /* @__PURE__ */ new Set(), found);
+    const writeOnly2 = [...found];
+    const example2 = media["example"];
+    return { example: example2 === void 0 ? "{}" : JSON.stringify(starred(example2, writeOnly2), null, 2), writeOnly: writeOnly2 };
+  }
   function firstSentence(text10) {
     if (typeof text10 !== "string") {
       return "";
@@ -3240,7 +3386,7 @@
         place: place2,
         required: place2 === "path" || param["required"] === true,
         help: firstSentence(param["description"]),
-        value: secret ? "" : exampleValue(param["example"]),
+        value: secret || START_EMPTY.includes(`${place2}:${name}`) || place2 === "query" && name === "dry_run" ? "" : exampleValue(param["example"]),
         secret
       });
     }
@@ -3385,7 +3531,8 @@
       request: contentExample(fields4(fields4(op["requestBody"])?.["content"]), 2),
       answers: readAnswers(op["responses"]),
       tryIt: tryItFor(upper, path, op, schemas),
-      boxes: tryBoxes(op)
+      boxes: tryBoxes(op),
+      body: tryBody(op, schemas)
     };
   }
   function openapiVersion(value) {
@@ -3400,8 +3547,8 @@
     }
     const rows = [];
     const schemas = fields4(doc["components"])?.["schemas"];
-    for (const [path, item] of Object.entries(paths)) {
-      const methods = fields4(item) ?? {};
+    for (const [path, item2] of Object.entries(paths)) {
+      const methods = fields4(item2) ?? {};
       for (const [method, op] of Object.entries(methods)) {
         const operation = fields4(op);
         if (METHODS.includes(method) && operation !== void 0) {
@@ -3527,9 +3674,9 @@
       if (required.includes(key)) {
         words.push("required");
       }
-      const allowed = either(branches(one).map(branchAllowed));
-      if (!["any", "any text", "true, false", DASH].includes(allowed)) {
-        words.push(allowed);
+      const allowed2 = either(branches(one).map(branchAllowed));
+      if (!["any", "any text", "true, false", DASH].includes(allowed2)) {
+        words.push(allowed2);
       }
       return `${key} (${words.join(", ")})`;
     }).join(", ");
@@ -3684,7 +3831,24 @@
   }
 
   // src/services/try-request.ts
+  var BODY_ID = "body";
   var SIGNED_OUT_WHY = "You're not signed in to this page any more, so the Gateway refused it. Open Settings again from the tray, then try again. (No key is asked for here.)";
+  var STAGED_SCREEN = "Staged: it waits in the orange bar at the top until you press Apply.";
+  var STAGED_DOCS = "Staged: it waits for Apply on the Settings page.";
+  var DRY_RUN_DONE = "Dry run: nothing was changed. This is what the review would show.";
+  function buildBody(typed, writeOnly2) {
+    let value;
+    try {
+      value = JSON.parse(typed);
+    } catch (error) {
+      const why2 = error instanceof Error ? error.message : String(error);
+      return { text: null, error: `This is not valid JSON yet: ${why2}`, keyAt: null };
+    }
+    return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly2) };
+  }
+  function notSentKey(where) {
+    return `Not sent: ${where} looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys elsewhere on this page.`;
+  }
   var WORDS = {
     200: ["OK", "Done."],
     202: ["Accepted", "Accepted."],
@@ -3720,7 +3884,7 @@
   var AMBER = [404, 412, 428];
   function addressPart(value) {
     const parts2 = value.split("/");
-    if (parts2.some((part) => part === "." || part === "..")) {
+    if (parts2.some((part2) => part2 === "." || part2 === "..")) {
       return void 0;
     }
     return parts2.map(encodeURIComponent).join("/");
@@ -3733,11 +3897,11 @@
     for (const box of boxes) {
       const value = (values[box.id] ?? "").trim();
       if (box.place === "path") {
-        const part = addressPart(value);
-        if (value === "" || part === void 0) {
+        const part2 = addressPart(value);
+        if (value === "" || part2 === void 0) {
           ready = false;
         }
-        address2 = address2.replace(`{${box.name}}`, part ?? encodeURIComponent(value));
+        address2 = address2.replace(`{${box.name}}`, part2 ?? encodeURIComponent(value));
       } else if (value === "" || box.secret) {
         continue;
       } else if (box.place === "query") {
@@ -3759,6 +3923,31 @@
     const value = isJson3(answer.contentType) ? parsed(answer.body) : void 0;
     return value === void 0 ? answer.body : JSON.stringify(value, null, 2);
   }
+  function changeWhy(answer, change2) {
+    if (answer.status >= 200 && answer.status < 300) {
+      if (change2.dry) {
+        return { tone: "good", words: DRY_RUN_DONE };
+      }
+      return change2.staged ? { tone: "good", words: change2.onDocs ? STAGED_DOCS : STAGED_SCREEN } : null;
+    }
+    if (answer.status === 412) {
+      return {
+        tone: "amber",
+        words: "Someone (another window, Workshop or a program) changed the settings after this page read them, so nothing was changed.",
+        link: { label: "Read again", after: ", check, and send again." }
+      };
+    }
+    if (answer.status === 428) {
+      return { tone: "amber", words: "The revision box is empty.", link: { label: "Fill it in", after: " and send again." } };
+    }
+    if (answer.status === 422) {
+      const problems = list(at(at(isJson3(answer.contentType) ? parsed(answer.body) : void 0, "error"), "errors")).filter((problem) => objectOf(problem) !== void 0).map((problem) => ({ pointer: text(at(problem, "pointer"), "") || "(the whole body)", message: text(at(problem, "message"), "") }));
+      if (problems.length > 0) {
+        return { tone: "err", words: "The Gateway refused the change and staged nothing. What to fix:", items: problems };
+      }
+    }
+    return null;
+  }
   function why(answer) {
     if (answer.status === 401) {
       return { tone: "err", words: SIGNED_OUT_WHY };
@@ -3773,7 +3962,7 @@
     }
     return answer.status === 403 ? { tone, words: THIS_COMPUTER_ONLY } : null;
   }
-  function shownAnswer(answer) {
+  function shownAnswer(answer, change2) {
     const ms = `${Math.round(answer.ms)} ms`;
     if (answer.redirect === true) {
       return { status: "Redirect", tone: "warn", plain: "A redirect to another address: not followed here.", ms, facts: [], body: null, why: null };
@@ -3803,7 +3992,77 @@
       ms,
       facts,
       body: bodyText(answer),
-      why: why(answer)
+      why: (change2 === void 0 ? null : changeWhy(answer, change2)) ?? why(answer)
+    };
+  }
+
+  // src/services/try-words.ts
+  function requestText(method, sent, signIn2) {
+    const lines2 = [`${method} ${sent.address}`];
+    for (const [name, value] of Object.entries(sent.headers)) {
+      lines2.push(`${name}: ${value}`);
+    }
+    if (sent.body !== null) {
+      lines2.push("Content-Type: application/json");
+    }
+    if (signIn2 !== "open") {
+      lines2.push("Cookie: (this page's sign-in, not shown)");
+    }
+    return sent.body === null ? lines2.join("\n") : `${lines2.join("\n")}
+
+${sent.body}`;
+  }
+  function firstSentence2(text10) {
+    const end = text10.indexOf(". ");
+    return end === -1 ? text10 : text10.slice(0, end + 1);
+  }
+  function bodyFields(body) {
+    try {
+      const value = JSON.parse(body ?? "null");
+      return value !== null && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : [];
+    } catch {
+      return [];
+    }
+  }
+  function item([name, value]) {
+    if (value === null) {
+      return `${name} goes back to its default`;
+    }
+    return value === KEEP ? `${name} keeps its current key` : `${name} becomes ${JSON.stringify(value)}`;
+  }
+  function changeWords(route, sent, values, later) {
+    const section = (values["path:section"] ?? "").trim();
+    switch (route.key) {
+      case "PUT /admin/settings/{section}":
+        return `This stages a new [${section}] section of your settings, replacing the whole section: any setting you leave out goes back to its default.${later}`;
+      case "PATCH /admin/settings/{section}": {
+        const items = bodyFields(sent.body).map(item);
+        return `This stages a change to your [${section}] settings: ${items.join("; ") || "nothing listed"}.${later}`;
+      }
+      case "DELETE /admin/endpoints/{id}":
+        return `This stages removing the connection "${(values["path:id"] ?? "").trim()}": its saved key, the online models only it serves, and the aliases that name them.${later}`;
+      case "POST /admin/config-apply":
+        return "This applies every waiting change now. It cannot be undone from here: changes take effect straight away, a model may be restarted and chats in progress may be cut off.";
+      case "POST /admin/load-model": {
+        const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
+        return `This loads ${typeof model === "string" ? model : "the model"} now. Other models may be unloaded to make room, and its files may be downloaded first; it can take minutes.`;
+      }
+    }
+    const staged = route.marks.some((mark2) => mark2.kind === "staged");
+    const own = route.description === "—" ? "" : firstSentence2(route.description);
+    if (staged) {
+      return `${own || "This stages a change."}${later}`;
+    }
+    return own === "" ? "This changes something straight away." : `${own} This happens straight away.`;
+  }
+  function sureOf(route, sent, values, onDocs) {
+    const later = onDocs ? " It takes effect only when you press Apply on the Settings page." : " It takes effect only when you press Apply; until then it waits in the orange bar, and you can throw it away there.";
+    const red = route.tryIt.offered && route.tryIt.kind === "red";
+    return {
+      words: changeWords(route, sent, values, later),
+      red,
+      yes: route.key === "POST /admin/config-apply" ? "Yes, apply now" : "Yes, send it",
+      request: requestText(route.method, sent, route.signIn)
     };
   }
 
@@ -3814,13 +4073,23 @@
   function timedOut() {
     return `No answer within ${TIME_LIMIT_MS / 1e3} s: Try it stopped waiting.`;
   }
-  function trySession(deps, redraw) {
+  var REVISION_ID = "query:revision";
+  function prepared(route, values) {
+    const built = buildRequest(route.path, route.boxes, values);
+    const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly);
+    const dry = route.boxes.some((box) => isDryRun(box) && (values[box.id] ?? "").trim() !== "");
+    return { built, body, dry, ready: built.ready && (body === null || body.text !== null) };
+  }
+  function trySession(deps, redraw, place2 = "screen") {
     let route = null;
     let values = {};
     let request = null;
     let answer = null;
     let line3 = null;
     let copied = false;
+    let confirm = null;
+    let asked2 = null;
+    let opening = 0;
     let copyTimer;
     let limitTimer;
     const unCopy = () => {
@@ -3835,14 +4104,69 @@
       values = {};
       answer = null;
       line3 = null;
+      confirm = null;
+      asked2 = null;
+      opening += 1;
       unCopy();
+    };
+    const readRevision = (always) => {
+      if (route === null || !(REVISION_ID in values)) {
+        return;
+      }
+      const mine = opening;
+      const before = values[REVISION_ID];
+      void deps.revision().then((revision2) => {
+        const stale = opening !== mine || route === null || confirm !== null;
+        if (stale || revision2 === void 0 || !always && values[REVISION_ID] !== before) {
+          return;
+        }
+        values[REVISION_ID] = revision2;
+        redraw();
+      });
+    };
+    const sendNow = (now) => {
+      if (route === null || request !== null) {
+        return;
+      }
+      if (!now.ready || (now.body?.keyAt ?? null) !== null) {
+        return;
+      }
+      const kind2 = route.tryIt.offered ? route.tryIt.kind : "reading";
+      const change2 = kind2 === "reading" ? void 0 : { staged: route.marks.some((mark2) => mark2.kind === "staged"), dry: now.dry, onDocs: place2 === "docs" };
+      const own = new AbortController();
+      request = own;
+      answer = null;
+      line3 = null;
+      unCopy();
+      limitTimer = setTimeout(() => {
+        if (request === own) {
+          own.abort();
+          request = null;
+          line3 = timedOut();
+          redraw();
+        }
+      }, TIME_LIMIT_MS);
+      redraw();
+      void deps.send(route.method, now.built.address, now.built.headers, own.signal, now.body?.text ?? null, route.body?.writeOnly ?? []).then((raw) => {
+        if (request !== own) {
+          return;
+        }
+        clearTimeout(limitTimer);
+        request = null;
+        answer = raw === void 0 ? null : shownAnswer(raw, change2);
+        line3 = raw === void 0 ? NOT_SENT : null;
+        if (raw !== void 0 && change2 !== void 0 && !change2.dry && raw.status >= 200 && raw.status < 300 && place2 === "screen") {
+          deps.changed();
+        }
+        redraw();
+      });
     };
     return {
       view() {
         if (route === null) {
           return null;
         }
-        const built = buildRequest(route.path, route.boxes, values);
+        const now = prepared(route, values);
         let pill2 = "signed-out";
         if (route.signIn === "open") {
           pill2 = "open";
@@ -3851,63 +4175,94 @@
         }
         return {
           key: route.key,
+          kind: route.tryIt.offered ? route.tryIt.kind : "reading",
           pill: pill2,
           boxes: route.boxes,
           values: { ...values },
-          address: built.address,
-          ready: built.ready,
+          address: now.built.address,
+          ready: now.ready,
+          bodyError: now.body?.error ?? null,
+          dry: now.dry,
           sending: request !== null,
           answer,
           line: line3,
-          copied
+          copied,
+          confirm
         };
       },
       open(row2) {
         close();
-        if (!row2.tryIt.offered || row2.tryIt.kind !== "reading") {
+        if (!row2.tryIt.offered || row2.tryIt.kind === "light") {
           return;
         }
         route = row2;
         values = Object.fromEntries(row2.boxes.filter((box) => !box.secret).map((box) => [box.id, box.value]));
+        if (row2.body !== null) {
+          values[BODY_ID] = row2.body.example;
+        }
+        readRevision(false);
       },
       close,
       type(id, value) {
-        if (route !== null && id in values) {
+        if (route !== null && confirm === null && id in values) {
           values[id] = value;
         }
       },
       send() {
-        if (route === null || request !== null) {
+        if (route === null || request !== null || confirm !== null) {
           return;
         }
-        const built = buildRequest(route.path, route.boxes, values);
-        if (!built.ready) {
+        const now = prepared(route, values);
+        if (!now.ready) {
           return;
         }
-        const own = new AbortController();
-        request = own;
-        answer = null;
-        line3 = null;
-        unCopy();
-        limitTimer = setTimeout(() => {
-          if (request === own) {
-            own.abort();
-            request = null;
-            line3 = timedOut();
-            redraw();
-          }
-        }, TIME_LIMIT_MS);
-        redraw();
-        void deps.send(route.method, built.address, built.headers, own.signal).then((raw) => {
-          if (request !== own) {
-            return;
-          }
-          clearTimeout(limitTimer);
-          request = null;
-          answer = raw === void 0 ? null : shownAnswer(raw);
-          line3 = raw === void 0 ? NOT_SENT : null;
+        const keyAt = now.body?.keyAt ?? null;
+        if (keyAt !== null) {
+          answer = null;
+          line3 = notSentKey(keyAt);
           redraw();
-        });
+          return;
+        }
+        if (!route.tryIt.offered || route.tryIt.kind === "reading" || now.dry) {
+          sendNow(now);
+          return;
+        }
+        line3 = null;
+        asked2 = now;
+        confirm = sureOf(route, { address: now.built.address, headers: now.built.headers, body: now.body?.text ?? null }, values, place2 === "docs");
+        redraw();
+      },
+      yes() {
+        const now = asked2;
+        if (confirm === null || now === null) {
+          return;
+        }
+        confirm = null;
+        asked2 = null;
+        sendNow(now);
+      },
+      cancel() {
+        if (confirm !== null) {
+          confirm = null;
+          asked2 = null;
+          redraw();
+        }
+      },
+      reread() {
+        if (route === null || confirm !== null) {
+          return;
+        }
+        answer = null;
+        redraw();
+        readRevision(true);
+      },
+      resetBody() {
+        if (route === null || route.body === null || confirm !== null) {
+          return;
+        }
+        values[BODY_ID] = route.body.example;
+        line3 = null;
+        redraw();
       },
       copy() {
         if (answer === null || answer.body === null) {
@@ -4001,7 +4356,7 @@
         status = null;
       }
     };
-    const trying = trySession(deps.tryIt, () => draw12());
+    const trying = trySession(deps.tryIt, () => draw12(), place2);
     const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
     show({ kind: "waiting" });
     void deps.schema().then((value) => {
@@ -4092,6 +4447,18 @@
           case "try-send":
             trying.send();
             return;
+          case "try-yes":
+            trying.yes();
+            return;
+          case "try-cancel":
+            trying.cancel();
+            return;
+          case "try-reread":
+            trying.reread();
+            return;
+          case "try-reset-body":
+            trying.resetBody();
+            return;
           case "try-copy":
             trying.copy();
             return;
@@ -4108,8 +4475,56 @@
     };
   }
 
+  // src/screens/api/draw-sure.ts
+  var CANCEL_DEFAULT = "Cancel is the default: Enter or Esc cancels.";
+  function sureDialog(sure, act) {
+    const background = element("div", "rv-sure-bg");
+    const dialog = element("div", "rv-sure");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    const title = element("h3", "rv-sure-title", "Are you sure?");
+    title.id = "rv-sure-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const cancel = element("button", "rv-sure-cancel", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => act({ does: "try-cancel" }));
+    const yes = element("button", sure.red ? "rv-sure-yes rv-sure-red" : "rv-sure-yes", sure.yes);
+    yes.type = "button";
+    yes.addEventListener("click", () => act({ does: "try-yes" }));
+    const buttons = element("div", "rv-sure-btns");
+    buttons.append(cancel, yes);
+    dialog.append(
+      title,
+      element("p", sure.red ? "rv-sure-what rv-sure-danger" : "rv-sure-what", sure.words),
+      element("div", "rv-sure-lbl", "The exact request"),
+      element("pre", "rv-api-json rv-sure-request", sure.request),
+      buttons,
+      element("div", "rv-sure-small", CANCEL_DEFAULT)
+    );
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        (event.target === cancel ? yes : cancel).focus();
+        return;
+      }
+      if (event.key === "Escape" || event.key === "Enter" && event.target !== yes) {
+        event.preventDefault();
+        act({ does: "try-cancel" });
+      }
+    });
+    background.addEventListener("click", (event) => {
+      if (event.target === background) {
+        act({ does: "try-cancel" });
+      }
+    });
+    background.append(dialog);
+    queueMicrotask(() => cancel.focus());
+    return background;
+  }
+
   // src/screens/api/draw-try.ts
   var READING_HINT = "Sends a real request to this Gateway; it changes nothing.";
+  var CHANGING_HINT = "Sends a real request that changes something; you are asked first.";
   var FIRST_VERSION = "In the first version, Try it is for reading requests (GET) only.";
   var PILL = {
     "signed-in": "Sent with this page's sign-in · no key typed or shown",
@@ -4128,17 +4543,27 @@
     made.addEventListener("click", act);
     return made;
   }
+  function helpWithLink(words, label, press, after = "") {
+    const help = element("div", "rv-try-help", words);
+    help.append(button4("rv-try-link", label, press));
+    if (after !== "") {
+      help.append(after);
+    }
+    return help;
+  }
   function setAddress(line3, method, address2) {
     line3.replaceChildren(element("b", "", method), ` ${address2}`);
   }
-  function boxRow(box, value, typed) {
-    const label = element("div", "rv-try-label", box.name);
-    if (box.required) {
-      label.append(element("span", "rv-api-required", "required"));
-    }
-    if (box.secret) {
-      label.append(element("small", "", box.place === "header" ? "header" : "after ?"));
-      return [label, element("div", "rv-try-help rv-try-left-out", LEFT_OUT)];
+  function boxInput(box, value, typed) {
+    if (isDryRun(box)) {
+      const tick = element("input", "rv-try-tick");
+      tick.type = "checkbox";
+      tick.checked = value.trim() !== "";
+      tick.dataset["id"] = box.id;
+      tick.addEventListener("change", () => typed(box, tick.checked ? "true" : ""));
+      const label = element("label", "rv-try-chk");
+      label.append(tick, " Change nothing (dry run): only check it and show what would change");
+      return label;
     }
     const input = element("input", "rv-try-input");
     input.type = "text";
@@ -4147,12 +4572,58 @@
     input.dataset["id"] = box.id;
     input.setAttribute("aria-label", box.name);
     input.addEventListener("input", () => typed(box, input.value));
+    return input;
+  }
+  function boxRow(box, value, typed, act) {
+    const label = element("div", "rv-try-label", box.name);
+    if (box.required) {
+      label.append(element("span", "rv-api-required", "required"));
+    }
+    if (box.secret) {
+      label.append(element("small", "", box.place === "header" ? "header" : "after ?"));
+      return [label, element("div", "rv-try-help rv-try-left-out", LEFT_OUT)];
+    }
     const cell = element("div", "rv-try-cell");
-    cell.append(input);
-    if (box.help !== "") {
+    cell.append(boxInput(box, value, typed));
+    if (box.id === "query:revision") {
+      cell.append(helpWithLink("Filled in from this page's last read of the settings. ", "Read again", () => act({ does: "try-reread" })));
+    } else if (box.id === "header:If-Match") {
+      cell.append(element("div", "rv-try-help", "Or send the revision here instead; leave it empty."));
+    } else if (box.help !== "" && !isDryRun(box)) {
       cell.append(element("div", "rv-try-help", box.help));
     }
     return [label, cell];
+  }
+  function bodyRows(text10, typed, act) {
+    const label = element("div", "rv-try-label rv-try-body-label", "body");
+    label.append(element("small", "", "filled in from the example"));
+    const box = element("textarea", "rv-try-input rv-try-body-box");
+    box.spellcheck = false;
+    box.value = text10;
+    box.rows = Math.min(10, text10.split("\n").length + 1);
+    box.dataset["id"] = BODY_ID;
+    box.setAttribute("aria-label", "Request body (JSON)");
+    box.addEventListener("input", () => typed(box.value));
+    const error = element("div", "rv-try-bodyerr");
+    const cell = element("div", "rv-try-cell");
+    cell.append(box, helpWithLink('A key may only be sent back as "***" (keeps the current one). ', "Back to the example", () => act({ does: "try-reset-body" })), error);
+    return { rows: [element("div", "rv-try-sec", "Request body (JSON)"), label, cell], error };
+  }
+  function whyBox(why2, act) {
+    const box = element("div", `rv-try-why rv-try-${why2.tone}`, why2.words);
+    if (why2.link !== void 0) {
+      box.append(" ", button4("rv-try-link", why2.link.label, () => act({ does: "try-reread" })), why2.link.after);
+    }
+    if (why2.items !== void 0) {
+      const list2 = element("ul", "rv-try-fix");
+      for (const item2 of why2.items) {
+        const line3 = element("li", "");
+        line3.append(element("code", "", item2.pointer), `: ${item2.message}`);
+        list2.append(line3);
+      }
+      box.append(list2);
+    }
+    return box;
   }
   function answerBox(answer, copied, act) {
     const box = element("div", "rv-try-answer");
@@ -4167,7 +4638,7 @@
     }
     box.append(head2);
     if (answer.why !== null) {
-      box.append(element("div", `rv-try-why rv-try-${answer.why.tone}`, answer.why.words));
+      box.append(whyBox(answer.why, act));
     }
     const facts = element("div", "rv-try-facts");
     for (const [label, value] of answer.facts) {
@@ -4189,17 +4660,29 @@
     const values = { ...trying.values };
     const send2 = button4("rv-try-send", "Send", () => act({ does: "try-send" }));
     const address2 = element("span", "rv-try-addr");
+    let bodyError = null;
     const update = () => {
       const built = buildRequest(route.path, trying.boxes, values);
+      const body = route.body === null ? null : buildBody(values[BODY_ID] ?? "", route.body.writeOnly);
+      const dry = trying.boxes.some((one) => isDryRun(one) && (values[one.id] ?? "").trim() !== "");
       setAddress(address2, route.method, built.address);
-      send2.disabled = trying.sending || !built.ready;
+      send2.disabled = trying.sending || !built.ready || body?.text === null;
+      if (trying.kind === "reading") {
+        send2.textContent = "Send";
+      } else {
+        send2.textContent = dry ? "Send (dry run: changes nothing)" : "Send…";
+      }
+      if (bodyError !== null) {
+        bodyError.textContent = body?.error ?? "";
+        bodyError.hidden = (body?.error ?? null) === null;
+      }
     };
-    const typed = (one, value) => {
-      values[one.id] = value;
-      act({ does: "try-type", id: one.id, value });
+    const typed = (id, value) => {
+      values[id] = value;
+      act({ does: "try-type", id, value });
       update();
     };
-    if (trying.boxes.length === 0) {
+    if (trying.boxes.length === 0 && route.body === null) {
       box.append(element("div", "rv-try-help rv-try-nothing", "This route takes nothing: just Send."));
     } else {
       const grid = element("div", "rv-try-grid");
@@ -4208,9 +4691,14 @@
         if (here.length > 0) {
           grid.append(element("div", "rv-try-sec", words));
           for (const one of here) {
-            grid.append(...boxRow(one, values[one.id] ?? "", typed));
+            grid.append(...boxRow(one, values[one.id] ?? "", (which, value) => typed(which.id, value), act));
           }
         }
+      }
+      if (route.body !== null) {
+        const made = bodyRows(values[BODY_ID] ?? "", (value) => typed(BODY_ID, value), act);
+        grid.append(...made.rows);
+        bodyError = made.error;
       }
       box.append(grid);
     }
@@ -4225,6 +4713,9 @@
     } else if (trying.line !== null) {
       box.append(element("div", "rv-try-line", trying.line));
     }
+    if (trying.confirm !== null) {
+      box.append(sureDialog(trying.confirm, act));
+    }
     return box;
   }
   function tryPart(route, trying, act) {
@@ -4235,11 +4726,17 @@
     if (trying !== null && trying.key === route.key) {
       return opened(route, trying, act);
     }
-    const reading = verdict.kind === "reading";
+    const ready = verdict.kind !== "light";
     const row2 = element("div", "rv-try-row");
     const open = button4("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
-    open.disabled = !reading;
-    row2.append(open, element("span", "rv-try-hint", reading ? READING_HINT : FIRST_VERSION));
+    open.disabled = !ready;
+    let hint = FIRST_VERSION;
+    if (verdict.kind === "reading") {
+      hint = READING_HINT;
+    } else if (ready) {
+      hint = CHANGING_HINT;
+    }
+    row2.append(open, element("span", "rv-try-hint", hint));
     return row2;
   }
 
@@ -4511,10 +5008,13 @@
   function copy(text10) {
     void navigator.clipboard?.writeText(text10).catch(() => void 0);
   }
+  async function revision() {
+    return readDirty(await call("GET", DIRTY))?.revision ?? void 0;
+  }
   var PAGE4 = {
     describe: () => inBrowserOnly("/openapi.json"),
     schema: () => call("GET", "/admin/schema"),
-    tryIt: { send: tryRoute, copy, signedIn: live }
+    tryIt: { send: tryRoute, copy, signedIn: live, revision, changed: () => void changes.refresh() }
   };
   function draw5(host, context) {
     const onDocs = context.onDocs === true;
@@ -4747,19 +5247,19 @@
     const lower = path.toLowerCase();
     const parts2 = lower.split("/");
     const name = parts2[parts2.length - 1] ?? "";
-    const safe = parts2.every((part) => part !== "" && part !== "." && part !== ".." && !part.includes("\\"));
+    const safe = parts2.every((part2) => part2 !== "" && part2 !== "." && part2 !== ".." && !part2.includes("\\"));
     return safe && name.endsWith(".gguf") && name.length > 5 && !name.includes("mmproj") && !name.startsWith("imatrix") && !isHelper(lower);
   }
 
   // src/screens/discover/search.ts
   var SECTIONS = /* @__PURE__ */ new Set(["models", "datasets", "spaces", "collections", "blog", "docs", "posts"]);
-  var named = (part) => part !== void 0 && part !== "" && !/^\.+$/.test(part);
+  var named = (part2) => part2 !== void 0 && part2 !== "" && !/^\.+$/.test(part2);
   var PAIR = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
   function parseInput(text10) {
     const trimmed = text10.trim();
     const link = /^https:\/\/(?:huggingface\.co|hf\.co)\/([^?#]*)/i.exec(trimmed);
     if (link !== null) {
-      const parts2 = (link[1] ?? "").split("/").filter((part) => part !== "");
+      const parts2 = (link[1] ?? "").split("/").filter((part2) => part2 !== "");
       const from = SECTIONS.has((parts2[0] ?? "").toLowerCase()) ? 1 : 0;
       const owner = parts2[from];
       const name = parts2[from + 1];
@@ -4847,8 +5347,8 @@
       if (!Array.isArray(answer)) {
         continue;
       }
-      for (const item of answer) {
-        const result = readResult2(item);
+      for (const item2 of answer) {
+        const result = readResult2(item2);
         if (result !== void 0 && !seen.has(result.id.toLowerCase())) {
           seen.add(result.id.toLowerCase());
           results.push(result);
@@ -7180,12 +7680,12 @@
         shadow: null
       }];
       while (stack.length > 0) {
-        const item = stack.pop();
-        if (item.shadow) {
-          _sanitizeShadowDOM2(item.shadow);
+        const item2 = stack.pop();
+        if (item2.shadow) {
+          _sanitizeShadowDOM2(item2.shadow);
           continue;
         }
-        const node = item.node;
+        const node = item2.node;
         const isElement = _readNodeType(node) === NODE_TYPE.element;
         const childNodes = getChildNodes(node);
         if (childNodes) for (let i = childNodes.length - 1; i >= 0; --i) stack.push({
@@ -9044,12 +9544,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/discover/draw-card.ts
   function drawCard() {
-    const part = element("section", "rv-card-part");
-    part.hidden = true;
+    const part2 = element("section", "rv-card-part");
+    part2.hidden = true;
     const title = element("h3", "rv-q-title rv-card-title", "README");
     const body = element("div", "rv-card");
     followAnchors(body);
-    part.append(title, body);
+    part2.append(title, body);
     let shown3 = null;
     let cleaner;
     let watcher;
@@ -9058,7 +9558,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       watcher = void 0;
     };
     return {
-      element: part,
+      element: part2,
       show(markdown) {
         if (markdown === shown3) {
           return;
@@ -9069,12 +9569,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         const card2 = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
         if (card2 === null) {
           body.replaceChildren();
-          part.hidden = true;
+          part2.hidden = true;
           return;
         }
         const wide = wrapWide(card2);
         body.replaceChildren(card2);
-        part.hidden = false;
+        part2.hidden = false;
         const measure = () => {
           for (const { box, hint } of wide) {
             hint.hidden = box.scrollWidth <= box.clientWidth + 1;
@@ -9120,7 +9620,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return box;
   }
   function rowElement(row2, mark2, choose2) {
-    const item = element("li", row2.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
+    const item2 = element("li", row2.selected ? "rv-disc-row rv-selected" : "rv-disc-row");
     const pick2 = element("button", "rv-disc-pick");
     pick2.type = "button";
     if (row2.selected) {
@@ -9148,8 +9648,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     stats.append(counts, element("span", "rv-disc-updated", row2.updated ?? ""));
     pick2.append(mark2, meta, stats);
-    item.append(pick2);
-    return item;
+    item2.append(pick2);
+    return item2;
   }
   function drawList(host, choose2) {
     const head2 = element("div", "rv-disc-head");
@@ -9410,10 +9910,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const made = element("select", className);
     made.setAttribute("aria-label", label);
     for (const option of options) {
-      const item = element("option", "", option.label);
-      item.value = option.value;
-      item.disabled = option.disabled === true;
-      made.append(item);
+      const item2 = element("option", "", option.label);
+      item2.value = option.value;
+      item2.disabled = option.disabled === true;
+      made.append(item2);
     }
     return made;
   }
@@ -10165,7 +10665,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return box;
   }
   function rowElement2(row2, actions) {
-    const item = element("li", row2.selected ? "rv-local-row rv-selected" : "rv-local-row");
+    const item2 = element("li", row2.selected ? "rv-local-row rv-selected" : "rv-local-row");
     const pick2 = element("button", "rv-local-pick");
     pick2.type = "button";
     if (row2.selected) {
@@ -10187,8 +10687,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const meta = element("span", "rv-local-meta");
     meta.append(name, element("span", "rv-local-author", row2.author));
     pick2.append(mark(), meta);
-    item.append(pick2);
-    return item;
+    item2.append(pick2);
+    return item2;
   }
   function drawList2(controls4, host, actions) {
     const group = element("div", "rv-local-filters");
@@ -10468,13 +10968,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return i;
   }
-  function find(list2, key) {
+  function find2(list2, key) {
     return list2.filter((member) => member.key === key).at(-1);
   }
   function setIn(text10, from, path, value) {
     const [key, ...rest2] = path;
     const { list: list2, close } = members(text10, from);
-    const found = find(list2, key);
+    const found = find2(list2, key);
     if (found !== void 0) {
       if (rest2.length === 0) {
         return text10.slice(0, found.start) + value + text10.slice(found.end);
@@ -10506,7 +11006,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (body.charAt(start2) !== "{") {
         return void 0;
       }
-      const found = find(members(body, start2).list, "config");
+      const found = find2(members(body, start2).list, "config");
       return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
     } catch {
       return void 0;
@@ -10521,8 +11021,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (pending === void 0 || pendingAnswer === void 0) {
       return void 0;
     }
-    const revision = filled(at(pending, "revision"));
-    if (revision === null) {
+    const revision2 = filled(at(pending, "revision"));
+    if (revision2 === null) {
       deps.unreadable();
       return void 0;
     }
@@ -10542,7 +11042,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       deps.unreadable();
       return void 0;
     }
-    return { text: text10, config: at(value, "config"), revision };
+    return { text: text10, config: at(value, "config"), revision: revision2 };
   }
   function settingsStager(deps) {
     return {
@@ -11241,11 +11741,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (made.store.now().revision === null) {
         await ask(true);
       }
-      const revision = made.store.now().revision;
-      if (revision === null) {
+      const revision2 = made.store.now().revision;
+      if (revision2 === null) {
         return { kind: "failed" };
       }
-      const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}`;
+      const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision2)}`;
       const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
       if (answer !== void 0 && answer.status === 200) {
         const next = filled(at(jsonBody(answer), "revision"));
@@ -11814,8 +12314,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw-list.ts
   function rowElement3(row2, choose2) {
-    const item = element("li", "rv-prov-row");
-    item.classList.toggle("rv-selected", row2.selected);
+    const item2 = element("li", "rv-prov-row");
+    item2.classList.toggle("rv-selected", row2.selected);
     const pick2 = element("button", "rv-prov-pick");
     pick2.type = "button";
     if (row2.selected) {
@@ -11833,8 +12333,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       element("span", "rv-prov-count", `${row2.count}${row2.stale ? " · stale" : ""}`)
     );
     pick2.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, stats);
-    item.append(pick2);
-    return item;
+    item2.append(pick2);
+    return item2;
   }
   function drawList3(host, choose2) {
     const head2 = element("div", "rv-prov-head");
@@ -11943,26 +12443,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.setAttribute("aria-label", label);
     made.setAttribute(FOCUS, className);
     for (const option of options) {
-      const item = element("option", "", option.label);
-      item.value = option.value;
-      made.append(item);
+      const item2 = element("option", "", option.label);
+      item2.value = option.value;
+      made.append(item2);
     }
     made.value = chosen;
     return made;
   }
   function modelElement(row2, actions) {
-    const item = element("label", "rv-prov-mrow");
-    item.classList.toggle("rv-prov-variant", row2.snapshot);
-    item.classList.toggle("rv-prov-is-added", row2.added);
+    const item2 = element("label", "rv-prov-mrow");
+    item2.classList.toggle("rv-prov-variant", row2.snapshot);
+    item2.classList.toggle("rv-prov-is-added", row2.added);
     if (row2.added) {
-      item.append(element("span", "rv-prov-added", "✓ Added"));
+      item2.append(element("span", "rv-prov-added", "✓ Added"));
     } else {
       const box = element("input", "rv-prov-tick");
       box.type = "checkbox";
       box.checked = row2.ticked;
       box.setAttribute(FOCUS, `tick ${row2.id}`);
       box.addEventListener("change", () => actions.tick(row2.id, box.checked));
-      item.append(box);
+      item2.append(box);
     }
     const name = element("div", "rv-prov-mname");
     name.append(element("span", "rv-prov-mlabel", row2.label));
@@ -11997,8 +12497,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       chips.append(...row2.abilities.map((ability) => element("span", "rv-prov-mcap", ability)));
       right.append(chips);
     }
-    item.append(main, right);
-    return item;
+    item2.append(main, right);
+    return item2;
   }
   function panelElements(view, actions, key) {
     const head2 = element("div", "rv-prov-dhead");
@@ -12480,20 +12980,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function keyElement(key) {
     return element("span", `rv-remote-key rv-key-${key.tone}`, key.label);
   }
-  function pick(item, selected, choose2) {
-    item.classList.toggle("rv-selected", selected);
+  function pick(item2, selected, choose2) {
+    item2.classList.toggle("rv-selected", selected);
     const button9 = element("button", "rv-remote-pick");
     button9.type = "button";
     if (selected) {
       button9.setAttribute("aria-current", "true");
     }
     button9.addEventListener("click", choose2);
-    item.append(button9);
+    item2.append(button9);
     return button9;
   }
   function modelElement2(row2, under, actions) {
-    const item = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
-    const button9 = pick(item, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const item2 = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
+    const button9 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-name", row2.text);
     if (row2.whole !== null) {
@@ -12501,17 +13001,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     meta.append(name, element("span", "rv-remote-sub", row2.sub));
     button9.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
-    return item;
+    return item2;
   }
   function connectionElement(row2, actions) {
-    const item = element("li", "rv-remote-conn");
-    const button9 = pick(item, row2.selected, () => actions.chooseConnection(row2.id));
+    const item2 = element("li", "rv-remote-conn");
+    const button9 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-cname");
     name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
     meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
     button9.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
-    return item;
+    return item2;
   }
   function drawList4(host, actions) {
     const head2 = element("div", "rv-remote-head");
@@ -12698,13 +13198,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const nav = element("nav", "rv-settings-nav");
     nav.setAttribute("aria-label", "Settings sections");
     for (const section of sections) {
-      const item = element("a", "rv-set-item", section.label);
-      item.href = address(section.key);
+      const item2 = element("a", "rv-set-item", section.label);
+      item2.href = address(section.key);
       if (section === chosen) {
-        item.classList.add("rv-active");
-        item.setAttribute("aria-current", "page");
+        item2.classList.add("rv-active");
+        item2.setAttribute("aria-current", "page");
       }
-      nav.append(item);
+      nav.append(item2);
     }
     const content = element("div", "rv-settings-content");
     const body = element("div", "rv-settings-body");
@@ -12805,7 +13305,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return true;
     }
     const parts2 = host.split(".");
-    return parts2.length === 4 && parts2[0] === "127" && parts2.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
+    return parts2.length === 4 && parts2[0] === "127" && parts2.every((part2) => /^(0|[1-9][0-9]{0,2})$/.test(part2) && Number(part2) <= 255);
   }
   function loopbackOrigin(text10) {
     const afterScheme = text10.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");

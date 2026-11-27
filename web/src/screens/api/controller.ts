@@ -110,6 +110,10 @@ export type Press =
   | { readonly does: "try-close" }
   | { readonly does: "try-type"; readonly id: string; readonly value: string }
   | { readonly does: "try-send" }
+  | { readonly does: "try-yes" }
+  | { readonly does: "try-cancel" }
+  | { readonly does: "try-reread" }
+  | { readonly does: "try-reset-body" }
   | { readonly does: "try-copy" };
 
 /** The section, open. */
@@ -201,7 +205,7 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
     }
   };
 
-  const trying = trySession(deps.tryIt, () => draw());
+  const trying = trySession(deps.tryIt, () => draw(), place);
 
   const route = (key: string): RouteRow | undefined => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
 
@@ -294,6 +298,18 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
           return;
         case "try-send":
           trying.send();
+          return;
+        case "try-yes":
+          trying.yes();
+          return;
+        case "try-cancel":
+          trying.cancel();
+          return;
+        case "try-reread":
+          trying.reread();
+          return;
+        case "try-reset-body":
+          trying.resetBody();
           return;
         case "try-copy":
           trying.copy();

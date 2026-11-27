@@ -11,10 +11,22 @@
 // pretty-printed, with no colours) or "No body."; a 401 shows S-20.3's box,
 // a 404 the Gateway's message in the amber box, another refusal its message
 // in the red box.
+//
+// For a changing route (milestone 17.2): the body box is read as JSON and
+// sent pretty-printed, exactly as "Are you sure?" shows it; a key typed in
+// it is found (core/typed-keys.ts, decision 548) and never sent. Its answer
+// adds the sketch's boxes: a 422's list of what to fix, a 412's "Read
+// again", a 428's "Fill it in", "Staged: …" (decision 549 on `/docs`) and
+// "Dry run: …".
 
 import { type TryAnswer, THIS_COMPUTER_ONLY, envelopeMessage, parsed } from "../core/api.ts";
 import { UNREACHABLE } from "../core/notices.ts";
+import { typedKeyAt } from "../core/typed-keys.ts";
+import { at, list, objectOf, text } from "./fields.ts";
 import { KEY_HEADERS, type TryBox } from "./try-it.ts";
+
+/** The body box's id among the values typed. */
+export const BODY_ID = "body";
 
 /** What Try it sends: the address (with its query) and the headers. */
 export interface Built {
@@ -41,8 +53,64 @@ export interface ShownAnswer {
   readonly facts: readonly (readonly [string, string])[];
   /** The body as shown, or `null` for "No body.". */
   readonly body: string | null;
-  /** The box under the status: S-20.3's for a 401, the Gateway's message for a refusal. */
-  readonly why: { readonly tone: "err" | "amber"; readonly words: string } | null;
+  /** The box under the status: S-20.3's for a 401, the Gateway's message for a refusal, a change's words. */
+  readonly why: Why | null;
+}
+
+/** The box under an answer's status. */
+export interface Why {
+  readonly tone: "err" | "amber" | "good";
+  readonly words: string;
+  /** A 422's list of what to fix: the place each problem points at, and its message. */
+  readonly items?: readonly { readonly pointer: string; readonly message: string }[];
+  /** "Read again" or "Fill it in" (fills the revision box again), then the words after it. */
+  readonly link?: { readonly label: string; readonly after: string };
+}
+
+/** What Try it sent, for a changing route's answer. */
+export interface Change {
+  /** The route stages its change (`x-applies: staged`). */
+  readonly staged: boolean;
+  /** It was a dry run. */
+  readonly dry: boolean;
+  /** On the `/docs` page, which has no changes bar. */
+  readonly onDocs: boolean;
+}
+
+/** The words after a staged change, on the API screen (the sketch's). */
+export const STAGED_SCREEN = "Staged: it waits in the orange bar at the top until you press Apply.";
+
+/** The words after a staged change, on `/docs` (decision 549). */
+export const STAGED_DOCS = "Staged: it waits for Apply on the Settings page.";
+
+/** The words after a dry run (the sketch's). */
+export const DRY_RUN_DONE = "Dry run: nothing was changed. This is what the review would show.";
+
+/** The body box, read. */
+export interface BuiltBody {
+  /** What is sent: the JSON pretty-printed; `null` when it is not JSON. */
+  readonly text: string | null;
+  /** "This is not valid JSON yet: …", or `null`. */
+  readonly error: string | null;
+  /** Where a key is typed (a JSON pointer), or `null`. */
+  readonly keyAt: string | null;
+}
+
+/** The body box's `typed` text read; `writeOnly` names the fields marked so. */
+export function buildBody(typed: string, writeOnly: readonly string[]): BuiltBody {
+  let value: unknown;
+  try {
+    value = JSON.parse(typed) as unknown;
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return { text: null, error: `This is not valid JSON yet: ${why}`, keyAt: null };
+  }
+  return { text: JSON.stringify(value, null, 2), error: null, keyAt: typedKeyAt(value, writeOnly) };
+}
+
+/** The line when a key was typed in the body (the sketch's, decision 548). */
+export function notSentKey(where: string): string {
+  return `Not sent: ${where} looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys elsewhere on this page.`;
 }
 
 /** The statuses with plain words (the sketch's), and their standard names. */
@@ -133,6 +201,35 @@ function bodyText(answer: TryAnswer): string | null {
   return value === undefined ? answer.body : JSON.stringify(value, null, 2);
 }
 
+/** A changing route's box under the status, if its answer has one of its own. */
+function changeWhy(answer: TryAnswer, change: Change): Why | null {
+  if (answer.status >= 200 && answer.status < 300) {
+    if (change.dry) {
+      return { tone: "good", words: DRY_RUN_DONE };
+    }
+    return change.staged ? { tone: "good", words: change.onDocs ? STAGED_DOCS : STAGED_SCREEN } : null;
+  }
+  if (answer.status === 412) {
+    return {
+      tone: "amber",
+      words: "Someone (another window, Workshop or a program) changed the settings after this page read them, so nothing was changed.",
+      link: { label: "Read again", after: ", check, and send again." },
+    };
+  }
+  if (answer.status === 428) {
+    return { tone: "amber", words: "The revision box is empty.", link: { label: "Fill it in", after: " and send again." } };
+  }
+  if (answer.status === 422) {
+    const problems = list(at(at(isJson(answer.contentType) ? parsed(answer.body) : undefined, "error"), "errors"))
+      .filter((problem) => objectOf(problem) !== undefined)
+      .map((problem) => ({ pointer: text(at(problem, "pointer"), "") || "(the whole body)", message: text(at(problem, "message"), "") }));
+    if (problems.length > 0) {
+      return { tone: "err", words: "The Gateway refused the change and staged nothing. What to fix:", items: problems };
+    }
+  }
+  return null;
+}
+
 /** The box under the status, if any. */
 function why(answer: TryAnswer): ShownAnswer["why"] {
   if (answer.status === 401) {
@@ -149,8 +246,8 @@ function why(answer: TryAnswer): ShownAnswer["why"] {
   return answer.status === 403 ? { tone, words: THIS_COMPUTER_ONLY } : null;
 }
 
-/** `answer` as Try it shows it. */
-export function shownAnswer(answer: TryAnswer): ShownAnswer {
+/** `answer` as Try it shows it; `change` when it answers a changing route. */
+export function shownAnswer(answer: TryAnswer, change?: Change): ShownAnswer {
   const ms = `${Math.round(answer.ms)} ms`;
   if (answer.redirect === true) {
     return { status: "Redirect", tone: "warn", plain: "A redirect to another address: not followed here.", ms, facts: [], body: null, why: null };
@@ -180,6 +277,6 @@ export function shownAnswer(answer: TryAnswer): ShownAnswer {
     ms,
     facts,
     body: bodyText(answer),
-    why: why(answer),
+    why: (change === undefined ? null : changeWhy(answer, change)) ?? why(answer),
   };
 }

@@ -6,6 +6,7 @@ import { call, inBrowserOnly, live, tryRoute } from "../../core/api.ts";
 import { element } from "../../core/frame.ts";
 import type { Context } from "../../core/registry.ts";
 import type { Stop } from "../../core/store.ts";
+import { DIRTY, changes, readDirty } from "../../services/changes.ts";
 import { type ApiDeps, type ApiView, openApi } from "./controller.ts";
 import { browserView } from "./draw-view.ts";
 
@@ -17,14 +18,20 @@ function copy(text: string): void {
   void navigator.clipboard?.writeText(text).catch(() => undefined);
 }
 
+/** The settings' revision, read afresh from the dirty check (decision 547); `undefined` when it could not be read. */
+async function revision(): Promise<string | undefined> {
+  return readDirty(await call("GET", DIRTY))?.revision ?? undefined;
+}
+
 /**
  * The page's own calls: the description, in a browser only (C-8.4), the
- * settings schema, and Try it's sender, in a browser only (decision 537).
+ * settings schema, and Try it's sender, in a browser only (decision 537),
+ * with the revision it fills in and the changes bar it asks after a change.
  */
 const PAGE: ApiDeps = {
   describe: () => inBrowserOnly("/openapi.json"),
   schema: () => call("GET", "/admin/schema"),
-  tryIt: { send: tryRoute, copy, signedIn: live },
+  tryIt: { send: tryRoute, copy, signedIn: live, revision, changed: () => void changes.refresh() },
 };
 
 type Shown = Extract<ApiView, { kind: "shown" }>;

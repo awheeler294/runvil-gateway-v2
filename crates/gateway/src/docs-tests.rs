@@ -308,6 +308,31 @@ fn e2_1_every_secret_field_of_a_request_body_is_write_only() {
 }
 
 #[test]
+fn e2_1_a_merge_patch_body_requires_no_field() {
+    // A PATCH body is a JSON merge patch (E-1.6 to E-1.12): every field may
+    // be left out, so the document must mark none as required.
+    let made = made();
+    let mut checked = 0;
+    for (path, item) in made["paths"].as_object().unwrap() {
+        let shape = &item["patch"]["requestBody"]["content"]["application/json"]["schema"];
+        if shape.is_null() {
+            continue;
+        }
+        let resolved = match shape["$ref"].as_str() {
+            Some(reference) => {
+                let name = reference.trim_start_matches("#/components/schemas/");
+                &made["components"]["schemas"][name]
+            }
+            None => shape,
+        };
+        let required = resolved["required"].as_array().map_or(0, Vec::len);
+        assert_eq!(required, 0, "PATCH {path}: {}", resolved["required"]);
+        checked += 1;
+    }
+    assert!(checked >= 6, "{checked}");
+}
+
+#[test]
 fn e2_2_the_path_words_name_pieces_of_the_routes_own_path() {
     for route in ROUTES {
         for words in route.doc.path {
