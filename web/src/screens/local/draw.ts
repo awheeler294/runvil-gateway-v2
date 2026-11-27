@@ -62,10 +62,14 @@ export function draw(host: HTMLElement, context: Context): Stop {
     filter: (filter) => local?.filter(filter),
     choose: (name) => local?.choose(name),
   });
-  // "＋ Add a model" opens Discover (S-20.7; the owner's answer to question 4).
+  // "📁 Model folders" opens the Model folders screen (S-20.41, decision
+  // 512 item 4); "＋ Add a model" opens Discover (S-20.7; the owner's
+  // answer to question 4). Each one's "← Back" returns here.
+  const folders = element("a", "rv-local-folders", "📁 Model folders");
+  folders.href = "#/model-folders";
   const add = element("a", "rv-local-add", "＋ Add a model");
   add.href = "#/discover";
-  controls.append(add);
+  controls.append(folders, add);
   const showDetails = drawDetails(details, (does) => local?.press(does));
   local = openLocal(
     {

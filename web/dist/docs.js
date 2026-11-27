@@ -688,7 +688,7 @@
     let opened = null;
     let status = null;
     const open = /* @__PURE__ */ new Set();
-    const draw11 = () => {
+    const draw12 = () => {
       if (stopped || doc === void 0) {
         return;
       }
@@ -725,7 +725,7 @@
       }
       ref = readSettings(value);
       reference = ref === void 0 ? "failed" : "read";
-      draw11();
+      draw12();
     });
     void deps.describe().then((value) => {
       if (stopped) {
@@ -740,7 +740,7 @@
       if (first !== void 0) {
         open.add(first.name);
       }
-      draw11();
+      draw12();
     });
     return {
       press(press) {
@@ -781,7 +781,7 @@
             }
             break;
         }
-        draw11();
+        draw12();
       },
       stop() {
         stopped = true;
@@ -3051,11 +3051,11 @@
   };
   function place(host) {
     let shown3;
-    return (key, draw11) => {
+    return (key, draw12) => {
       const text10 = JSON.stringify(key);
       if (text10 !== shown3) {
         shown3 = text10;
-        host.replaceChildren(...draw11());
+        host.replaceChildren(...draw12());
       }
     };
   }
@@ -5693,7 +5693,7 @@
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG3 = null;
+    let CONFIG5 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -5818,7 +5818,7 @@
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG3 = freeze(cfg);
+      CONFIG5 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -6114,7 +6114,7 @@
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG3);
+        hook.call(DOMPurify, currentNode, data, CONFIG5);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -6477,7 +6477,7 @@
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG3 = null;
+      CONFIG5 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -6485,7 +6485,7 @@
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG3) _parseConfig({});
+      if (!CONFIG5) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -9417,9 +9417,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       filter: (filter) => local?.filter(filter),
       choose: (name) => local?.choose(name)
     });
+    const folders = element("a", "rv-local-folders", "📁 Model folders");
+    folders.href = "#/model-folders";
     const add = element("a", "rv-local-add", "＋ Add a model");
     add.href = "#/discover";
-    controls4.append(add);
+    controls4.append(folders, add);
     const showDetails = drawDetails2(details, (does) => local?.press(does));
     local = openLocal(
       {
@@ -9451,9 +9453,637 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     render: draw7
   });
 
+  // src/services/scan-folders.ts
+  var CONFIG = "/admin/config";
+  var SUGGESTED = "/admin/folders/suggested";
+  var FOLDERS_EVERY_MS = 5e3;
+  function scanDirsOf(config) {
+    return list(at(at(config, "local"), "scan_dirs"));
+  }
+  function readFolder(value) {
+    const path = filled(at(value, "path"));
+    if (path === null) {
+      return void 0;
+    }
+    const status = at(value, "status");
+    return {
+      path,
+      subfolders: at(value, "subfolders") === true,
+      source: at(value, "source") === "command_line" ? "command_line" : "file",
+      status: typeof status === "string" ? status : "",
+      models: list(at(value, "models")).length
+    };
+  }
+  function readScanFolders(value) {
+    const config = objectOf(at(value, "config"));
+    const settings2 = objectOf(at(value, "settings"));
+    if (config === void 0 || settings2 === void 0) {
+      return void 0;
+    }
+    return {
+      known: true,
+      entries: scanDirsOf(config),
+      folders: list(at(settings2["local.scan_dirs"], "folders")).map(readFolder).filter((folder) => folder !== void 0)
+    };
+  }
+  function stagedScanDirs(now) {
+    if (!now.dirty || now.review === null || !now.review.pending || now.review.config === null) {
+      return null;
+    }
+    return scanDirsOf(now.review.config);
+  }
+  function readSuggested(value) {
+    const folders = at(value, "folders");
+    if (!Array.isArray(folders)) {
+      return void 0;
+    }
+    return folders.filter((folder) => typeof folder === "string" && folder !== "");
+  }
+  function scanFoldersStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    const made = makeStore(
+      { known: false, entries: [], folders: [] },
+      () => deps.every(FOLDERS_EVERY_MS, () => ask(false))
+    );
+    async function ask(fresh) {
+      asked2 += 1;
+      const mine = asked2;
+      const value = await deps.ask(fresh);
+      if (value === void 0 || mine < used) {
+        return;
+      }
+      const read2 = readScanFolders(value);
+      if (read2 === void 0) {
+        deps.unreadable();
+        return;
+      }
+      used = mine;
+      made.set(read2);
+    }
+    return { ...made.store, refresh: () => ask(true) };
+  }
+  var scanFolders = scanFoldersStore({
+    ask(fresh) {
+      if (fresh) {
+        forget(CONFIG);
+      }
+      return get(CONFIG);
+    },
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG),
+    unreadable: () => notify("error", unreadable(200))
+  });
+  async function suggestedFolders() {
+    const value = await get(SUGGESTED);
+    if (value === void 0) {
+      return void 0;
+    }
+    const read2 = readSuggested(value);
+    if (read2 === void 0) {
+      notify("error", unreadable(200));
+    }
+    return read2;
+  }
+
+  // src/services/stage-settings.ts
+  var CONFIG2 = "/admin/config";
+  var PENDING2 = "/admin/config-pending";
+  var NotJson = class extends Error {
+  };
+  var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
+  var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
+  function skip(text10, from) {
+    let i = from;
+    while (i < text10.length && SPACE.has(text10.charAt(i))) {
+      i += 1;
+    }
+    return i;
+  }
+  function stringEnd(text10, from) {
+    let i = from + 1;
+    while (i < text10.length) {
+      const c = text10.charAt(i);
+      if (c === "\\") {
+        i += 2;
+      } else if (c === '"') {
+        return i + 1;
+      } else {
+        i += 1;
+      }
+    }
+    throw new NotJson();
+  }
+  function members(text10, from) {
+    const list2 = [];
+    let i = skip(text10, from + 1);
+    if (text10.charAt(i) === "}") {
+      return { list: list2, close: i };
+    }
+    for (; ; ) {
+      if (text10.charAt(i) !== '"') {
+        throw new NotJson();
+      }
+      const keyEnd = stringEnd(text10, i);
+      const key = JSON.parse(text10.slice(i, keyEnd));
+      i = skip(text10, keyEnd);
+      if (text10.charAt(i) !== ":") {
+        throw new NotJson();
+      }
+      const start = skip(text10, i + 1);
+      const end = valueEnd(text10, start);
+      list2.push({ key, start, end });
+      i = skip(text10, end);
+      if (text10.charAt(i) === "}") {
+        return { list: list2, close: i };
+      }
+      if (text10.charAt(i) !== ",") {
+        throw new NotJson();
+      }
+      i = skip(text10, i + 1);
+    }
+  }
+  function valueEnd(text10, from) {
+    const c = text10.charAt(from);
+    if (c === '"') {
+      return stringEnd(text10, from);
+    }
+    if (c === "{") {
+      return members(text10, from).close + 1;
+    }
+    if (c === "[") {
+      let i2 = skip(text10, from + 1);
+      if (text10.charAt(i2) === "]") {
+        return i2 + 1;
+      }
+      for (; ; ) {
+        i2 = skip(text10, valueEnd(text10, i2));
+        if (text10.charAt(i2) === "]") {
+          return i2 + 1;
+        }
+        if (text10.charAt(i2) !== ",") {
+          throw new NotJson();
+        }
+        i2 = skip(text10, i2 + 1);
+      }
+    }
+    let i = from;
+    while (i < text10.length && !SPACE.has(text10.charAt(i)) && !",]}".includes(text10.charAt(i))) {
+      i += 1;
+    }
+    if (!LITERAL.test(text10.slice(from, i))) {
+      throw new NotJson();
+    }
+    return i;
+  }
+  function find(list2, key) {
+    return list2.filter((member) => member.key === key).at(-1);
+  }
+  function setIn(text10, from, path, value) {
+    const [key, ...rest2] = path;
+    const { list: list2, close } = members(text10, from);
+    const found = find(list2, key);
+    if (found !== void 0) {
+      if (rest2.length === 0) {
+        return text10.slice(0, found.start) + value + text10.slice(found.end);
+      }
+      if (text10.charAt(found.start) !== "{") {
+        throw new NotJson();
+      }
+      return setIn(text10, found.start, rest2, value);
+    }
+    const inner = rest2.reduceRight((made, name) => `{${JSON.stringify(name)}:${made}}`, value);
+    const member = `${JSON.stringify(key)}:${inner}`;
+    const last = list2.at(-1);
+    return last === void 0 ? text10.slice(0, close) + member + text10.slice(close) : `${text10.slice(0, last.end)},${member}${text10.slice(last.end)}`;
+  }
+  function setAt(text10, path, value) {
+    try {
+      const start = skip(text10, 0);
+      if (text10.charAt(start) !== "{" || skip(text10, valueEnd(text10, start)) !== text10.length) {
+        return void 0;
+      }
+      return setIn(text10, start, path, value);
+    } catch {
+      return void 0;
+    }
+  }
+  function configText(body) {
+    try {
+      const start = skip(body, 0);
+      if (body.charAt(start) !== "{") {
+        return void 0;
+      }
+      const found = find(members(body, start).list, "config");
+      return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
+    } catch {
+      return void 0;
+    }
+  }
+  function valueAt(value, path) {
+    return path.reduce((place2, key) => at(place2, key), value);
+  }
+  async function readBase(deps) {
+    const pendingAnswer = await deps.send("GET", PENDING2, null);
+    const pending = deps.report(pendingAnswer);
+    if (pending === void 0 || pendingAnswer === void 0) {
+      return void 0;
+    }
+    const revision = filled(at(pending, "revision"));
+    if (revision === null) {
+      deps.unreadable();
+      return void 0;
+    }
+    let answer = pendingAnswer;
+    let value = pending;
+    if (at(pending, "pending") !== true) {
+      const read2 = await deps.send("GET", CONFIG2, null);
+      const config = deps.report(read2);
+      if (config === void 0 || read2 === void 0) {
+        return void 0;
+      }
+      answer = read2;
+      value = config;
+    }
+    const text10 = configText(answer.body);
+    if (text10 === void 0) {
+      deps.unreadable();
+      return void 0;
+    }
+    return { text: text10, config: at(value, "config"), revision };
+  }
+  function settingsStager(deps) {
+    return {
+      async stage(path, change2) {
+        const base = await readBase(deps);
+        if (base === void 0) {
+          return { kind: "failed" };
+        }
+        const current = valueAt(base.config, path);
+        const next = change2(current === void 0 ? void 0 : JSON.parse(JSON.stringify(current)));
+        if (next === void 0) {
+          return { kind: "unchanged" };
+        }
+        const config = setAt(base.text, path, JSON.stringify(next));
+        if (config === void 0) {
+          deps.unreadable();
+          return { kind: "failed" };
+        }
+        const put = `${CONFIG2}?revision=${encodeURIComponent(base.revision)}`;
+        const answer = await deps.send("PUT", put, `{"config":${config}}`);
+        if (answer !== void 0 && answer.status === 200) {
+          await deps.staged();
+          return { kind: "staged" };
+        }
+        const refusal = readRefusal(answer);
+        if (refusal === void 0) {
+          deps.report(answer);
+          return { kind: "failed" };
+        }
+        if (refusal.status === 412) {
+          deps.stale();
+          return { kind: "stale", message: STALE };
+        }
+        return { kind: "refused", refusal };
+      }
+    };
+  }
+  var settings = settingsStager({
+    send,
+    report,
+    async staged() {
+      askAgain(CONFIG2);
+      await changes.refresh();
+    },
+    stale() {
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG2);
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/screens/model-folders/edits.ts
+  function entryPath(entry) {
+    if (typeof entry === "string") {
+      return entry;
+    }
+    if (entry !== null && typeof entry === "object" && !Array.isArray(entry)) {
+      const path = entry["path"];
+      return typeof path === "string" ? path : null;
+    }
+    return null;
+  }
+  function entrySubfolders(entry) {
+    return entry !== null && typeof entry === "object" && entry["subfolders"] === true;
+  }
+  function windowsPath(path) {
+    return /^[A-Za-z]:/.test(path) || path.includes("\\");
+  }
+  function sameFolder(a, b) {
+    const left = a.trim();
+    const right = b.trim();
+    if (left === right) {
+      return true;
+    }
+    return windowsPath(left) && windowsPath(right) && left.toLowerCase() === right.toLowerCase();
+  }
+  function placeOf(entries2, index, path) {
+    const there = entryPath(entries2[index]);
+    if (there !== null && there.trim() === path.trim()) {
+      return index;
+    }
+    const found = entries2.findIndex((entry) => {
+      const written = entryPath(entry);
+      return written !== null && sameFolder(written, path);
+    });
+    return found === -1 ? null : found;
+  }
+  function edited(entries2, edit) {
+    if (edit.kind === "add") {
+      const path2 = edit.path.trim();
+      const listed = entries2.some((entry2) => {
+        const written = entryPath(entry2);
+        return written !== null && sameFolder(written, path2);
+      });
+      return path2 === "" || listed ? null : [...entries2, path2];
+    }
+    const at7 = placeOf(entries2, edit.index, edit.path);
+    if (at7 === null) {
+      return null;
+    }
+    const next = [...entries2];
+    if (edit.kind === "remove") {
+      next.splice(at7, 1);
+      return next;
+    }
+    const entry = entries2[at7];
+    const path = entryPath(entry);
+    if (path === null || entrySubfolders(entry) === edit.on) {
+      return null;
+    }
+    next[at7] = edit.on ? { path, subfolders: true } : path;
+    return next;
+  }
+  var SCAN_DIRS = ["local", "scan_dirs"];
+  function scanDirsChange(edit) {
+    return (current) => edited(Array.isArray(current) ? current : [], edit) ?? void 0;
+  }
+
+  // src/screens/model-folders/view.ts
+  var NOT_APPLIED = "Not applied yet";
+  var RUN_ONLY = "For this run only (--scan-dir)";
+  var NO_SUGGESTIONS = "No suggestions.";
+  var STATUS = {
+    ok: { label: "OK", tone: "good" },
+    missing: { label: "Missing", tone: "bad" },
+    permission_denied: { label: "No permission", tone: "bad" },
+    unreadable: { label: "Unreadable", tone: "bad" },
+    partial: { label: "Partly read", tone: "warn" }
+  };
+  function statusView(status) {
+    return STATUS[status] ?? { label: status === "" ? "—" : status, tone: "plain" };
+  }
+  function modelsText(count4) {
+    return `${count4} model${count4 === 1 ? "" : "s"}`;
+  }
+  function foldersView(saved, staged, suggested, busy) {
+    const rows = [];
+    const entries2 = staged ?? saved.entries;
+    entries2.forEach((entry, index) => {
+      const path = entryPath(entry);
+      if (path === null) {
+        return;
+      }
+      const effect = saved.folders.find((folder) => sameFolder(folder.path, path));
+      rows.push({
+        key: `file:${index}`,
+        index,
+        path,
+        status: effect === void 0 ? null : statusView(effect.status),
+        count: effect === void 0 ? "—" : modelsText(effect.models),
+        subfolders: entrySubfolders(entry),
+        runOnly: false
+      });
+    });
+    saved.folders.filter((folder) => folder.source === "command_line").forEach((folder, at7) => {
+      rows.push({
+        key: `run:${at7}`,
+        index: null,
+        path: folder.path,
+        status: statusView(folder.status),
+        count: modelsText(folder.models),
+        subfolders: folder.subfolders,
+        runOnly: true
+      });
+    });
+    const chips = (suggested ?? []).filter((folder) => !rows.some((row2) => sameFolder(row2.path, folder)));
+    return { known: saved.known, rows, chips, noSuggestions: suggested !== null && chips.length === 0, busy };
+  }
+
+  // src/screens/model-folders/controller.ts
+  function openModelFolders(sources, show) {
+    let open = true;
+    let busy = false;
+    let suggested = null;
+    const stops = [];
+    const update = () => {
+      if (open) {
+        show(foldersView(sources.folders.now(), sources.staged.now(), suggested, busy));
+      }
+    };
+    stops.push(sources.folders.watch(update), sources.staged.watch(update));
+    void sources.suggested().then((found) => {
+      suggested = found ?? [];
+      update();
+    });
+    async function stage(edit) {
+      if (busy) {
+        return false;
+      }
+      busy = true;
+      update();
+      let outcome2;
+      try {
+        outcome2 = await sources.stage(edit);
+      } finally {
+        busy = false;
+      }
+      if (outcome2.kind === "refused") {
+        sources.notify(outcome2.refusal.message);
+        for (const problem of outcome2.refusal.problems) {
+          if (problem.message !== "" && problem.message !== outcome2.refusal.message) {
+            sources.notify(problem.message);
+          }
+        }
+      } else if (outcome2.kind === "stale") {
+        sources.notify(outcome2.message);
+      }
+      update();
+      return outcome2.kind === "staged" || outcome2.kind === "unchanged";
+    }
+    return {
+      addTyped: (typed) => typed.trim() === "" ? Promise.resolve(false) : stage({ kind: "add", path: typed }),
+      addChip: (path) => stage({ kind: "add", path }),
+      async subfolders(index, path, on) {
+        await stage({ kind: "subfolders", index, path, on });
+      },
+      async remove(index, path) {
+        await stage({ kind: "remove", index, path });
+      },
+      stop() {
+        open = false;
+        for (const stop of stops.splice(0)) {
+          stop();
+        }
+      }
+    };
+  }
+
+  // src/screens/model-folders/add-box.ts
+  var ADD_PLACEHOLDER = "Type a folder path";
+  function addBox(doc, add) {
+    const box = doc.createElement("div");
+    box.className = "rv-folders-add";
+    const input = doc.createElement("input");
+    input.className = "rv-folders-input";
+    input.type = "text";
+    input.placeholder = ADD_PLACEHOLDER;
+    input.setAttribute("aria-label", ADD_PLACEHOLDER);
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    const button8 = doc.createElement("button");
+    button8.className = "rv-folders-btn2 rv-folders-addbtn";
+    button8.type = "button";
+    button8.textContent = "Add";
+    box.append(input, button8);
+    const submit = () => {
+      const typed = input.value;
+      void add(typed).then((clear) => {
+        if (clear && input.value === typed) {
+          input.value = "";
+        }
+      });
+    };
+    button8.addEventListener("click", submit);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        submit();
+      }
+    });
+    return {
+      box,
+      busy(on) {
+        button8.disabled = on;
+      }
+    };
+  }
+
+  // src/screens/model-folders/draw.ts
+  var NOTE2 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
+  function rowLine(row2, busy, act) {
+    const line3 = element("tr", "rv-folders-row");
+    const path = element("td", "rv-folders-path", row2.path);
+    if (row2.runOnly) {
+      path.append(element("small", "rv-folders-run", RUN_ONLY));
+    }
+    const state2 = element("td", "rv-folders-state");
+    state2.append(
+      row2.status === null ? element("span", "rv-folders-pill rv-tone-warn rv-folders-pending", NOT_APPLIED) : element("span", `rv-folders-pill rv-tone-${row2.status.tone}`, row2.status.label)
+    );
+    const sub = element("td", "rv-folders-subcell");
+    const label = element("label", "rv-folders-sub");
+    const box = element("input", "rv-folders-box");
+    box.type = "checkbox";
+    box.checked = row2.subfolders;
+    box.disabled = row2.runOnly || busy;
+    const index = row2.index;
+    if (index !== null) {
+      box.addEventListener("change", () => void act()?.subfolders(index, row2.path, box.checked));
+    }
+    label.append(box, " include subfolders");
+    sub.append(label);
+    const end = element("td", "rv-folders-r");
+    if (index !== null) {
+      const remove = element("button", "rv-folders-btn2 rv-folders-remove", "Remove");
+      remove.type = "button";
+      remove.disabled = busy;
+      remove.addEventListener("click", () => void act()?.remove(index, row2.path));
+      end.append(remove);
+    }
+    line3.append(path, state2, element("td", "rv-folders-count", row2.count), sub, end);
+    return line3;
+  }
+  function draw8(host) {
+    const card2 = element("div", "rv-folders-card");
+    const rows = element("tbody", "rv-folders-rows");
+    const table = element("table", "rv-folders-table");
+    table.append(rows);
+    let opened;
+    const act = () => opened;
+    const adding = addBox(host.ownerDocument, (typed) => act()?.addTyped(typed) ?? Promise.resolve(false));
+    const chips = element("div", "rv-folders-chips");
+    card2.append(
+      element("h3", "rv-folders-title", "Model folders"),
+      element("div", "rv-folders-note", NOTE2),
+      table,
+      adding.box,
+      element("div", "rv-folders-suggested", "Suggested:"),
+      chips
+    );
+    const screen = element("div", "rv-folders-screen");
+    screen.append(card2);
+    host.append(screen);
+    let drawn = "";
+    const show = (view) => {
+      adding.busy(view.busy);
+      const text10 = JSON.stringify(view);
+      if (text10 === drawn) {
+        return;
+      }
+      drawn = text10;
+      rows.replaceChildren(...view.rows.map((row2) => rowLine(row2, view.busy, act)));
+      chips.replaceChildren(
+        ...view.chips.map((folder) => {
+          const chip = element("button", "rv-folders-chip", `+ ${folder}`);
+          chip.type = "button";
+          chip.disabled = view.busy;
+          chip.addEventListener("click", () => void act()?.addChip(folder));
+          return chip;
+        })
+      );
+      if (view.noSuggestions) {
+        chips.append(element("span", "rv-folders-none", NO_SUGGESTIONS));
+      }
+    };
+    opened = openModelFolders(
+      {
+        folders: scanFolders,
+        staged: {
+          now: () => stagedScanDirs(changes.now()),
+          watch: (watcher) => changes.watch((now) => watcher(stagedScanDirs(now)))
+        },
+        suggested: suggestedFolders,
+        stage: (edit) => settings.stage(SCAN_DIRS, scanDirsChange(edit)),
+        notify: (text10) => notify("error", text10)
+      },
+      show
+    );
+    return () => opened?.stop();
+  }
+
+  // src/screens/model-folders/register.ts
+  registerScreen({
+    hash: "#/model-folders",
+    title: "Model folders",
+    back: "#/local",
+    modes: ["browser", "panel"],
+    render: draw8
+  });
+
   // src/services/endpoints.ts
   var ENDPOINTS = "/admin/endpoints";
-  var CONFIG = "/admin/config";
+  var CONFIG3 = "/admin/config";
   var LIST_EVERY_MS2 = 5e3;
   function readRow6(value) {
     const id = filled(at(value, "id"));
@@ -9564,7 +10194,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     stale() {
       void changes.refresh();
       void changes.review();
-      askAgain(CONFIG);
+      askAgain(CONFIG3);
     },
     unreadable: () => notify("error", unreadable(200))
   });
@@ -10431,7 +11061,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       again.disabled = !view.refresh.enabled;
     };
   }
-  function draw8(host) {
+  function draw9(host) {
     const top = element("div", "rv-prov-controls");
     const state2 = element("div", "rv-prov-state");
     const list2 = element("div", "rv-prov-list");
@@ -10482,11 +11112,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/remote",
     modes: ["browser", "panel"],
-    render: draw8
+    render: draw9
   });
 
   // src/services/online.ts
-  var CONFIG2 = "/admin/config";
+  var CONFIG4 = "/admin/config";
   var ENDPOINTS2 = "/admin/endpoints";
   var LIST_EVERY_MS3 = 5e3;
   function readModel2(value) {
@@ -10559,9 +11189,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var online = onlineStore({
     askConfig(fresh) {
       if (fresh) {
-        forget(CONFIG2);
+        forget(CONFIG4);
       }
-      return get(CONFIG2);
+      return get(CONFIG4);
     },
     askEndpoints(fresh) {
       if (fresh) {
@@ -10569,7 +11199,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return get(ENDPOINTS2);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG2),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG4),
     unreadable: () => notify("error", unreadable(200))
   });
 
@@ -10921,7 +11551,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       );
     };
   }
-  function draw9(host) {
+  function draw10(host) {
     const top = element("div", "rv-remote-controls");
     const list2 = element("div", "rv-remote-list");
     list2.setAttribute("aria-label", "Connections and their models");
@@ -10961,14 +11591,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Remote",
     menu: { label: "Remote", icon: "☁" },
     modes: ["browser", "panel"],
-    render: draw9
+    render: draw10
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw10(host, context, shown3) {
+  function draw11(host, context, shown3) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown3) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -11001,7 +11631,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙" },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw10
+    render: draw11
   });
 
   // src/core/docs.ts

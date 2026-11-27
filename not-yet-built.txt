@@ -553,7 +553,7 @@ S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); 
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
-S-20.21  partly built: building on what is staged when the page stages through `PUT /admin/config` (the Settings sections, feature 35); the profile switch's restart notice (S-20.22)
+S-20.21  partly built: the profile switch's restart notice (S-20.22)
 S-20.22
 S-20.23
 S-20.24
@@ -570,7 +570,7 @@ S-20.37
 S-20.38
 S-20.39
 S-20.40
-S-20.41
+S-20.41  partly built: Browse… and its folder window (S-19.21 to S-19.23, milestone 16.47)
 S-20.42
 S-20.43
 S-20.44

@@ -8,9 +8,10 @@
   padding: 16px 20px 12px;
 }
 
-/* "＋ Add a model", as the design draws it. */
+/* "📁 Model folders" and "＋ Add a model", as the design draws the latter
+   (the approved sketch model-folders-v2.html puts both side by side). */
+.rv-local-folders,
 .rv-local-add {
-  margin-left: auto;
   font-size: 13px;
   color: var(--accent);
   background: rgba(255, 138, 30, 0.1);
@@ -21,6 +22,11 @@
   white-space: nowrap;
 }
 
+.rv-local-folders {
+  margin-left: auto;
+}
+
+.rv-local-folders:hover,
 .rv-local-add:hover {
   background: rgba(255, 138, 30, 0.18);
 }

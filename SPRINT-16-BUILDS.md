@@ -94,3 +94,5 @@ on what's new. Newest last.
   Behind the scenes, the Gateway now tells the page each model folder's status (fine, missing, no permission, slow…) and which models it holds; a hanging drive never stops the page loading. The Model folders screen comes in 16.46.
 - **16.45, feature 22 last part b: model folder changes take effect at Apply.**
   Adding or removing a model folder now takes effect when you press Apply, with no restart; a new folder is checked first, and a slow drive can't make the page hang.
+- **16.46, feature 22 last part c: the Model folders screen.**
+  Local now has a "📁 Model folders" button: see each folder's status and how many models it holds, type a folder to add, switch "include subfolders", or remove one; each change waits in the orange bar until you press Apply (your approved sketch). Browse… comes next.

@@ -480,3 +480,77 @@ and a folder an edit adds is checked on disk when it is staged (S-19.16).
 - 16.48 (S-19.41, after question 1): each folder's own time limit for the
   library's look and the status walk. Until then a hanging drive can still
   slow the library's own scan (not staging, which is bounded here).
+
+## Done: 22 last part (milestone 16.46)
+
+**What the Gateway's page now does.** Local has a "📁 Model folders" button
+before "＋ Add a model". It opens the Model folders screen (`#/model-folders`,
+"Model folders" in the title bar, "← Back" to Local, Local lit in the rail),
+in a browser and in Workshop's panel (S-20.41, decision 523).
+- **The card, as the approved sketch draws it.** Its title and note, then one
+  row per folder: the path as written, the status in words (OK, Missing, No
+  permission, Unreadable, Partly read), "<n> models", "include subfolders" and
+  Remove.
+  - The rows are the staged folders, or the saved ones when nothing is
+    staged. Each is matched with the folder in effect (spaces ignored, and
+    letter case for a Windows path).
+  - A folder not in effect yet shows "Not applied yet" and "—" (decision 524).
+  - A folder whose "include subfolders" changed keeps its status until Apply.
+  - `--scan-dir` folders come last with "For this run only (--scan-dir)", no
+    Remove, and the switch greyed.
+  - "Type a folder path" with Add (Enter works too). It is no `<form>`:
+    Workshop's frame is sandboxed without forms, so a form never submits
+    there (`add-box.ts`).
+  - "Suggested:" chips leave out folders already listed, and say "No
+    suggestions." when none are left.
+  - Every value is set as text.
+- **Every change is staged** through the page's first "stage the whole
+  settings" service (`services/stage-settings.ts`, S-20.21):
+  - It reads `GET /admin/config-pending` and builds on its `config` when
+    something is staged, else on `GET /admin/config`'s.
+  - It sends the whole document to `PUT /admin/config`, always with the
+    revision of the first read (`GET /admin/config-pending`). So an edit
+    someone stages between the two reads is refused (412), never overwritten.
+  - Only the `local.scan_dirs` value is rewritten. The rest goes back as the
+    very text the Gateway sent, byte for byte: saved keys `"***"`, `${NAME}`
+    references, hidden header values, `1.0`, and integers past 2^53 (unit
+    tests for each).
+  - A folder is written as plain text, or as `{ path, subfolders = true }`
+    with "include subfolders" (decision 525). Removing the last folder sends
+    `scan_dirs = []`.
+  - After a staging, the changes bar and the folders are asked again.
+- **When something goes wrong:**
+  - A refusal shows its message and each problem's message as red notices,
+    and the typed path stays in the box (decision 526).
+  - A 412 reads the settings again and shows S-20.21's words.
+  - A folder already listed stages nothing and clears the box; an empty box
+    does nothing.
+  - One change at a time.
+- **When it is asked again.** The folders are asked when the screen opens,
+  after each change, after Apply or Revert, and every 5 seconds while it
+  shows (decision 530). The suggestions are asked once, when the screen opens.
+- A status the page doesn't know (such as `slow`, until 16.48) shows the
+  Gateway's word in a grey pill.
+
+**Files.**
+- New:
+  - `web/src/services/stage-settings.ts`, `web/src/services/scan-folders.ts`
+    (each with its `.test.ts`).
+  - `web/src/screens/model-folders/`: `register.ts`, `edits.ts`, `view.ts`,
+    `controller.ts`, `add-box.ts`, `draw.ts`, `model-folders.css`, and the
+    `.test.ts` files for edits, view, controller and add-box.
+  - `web/tests/model-folders.spec.ts`.
+- Changed: `web/src/screens/local/draw.ts` and `local.css` (the button),
+  `web/dist/` (rebuilt).
+- not-yet-built.txt:
+  - S-20.41 is now "partly built: Browse… and its folder window" (its browser
+    spec names the ID).
+  - S-20.21 keeps only the profile switch's restart notice.
+
+**Tests.** 36 Node tests: `s20_41_*` and `s20_21_*` in the six new test files.
+The browser spec `model-folders.spec.ts` has two tests (a browser, Workshop's
+panel). It is written, not run.
+
+**Left.**
+- 16.47: Browse… and the folder window.
+- 16.48: slow folders and the "Slow" pill.

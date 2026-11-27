@@ -1,0 +1,174 @@
+/* The Model folders screen (S-20.41), as the approved sketch
+   sketches/model-folders-v2.html draws its card with the mock's pieces:
+   the card, the status pills (green, amber, red), the plain buttons, the
+   table with a small grey line under a --scan-dir folder, the text box and
+   the suggested chips. */
+
+.rv-folders-screen {
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+}
+
+.rv-folders-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.rv-folders-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.rv-folders-note,
+.rv-folders-suggested {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+.rv-folders-note {
+  margin-bottom: 8px;
+}
+
+.rv-folders-suggested {
+  margin-top: 8px;
+}
+
+.rv-folders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rv-folders-table td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--dim);
+  vertical-align: middle;
+}
+
+.rv-folders-table td.rv-folders-path {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.rv-folders-table td.rv-folders-r {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rv-folders-run {
+  display: block;
+  color: var(--faint2);
+  font-size: 11.5px;
+}
+
+.rv-folders-pill {
+  font-size: 11.5px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.rv-folders-pill.rv-tone-good {
+  color: var(--good);
+  border-color: rgba(75, 191, 115, 0.4);
+}
+
+.rv-folders-pill.rv-tone-warn {
+  color: #e8b06a;
+  border-color: rgba(232, 176, 106, 0.4);
+}
+
+.rv-folders-pill.rv-tone-bad {
+  color: #e06a6a;
+  border-color: rgba(224, 106, 106, 0.4);
+}
+
+.rv-folders-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rv-folders-box {
+  accent-color: var(--accent);
+}
+
+.rv-folders-btn2 {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--dim);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+.rv-folders-btn2:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.rv-folders-btn2:disabled,
+.rv-folders-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rv-folders-add {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.rv-folders-input {
+  flex: 1;
+  min-width: 200px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.rv-folders-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.rv-folders-chip {
+  font: inherit;
+  font-size: 12px;
+  color: var(--dim);
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 11px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.rv-folders-chip:hover:not(:disabled) {
+  color: var(--text);
+  border-color: rgba(255, 138, 30, 0.45);
+}
+
+.rv-folders-none {
+  font-size: 12px;
+  color: var(--faint2);
+}
