@@ -3237,7 +3237,7 @@
     "HEAD /admin/hf/relay/{tag}/{path}": NO_TRY.file
   };
   var KEY_HEADERS = ["authorization", "x-api-key", "cookie"];
-  var FILE_TYPES = ["*/*", "application/octet-stream"];
+  var FILE_TYPES = ["*/*", "application/octet-stream", "application/zip"];
   var PLACES = ["path", "query", "header", "cookie"];
   function fields3(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
@@ -3419,6 +3419,7 @@
     key: "The Gateway's key (Authorization: Bearer or x-api-key), or the Settings page's sign-in",
     open: "No key needed",
     "keyless-here": "No key needed from a program on this computer; otherwise the key or sign-in",
+    "cookie-only": "Only the Settings page's sign-in, in a browser opened from the tray; the key alone is refused",
     unknown: DASH
   };
   function fields4(value) {
@@ -3453,6 +3454,13 @@
     }
     if (security.length === 0) {
       return "open";
+    }
+    const cookieOnly = security.every((one) => {
+      const entry = fields4(one);
+      return entry !== void 0 && Object.keys(entry).length === 1 && "cookie" in entry;
+    });
+    if (cookieOnly) {
+      return "cookie-only";
     }
     const optional = security.some((one) => {
       const entry = fields4(one);
