@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { announce, connect, envelopeMessage, inBrowserOnly, jsonOf, send } from "./api.ts";
+import { KEY_REFUSED, NOT_SIGNED_IN, THIS_COMPUTER_ONLY, announce, connect, envelopeMessage, inBrowserOnly, jsonOf, readHere, send, unreadable } from "./api.ts";
 
 test("s20_10_a_quiet_call_gives_the_answer_as_it_came", async () => {
   const sent: string[] = [];
@@ -79,4 +79,24 @@ test("e2_4_the_description_is_read_only_in_a_browser", async () => {
   connect("browser", answer);
   assert.deepEqual(await inBrowserOnly("/openapi.json"), { openapi: "3.1.0" });
   assert.deepEqual(sent, ["GET /openapi.json"]);
+});
+
+test("s20_6_s20_41_read_here_gives_s20_6s_words_for_the_caller_to_show", () => {
+  // For a part that shows a failure itself (the folder window, which would hide a red notice
+  // behind it); the browser spec model-folders.spec.ts checks no notice is shown.
+  const json = "application/json";
+  const quiet = () => Promise.resolve({ status: 0, body: "", contentType: null });
+  connect("browser", quiet);
+  assert.deepEqual(readHere({ status: 200, body: '{"current":"C:\\\\"}', contentType: json }), { json: { current: "C:\\" } });
+  assert.deepEqual(readHere({ status: 403, body: '{"error":{"message":"<b>System directories are not browseable.</b>"}}', contentType: json }), {
+    words: "<b>System directories are not browseable.</b>",
+  });
+  assert.deepEqual(readHere({ status: 403, body: "", contentType: null }), { words: THIS_COMPUTER_ONLY });
+  assert.deepEqual(readHere({ status: 200, body: "{bad", contentType: json }), { words: unreadable(200) });
+  assert.deepEqual(readHere({ status: 502, body: "<html>", contentType: "text/html" }), { words: unreadable(502) });
+  assert.deepEqual(readHere({ status: 0, body: "", contentType: null }), { words: "Can't reach the Gateway. Is it running?" });
+  // A 401: S-20.3's words, in each mode.
+  assert.deepEqual(readHere({ status: 401, body: "", contentType: null }), { words: NOT_SIGNED_IN });
+  connect("panel", quiet);
+  assert.deepEqual(readHere({ status: 401, body: "", contentType: null }), { words: KEY_REFUSED });
 });

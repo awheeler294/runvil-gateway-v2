@@ -570,7 +570,6 @@ S-20.37
 S-20.38
 S-20.39
 S-20.40
-S-20.41  partly built: Browse… and its folder window (S-19.21 to S-19.23, milestone 16.47)
 S-20.42
 S-20.43
 S-20.44

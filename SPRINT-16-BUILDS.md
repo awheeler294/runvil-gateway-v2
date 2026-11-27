@@ -96,3 +96,5 @@ on what's new. Newest last.
   Adding or removing a model folder now takes effect when you press Apply, with no restart; a new folder is checked first, and a slow drive can't make the page hang.
 - **16.46, feature 22 last part c: the Model folders screen.**
   Local now has a "📁 Model folders" button: see each folder's status and how many models it holds, type a folder to add, switch "include subfolders", or remove one; each change waits in the orange bar until you press Apply (your approved sketch). Browse… comes next.
+- **16.47, feature 22 last part d: Browse… for a model folder.**
+  On the Model folders screen, "Browse…" opens a folder window: click into folders, go up, show hidden ones, and "Use this folder" to add it. Model folders are done except the "Slow" limit, which waits for your answer.

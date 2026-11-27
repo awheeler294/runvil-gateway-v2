@@ -10,7 +10,11 @@
 // bar and its Review, a 422 shown as its messages with the typed path
 // kept, a 412 in S-20.21's words, "include subfolders", Remove, Apply, the
 // list asked every 5 seconds; Add and Enter with no form (Workshop's
-// frame is sandboxed without forms). Browse… and its window come with 16.47. The
+// frame is sandboxed without forms); Browse… and its folder window (S-19.21
+// to S-19.23, decisions 527 and 528): opening at the home folder, "← Up",
+// "This PC" with the answer's places, going in, "Show hidden folders", a
+// refusal and an unreadable answer shown inside the window, which stays
+// where it was, Cancel, and "Use this folder" staging the folder. The
 // test answers the settings and folder routes itself (directly in a
 // browser, through the stand-in Workshop in the panel), so no real drive is
 // ever looked at; the page's timers run on Playwright's clock.
@@ -27,6 +31,19 @@ const MARKUP = "C:\\<img src=x onerror=alert(1)>";
 
 const LMSTUDIO = "C:\\Users\\me\\.lmstudio\\models";
 const NEW = "J:\\New models";
+
+/** Hostile markup in a subfolder's name (shown as text). */
+const MARKUP_NAME = "<img src=y onerror=alert(2)>";
+
+/** The folder window's places, and its folders: a 403 for D:\Private, an unreadable answer for D:\AI\models. */
+const PLACES = ["C:\\Users\\me", "C:\\", "D:\\"];
+const TREE: Record<string, { parent: string | null; entries: string[]; hidden?: string[] }> = {
+  "C:\\Users\\me": { parent: "C:\\Users", entries: ["Models", MARKUP_NAME], hidden: [".cache"] },
+  "C:\\Users": { parent: "C:\\", entries: ["me"] },
+  "C:\\": { parent: null, entries: ["Users"] },
+  "D:\\": { parent: null, entries: ["AI", "Private"] },
+  "D:\\AI": { parent: "D:\\", entries: ["models"], hidden: [".old"] },
+};
 
 /** The settings around the folders: a saved key, a reference and a hidden header, kept as read. */
 const AROUND: Json = {
@@ -77,7 +94,7 @@ async function fakeGateway(page: Page): Promise<Fake> {
   };
   const doc = (dirs: unknown[]): Json => ({ ...AROUND, local: { max_loaded_models: 2, scan_dirs: dirs } });
   await page.route(
-    (url) => /\/admin\/(config|config-dirty|config-pending|config-apply|folders\/suggested)$/.test(url.pathname),
+    (url) => /\/admin\/(config|config-dirty|config-pending|config-apply|folders|folders\/suggested)$/.test(url.pathname),
     async (route: Route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -95,6 +112,20 @@ async function fakeGateway(page: Page): Promise<Fake> {
         await json(200, { pending: fake.staged !== null, config: fake.staged === null ? null : doc(fake.staged), changes, restart_required: false, profile: { active_profile: null }, file_changed_since_staged: false, revision });
       } else if (call === "GET /admin/folders/suggested") {
         await json(200, { folders: [LMSTUDIO, "D:\\Models"] });
+      } else if (request.method() === "GET" && path === "/admin/folders") {
+        const asked = url.searchParams.get("path") ?? "";
+        const where = asked === "" ? "C:\\Users\\me" : asked;
+        const hidden = url.searchParams.get("show_hidden") === "1";
+        const folder = TREE[where];
+        if (where === "D:\\Private") {
+          await json(403, { error: { message: "Credential or configuration directories are not browseable.", type: "authentication_error", code: "folder_not_browsable" } });
+        } else if (folder === undefined) {
+          await route.fulfill({ status: 200, contentType: "text/html", body: "<html>not JSON</html>" });
+        } else {
+          const names = [...folder.entries, ...(hidden ? (folder.hidden ?? []) : [])];
+          const entries = names.map((name) => ({ name, has_models: false, hidden: name.startsWith(".") }));
+          await json(200, { current: where, parent: folder.parent, entries, suggestions: PLACES, truncated: false, model_files_here: [] });
+        }
       } else if (request.method() === "PUT" && path === "/admin/config") {
         const config = (JSON.parse(request.postData() ?? "{}") as { config: Json }).config;
         fake.puts.push({ search: url.search, config });
@@ -181,7 +212,7 @@ async function modelFolders(page: Page, open: Open): Promise<void> {
   await expect(rows(root).nth(1).locator("input")).toBeChecked();
   await expect(rows(root).nth(0).locator("input")).not.toBeChecked();
   await expect(root.locator("img[src='x']")).toHaveCount(0);
-  await expect(root.getByText("Browse…")).toHaveCount(0);
+  await expect(root.locator(".rv-folders-browse")).toHaveText("Browse…");
   // The chips leave out a folder already listed.
   await expect(root.locator(".rv-folders-chip")).toHaveText([`+ ${LMSTUDIO}`]);
 
@@ -257,6 +288,79 @@ async function modelFolders(page: Page, open: Open): Promise<void> {
     onlyFoldersChanged(put.config);
   }
 
+  // Browse…: the folder window, at the home folder (an empty path).
+  const win = root.locator("[role='dialog']");
+  const entries = win.locator(".rv-folders-entry");
+  const crumbs = win.locator(".rv-folders-crumbs");
+  const message = win.locator(".rv-folders-message");
+  const putsBefore = fake.puts.length;
+  await root.locator(".rv-folders-browse").click();
+  await expect(win.locator(".rv-folders-modal-title")).toHaveText("Choose a folder");
+  await expect(crumbs).toHaveText("C:\\Users\\me");
+  await expect(entries).toHaveText(["← Up", "📁 Models", `📁 ${MARKUP_NAME}`]);
+  await expect(root.locator("img[src='y']")).toHaveCount(0);
+  expect(fake.calls).toContain("GET /admin/folders?path=");
+  // "← Up" to the top, then "This PC": the answer's places, "Use this folder" greyed.
+  await entries.first().click();
+  await expect(crumbs).toHaveText("C:\\Users");
+  await entries.first().click();
+  await expect(crumbs).toHaveText("C:\\");
+  await entries.first().click();
+  await expect(crumbs).toHaveText("This PC");
+  await expect(entries).toHaveText(PLACES.map((place) => `📁 ${place}`));
+  await expect(win.locator(".rv-folders-use")).toBeDisabled();
+  // A place, then a refusal: its message inside the window, which stays where it was.
+  await entries.nth(2).click();
+  await expect(crumbs).toHaveText("D:\\");
+  await expect(entries).toHaveText(["← Up", "📁 AI", "📁 Private"]);
+  await entries.nth(2).click();
+  await expect(message).toHaveText("Credential or configuration directories are not browseable.");
+  await expect(crumbs).toHaveText("D:\\");
+  await expect(redNotices(root)).toHaveCount(0);
+  // Going in clears it; "Show hidden folders" asks again.
+  await entries.nth(1).click();
+  await expect(crumbs).toHaveText("D:\\AI");
+  await expect(message).toBeHidden();
+  await win.locator(".rv-folders-hidden input").check();
+  await expect(entries).toHaveText(["← Up", "📁 models", "📁 .old"]);
+  expect(fake.calls).toContain("GET /admin/folders?path=D%3A%5CAI&show_hidden=1");
+  // An answer the page can't read: S-20.6's words inside the window, never behind it.
+  await entries.nth(1).click();
+  await expect(message).toHaveText("The Gateway sent an answer this page can't read (200).");
+  await expect(crumbs).toHaveText("D:\\AI");
+  await expect(win.locator(".rv-folders-hidden input")).toBeChecked();
+  await expect(redNotices(root)).toHaveCount(0);
+  // Cancel: the window closes, nothing staged.
+  await win.locator(".rv-folders-cancel").click();
+  await expect(win).toHaveCount(0);
+  expect(fake.puts.length).toBe(putsBefore);
+  // "Use this folder": staged as typing does; the window closes; "Not applied yet".
+  await root.locator(".rv-folders-browse").click();
+  await expect(crumbs).toHaveText("C:\\Users\\me");
+  for (const where of ["C:\\Users", "C:\\", "This PC"]) {
+    await entries.first().click();
+    await expect(crumbs).toHaveText(where);
+  }
+  await entries.nth(2).click();
+  await expect(crumbs).toHaveText("D:\\");
+  await entries.nth(1).click();
+  await expect(crumbs).toHaveText("D:\\AI");
+  await win.locator(".rv-folders-use").click();
+  await expect(win).toHaveCount(0);
+  await expect(rows(root)).toHaveCount(8);
+  await expect(rows(root).nth(6).locator(".rv-folders-path")).toHaveText("D:\\AI");
+  await expect(rows(root).nth(6).locator(".rv-folders-pill")).toHaveText("Not applied yet");
+  expect(((fake.puts.at(-1)?.config ?? {})["local"] as Json)["scan_dirs"]).toEqual([
+    { path: "D:\\Models", subfolders: true },
+    "F:\\Locked",
+    "G:\\Bad",
+    "H:\\Half",
+    NEW,
+    LMSTUDIO,
+    "D:\\AI",
+  ]);
+  onlyFoldersChanged(fake.puts.at(-1)?.config ?? {});
+
   // Apply: the new folder in effect, with its status and count.
   await root.locator(".rv-cbar-apply").click();
   await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Settings applied");
@@ -278,7 +382,7 @@ async function modelFolders(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Local");
 
   // Only these calls to the faked routes; nothing kept in the browser.
-  const allowed = /^(GET \/admin\/(config|config-dirty|config-pending|folders\/suggested)|PUT \/admin\/config\?revision=r\d+|POST \/admin\/config-apply\?revision=r\d+)$/;
+  const allowed = /^(GET \/admin\/(config|config-dirty|config-pending|folders\/suggested)|GET \/admin\/folders\?path=[^&]*(&show_hidden=1)?|PUT \/admin\/config\?revision=r\d+|POST \/admin\/config-apply\?revision=r\d+)$/;
   expect(fake.calls.every((call) => allowed.test(call)), fake.calls.join("\n")).toBe(true);
   expect(await opened.frame().evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   expect(pageErrors(opened)).toEqual([]);

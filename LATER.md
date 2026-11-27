@@ -302,3 +302,7 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   (decision 477).
 - **Download links on Settings > API:** links to download the OpenAPI file
   and the settings schema (the approved sketch's extra, not in the spec).
+
+## From the 16.47 review
+
+- **The folder window and the keyboard:** Escape to close "Choose a folder", and focus kept inside the window while it is open (not in the approved sketch).

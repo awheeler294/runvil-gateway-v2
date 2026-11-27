@@ -157,30 +157,41 @@
     const message = error["message"];
     return typeof message === "string" ? message : void 0;
   }
-  function read(answer) {
+  function readAnswer(answer) {
     if (answer.status === 0) {
       setUnreachable(true);
-      return void 0;
+      return { words: UNREACHABLE, notice: false };
     }
     setUnreachable(false);
     if (answer.status === 401) {
       state = "signed-out";
-      setAlert(mode === "panel" ? KEY_REFUSED : NOT_SIGNED_IN);
-      return void 0;
+      const words = mode === "panel" ? KEY_REFUSED : NOT_SIGNED_IN;
+      setAlert(words);
+      return { words, notice: false };
     }
     const value = isJson(answer.contentType) ? parsed(answer.body) : void 0;
     if (answer.status >= 200 && answer.status < 300 && value !== void 0) {
-      return value;
+      return { json: value };
     }
     const message = envelopeMessage(value);
     if (message !== void 0 && answer.status >= 400) {
-      notify("error", message);
-    } else if (answer.status === 403) {
-      notify("error", THIS_COMPUTER_ONLY);
-    } else {
-      notify("error", unreadable(answer.status));
+      return { words: message, notice: true };
+    }
+    return { words: answer.status === 403 ? THIS_COMPUTER_ONLY : unreadable(answer.status), notice: true };
+  }
+  function read(answer) {
+    const done = readAnswer(answer);
+    if ("json" in done) {
+      return done.json;
+    }
+    if (done.notice) {
+      notify("error", done.words);
     }
     return void 0;
+  }
+  function readHere(answer) {
+    const done = readAnswer(answer);
+    return "json" in done ? { json: done.json } : { words: done.words };
   }
   async function call(method, path, body = null) {
     return report(await send(method, path, body));
@@ -9979,6 +9990,227 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
   }
 
+  // src/services/folder-browser.ts
+  var FOLDERS = "/admin/folders";
+  function folderAddress(path, hidden) {
+    return `${FOLDERS}?path=${encodeURIComponent(path)}${hidden ? "&show_hidden=1" : ""}`;
+  }
+  function readListing(value) {
+    const current = filled(at(value, "current"));
+    if (current === null) {
+      return void 0;
+    }
+    const entries2 = [];
+    for (const entry of list(at(value, "entries"))) {
+      const name = filled(at(entry, "name"));
+      if (name !== null) {
+        entries2.push({ name, hidden: at(entry, "hidden") === true });
+      }
+    }
+    return {
+      current,
+      parent: filled(at(value, "parent")),
+      entries: entries2,
+      suggestions: list(at(value, "suggestions")).filter((place2) => typeof place2 === "string" && place2 !== "")
+    };
+  }
+  function insideOf(current, name) {
+    if (current.endsWith("\\") || current.endsWith("/")) {
+      return `${current}${name}`;
+    }
+    return `${current}${current.includes("\\") ? "\\" : "/"}${name}`;
+  }
+  function folderBrowser(deps) {
+    return async (path, hidden) => {
+      const answer = await deps.send("GET", folderAddress(path, hidden), null);
+      if (answer === void 0) {
+        return { kind: "none" };
+      }
+      const read2 = deps.readHere(answer);
+      if ("words" in read2) {
+        return { kind: "failed", words: read2.words };
+      }
+      const listing = readListing(read2.json);
+      return listing === void 0 ? { kind: "failed", words: unreadable(answer.status) } : { kind: "listed", listing };
+    };
+  }
+  var browseFolder = folderBrowser({ send, readHere });
+
+  // src/screens/model-folders/folder-window.ts
+  var THIS_PC = "This PC";
+  var NO_FOLDERS = "No folders here";
+  function openFolderWindow(sources, show) {
+    let place2 = { kind: "start" };
+    let hidden = false;
+    let message = null;
+    let asking = null;
+    let asked2 = 0;
+    let using = false;
+    let closed = false;
+    const update = () => {
+      if (closed) {
+        return;
+      }
+      const folders = place2.kind === "folder" ? place2.listing.entries.map((entry) => entry.name) : place2.kind === "places" ? place2.places : [];
+      show({
+        where: place2.kind === "folder" ? place2.listing.current : place2.kind === "places" ? THIS_PC : "",
+        up: place2.kind === "folder",
+        folders,
+        empty: place2.kind === "folder" && folders.length === 0,
+        hidden: asking?.hidden ?? hidden,
+        canUse: place2.kind === "folder" && asking === null && !using,
+        message,
+        busy: asking !== null
+      });
+    };
+    async function ask(path, withHidden) {
+      asked2 += 1;
+      const mine = { id: asked2, hidden: withHidden };
+      asking = mine;
+      update();
+      const browsed = await sources.browse(path, withHidden);
+      if (closed || asking !== mine) {
+        return;
+      }
+      asking = null;
+      if (browsed.kind === "listed") {
+        place2 = { kind: "folder", listing: browsed.listing };
+        hidden = withHidden;
+        message = null;
+      } else if (browsed.kind === "failed") {
+        message = browsed.words;
+      }
+      update();
+    }
+    function close() {
+      if (!closed) {
+        closed = true;
+        sources.closed();
+      }
+    }
+    void ask("", false);
+    return {
+      up() {
+        if (place2.kind !== "folder") {
+          return;
+        }
+        if (place2.listing.parent !== null) {
+          void ask(place2.listing.parent, hidden);
+          return;
+        }
+        asking = null;
+        place2 = { kind: "places", places: place2.listing.suggestions };
+        message = null;
+        update();
+      },
+      open(index) {
+        if (place2.kind === "folder") {
+          const entry = place2.listing.entries[index];
+          if (entry !== void 0) {
+            void ask(insideOf(place2.listing.current, entry.name), hidden);
+          }
+        } else if (place2.kind === "places") {
+          const found = place2.places[index];
+          if (found !== void 0) {
+            void ask(found, hidden);
+          }
+        }
+      },
+      showHidden(on) {
+        if (place2.kind === "folder") {
+          void ask(place2.listing.current, on);
+        } else {
+          hidden = on;
+          update();
+        }
+      },
+      async choose() {
+        if (place2.kind !== "folder" || asking !== null || using || closed) {
+          return;
+        }
+        using = true;
+        update();
+        try {
+          await sources.stage(place2.listing.current);
+        } finally {
+          using = false;
+          close();
+        }
+      },
+      cancel: close
+    };
+  }
+
+  // src/screens/model-folders/folder-window-draw.ts
+  var WINDOW_TITLE = "Choose a folder";
+  function drawFolderWindow(doc, act) {
+    const made = (tag, className, text10) => {
+      const node = doc.createElement(tag);
+      node.className = className;
+      if (text10 !== void 0) {
+        node.textContent = text10;
+      }
+      return node;
+    };
+    const button8 = (className, text10, onClick) => {
+      const node = made("button", className, text10);
+      node.type = "button";
+      node.addEventListener("click", onClick);
+      return node;
+    };
+    const background = made("div", "rv-folders-modal-bg");
+    const dialog = made("div", "rv-folders-modal");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    const title = made("h3", "rv-folders-modal-title", WINDOW_TITLE);
+    title.id = "rv-folders-modal-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const crumbs = made("div", "rv-folders-crumbs");
+    const message = made("div", "rv-folders-message");
+    message.setAttribute("role", "alert");
+    message.hidden = true;
+    const folders = made("div", "rv-folders-list");
+    const hiddenLabel = made("label", "rv-folders-hidden");
+    const hiddenBox = made("input", "rv-folders-box");
+    hiddenBox.type = "checkbox";
+    hiddenBox.addEventListener("change", () => act.showHidden(hiddenBox.checked));
+    hiddenLabel.append(hiddenBox, " Show hidden folders");
+    const choose2 = button8("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
+    choose2.disabled = true;
+    const cancel = button8("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
+    const actions = made("div", "rv-folders-actions");
+    actions.append(choose2, cancel);
+    dialog.append(title, crumbs, message, folders, hiddenLabel, actions);
+    background.append(dialog);
+    let drawn = "";
+    return {
+      element: background,
+      show(view) {
+        crumbs.textContent = view.where;
+        message.textContent = view.message ?? "";
+        message.hidden = view.message === null;
+        hiddenBox.checked = view.hidden;
+        choose2.disabled = !view.canUse;
+        const list2 = JSON.stringify([view.up, view.folders, view.empty]);
+        if (list2 === drawn) {
+          return;
+        }
+        drawn = list2;
+        const rows = [];
+        if (view.up) {
+          rows.push(button8("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
+        }
+        view.folders.forEach((name, index) => {
+          rows.push(button8("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
+        });
+        if (view.empty) {
+          rows.push(made("div", "rv-folders-empty", NO_FOLDERS));
+        }
+        folders.replaceChildren(...rows);
+      }
+    };
+  }
+
   // src/screens/model-folders/draw.ts
   var NOTE2 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
   function rowLine(row2, busy, act) {
@@ -10014,6 +10246,40 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     line3.append(path, state2, element("td", "rv-folders-count", row2.count), sub, end);
     return line3;
   }
+  function browseButton(screen, stage) {
+    let closeWindow;
+    const button8 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
+    button8.type = "button";
+    button8.addEventListener("click", () => {
+      if (closeWindow !== void 0) {
+        return;
+      }
+      let shown3;
+      const drawing = drawFolderWindow(screen.ownerDocument, {
+        up: () => shown3?.up(),
+        open: (index) => shown3?.open(index),
+        showHidden: (on) => shown3?.showHidden(on),
+        choose: () => shown3?.choose() ?? Promise.resolve(),
+        cancel: () => shown3?.cancel()
+      });
+      screen.append(drawing.element);
+      closeWindow = () => shown3?.cancel();
+      shown3 = openFolderWindow(
+        {
+          browse: browseFolder,
+          stage,
+          closed() {
+            drawing.element.remove();
+            closeWindow = void 0;
+            button8.focus();
+          }
+        },
+        (view) => drawing.show(view)
+      );
+      drawing.element.querySelector(".rv-folders-cancel")?.focus();
+    });
+    return { button: button8, close: () => closeWindow?.() };
+  }
   function draw8(host) {
     const card2 = element("div", "rv-folders-card");
     const rows = element("tbody", "rv-folders-rows");
@@ -10023,6 +10289,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const act = () => opened;
     const adding = addBox(host.ownerDocument, (typed) => act()?.addTyped(typed) ?? Promise.resolve(false));
     const chips = element("div", "rv-folders-chips");
+    const screen = element("div", "rv-folders-screen");
+    const browsing = browseButton(screen, (path) => act()?.addChip(path) ?? Promise.resolve(false));
+    adding.box.append(browsing.button);
     card2.append(
       element("h3", "rv-folders-title", "Model folders"),
       element("div", "rv-folders-note", NOTE2),
@@ -10031,7 +10300,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       element("div", "rv-folders-suggested", "Suggested:"),
       chips
     );
-    const screen = element("div", "rv-folders-screen");
     screen.append(card2);
     host.append(screen);
     let drawn = "";
@@ -10069,7 +10337,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       },
       show
     );
-    return () => opened?.stop();
+    return () => {
+      browsing.close();
+      opened?.stop();
+    };
   }
 
   // src/screens/model-folders/register.ts
@@ -10250,7 +10521,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var CLOUD_MODELS = "/admin/cloud-models";
   var REFRESH = "/admin/cloud-models/refresh";
   var LOADING_EVERY_MS = 1e3;
-  function readAnswer(answer) {
+  function readAnswer2(answer) {
     if (answer !== void 0 && answer.status >= 200 && answer.status < 300) {
       const sheet2 = readSheet(jsonBody(answer));
       return sheet2 === void 0 ? "unreadable" : { sheet: sheet2 };
@@ -10274,7 +10545,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const change2 = (next) => made.set({ ...made.store.now(), ...next });
     async function ask() {
       const answer = await deps.send("GET", CLOUD_MODELS, null);
-      const read2 = readAnswer(answer);
+      const read2 = readAnswer2(answer);
       if (read2 === void 0) {
         deps.report(answer);
       } else if (read2 === "unreadable") {
@@ -10294,7 +10565,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       change2({ refreshing: true });
       try {
         const answer = await deps.send("POST", REFRESH, null);
-        const read2 = readAnswer(answer);
+        const read2 = readAnswer2(answer);
         if (read2 === void 0) {
           deps.report(answer);
         } else if (read2 === "unreadable") {

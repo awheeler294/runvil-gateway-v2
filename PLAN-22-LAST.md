@@ -310,20 +310,32 @@ Behind the scenes.
 
 ## How you try it (after 16.47)
 
-1. Quit the Gateway from the tray, swap in the new build as before, start
-   Workshop (or the Gateway) again, and open Settings from the tray.
-2. On **Local**, click **📁 Model folders** (beside "＋ Add a model"). The
-   Model folders screen opens; "← Back" in the title bar returns to Local.
-3. If you have LM Studio or Ollama models, a **Suggested** chip shows their
-   folder: click it. Or click **Browse…**, walk to a folder where you keep
-   `.gguf` files, and click **Use this folder**. Or type the folder's path
-   and click **Add**.
-4. The folder shows "Not applied yet" and the orange bar appears. Click
-   **Review** to see the change, then **Apply**. After "Settings applied",
-   the folder shows "OK" and how many models it holds.
-5. Click **← Back**: the folder's models are on Local and can be loaded.
-6. To undo, click **Remove** on the folder and Apply again: its models leave
-   the list. Nothing in the folder itself is ever moved or deleted.
+1. Quit the Gateway from its tray icon. Put the new build in place the
+   same way as last time. Start Workshop (or the Gateway) again, then open
+   Settings from the tray icon.
+2. On **Local**, click **📁 Model folders** (just left of "＋ Add a
+   model"). The Model folders screen opens. "← Back" at the top takes you
+   back to Local.
+3. Add a folder where you keep model files, in any of three ways:
+   - If you have LM Studio or Ollama models, a **Suggested** chip shows
+     their folder. Click it.
+   - Or click **Browse…**. A "Choose a folder" window opens at your home
+     folder. Click a folder to go into it, and "← Up" to go back up. At the
+     very top, "← Up" shows "This PC", with your drives and the usual
+     places. Tick "Show hidden folders" to see folders whose names start
+     with a dot. When you are in the right folder, click **Use this
+     folder**. Cancel closes the window without changing anything.
+   - Or type the folder's path in the box and click **Add**.
+4. The folder shows "Not applied yet", and the orange bar appears at the
+   top. Click **Review** to see the change, then **Apply**. After "Settings
+   applied", the folder shows "OK" and how many models it holds.
+5. Click **← Back**. The folder's models are on Local and can be loaded.
+6. To undo it, click **Remove** beside the folder and press Apply again.
+   Its models leave the list. Nothing inside the folder is ever moved or
+   deleted.
+
+If the window can't open a folder (a private or system folder, for
+example), it says why in red inside the window and stays where it was.
 
 ## Done: 22 last part (milestone 16.44)
 
@@ -554,3 +566,76 @@ panel). It is written, not run.
 **Left.**
 - 16.47: Browse… and the folder window.
 - 16.48: slow folders and the "Slow" pill.
+
+## Done: 22 last part (milestone 16.47)
+
+**What the Gateway's page now does.** On the Model folders screen,
+**Browse…** sits after Add and opens the folder window, as the approved
+sketches draw it (S-20.41, S-19.21 to S-19.23). That finishes S-20.41.
+- **"Choose a folder"** covers the page. Below the title: the folder shown,
+  a list of "← Up" and each subfolder ("No folders here" when there are
+  none), "Show hidden folders", "Use this folder" and Cancel.
+- **Where it opens.** At the home folder: `GET /admin/folders` with an empty
+  path (decision 527).
+- **Moving around.** Click a subfolder to go in. Its path is the folder's
+  path plus the same kind of slash that path already uses. "← Up" goes to
+  the folder above. At the top (the answer has no folder above), "← Up"
+  shows "This PC": the answer's own suggestions, with nothing asked.
+  "Use this folder" is greyed there.
+- **"Show hidden folders"** asks the same folder again with `show_hidden=1`,
+  and keeps doing so for the next folders.
+- **A failure shows inside the window**, which stays on the folder it showed
+  (decision 528): a refusal (403 `folder_not_browsable`, 404, 400, 500) as
+  the Gateway's message. Every other failure is said in S-20.6's words: no
+  answer, an answer the page can't read, a bare 403, a 401 (the conductor's
+  change to decision 2). So nothing is hidden behind the window. The banner
+  and the sign-out still happen as everywhere. When the box was just
+  ticked and the ask failed, it goes back.
+- **Only the newest answer counts.** "Use this folder" is greyed while a
+  folder is being asked, so it never takes the folder being left.
+- **"Use this folder"** stages the folder the way a chip does, then closes
+  the window once the Gateway has answered, whatever the answer (decision 1,
+  accepted). A refusal then shows as red notices on the card. Cancel closes
+  the window and stages nothing. Leaving the screen closes it too.
+- **No form, and every value set as text.** Workshop's frame is sandboxed
+  without forms. A folder name with markup shows as plain text.
+- **New in the page's core:** `readHere` in `core/api.ts` reads an answer as
+  S-20.6 says, but gives a failure's words to the caller instead of showing
+  a red notice. The existing reading uses the same code, so nothing else
+  changed.
+- No Rust change: the folder route is 22h's, with its access rule (this
+  computer, with the key or the sign-in cookie) and the cross-site check
+  already tested.
+
+**Files.**
+- New:
+  - `web/src/services/folder-browser.ts`
+  - `web/src/screens/model-folders/folder-window.ts` (the logic)
+  - `web/src/screens/model-folders/folder-window-draw.ts` (the drawing)
+  - their `.test.ts` files
+- Changed:
+  - `web/src/core/api.ts` (`readHere`) and `api.test.ts`
+  - `web/src/screens/model-folders/draw.ts` (Browse…) and
+    `model-folders.css` (the window)
+  - `web/tests/model-folders.spec.ts`
+  - `web/dist/` (rebuilt)
+- not-yet-built.txt: the S-20.41 line is gone.
+
+**Tests.** 19 new Node tests:
+- the window's logic: `s20_41_window_opens_at_home`,
+  `s20_41_up_at_the_top_shows_the_places`, `s20_41_show_hidden_asks_again`,
+  `s20_41_refusal_stays_in_place`,
+  `s20_41_s20_6_a_failure_shows_in_the_window_and_stays_in_place`, and seven
+  more;
+- the drawing: two jsdom tests;
+- the service: four tests;
+- `readHere`: one test.
+
+The browser spec `model-folders.spec.ts` (both modes) now walks the window
+too: home, "← Up" to This PC, a drive, a 403 and an unreadable answer shown
+inside the window with no red notice, show hidden, Cancel, and Use this
+folder giving "Not applied yet". It is written, not run.
+
+**Left.**
+- 16.48: slow folders and the "Slow" pill (after question 1).
+- The release build for the owner to try.

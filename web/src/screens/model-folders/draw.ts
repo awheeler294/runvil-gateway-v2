@@ -2,9 +2,9 @@
 // sketches/model-folders-v2.html draws its card: the title, the note, one
 // row per folder (its path, "For this run only (--scan-dir)" under a
 // `--scan-dir` folder, the status pill or "Not applied yet", the count,
-// "include subfolders" and Remove), "Type a folder path" with Add, and the
-// suggested chips. Browse… and its folder window come with milestone
-// 16.47. Everything from the Gateway is set as text. The rows are drawn
+// "include subfolders" and Remove), "Type a folder path" with Add and
+// Browse… (which opens the folder window, folder-window.ts), and the suggested
+// chips. Everything from the Gateway is set as text. The rows are drawn
 // afresh only when they changed, so a click is never lost to a redraw;
 // the typed path is never redrawn. Each change redraws them twice (waiting,
 // then done), so a switch the Gateway refused is put back.
@@ -17,6 +17,9 @@ import { scanFolders, stagedScanDirs, suggestedFolders } from "../../services/sc
 import { settings } from "../../services/stage-settings.ts";
 import { type FoldersView, type ModelFolders, openModelFolders } from "./controller.ts";
 import { addBox } from "./add-box.ts";
+import { type FolderWindow, openFolderWindow } from "./folder-window.ts";
+import { drawFolderWindow } from "./folder-window-draw.ts";
+import { browseFolder } from "../../services/folder-browser.ts";
 import { SCAN_DIRS, scanDirsChange } from "./edits.ts";
 import { NOT_APPLIED, NO_SUGGESTIONS, RUN_ONLY, type RowView } from "./view.ts";
 
@@ -62,6 +65,42 @@ function rowLine(row: RowView, busy: boolean, act: () => ModelFolders | undefine
   return line;
 }
 
+/** Browse…, opening the folder window over `screen`; `stage` stages the folder chosen. */
+function browseButton(screen: HTMLElement, stage: (path: string) => Promise<unknown>): { readonly button: HTMLElement; close(): void } {
+  let closeWindow: (() => void) | undefined;
+  const button = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    if (closeWindow !== undefined) {
+      return;
+    }
+    let shown: FolderWindow | undefined;
+    const drawing = drawFolderWindow(screen.ownerDocument, {
+      up: () => shown?.up(),
+      open: (index) => shown?.open(index),
+      showHidden: (on) => shown?.showHidden(on),
+      choose: () => shown?.choose() ?? Promise.resolve(),
+      cancel: () => shown?.cancel(),
+    });
+    screen.append(drawing.element);
+    closeWindow = () => shown?.cancel();
+    shown = openFolderWindow(
+      {
+        browse: browseFolder,
+        stage,
+        closed() {
+          drawing.element.remove();
+          closeWindow = undefined;
+          button.focus();
+        },
+      },
+      (view) => drawing.show(view),
+    );
+    drawing.element.querySelector<HTMLElement>(".rv-folders-cancel")?.focus();
+  });
+  return { button, close: () => closeWindow?.() };
+}
+
 /** Draws the screen into `host`; gives what closes it. */
 export function draw(host: HTMLElement): Stop {
   const card = element("div", "rv-folders-card");
@@ -73,6 +112,9 @@ export function draw(host: HTMLElement): Stop {
   // No form: Workshop's frame never submits one (add-box.ts).
   const adding = addBox(host.ownerDocument, (typed) => act()?.addTyped(typed) ?? Promise.resolve(false));
   const chips = element("div", "rv-folders-chips");
+  const screen = element("div", "rv-folders-screen");
+  const browsing = browseButton(screen, (path) => act()?.addChip(path) ?? Promise.resolve(false));
+  adding.box.append(browsing.button);
   card.append(
     element("h3", "rv-folders-title", "Model folders"),
     element("div", "rv-folders-note", NOTE),
@@ -81,7 +123,6 @@ export function draw(host: HTMLElement): Stop {
     element("div", "rv-folders-suggested", "Suggested:"),
     chips,
   );
-  const screen = element("div", "rv-folders-screen");
   screen.append(card);
   host.append(screen);
 
@@ -121,5 +162,8 @@ export function draw(host: HTMLElement): Stop {
     },
     show,
   );
-  return () => opened?.stop();
+  return () => {
+    browsing.close();
+    opened?.stop();
+  };
 }

@@ -4,7 +4,7 @@
 // S-20.6 says, and after a 401 the page asks for nothing more (S-20.3).
 
 import type { Answer } from "./bridge.ts";
-import { notify, setAlert, setUnreachable } from "./notices.ts";
+import { UNREACHABLE, notify, setAlert, setUnreachable } from "./notices.ts";
 import type { Mode } from "./registry.ts";
 import type { Method, Routes } from "../types/routes.ts";
 
@@ -121,31 +121,60 @@ export function envelopeMessage(value: unknown): string | undefined {
   return typeof message === "string" ? message : undefined;
 }
 
-/** Reads `answer` as S-20.6 says; the JSON it holds, or `undefined`. */
-function read(answer: Answer): unknown {
+/** An answer read: its JSON, or S-20.6's words for it (`notice`: shown as a red notice). */
+type Read = { readonly json: unknown } | { readonly words: string; readonly notice: boolean };
+
+/**
+ * Reads `answer` as S-20.6 says, apart from the red notice: no answer
+ * shows the banner (an answer hides it), a 401 S-20.3's alert and the page
+ * asks for nothing more.
+ */
+function readAnswer(answer: Answer): Read {
   if (answer.status === 0) {
     setUnreachable(true);
-    return undefined;
+    return { words: UNREACHABLE, notice: false };
   }
   setUnreachable(false);
   if (answer.status === 401) {
     state = "signed-out";
-    setAlert(mode === "panel" ? KEY_REFUSED : NOT_SIGNED_IN);
-    return undefined;
+    const words = mode === "panel" ? KEY_REFUSED : NOT_SIGNED_IN;
+    setAlert(words);
+    return { words, notice: false };
   }
   const value = isJson(answer.contentType) ? parsed(answer.body) : undefined;
   if (answer.status >= 200 && answer.status < 300 && value !== undefined) {
-    return value;
+    return { json: value };
   }
   const message = envelopeMessage(value);
   if (message !== undefined && answer.status >= 400) {
-    notify("error", message);
-  } else if (answer.status === 403) {
-    notify("error", THIS_COMPUTER_ONLY);
-  } else {
-    notify("error", unreadable(answer.status));
+    return { words: message, notice: true };
+  }
+  return { words: answer.status === 403 ? THIS_COMPUTER_ONLY : unreadable(answer.status), notice: true };
+}
+
+/** Reads `answer` as S-20.6 says; the JSON it holds, or `undefined`. */
+function read(answer: Answer): unknown {
+  const done = readAnswer(answer);
+  if ("json" in done) {
+    return done.json;
+  }
+  if (done.notice) {
+    notify("error", done.words);
   }
   return undefined;
+}
+
+/**
+ * Reads `answer` as S-20.6 says, but gives a failure's words instead of a
+ * red notice, for a part that shows them itself (the folder window, which
+ * would hide a notice behind it): the error envelope's message, S-20.6's
+ * words for a bare 403, an unreadable answer or no answer, S-20.3's for a
+ * 401. The banner and S-20.3's alert still show, and after a 401 the page
+ * asks for nothing more.
+ */
+export function readHere(answer: Answer): { readonly json: unknown } | { readonly words: string } {
+  const done = readAnswer(answer);
+  return "json" in done ? { json: done.json } : { words: done.words };
 }
 
 /**

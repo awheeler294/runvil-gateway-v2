@@ -1,8 +1,9 @@
 /* The Model folders screen (S-20.41), as the approved sketch
    sketches/model-folders-v2.html draws its card with the mock's pieces:
    the card, the status pills (green, amber, red), the plain buttons, the
-   table with a small grey line under a --scan-dir folder, the text box and
-   the suggested chips. */
+   table with a small grey line under a --scan-dir folder, the text box,
+   the suggested chips, and the folder window over the page (as the
+   approved sketches draw "Choose a folder"). */
 
 .rv-folders-screen {
   padding: 16px 20px 20px;
@@ -171,4 +172,118 @@
 .rv-folders-none {
   font-size: 12px;
   color: var(--faint2);
+}
+
+/* The folder window (the approved sketches). */
+.rv-folders-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+}
+
+.rv-folders-modal {
+  width: min(560px, 92vw);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 16px;
+}
+
+.rv-folders-modal-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.rv-folders-crumbs {
+  font-size: 12.5px;
+  color: var(--dim);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.rv-folders-message {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e06a6a;
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  background: rgba(224, 106, 106, 0.07);
+  border-radius: 9px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.rv-folders-message[hidden] {
+  display: none;
+}
+
+.rv-folders-list {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.rv-folders-entry,
+.rv-folders-empty {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: none;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.rv-folders-entry {
+  cursor: pointer;
+}
+
+.rv-folders-entry:hover {
+  background: var(--panel-2);
+}
+
+.rv-folders-empty {
+  color: var(--faint2);
+}
+
+.rv-folders-hidden {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.rv-folders-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.rv-folders-btn {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #111;
+  background: var(--accent);
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.rv-folders-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
