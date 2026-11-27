@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: API, Try it (roadmap item 7a)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html)
+     and from the approved sketches settings-api.html and changes-not-applied-bar.html. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; --mono:ui-monospace,Menlo,Consolas,monospace; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--text);padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  button,input,textarea{font-family:inherit;}
+  code{font-family:var(--mono);font-size:.92em;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-new{outline:2px dashed rgba(232,176,106,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#e8b06a;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:3px;border-radius:10px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;color:#e8b06a;background:rgba(232,161,58,.07);border:1px dashed rgba(232,176,106,.5);border-radius:7px;padding:3px 8px;margin:6px 0;max-width:620px;}
+  .snote b{background:#e8b06a;color:#1a1308;border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .hide-notes .snote{display:none;}
+  .hide-notes .new{outline:none;}
+
+  /* ---------- the window ---------- */
+  .win{position:relative;height:820px;margin:0 12px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);font-size:13px;cursor:default;}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .rail a.later{opacity:.42;}
+  .ri-icon{width:18px;text-align:center;flex:none;font-family:var(--mono);font-size:12px;}
+  .later-tag{font-size:9.5px;border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:auto;}
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 10px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 10px;max-width:700px;line-height:1.6;}
+  .main{padding:0 20px 20px;max-width:960px;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:9px 14px;margin:12px 20px 0;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text span{color:var(--dim);}
+
+  /* ---------- the API page (as approved in settings-api.html) ---------- */
+  .api-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+  .api-head .t{font-size:16px;font-weight:650;}
+  .pill{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .btn2{font-size:12.5px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:9px;padding:6px 12px;cursor:pointer;text-decoration:none;}
+  .btn2:hover{color:var(--text);}
+  .btn2[disabled]{opacity:.4;cursor:not-allowed;}
+  .subfilter{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line-soft);border-radius:20px;padding:3px;}
+  .subf{border:none;background:none;font-size:12px;padding:6px 13px;border-radius:18px;cursor:pointer;color:var(--faint2);}
+  .subf.on{background:rgba(255,138,30,.14);color:var(--accent);}
+  .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 12px;}
+  .search{flex:1;min-width:220px;display:flex;align-items:center;gap:9px;background:var(--panel-2);border:1px solid var(--line);border-radius:22px;padding:8px 14px;}
+  .search input{background:none;border:none;outline:none;color:var(--text);font-size:13.5px;width:100%;}
+  .search svg{opacity:.5;width:15px;height:15px;flex:none;}
+  .expand{display:inline-flex;gap:6px;padding:2px;border-radius:10px;}
+  .count{font-size:12px;color:var(--faint2);}
+  .group{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);margin-bottom:10px;overflow:hidden;}
+  .g-head{display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;font-size:13.5px;font-weight:600;}
+  .g-head:hover{background:var(--panel-3);}
+  .g-head .arrow{color:var(--faint2);width:12px;}
+  .g-head .n{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--faint2);}
+  .op{border-top:1px solid var(--line-soft);}
+  .op-row{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;flex-wrap:wrap;}
+  .op-row:hover{background:rgba(255,255,255,.025);}
+  .op.open .op-row{background:var(--panel-3);}
+  .meth{font-family:var(--mono);font-size:10.5px;font-weight:700;width:58px;text-align:center;padding:3px 0;border-radius:6px;flex:none;border:1px solid;}
+  .meth.GET{color:#8fb4ff;border-color:rgba(77,141,254,.4);background:rgba(77,141,254,.08);}
+  .meth.POST{color:#5fd08a;border-color:rgba(75,191,115,.4);background:rgba(75,191,115,.08);}
+  .meth.PUT,.meth.PATCH{color:#e8b06a;border-color:rgba(232,176,106,.4);background:rgba(232,176,106,.08);}
+  .meth.DELETE{color:#f0a0a0;border-color:rgba(224,106,106,.4);background:rgba(224,106,106,.08);}
+  .path{font-family:var(--mono);font-size:12.5px;color:var(--text);overflow-wrap:anywhere;}
+  .opid{font-family:var(--mono);font-size:11.5px;color:var(--faint2);}
+  .marks{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto;}
+  .mk{font-size:10.5px;padding:2px 8px;border-radius:14px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .mk.staged{color:#e8b06a;border-color:rgba(232,176,106,.35);}
+  .mk.once{color:#8fb4ff;border-color:rgba(77,141,254,.35);}
+  .mk.restart{color:#c9a0ff;border-color:rgba(196,140,255,.35);}
+  .mk.danger{color:#f0a0a0;border-color:rgba(224,106,106,.35);}
+  .mk.open{color:var(--good);border-color:rgba(75,191,115,.35);}
+  .op-detail{padding:4px 16px 16px 82px;font-size:13px;color:var(--dim);line-height:1.6;}
+  .op-detail p{margin:6px 0 10px;color:#cfd4e0;}
+  .op-detail h4{margin:14px 0 6px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:12.5px;}
+  .kv span:nth-child(odd){color:var(--faint2);}
+  table.params{width:100%;border-collapse:collapse;font-size:12px;}
+  table.params td,table.params th{padding:6px 6px;border-top:1px solid var(--line-soft);vertical-align:top;text-align:left;}
+  table.params th{color:var(--faint2);font-weight:500;font-size:11px;border-top:none;}
+  table.params td.nm{font-family:var(--mono);color:var(--text);white-space:nowrap;}
+  .req{font-size:10px;color:var(--warn);margin-left:4px;}
+  pre.json{margin:0;background:#0c0e14;border:1px solid var(--line-soft);border-radius:9px;padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:#cfd4e0;overflow:auto;max-height:260px;white-space:pre;}
+  .jk{color:#8fb4ff;} .js{color:#a8d8a0;} .jn{color:#e8b06a;} .jb{color:#c9a0ff;}
+  .jsec{color:#1a1308;background:#e8b06a;border-radius:4px;padding:0 3px;}
+  .empty{padding:26px 16px;text-align:center;color:var(--faint2);font-size:13px;}
+  table.setref{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.setref td{padding:8px 8px;border-top:1px solid var(--line-soft);vertical-align:top;color:var(--dim);}
+  table.setref td.k{font-family:var(--mono);color:var(--text);white-space:nowrap;}
+  table.setref td small{display:block;color:var(--faint2);font-size:11.5px;margin-top:2px;}
+  .panel-only{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:22px 18px;color:var(--dim);font-size:13.5px;line-height:1.6;}
+
+  /* ---------- Try it (new) ---------- */
+  .trybtn{font-size:12.5px;font-weight:650;color:#1a1006;background:var(--accent);border:none;border-radius:9px;padding:6px 14px;cursor:pointer;}
+  .trybtn[disabled]{background:var(--panel-3);color:var(--faint2);border:1px solid var(--line);cursor:not-allowed;font-weight:500;}
+  .tryrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px;}
+  .tryrow .hint{font-size:12px;color:var(--faint2);}
+  .notry{font-size:12.5px;color:var(--dim);border:1px dashed var(--line);border-radius:9px;padding:7px 12px;margin:4px 0 6px;}
+  .try{margin:8px 0 4px;border:1px solid rgba(255,138,30,.35);border-radius:11px;background:#10121b;padding:12px 14px;}
+  .try-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .try-head .t{font-weight:650;color:var(--text);font-size:13.5px;}
+  .try-head .x{margin-left:auto;}
+  .signin{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--good);border:1px solid rgba(75,191,115,.35);border-radius:14px;padding:2px 10px;}
+  .signin.off{color:#f0a0a0;border-color:rgba(224,106,106,.4);}
+  .signin.none{color:var(--dim);border-color:var(--line);}
+  .fgrid{display:grid;grid-template-columns:165px 1fr;gap:8px 12px;align-items:start;font-size:12.5px;}
+  .fsec{grid-column:1/-1;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;margin-top:6px;}
+  .flabel{font-family:var(--mono);color:var(--text);padding-top:6px;overflow-wrap:anywhere;}
+  .flabel small{display:block;font-family:-apple-system,"Segoe UI",sans-serif;color:var(--faint2);font-size:11px;}
+  .finput{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 9px;font-family:var(--mono);font-size:12.5px;outline:none;}
+  .finput:focus{border-color:rgba(255,138,30,.6);}
+  textarea.finput{min-height:110px;resize:vertical;line-height:1.5;}
+  .fhelp{font-size:11.5px;color:var(--faint2);margin-top:3px;line-height:1.45;}
+  .fhelp a{color:#8fb4ff;cursor:pointer;}
+  .chk{display:flex;gap:7px;align-items:center;padding-top:5px;color:var(--dim);cursor:pointer;}
+  .chk input{accent-color:var(--accent);}
+  .ferr{color:#f0a0a0;font-size:12px;margin-top:4px;}
+  .sendrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;}
+  .addr{font-family:var(--mono);font-size:12px;color:var(--dim);overflow-wrap:anywhere;}
+  .addr b{color:var(--text);font-weight:600;}
+  .answer{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:10px;}
+  .ans-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;font-size:12.5px;}
+  .stat{font-family:var(--mono);font-weight:700;font-size:12px;padding:3px 10px;border-radius:7px;border:1px solid;}
+  .stat.ok{color:#5fd08a;border-color:rgba(75,191,115,.45);background:rgba(75,191,115,.08);}
+  .stat.err{color:#f0a0a0;border-color:rgba(224,106,106,.45);background:rgba(224,106,106,.08);}
+  .stat.warn{color:#e8b06a;border-color:rgba(232,176,106,.45);background:rgba(232,176,106,.08);}
+  .ans-head .plain{color:#cfd4e0;}
+  .ans-head .ms{color:var(--faint2);font-family:var(--mono);font-size:11.5px;}
+  .ans-head .copy{margin-left:auto;}
+  .hdrs{display:grid;grid-template-columns:120px 1fr;font-family:var(--mono);font-size:11.5px;gap:2px 10px;margin:4px 0 8px;}
+  .hdrs span:nth-child(odd){color:var(--faint2);}
+  .why{font-size:12.5px;color:#cfd4e0;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:8px;padding:7px 10px;margin:6px 0 8px;line-height:1.5;}
+  .why.amber{background:rgba(232,176,106,.07);border-color:rgba(232,176,106,.35);}
+  .why.good{background:rgba(75,191,115,.06);border-color:rgba(75,191,115,.3);}
+  .why ul{margin:4px 0 0 18px;padding:0;}
+  .why code{color:#8fb4ff;}
+  .why a{color:#8fb4ff;cursor:pointer;}
+  .sending{font-size:12.5px;color:var(--faint2);margin-top:12px;}
+
+  /* ---------- "Are you sure?" ---------- */
+  .overlay{position:absolute;inset:0;background:rgba(5,6,10,.68);display:grid;place-items:center;z-index:5;padding:16px;}
+  .dialog{width:min(580px,100%);max-height:100%;overflow:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.55);}
+  .dialog h3{margin:0 0 10px;font-size:17px;}
+  .dialog .what{font-size:13.5px;line-height:1.6;color:#dfe3ec;margin:0 0 12px;}
+  .dialog .what.danger{border-left:3px solid var(--bad);padding-left:10px;}
+  .dialog .lbl{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint2);font-weight:600;margin:10px 0 6px;}
+  .dialog .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;}
+  .dialog .cancel{font-size:13px;color:var(--text);background:var(--panel-3);border:1px solid var(--line);border-radius:9px;padding:8px 18px;cursor:pointer;}
+  .dialog .cancel:focus{outline:2px solid var(--accent);outline-offset:2px;}
+  .dialog .yes{font-size:13px;font-weight:650;color:#1a1006;background:var(--accent);border:none;border-radius:9px;padding:8px 16px;cursor:pointer;}
+  .dialog .yes.red{background:#d35858;color:#fff;}
+  .dialog .small{font-size:11.5px;color:var(--faint2);margin-top:8px;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>API page with "Try it" (roadmap item 7a; decisions 532 and 533)</h2>
+  <b>Sketch only: nothing is sent anywhere and nothing is saved.</b> The routes, their descriptions and examples are this Gateway's real ones
+  (a handful copied from docs/openapi.json); every answer is made up inside this page.
+  What is new is outlined in <span class="legend-new">amber dashes</span>.
+  <ul>
+    <li><b>API is its own menu item</b> between Logs and Settings (decision 533), with the Routes and Settings reference tabs, the filter box,
+      and <b>Expand all</b> / <b>Collapse all</b> beside it (decision 532; the Settings reference's cards now open and close too).</li>
+    <li><b>Try it:</b> open a route and press <b>Try it</b>. Boxes appear for what the route takes (the parts of its address, the extras after <code>?</code>,
+      headers, and the request body, filled in from the route's example). <b>Send</b> shows the answer: its status in plain words, the time taken,
+      a few headers and the body, with a <b>Copy</b> button.</li>
+    <li><b>Reading requests</b> (GET) go straight away. <b>Changing requests</b> (POST, PUT, PATCH, DELETE) first show <b>"Are you sure?"</b>,
+      saying in plain words what will change, with the exact request; <b>Cancel</b> is the default.</li>
+    <li><b>Sign-in:</b> the page's own sign-in is used. No key is ever typed or shown; keys in answers stay <code>"***"</code>.</li>
+    <li><b>Inside Workshop's panel</b> there is no Try it: the API item there shows only its one line (tick the box below).</li>
+  </ul>
+  <b>Try:</b> open "The model list", then <code>GET /v1/models/{id}</code>, Try it, change the name, Send. Or jump straight to a case:
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="r200">A reading request (200)</button>
+    <button class="sbtn" data-act="jump" data-a="r404">Not found (404)</button>
+    <button class="sbtn" data-act="jump" data-a="r401">Not signed in (401)</button>
+    <button class="sbtn" data-act="jump" data-a="sure">Are you sure? (a settings change)</button>
+    <button class="sbtn" data-act="jump" data-a="sureDel">Are you sure? (remove a connection)</button>
+    <button class="sbtn" data-act="jump" data-a="r422">A refused change (422)</button>
+    <button class="sbtn" data-act="jump" data-a="r412">Changed since you opened it (412)</button>
+    <button class="sbtn" data-act="jump" data-a="stage1">First version: changing requests not yet</button>
+    <button class="sbtn" data-act="jump" data-a="hidden">No Try it: stopping the Gateway</button>
+    <button class="sbtn" data-act="jump" data-a="expand">Expand all</button>
+  </div>
+  <div class="sketch-controls">
+    <span class="lbl">Pretend:</span>
+    <label><input type="radio" name="stage" value="1" data-change="render"> First version (reading only)</label>
+    <label><input type="radio" name="stage" value="2" checked data-change="render"> Second version (reading and changing)</label>
+    <label><input type="checkbox" id="c-signed" checked data-change="render"> Signed in</label>
+    <button class="sbtn" data-act="otherEdit">Someone else changes the settings now</button>
+    <label><input type="checkbox" id="c-panel" data-change="render"> Inside Workshop's panel</label>
+    <label><input type="checkbox" id="c-notes" checked data-change="render"> Show the labels</label>
+  </div>
+  <b>Questions for you</b> (my recommendation first):
+  <ol>
+    <li><b>Changing requests in the first version?</b> I recommend reading requests (GET) only at first, as you asked, then changing requests with
+      "Are you sure?" as a second step. (Switch "First version" / "Second version" above to see both.)</li>
+    <li><b>Routes that stop or restart things.</b> I recommend no Try it at all for <code>POST /shutdown</code> (it would stop the Gateway and this page),
+      and a red "Are you sure?" for those that restart or cut off work (<code>POST /admin/config-apply</code>, unloading a model, clearing caches, removing model files).</li>
+    <li><b>Routes whose body or header is a key</b> (saving a secret, the Hugging Face token, a connection's key; the <code>X-Runvil-HF-Token</code> header).
+      I recommend no Try it for those and leaving key headers out, so a key is never typed here; a body may only send <code>"***"</code> back (keep the current key).</li>
+    <li><b>Which headers in the answer?</b> I recommend only a few useful ones (type, size, and <code>ETag</code> where there is one), not all.</li>
+    <li><b>Answers that never end</b> (<code>GET /admin/progress</code>, and chats with <code>"stream": true</code>). I recommend no Try it for the stream route
+      and sending chats whole only, in the first versions.</li>
+    <li><b>POST routes that change no settings</b> (a chat, a web search, checking a token). I recommend they wait for the second version and get a lighter
+      "Are you sure?" that says an online provider or Brave may charge for it.</li>
+    <li><b>The /docs page</b> (the same view in its own tab, decision 512). I recommend Try it there too, with the same sign-in.</li>
+  </ol>
+  <span class="mine">My choices (each easy to change): Try it as an orange button under each route's description; the revision filled in from the page's last read
+  (with a "Read again" link); "Change nothing (dry run)" skips "Are you sure?" since nothing changes; after a 412 the answer offers "Read again";
+  a change staged from Try it shows in the orange bar like any other.</span>
+  <br><b>Could come later</b> (not drawn): "Copy as a command"; keeping a history of requests sent; filling boxes from an earlier answer; showing all headers.
+</div>
+
+<div class="win" id="win">
+  <div class="titlebar"><div class="pmark">R</div><div class="title">Runvil Gateway</div><div class="titlebar-section">API</div></div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content" id="content"></div>
+  </div>
+  <div id="modal"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function note(label, text){ return `<div class="snote"><b>${esc(label)}</b><span>${esc(text)}</span></div>`; }
+function clone(v){ return v==null ? v : JSON.parse(JSON.stringify(v)); }
+
+// A handful of routes copied from docs/openapi.json: m method, p path, id name, tag group, d description,
+// a x-applies, r x-restart, x x-destructive, c x-this-computer-only, k needs sign-in,
+// ps parameters [name, in, required, description, example], rq request example, ok [status, description, example, type].
+const ROUTES = [{"m":"GET","p":"/health","id":"check_health","tag":"Starting, running and stopping","d":"Says the Gateway is running and answering, with no key needed. It changes nothing and does not say whether any model is loaded. To learn which models can answer, use list_models or get_status instead.","a":"none","r":false,"x":false,"c":false,"k":false,"ps":[],"rq":null,"ok":["200","The Gateway is running.",{"status":"ok"},"application/json"]},{"m":"POST","p":"/shutdown","id":"shut_down_gateway","tag":"Starting, running and stopping","d":"Stops the Gateway: it answers 202 at once, then stops every model server it started and exits. Every model is unloaded and every chat and download in progress is cut off. Only a program on this computer may call it. To free one model's memory without stopping the Gateway, use unload_model instead.","a":"at_once","r":false,"x":true,"c":true,"k":true,"ps":[],"rq":null,"ok":["202","The stop has begun.",null,null]},{"m":"GET","p":"/admin/config","id":"get_config","tag":"Settings","d":"Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.","a":"none","r":false,"x":false,"c":true,"k":true,"ps":[],"rq":null,"ok":["200","The settings file and every setting.",{"config":{"config-version":0,"server":{"api_key":"***","trust_loopback":true},"local":{"max_loaded_models":2,"scan_dirs":["D:\\Models",{"path":"E:\\More models","subfolders":true}]},"hf":{"token":"${HF_TOKEN_FOR_RUNVIL}"},"endpoint":[{"id":"openai","protocol":"openai","base_url":"https://api.openai.com/v1","api_key":"***"}]},"settings":{"endpoint.openai.api_key":{"default":null,"source":"stored","applies":"apply","changeable":true,"status":"set","hint":"sk-…6789"},"hf.cache_dir":{"value":"C:\\Users\\me\\.cache\\huggingface\\hub","default":"C:\\Users\\me\\.cache\\huggingface\\hub","source":"default","applies":"apply","changeable":true,"home_dir":"C:\\Users\\me\\.cache\\huggingface","hub_dir":"C:\\Users\\me\\.cache\\huggingface\\hub","xet_dir":"C:\\Users\\me\\.cache\\huggingface\\xet","exists":true,"writable":true,"free_bytes":512000000000,"set_by":null},"hf.token":{"default":null,"source":"file","applies":"next_request","changeable":true,"status":"set","hint":"hf_…wxyz"},"local.max_loaded_models":{"value":2,"default":1,"source":"file","applies":"next_load","changeable":true},"local.scan_dirs":{"value":["D:\\Models",{"path":"E:\\More models","subfolders":true}],"default":[],"source":"file","applies":"apply","changeable":true,"folders":[{"path":"D:\\Models","subfolders":false,"source":"file","status":"ok","models":["D:\\Models\\Qwen3-4B-Q4_K_M.gguf"]},{"path":"E:\\More models","subfolders":true,"source":"file","status":"missing","models":[]}]},"server.trust_loopback":{"value":true,"default":true,"source":"file","applies":"next_start","changeable":false},"timeouts.load_stall_seconds":{"value":600,"default":600,"source":"default","applies":"next_load","changeable":true}},"revision":"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"},"application/json"]},{"m":"GET","p":"/admin/settings/{section}","id":"get_settings_section","tag":"Settings","d":"Reads one settings section: server, timeouts, local, downloads, hf, ui, stt or tools.web_search. Each setting comes as get_config gives it (its value in effect, default, source, when a change takes effect and whether it can be changed; a key only as status and hint), with staged, the staged value, when a staged edit changes it. It also gives the settings' revision (also in ETag), which a write sends back. It changes nothing; an unknown section is 404 settings_section_not_found.","a":"none","r":false,"x":false,"c":true,"k":true,"ps":[["section","path",true,"",""]],"rq":null,"ok":["200","The section's settings.",{"revision":"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d","section":"server","settings":{"api_key":{"default":null,"source":"file","applies":"next_start","changeable":false,"status":"set","hint":"gw-…cdef"},"lan_access":{"value":false,"default":false,"source":"default","applies":"next_start","changeable":true},"log_level":{"value":"info","default":"info","source":"default","applies":"apply","changeable":true,"staged":"debug"},"max_request_mb":{"value":64,"default":64,"source":"default","applies":"next_request","changeable":true}}},"application/json"]},{"m":"PUT","p":"/admin/settings/{section}","id":"replace_settings_section","tag":"Settings","d":"Stages one settings section replaced whole, on top of the staged edit when there is one: a setting left out returns to its default, except those only a hand edit may change, which keep their value. A key sent as \"***\" keeps the current one, other text is a new key saved encrypted, and null or leaving it out removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml). Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show. To change a few settings only, use update_settings_section.","a":"staged","r":true,"x":false,"c":true,"k":true,"ps":[["section","path",true,"",""],["revision","query",false,"The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.","3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"],["dry_run","query",false,"true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.","true"],["If-Match","header",false,"The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.","\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""]],"rq":{"api_key":"***","max_request_mb":128,"log_level":"debug"},"ok":["200","The section as staged, or, for a dry run, what the review would then show.",{"staged":["C:\\Users\\me\\.runvil\\gateway.toml.next"],"revision":"8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5","section":"server","settings":{"log_level":{"value":"info","default":"info","source":"default","applies":"apply","changeable":true,"staged":"debug"},"max_request_mb":{"value":64,"default":64,"source":"default","applies":"next_request","changeable":true,"staged":128}}},"application/json"]},{"m":"PATCH","p":"/admin/settings/{section}","id":"update_settings_section","tag":"Settings","d":"Stages a change to some settings of one section, on top of the staged edit when there is one, as a JSON merge patch: a setting left out is unchanged, one set to null returns to its default. A key sent as \"***\" is kept, other text is a new key saved encrypted, null removes it; text holding a ${...} reference, anywhere in it, may only be sent back unchanged where it already is (one can only be added by editing gateway.toml), and settings only a hand edit may change are refused. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.","a":"staged","r":true,"x":false,"c":true,"k":true,"ps":[["section","path",true,"",""],["revision","query",false,"The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.","3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"],["dry_run","query",false,"true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.","true"],["If-Match","header",false,"The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.","\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""]],"rq":{"log_level":"debug","max_request_mb":null},"ok":["200","The section as staged, or, for a dry run, what the review would then show.",{"staged":["C:\\Users\\me\\.runvil\\gateway.toml.next"],"revision":"8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5","section":"server","settings":{"log_level":{"value":"info","default":"info","source":"default","applies":"apply","changeable":true,"staged":"debug"}}},"application/json"]},{"m":"GET","p":"/admin/config-pending","id":"review_staged_config","tag":"Settings","d":"Shows the staged edit and what applying it would change: one row per changed setting or entry, with the value in effect, the staged value and when the change would take effect, and whether a restart would be needed. Keys show only as \"***\" or null. It also gives the saved profile selection and the settings' revision (also in ETag), which a write sends back. It changes nothing; to ask cheaply whether anything is staged, use config_dirty.","a":"none","r":false,"x":false,"c":true,"k":true,"ps":[],"rq":null,"ok":["200","The staged edit, or none.",{"pending":true,"config":{"config-version":0,"server":{"api_key":"***","trust_loopback":true},"local":{"max_loaded_models":2},"endpoint":[{"id":"openai","protocol":"openai","base_url":"https://api.openai.com/v1","api_key":"***"}]},"changes":[{"path":"local.max_loaded_models","running":1,"pending":2,"applies":"next_load","staged_by":{"kind":"page","name":null,"via":"admin_api"},"restart_required":false,"needs_secret":false},{"path":"endpoint.openai.api_key","running":"***","pending":"***","applies":"apply","secret":true,"staged_by":{"kind":"gateway_key","name":null,"via":"admin_api"},"restart_required":false,"needs_secret":false}],"restart_required":false,"profile":{"active_profile":"default"},"file_changed_since_staged":false,"revision":"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"},"application/json"]},{"m":"POST","p":"/admin/config-apply","id":"apply_staged_config","tag":"Settings","d":"Writes the staged edit into the settings file and the saved keys, keeping the owner's comments and layout, after checking it once more against the file on disk now. An edit that no longer passes a check stays staged, as it does when writing fails; with nothing staged it answers applied false. Each change then takes effect as its applies says: reloaded is true when one took effect without a restart, restart_required when one waits for the next start. A loaded model whose settings changed keeps running and shows reload_required until it is loaded again. Send the revision of review_staged_config's answer (?revision= or If-Match), so an edit staged since is never applied unseen; to drop the edit instead, use revert_staged_config.","a":"at_once","r":true,"x":true,"c":true,"k":true,"ps":[["revision","query",false,"The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.","3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"],["If-Match","header",false,"The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.","\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""]],"rq":null,"ok":["200","The staged edit is applied, or nothing was staged.",{"applied":true,"reloaded":true,"restart_required":false,"revision":"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"},"application/json"]},{"m":"PUT","p":"/admin/secrets/{name}","id":"set_secret","tag":"Settings","d":"Stages a new key for one secret, on top of the staged edit when there is one: value is saved encrypted at the apply exactly as typed (a line break is refused; hf.token is trimmed of surrounding spaces and quotes), and \"***\" keeps the current key. A variable is written as ${NAME} only where the settings already hold that same reference (a reference can only be added by editing gateway.toml). server.api_key is refused with 422 config_write_rejected (so is tools.web_search.api_key while gateway.toml has no [tools.web_search] section), new hf.token text with 422 set_by_environment while HF_TOKEN decides it, and an unknown secret or connection is 404 secret_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.","a":"staged","r":false,"x":false,"c":true,"k":true,"ps":[["name","path",true,"",""],["revision","query",false,"The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.","3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"],["dry_run","query",false,"true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.","true"],["If-Match","header",false,"The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.","\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""]],"rq":{"value":"sk-ant-api03-new-key-6789"},"ok":["200","The secret as it will be once applied, or, for a dry run, what the review would then show.",{"staged":["C:\\Users\\me\\.runvil\\gateway.toml.next","C:\\Users\\me\\.runvil\\gateway.secrets.toml.next"],"revision":"8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5","secret":{"name":"endpoint.anthropic.api_key","status":"set","hint":"sk-…6789","variable":null,"used_by":["anthropic/claude-sonnet-5-5"],"changeable":true,"pending":"changed"}},"application/json"]},{"m":"GET","p":"/admin/endpoints","id":"list_endpoints","tag":"Online providers","d":"Lists the online provider connections in effect ([[endpoint]]), by id, each with its protocol, address, the online models it serves and its key only as status (set, missing or reenter) and hint, never the key itself. supported is the built-in list of providers that connect_endpoint can connect with only a key. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.","a":"none","r":false,"x":false,"c":true,"k":true,"ps":[],"rq":null,"ok":["200","The connections in effect.",{"revision":"8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5","supported":{"anthropic":"anthropic","cohere":"openai","deepseek":"openai","gemini":"openai","groq":"openai","meta":"openai","minimax":"openai","mistral":"openai","moonshot":"openai","nvidia":"openai","openai":"openai","openrouter":"openai","qwen":"openai","stepfun":"openai","xai":"openai"},"endpoints":[{"id":"openai","protocol":"openai","base_url":"https://api.openai.com/v1","status":"set","hint":"sk-…6789","models":[{"name":"openai/gpt-4o-mini","upstream":"gpt-4o-mini"}]}]},"application/json"]},{"m":"GET","p":"/admin/endpoints/{id}","id":"get_endpoint","tag":"Online providers","d":"Reads one provider connection ([[endpoint]]) as it will be once the staged edit is applied: its protocol, address, the online models it serves, its headers with each value as \"***\", and its key only as status (set, missing or reenter) and hint, never the key itself. pending says how it differs from what runs now (added, changed, removed or null), and running is the connection as in effect now (null when it does not run). No such connection is 404 endpoint_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.","a":"none","r":false,"x":false,"c":true,"k":true,"ps":[["id","path",true,"",""]],"rq":null,"ok":["200","The connection.",{"revision":"8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5","endpoint":{"id":"anthropic","protocol":"anthropic","base_url":"https://api.anthropic.com/v1","status":"set","hint":"sk-…6789","models":[{"name":"anthropic/claude-sonnet-5-5","upstream":"claude-sonnet-5-5"}],"headers":{"X-Team":"***"},"pending":"changed"},"running":{"id":"anthropic","protocol":"anthropic","base_url":"https://api.anthropic.com/v1","status":"set","hint":"sk-…6789","models":[{"name":"anthropic/claude-sonnet-5-5","upstream":"claude-sonnet-5-5"}],"headers":{}}},"application/json"]},{"m":"DELETE","p":"/admin/endpoints/{id}","id":"disconnect_endpoint","tag":"Online providers","d":"Stages the removal of a provider connection, on top of the staged edit when there is one: its entry and saved key, every online model only it serves (a model that names other connections keeps them) and every alias naming a removed model. No such connection is 404 endpoint_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.","a":"staged","r":false,"x":false,"c":true,"k":true,"ps":[["id","path",true,"",""],["revision","query",false,"The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.","3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"],["dry_run","query",false,"true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.","true"],["If-Match","header",false,"The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.","\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""]],"rq":null,"ok":["200","What the removal staged, or, for a dry run, what the review would then show.",{"staged":["/home/me/.runvil/gateway.toml.next","/home/me/.runvil/gateway.secrets.toml.next"],"revision":"9d2e3f4a5b6c7d8e4a3b0c1d52c8f7b6","removed":{"endpoint":"openai","models":["openai/gpt-4o-mini"],"aliases":["mini"]}},"application/json"]},{"m":"GET","p":"/v1/models","id":"list_models","tag":"The model list and asking about a model","d":"Lists the models that can answer now, local models first, then online models, in the OpenAI list shape, with each model's kind, description, context size, thinking support and capabilities. A model loaded from a file found on disk is listed by its short public name, never its path; a Hugging Face repo's preferred quant also appears under the repo's plain name (org/repo), and each alias as a copy of its model's entry with alias_for; quant and native_context appear when its file names them, and max_output and default_temperature only when the model's settings set them. It changes nothing, starts no model and reads no file. A model still loading is not listed: to follow a load, use get_status or get_load_progress instead.","a":"none","r":false,"x":false,"c":false,"k":false,"ps":[],"rq":null,"ok":["200","The models that can answer now.",{"object":"list","data":[{"id":"Qwen3-8B-Q4_K_M","object":"model","created":1763712000,"owned_by":"runvil-gateway","kind":"chat","description":"Everyday chat","context":32768,"thinking":"switchable","images":false,"parallel_tool_calls":true,"max_output":8192,"default_temperature":0.6,"quant":"Q4_K_M","native_context":40960}]},"application/json"]},{"m":"GET","p":"/v1/models/{id}","id":"get_model","tag":"The model list and asking about a model","d":"Gives one model of list_models, exactly the entry the list shows for it: an alias gives its alias entry. The id may hold slashes (org/repo:QUANT); it is an exact name, an alias (any letter case) or the public name the list shows, never a shortened or differently cased name. It changes nothing, starts no model and reads no file. A model the Gateway knows that cannot answer now gets 404 model_not_found saying it is not ready; to load it, use load_model.","a":"none","r":false,"x":false,"c":false,"k":false,"ps":[["id","path",true,"The rest of the path; it may hold `/`.",""]],"rq":null,"ok":["200","The model's entry.",{"id":"unsloth/Qwen3-8B-GGUF","object":"model","created":1763712000,"owned_by":"runvil-gateway","kind":"chat","description":"","context":32768,"thinking":"switchable","images":false,"parallel_tool_calls":true,"quant":"Q4_K_M","native_context":40960},"application/json"]},{"m":"POST","p":"/v1/chat/completions","id":"create_chat_completion","tag":"Serving routes for local models","d":"Sends a chat to a local model in OpenAI's chat completions shape and gives its reply, whole or, with `stream` true, as server-sent events. The model named in `model` must be loaded and ready; this call never loads one, and a model still loading gets a refusal. The request and reply are OpenAI's shapes, cleaned up for the model server, so only their main fields are described here. To load a model first, use load_model.","a":"none","r":false,"x":false,"c":false,"k":false,"ps":[],"rq":{"model":"Qwen3-8B-Q4_K_M","messages":[{"role":"user","content":"Say hello."}],"stream":false},"ok":["200","The model's reply, whole. The model's reply as server-sent events, when `stream` is true.",{"id":"chatcmpl-1","object":"chat.completion","created":1763712000,"model":"Qwen3-8B-Q4_K_M","choices":[{"index":0,"message":{"role":"assistant","content":"Hello."},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12}},"application/json"]},{"m":"POST","p":"/admin/load-model","id":"load_model","tag":"Loading and unloading models","d":"Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.","a":"at_once","r":false,"x":false,"c":false,"k":true,"ps":[["X-Runvil-HF-Token","header",false,"The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.","hf_example"]],"rq":{"model":"Qwen/Qwen3-8B-GGUF:Q4_K_M"},"ok":["200","The model is ready.",{"status":"loaded","model":"Qwen/Qwen3-8B-GGUF:Q4_K_M","evicted":[],"context":32768,"max_context":null,"memory_warning":null,"cpu_fallback":null},"application/json"]},{"m":"GET","p":"/admin/status","id":"get_status","tag":"Profiles, status and progress","d":"Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.","a":"none","r":false,"x":false,"c":false,"k":true,"ps":[],"rq":null,"ok":["200","The Gateway's status now.",{"profile":"default","progress":{"busy":false,"text":""},"models":["Qwen3-8B-Q4_K_M"],"loading_models":[]},"application/json"]},{"m":"GET","p":"/admin/progress","id":"stream_progress","tag":"Profiles, status and progress","d":"Opens a stream of server-sent events, each a progress summary (`busy` and `text`): one at once, then one each time it changes, with a heartbeat comment after each quiet spell. It changes nothing, and the stream never ends by itself; close it when done. For one reading without a stream, use get_status instead.","a":"none","r":false,"x":false,"c":false,"k":true,"ps":[],"rq":null,"ok":["200","The event stream.",null,"text/event-stream"]}];
+const TAGS = ["Starting, running and stopping","Settings","Serving routes for local models","The model list and asking about a model",
+  "Loading and unloading models","Online providers","Profiles, status and progress"].filter(t=>ROUTES.some(o=>o.tag===t));
+const VERSION = "0.4.0-dev";
+
+// Routes with no Try it, and why (questions 2, 3 and 5).
+const NO_TRY = {
+  'POST /shutdown': 'No Try it here: this stops the Gateway, and this page with it (question 2).',
+  'PUT /admin/secrets/{name}': 'No Try it here: what this route takes is a key, and keys are never typed on this page. Use Settings > Secrets (question 3).',
+  'GET /admin/progress': 'No Try it here: this answer is a stream that never ends (question 5).',
+};
+const KEY_HEADERS = ['X-Runvil-HF-Token'];
+const RED = ['POST /admin/config-apply'];
+const isChanging = o => o.m!=='GET' && o.m!=='HEAD';
+
+// The settings reference (made-up rows in the spec's words, as in settings-api.html).
+const SETTINGS = [
+  {sec:'[server]', rows:[
+    {k:'api_key', t:'text', d:'The one bearer key.', def:'(made by the Gateway)', al:'never empty', ap:'Next start', hand:true, secret:true},
+    {k:'log_level', t:'choice', d:'How much the log says.', def:'info', al:'error, warn, info, debug, trace', ap:'Apply'},
+    {k:'max_request_mb', t:'whole number', d:'Largest request body accepted.', def:'64', al:'1 to 4096', ap:'Next request'},
+  ]},
+  {sec:'[timeouts]', rows:[
+    {k:'load_stall_seconds', t:'whole number', d:'A load fails after this long without progress.', def:'600', al:'at least 1', ap:'Next load'},
+    {k:'stream_stall_seconds', t:'whole number', d:'Longest gap once a reply has started.', def:'120', al:'at least 1', ap:'Next request'},
+  ]},
+  {sec:'[local]', rows:[
+    {k:'max_loaded_models', t:'whole number', d:'Most local models loaded at once; 0 = no limit.', def:'1', al:'0 or more', ap:'Next load'},
+    {k:'scan_dirs', t:'list of folders', d:'Extra folders to look for models in.', def:'[]', al:'folders on this computer', ap:'Apply'},
+  ]},
+];
+
+// ---------- the pretend Gateway behind the page ----------
+const SRV = {
+  rev:'3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d', staged:0,
+  endpoints:['openai','anthropic'],
+  models:['Qwen3-8B-Q4_K_M','unsloth/Qwen3-8B-GGUF','openai/gpt-4o-mini','anthropic/claude-sonnet-5-5'],
+  sections:['server','timeouts','local','downloads','hf','ui','stt','tools.web_search'],
+};
+function newRev(){ let s=''; for(let i=0;i<32;i++) s+='0123456789abcdef'[Math.floor(Math.random()*16)]; return s; }
+function fail(status, type, code, message, extra){ return {status, body:{error:Object.assign({message, type, code, param:null}, extra||{})}}; }
+const SERVER_KEYS = {
+  api_key:null, bind:null, lan_access:null, trust_loopback:null, request_monitor:null,
+  log_level:v=>['error','warn','info','debug','trace'].includes(v)?null:['must be one of error, warn, info, debug, trace','Use info for everyday use, debug to see more.'],
+  max_request_mb:v=>(v===null||(Number.isInteger(v)&&v>=1&&v<=4096))?null:['must be a whole number from 1 to 4096','The default is 64.'],
+};
+function sectionProblems(sec, body){
+  const out=[];
+  if(typeof body!=='object'||body===null||Array.isArray(body)) return [{pointer:'',message:'the body must be a JSON object of settings',hint:null}];
+  if(sec!=='server') return out;
+  for(const [k,v] of Object.entries(body)){
+    if(!(k in SERVER_KEYS)) { out.push({pointer:'/'+k, message:`${k} is not a setting of [server]`, hint:'The Settings reference tab lists every setting.'}); continue; }
+    if(v===null) continue;
+    const check=SERVER_KEYS[k]; const p=check&&check(v);
+    if(p) out.push({pointer:'/'+k, message:`server.${k}: ${p[0]}`, hint:p[1]});
+  }
+  return out;
+}
+function fakeServer(o, q){
+  if(o.k && !$('c-signed').checked) return fail(401,'authentication_error','unauthorized','Missing API key: send Authorization: Bearer <key>.');
+  const K=o.m+' '+o.p, P=q.path, okBody=()=>clone(o.ok[2]);
+  const dry = q.query.dry_run==='true';
+  if(o.ps.some(p=>p[0]==='revision')){
+    const asked=(q.query.revision || (q.headers['If-Match']||'').replace(/"/g,'')).trim();
+    if(!asked && !dry) return fail(428,'invalid_request_error','config_revision_required','Send the revision you read (?revision= or If-Match), so two editors never overwrite each other.');
+    if(asked && asked!==SRV.rev) return fail(412,'invalid_request_error','config_revision_stale',
+      `The settings changed since you read them (now at revision ${SRV.rev}): read them again and redo the change.`, {revision:SRV.rev});
+  }
+  const staged = () => { if(!dry){ SRV.rev=newRev(); SRV.staged++; } };
+  switch(K){
+    case 'GET /admin/settings/{section}':
+    case 'PUT /admin/settings/{section}':
+    case 'PATCH /admin/settings/{section}': {
+      if(!SRV.sections.includes(P.section)) return fail(404,'invalid_request_error','settings_section_not_found',
+        `there is no settings section "${P.section}": the sections are ${SRV.sections.join(', ')}`);
+      if(o.m!=='GET'){
+        const probs=sectionProblems(P.section, q.body);
+        if(probs.length) return fail(422,'invalid_request_error','config_write_rejected',
+          probs.map(p=>p.message).join('; '), {errors:probs});
+        staged();
+      }
+      const b=okBody(); b.section=P.section; b.revision=SRV.rev; return {status:200, body:b};
+    }
+    case 'GET /admin/endpoints/{id}':
+    case 'DELETE /admin/endpoints/{id}': {
+      if(!SRV.endpoints.includes(P.id)) return fail(404,'invalid_request_error','endpoint_not_found',`There is no provider connection "${P.id}".`);
+      const b=okBody(); b.revision=SRV.rev;
+      if(o.m==='GET'){ b.endpoint.id=P.id; if(b.running) b.running.id=P.id; return {status:200, body:b}; }
+      staged(); b.revision=SRV.rev; b.removed.endpoint=P.id; b.removed.models=b.removed.models.map(m=>m.replace('openai',P.id));
+      return {status:200, body:b};
+    }
+    case 'GET /v1/models/{id}': {
+      if(!SRV.models.includes(P.id)) return fail(404,'invalid_request_error','model_not_found',`The model \`${P.id}\` does not exist.`);
+      const b=okBody(); b.id=P.id; return {status:200, body:b};
+    }
+    case 'POST /v1/chat/completions': {
+      const m=q.body&&q.body.model;
+      if(!SRV.models.includes(m)) return fail(404,'invalid_request_error','model_not_found',`The model \`${m}\` does not exist.`);
+      return {status:200, body:okBody(), ms:930};
+    }
+    case 'POST /admin/load-model': return {status:200, body:Object.assign(okBody(),{model:q.body&&q.body.model}), ms:4200};
+    case 'POST /admin/config-apply': {
+      const had=SRV.staged>0; SRV.staged=0; if(had) SRV.rev=newRev();
+      return {status:200, body:{applied:had, reloaded:had, restart_required:false, revision:SRV.rev}};
+    }
+    default: {
+      const b=okBody(); if(b && typeof b==='object' && 'revision' in b) b.revision=SRV.rev;
+      if(K==='GET /admin/config-pending' && b){ b.pending=SRV.staged>0; if(!b.pending) b.changes=[]; }
+      return {status:+o.ok[0], body:b};
+    }
+  }
+}
+
+// ---------- page state ----------
+const S = { tab:'routes', filter:'', open:new Set([TAGS[0]]), secOpen:new Set(SETTINGS.map(s=>s.sec)), op:null,
+  tryOpen:{}, form:{}, answer:{}, sending:null, confirm:null, lastRev:SRV.rev, keyErr:{} };
+const stage = () => +document.querySelector('input[name=stage]:checked').value;
+const key = o => o.m+' '+o.p;
+const byKey = k => ROUTES.find(o=>key(o)===k);
+
+const MARKS = [
+  ['a','staged','staged','Waits for Apply'], ['a','at_once','once','Changes at once'],
+  ['r',true,'restart','May need a restart'], ['x',true,'danger','Deletes or stops something'], ['c',true,'','This computer only'],
+];
+function marksHTML(o){
+  let out = MARKS.filter(([f,v])=>o[f]===v).map(([,,cls,w])=>`<span class="mk ${cls}">${esc(w)}</span>`).join('');
+  if(!o.k) out += '<span class="mk open">No key needed</span>';
+  return out;
+}
+function matches(o, f){
+  if(!f) return true;
+  const hay=(o.m+' '+o.p+' '+o.id+' '+o.d+' '+o.tag).toLowerCase();
+  return f.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w));
+}
+
+// Pretty JSON with colours; secrets ("***") stand out.
+function hl(v){
+  const s = esc(JSON.stringify(v, null, 2));
+  return s.replace(/(&quot;(?:[^&\\]|\\.|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g, (m, str, colon, b, n)=>{
+    if(str){ if(colon) return `<span class="jk">${str}</span>${colon}`;
+      if(str==='&quot;***&quot;') return `<span class="jsec" title="A key: never shown">${str}</span>`;
+      return `<span class="js">${str}</span>`; }
+    if(b) return `<span class="jb">${b}</span>`;
+    return `<span class="jn">${n}</span>`;
+  });
+}
+
+// ---------- the form built from the description ----------
+function formFor(o){
+  const k=key(o);
+  if(!S.form[k]){
+    const f={p:{}, body:o.rq!=null?JSON.stringify(o.rq,null,2):null};
+    for(const [n,w,,,ex] of o.ps){
+      if(KEY_HEADERS.includes(n)) continue;
+      if(n==='revision') f.p[n]=S.lastRev;
+      else if(n==='If-Match') f.p[n]='';
+      else if(n==='dry_run') f.p[n]=false;
+      else f.p[n]=String(ex||{section:'server', id:o.p.startsWith('/v1')?'Qwen3-8B-Q4_K_M':'openai'}[n]||'');
+    }
+    S.form[k]=f;
+  }
+  return S.form[k];
+}
+function buildRequest(o){
+  const f=formFor(o), path={}, query={}, headers={};
+  let addr=o.p;
+  for(const [n,w] of o.ps){
+    if(!(n in f.p)) continue;
+    const v=f.p[n];
+    if(w==='path'){ path[n]=String(v).trim(); addr=addr.replace('{'+n+'}', n==='id'&&o.p.startsWith('/v1')?String(v).trim():encodeURIComponent(String(v).trim())); }
+    else if(w==='query'){ if(n==='dry_run'){ if(v) query[n]='true'; } else if(String(v).trim()) query[n]=String(v).trim(); }
+    else if(w==='header'){ if(String(v).trim()) headers[n]=String(v).trim(); }
+  }
+  const qs=Object.entries(query).map(([a,b])=>a+'='+encodeURIComponent(b)).join('&');
+  let body, bodyErr=null;
+  if(f.body!=null){ try{ body=JSON.parse(f.body); }catch(e){ bodyErr='This is not valid JSON yet: '+e.message; } }
+  return {path, query, headers, body, bodyErr, url:addr+(qs?'?'+qs:'')};
+}
+// A key must never be typed here: anything named like a key may only be "***" (keep it) or null.
+function typedKey(v, at){
+  if(v && typeof v==='object'){ for(const [k,x] of Object.entries(v)){
+    if(/(^|_)(api_key|key|token|secret|password)$/i.test(k) && typeof x==='string' && x!=='***') return at+'/'+k;
+    const deeper=typedKey(x, at+'/'+k); if(deeper) return deeper; } }
+  return null;
+}
+function requestText(o, req){
+  let t=`${o.m} ${req.url}\n`;
+  for(const [h,v] of Object.entries(req.headers)) t+=`${h}: ${v}\n`;
+  if(req.body!==undefined) t+='Content-Type: application/json\n';
+  if(o.k) t+="Cookie: (this page's sign-in, not shown)\n";
+  if(req.body!==undefined) t+='\n'+JSON.stringify(req.body,null,2);
+  return t;
+}
+
+function tryHTML(o){
+  const k=key(o), f=formFor(o), req=buildRequest(o);
+  const signed=$('c-signed').checked;
+  const sign = !o.k ? `<span class="signin none">No sign-in needed</span>`
+    : signed ? `<span class="signin">🔒 Sent with this page's sign-in · no key typed or shown</span>`
+    : `<span class="signin off">Not signed in</span>`;
+  const sections={path:'In the address', query:'After ? in the address', header:'Headers'};
+  let rows='';
+  for(const w of ['path','query','header']){
+    const ps=o.ps.filter(p=>p[1]===w);
+    if(!ps.length) continue;
+    rows+=`<div class="fsec">${sections[w]}</div>`;
+    for(const [n,,req_,d] of ps){
+      if(KEY_HEADERS.includes(n)){ rows+=`<div class="flabel">${esc(n)}<small>header</small></div><div class="fhelp" style="padding-top:6px">Left out: it carries a key, and keys are never typed here (question 3).</div>`; continue; }
+      const v=f.p[n];
+      let input, help=esc(d? d.split('. ')[0]+'.' : '');
+      if(n==='dry_run') input=`<label class="chk"><input type="checkbox" data-field="${esc(k)}" data-name="dry_run" ${v?'checked':''}> Change nothing (dry run): only check it and show what would change</label>`;
+      else input=`<input class="finput" data-field="${esc(k)}" data-name="${esc(n)}" value="${esc(v)}" spellcheck="false">`;
+      if(n==='revision') help=`Filled in from this page's last read of the settings. <a data-act="reread" data-a="${esc(k)}">Read again</a>`;
+      if(n==='If-Match') help='Or send the revision here instead; leave it empty.';
+      if(n==='section') help='One of: '+SRV.sections.join(', ')+'.';
+      rows+=`<div class="flabel">${esc(n)}${req_?'<span class="req">required</span>':''}</div><div>${input}<div class="fhelp">${help}</div></div>`;
+    }
+  }
+  if(f.body!=null){
+    rows+=`<div class="fsec">Request body (JSON)</div><div class="flabel">body<small>filled in from the example</small></div>
+      <div><textarea class="finput" data-field="${esc(k)}" data-name="__body" spellcheck="false" rows="${Math.min(10,f.body.split('\n').length+1)}">${esc(f.body)}</textarea>
+      <div class="fhelp">A key may only be sent back as "***" (keeps the current one). <a data-act="resetBody" data-a="${esc(k)}">Back to the example</a></div>
+      ${S.keyErr[k]?`<div class="ferr">${esc(S.keyErr[k])}</div>`:''}</div>`;
+  }
+  const changing=isChanging(o), dry=f.p.dry_run;
+  const blocked = changing && stage()===1;
+  const sendLabel = blocked ? 'Send' : changing ? (dry?'Send (dry run: changes nothing)':'Send…') : 'Send';
+  const ans=S.answer[k];
+  return `<div class="try new">
+    <div class="try-head"><span class="t">Try it</span>${sign}<button class="btn2 x" data-act="closeTry" data-a="${esc(k)}">Close</button></div>
+    ${rows?`<div class="fgrid">${rows}</div>`:'<div class="fhelp">This route takes nothing: just Send.</div>'}
+    <div class="sendrow"><button class="trybtn" data-act="send" data-a="${esc(k)}" ${blocked||S.sending?'disabled':''}>${esc(sendLabel)}</button>
+      <span class="addr"><b>${esc(o.m)}</b> ${esc(req.url)}</span></div>
+    ${blocked?note('First version','Changing requests come in the second version, with "Are you sure?" (question 1).'):''}
+    ${req.bodyErr&&f.body!=null?`<div class="ferr">${esc(req.bodyErr)}</div>`:''}
+    ${S.sending===k?'<div class="sending">Sending…</div>':ans?answerHTML(o,ans):''}
+  </div>`;
+}
+
+const STATUS = {200:['OK','ok','Done.'],202:['Accepted','ok','Accepted.'],400:['Bad Request','err','The request is malformed.'],
+  401:['Unauthorized','err','Not signed in.'],404:['Not Found','warn','Not found.'],412:['Precondition Failed','warn','The settings changed since you opened this.'],
+  422:['Unprocessable Content','err','Refused: nothing was changed.'],428:['Precondition Required','warn','The revision is missing.']};
+function answerHTML(o, a){
+  const [word, cls, plain]=STATUS[a.status]||['','warn',''];
+  const k=key(o);
+  let why='';
+  const e=a.body&&a.body.error;
+  if(a.status===401) why=`<div class="why">You're not signed in to this page any more, so the Gateway refused it. Open Settings again from the tray, then try again. (No key is asked for here.)</div>`;
+  if(a.status===404) why=`<div class="why amber">${esc(e.message)}</div>`;
+  if(a.status===422) why=`<div class="why">The Gateway refused the change and staged nothing. What to fix:<ul>${(e.errors||[]).map(p=>`<li><code>${esc(p.pointer||'(the whole body)')}</code>: ${esc(p.message)}${p.hint?` <span style="color:var(--faint2)">${esc(p.hint)}</span>`:''}</li>`).join('')}</ul></div>`;
+  if(a.status===412) why=`<div class="why amber">Someone (another window, Workshop or a program) changed the settings after this page read them, so nothing was changed. <a data-act="reread" data-a="${esc(k)}">Read again</a>, check, and send again.</div>`;
+  if(a.status===428) why=`<div class="why amber">The revision box is empty. <a data-act="reread" data-a="${esc(k)}">Fill it in</a> and send again.</div>`;
+  if(a.status===200 && isChanging(o) && a.body && a.body.staged && !a.dry) why=`<div class="why good">Staged: it waits in the orange bar at the top until you press Apply.</div>`;
+  if(a.status===200 && a.dry) why=`<div class="why good">Dry run: nothing was changed. This is what the review would show.</div>`;
+  const text=a.body==null?'':JSON.stringify(a.body,null,2);
+  const hdrs=[['Content-Type', a.body==null?'—':'application/json'],['Content-Length', String(new TextEncoder().encode(text).length)]];
+  if(a.body&&a.body.revision&&a.status<300) hdrs.push(['ETag','"'+a.body.revision+'"']);
+  return `<div class="answer">
+    <div class="ans-head"><span class="stat ${cls}">${a.status} ${esc(word)}</span><span class="plain">${esc(plain)}</span><span class="ms">${a.ms} ms</span>
+      ${a.body!=null?`<button class="btn2 copy" data-act="copy" data-a="${esc(k)}">${a.copied?'Copied':'Copy'}</button>`:''}</div>
+    ${why}
+    <div class="hdrs">${hdrs.map(([h,v])=>`<span>${esc(h)}</span><span>${esc(v)}</span>`).join('')}</div>
+    ${a.body==null?'<div class="fhelp">No body.</div>':`<pre class="json">${hl(a.body)}</pre>`}
+  </div>`;
+}
+
+// ---------- "Are you sure?" ----------
+function whatChanges(o, req){
+  const K=key(o), sec=req.path.section, id=req.path.id;
+  const later=' It takes effect only when you press <b>Apply</b>; until then it waits in the orange bar, and you can throw it away there.';
+  if(K==='PUT /admin/settings/{section}') return `This stages a new <b>[${esc(sec)}]</b> section of your settings, replacing the whole section: any setting you leave out goes back to its default.${later}${o.r?' Some of these settings only take effect after a restart.':''}`;
+  if(K==='PATCH /admin/settings/{section}'){
+    const items=req.body&&typeof req.body==='object'?Object.entries(req.body).map(([k,v])=>v===null?`<b>${esc(k)}</b> goes back to its default`:`<b>${esc(k)}</b> becomes <code>${esc(JSON.stringify(v))}</code>`):[];
+    return `This stages a change to your <b>[${esc(sec)}]</b> settings: ${items.join('; ')||'nothing listed'}.${later}`;
+  }
+  if(K==='DELETE /admin/endpoints/{id}') return `This stages removing the connection <b>"${esc(id)}"</b>: its saved key, the online models only it serves, and the aliases that name them.${later}`;
+  if(K==='POST /admin/config-apply') return `This applies every waiting change <b>now</b> (${SRV.staged} waiting). It cannot be undone from here: changes take effect straight away, a model may be restarted and chats in progress may be cut off.`;
+  if(K==='POST /admin/load-model') return `This loads <b>${esc(req.body&&req.body.model)}</b> now. Other models may be unloaded to make room, and its files may be downloaded first; it can take minutes.`;
+  if(K==='POST /v1/chat/completions') return `This changes no settings, but it runs the model <b>${esc(req.body&&req.body.model)}</b> to write a reply. For an online model, the provider may charge for it (question 6).`;
+  return o.a==='staged' ? 'This stages a change.'+later : 'This changes something straight away.';
+}
+function modalHTML(){
+  const c=S.confirm; if(!c) return '';
+  const o=byKey(c), req=buildRequest(o), red=RED.includes(c);
+  return `<div class="overlay" data-act="cancelBg"><div class="dialog new" role="dialog" aria-modal="true" aria-labelledby="sure-t">
+    <h3 id="sure-t">Are you sure?</h3>
+    <p class="what ${red?'danger':''}">${whatChanges(o, req)}</p>
+    <div class="lbl">The exact request</div>
+    <pre class="json">${esc(requestText(o, req))}</pre>
+    <div class="btns"><button class="cancel" id="sure-cancel" data-act="cancel">Cancel</button>
+      <button class="yes ${red?'red':''}" data-act="yes">${red?'Yes, apply now':'Yes, send it'}</button></div>
+    <div class="small">Cancel is the default: Enter or Esc cancels.</div>
+    ${note('New','The "Are you sure?" step for changing requests (second version). The words come from what the route does; the request is exactly what will be sent.')}
+  </div></div>`;
+}
+
+// ---------- the page ----------
+function railHTML(){
+  const R=[['▦','Local'],['☁','Remote'],['☺','Profiles',1],['☰','Logs',1],['{}','API'],['⚙','Settings']];
+  return R.map(([i,t,l])=>`<a class="${t==='API'?'active new':''} ${l?'later':''}"><span class="ri-icon">${i}</span><span>${t}</span>${l?'<span class="later-tag">later</span>':''}</a>`).join('')
+    + note('New','API is its own item between Logs and Settings (decision 533).');
+}
+function routesHTML(){
+  const f=S.filter.trim();
+  const shown=ROUTES.filter(o=>matches(o,f));
+  const groups=TAGS.map(t=>[t, shown.filter(o=>o.tag===t)]).filter(([,l])=>l.length);
+  if(!groups.length) return `<div class="group"><div class="empty">No route matches "${esc(f)}".</div></div>`;
+  return groups.map(([t,l])=>{
+    const open = f ? true : S.open.has(t);
+    return `<div class="group"><div class="g-head" data-act="group" data-a="${esc(t)}"><span class="arrow">${open?'▾':'▸'}</span>${esc(t)}<span class="n">${l.length} route${l.length===1?'':'s'}</span></div>
+      ${open?l.map(opHTML).join(''):''}</div>`;
+  }).join('');
+}
+function opHTML(o){
+  const isOpen=S.op===key(o);
+  return `<div class="op ${isOpen?'open':''}" id="op-${esc(key(o)).replace(/[^a-z0-9]/gi,'_')}"><div class="op-row" data-act="op" data-a="${esc(key(o))}">
+      <span class="meth ${o.m}">${o.m}</span><span class="path">${esc(o.p)}</span><span class="opid">${esc(o.id)}</span>
+      <span class="marks">${marksHTML(o)}</span></div>
+    ${isOpen?detailHTML(o):''}</div>`;
+}
+function tryButtonHTML(o){
+  const k=key(o);
+  if(NO_TRY[k]) return `<div class="notry new">${esc(NO_TRY[k])}</div>`;
+  if(S.tryOpen[k]) return tryHTML(o);
+  const blocked=isChanging(o)&&stage()===1;
+  return `<div class="tryrow new" style="padding:2px 4px"><button class="trybtn" data-act="openTry" data-a="${esc(k)}" ${blocked?'disabled':''}>Try it</button>
+    <span class="hint">${blocked?'In the first version, Try it is for reading requests (GET) only.':isChanging(o)?'Sends a real request that changes something; you are asked first.':'Sends a real request to this Gateway; it changes nothing.'}</span></div>`;
+}
+function detailHTML(o){
+  const params = o.ps.length ? `<h4>Parameters</h4><table class="params"><tr><th>Name</th><th>Where</th><th>What it is</th></tr>
+      ${o.ps.map(([n,w,req,d])=>`<tr><td class="nm">${esc(n)}${req?'<span class="req">required</span>':''}</td><td>${esc({path:'in the address',query:'after ?',header:'header'}[w]||w)}</td><td>${esc(d||'—')}</td></tr>`).join('')}</table>` : '';
+  const ex = o.ok&&o.ok[2]!=null ? `<h4>Example answer (${esc(o.ok[0])})</h4><pre class="json">${hl(o.ok[2])}</pre>` : '';
+  return `<div class="op-detail">
+    <p>${esc(o.d)}</p>
+    ${tryButtonHTML(o)}
+    <div class="kv" style="margin-top:8px"><span>Name for programs</span><span class="opid" style="color:var(--text)">${esc(o.id)}</span>
+      <span>Sign in</span><span>${o.k?"The Gateway's key (<code>Authorization: Bearer</code> or <code>x-api-key</code>), or this page's sign-in":'No key needed'}</span></div>
+    ${params}${ex}
+  </div>`;
+}
+function settingsRefHTML(){
+  const f=S.filter.trim().toLowerCase();
+  const secs=SETTINGS.map(s=>[s.sec, s.rows.filter(r=>!f||(s.sec+' '+r.k+' '+r.d).toLowerCase().includes(f))]).filter(([,r])=>r.length);
+  if(!secs.length) return `<div class="group"><div class="empty">No setting matches "${esc(S.filter.trim())}".</div></div>`;
+  return secs.map(([sec,rows])=>{
+    const open = f ? true : S.secOpen.has(sec);
+    return `<div class="group"><div class="g-head" data-act="sec" data-a="${esc(sec)}"><span class="arrow">${open?'▾':'▸'}</span><span class="path" style="font-weight:600">${esc(sec)}</span><span class="n">${rows.length} setting${rows.length===1?'':'s'}</span></div>
+    ${open?`<div style="padding:0 14px 8px"><table class="setref">${rows.map(r=>`<tr>
+      <td class="k">${esc(r.k)}<small>${esc(r.t)}</small></td>
+      <td>${esc(r.d)}<small>Default: ${esc(r.def)} · Allowed: ${esc(r.al)}</small></td>
+      <td style="white-space:nowrap"><span class="mk">Takes effect: ${esc(r.ap)}</span></td>
+      <td><span class="marks" style="margin-left:0">${r.hand?'<span class="mk">Edit gateway.toml by hand</span>':''}${r.secret?'<span class="mk danger">Secret: never shown</span>':''}</span></td>
+    </tr>`).join('')}</table></div>`:''}</div>`;
+  }).join('') + note('New','The section cards now open and close, so Expand all / Collapse all work here too (decision 532).');
+}
+function apiHTML(){
+  if($('c-panel').checked){
+    return `<div class="panel-only">The API reference opens in a browser: open Settings from the tray.</div>
+      ${note('Inside Workshop\'s panel','Only this one line (approved, decision 512), so there is no Try it here.')}`;
+  }
+  const isRoutes=S.tab==='routes';
+  const shownCount=isRoutes?ROUTES.filter(o=>matches(o,S.filter.trim())).length:null;
+  return `<div class="api-head"><span class="t">Runvil Gateway API</span><span class="pill">version ${esc(VERSION)}</span><span class="pill">OpenAPI 3.1</span>
+      <a class="btn2" style="margin-left:auto" data-act="newtab">Open in a new tab ↗</a></div>
+    <p class="page-note">Every route this Gateway answers and every setting it reads, described from its own code. Open a route and press Try it to send it to this Gateway and see the real answer.</p>
+    <div class="tools"><div class="subfilter"><button class="subf ${isRoutes?'on':''}" data-act="tab" data-a="routes">Routes ${ROUTES.length}</button><button class="subf ${isRoutes?'':'on'}" data-act="tab" data-a="settings">Settings reference</button></div>
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="#9aa2b4" stroke-width="1.8"/><path d="M16 16l4 4" stroke="#9aa2b4" stroke-width="1.8"/></svg>
+        <input id="filter" placeholder="${isRoutes?'Filter by address, name or words':'Filter by section, setting or words'}" value="${esc(S.filter)}" data-input="filter"></div>
+      <span class="expand new"><button class="btn2" data-act="expandAll">Expand all</button><button class="btn2" data-act="collapseAll">Collapse all</button></span>
+      ${isRoutes&&S.filter.trim()?`<span class="count">${shownCount} of ${ROUTES.length}</span>`:''}</div>
+    ${isRoutes?routesHTML():settingsRefHTML()}
+    <div class="fhelp">(Sketch: only ${ROUTES.length} of the Gateway's routes are copied here.)</div>`;
+}
+function render(keepFocus){
+  const content=$('content'), top=content.scrollTop;
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  const bar = SRV.staged>0 && !$('c-panel').checked ? `<div class="cbar"><span class="cbar-dot"></span><div class="cbar-text"><b>Changes not applied yet</b> <span>· ${SRV.staged} change${SRV.staged===1?'':'s'}</span></div>
+      <button class="btn2" data-act="barDiscard">Throw away</button><button class="trybtn" data-act="barApply">Apply</button></div>` : '';
+  content.innerHTML=`${bar}<div class="topbar"><div class="htitle"><h1>API</h1></div></div><div class="main">${apiHTML()}</div>`;
+  content.scrollTop=top;
+  $('modal').innerHTML=modalHTML();
+  if(S.confirm){ const c=$('sure-cancel'); if(c) c.focus(); }
+  if(keepFocus){ const i=$('filter'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
+}
+function scrollToOp(k){
+  const el=document.getElementById('op-'+esc(k).replace(/[^a-z0-9]/gi,'_'));
+  if(el){ const c=$('content'); c.scrollTop = el.offsetTop - 70; }
+}
+
+function send(k, confirmed){
+  const o=byKey(k), req=buildRequest(o), f=formFor(o);
+  if(req.bodyErr){ render(); return; }
+  const leaked = req.body!==undefined && typedKey(req.body,'');
+  S.keyErr[k] = leaked ? `Not sent: ${leaked} looks like a key. Keys are never typed here: leave it as "***" to keep the current key, or change keys in Settings > Secrets.` : '';
+  if(leaked){ render(); return; }
+  if(isChanging(o) && !f.p.dry_run && !confirmed){ S.confirm=k; render(); return; }
+  S.confirm=null; S.sending=k; render();
+  setTimeout(()=>{
+    const r=fakeServer(o, req);
+    if(r.status<300 && r.body && r.body.revision) S.lastRev=r.body.revision;
+    S.answer[k]={status:r.status, body:r.body, ms:r.ms||(8+Math.floor(Math.random()*40)), dry:!!f.p.dry_run};
+    S.sending=null; render();
+  }, 350);
+}
+
+const ACT = {
+  group(t){ S.open.has(t)?S.open.delete(t):S.open.add(t); render(); },
+  sec(t){ S.secOpen.has(t)?S.secOpen.delete(t):S.secOpen.add(t); render(); },
+  op(k){ S.op = S.op===k?null:k; render(); },
+  tab(t){ S.tab=t; S.filter=''; render(); },
+  expandAll(){ if(S.tab==='routes') S.open=new Set(TAGS); else S.secOpen=new Set(SETTINGS.map(s=>s.sec)); render(); },
+  collapseAll(){ if(S.tab==='routes'){ S.open=new Set(); S.op=null; } else S.secOpen=new Set(); render(); },
+  newtab(){ alert('Sketch: this opens /docs in a new browser tab, the same view on a page of its own.'); },
+  openTry(k){ S.tryOpen[k]=true; render(); },
+  closeTry(k){ delete S.tryOpen[k]; delete S.answer[k]; render(); },
+  send(k){ send(k,false); },
+  yes(){ const k=S.confirm; S.confirm=null; send(k,true); },
+  cancel(){ S.confirm=null; render(); },
+  cancelBg(_, __, e){ if(e.target.classList.contains('overlay')) ACT.cancel(); },
+  reread(k){ S.lastRev=SRV.rev; const f=S.form[k]; if(f&&'revision' in f.p) f.p.revision=S.lastRev; delete S.answer[k]; render(); },
+  resetBody(k){ const o=byKey(k); S.form[k].body=JSON.stringify(o.rq,null,2); S.keyErr[k]=''; render(); },
+  copy(k){ const a=S.answer[k]; try{ navigator.clipboard.writeText(JSON.stringify(a.body,null,2)).catch(()=>{}); }catch(e){} a.copied=true; render(); setTimeout(()=>{ a.copied=false; render(); }, 1200); },
+  otherEdit(){ SRV.rev=newRev(); SRV.staged++; render(); alert('Pretend: someone else just staged a settings change. A change sent now with the old revision gets 412.'); },
+  barApply(){ SRV.staged=0; SRV.rev=newRev(); render(); },
+  barDiscard(){ SRV.staged=0; SRV.rev=newRev(); render(); },
+  jump(s){
+    S.tab='routes'; S.filter=''; S.op=null; S.confirm=null; S.tryOpen={}; S.answer={}; S.keyErr={}; S.form={}; S.open=new Set([TAGS[0]]);
+    $('c-panel').checked=false; $('c-signed').checked=true; S.lastRev=SRV.rev;
+    document.querySelector('input[name=stage][value="2"]').checked=true;
+    if(s==='expand'){ S.open=new Set(TAGS); render(); return; }
+    const plan = {
+      r200:['GET /v1/models'], r404:['GET /v1/models/{id}', f=>{f.p.id='Qwen3-70B-Q4_K_M';}],
+      r401:['GET /admin/config', ()=>{ $('c-signed').checked=false; }],
+      sure:['PATCH /admin/settings/{section}'], sureDel:['DELETE /admin/endpoints/{id}'],
+      r422:['PUT /admin/settings/{section}', f=>{ f.body=JSON.stringify({api_key:'***', max_request_mb:0, log_level:'loud'},null,2); }],
+      r412:['DELETE /admin/endpoints/{id}', ()=>{ SRV.rev=newRev(); SRV.staged++; }],
+      stage1:['PUT /admin/settings/{section}', ()=>{ document.querySelector('input[name=stage][value="1"]').checked=true; }],
+      hidden:['POST /shutdown'],
+    }[s];
+    const o=byKey(plan[0]); S.open.add(o.tag); S.op=key(o);
+    const f=formFor(o); if(plan[1]) plan[1](f);
+    if(s!=='hidden' && s!=='stage1') S.tryOpen[key(o)]=true;
+    render(); scrollToOp(key(o));
+    if(['r200','r404','r401','r412'].includes(s)) send(key(o), true);
+    if(s==='r422') send(key(o), true);
+    if(s==='sure'||s==='sureDel') send(key(o), false);
+  },
+};
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-act]'); if(!t) return;
+  if(t.tagName==='INPUT') return; e.preventDefault(); ACT[t.dataset.act](t.dataset.a, t.dataset.b, e); });
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset && t.dataset.change){ render(); return; }
+  if(t.dataset && t.dataset.field && t.type==='checkbox'){ S.form[t.dataset.field].p[t.dataset.name]=t.checked; render(); }
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset && t.dataset.input==='filter'){ S.filter=t.value; S.op=null; render(true); return; }
+  if(t.dataset && t.dataset.field && t.type!=='checkbox'){
+    const f=S.form[t.dataset.field];
+    if(t.dataset.name==='__body') f.body=t.value; else f.p[t.dataset.name]=t.value;
+    // keep the address line up to date without redrawing the boxes
+    const o=byKey(t.dataset.field), addr=t.closest('.try').querySelector('.addr');
+    if(addr){ const r=buildRequest(o); addr.innerHTML=`<b>${esc(o.m)}</b> ${esc(r.url)}`; }
+  }
+});
+document.addEventListener('keydown',e=>{ if(S.confirm && e.key==='Escape'){ ACT.cancel(); } });
+render();
+</script>
+</body>
+</html>

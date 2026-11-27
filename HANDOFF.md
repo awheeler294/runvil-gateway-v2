@@ -93,5 +93,13 @@ New spec questions: SPEC-QUESTIONS.md rows 47 to 56.
 
 ## Waiting for the owner
 
-- The Try it sketch (`sketches/api-try-it.html`) and its questions, once
-  sent.
+- The Try it sketch, `sketches/api-try-it.html` (sent to the owner at the
+  handoff), and its seven questions, each with a recommendation in the
+  page's note: (1) first version reading only (GET); (2) no Try it for
+  POST /shutdown, a red "Are you sure?" for apply, unload, clearing caches
+  and removing model files; (3) no Try it for routes whose body or header
+  is a key; (4) answer headers: only content type, size and ETag; (5) no
+  Try it for endless answers (GET /admin/progress), chats sent whole only;
+  (6) POSTs that change no settings (chat, web search, token check) in the
+  second version with a lighter warning that a provider may charge;
+  (7) Try it on /docs too. Build nothing of Try it before the owner's OK.
