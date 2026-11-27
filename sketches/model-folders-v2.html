@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: Model folders under Local, v2 (feature 22)</title>
+<style>
+  /* Colours, sizes and pieces copied from the owner's mock (promptforge_gateway_ui.html),
+     the approved sketch models-on-computer.html (the Model folders card and folder window)
+     and the approved sketch remote-page-v2.html (menu, title bar, the "changes not applied" bar). */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--text);padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  button{font-family:inherit;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-chg{outline:2px dashed rgba(196,140,255,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#c9a0ff;}
+  .legend-ok{outline:2px dashed rgba(110,166,255,.6);outline-offset:2px;border-radius:4px;padding:0 4px;color:#8fb4ff;}
+  .chg{outline:2px dashed rgba(196,140,255,.55);outline-offset:3px;border-radius:10px;}
+  .approved{outline:2px dashed rgba(110,166,255,.45);outline-offset:3px;border-radius:12px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;border-radius:7px;padding:3px 8px;margin:6px 0;max-width:600px;}
+  .snote b{border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .snote.chgn{color:#c9a0ff;background:rgba(160,100,255,.07);border:1px dashed rgba(196,140,255,.5);}
+  .snote.chgn b{background:#c9a0ff;color:#1a1308;}
+  .snote.ok{color:#8fb4ff;background:rgba(77,141,254,.07);border:1px dashed rgba(110,166,255,.45);}
+  .snote.ok b{background:#8fb4ff;color:#10121b;}
+  .hide-notes .snote{display:none;}
+  .hide-notes .chg,.hide-notes .approved{outline:none;}
+
+  /* ---------- the window ---------- */
+  .win{height:760px;margin:0 12px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:18px;font-weight:650;white-space:nowrap;}
+  .tb-back{background:none;border:none;color:var(--dim);font-size:17px;cursor:pointer;padding:2px 8px;border-radius:7px;line-height:1;}
+  .tb-back:hover{color:var(--text);background:var(--panel-2);}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);font-size:13px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .rail a.later{opacity:.42;cursor:default;}
+  .rail a.later:hover{background:none;color:var(--dim);}
+  .ri-icon{width:18px;text-align:center;flex:none;}
+  .later-tag{font-size:9.5px;border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:auto;}
+  .content{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+  .screen{flex:1;min-height:0;overflow-y:auto;}
+  .screen.split-screen{display:flex;flex-direction:column;overflow:hidden;}
+
+  /* Local, simplified from the mock */
+  .controls{padding:16px 20px 12px;display:flex;align-items:center;gap:10px;}
+  .subfilter{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line-soft);border-radius:20px;padding:3px;}
+  .subf{border:none;background:none;font-size:12px;padding:6px 13px;border-radius:18px;color:var(--faint2);}
+  .subf.on{background:rgba(255,138,30,.14);color:var(--accent);}
+  .add-model{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:8px 15px;border-radius:9px;cursor:pointer;border:1px solid #3a4152;background:#2a3040;color:#e7e9ee;}
+  .add-model:hover{background:#333b4d;}
+  .split{display:flex;flex:1;border-top:1px solid var(--line);min-height:0;}
+  .list{width:38.2%;flex:none;border-right:1px solid var(--line);overflow-y:auto;}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;cursor:pointer;border-left:2px solid transparent;}
+  .row:hover{background:var(--panel-2);}
+  .row.sel{background:var(--panel-2);border-left-color:var(--accent);}
+  .mlogo{width:46px;height:46px;flex:none;border-radius:10px;background:#0c0e14;border:1px solid var(--line-soft);display:grid;place-items:center;font-weight:600;font-size:14px;color:var(--dim);}
+  .rmeta{min-width:0;flex:1;}
+  .rname{font-size:13.5px;}
+  .rauthor{font-size:12px;color:var(--faint2);margin-top:2px;}
+  .row.folders-row{border-top:1px solid var(--line);background:rgba(255,255,255,.02);}
+  .detail{flex:1;min-width:0;overflow-y:auto;padding:22px 24px;}
+  .d-title{font-size:22px;font-weight:650;margin:0 0 4px;}
+  .d-author{font-size:13px;color:var(--dim);}
+  .dl{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:8px 15px;border-radius:9px;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;cursor:pointer;}
+  .dl[disabled]{opacity:.5;cursor:not-allowed;}
+
+  /* the approved Model folders card (models-on-computer.html) */
+  .page-pad{padding:16px 20px 24px;max-width:760px;}
+  .topbar{padding:16px 20px 0;}
+  .htitle h1{margin:0 0 14px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;margin:0 0 14px;line-height:1.6;max-width:640px;}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;margin-bottom:14px;}
+  .card h3{margin:0 0 10px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:10px;}
+  .crow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim);line-height:1.7;}
+  .pill{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--dim);white-space:nowrap;}
+  .pill.good{color:var(--good);border-color:rgba(75,191,115,.4);}
+  .pill.warn{color:var(--warn);border-color:rgba(232,176,106,.4);}
+  .pill.bad{color:var(--bad);border-color:rgba(224,106,106,.4);}
+  .btn{font-size:12.5px;color:#111;background:var(--accent);border:0;border-radius:9px;padding:8px 14px;cursor:pointer;font-weight:600;}
+  .btn:disabled{opacity:.4;cursor:default;}
+  .btn2{font-size:12.5px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer;}
+  .btn2:hover{color:var(--text);}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  td{padding:8px 6px;border-top:1px solid var(--line-soft);color:var(--dim);vertical-align:middle;}
+  td.n{color:var(--text);} td.r{text-align:right;white-space:nowrap;}
+  td small{display:block;color:var(--faint2);font-size:11.5px;}
+  input[type=checkbox]{accent-color:var(--accent);}
+  input.text{background:var(--panel-3);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px;flex:1;min-width:200px;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+  .chip{font-size:12px;color:var(--dim);background:var(--panel-3);border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:rgba(255,138,30,.45);}
+  .kf-actions{display:flex;gap:10px;}
+  .kf-label{font-size:13.5px;color:var(--text);}
+  .kf-cancel{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 15px;cursor:pointer;}
+  .kf-cancel[disabled]{opacity:.5;cursor:not-allowed;}
+  .danger-btn{font-size:13px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:8px 15px;cursor:pointer;}
+
+  /* folder window (approved) */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;}
+  .modal{width:min(560px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:16px;}
+  .crumbs{font-size:12.5px;color:var(--dim);margin-bottom:8px;word-break:break-all;}
+  .folders{border:1px solid var(--line);border-radius:10px;max-height:260px;overflow-y:auto;}
+  .folders div{padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line-soft);cursor:pointer;color:var(--text);}
+  .folders div:hover{background:var(--panel-2);}
+
+  /* settings */
+  .settings-body{display:flex;padding:0 20px 20px;}
+  .settings-nav{width:150px;flex:none;display:flex;flex-direction:column;gap:2px;}
+  .set-item{font-size:13px;color:var(--dim);padding:8px 12px;border-radius:8px;display:flex;align-items:center;}
+  .set-item.active{background:rgba(255,138,30,.1);color:var(--accent);}
+  .set-item.later{opacity:.42;}
+  .settings-content{flex:1;min-width:0;padding-left:24px;max-width:700px;}
+
+  /* notices and the bar (from the approved sketch) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span{flex:1;}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;}
+  .cbar-wrap{padding:12px 20px 0;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:10px 14px;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text b{font-weight:650;} .cbar-text span{color:var(--dim);}
+  .cbar-actions{display:flex;gap:8px;align-items:center;}
+  .review{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .rv-head,.rv-row{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 100px;gap:12px;align-items:start;padding:9px 15px;}
+  .rv-head{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint2);border-bottom:1px solid var(--line);}
+  .rv-row{font-size:12.5px;}
+  .rv-path{font-family:ui-monospace,Menlo,monospace;font-size:12px;}
+  .rv-now{color:var(--faint2);overflow-wrap:anywhere;} .rv-after{overflow-wrap:anywhere;}
+  .when{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);justify-self:start;white-space:nowrap;}
+  .cbar-confirm{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:14px 16px;}
+  .cbar-confirm .kf-actions{margin-top:10px;}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>Model folders under Local (feature 22, last part), version 2</h2>
+  <b>Sketch only: fake folders and models; nothing is saved or read from your computer.</b>
+  You approved the Model folders card in sketches/models-on-computer.html (decision 280), drawn then under Settings &gt; System.
+  Your menu decision (479) puts Model folders under Local. This version changes only what that move needs; those parts are outlined in
+  <span class="legend-chg">purple dashes</span> with a "Changed" label. The orange "changes not applied" bar you already approved is outlined in
+  <span class="legend-ok">blue dashes</span>. Everything without an outline is as you approved it.
+  <br><b>Exactly what changed from the approved version:</b>
+  <ol>
+    <li><b>Where it lives:</b> no longer a card in Settings &gt; System. Local's top row gets a <b>"Model folders"</b> button beside "＋ Add a model";
+      it opens Model folders as a screen of its own, with "← Back" in the title bar returning to Local (the way "＋ Add a model" works).</li>
+    <li><b>The menu around it</b> is your new one (Local, Remote, Profiles, Logs, Settings), as in the approved Remote sketch v2.</li>
+    <li><b>The yellow line "Changes are staged…"</b> is replaced by the orange "changes not applied" bar you approved after this card,
+      since that bar now shows every waiting change on every screen. Review shows the change to <code>local.scan_dirs</code>.</li>
+    <li><b>A folder you add</b> shows "Not applied yet" instead of a status and model count until you press Apply, because the Gateway only
+      checks folders that are in use.</li>
+    <li><b>Settings &gt; System</b> keeps Caches only.</li>
+    <li>Left out because it is already built: "Show in Explorer" and the "inside Workshop's panel" switch that went with it.
+      The suggested chips now show the kind of folder the Gateway really suggests (LM Studio's and Ollama's, when they hold a model): example data only.</li>
+  </ol>
+  Unchanged: the folder list with status and model count, "include subfolders", Remove, "For this run only", typing a path with Add, Browse… with the folder window, and the suggested chips.
+  <br><b>Try:</b> click "Model folders" on Local, tick "include subfolders" or add a chip, then Review and Apply in the orange bar. Or jump:
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="local">Local</button>
+    <button class="sbtn" data-act="jump" data-a="folders">Model folders</button>
+    <button class="sbtn" data-act="jump" data-a="staged">A folder added, waiting for Apply</button>
+    <button class="sbtn" data-act="jump" data-a="browse">The folder window</button>
+    <button class="sbtn" data-act="jump" data-a="settings">Settings &gt; System</button>
+  </div>
+  <div class="sketch-controls">
+    <span class="lbl">Where on Local (question 1):</span>
+    <label><input type="radio" name="place" value="button" checked data-change="place"> a button beside "＋ Add a model", own screen (recommended)</label>
+    <label><input type="radio" name="place" value="row" data-change="place"> a row at the bottom of Local's list, shown in the right-hand panel</label>
+    <label><input type="checkbox" id="c-notes" checked data-change="notes"> Show the labels</label>
+  </div>
+  <b>Questions for you</b> (my recommendation first):
+  <ol>
+    <li><b>Where on Local?</b> A "Model folders" button beside "＋ Add a model" that opens its own screen (recommended), or a "Model folders" row
+      at the bottom of Local's model list that opens in the right-hand panel (switch above).</li>
+    <li><b>The orange bar instead of the yellow line</b>, and "Not applied yet" on a folder you just added: OK? (Recommended: yes; it is how every other change now waits.)</li>
+  </ol>
+  <span class="mine">My choices (each easy to change): the button's words "Model folders" with a folder icon; the title bar says "Model folders"; the words "Not applied yet".</span>
+</div>
+
+<div class="win" id="win">
+  <div class="titlebar">
+    <div class="pmark">R</div><div class="title">Runvil Gateway</div>
+    <div class="titlebar-section"><button class="tb-back" id="tb-back" data-act="back" hidden>← Back</button><span id="section-name">Local</span></div>
+  </div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content">
+      <div id="top"></div>
+      <div class="screen" id="screen"></div>
+    </div>
+  </div>
+</div>
+<div id="modal"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ const d=document.createElement('div'); d.textContent=String(t); return d.innerHTML; }
+function chg(text){ return `<div class="snote chgn"><b>Changed</b><span>${esc(text)}</span></div>`; }
+function ok(text){ return `<div class="snote ok"><b>Approved</b><span>${esc(text)}</span></div>`; }
+
+const START = () => [
+  {path:'D:\\AI\\models', status:'ok', count:7, sub:true},
+  {path:'E:\\old-models', status:'missing', count:0, sub:false},
+  {path:'C:\\Users\\you\\Downloads\\gguf', status:'ok', count:2, sub:false, run:true},
+];
+const MODELS = [
+  {name:'Qwen3-4B-Instruct Q4_K_M', where:'Downloaded by the Gateway', mk:'QW'},
+  {name:'gemma-3-12b Q5_K_M', where:'Found in the Hugging Face cache', mk:'GE'},
+  {name:'llama3.2:3b', where:'Found in Ollama', mk:'LL'},
+  {name:'my-finetune.gguf', where:'Found in scan folder D:\\AI\\models', mk:'MY'},
+];
+const SUGGESTED = ['C:\\Users\\you\\.lmstudio\\models','C:\\Users\\you\\.ollama\\models'];
+const STATUS = {ok:['good','OK'], missing:['bad','Missing'], permission_denied:['bad','No permission'], unreadable:['bad','Unreadable'], partial:['warn','Partly read']};
+
+const S = { view:'local', place:'button', sel:0, effect:START(), folders:START(), typed:'', browsing:null, notices:[], bar:{open:false, phase:'idle'} };
+
+// ---------- staged change to local.scan_dirs ----------
+function fmt(list){ return list.filter(f=>!f.run).map(f=>f.path+(f.sub?' (with subfolders)':'')).join(', ') || '(none)'; }
+function changed(){ return fmt(S.effect)!==fmt(S.folders); }
+function barHTML(){
+  let out='<div class="notices">'+S.notices.map((x,i)=>`<div class="notice ${x.kind}"><span>${esc(x.text)}</span><button class="nclose" data-act="dismiss" data-a="${i}">✕</button></div>`).join('')+'</div>';
+  if(!changed()) return out;
+  const busy=S.bar.phase==='applying';
+  out+=`<div class="cbar-wrap"><div class="approved"><div class="cbar"><span class="cbar-dot"></span>
+      <div class="cbar-text"><b>Changes not applied yet</b> <span>· 1 change</span></div>
+      <div class="cbar-actions">${busy?'<span class="spin"></span><span style="font-size:13px;color:var(--accent)">Applying…</span>':''}
+        <button class="kf-cancel" ${busy?'disabled':''} data-act="review">${S.bar.open?'Hide review':'Review'}</button>
+        <button class="dl" ${busy?'disabled':''} data-act="apply">Apply</button>
+        <button class="kf-cancel" ${busy?'disabled':''} data-act="askRevert">Revert</button></div></div>`;
+  if(S.bar.phase==='asking') out+=`<div class="cbar-confirm"><span class="kf-label">Revert this change? It is thrown away, and the settings in use stay as they are.</span>
+      <div class="kf-actions"><button class="danger-btn" data-act="revert">Revert</button><button class="kf-cancel" data-act="cancelRevert">Cancel</button></div></div>`;
+  if(S.bar.open) out+=`<div class="review"><div class="rv-head"><span>Setting</span><span>Now</span><span>After</span><span>Takes effect</span></div>
+      <div class="rv-row"><span class="rv-path">local.scan_dirs</span><span class="rv-now">${esc(fmt(S.effect))}</span><span class="rv-after">${esc(fmt(S.folders))}</span><span class="when">at apply</span></div></div>`;
+  out+=ok('The bar you approved (changes-not-applied-bar.html): it replaces the card\'s old yellow "Changes are staged" line.')+'</div></div>';
+  return out;
+}
+
+// ---------- rail ----------
+function railHTML(){
+  const R=[['local','▦','Local'],['remote','☁','Remote'],['p','☺','Profiles',1],['l','☰','Logs',1],['settings','⚙','Settings']];
+  const lit = S.view==='folders' ? 'local' : S.view;
+  return R.map(([k,i,t,l])=>l?`<a class="later"><span class="ri-icon">${i}</span><span>${t}</span><span class="later-tag">later</span></a>`
+    :`<a class="${k===lit?'active':''}" data-act="go" data-a="${k}"><span class="ri-icon">${i}</span><span>${t}</span></a>`).join('');
+}
+
+// ---------- Local ----------
+function localHTML(){
+  const showFolders = S.place==='row' && S.sel==='folders';
+  const m = showFolders ? null : MODELS[S.sel];
+  const real = S.folders.length;
+  const btn = S.place==='button' ? `<span class="chg" style="display:inline-flex"><button class="add-model" data-act="openFolders">📁 Model folders</button></span>` : '';
+  const row = S.place==='row' ? `<div class="chg" style="margin:6px"><div class="row folders-row ${showFolders?'sel':''}" data-act="sel" data-a="folders">
+      <div class="mlogo">📁</div><div class="rmeta"><div class="rname">Model folders</div><div class="rauthor">${real} folder${real===1?'':'s'} looked in for models you already have</div></div></div></div>` : '';
+  return `<div class="controls"><div class="subfilter"><span class="subf on">All ${MODELS.length}</span><span class="subf">Chat</span><span class="subf">Embedding</span></div>
+      <span style="margin-left:auto"></span>${btn}<button class="add-model">＋ Add a model</button></div>
+    ${S.place==='button'?`<div style="padding:0 20px">${chg('New button on Local\'s top row: "Model folders" opens the screen that was the card in Settings > System. Question 1.')}</div>`:''}
+    <div class="split"><div class="list">
+      ${MODELS.map((x,i)=>`<div class="row ${i===S.sel?'sel':''}" data-act="sel" data-a="${i}"><div class="mlogo">${x.mk}</div>
+        <div class="rmeta"><div class="rname">${esc(x.name)}</div><div class="rauthor">${esc(x.where)}</div></div></div>`).join('')}
+      ${row}
+      ${S.place==='row'?`<div style="padding:0 12px">${chg('The other choice for question 1: a row at the bottom of Local\'s list. Click it: the folders show in the right-hand panel.')}</div>`:''}
+    </div>
+    <div class="detail">${showFolders ? foldersCard() : `<h1 class="d-title">${esc(m.name)}</h1><div class="d-author">${esc(m.where)}</div>
+      <p class="page-note" style="margin-top:14px">(A model's panel, already built; not part of this sketch.)</p>`}</div></div>`;
+}
+
+// ---------- the Model folders card, as approved ----------
+function foldersCard(){
+  return `<div class="card"><h3>Model folders</h3>
+    <div class="crow" style="margin-bottom:8px">Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.</div>
+    <table>${S.folders.map((f,i)=>{
+      const pending = !S.effect.some(e=>e.path===f.path);
+      return `<tr><td class="n">${esc(f.path)}${f.run?'<small>For this run only (--scan-dir)</small>':''}</td>
+      <td>${pending?'<span class="chg" style="display:inline-block;border-radius:999px"><span class="pill warn">Not applied yet</span></span>':`<span class="pill ${STATUS[f.status][0]}">${STATUS[f.status][1]}</span>`}</td>
+      <td>${pending?'—':`${f.count} model${f.count===1?'':'s'}`}</td>
+      <td><label class="crow" style="gap:5px"><input type="checkbox" ${f.sub?'checked':''} ${f.run?'disabled':''} data-change="sub" data-a="${i}"> include subfolders</label></td>
+      <td class="r">${f.run?'':`<button class="btn2" data-act="remove" data-a="${i}">Remove</button>`}</td></tr>`;}).join('')}</table>
+    <div class="crow" style="margin-top:12px">
+      <input class="text" id="typed" placeholder="Type a folder path" value="${esc(S.typed)}" data-input="typed">
+      <button class="btn2" data-act="addTyped">Add</button>
+      <button class="btn2" data-act="browse" data-a="This PC">Browse…</button>
+    </div>
+    <div class="crow" style="margin-top:8px">Suggested:</div>
+    <div class="chips">${SUGGESTED.filter(p=>!S.folders.some(f=>f.path===p)).map(p=>`<span class="chip" data-act="add" data-a="${esc(p)}">+ ${esc(p)}</span>`).join('') || '<span style="font-size:12px;color:var(--faint2)">No suggestions.</span>'}</div>
+  </div>
+  ${S.folders.some(f=>!S.effect.some(e=>e.path===f.path))?chg('A folder you add shows "Not applied yet" until Apply: the Gateway checks only folders in use. Question 2.'):''}`;
+}
+function foldersHTML(){
+  return `<div class="page-pad"><div class="chg" style="padding:6px">${foldersCard()}</div>
+    ${chg('Its own screen under Local, opened from Local\'s "Model folders" button; "← Back" in the title bar returns to Local. The card inside is the one you approved.')}</div>`;
+}
+
+// ---------- Settings > System ----------
+function settingsHTML(){
+  const nav=[['System',1],['Engines'],['Secrets',0,1],['Security',0,1],['Gateway',0,1],['API',0,1]]
+    .map(([w,a,l])=>`<a class="set-item ${a?'active':''} ${l?'later':''}">${w}${l?'<span class="later-tag" style="margin-left:6px">later</span>':''}</a>`).join('');
+  return `<div class="topbar"><div class="htitle"><h1>Settings</h1></div></div><div class="settings-body"><nav class="settings-nav">${nav}</nav>
+    <div class="settings-content"><p class="page-note">(The Caches card, already built, stays here.)</p>
+    <div class="card" style="opacity:.6"><h3>Caches <span class="pill">Free space: 112.0 GB</span></h3><div class="crow">Models folder · Runtime files · Hugging Face cache · …</div></div>
+    ${chg('Model folders left Settings > System: it is under Local now. System keeps Caches.')}</div></div>`;
+}
+
+// ---------- folder window, as approved ----------
+const TREE = {'This PC':['C:\\','D:\\'],'C:\\':['Users','Program Files'],'C:\\Users':['you'],'C:\\Users\\you':['Downloads','Documents','.cache (hidden)'],
+  'D:\\':['AI','Games'],'D:\\AI':['models','datasets']};
+function child(p,c){ if(p==='This PC') return c; return p.endsWith('\\')?p+c:p+'\\'+c; }
+function up(p){ if(/^[A-Z]:\\$/.test(p)) return 'This PC'; const i=p.lastIndexOf('\\'); const u=p.slice(0,i); return /^[A-Z]:$/.test(u)?u+'\\':u; }
+function modalHTML(){
+  if(!S.browsing) return '';
+  const p=S.browsing, kids=TREE[p]||[];
+  return `<div class="modal-bg"><div class="modal"><h3 style="margin:0 0 8px;font-size:14px">Choose a folder</h3>
+    <div class="crumbs">${esc(p)}</div>
+    <div class="folders">${p!=='This PC'?`<div data-act="browse" data-a="${esc(up(p))}">← Up</div>`:''}
+      ${kids.map(c=>`<div data-act="browse" data-a="${esc(child(p,c))}">&#128193; ${esc(c)}</div>`).join('')||'<div style="color:var(--faint2);cursor:default">No folders here</div>'}</div>
+    <label class="crow" style="margin-top:8px;gap:6px"><input type="checkbox"> Show hidden folders</label>
+    <div class="kf-actions" style="margin-top:10px"><button class="btn" ${p==='This PC'?'disabled':''} data-act="add" data-a="${esc(p)}">Use this folder</button><button class="btn2" data-act="closeBrowse">Cancel</button></div>
+  </div></div>`;
+}
+
+// ---------- drawing ----------
+function render(){
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  $('section-name').textContent = {local:'Local', folders:'Model folders', settings:'Settings', remote:'Remote'}[S.view];
+  $('tb-back').hidden = S.view!=='folders';
+  $('top').innerHTML=barHTML();
+  const scr=$('screen');
+  scr.className='screen'+(S.view==='local'?' split-screen':'');
+  scr.innerHTML = S.view==='local'?localHTML():S.view==='folders'?foldersHTML():S.view==='settings'?settingsHTML()
+    :'<div class="topbar"><p class="page-note">(Your Remote page, as in the approved Remote sketch. Click Local.)</p></div>';
+  $('modal').innerHTML=modalHTML();
+}
+function add(p){ if(!S.folders.some(f=>f.path===p)) S.folders.push({path:p,status:'ok',count:0,sub:false}); S.browsing=null; render(); }
+
+const ACT = {
+  go(v){ S.view=v; render(); },
+  back(){ S.view='local'; render(); },
+  openFolders(){ S.view='folders'; render(); },
+  sel(i){ S.sel = i==='folders'?'folders':Number(i); render(); },
+  remove(i){ S.folders.splice(Number(i),1); render(); },
+  add(p){ add(p); },
+  addTyped(){ if(S.typed.trim()) add(S.typed.trim()); S.typed=''; render(); },
+  browse(p){ S.browsing=p; render(); },
+  closeBrowse(){ S.browsing=null; render(); },
+  dismiss(i){ S.notices.splice(Number(i),1); render(); },
+  review(){ S.bar.open=!S.bar.open; render(); },
+  apply(){ S.bar.phase='applying'; S.notices=[]; render();
+    setTimeout(()=>{ S.effect=S.folders.map(f=>Object.assign({},f)); S.folders=S.effect.map(f=>Object.assign({},f)); S.bar={open:false,phase:'idle'};
+      S.notices=[{kind:'ok', text:'Settings applied'}]; render(); },1200); },
+  askRevert(){ S.bar.phase='asking'; render(); },
+  cancelRevert(){ S.bar.phase='idle'; render(); },
+  revert(){ S.folders=S.effect.map(f=>Object.assign({},f)); S.bar={open:false,phase:'idle'}; S.notices=[{kind:'ok', text:'Changes reverted.'}]; render(); },
+  jump(s){
+    S.effect=START(); S.folders=START(); S.typed=''; S.browsing=null; S.notices=[]; S.bar={open:false,phase:'idle'}; S.sel=0;
+    if(s==='local') S.view='local';
+    if(s==='folders') S.view='folders';
+    if(s==='staged'){ S.view='folders'; S.folders.push({path:SUGGESTED[0],status:'ok',count:0,sub:false}); S.bar.open=true; }
+    if(s==='browse'){ S.view='folders'; S.browsing='D:\\AI'; }
+    if(s==='settings') S.view='settings';
+    render();
+  },
+};
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-act]'); if(!t) return; if(t.tagName==='BUTTON') e.preventDefault(); ACT[t.dataset.act](t.dataset.a); });
+document.addEventListener('change',e=>{
+  const t=e.target; if(!t.dataset) return;
+  if(t.dataset.change==='sub'){ S.folders[Number(t.dataset.a)].sub=t.checked; render(); }
+  if(t.dataset.change==='place'){ S.place=t.value; S.sel=0; if(S.view==='folders') S.view='local'; render(); }
+  if(t.dataset.change==='notes') render();
+});
+document.addEventListener('input',e=>{ if(e.target.dataset && e.target.dataset.input==='typed') S.typed=e.target.value; });
+render();
+</script>
+</body>
+</html>
