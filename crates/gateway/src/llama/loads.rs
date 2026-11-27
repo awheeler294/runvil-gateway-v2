@@ -217,6 +217,12 @@ impl Loads {
                 "model_not_found",
                 format!("The model `{}` does not exist.", given.unwrap_or_default()),
             )),
+            Ok(Named::QuantMissing(missing)) => Err(error(
+                StatusCode::NOT_FOUND,
+                ErrorType::InvalidRequest,
+                "model_not_found",
+                missing.message(),
+            )),
             Ok(Named::NotOne) => Err(ApiError::malformed(
                 "`model` is required when more than one model is configured",
             )),

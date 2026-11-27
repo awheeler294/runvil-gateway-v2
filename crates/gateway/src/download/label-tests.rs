@@ -1,4 +1,4 @@
-use super::{file_label, is_quant, preferred, valid_version};
+use super::{file_label, is_quant, looks_like_quant, preferred, valid_version};
 
 #[test]
 fn s9_14_a_file_s_label_is_the_first_quant_in_its_name() {
@@ -71,6 +71,36 @@ fn s9_14_the_preferred_label() {
     // A float is passed over for a label that holds another quant.
     assert_eq!(preferred(&["F16", "Q4_K_M-3.53bpw", "BF16"]), Some(1));
     assert_eq!(preferred(&["BF16", "F16"]), Some(1));
+}
+
+#[test]
+fn s9_14_s9_13_what_looks_like_a_quant() {
+    for quant in [
+        "Q6_K",
+        "q4_k_m",
+        "UD-Q4_K_XL",
+        "IQ4_XS",
+        "F16",
+        "MXFP4",
+        "Q4_K_M-3.53bpw",
+        "Q2_K-2BPW",
+        "Q4_K_M/sub",
+        "odd\\folder",
+        "x/y-3bpw",
+    ] {
+        assert!(looks_like_quant(quant), "{quant}");
+    }
+    for tag in [
+        "latest",
+        "",
+        "Q8_0x",
+        "model-3bpw",
+        "-3bpw",
+        "v2",
+        "Q4_K_M ",
+    ] {
+        assert!(!looks_like_quant(tag), "{tag}");
+    }
 }
 
 #[test]

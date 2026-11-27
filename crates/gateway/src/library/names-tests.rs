@@ -86,6 +86,7 @@ mod matcher {
             aliases,
             loaded: &loaded,
             code: &code,
+            forgiving: None,
         }
         .reach(given, forms)
     }
@@ -177,6 +178,64 @@ mod matcher {
         assert_eq!(
             reach(set, &[FILE_A], "Qwen3-8B-Q4_K_M", Forms::Codes),
             local(FILE_A)
+        );
+    }
+
+    #[test]
+    fn s9_10_s9_13_s9_11_forgiving_names_come_last_and_only_where_given() {
+        use crate::library::Library;
+        use crate::library::forgiving::Missing;
+        use crate::llama::models::Models;
+        use crate::llama::scratch::Scratch;
+        use crate::settings::LocalModel;
+
+        let scratch = Scratch::new("names-forgiving");
+        let hub = |name: &str, quant: &str| LocalModel {
+            name: name.to_owned(),
+            source: format!("acme/Qwen3-GGUF:{quant}"),
+            ..LocalModel::default()
+        };
+        let entries = vec![hub("q8", "Q8_0"), hub("q4", "Q4_K_M")];
+        let library =
+            Library::new(scratch.join("models"), entries, Models::new(Vec::new(), 0)).unwrap();
+        let keyed = library.keyed();
+        let names = strings(&["q8", "q4"]);
+        let aliases = [alias("talk", "q8"), alias("ghost", "nowhere")];
+        let code = |_: &str| None;
+        let reach = |given: &str, forms: Forms, forgiving: bool| {
+            Matcher {
+                local: &names,
+                online: &[],
+                aliases: &aliases,
+                loaded: &|_| false,
+                code: &code,
+                forgiving: forgiving.then_some(keyed.as_slice()),
+            }
+            .reach(given, forms)
+        };
+        for forms in [Forms::Aliases, Forms::Codes] {
+            assert_eq!(reach(" QWEN3-gguf ", forms, true), local("q4"));
+            assert_eq!(reach("acme/qwen3-gguf:q8_0", forms, true), local("q8"));
+            assert_eq!(reach("Qwen3-GGUF:latest", forms, true), local("q4"));
+            assert_eq!(
+                reach("Qwen3-GGUF:Q6_K", forms, true),
+                Reached::QuantMissing(Missing {
+                    model: "Qwen3-GGUF".to_owned(),
+                    quant: "Q6_K".to_owned(),
+                    available: strings(&["Q8_0", "Q4_K_M"]),
+                })
+            );
+            // Not given (a keyless caller, model details, the list).
+            assert_eq!(reach("qwen3-gguf", forms, false), Reached::Nothing);
+            assert_eq!(reach("Q4", forms, false), Reached::Nothing);
+            // An exact name comes first.
+            assert_eq!(reach("q8", forms, true), local("q8"));
+        }
+        // An alias comes before, and one pointing at nothing stays so.
+        assert_eq!(reach("TALK", Forms::Aliases, true), local("q8"));
+        assert_eq!(
+            reach("ghost", Forms::Aliases, true),
+            Reached::Dangling("nowhere".to_owned())
         );
     }
 

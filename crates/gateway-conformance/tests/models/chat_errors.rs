@@ -295,13 +295,14 @@ fn c11_3_s10_3_c11_2_requests_refused_before_the_model_server() {
         envelope,
         json!({"error": {"message": format!("model is loading: {NAME}"), "type": "server_error", "code": "model_loading"}})
     );
-    // An unknown model, a wrong body: 404 and 400.
+    // An unknown model, a wrong body: 404 and 400. (Another letter case of
+    // the model's name is no longer unknown with the key: S-9.13.)
     let cases = [
         (
-            chat(&json!({"model": "QWEN3:TEST"})),
+            chat(&json!({"model": "NOTHING:HERE"})),
             404,
             "model_not_found",
-            "The model `QWEN3:TEST` does not exist.",
+            "The model `NOTHING:HERE` does not exist.",
         ),
         ("not json".to_owned(), 400, "malformed_request", ""),
         (

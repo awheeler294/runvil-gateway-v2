@@ -1,6 +1,7 @@
 //! The model a chat request chooses (S-4.1): its `model` matched as
 //! section 9 says ([`Matcher`], the forms S-9.11 gives the model-round
-//! routes: exact names, aliases and public names), against the models the
+//! routes: exact names, aliases and public names, then forgiving names for
+//! requests with the key or the sign-in cookie), against the models the
 //! Gateway already knows, reading nothing from disk (decision 505); with
 //! no `model`, the only model a request could name, else the only one
 //! running.
@@ -9,6 +10,7 @@ use axum::http::StatusCode;
 use serde_json::{Map, Value};
 
 use crate::http::error::{ApiError, ErrorType};
+use crate::library::forgiving::Keyed;
 use crate::library::names::{Forms, Matcher, Reached, missing};
 use crate::llama::models::Models;
 use crate::settings::alias::Alias;
@@ -24,15 +26,16 @@ pub(crate) enum Chosen {
 
 /// What a name is matched against: every local model's name in the
 /// library's order (the states' other models after them), the online
-/// models' names and the aliases in effect.
-pub(crate) type Known<'a> = (&'a [String], &'a [String], &'a [Alias]);
+/// models' names, the aliases in effect, and the library's keys for
+/// forgiving names when the caller may use them (S-9.11).
+pub(crate) type Known<'a> = (&'a [String], &'a [String], &'a [Alias], Option<&'a [Keyed]>);
 
 /// The model `request` names among `known` (S-4.1, S-9.10), the states
 /// `models` saying which are loaded and running; the log says which model
 /// another name matched.
 pub(crate) fn choose(
     models: &Models,
-    (local, online, aliases): Known<'_>,
+    (local, online, aliases, forgiving): Known<'_>,
     request: &Map<String, Value>,
 ) -> Result<Chosen, ApiError> {
     let loaded = |name: &str| models.is_ready(name);
@@ -42,6 +45,7 @@ pub(crate) fn choose(
         aliases,
         loaded: &loaded,
         code: &|_| None,
+        forgiving,
     };
     match request.get("model") {
         Some(Value::String(name)) => {
@@ -49,6 +53,14 @@ pub(crate) fn choose(
             let chosen = match &reached {
                 Reached::Local(found) => Chosen::Local(found.clone()),
                 Reached::Online(found) => Chosen::Online(found.clone()),
+                Reached::QuantMissing(quant) => {
+                    return Err(ApiError::new(
+                        StatusCode::NOT_FOUND,
+                        ErrorType::InvalidRequest,
+                        "model_not_found",
+                        quant.message(),
+                    ));
+                }
                 Reached::Dangling(_) | Reached::Nothing => {
                     return Err(ApiError::new(
                         StatusCode::NOT_FOUND,

@@ -195,6 +195,7 @@ impl Models {
             aliases,
             loaded: &loaded,
             code: &|_| None,
+            forgiving: None,
         };
         let mut shown: Vec<Shown> = Vec::new();
         for (name, context, listing) in &ready {
@@ -216,7 +217,7 @@ impl Models {
                     .iter()
                     .position(|model| model.name == name)
                     .map(|at| (name, Of::Online(at))),
-                Reached::Dangling(_) | Reached::Nothing => None,
+                Reached::Dangling(_) | Reached::Nothing | Reached::QuantMissing(_) => None,
             };
             let taken = shown.iter().any(|(id, _, _)| *id == alias.name)
                 || online_names.contains(&alias.name)

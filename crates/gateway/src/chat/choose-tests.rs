@@ -73,7 +73,56 @@ fn pick(
     } else {
         object(json!({ "model": model }))
     };
-    choose(models, (&local, &online, aliases), &request)
+    choose(models, (&local, &online, aliases, None), &request)
+}
+
+#[test]
+fn s9_13_s9_11_s4_1_a_chat_with_the_key_takes_forgiving_names_a_keyless_one_does_not() {
+    use crate::library::Library;
+    use crate::llama::scratch::Scratch;
+    use crate::settings::LocalModel;
+
+    let scratch = Scratch::new("choose-forgiving");
+    let hub = |name: &str, quant: &str| LocalModel {
+        name: name.to_owned(),
+        source: format!("acme/Qwen3-GGUF:{quant}"),
+        ..LocalModel::default()
+    };
+    let entries = vec![hub("q8", "Q8_0"), hub("q4", "Q4_K_M")];
+    let models = Models::new(["q8".to_owned(), "q4".to_owned()], 0);
+    let library =
+        Library::new(scratch.join("models"), entries, Models::new(Vec::new(), 0)).unwrap();
+    let keyed = library.keyed();
+    let known = models.known_in(&strings(&["q8", "q4"]));
+    let ask = |model: &str, forgiving: bool| {
+        let request = object(json!({ "model": model }));
+        let keys = forgiving.then_some(keyed.as_slice());
+        choose(&models, (&known, &[], &[], keys), &request)
+    };
+    // Chosen even while not loaded: the 503 comes later (S-10.3).
+    assert_eq!(ask("qwen3-gguf", true).unwrap(), local("q4"));
+    assert_eq!(ask("ACME/Qwen3-GGUF:q8_0", true).unwrap(), local("q8"));
+    assert_eq!(
+        parts(&ask("Qwen3-GGUF:Q6_K", true).unwrap_err()),
+        (
+            404,
+            "model_not_found".to_owned(),
+            "The model 'Qwen3-GGUF' is downloaded, but the quant 'Q6_K' is not. Available quants: Q8_0, Q4_K_M.".to_owned()
+        )
+    );
+    let error = ask("Qwen3-GGUF:Q6_K", true).unwrap_err();
+    assert_eq!(error.object()["type"], "invalid_request_error");
+    // Keyless: exact names, aliases and public names only (S-9.15).
+    for name in ["qwen3-gguf", "Qwen3-GGUF:Q6_K", "Q8"] {
+        assert_eq!(
+            parts(&ask(name, false).unwrap_err()),
+            (
+                404,
+                "model_not_found".to_owned(),
+                format!("The model `{name}` does not exist.")
+            )
+        );
+    }
 }
 
 #[test]

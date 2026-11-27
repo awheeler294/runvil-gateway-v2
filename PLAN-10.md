@@ -376,3 +376,45 @@ Files: new `settings/alias.rs`, `chat/choose.rs` (split out of `chat.rs`),
 Left: forgiving names (16.35), `GET /v1/models/{id}` and the bare
 `org/repo` entry (16.36), the Hugging Face repo question (16.37), the
 `--alias` name once question B1 is answered.
+
+## Done: 10 part (milestone 16.35)
+
+What the Gateway now does:
+- Forgiving names (S-9.10 step 5, S-9.13), tried last, after exact
+  names, location codes, aliases and public names. Only for requests with
+  the key or the sign-in cookie, on chat and on the load, unload and
+  load-progress routes; never keyless, never on model details or the list.
+  A name is compared trimmed, in any letter case, with `\` read as `/`,
+  against the library's models as last found (nothing read from disk):
+  - a model's own keys: its name, its file's full path, its file's name
+    without `.gguf`;
+  - a repo's keys (`org/repo`, `repo`, from an `org/repo:QUANT` source or a
+    `models--org--repo/snapshots` path): all its models form a group;
+  - a folder of the models folder holding a file found on disk (not
+    directly in it): its full path, its name, and `<parent>/<name>` when
+    the parent is not the models folder. Scan folders are not built yet.
+  A group answers with its preferred quant (S-9.14); after a `:`, the
+  member with that quant label, else for a tag such as `:latest` the
+  preferred one.
+- "Quant missing": a quant that looks like one (S-9.14, now built) but is
+  not on the computer is 404 `model_not_found`, `The model '<name>' is
+  downloaded, but the quant '<quant>' is not. Available quants: ...`
+  (decision 508: right after the body is read on chat). The message only
+  repeats the caller's own text and quant labels, never a library path
+  (accepted decision).
+- Every library model has a quant label (S-9.14) for this.
+- `--alias` is unchanged (owner question B1).
+
+Files: new `library/forgiving.rs` (keys, lookup, "quant missing", the
+library's keys from memory), `library/names.rs` (step 5 in the one
+matcher), `library/target.rs`, `library.rs`, `download/label.rs` ("looks
+like a quant"), `chat.rs`, `chat/choose.rs`, `llama/loads.rs`,
+`llama/models/list.rs`; tests in `library/forgiving-tests.rs`,
+`library/names-tests.rs`, `library/target-tests.rs`,
+`chat/choose-tests.rs`, `download/label-tests.rs`, and the new outside test
+`gateway-conformance/tests/models/forgiving.rs`. No route or page type
+changed.
+
+Left: `GET /v1/models/{id}` and the bare `org/repo` entry (16.36), the
+Hugging Face repo question (16.37), the folder keys of scan folders (with
+scan folders), the `--alias` name once question B1 is answered.

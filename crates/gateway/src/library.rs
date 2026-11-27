@@ -33,6 +33,7 @@ pub(crate) mod caches;
 mod context_note;
 pub(crate) mod disk;
 pub(crate) mod facts;
+pub(crate) mod forgiving;
 pub(crate) mod found;
 mod gguf;
 pub(crate) mod hide;
@@ -370,7 +371,7 @@ impl Library {
     pub(crate) async fn details(self: Arc<Self>, given: String) -> Result<Option<Details>, String> {
         let deadline = Instant::now() + self.wait;
         let known = self.current(deadline).await?;
-        let Some(known) = self.named(known, &given, names::Forms::Aliases) else {
+        let Ok(Some(known)) = self.named(known, &given, names::Forms::Aliases, false) else {
             return Ok(None);
         };
         let header = self.first_header(&known, deadline).await?;

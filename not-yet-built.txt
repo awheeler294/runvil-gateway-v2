@@ -73,7 +73,7 @@ S-3.19
 S-3.20
 S-3.21
 S-3.22
-S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; forgiving names (S-9.13, S-9.14); a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
+S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
 S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
@@ -205,12 +205,11 @@ S-9.6
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
 S-9.9  partly built: the model server is still started with `--alias <model name>` (owner question B1, so replies name a file found on disk by its path); `GET /v1/models/{id}`, `GET /models`, `/health`'s `models` and `/props` use public names as they are built
-S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat and model details, then public names with the loaded model first); forgiving names (S-9.13) and the other routes
-S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names and location codes as the table says), without forgiving names (S-9.13, S-9.14); the other routes of the table
+S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat and model details, then public names with the loaded model first, then forgiving names with the key or the cookie on chat and the load routes); the other routes
+S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
 S-9.12  partly built: requests by alias on the routes not built yet (`GET /v1/models/{id}`, S-9.6, and the other rows of S-9.11)
-S-9.13
-S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
-S-9.15
+S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
+S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by loading (S-10, S-15)
 S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; `load_settings` gives only the context
 S-9.18
@@ -223,10 +222,10 @@ S-10.1  partly built: `unloaded` after idleness (S-10.14) and an abandoned load 
 S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
-S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); forgiving names (S-9.13, S-9.14); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
+S-10.5  partly built: load settings given in the call (S-11, S-10.6); `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
 S-10.6
 S-10.7  partly built: the load route starting a ready model again when the settings for its call differ (load settings on the load route, S-10.5, S-10.6); `reload_required` in `/admin/status` (S-10.25)
-S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); forgiving names; `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
+S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
 S-10.9  partly built: `POST /models/unload` does not cancel a load yet; requests waiting on the cancelled load starting a fresh one (S-10.4)
 S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14) and `reload_required` restarts (S-10.7)
 S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
@@ -240,7 +239,7 @@ S-10.18
 S-10.19
 S-10.20
 S-10.21
-S-10.22  partly built: forgiving names (S-9.13, S-9.14); the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
+S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `version`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
 S-10.27  partly built: remembered load settings (S-10.6) are not built, so there are none to forget

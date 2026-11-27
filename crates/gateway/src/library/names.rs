@@ -1,14 +1,18 @@
 //! The library's order of every local model it knows (S-9.7), the aliases
 //! in effect (S-9.12), and the one matcher of a model name in a request
-//! (S-9.10 steps 1 to 4, with S-9.11's forms), used by chat, the model
+//! (S-9.10 steps 1 to 5, with S-9.11's forms), used by chat, the model
 //! list, the load, unload and load-progress routes and model details. It
 //! matches against names the Gateway already holds and reads nothing from
-//! disk (decision 505).
+//! disk (decision 505). Forgiving names (step 5, [`super::forgiving`]) are
+//! tried only when the caller gives the library's keys: chat with the key
+//! or the sign-in cookie, and the load routes.
 
 use std::sync::{Arc, PoisonError};
 
 use super::Library;
+use super::forgiving::{Forgiven, Keyed, Missing, forgive};
 use super::hide::{is_location, public_name};
+use super::known::Known;
 use crate::settings::alias::Alias;
 
 /// Which forms of name a route takes beside exact and public names
@@ -31,6 +35,8 @@ pub(crate) enum Reached {
     Online(String),
     /// An alias whose `model` matches nothing: that `model`.
     Dangling(String),
+    /// A forgiving name's quant that is not on the computer (S-9.13).
+    QuantMissing(Missing),
     /// Nothing (S-9.15).
     Nothing,
 }
@@ -47,6 +53,10 @@ pub(crate) struct Matcher<'a> {
     pub(crate) loaded: &'a dyn Fn(&str) -> bool,
     /// A location's location code (S-3.11).
     pub(crate) code: &'a dyn Fn(&str) -> Option<String>,
+    /// The library's keys for forgiving names (S-9.13), only where the
+    /// route and the caller's credentials take them (S-9.11); `None`
+    /// otherwise.
+    pub(crate) forgiving: Option<&'a [Keyed]>,
 }
 
 impl Matcher<'_> {
@@ -55,7 +65,8 @@ impl Matcher<'_> {
     /// [`Forms::Codes`], a location code; (3) with [`Forms::Aliases`], an
     /// alias, its `model` then looked up by steps 1 and 4 only; (4) the
     /// public name of models named by their location, exact text, the
-    /// loaded one first, else the first in the library's order.
+    /// loaded one first, else the first in the library's order; (5) when
+    /// [`Self::forgiving`] is given, a forgiving name (S-9.13).
     pub(crate) fn reach(&self, given: &str, forms: Forms) -> Reached {
         if let Some(reached) = self.exact(given) {
             return reached;
@@ -76,7 +87,14 @@ impl Matcher<'_> {
                 .or_else(|| self.public(&alias.model))
                 .unwrap_or_else(|| Reached::Dangling(alias.model.clone()));
         }
-        self.public(given).unwrap_or(Reached::Nothing)
+        if let Some(reached) = self.public(given) {
+            return reached;
+        }
+        match self.forgiving.map(|keyed| forgive(keyed, given)) {
+            Some(Forgiven::Model(name)) => Reached::Local(name),
+            Some(Forgiven::QuantMissing(missing)) => Reached::QuantMissing(missing),
+            Some(Forgiven::Nothing) | None => Reached::Nothing,
+        }
     }
 
     /// The alias `given` names (S-9.10 step 3): surrounding spaces removed
@@ -154,24 +172,31 @@ impl Library {
         named_alias(&self.aliases(), given).map(|alias| alias.model.clone())
     }
 
-    /// The name of the model `given` names among `known` (in the library's
-    /// order) on a route taking `forms`, without online models; `None` for
-    /// none (an alias's `model` that matches nothing included).
-    pub(super) fn matched(&self, known: &[String], given: &str, forms: Forms) -> Option<String> {
+    /// What `given` reaches among `known` (in the library's order) on a
+    /// route taking `forms`, without online models; with `forgiving`, also
+    /// as a forgiving name among `known` (S-9.13).
+    pub(super) fn matched(
+        &self,
+        known: &[Known],
+        given: &str,
+        forms: Forms,
+        forgiving: bool,
+    ) -> Reached {
+        let names: Vec<String> = known.iter().map(|model| model.name.clone()).collect();
+        let keyed = forgiving
+            .then(|| super::forgiving::keyed(known, &self.local_models(), &self.models_dir));
         let aliases = self.aliases();
         let loaded = |name: &str| self.is_loaded(name);
         let code = |name: &str| self.codes.code(name);
         let matcher = Matcher {
-            local: known,
+            local: &names,
             online: &[],
             aliases: &aliases,
             loaded: &loaded,
             code: &code,
+            forgiving: keyed.as_deref(),
         };
-        match matcher.reach(given, forms) {
-            Reached::Local(name) => Some(name),
-            _ => None,
-        }
+        matcher.reach(given, forms)
     }
 }
 

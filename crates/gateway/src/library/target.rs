@@ -1,6 +1,7 @@
 //! The local model a load, unload or load-progress route names (S-9.10,
-//! S-9.11): its exact name, a location code (S-3.11), or the public name of
-//! models named by their location, the loaded one first; and what loading
+//! S-9.11): its exact name, a location code (S-3.11), the public name of
+//! models named by their location, the loaded one first, or a forgiving
+//! name (S-9.13; these routes always need the key or the cookie); and what loading
 //! it takes. A `[[local_model]]` entry loads as written; a model found on
 //! disk (a download, a file put into the models folder, a version in the
 //! Hugging Face cache) loads from its file where it was found, with its
@@ -15,9 +16,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::disk::ollama::Tag;
+use super::forgiving::Missing;
 use super::hide::is_location;
 use super::known::Known;
-use super::names::Forms;
+use super::names::{Forms, Reached};
 use super::shared::Outcome;
 use super::{FOUND_CONTEXT, Library, facts};
 use crate::settings::{FIRST_RUN_MEMORY_FORMAT, LocalModel, Written};
@@ -71,6 +73,8 @@ pub(crate) enum Named {
     Model(Box<Target>),
     /// No model has that name.
     NotFound,
+    /// A forgiving name's quant that is not on the computer (S-9.13).
+    QuantMissing(Missing),
     /// No name was given, and the Gateway knows other than one model.
     NotOne,
 }
@@ -181,12 +185,21 @@ impl Library {
         self.models.reload_required(name, entry)
     }
 
-    /// The model `given` names in `known` on a route taking `forms`
-    /// (S-9.10, S-9.11, [`super::names::Matcher`]).
-    pub(super) fn named(&self, known: Vec<Known>, given: &str, forms: Forms) -> Option<Known> {
-        let names: Vec<String> = known.iter().map(|model| model.name.clone()).collect();
-        let name = self.matched(&names, given, forms)?;
-        known.into_iter().find(|model| model.name == name)
+    /// The model `given` names in `known` on a route taking `forms`, with
+    /// forgiving names when `forgiving` (S-9.10, S-9.11,
+    /// [`super::names::Matcher`]); none; or "quant missing" (S-9.13).
+    pub(super) fn named(
+        &self,
+        known: Vec<Known>,
+        given: &str,
+        forms: Forms,
+        forgiving: bool,
+    ) -> Result<Option<Known>, Missing> {
+        match self.matched(&known, given, forms, forgiving) {
+            Reached::Local(name) => Ok(known.into_iter().find(|model| model.name == name)),
+            Reached::QuantMissing(missing) => Err(missing),
+            Reached::Online(_) | Reached::Dangling(_) | Reached::Nothing => Ok(None),
+        }
     }
 
     /// The local model `given` names on the load routes, or with no name
@@ -196,7 +209,10 @@ impl Library {
         let deadline = Instant::now() + self.wait;
         let mut known = self.current(deadline).await?;
         let found = match given {
-            Some(given) => self.named(known, given, Forms::Codes),
+            Some(given) => match self.named(known, given, Forms::Codes, true) {
+                Ok(found) => found,
+                Err(missing) => return Ok(Named::QuantMissing(missing)),
+            },
             None if known.len() == 1 => known.pop(),
             None => return Ok(Named::NotOne),
         };

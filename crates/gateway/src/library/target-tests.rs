@@ -27,8 +27,56 @@ fn library(models_dir: &Path, entries: Vec<LocalModel>) -> Arc<Library> {
 async fn target(library: &Arc<Library>, given: Option<&str>) -> Option<Target> {
     match Arc::clone(library).target(given).await.unwrap() {
         Named::Model(target) => Some(*target),
-        Named::NotFound | Named::NotOne => None,
+        Named::NotFound | Named::NotOne | Named::QuantMissing(_) => None,
     }
+}
+
+#[tokio::test]
+async fn s9_13_s10_5_s10_8_s10_22_the_load_routes_take_forgiving_names_and_model_details_do_not() {
+    let scratch = Scratch::new("target-forgiving");
+    let models_dir = scratch.join("models");
+    for quant in ["Q8_0", "Q4_K_M"] {
+        let file = format!("X-{quant}.gguf");
+        download(
+            &models_dir,
+            ("acme", "X-GGUF", quant),
+            &[(&file, b"GGUF")],
+            None,
+            true,
+        );
+    }
+    let library = library(&models_dir, Vec::new());
+    for given in [
+        "acme/x-gguf",
+        "X-GGUF",
+        "x-gguf:latest",
+        " X-GGUF : q4_k_m ",
+    ] {
+        let found = target(&library, Some(given)).await.unwrap();
+        assert_eq!(found.name, "acme/X-GGUF:Q4_K_M", "{given}");
+    }
+    let found = target(&library, Some("X-GGUF:q8_0")).await.unwrap();
+    assert_eq!(found.name, "acme/X-GGUF:Q8_0");
+    match Arc::clone(&library)
+        .target(Some("x-gguf:Q6_K"))
+        .await
+        .unwrap()
+    {
+        Named::QuantMissing(missing) => assert_eq!(
+            missing.message(),
+            "The model 'x-gguf' is downloaded, but the quant 'Q6_K' is not. Available quants: Q4_K_M, Q8_0."
+        ),
+        other => panic!("{other:?}"),
+    }
+    assert!(target(&library, Some("y-gguf:Q6_K")).await.is_none());
+    // Model details take no forgiving names (S-9.11).
+    assert!(
+        Arc::clone(&library)
+            .details("x-gguf".to_owned())
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

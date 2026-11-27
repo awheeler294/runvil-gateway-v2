@@ -491,3 +491,7 @@ mod list_names;
 #[cfg(test)]
 #[path = "models/aliases.rs"]
 mod aliases;
+
+#[cfg(test)]
+#[path = "models/forgiving.rs"]
+mod forgiving;

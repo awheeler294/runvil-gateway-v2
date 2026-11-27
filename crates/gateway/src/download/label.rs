@@ -1,5 +1,6 @@
 //! Quant labels and the preferred quant (S-9.14), as the version list
-//! (S-17.16, S-17.17) and the helper-file rule (S-15.29) read them.
+//! (S-17.16, S-17.17), the helper-file rule (S-15.29) and forgiving names
+//! (S-9.13, every library model's label) read them.
 //!
 //! A quant, in any letter case: an optional `UD-`, then one of `MXFP…` or
 //! `NVFP…` (only at the end of the name), `IQ<n>_…`, `TQ<n>_<n>`,
@@ -7,8 +8,8 @@
 //! bits-per-weight suffix such as `-3.53bpw` kept with it. It starts at the
 //! start of the text or after one of `-`, `_`, `.`, `/`, `\` or a space,
 //! and ends at the end or before one of `-`, `.`, `/` or `\`; `…` is any
-//! run of letters, digits and `_`. "Looks like a quant", used by forgiving
-//! names (S-9.13), is not built yet.
+//! run of letters, digits and `_`. "Looks like a quant" is for forgiving
+//! names (S-9.13).
 
 /// The preferred quants, best first (S-9.14).
 const RANKING: &[&str] = &[
@@ -213,6 +214,17 @@ pub(crate) fn has_quant(text: &str) -> bool {
 /// Whether `text`, in any letter case, is wholly one quant.
 pub(crate) fn is_quant(text: &str) -> bool {
     quant_at(text.as_bytes(), 0).is_some_and(|(end, _)| end == text.len())
+}
+
+/// Whether `text` looks like a quant (S-9.14), for forgiving names
+/// (S-9.13): after removing a trailing `-<n>bpw` or `-<n>.<n>bpw`, it
+/// holds `/` or `\`, or is wholly one quant.
+pub(crate) fn looks_like_quant(text: &str) -> bool {
+    let core = text
+        .rfind('-')
+        .filter(|at| bpw(text.as_bytes(), *at) == Some(text.len()))
+        .map_or(text, |at| &text[..at]);
+    core.contains(['/', '\\']) || (!core.is_empty() && is_quant(core))
 }
 
 /// A file name without its extension and without a `-NNNNN-of-NNNNN`

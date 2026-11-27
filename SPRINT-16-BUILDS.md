@@ -72,3 +72,5 @@ on what's new. Newest last.
   A model found on disk now shows in Workshop's model list by its short name (like `Hand-Q4_K_M`), never its file path, with its quant and context size; errors no longer reveal file paths either. Old long names still work.
 - **16.34, feature 10 part b: aliases.**
   Nicknames for models written in your settings file (`[[alias]]`) now work in chats, the model list and model details, local or online; every place now finds a model by name the same way.
+- **16.35, feature 10 part c: forgiving model names.**
+  With the key, a chat or load can name a model loosely (any letter case, `org/repo`, the folder's name, `:latest`); asking for a quant you don't have lists the ones you do. Apps without the key still need the exact name.

@@ -2,8 +2,9 @@
 //! S-4.2, S-4.3).
 //!
 //! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
-//! The model is chosen by its exact name, an alias or a model file's public
-//! name ([`choose`], S-9.10), or, with no `model`, as S-4.1 says; a model the
+//! The model is chosen by its exact name, an alias, a model file's public
+//! name or, with the key or the cookie, a forgiving name ([`choose`], S-9.10,
+//! S-9.13), or, with no `model`, as S-4.1 says; a model the
 //! library found on disk and never loaded is `model_not_loaded`. A known model that is not
 //! ready is answered at once, before any stream starts (S-10.3): 503 `model_provisioning` while it downloads
 //! (S-18.34) and, for a start-up model, while llama.cpp is installed
@@ -21,8 +22,8 @@
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
-//! (S-8.3), and forgiving names (S-9.13). A chat naming an online model,
-//! or an alias of one, goes to its provider instead ([`online`]).
+//! (S-8.3). A chat naming an online model, or an alias of one, goes to its
+//! provider instead ([`online`]).
 
 mod body;
 mod choose;
@@ -123,7 +124,10 @@ async fn completions(gate: &Gate, request: Request) -> Response {
 
 /// The answer, or the failure before any reply started.
 async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
-    let keyless = request.extensions().get::<Credential>() == Some(&Credential::Nothing);
+    let credential = request.extensions().get::<Credential>();
+    let keyless = credential == Some(&Credential::Nothing);
+    // Forgiving names only with the key or the cookie (S-9.11, S-3.2).
+    let forgiving = matches!(credential, Some(Credential::Key | Credential::Cookie));
     let bytes = read_body(request).await?;
     let request: Value = serde_json::from_slice(&bytes)
         .map_err(|error| ApiError::malformed(format!("request body is not valid JSON: {error}")))?;
@@ -132,7 +136,7 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     };
     // `n` comes right after the body, before the model (S-5.2).
     online::count(&mut request)?;
-    let name = match chosen(gate, &request)? {
+    let name = match chosen(gate, &request, forgiving)? {
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
@@ -155,9 +159,11 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
 }
 
 /// The model `request` names (S-4.1, [`choose::choose`]), matched against
-/// the local models the library and the states know, the online models and
-/// the aliases in effect, all read from memory (decision 505).
-fn chosen(gate: &Gate, request: &Map<String, Value>) -> Result<Chosen, ApiError> {
+/// the local models the library and the states know, the online models, the
+/// aliases in effect and, with `forgiving` (the key or the cookie), the
+/// library's keys for forgiving names (S-9.11), all read from memory
+/// (decision 505).
+fn chosen(gate: &Gate, request: &Map<String, Value>, forgiving: bool) -> Result<Chosen, ApiError> {
     let local = gate.models.known_in(&gate.library.order());
     let online: Vec<String> = gate
         .chat
@@ -168,7 +174,12 @@ fn chosen(gate: &Gate, request: &Map<String, Value>) -> Result<Chosen, ApiError>
         .map(|model| model.name.clone())
         .collect();
     let aliases = gate.library.aliases();
-    choose::choose(&gate.models, (&local, &online, &aliases), request)
+    let keyed = forgiving.then(|| gate.library.keyed());
+    choose::choose(
+        &gate.models,
+        (&local, &online, &aliases, keyed.as_deref()),
+        request,
+    )
 }
 
 /// `error` about the model `name` as a caller sees it (S-3.9, S-3.10): a
