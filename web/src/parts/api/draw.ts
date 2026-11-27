@@ -1,6 +1,7 @@
 // Draws the API section (E-2.4) as the owner's approved sketch
 // sketches/settings-api.html has it: in a browser the heading, the version
-// and OpenAPI pills, the note, the two pill tabs, the filter box with "n of
+// and OpenAPI pills, "Open in a new tab ↗" (on Settings > API only, not on
+// `/docs`, which this same code draws), the note, the two pill tabs, the filter box with "n of
 // N", the groups and an opened route (description, name for programs,
 // sign-in, marks, parameters, example request, answers by status) and the
 // Settings reference (a card per section, a row per key with its kind,
@@ -245,13 +246,25 @@ function magnifier(): SVGSVGElement {
   return svg;
 }
 
-/** The browser's view: drawn once, then kept up to date. */
-function browserView(host: HTMLElement, act: Act): (view: Shown) => void {
+/** "Open in a new tab ↗": `/docs` in a new browser tab, where the sign-in cookie still counts. */
+function newTabLink(address: string): HTMLAnchorElement {
+  const link = element("a", "rv-api-newtab", "Open in a new tab ↗");
+  link.href = address;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
+}
+
+/** The browser's view: drawn once (with "Open in a new tab ↗" when `newTab` is given), then kept up to date. */
+function browserView(host: HTMLElement, act: Act, newTab: string | null): (view: Shown) => void {
   const wrap = element("div", "rv-api");
   const head = element("div", "rv-api-head");
   const version = element("span", "rv-api-pill rv-api-version");
   const openapi = element("span", "rv-api-pill rv-api-openapi");
   head.append(element("span", "rv-api-title", "Runvil Gateway API"), version, openapi);
+  if (newTab !== null) {
+    head.append(newTabLink(newTab));
+  }
   const routesTab = button("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
   const settingsTab = button("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
   const tabs = element("div", "rv-api-tabs");
@@ -293,20 +306,26 @@ function browserView(host: HTMLElement, act: Act): (view: Shown) => void {
   };
 }
 
-/** Draws the section into `host`; gives what closes it. */
+/** Draws the section into `host`, on Settings > API or as the `/docs` page; gives what closes it. */
 export function draw(host: HTMLElement, context: Context): Stop {
   let update: ((view: Shown) => void) | undefined;
   const act: Act = (press) => section.press(press);
-  const section = openApi(context.mode, PAGE, (view) => {
-    if (view.kind === "panel") {
-      host.replaceChildren(element("div", "rv-api-panel-only", view.line));
-    } else if (view.kind === "shown") {
-      update ??= browserView(host, act);
-      update(view);
-    } else {
-      host.replaceChildren();
-      update = undefined;
-    }
-  });
+  const place = context.onDocs === true ? "docs" : "settings";
+  const section = openApi(
+    context.mode,
+    PAGE,
+    (view) => {
+      if (view.kind === "panel") {
+        host.replaceChildren(element("div", "rv-api-panel-only", view.line));
+      } else if (view.kind === "shown") {
+        update ??= browserView(host, act, view.newTab);
+        update(view);
+      } else {
+        host.replaceChildren();
+        update = undefined;
+      }
+    },
+    place,
+  );
   return () => section.stop();
 }

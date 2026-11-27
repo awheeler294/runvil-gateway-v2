@@ -1,17 +1,19 @@
 // Builds the page (R-71, R-91) into dist/: app.js and app.css from the
-// TypeScript in src/, index.html copied as it is, the Runvil icon's
-// `.png` files from src/icons/ into icons/ (C-8.1), and the providers'
-// logos (`.svg`, decision 478) from src/icons/providers/ into
-// icons/providers/, unchanged; their notes stay in the source. app.js ends with one
-// block comment holding the license of each library bundled into it
-// (package.json's `dependencies`); no other file carries them, since C-8.1
-// names the page's files.
+// TypeScript in src/, index.html copied as it is, the `/docs` page's
+// docs.js, docs.css and docs.html likewise (E-2.4, decision 520), the
+// Runvil icon's `.png` files from src/icons/ into icons/ (C-8.1), and the
+// providers' logos (`.svg`, decision 478) from src/icons/providers/ into
+// icons/providers/, unchanged; their notes stay in the source. app.js and
+// docs.js each end with one block comment holding the license of each
+// library bundled into them (package.json's `dependencies`); no other file
+// carries them, since C-8.1 names the page's files.
 //
-// The entry point is virtual (PLAN-MVP2.md, "Page side"): a small esbuild
-// plugin makes it at build time, importing every src/**/register.ts (each
-// screen or part signs itself up there) and then src/main.ts, which imports
-// only core. It is never written to disk, so no file lists the screens or
-// parts.
+// The entry points are virtual (PLAN-MVP2.md, "Page side"): a small esbuild
+// plugin makes them at build time, each importing every src/**/register.ts
+// (each screen or part signs itself up there) and then its start, which
+// imports only core: src/main.ts for the page, src/docs.ts for `/docs`
+// (which draws only the parts marked for it). They are never written to
+// disk, so no file lists the screens or parts.
 //
 // Usage: node build.ts [--outdir <folder>]. The default is dist/, which is
 // committed; `cargo xtask web-check` builds into a temporary folder and
@@ -54,17 +56,24 @@ function registerFiles(folder: string): string[] {
   return found.sort();
 }
 
-/** The virtual entry: every register.ts, then main.ts. */
+/** Each virtual entry's start, after every register.ts. */
+const STARTS: Readonly<Record<string, string>> = { entry: "./src/main.ts", docs: "./src/docs.ts" };
+
+/** The virtual entries `rv:entry` and `rv:docs`: every register.ts, then the start. */
 const virtualEntry: Plugin = {
   name: "rv-virtual-entry",
   setup(builder) {
-    builder.onResolve({ filter: /^rv:entry$/ }, () => ({
-      path: "entry",
+    builder.onResolve({ filter: /^rv:(entry|docs)$/ }, (args) => ({
+      path: args.path.slice("rv:".length),
       namespace: "rv-entry",
     }));
-    builder.onLoad({ filter: /.*/, namespace: "rv-entry" }, () => {
+    builder.onLoad({ filter: /.*/, namespace: "rv-entry" }, (args) => {
+      const start = STARTS[args.path];
+      if (start === undefined) {
+        throw new Error(`no virtual entry ${args.path}`);
+      }
       const imports = registerFiles(src).map((file) => `import "./${file}";`);
-      imports.push('import "./src/main.ts";');
+      imports.push(`import "${start}";`);
       return { contents: `${imports.join("\n")}\n`, loader: "ts", resolveDir: web };
     });
   },
@@ -88,7 +97,7 @@ async function main(): Promise<void> {
   prepare(out);
   await build({
     absWorkingDir: web,
-    entryPoints: { app: "rv:entry" },
+    entryPoints: { app: "rv:entry", docs: "rv:docs" },
     plugins: [virtualEntry],
     bundle: true,
     format: "iife",
@@ -101,11 +110,12 @@ async function main(): Promise<void> {
     outdir: out,
   });
   cpSync(join(src, "index.html"), join(out, "index.html"));
+  cpSync(join(src, "docs.html"), join(out, "docs.html"));
   copyIcons(join(src, "icons"), join(out, "icons"), ".png");
   copyIcons(join(src, "icons", "providers"), join(out, "icons", "providers"), ".svg");
 }
 
-/** licenses() as one block comment for the end of app.js; any `*` + `/` inside is split so it cannot close the comment early. */
+/** licenses() as one block comment for the end of app.js and docs.js; any `*` + `/` inside is split so it cannot close the comment early. */
 function licenseComment(): string {
   return `/*\n${licenses().replaceAll("*/", "* /")}*/`;
 }

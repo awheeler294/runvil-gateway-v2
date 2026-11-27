@@ -47,6 +47,7 @@ export interface Routes {
     | "/config"
     | "/config/"
     | `/config/${string}`
+    | "/docs"
     | "/health"
     | "/openapi.json"
     | "/v1/models"

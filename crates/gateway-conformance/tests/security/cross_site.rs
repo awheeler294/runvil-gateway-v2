@@ -50,6 +50,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/openapi.json", None),
         ("GET", "/config/", None),
         ("GET", "/config/app.js", None),
+        ("GET", "/docs", None),
         ("GET", auth.as_str(), None),
     ];
     routes.extend(CHANGING);

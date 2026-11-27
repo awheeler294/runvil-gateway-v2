@@ -88,3 +88,5 @@ on what's new. Newest last.
   Settings now has an API section listing every route of the Gateway, grouped and searchable, with each route's details and examples (your approved sketch); inside Workshop's panel it tells you to open Settings from the tray.
 - **16.42, feature 38b part d: Settings > API, the settings reference.**
   The API section's second tab now lists every setting of your settings file, section by section, with what it means, its default, what values it takes, when a change takes effect, and which ones are secret or hand-edit only.
+- **16.43, feature 38b part e: the API reference on its own page.**
+  The same API reference now also opens on its own page (`/docs`, "Open in a new tab ↗" in Settings > API); only this computer can open it. Settings > API is done (your approved sketch).

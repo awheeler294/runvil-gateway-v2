@@ -94,8 +94,10 @@ fn path_of(pattern: &str) -> String {
 }
 
 /// The routes S-3.2 lets a program on this computer use without a key, as
-/// far as they are built, and the two that need nothing at all.
-const KEYLESS: [&str; 9] = [
+/// far as they are built, and the two that need nothing at all; and the
+/// `/docs` page, admitted like the page (E-2.4, decision 520,
+/// SPEC-QUESTIONS.md row 54): its data still needs the key or the cookie.
+const KEYLESS: [&str; 10] = [
     "/v1/chat/completions",
     "/v1/tools/web_search",
     "/v1/models",
@@ -105,6 +107,7 @@ const KEYLESS: [&str; 9] = [
     "/config",
     "/config/",
     "/config/{*rest}",
+    "/docs",
 ];
 
 #[tokio::test]

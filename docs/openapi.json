@@ -8322,6 +8322,54 @@
         }
       }
     },
+    "/docs": {
+      "get": {
+        "operationId": "get_docs_page",
+        "description": "Gives the API reference page for a browser: this document's routes grouped by tag, with their descriptions, examples, marks and a filter box, and the settings reference made from get_config_schema. It loads nothing from another site and changes nothing. Like the Settings page it is for this computer only and needs no key, but the data it shows is read with the Settings page's sign-in cookie, so open Settings from the tray first. Programs should read get_openapi_document and get_config_schema instead.",
+        "tags": [
+          "Docs generated from the code"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "<!doctype html>"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "check_health",

@@ -114,6 +114,28 @@ async fn s3_3_the_page_and_the_sign_in_link_refuse_other_computers() {
     }
 }
 
+/// The `/docs` page (E-2.4, S-3.4, decision 520): for this computer only,
+/// admitted like `/config/`; another computer gets a bare 403 whatever key
+/// it brings.
+#[tokio::test]
+async fn e2_4_docs_is_this_computer_only() {
+    for headers in [&[][..], &[("authorization", "Bearer the-key")][..]] {
+        let response = answer("/docs", ELSEWHERE, headers).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{headers:?}");
+        assert_eq!(response.headers()["content-length"], "0");
+        assert!(response.headers().get("set-cookie").is_none());
+    }
+    for headers in [
+        &[][..],
+        &[("sec-fetch-site", "none")][..],
+        &[("sec-fetch-site", "same-origin")][..],
+    ] {
+        let response = answer("/docs", HERE, headers).await;
+        assert_eq!(response.status(), StatusCode::OK, "{headers:?}");
+        assert!(response.headers().get("content-security-policy").is_some());
+    }
+}
+
 #[tokio::test]
 async fn s3_3_the_sign_in_link_sets_the_cookie_and_redirects() {
     let response = answer("/auth?key=the-key", HERE, &[]).await;

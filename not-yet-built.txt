@@ -681,10 +681,9 @@ E-1.17
 E-1.18
 E-1.19  partly built: the named keys' entries (api_key_create, api_key_revoke), named_key callers and the read scope (feature 27); via mcp (E-3.1, feature 39)
 E-1.20
-E-2.1  partly built: the entries for /mcp, /docs and /llms.txt (not built yet)
+E-2.1  partly built: the entries for /mcp and /llms.txt (not built yet)
 E-2.2  partly built: x-scope (with scoped keys, feature 27)
 E-2.3  partly built: server.mcp_server's default and x-applies (its entry comes with the agent tools, feature 39)
-E-2.4  partly built: the /docs page with "Open in a new tab" (16.43)
 E-2.5  partly built: the breaking-change check against the last release's copy (no release yet)
 E-3.1
 E-3.2

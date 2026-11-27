@@ -1,6 +1,7 @@
 //! The page's files (C-8.1): `web/dist`, packed into the executable by
 //! `build.rs`, served under `/config/` with the browser protections of
-//! S-3.13. Its routes are in [`routes`].
+//! S-3.13. Its routes are in [`routes`]; its `docs.html` is also served at
+//! `/docs` (E-2.4, `docs/routes.rs`).
 
 mod routes;
 
@@ -30,6 +31,9 @@ pub(crate) static FILES: &[PageFile] = include!(concat!(env!("OUT_DIR"), "/page_
 
 /// The page itself, answered for `GET /config/`.
 pub(crate) const INDEX: &str = "index.html";
+
+/// The API reference page, answered for `GET /docs` (E-2.4, decision 520).
+pub(crate) const DOCS: &str = "docs.html";
 
 /// S-3.13's `Content-Security-Policy` for the page.
 pub(crate) const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; \

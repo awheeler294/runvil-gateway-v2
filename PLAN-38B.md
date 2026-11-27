@@ -307,22 +307,28 @@ links from a setting to the routes that change it.
 
 ## How you try it (after 16.43)
 
-1. Quit the Gateway from the tray, swap in the new build as before, start
-   Workshop (or the Gateway) again.
-2. Right-click the tray icon and open Settings. In the left menu choose
-   **Settings**, then **API** (last in the list).
-3. You see "Runvil Gateway API" with the version. Under **Routes**, the
-   first group is open. Type `download` in the filter box: only the
-   download routes stay. Click one: you see what it does, its marks (for
-   example "Waits for Apply"), and example answers; click the status
-   buttons to switch between them.
-4. Click **Settings reference**: every setting in `gateway.toml`, with its
-   meaning, default, allowed values and when a change takes effect. Your
-   keys are never shown here; only the word "Secret".
-5. Click **Open in a new tab ↗**: the same view opens alone in a new
-   browser tab, at `/docs`.
-6. In Workshop, open the Gateway's settings panel, then Settings > API: it
-   shows one line telling you to open Settings from the tray.
+1. Quit the Gateway from its tray icon, swap in the new build the way you
+   did before, then start Workshop (or the Gateway) again.
+2. Right-click the Gateway's tray icon and choose Settings. In the menu on
+   the left choose **Settings**, then **API**, the last item in the list.
+3. You see "Runvil Gateway API" with the version. Under **Routes** the
+   first group is open. Type the word download in the filter box: only the
+   download routes stay, and a count shows how many. Click one of them: you
+   see what it does, its marks (for example "Waits for Apply") and example
+   answers. Click the status buttons to switch between the answers.
+4. Click **Settings reference**: every setting in gateway.toml, with what
+   it means, its default, the values it allows and when a change takes
+   effect. Your keys are never shown here, only the word "Secret".
+5. Click **Open in a new tab ↗** at the top right: a new browser tab opens
+   with the same view on a page of its own, with nothing else around it.
+   Its address ends in /docs. Try the filter and both tabs there too.
+6. Close the browser completely, open it again and go to that same /docs
+   address (from the browser's history): the page now says it isn't signed
+   in and tells you to open Settings from the tray. Do that, then the /docs
+   address works again in that browser.
+7. In Workshop, open the Gateway's settings panel, then Settings > API: it
+   shows one line telling you to open Settings from the tray, and no "Open
+   in a new tab" button.
 
 Nothing you do here changes a setting: the view only reads.
 
@@ -539,3 +545,67 @@ test now also checks that the schema is never asked for. Browser
 `e2_4_the_settings_filter_keeps_rows_with_every_word_and_says_when_nothing_matches_in_a_browser`.
 
 **Left.** 16.43: `/docs` and "Open in a new tab ↗".
+
+## Done: 38b part (milestone 16.43)
+
+Feature 38b part e, the last: `/docs` and "Open in a new tab ↗".
+
+**What the Gateway now does.** `GET /docs` gives the API reference page:
+the same view as Settings > API (decision 512), alone on its own page, with
+no title bar, menu, hardware pills or polling. It reads `/openapi.json` and
+`/admin/schema` once, with the sign-in cookie. It is admitted like
+`/config/` (decision 520, SPEC-QUESTIONS.md row 54): for this computer
+only (403 from another computer), with no key needed for the page itself
+and S-3.13's headers. Other websites are refused (S-3.18). Its HTML loads
+only the Gateway's own files (`/config/docs.js`, `/config/docs.css`, the
+icon). Without the cookie its reads get 401 and it shows S-20.3's
+words, "This page isn't signed in to the Gateway. Open Settings from the
+Gateway's tray icon. …" (decision 521). The route is in the OpenAPI
+document (`get_docs_page`, tag Docs). On Settings > API in a browser,
+"Open in a new tab ↗" (top right of the heading, as in the sketch) opens
+`/docs` in a new tab. It is not shown on `/docs` itself, nor inside
+Workshop's panel, which still shows only its one line.
+
+**How it is made.** No view code is copied. The page's registry gains a
+mark, `alsoOnDocs`, set on the notices and on the API section. The new
+start `core/docs.ts` (called by `src/docs.ts`, which imports only core,
+like `main.ts`) draws only the marked parts, telling them they are on
+`/docs`. `build.ts` makes a second built-in entry for it (every
+register.ts, then `docs.ts`), so `docs.js` holds the same parts as
+`app.js`, about 0.4 MB more in the program (accepted by the conductor).
+Its address is typed from the generated routes, so `tsc` checks that
+`/docs` is documented.
+
+**Files.** New: `web/src/docs.html`, `web/src/docs.ts`,
+`web/src/core/docs.ts`, `web/src/core/docs.css`,
+`web/tests/docs-page.test.ts`, `web/tests/docs-page.spec.ts`,
+`crates/gateway-conformance/tests/docs/page.rs`. Changed:
+`crates/gateway/src/docs/routes.rs`, `web.rs`, `http-access-tests.rs`,
+`http-keyless-tests.rs` and `http-routes-tests.rs` (`/docs` added),
+`web-tests.rs`; conformance `docs.rs`, `access.rs` and
+`security/cross_site.rs`; `web/build.ts`, `core/registry.ts`,
+`parts/api/` (`controller.ts`, `draw.ts`, `register.ts`, `api.css`,
+`controller.test.ts`), `parts/notices/register.ts`; `docs/openapi.json`,
+`web/src/types/routes.ts`, `web/dist`, `crates/gateway/README.md`,
+`not-yet-built.txt` (E-2.4 goes; E-2.1 keeps `/mcp` and `/llms.txt`).
+
+**Tests.** Inside: `e2_4_docs_is_this_computer_only`,
+`e2_4_the_docs_page_is_packed_with_its_own_files_and_protections`, plus
+`/docs` in the route table and in S-3.2's keyless list. Outside:
+`e2_4_docs_page_has_the_settings_page_headers`,
+`e2_4_docs_page_loads_nothing_from_another_site`,
+`e2_4_s20_3_docs_opens_without_the_cookie_and_its_data_needs_it`,
+`e2_1_docs_is_documented`, plus `/docs` in the cross-site test and in the
+"no route shows a secret without the key" test. Node:
+`e2_4_only_the_parts_marked_for_docs_show_there_the_frame_s_first`,
+`e2_4_the_docs_page_draws_only_its_parts_alone_in_a_browser`,
+`e2_4_open_in_a_new_tab_leads_to_docs_only_from_settings_in_a_browser`.
+Browser (`web/tests/docs-page.spec.ts`, for the conductor to run, not run
+yet): `/docs` alone with routes and settings and only its two reads;
+without the cookie, S-20.3's words; "Open in a new tab" opens it; no button
+inside Workshop's panel.
+
+**Left.** Feature 38b is built. Still open from it: E-2.5's breaking-change
+check (no release yet), `x-scope` (feature 27), `server.mcp_server`'s
+entry, `/mcp` and `/llms.txt` (feature 39), About's version and license
+(feature 35).

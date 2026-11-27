@@ -301,6 +301,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/config", Access::ThisComputerNoKey),
         ("GET", "/config/", Access::ThisComputerNoKey),
         ("GET", "/config/{*rest}", Access::ThisComputerNoKey),
+        ("GET", "/docs", Access::ThisComputerNoKey),
     ];
     expected.sort_by_key(|(method, pattern, _)| (*pattern, *method));
     assert_eq!(found, expected);

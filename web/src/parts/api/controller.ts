@@ -6,14 +6,23 @@
 // the owner chose, as the approved sketch does: the tab, the filter (on
 // Routes every group open while filtering, with "n of N"; on the Settings
 // reference the sections kept, with no count), the groups opened (the first
-// at the start), the route opened and its answer shown.
+// at the start), the route opened and its answer shown. On Settings > API
+// in a browser it offers "Open in a new tab ↗", which opens `/docs`, the
+// same view alone (decisions 512 and 520); on `/docs` itself it does not.
 
 import type { Mode } from "../../core/registry.ts";
 import { type ApiDoc, type Group, type RouteRow, filtered, readApiDoc } from "../../services/api-docs.ts";
 import { type SettingSection, type SettingsRef, filteredSettings, readSettings } from "../../services/settings-ref.ts";
+import type { Routes } from "../../types/routes.ts";
 
 /** The one line shown inside Workshop's panel (decision 512). */
 export const PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
+
+/** The `/docs` page's address, a documented route (E-2.4, E-2.5), which `tsc` checks. */
+export const DOCS_PATH: Extract<Routes["GET"], "/docs"> = "/docs";
+
+/** Where the view is drawn: Settings > API, or the `/docs` page. */
+export type Place = "settings" | "docs";
 
 /** The tabs: Routes, and the Settings reference. */
 export type Tab = "routes" | "settings";
@@ -46,6 +55,8 @@ export type ApiView =
   | {
       readonly kind: "shown";
       readonly doc: ApiDoc;
+      /** What "Open in a new tab ↗" opens, on Settings > API; `null` on `/docs`. */
+      readonly newTab: typeof DOCS_PATH | null;
       readonly tab: Tab;
       readonly filter: string;
       readonly groups: readonly ShownGroup[];
@@ -83,8 +94,8 @@ function size(count: number): string {
   return `${count} route${count === 1 ? "" : "s"}`;
 }
 
-/** Opens the section in `mode`, showing each view through `show`. */
-export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void): ApiSection {
+/** Opens the section in `mode` at `place`, showing each view through `show`. */
+export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void, place: Place = "settings"): ApiSection {
   let stopped = false;
   if (mode === "panel") {
     show({ kind: "panel", line: PANEL_LINE });
@@ -116,6 +127,7 @@ export function openApi(mode: Mode, deps: ApiDeps, show: (view: ApiView) => void
     show({
       kind: "shown",
       doc,
+      newTab: place === "settings" ? DOCS_PATH : null,
       tab,
       filter,
       groups: kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes })),

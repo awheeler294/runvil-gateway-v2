@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type ApiDeps, type ApiView, PANEL_LINE, openApi } from "./controller.ts";
+import { type ApiDeps, type ApiView, DOCS_PATH, PANEL_LINE, type Place, openApi } from "./controller.ts";
 
 const KEY = [{ bearer: [] }, { api_key: [] }, { cookie: [] }];
 
@@ -49,7 +49,7 @@ const SCHEMA = {
 };
 
 /** The section opened in `mode` against a fake description and schema; its views and calls. */
-function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: unknown = SCHEMA) {
+function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: unknown = SCHEMA, place: Place = "settings") {
   const views: ApiView[] = [];
   let calls = 0;
   let schemaCalls = 0;
@@ -66,7 +66,7 @@ function opened(mode: "browser" | "panel", answer: unknown = DOCUMENT, schema: u
       return Promise.resolve(schema);
     },
   };
-  const section = openApi(mode, deps, (view) => views.push(view));
+  const section = openApi(mode, deps, (view) => views.push(view), place);
   return {
     section,
     views,
@@ -94,6 +94,33 @@ test("e2_4_panel_shows_only_the_line", async () => {
   assert.equal(panel.schemaCalls(), 0);
   panel.section.press({ does: "filter", text: "download" });
   assert.equal(panel.views.length, 1);
+});
+
+test("e2_4_open_in_a_new_tab_leads_to_docs_only_from_settings_in_a_browser", async () => {
+  // Settings > API in a browser: the button opens /docs (decision 512).
+  const settings = opened("browser");
+  await settings.answer();
+  assert.equal(DOCS_PATH, "/docs");
+  assert.equal(settings.last().newTab, "/docs");
+  settings.section.press({ does: "tab", tab: "settings" });
+  assert.equal(settings.last().newTab, "/docs");
+  // On /docs itself it is not shown; the rest is the same view.
+  const docs = opened("browser", DOCUMENT, SCHEMA, "docs");
+  await docs.answer();
+  assert.equal(docs.last().newTab, null);
+  assert.deepEqual(
+    docs.last().groups.map((group) => [group.name, group.open]),
+    [
+      ["Settings", true],
+      ["Downloads", false],
+    ],
+  );
+  assert.equal(docs.calls(), 1);
+  assert.equal(docs.schemaCalls(), 1);
+  // Inside the panel: only the line, so no button.
+  const panel = opened("panel");
+  await panel.answer();
+  assert.deepEqual(panel.views, [{ kind: "panel", line: PANEL_LINE }]);
 });
 
 test("e2_4_the_description_is_read_once_with_the_first_group_open", async () => {

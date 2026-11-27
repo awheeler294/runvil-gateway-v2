@@ -1,7 +1,8 @@
 //! The OpenAPI document, `GET /openapi.json`, from outside: who may read it,
 //! that it is the committed copy `docs/openapi.json`, and that every route
 //! it lists is one the Gateway answers (E-2.1, E-2.5). The settings schema,
-//! `GET /admin/schema` (E-2.3), is in `docs/schema.rs`.
+//! `GET /admin/schema` (E-2.3), is in `docs/schema.rs`; the `/docs` page
+//! (E-2.4) in `docs/page.rs`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -188,3 +189,7 @@ mod tests {
 #[cfg(test)]
 #[path = "docs/schema.rs"]
 mod schema;
+
+#[cfg(test)]
+#[path = "docs/page.rs"]
+mod page;

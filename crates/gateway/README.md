@@ -264,6 +264,11 @@ without words, or a custom check without its JSON shape, does not build.
 Its committed copy is `docs/config.schema.json`, refreshed by the same
 command; the configuration bodies in the OpenAPI document refer to it by
 address.
+`GET /docs` (E-2.4, milestone 16.43) is the page that shows both: the
+page's `docs.html` (with its own `docs.js` and `docs.css`, which draw only
+the API view and the notices), served with S-3.13's headers and admitted
+like `/config/` (this computer only, no key for the page itself; its reads
+need the sign-in cookie, decision 520).
 
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
 waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `protected` (other apps' private folders, system and credential folders, S-2.19), `scan_dirs` (S-19.16 at start-up), `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the

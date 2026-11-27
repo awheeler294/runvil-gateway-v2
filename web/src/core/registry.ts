@@ -19,6 +19,8 @@ export type Slot = FrameSlot | "settings";
 export interface Context {
   /** How the page was opened. */
   readonly mode: Mode;
+  /** Whether it is drawn on the `/docs` page (E-2.4) rather than the Settings page; left out there. */
+  readonly onDocs?: boolean;
 }
 
 /** A screen's entry in the rail. */
@@ -68,6 +70,8 @@ interface Placed {
   readonly modes: readonly Mode[];
   /** Its place among the slot's parts, smallest first (0 when left out). */
   readonly order?: number;
+  /** Whether it is also drawn on the `/docs` page (E-2.4, decision 520), which shows only such parts. */
+  readonly alsoOnDocs?: boolean;
   /** Draws it into `host`, its own element; may return what to do when it is taken away. */
   mount(host: HTMLElement, context: Context): (() => void) | void;
 }
@@ -144,4 +148,17 @@ export function partsFor(slot: FrameSlot, mode: Mode): FramePart[] {
 /** The Settings sections that show in `mode`, by their order. */
 export function sectionsFor(mode: Mode): Section[] {
   return ordered(parts.filter((part): part is Section => part.slot === "settings" && part.modes.includes(mode)));
+}
+
+/**
+ * The parts drawn on the `/docs` page (E-2.4, decision 520): those marked
+ * for it that show in a browser, the frame's first, then the Settings
+ * sections, each by its order.
+ */
+export function docsParts(): Part[] {
+  const marked = parts.filter((part) => part.alsoOnDocs === true && part.modes.includes("browser"));
+  return [
+    ...ordered(marked.filter((part): part is FramePart => part.slot !== "settings")),
+    ...ordered(marked.filter((part): part is Section => part.slot === "settings")),
+  ];
 }

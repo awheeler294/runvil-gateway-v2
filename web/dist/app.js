@@ -826,10 +826,11 @@
 
   // src/parts/api/controller.ts
   var PANEL_LINE = "The API reference opens in a browser: open Settings from the tray.";
+  var DOCS_PATH = "/docs";
   function size(count4) {
     return `${count4} route${count4 === 1 ? "" : "s"}`;
   }
-  function openApi(mode2, deps, show) {
+  function openApi(mode2, deps, show, place2 = "settings") {
     let stopped = false;
     if (mode2 === "panel") {
       show({ kind: "panel", line: PANEL_LINE });
@@ -860,6 +861,7 @@
       show({
         kind: "shown",
         doc,
+        newTab: place2 === "settings" ? DOCS_PATH : null,
         tab,
         filter,
         groups: kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes })),
@@ -1136,12 +1138,22 @@
     svg2.append(circle, handle);
     return svg2;
   }
-  function browserView(host, act) {
+  function newTabLink(address2) {
+    const link = element("a", "rv-api-newtab", "Open in a new tab ↗");
+    link.href = address2;
+    link.target = "_blank";
+    link.rel = "noopener";
+    return link;
+  }
+  function browserView(host, act, newTab) {
     const wrap = element("div", "rv-api");
     const head2 = element("div", "rv-api-head");
     const version = element("span", "rv-api-pill rv-api-version");
     const openapi = element("span", "rv-api-pill rv-api-openapi");
     head2.append(element("span", "rv-api-title", "Runvil Gateway API"), version, openapi);
+    if (newTab !== null) {
+      head2.append(newTabLink(newTab));
+    }
     const routesTab = button("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
     const settingsTab = button("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
     const tabs = element("div", "rv-api-tabs");
@@ -1184,17 +1196,23 @@
   function draw(host, context) {
     let update;
     const act = (press) => section.press(press);
-    const section = openApi(context.mode, PAGE, (view) => {
-      if (view.kind === "panel") {
-        host.replaceChildren(element("div", "rv-api-panel-only", view.line));
-      } else if (view.kind === "shown") {
-        update ??= browserView(host, act);
-        update(view);
-      } else {
-        host.replaceChildren();
-        update = void 0;
-      }
-    });
+    const place2 = context.onDocs === true ? "docs" : "settings";
+    const section = openApi(
+      context.mode,
+      PAGE,
+      (view) => {
+        if (view.kind === "panel") {
+          host.replaceChildren(element("div", "rv-api-panel-only", view.line));
+        } else if (view.kind === "shown") {
+          update ??= browserView(host, act, view.newTab);
+          update(view);
+        } else {
+          host.replaceChildren();
+          update = void 0;
+        }
+      },
+      place2
+    );
     return () => section.stop();
   }
 
@@ -1205,6 +1223,7 @@
     label: "API",
     order: 90,
     modes: ["browser", "panel"],
+    alsoOnDocs: true,
     mount: draw
   });
 
@@ -3264,6 +3283,7 @@
   registerPart({
     slot: "screen.top",
     modes: ["browser", "panel"],
+    alsoOnDocs: true,
     mount: draw4
   });
 

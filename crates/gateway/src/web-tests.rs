@@ -66,6 +66,46 @@ fn s3_13_the_page_gets_every_protection_and_other_files_nosniff() {
     }
 }
 
+/// The `/docs` page (E-2.4, decision 520): its own HTML and script and
+/// styles in the build, with every protection, loading only the Gateway's
+/// own files by their full address (it is served at `/docs`, not under
+/// `/config/`).
+#[test]
+fn e2_4_the_docs_page_is_packed_with_its_own_files_and_protections() {
+    for (name, kind) in [
+        ("docs.html", "text/html; charset=utf-8"),
+        ("docs.js", "text/javascript; charset=utf-8"),
+        ("docs.css", "text/css; charset=utf-8"),
+    ] {
+        assert_eq!(
+            find(name).map(|file| file.content_type),
+            Some(kind),
+            "{name}"
+        );
+    }
+    let page = std::str::from_utf8(find("docs.html").unwrap().bytes).unwrap();
+    assert!(page.contains("<title>Runvil Gateway API</title>"), "{page}");
+    for address in [
+        "/config/docs.js",
+        "/config/docs.css",
+        "/config/icons/runvil-icon.png",
+    ] {
+        assert!(
+            page.contains(&format!("\"{address}\"")),
+            "{address} in {page}"
+        );
+    }
+    let answered = answer("docs.html");
+    assert_eq!(answered.status(), StatusCode::OK);
+    let headers = answered.headers();
+    assert_eq!(headers["content-security-policy"], CONTENT_SECURITY_POLICY);
+    assert_eq!(headers["x-frame-options"], "DENY");
+    assert_eq!(headers["referrer-policy"], "no-referrer");
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(headers["permissions-policy"], PERMISSIONS_POLICY);
+}
+
 #[test]
 fn unknown_files_are_not_found_and_config_redirects() {
     for name in [

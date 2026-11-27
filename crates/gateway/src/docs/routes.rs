@@ -1,6 +1,8 @@
-//! The routes the docs area signs up, for any caller with the key or the
-//! sign-in cookie: `GET /openapi.json` (E-2.1) and the settings schema
-//! `GET /admin/schema` (E-2.3).
+//! The routes the docs area signs up: for any caller with the key or the
+//! sign-in cookie, `GET /openapi.json` (E-2.1) and the settings schema
+//! `GET /admin/schema` (E-2.3); and the page that shows both, `GET /docs`
+//! (E-2.4), admitted like the Settings page (this computer only, no key
+//! needed for the page itself, decision 520).
 
 use std::sync::Arc;
 
@@ -118,4 +120,43 @@ fn config_schema(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         )
         .into_response(),
     })
+}
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static DOCS_PAGE: Route = Route {
+    method: "GET",
+    pattern: "/docs",
+    access: Access::ThisComputerNoKey,
+    handler: docs_page,
+    lists_problems: false,
+    doc: Operation {
+        id: "get_docs_page",
+        description: "Gives the API reference page for a browser: this document's routes grouped by tag, with their descriptions, examples, marks and a filter box, and the settings reference made from get_config_schema. \
+            It loads nothing from another site and changes nothing. \
+            Like the Settings page it is for this computer only and needs no key, but the data it shows is read with the Settings page's sign-in cookie, so open Settings from the tray first. \
+            Programs should read get_openapi_document and get_config_schema instead.",
+        tag: Tag::Docs,
+        marks: Marks::READ,
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: &[Answer {
+            status: 200,
+            description: "The page.",
+            content: Content::Text {
+                media: "text/html",
+                example: "<!doctype html>",
+            },
+        }],
+    },
+};
+
+/// `GET /docs`: the API reference page (E-2.4), one of the page's own
+/// files, with S-3.13's headers.
+fn docs_page(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    now(crate::web::answer(crate::web::DOCS))
 }
