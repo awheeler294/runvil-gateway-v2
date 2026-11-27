@@ -146,10 +146,21 @@ fn s3_18_the_page_workshop_and_programs_keep_working() {
     assert_eq!(answer.status, 200);
     // Workshop's server, for itself and for the page in its panel: the
     // bearer key, `application/json` on a body, no Origin or Sec-Fetch-*.
-    for path in ["/admin/status", "/config/", "/config/app.css", "/v1/models"] {
+    for path in ["/admin/status", "/config/", "/v1/models"] {
         let answer = send(&found, "GET", path, &[bearer.as_str()], None);
         assert_eq!(answer.status, 200, "{path}");
     }
+    // A page file may be over C-2.2's 64 KiB: the panel reads it without
+    // that limit (C-8.1).
+    let answer = gateway_conformance::http::request_within(
+        found.port,
+        "GET",
+        "/config/app.css",
+        &[bearer.as_str()],
+        gateway_conformance::http::PAGE_FILE_LIMIT,
+    )
+    .unwrap();
+    assert_eq!(answer.status, 200, "/config/app.css");
     let workshop = [bearer.as_str(), json_type];
     let answer = send(
         &found,
