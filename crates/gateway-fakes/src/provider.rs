@@ -14,10 +14,15 @@
 //!
 //! `POST <any>/messages` answers as Anthropic does ([`AnthropicConfig`],
 //! chosen by `anthropic` in the settings file).
+//!
+//! `GET <any>/web/search` answers as Brave Search does, with the results
+//! chosen by `search` ([`SearchConfig`]), and refuses a `count` above 20.
 
 mod anthropic;
+mod search;
 
 pub use anthropic::{AnthropicConfig, FakeToolUse};
+pub use search::SearchConfig;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -54,6 +59,8 @@ pub struct ProviderConfig {
     pub rules_unsized: bool,
     /// What `POST <any>/messages` answers (Anthropic's format).
     pub anthropic: AnthropicConfig,
+    /// What `GET <any>/web/search` answers (Brave Search's shape).
+    pub search: SearchConfig,
 }
 
 /// What the routes share.
@@ -124,6 +131,9 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
             return crate::http::unsized_answer(&rule);
         }
         return rule_answer(&rule);
+    }
+    if search::asked(&received) {
+        return search::answer(&config.search, &received);
     }
     if received.method == "POST" && received.path.ends_with("/messages") {
         let body: Value = serde_json::from_slice(&received.body).unwrap_or(Value::Null);

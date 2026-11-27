@@ -95,8 +95,9 @@ fn path_of(pattern: &str) -> String {
 
 /// The routes S-3.2 lets a program on this computer use without a key, as
 /// far as they are built, and the two that need nothing at all.
-const KEYLESS: [&str; 6] = [
+const KEYLESS: [&str; 7] = [
     "/v1/chat/completions",
+    "/v1/tools/web_search",
     "/v1/models",
     "/health",
     "/config",

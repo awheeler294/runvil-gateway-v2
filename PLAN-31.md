@@ -362,3 +362,60 @@ not text never drop a result.
 
 **Left:** Brave's five field names (owner question 2); 16.27 to 16.29 as
 planned.
+
+## Done: 31 part (milestone 16.27)
+
+**What the Gateway now does:**
+- Answers `POST /v1/tools/web_search`. Without a `[tools.web_search]`
+  section: 404 `not_found` ("web_search: web search is not set up: add a
+  [tools.web_search] section to gateway.toml"). A bad request, or a body
+  that is not JSON: 400 `malformed_request`, message starting
+  `web_search: `. No key in effect: 503 `upstream_unavailable`.
+  Otherwise it asks the provider once, `GET <base_url>/web/search`, with
+  the key only in `X-Subscription-Token` (marked sensitive) and Brave's
+  `q`, `count`, `freshness`, `safesearch`, `country`, `search_lang`, and
+  gives back the cleaned results of 16.26.
+- **Owner question 1 (not answered yet):** the provider is never asked for
+  more than 20 results (the recommended answer). This is one marked value,
+  `PROVIDER_MOST` in `chat/web_search/ask.rs`; change it there if the
+  answer differs.
+- Time limits: the whole call is given up after 25 seconds (502
+  `upstream_transport`), connecting within 10 seconds (decision 489); at
+  most 8 MiB of the answer is read (decision 490, 502 `upstream_protocol`
+  beyond). Error messages never hold the key or the address asked.
+- A program on this computer may search without the Gateway's key (S-3.2);
+  a request from another website is refused (S-3.18); the key works from
+  anywhere the listener admits.
+- The search in effect is set at start-up and replaced at each apply: a
+  section or key added, changed or removed takes effect at the next apply,
+  no restart.
+- The route is in `docs/openapi.json` (new section "Live transcription and
+  web search") and the page's generated route list.
+- The fake online provider answers `GET <any>/web/search` in Brave's shape
+  with the results a test chooses (any JSON, so no Brave field name is
+  guessed), records each request, and refuses a `count` above 20 with 422.
+
+**Accepted decisions taken:** the 404's wording; "web_search: the body is
+not valid JSON" for a body that is not JSON; the fake's 422 (its status and
+body wait for question 2).
+
+**For now, until 16.28:** Brave's error answer keeps its status and S-4.18's
+code but its message is only "web_search: the search provider answered
+<status>"; a redirect is not followed (502 `upstream_transport`).
+
+**Files:** new `chat/web_search/ask.rs`, `route.rs`, `routes.rs` (each with
+tests), `chat/web_search/examples/`; `chat/web_search.rs` (the search in
+effect), `chat.rs`, `startup.rs`, `settings/apply/effects.rs`,
+`http/registry/operation.rs` (the new docs section); the `dead_code`
+marks gone from `answer.rs`, `clean.rs`, `request.rs`, `text.rs`;
+`http-routes-tests.rs`, `http-keyless-tests.rs`; fake:
+`gateway-fakes/src/provider.rs`, new `provider/search.rs` and
+`tests/provider_search.rs`; outside: new
+`gateway-conformance/tests/web_search.rs`, `tests/access.rs`;
+`docs/openapi.json`, `web/src/types`; `not-yet-built.txt` (S-2.13,
+S-2.14 and S-23.8 lines gone; S-2.9, S-2.27, S-3.2, S-4.18, S-23.9, C-6.1,
+C-6.2, C-11.2 shortened).
+
+**Left:** 16.28 (the provider's errors and messages, redirects, a caller
+going away, the failures' outside tests); 16.29 (the real `GatewaySearch`,
+the build to try); Brave's five field names (owner question 2).

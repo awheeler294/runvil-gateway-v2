@@ -46,6 +46,9 @@
       "name": "The web pages"
     },
     {
+      "name": "Live transcription and web search"
+    },
+    {
       "name": "Profiles, status and progress"
     },
     {
@@ -8469,6 +8472,87 @@
           }
         }
       }
+    },
+    "/v1/tools/web_search": {
+      "post": {
+        "operationId": "web_search",
+        "description": "Searches the web through the search provider set up in `[tools.web_search]` (Brave Search) and gives back its results, cleaned: markup and tracking parameters removed, broken links dropped, at most a few results per site. Options left out take the configured defaults; `count` is held to the configured most. Without a `[tools.web_search]` section it answers 404 `not_found`, and with no key for the provider 503 `upstream_unavailable`. Each call asks the provider once and uses the owner's search quota; it is given up after 25 seconds.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSearchRequest"
+              },
+              "example": {
+                "query": "rust release notes",
+                "count": 5,
+                "freshness": "pw",
+                "safesearch": "moderate",
+                "country": "US",
+                "search_lang": "en",
+                "exclude_domains": [
+                  "example.net"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cleaned results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchReply"
+                },
+                "example": {
+                  "query": "rust release notes",
+                  "results": [
+                    {
+                      "title": "Announcing Rust",
+                      "url": "https://blog.example.org/2026/11/rust",
+                      "description": "The release notes for the new version.",
+                      "age": "2 days ago",
+                      "site_name": "blog.example.org",
+                      "extra_snippets": []
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12919,6 +13003,142 @@
           "used_by"
         ],
         "description": "One variable (S-2.3)."
+      },
+      "WebSearchReply": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The trimmed query."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebSearchResult"
+            },
+            "description": "The cleaned results."
+          }
+        },
+        "required": [
+          "query",
+          "results"
+        ],
+        "description": "C-6.1's answer."
+      },
+      "WebSearchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to search for: 1 to 512 characters once trimmed."
+          },
+          "count": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "How many results; left out, the configured default; held to 1 to\nthe configured most."
+          },
+          "freshness": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How recent: `pd`, `pw`, `pm`, `py` or `YYYY-MM-DDtoYYYY-MM-DD`."
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A country, two letters."
+          },
+          "search_lang": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A language, two or three letters."
+          },
+          "safesearch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`off`, `moderate` or `strict`."
+          },
+          "include_domains": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Only results from these domains or their subdomains."
+          },
+          "exclude_domains": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "No results from these domains or their subdomains."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "description": "A web search (C-6.1)."
+      },
+      "WebSearchResult": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title; `\"\"` when none."
+          },
+          "url": {
+            "type": "string",
+            "description": "The link."
+          },
+          "description": {
+            "type": "string",
+            "description": "The description; `\"\"` when none."
+          },
+          "age": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The age, only when there is one."
+          },
+          "site_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The site's name, only when there is one."
+          },
+          "extra_snippets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The extra snippets; empty when none."
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "description",
+          "extra_snippets"
+        ],
+        "description": "One cleaned result, its fields in C-6.1's order."
       }
     },
     "securitySchemes": {

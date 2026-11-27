@@ -55,6 +55,8 @@ pub(crate) enum Tag {
     OnComputer,
     /// SPEC.md section 20.
     Pages,
+    /// SPEC.md section 23.
+    Search,
     /// COMPATIBILITY.md section 7.
     Status,
     /// ENHANCEMENTS.md section 2.
@@ -78,6 +80,7 @@ impl Tag {
             Self::Downloads => "Downloads",
             Self::OnComputer => "Models already on the computer",
             Self::Pages => "The web pages",
+            Self::Search => "Live transcription and web search",
             Self::Status => "Profiles, status and progress",
             Self::Docs => "Docs generated from the code",
         }

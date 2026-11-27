@@ -162,3 +162,31 @@ export interface Variable {
   hint: string | null;
   used_by: string[];
 }
+
+/** C-6.1's answer. */
+export interface WebSearchReply {
+  query: string;
+  results: WebSearchResult[];
+}
+
+/** A web search (C-6.1). */
+export interface WebSearchRequest {
+  query: string;
+  count?: number | null;
+  country?: string | null;
+  exclude_domains?: string[] | null;
+  freshness?: string | null;
+  include_domains?: string[] | null;
+  safesearch?: string | null;
+  search_lang?: string | null;
+}
+
+/** One cleaned result, its fields in C-6.1's order. */
+export interface WebSearchResult {
+  title: string;
+  url: string;
+  description: string;
+  extra_snippets: string[];
+  age?: string | null;
+  site_name?: string | null;
+}

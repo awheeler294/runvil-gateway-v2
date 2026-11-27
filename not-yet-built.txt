@@ -37,9 +37,7 @@ S-1.26  partly built: the Settings page's stop button (S-20.28); the tray's Quit
 S-2.4  partly built: the checks when an edit is applied (S-2.9); the path checks of S-2.18 and S-2.19 for the paths still listed there; S-12's other card checks
 S-2.6  partly built: `server.lan_access`'s `addresses` (S-2.28), `local.scan_dirs`' `folders` (S-19.18), `server.public_tunnel`'s report (S-3.21), entries for local models' settings other than `env`
 S-2.7  partly built: `force` is not read (choosing the embedding model, S-15.39, is not built); the page's new entry for a model found on disk (S-20.30) comes with the page
-S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `local.scan_dirs`, `model_storage_dir`, `embedding_model`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); web search, aliases and favourites have nothing to rebuild until they are built; `POST /admin/queue/cancel` stopping an apply (feature 18)
-S-2.13  partly built: the store, the key file, the Gateway's own saved key, keys staged (`gateway.secrets.toml.next`) and moved into the store by an apply, and the Hugging Face token's and the connections' keys used without a restart are built; the web search's key comes with the web search (S-23.8)
-S-2.14  partly built: unreadable saved keys read as "must be entered again", with a warning naming each, the list is kept for the page, `GET /admin/config` and `GET /admin/endpoints` show them as `status: "reenter"`, a staged edit keeps them or stages a new key, and the apply makes a new key take effect for the Hugging Face token and the connections; the web search's key comes with the web search (S-23.8)
+S-2.9  partly built: steps 1, 3 and 4 are built, except that changes to `server.lan_access` and `lan_port` (step 2, S-2.28), `local.scan_dirs`, `model_storage_dir`, `embedding_model`, `[hf] cache_dir` and `token` still wait for the next start (answering `restart_required`); aliases and favourites have nothing to rebuild until they are built; `POST /admin/queue/cancel` stopping an apply (feature 18)
 S-2.16  partly built: refusing a `cache_dir` or `model_storage_dir` by S-2.20, and by S-2.19's resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); the other files and folders listed there come with their own sections (hf-cache-history.toml, download-folders.toml, whisper.cpp, engines)
 S-2.17  partly built: the earlier locations in `hf-cache-history.toml` (feature 26f)
 S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `--scan-dir`, `[hf] cache_dir`, `chat_template_file`, the file options of `extra_args` (S-11.15 step 6), the folder browser and the settings file's own path are refused from their text; not yet `RUNVIL_LLAMA_SERVER`, model sources and their projectors, adapters and download folders
@@ -50,14 +48,14 @@ S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet 
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir` and `llama_server_path` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21), and `scan_dirs` for S-19's own checks
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
-S-2.27  partly built: the sections are read and checked, and connections and online models take effect at apply; web search (S-23.8) and speech (S-23.2, S-23.3) are not built
+S-2.27  partly built: the sections are read and checked, and connections, online models and web search take effect at apply; speech (S-23.2, S-23.3) is not built
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
 S-2.32  partly built: the keys with an effect have it only as their sections are built
 S-2.33  partly built: the shared safe writer is built and used for every settings file but the named-key file (S-3.16), which comes with its feature
 S-3.1  partly built: comparing the key with the named keys (S-3.16)
-S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, web search, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /v1/models/{id}`, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; a trailing `/` (S-9.1); the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
@@ -90,7 +88,7 @@ S-4.12
 S-4.13
 S-4.14
 S-4.15  partly built: only the relay's tag (S-17.11); `/health`'s full body (`models`, `hf_relay`, `version`) waits for feature 14 (D-107)
-S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on (the other model routes are not built); the Anthropic routes' shape (S-4.8)
+S-4.18  partly built: only `POST /v1/chat/completions` passes the model server's errors on in full (web search passes the provider's status and code, its message comes in milestone 16.28; the other model routes are not built); the Anthropic routes' shape (S-4.8)
 S-4.19
 S-5.1
 S-5.3
@@ -640,8 +638,7 @@ S-23.4
 S-23.5
 S-23.6
 S-23.7
-S-23.8  partly built: the section is read and checked, and the search it sets up, with its key, is in the settings in effect from start-up and each apply; the search route is not built (S-23.9, C-6.1)
-S-23.9  partly built: steps 1 and 2 (the request's checks and its defaults) and step 4 (the results cleaned), except reading each result's title, description, age, extra snippets and site name from Brave's answer (the spec does not name Brave's fields; they wait for owner question 2 in PLAN-31.md, so they read as nothing for now); asking the provider (step 3) and its 25-second limit, the route and its errors (milestones 16.27 and 16.28)
+S-23.9  partly built: reading each result's title, description, age, extra snippets and site name from Brave's answer (the spec does not name Brave's fields; they wait for owner question 2 in PLAN-31.md, so they read as nothing for now); the provider's own error message (only its status and code are passed on), redirects, a caller going away stopping the call, and the outside tests of the failures (milestone 16.28)
 S-23.10
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
@@ -654,8 +651,8 @@ C-3.10  partly built: the Linux and macOS login entries (stage 6, other platform
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
 C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); speech-to-text entries are not built (C-5.1)
-C-6.1  partly built: the reply's shape, built from the cleaned results; the route itself (milestone 16.27), the results' title, description, age, extra snippets and Brave's site name read from Brave's answer (owner question 2), and the outside test with the real `GatewaySearch` (milestone 16.29)
-C-6.2  partly built: the request checks behind the 400 `malformed_request`; the route itself, with its 404 `not_found`, its 400 and the provider's errors (milestones 16.27 and 16.28)
+C-6.1  partly built: the results' title, description, age, extra snippets and Brave's site name read from Brave's answer (owner question 2), and the outside test with the real `GatewaySearch` (milestone 16.29)
+C-6.2  partly built: the provider's errors with their messages (milestone 16.28); the client's backend error seen through the real `GatewaySearch` (milestone 16.29)
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.4
@@ -664,7 +661,7 @@ C-9.1
 C-9.2
 C-9.3
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
-C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found`, the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning` and `model_loading`); every other row
+C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats check it, S-16.5; local requests do not yet)
 C-12.3  partly built: its speech models (S-23)
 C-13.1

@@ -365,7 +365,7 @@ fn sheets(
 }
 
 /// The chat relay, keeping to the settings' limits, with their connections
-/// and online models (S-16).
+/// and online models (S-16) and the web search (S-23.8).
 fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, String> {
     let relay = crate::chat::Relay::new(crate::chat::Limits::from_seconds(
         settings.keepalive_seconds,
@@ -373,6 +373,7 @@ fn relay(settings: &crate::settings::Settings) -> Result<crate::chat::Relay, Str
         settings.stream_stall_seconds,
     ))?;
     relay.providers.set(settings.online.clone());
+    relay.search.set(settings.web_search.clone());
     Ok(relay)
 }
 

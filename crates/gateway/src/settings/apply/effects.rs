@@ -75,6 +75,7 @@ pub(crate) fn take_effect(
         secrets.hide(key);
     }
     gate.chat.providers.set(after.online.clone());
+    gate.chat.search.set(after.web_search.clone());
     gate.library.set_local_models(after.local_models.clone());
     for model in &after.local_models {
         gate.models.know(&model.name);

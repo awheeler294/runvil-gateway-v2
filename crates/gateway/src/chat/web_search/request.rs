@@ -17,11 +17,6 @@
 //! `max_count` (decision 492); `freshness` and `safesearch` left out take
 //! the configured defaults, none when those are `""`.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the search route uses it (milestone 16.27)")
-)]
-
 use serde_json::{Map, Value};
 
 use crate::settings::web_search::{WebSearch, is_freshness};

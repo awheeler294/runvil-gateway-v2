@@ -62,3 +62,5 @@ on what's new. Newest last.
   Behind the scenes, the Gateway now reads the web search settings and key (re-read at each Apply, never written to the log) and checks a search request's values; the search itself comes in 16.27.
 - **16.26, feature 31 part b: web search results cleaned.**
   Behind the scenes, search results are now read and tidied (markup and tracking removed, lengths limited, your domain lists and per-site limit applied); reading Brave's titles and descriptions waits for your answer about Brave's pages.
+- **16.27, feature 31 part c: the web search route.**
+  The Gateway now answers web searches (`/v1/tools/web_search`) through Brave with your key, within its time limits, for apps on this computer; tested only against a stand-in Brave. Titles and descriptions wait for your answer about Brave's pages.

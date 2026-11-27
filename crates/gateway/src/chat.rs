@@ -69,6 +69,9 @@ pub(crate) struct Relay {
     /// The connections and online models, and the client for providers
     /// (section 16).
     pub(crate) providers: online::Providers,
+    /// The web search in effect and the client for its provider
+    /// (`POST /v1/tools/web_search`, S-23.9).
+    pub(crate) search: web_search::Search,
 }
 
 impl Relay {
@@ -85,6 +88,7 @@ impl Relay {
             client,
             limits: std::sync::RwLock::new(limits),
             providers: online::Providers::new()?,
+            search: web_search::Search::new()?,
         })
     }
 

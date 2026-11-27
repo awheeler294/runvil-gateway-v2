@@ -8,11 +8,6 @@
 //! owner's question 2 in PLAN-31.md ([`unnamed_fields`]). Until then those
 //! fields read as nothing.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the search route uses it (milestone 16.27)")
-)]
-
 use axum::http::StatusCode;
 use serde_json::{Map, Value};
 

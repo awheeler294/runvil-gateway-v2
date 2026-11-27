@@ -10,11 +10,6 @@
 //! typographic quotes and dashes, `&hellip;`); an unknown or broken one,
 //! or a numeric one for a control character, is left as written. Each is decoded once, so `&amp;lt;` reads `&lt;`.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the search route uses it (milestone 16.27)")
-)]
-
 /// The named references decoded (decision 494).
 const NAMED: [(&str, char); 13] = [
     ("amp", '&'),

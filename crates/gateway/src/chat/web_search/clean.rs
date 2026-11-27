@@ -18,14 +18,10 @@
 //! the provider wrote it; it is only parsed to check it. `age` and
 //! `site_name` are left out of the reply when empty after cleaning.
 
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the search route uses it (milestone 16.27)")
-)]
-
 use std::collections::HashMap;
 
 use reqwest::Url;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::answer::Found;
@@ -49,7 +45,8 @@ const LINK: usize = 2048;
 const TRACKING: [&str; 4] = ["fbclid", "gclid", "mc_cid", "mc_eid"];
 
 /// C-6.1's answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "WebSearchReply")]
 pub(crate) struct Reply {
     /// The trimmed query.
     pub(crate) query: String,
@@ -58,7 +55,8 @@ pub(crate) struct Reply {
 }
 
 /// One cleaned result, its fields in C-6.1's order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "WebSearchResult")]
 pub(crate) struct Hit {
     /// The title; `""` when none.
     pub(crate) title: String,

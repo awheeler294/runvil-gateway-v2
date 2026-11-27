@@ -70,7 +70,8 @@ export interface Routes {
     | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/shutdown"
-    | "/v1/chat/completions";
+    | "/v1/chat/completions"
+    | "/v1/tools/web_search";
   PUT:
     | `/admin/aliases/${string}`
     | "/admin/config"
