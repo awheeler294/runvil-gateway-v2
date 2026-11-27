@@ -4,11 +4,14 @@
 
 use std::fs;
 
+use swap_installer::ask::{Answer, Topic};
 use swap_installer::find::{BACKUP, GATEWAY, NEW, WORKSHOP};
 use swap_installer::swap::{self, InPlace, Move};
 use swap_installer::{Outcome, payload};
 
-use crate::support::{Stage, WORKSHOPS, WORKSHOPS_UPDATED, dated_backup, ours, workshop_install};
+use crate::support::{
+    Stage, WORKSHOPS, WORKSHOPS_UPDATED, append, dated_backup, ours, workshop_install, yes,
+};
 
 #[test]
 fn the_first_swap_keeps_workshops_gateway_as_the_backup() {
@@ -16,7 +19,13 @@ fn the_first_swap_keeps_workshops_gateway_as_the_backup() {
     workshop_install(&stage);
     let before = stage.snapshot();
     let (outcome, asked) = stage.run(&ours("build 1"), true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert!(
         outcome
             .message()
@@ -58,11 +67,11 @@ fn a_damaged_installer_changes_nothing() {
     let stage = Stage::new("damaged");
     workshop_install(&stage);
     let before = stage.snapshot();
-    let mut file = payload::append(b"stand-in installer program", &ours("build 1"));
+    let mut file = append(b"stand-in installer program", &ours("build 1"));
     file[30] ^= 0x01;
     let installer = stage.root().join("Swap.exe");
     fs::write(&installer, file).unwrap();
-    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |_| true);
+    let outcome = swap_installer::run(&installer, &stage.environment(), &mut yes);
     assert_eq!(outcome, Outcome::Damaged);
     assert_eq!(
         outcome.message(),
@@ -77,7 +86,13 @@ fn a_second_swap_with_another_build_leaves_the_backup_alone() {
     workshop_install(&stage);
     stage.run(&ours("build 1"), true);
     let (outcome, asked) = stage.run(&ours("build 2"), true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert_eq!(asked.len(), 1, "{asked:?}");
     assert_eq!(stage.read(GATEWAY), ours("build 2"));
     assert_eq!(stage.read(BACKUP), WORKSHOPS);
@@ -86,6 +101,8 @@ fn a_second_swap_with_another_build_leaves_the_backup_alone() {
 
 #[test]
 fn the_same_build_already_in_place_changes_nothing() {
+    // Run again with --yes's answers: it offers to switch back, and --yes
+    // never does.
     let stage = Stage::new("already_in_place");
     workshop_install(&stage);
     stage.run(&ours("build 1"), true);
@@ -94,11 +111,13 @@ fn the_same_build_already_in_place_changes_nothing() {
     assert_eq!(
         outcome,
         Outcome::AlreadyInPlace {
-            folder: stage.install()
+            folder: stage.install(),
+            backup: true
         }
     );
     assert!(outcome.succeeded());
-    assert!(asked.is_empty());
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert!(asked[0].contains("Switch back"), "{asked:?}");
     assert_eq!(stage.snapshot(), before);
 }
 
@@ -115,7 +134,8 @@ fn after_a_runvil_update_the_older_backup_is_kept_under_a_dated_name() {
     assert_eq!(
         outcome,
         Outcome::Done {
-            kept_older: Some(stage.file(&dated))
+            kept_older: Some(stage.file(&dated)),
+            runvil_copy: None
         }
     );
     assert!(
@@ -144,7 +164,8 @@ fn an_unmarked_gateway_in_place_never_overwrites_the_backup() {
         matches!(
             outcome,
             Outcome::Done {
-                kept_older: Some(_)
+                kept_older: Some(_),
+                ..
             }
         ),
         "{outcome:?}"
@@ -161,7 +182,7 @@ fn an_older_backup_is_never_overwritten_by_another_dated_one() {
     stage.put(BACKUP, WORKSHOPS);
     let stamp = "2026-11-27-031500";
     stage.put(&format!("{BACKUP}.{stamp}"), b"an even older backup");
-    let payload = payload::parse(&payload::append(b"x", &ours("build 1"))).unwrap();
+    let payload = payload::parse(&append(b"x", &ours("build 1"))).unwrap();
     let found = swap::read_state(&stage.install(), &payload).unwrap();
     let kept = swap::put_in(&stage.install(), &payload, found, stamp).unwrap();
     let kept = kept.unwrap();
@@ -178,23 +199,24 @@ fn a_new_gateway_without_a_backup_asks_before_going_on() {
     let stage = Stage::new("no_backup");
     stage.put(GATEWAY, &ours("build 1"));
     let before = stage.snapshot();
-    let mut answers = [true, false].into_iter();
-    let installer = stage.installer(&ours("build 2"));
-    let mut asked = Vec::new();
-    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |question| {
-        asked.push(question.to_owned());
-        answers.next().unwrap()
-    });
+    let (outcome, asked) = stage.run_with(&ours("build 2"), &[Answer::Yes, Answer::No]);
     assert!(
         matches!(outcome, Outcome::NotConfirmed { .. }),
         "{outcome:?}"
     );
     assert_eq!(asked.len(), 2);
-    assert!(asked[1].contains("Runvil reinstall"), "{asked:?}");
+    assert_eq!(asked[1].topic, Topic::NoBackup);
+    assert!(asked[1].text.contains("Runvil reinstall"), "{asked:?}");
     assert_eq!(stage.snapshot(), before);
 
     let (outcome, asked) = stage.run(&ours("build 2"), true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert_eq!(asked.len(), 2);
     assert_eq!(stage.read(GATEWAY), ours("build 2"));
     assert!(!stage.file(BACKUP).exists());
@@ -205,7 +227,13 @@ fn a_kept_original_with_no_gateway_in_place_gets_the_new_one() {
     let stage = Stage::new("only_original_swap");
     stage.put(BACKUP, WORKSHOPS);
     let (outcome, _) = stage.run(&ours("build 1"), true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert_eq!(stage.read(GATEWAY), ours("build 1"));
     assert_eq!(stage.read(BACKUP), WORKSHOPS);
 }
@@ -229,7 +257,7 @@ fn something_in_the_way_of_the_new_file_changes_nothing() {
 #[test]
 fn the_states_are_told_apart() {
     let stage = Stage::new("states");
-    let payload = payload::parse(&payload::append(b"x", &ours("build 1"))).unwrap();
+    let payload = payload::parse(&append(b"x", &ours("build 1"))).unwrap();
     let state_of = |stage: &Stage| swap::read_state(&stage.install(), &payload).unwrap();
     stage.put(BACKUP, WORKSHOPS);
     let found = state_of(&stage);
@@ -298,10 +326,10 @@ fn files_changed_while_it_waited_stop_it_with_nothing_changed() {
     let stage = Stage::new("changed_meanwhile");
     workshop_install(&stage);
     let installer = stage.installer(&ours("build 1"));
-    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |_| {
+    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |question| {
         // Runvil updated itself while the question was open.
         stage.put(GATEWAY, WORKSHOPS_UPDATED);
-        true
+        yes(question)
     });
     assert_eq!(
         outcome,
@@ -394,7 +422,13 @@ fn a_half_written_new_file_is_written_again() {
     let whole = ours("build 1");
     stage.put(NEW, &whole[..whole.len() / 2]);
     let (outcome, _) = stage.run(&whole, true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert_eq!(stage.read(GATEWAY), whole);
     assert_eq!(stage.read(BACKUP), WORKSHOPS);
     assert!(!stage.file(NEW).exists());

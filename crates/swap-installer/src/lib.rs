@@ -1,53 +1,64 @@
 //! The Windows swap installer (PLAN-SWAP-INSTALLER.md): puts the new Runvil
 //! Gateway, carried at the end of the program's own file ([`payload`]), in
 //! place of Workshop's own `runvil-gateway.exe` in an existing Runvil
-//! install, keeping Workshop's as `runvil-gateway.exe.original`.
+//! install, keeping Workshop's as `runvil-gateway.exe.original`; run again,
+//! it offers to switch back.
 //!
 //! [`run`] goes through the plan's steps in order: the file checks itself,
-//! finds Runvil ([`find`]), looks at what is in place ([`swap`]), asks,
-//! makes sure nothing runs from that folder ([`running`]), then puts the new
-//! Gateway in, putting everything back on a failure. It never stops or
-//! starts a program, never writes the registry, never deletes or overwrites
-//! a backup (an older one is kept under a dated name), and never touches
-//! the `.runvil` folder.
+//! finds Runvil ([`find`]), looks at what is in place ([`swap`]), asks
+//! ([`ask`]; Windows message boxes in release builds, [`window`]), makes
+//! sure nothing runs from that folder ([`running`]; "Retry" while something
+//! does), offers to copy the `.runvil` folder ([`runvil_copy`]), then puts
+//! the new Gateway in, or Workshop's own back, putting everything back on a
+//! failure. It never stops or starts a program, never writes the registry,
+//! never deletes or overwrites a backup (an older one is kept under a dated
+//! name), and only ever reads the `.runvil` folder.
 //!
 //! Test builds (debug assertions on) first check every folder it could use
 //! with the test safeguard ([`safeguard`]): each must be inside the
-//! temporary folder, and never the real `%LOCALAPPDATA%\Runvil`.
+//! temporary folder, and never the real `%LOCALAPPDATA%\Runvil` or the real
+//! `.runvil`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[cfg(all(test, not(debug_assertions)))]
 compile_error!("test builds need debug assertions on, so the test safeguard is compiled in");
 
+pub mod ask;
 pub mod cli;
 pub mod find;
 pub mod messages;
 mod paths;
 pub mod payload;
 pub mod running;
+pub mod runvil_copy;
 #[cfg(debug_assertions)]
 pub mod safeguard;
 pub mod swap;
+#[cfg(windows)]
+pub mod window;
 
 pub use find::Environment;
 pub use messages::Outcome;
 
+use ask::{Answer, Question, Topic};
 use find::Found;
+use payload::Payload;
 use running::Use;
-use swap::{InPlace, Stopped};
+use swap::{InPlace, State, Stopped};
 
 /// Puts the Gateway inside `installer` (the program's own file) into the
-/// Runvil install `environment` leads to. `ask` gets each question and
-/// answers yes (`true`) or no; a no changes nothing.
+/// Runvil install `environment` leads to, or, when it is there already,
+/// offers to put Workshop's own back. `ask` gets each question and answers
+/// with one of its buttons; an answer it does not offer counts as the one
+/// that changes nothing.
 pub fn run(
     installer: &Path,
     environment: &Environment,
-    ask: &mut dyn FnMut(&str) -> bool,
+    ask: &mut dyn FnMut(&Question) -> Answer,
 ) -> Outcome {
     #[cfg(debug_assertions)]
-    if let Err(reason) = safeguard::check(&environment.candidates(), &safeguard::System::current())
-    {
+    if let Err(reason) = safeguard::check(&environment.places(), &safeguard::System::current()) {
         return Outcome::Refused { reason };
     }
     let Ok(payload) = payload::read(installer) else {
@@ -70,28 +81,196 @@ pub fn run(
             };
         }
     };
-    if state.gateway == (InPlace::Ours { same_build: true }) {
-        return Outcome::AlreadyInPlace { folder };
-    }
-    let question = messages::put_in_question(&folder);
-    if !ask(&question) {
-        return Outcome::NotConfirmed { question };
-    }
-    if let Some(busy) = busy(running::check_folder(&folder)) {
-        return busy;
-    }
-    if matches!(state.gateway, InPlace::Ours { .. }) && !state.backup {
-        let warning = messages::no_backup_warning(&folder);
-        if !ask(&warning) {
-            return Outcome::NotConfirmed { question: warning };
-        }
+    let build = messages::build_name(payload.made());
+    let choice = match choose(&folder, &build, state, ask) {
+        Ok(choice) => choice,
+        Err(outcome) => return outcome,
+    };
+    if let Some(stop) = wait_until_free(&folder, ask) {
+        return stop;
     }
     let stamp = swap::stamp(time::OffsetDateTime::now_utc());
-    match swap::put_in(&folder, &payload, state, &stamp) {
-        Ok(kept_older) => Outcome::Done { kept_older },
-        Err(Stopped::Changed) => Outcome::ChangedMeanwhile { folder },
-        Err(Stopped::Busy(found)) => busy(found).unwrap_or(Outcome::StillRunning),
-        Err(Stopped::Failed(detail)) => Outcome::Failed { detail },
+    match choice {
+        Choice::PutIn => put_in(&folder, &payload, state, environment, &stamp, ask),
+        Choice::SwitchBack => match swap::switch_back(&folder, &payload, state, &stamp) {
+            Ok(()) => Outcome::SwitchedBack {
+                runvil_copy: environment
+                    .dot_runvil
+                    .as_deref()
+                    .and_then(runvil_copy::newest),
+            },
+            Err(stopped) => stopped_outcome(&folder, stopped, |detail| Outcome::SwitchBackFailed {
+                detail,
+            }),
+        },
+    }
+}
+
+/// What the person chose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Choice {
+    /// Put this new Gateway in.
+    PutIn,
+    /// Put Workshop's own Gateway back.
+    SwitchBack,
+}
+
+/// Asks `question` and takes the answer, counting one its box does not
+/// offer as the one that changes nothing.
+fn answer(ask: &mut dyn FnMut(&Question) -> Answer, question: &Question) -> Answer {
+    let given = ask(question);
+    if question.buttons().offers(given) {
+        given
+    } else {
+        question.buttons().declined()
+    }
+}
+
+/// The first question, from what is in place (step 3, and "When run
+/// again"); an outcome when the run ends here.
+fn choose(
+    folder: &Path,
+    build: &str,
+    state: State,
+    ask: &mut dyn FnMut(&Question) -> Answer,
+) -> Result<Choice, Outcome> {
+    let not_confirmed = |question: Question| Outcome::NotConfirmed {
+        question: question.text,
+    };
+    match (state.gateway, state.backup) {
+        (InPlace::Ours { same_build: true }, backup) => {
+            let in_place = Outcome::AlreadyInPlace {
+                folder: folder.to_path_buf(),
+                backup,
+            };
+            if !backup {
+                return Err(in_place);
+            }
+            let question = Question::new(
+                Topic::SwitchBack,
+                messages::switch_back_question(folder, build),
+            );
+            match answer(ask, &question) {
+                Answer::Yes => Ok(Choice::SwitchBack),
+                _ => Err(in_place),
+            }
+        }
+        (InPlace::Ours { same_build: false } | InPlace::Nothing, true) => {
+            let question = if state.gateway == InPlace::Nothing {
+                Question::new(
+                    Topic::PutInOrPutBack,
+                    messages::put_in_or_put_back_question(folder, build),
+                )
+            } else {
+                Question::new(
+                    Topic::UpdateOrSwitchBack,
+                    messages::update_or_switch_back_question(folder, build),
+                )
+            };
+            match answer(ask, &question) {
+                Answer::Yes => Ok(Choice::PutIn),
+                Answer::No => Ok(Choice::SwitchBack),
+                _ => Err(not_confirmed(question)),
+            }
+        }
+        _ => {
+            let question = Question::new(Topic::PutIn, messages::put_in_question(folder, build));
+            match answer(ask, &question) {
+                Answer::Yes => Ok(Choice::PutIn),
+                _ => Err(not_confirmed(question)),
+            }
+        }
+    }
+}
+
+/// Step 4: waits until neither the Gateway nor Workshop runs from
+/// `folder`, asking "Retry" each time one does; never stops a program. An
+/// outcome when the run ends here.
+fn wait_until_free(folder: &Path, ask: &mut dyn FnMut(&Question) -> Answer) -> Option<Outcome> {
+    loop {
+        match running::check_folder(folder) {
+            Use::Free => return None,
+            Use::Running => {
+                let question =
+                    Question::new(Topic::StillRunning, messages::still_running_question());
+                if answer(ask, &question) != Answer::Retry {
+                    return Some(Outcome::StillRunning);
+                }
+            }
+            Use::CannotCheck { file, error } => return Some(Outcome::CannotCheck { file, error }),
+        }
+    }
+}
+
+/// Steps 5 and 6, after the "nothing running" check: the warning when
+/// Workshop's own was not kept, the offer to copy `.runvil`, the swap.
+fn put_in(
+    folder: &Path,
+    payload: &Payload,
+    state: State,
+    environment: &Environment,
+    stamp: &str,
+    ask: &mut dyn FnMut(&Question) -> Answer,
+) -> Outcome {
+    if matches!(state.gateway, InPlace::Ours { .. }) && !state.backup {
+        let warning = Question::new(Topic::NoBackup, messages::no_backup_warning(folder));
+        if answer(ask, &warning) != Answer::Yes {
+            return Outcome::NotConfirmed {
+                question: warning.text,
+            };
+        }
+    }
+    let runvil_copy = match offer_copy(environment, stamp, ask) {
+        Ok(copy) => copy,
+        Err(outcome) => return outcome,
+    };
+    match swap::put_in(folder, payload, state, stamp) {
+        Ok(kept_older) => Outcome::Done {
+            kept_older,
+            runvil_copy,
+        },
+        Err(stopped) => stopped_outcome(folder, stopped, |detail| Outcome::Failed { detail }),
+    }
+}
+
+/// Offers to copy the `.runvil` folder, when there is one (question 4);
+/// the copy, or an outcome when the run ends here.
+fn offer_copy(
+    environment: &Environment,
+    stamp: &str,
+    ask: &mut dyn FnMut(&Question) -> Answer,
+) -> Result<Option<PathBuf>, Outcome> {
+    let Some(dot_runvil) = environment
+        .dot_runvil
+        .as_deref()
+        .filter(|folder| folder.is_dir())
+    else {
+        return Ok(None);
+    };
+    let question = Question::new(
+        Topic::CopyRunvil,
+        messages::copy_runvil_question(dot_runvil),
+    );
+    match answer(ask, &question) {
+        Answer::Yes => runvil_copy::make(dot_runvil, stamp)
+            .map(Some)
+            .map_err(|detail| Outcome::RunvilCopyFailed { detail }),
+        Answer::No => Ok(None),
+        _ => Err(Outcome::NotConfirmed {
+            question: question.text,
+        }),
+    }
+}
+
+/// The outcome when a swap or a switch back stopped; `failed` words a
+/// failed step.
+fn stopped_outcome(folder: &Path, stopped: Stopped, failed: fn(String) -> Outcome) -> Outcome {
+    match stopped {
+        Stopped::Changed => Outcome::ChangedMeanwhile {
+            folder: folder.to_path_buf(),
+        },
+        Stopped::Busy(found) => busy(found).unwrap_or(Outcome::StillRunning),
+        Stopped::Failed(detail) => failed(detail),
     }
 }
 

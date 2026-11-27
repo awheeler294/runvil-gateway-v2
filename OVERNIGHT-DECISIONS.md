@@ -2955,3 +2955,33 @@ The owner is asleep; these are within the spec and easy to change later.
    out of an Anthropic chat goes to LATER.md. (9) A web search `base_url`
    with plain `http://` is refused unless it is on this computer, so the
    Brave key never travels unencrypted (SPEC-QUESTIONS.md row 52).
+
+531. **The owner's answers of 2026-11-27 (morning):** (1) a model folder
+   not checked within 5 seconds shows "Slow" (16.48, S-19.41). (2) Helpers
+   may read Brave's one documentation page describing each web result's
+   fields, only for the age and site-name field names (CLAUDE.md). (3) The
+   Gateway asks Brave for snippets (`extra_snippets=true`; SPEC-QUESTIONS.md
+   row 55). (4) The swap installer never deletes or overwrites a backup; an
+   older backup is kept under a dated name (16.30, as built). (5) The swap
+   installer only accepts a folder that also holds `runvil-workshop.exe`
+   (16.30, as built).
+
+532. **Settings > API: "Expand all" and "Collapse all" (the owner, 2026-11-27,
+   no sketch needed):** two buttons beside the filter box, on both the Routes
+   and Settings reference tabs, fitted to the current look. The Settings
+   reference's section cards become collapsible like the route groups for
+   this (replacing 16.42's "cards cannot be opened or closed"). Built with the
+   next milestone that touches the page (16.48).
+
+533. **API becomes its own menu item (the owner, 2026-11-27):** the left
+   menu is Local, Remote, Profiles, Logs, API, Settings. What 16.41 to 16.43
+   built as Settings > API moves out of Settings into the API item, with the
+   next milestone that touches the page (16.48); `/docs` keeps working.
+   Recorded in ROADMAP-ORDER.md; SPEC-QUESTIONS.md row 56 for the spec side.
+
+534. **One unsafe function for the installer's message box (the owner,
+   2026-11-27):** allowed, limited to the single `MessageBoxW` call in
+   `crates/swap-installer/src/window/show.rs` (release builds only), with a
+   written reason (`#[expect(unsafe_code, reason)]` and a SAFETY comment),
+   checked in review (16.31's review found it correct). That one file is on
+   xtask's unsafe allowlist; nothing else.

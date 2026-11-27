@@ -41,12 +41,33 @@ impl Failure {
             format!("{}. Everything was put back as it was.", self.step)
         } else {
             format!(
-                "{}. These could not be put back: {}. Reinstall Runvil if Workshop cannot start \
-                 its Gateway.",
+                "{}. These could not be put back: {}. Run this file again (it finishes a \
+                 half-done change), or reinstall Runvil if Workshop cannot start its Gateway.",
                 self.step,
                 self.not_put_back.join("; ")
             )
         }
+    }
+}
+
+/// What a failed move's `error` means, in plain words: a drive that cannot
+/// make file links (FAT32, exFAT, some network drives: Windows says
+/// `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`) is said so, any other
+/// error as Windows words it.
+#[must_use]
+pub fn in_plain_words(error: &io::Error) -> String {
+    /// `ERROR_INVALID_FUNCTION` and `ERROR_NOT_SUPPORTED`.
+    const NO_LINKS: [i32; 2] = [1, 50];
+    if cfg!(windows)
+        && error
+            .raw_os_error()
+            .is_some_and(|code| NO_LINKS.contains(&code))
+    {
+        "the drive it is on cannot make file links, which this file needs to rename files \
+         safely (NTFS drives, where Windows keeps %LOCALAPPDATA%, can)"
+            .to_owned()
+    } else {
+        error.to_string()
     }
 }
 
@@ -84,18 +105,20 @@ pub fn apply(moves: &[Move]) -> Result<(), Failure> {
                 .filter_map(|done| {
                     move_file(&done.to, &done.from).err().map(|error| {
                         format!(
-                            "{} (still named {}: {error})",
+                            "{} (still named {}: {})",
                             done.from.display(),
-                            done.to.display()
+                            done.to.display(),
+                            in_plain_words(&error)
                         )
                     })
                 })
                 .collect();
             return Err(Failure {
                 step: format!(
-                    "{} could not be renamed to {} ({error})",
+                    "{} could not be renamed to {} ({})",
                     step.from.display(),
-                    step.to.display()
+                    step.to.display(),
+                    in_plain_words(&error)
                 ),
                 not_put_back,
             });

@@ -12,9 +12,14 @@ use crate::workspace::{Crate, has_section, read, rust_files, shown, value};
 /// object of S-1.22 (`llama::job`, through windows-sys, PLAN.md list). In
 /// `gateway-conformance` only the `ctrl-c` helper may, to send Ctrl+C to
 /// one test Gateway's own process group (S-1.24; the owner's OK,
-/// 2026-11-21).
-pub(crate) const UNSAFE_ALLOWED: &[&str] =
-    &["gateway", "crates/gateway-conformance/src/bin/ctrl-c.rs"];
+/// 2026-11-21). In `swap-installer` only its one message-box call may
+/// (16.31; Windows message boxes, OVERNIGHT-DECISIONS.md 512 item 5),
+/// compiled into release builds only.
+pub(crate) const UNSAFE_ALLOWED: &[&str] = &[
+    "gateway",
+    "crates/gateway-conformance/src/bin/ctrl-c.rs",
+    "crates/swap-installer/src/window/show.rs",
+];
 
 /// The most lines a Rust file may have.
 pub(crate) const MAX_LINES: usize = 500;

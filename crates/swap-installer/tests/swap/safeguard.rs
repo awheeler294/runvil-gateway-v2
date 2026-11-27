@@ -9,12 +9,13 @@ use std::path::PathBuf;
 use swap_installer::safeguard::{self, MESSAGE_START, System};
 use swap_installer::{Environment, Outcome};
 
-use crate::support::Stage;
+use crate::support::{Stage, declined};
 
 fn system(stage: &Stage) -> System {
     System {
         temp_dir: std::env::temp_dir(),
         real_local_app_data: Some(stage.root().join("real-local")),
+        real_home: Some(stage.root().join("real-home")),
     }
 }
 
@@ -34,6 +35,26 @@ fn the_real_runvil_folder_is_refused() {
     assert!(refused.contains("real"), "{refused}");
     let upper = PathBuf::from(real.display().to_string().to_uppercase());
     assert!(safeguard::check(&[upper], &system(&stage)).is_err());
+}
+
+#[test]
+fn the_real_dot_runvil_folder_is_refused() {
+    let stage = Stage::new("real_dot_runvil_refused");
+    let real = stage.root().join("real-home").join(".runvil");
+    let refused = safeguard::check(&[real], &system(&stage)).unwrap_err();
+    assert!(refused.starts_with(MESSAGE_START), "{refused}");
+    assert!(refused.contains("real"), "{refused}");
+    // The user folder holding it is refused too.
+    assert!(safeguard::check(&[stage.root().join("real-home")], &system(&stage)).is_err());
+}
+
+#[test]
+fn every_place_it_could_use_is_judged() {
+    let stage = Stage::new("places");
+    let environment = stage.environment();
+    let places = environment.places();
+    assert!(places.contains(&stage.install()), "{places:?}");
+    assert!(places.contains(&stage.dot_runvil()), "{places:?}");
 }
 
 #[test]
@@ -67,10 +88,29 @@ fn a_run_pointed_at_the_real_local_app_data_fails_outright() {
             ..stage.environment()
         },
     ] {
-        let outcome = swap_installer::run(&installer, &environment, &mut |_| false);
-        let Outcome::Refused { reason } = &outcome else {
-            panic!("{outcome:?}");
-        };
-        assert!(reason.starts_with(MESSAGE_START), "{reason}");
+        refused(&installer, &environment);
     }
+}
+
+#[test]
+fn a_run_pointed_at_the_real_dot_runvil_fails_outright() {
+    let stage = Stage::new("run_real_dot_runvil");
+    let Some(home) = dirs::home_dir() else {
+        return;
+    };
+    let installer = stage.root().join("Swap.exe");
+    std::fs::write(&installer, b"a damaged installer").unwrap();
+    let environment = Environment {
+        dot_runvil: Some(home.join(".runvil")),
+        ..stage.environment()
+    };
+    refused(&installer, &environment);
+}
+
+fn refused(installer: &std::path::Path, environment: &Environment) {
+    let outcome = swap_installer::run(installer, environment, &mut declined);
+    let Outcome::Refused { reason } = &outcome else {
+        panic!("{outcome:?}");
+    };
+    assert!(reason.starts_with(MESSAGE_START), "{reason}");
 }

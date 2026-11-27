@@ -111,10 +111,16 @@ fn unsafe_check_allows_one_listed_file_of_a_crate_only() {
 }
 
 #[test]
-fn unsafe_allowlist_names_the_gateway_and_only_the_ctrl_c_helper_file() {
+fn unsafe_allowlist_names_the_gateway_and_only_two_single_files() {
+    // The conformance crate's ctrl-c helper, and the swap installer's one
+    // message-box call (16.31).
     assert_eq!(
         crate::checks::UNSAFE_ALLOWED,
-        ["gateway", "crates/gateway-conformance/src/bin/ctrl-c.rs"]
+        [
+            "gateway",
+            "crates/gateway-conformance/src/bin/ctrl-c.rs",
+            "crates/swap-installer/src/window/show.rs"
+        ]
     );
 }
 

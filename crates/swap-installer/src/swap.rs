@@ -14,14 +14,17 @@
 //!
 //! A run that stops half-way (a crash, a power cut) leaves every file under
 //! one of its names, and running the installer again finishes the swap.
+//! Switching back ([`switch_back`]) follows the same rules.
 
+mod back;
 mod moves;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 
-pub use moves::{Failure, Move, apply, move_file};
+pub use back::switch_back;
+pub use moves::{Failure, Move, apply, in_plain_words, move_file};
 
 use crate::find::{BACKUP, GATEWAY, NEW};
 use crate::payload::{Payload, carries_mark, sha256};
@@ -162,21 +165,7 @@ pub fn put_in(
         }
         stopped
     };
-    // As late as possible: the folder as it is now, and nothing running.
-    match read_state(folder, payload) {
-        Ok(now) if now == state => {}
-        Ok(_) => return Err(give_up(Stopped::Changed)),
-        Err(error) => {
-            return Err(give_up(Stopped::Failed(format!(
-                "the Gateway in {} cannot be read ({error}). Nothing was changed.",
-                folder.display()
-            ))));
-        }
-    }
-    let found = running::check_folder(folder);
-    if found != Use::Free {
-        return Err(give_up(Stopped::Busy(found)));
-    }
+    check_again(folder, payload, state).map_err(give_up)?;
     let mut moves = Vec::new();
     let mut kept_older = None;
     let mut set_aside = None;
@@ -215,6 +204,25 @@ pub fn put_in(
         let _ = fs::remove_file(&earlier);
     }
     Ok(kept_older)
+}
+
+/// As late as possible before the first rename: the folder is as `state`
+/// read it, and nothing runs from it.
+fn check_again(folder: &Path, payload: &Payload, state: State) -> Result<(), Stopped> {
+    match read_state(folder, payload) {
+        Ok(now) if now == state => {}
+        Ok(_) => return Err(Stopped::Changed),
+        Err(error) => {
+            return Err(Stopped::Failed(format!(
+                "the Gateway in {} cannot be read ({error}). Nothing was changed.",
+                folder.display()
+            )));
+        }
+    }
+    match running::check_folder(folder) {
+        Use::Free => Ok(()),
+        found => Err(Stopped::Busy(found)),
+    }
 }
 
 /// Makes `new` hold the checked new Gateway: a matching file left by an

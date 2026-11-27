@@ -3,10 +3,10 @@
 
 use swap_installer::payload::{self, Damaged, END, FOOTER, MARK};
 
-use crate::support::ours;
+use crate::support::{made, ours};
 
 fn installer(gateway: &[u8]) -> Vec<u8> {
-    payload::append(b"stand-in installer program", gateway)
+    crate::support::append(b"stand-in installer program", gateway)
 }
 
 #[test]
@@ -97,4 +97,34 @@ fn the_new_gateway_carries_the_same_mark() {
 fn a_missing_installer_file_is_refused_as_damaged() {
     let missing = std::env::temp_dir().join("rgw-swap-no-such-installer.exe");
     assert!(payload::read(&missing).is_err());
+}
+
+#[test]
+fn the_date_the_file_was_made_is_read_back() {
+    let read = payload::parse(&installer(&ours("build 1"))).unwrap();
+    assert_eq!(read.made(), made());
+    // The footer of this format ends with its own end mark.
+    assert_eq!(&END, b"RUNVIL-SWAP-GW02");
+    assert_eq!(FOOTER, 8 + 32 + 8 + 16);
+}
+
+#[test]
+fn a_file_of_the_first_format_is_refused_as_damaged() {
+    // 16.30's footer had no date and ended with GW01.
+    let gateway = ours("build 1");
+    let mut file = b"stand-in installer program".to_vec();
+    file.extend_from_slice(&gateway);
+    file.extend_from_slice(&payload::sha256(&gateway));
+    file.extend_from_slice(&(gateway.len() as u64).to_le_bytes());
+    file.extend_from_slice(b"RUNVIL-SWAP-GW01");
+    assert!(payload::parse(&file).is_err());
+}
+
+#[test]
+fn the_question_names_the_version_and_the_date_it_was_made() {
+    let build = swap_installer::messages::build_name(made());
+    assert_eq!(
+        build,
+        format!("{} (built 27 November 2026)", env!("CARGO_PKG_VERSION"))
+    );
 }

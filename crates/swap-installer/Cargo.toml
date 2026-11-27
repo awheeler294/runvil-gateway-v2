@@ -33,6 +33,11 @@ time.workspace = true
 # Reads (never writes) the folder Workshop's installer recorded, release
 # builds only (the owner's answer, OVERNIGHT-DECISIONS.md 512).
 windows-registry.workspace = true
+# MIT OR Apache-2.0, already in the tree (the Gateway's). Windows message
+# boxes (OVERNIGHT-DECISIONS.md 512 item 5; 16.31): `MessageBoxW`, shown by
+# release builds only, from `Win32_UI_WindowsAndMessaging`, a feature the
+# workspace already turns on. No new library.
+windows-sys.workspace = true
 
 [lints]
 workspace = true

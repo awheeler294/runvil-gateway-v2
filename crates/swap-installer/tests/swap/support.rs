@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use swap_installer::find::{BACKUP, GATEWAY, WORKSHOP};
+use swap_installer::ask::{self, Answer, Question};
+use swap_installer::find::{BACKUP, DOT_RUNVIL, GATEWAY, WORKSHOP};
 use swap_installer::payload::{self, MARK};
 use swap_installer::{Environment, Outcome};
 
@@ -21,6 +22,26 @@ pub(crate) const WORKSHOPS: &[u8] = b"Workshop's own Gateway 0.3.1";
 /// Workshop's own Gateway after a Runvil update.
 pub(crate) const WORKSHOPS_UPDATED: &[u8] = b"Workshop's own Gateway 0.3.2";
 
+/// When every stand-in installer was made: 27 November 2026, 03:15 UTC.
+pub(crate) fn made() -> time::OffsetDateTime {
+    time::OffsetDateTime::from_unix_timestamp(1_795_749_300).unwrap()
+}
+
+/// `installer` carrying `gateway`, made at [`made`].
+pub(crate) fn append(installer: &[u8], gateway: &[u8]) -> Vec<u8> {
+    payload::append(installer, gateway, made())
+}
+
+/// The answer `--yes` gives: everything that puts the new Gateway in.
+pub(crate) fn yes(question: &Question) -> Answer {
+    ask::put_in_answer(question.topic)
+}
+
+/// The answer that changes nothing.
+pub(crate) fn declined(question: &Question) -> Answer {
+    question.buttons().declined()
+}
+
 /// A stand-in new Gateway of build `build`.
 pub(crate) fn ours(build: &str) -> Vec<u8> {
     [b"stand-in new Gateway, ".as_slice(), MARK, build.as_bytes()].concat()
@@ -28,7 +49,9 @@ pub(crate) fn ours(build: &str) -> Vec<u8> {
 
 /// A test's own folder, `rgw-swap-<test>-<pid>-<n>` in the temporary
 /// folder, holding `local/Runvil` (the install `LOCALAPPDATA` leads to),
-/// `Program Files` and the installer; removed, and checked gone, on drop.
+/// `home` (the user folder; its `.runvil` is not made unless a test makes
+/// it), `Program Files` and the installer; removed, and checked gone, on
+/// drop.
 pub(crate) struct Stage {
     root: PathBuf,
 }
@@ -44,6 +67,7 @@ impl Stage {
         fs::create_dir_all(stage.install()).unwrap();
         stage.put(WORKSHOP, WORKSHOP_PROGRAM);
         fs::create_dir_all(stage.root.join("Program Files")).unwrap();
+        fs::create_dir_all(stage.home()).unwrap();
         fs::write(stage.root.join("beside.txt"), "not Runvil's").unwrap();
         stage
     }
@@ -67,6 +91,16 @@ impl Stage {
         self.root.join("local").join("Runvil")
     }
 
+    /// The stand-in user folder, `<root>/home`.
+    pub(crate) fn home(&self) -> PathBuf {
+        self.root.join("home")
+    }
+
+    /// The stand-in `.runvil` folder, `<root>/home/.runvil`.
+    pub(crate) fn dot_runvil(&self) -> PathBuf {
+        self.home().join(DOT_RUNVIL)
+    }
+
     /// A file in the stand-in install.
     pub(crate) fn file(&self, name: &str) -> PathBuf {
         self.install().join(name)
@@ -83,11 +117,7 @@ impl Stage {
     /// An installer carrying `gateway`, `<root>/Swap.exe`.
     pub(crate) fn installer(&self, gateway: &[u8]) -> PathBuf {
         let path = self.root.join("Swap.exe");
-        fs::write(
-            &path,
-            payload::append(b"stand-in installer program", gateway),
-        )
-        .unwrap();
+        fs::write(&path, append(b"stand-in installer program", gateway)).unwrap();
         path
     }
 
@@ -98,17 +128,36 @@ impl Stage {
             registry: None,
             local_app_data: Some(self.root.join("local")),
             program_files: vec![self.root.join("Program Files")],
+            dot_runvil: Some(self.dot_runvil()),
         }
     }
 
-    /// Runs the installer carrying `gateway`, answering `answer` to each
-    /// question; returns the outcome and the questions asked.
+    /// Runs the installer carrying `gateway`, answering as `--yes` does
+    /// (`true`) or changing nothing (`false`); returns the outcome and the
+    /// questions asked.
     pub(crate) fn run(&self, gateway: &[u8], answer: bool) -> (Outcome, Vec<String>) {
         let installer = self.installer(gateway);
         let mut asked = Vec::new();
         let outcome = swap_installer::run(&installer, &self.environment(), &mut |question| {
-            asked.push(question.to_owned());
-            answer
+            asked.push(question.text.clone());
+            if answer {
+                yes(question)
+            } else {
+                declined(question)
+            }
+        });
+        (outcome, asked)
+    }
+
+    /// Runs the installer carrying `gateway`, giving `answers` in order
+    /// (then changing nothing); returns the outcome and the questions.
+    pub(crate) fn run_with(&self, gateway: &[u8], answers: &[Answer]) -> (Outcome, Vec<Question>) {
+        let installer = self.installer(gateway);
+        let mut asked = Vec::new();
+        let mut answers = answers.iter().copied();
+        let outcome = swap_installer::run(&installer, &self.environment(), &mut |question| {
+            asked.push(question.clone());
+            answers.next().unwrap_or_else(|| declined(question))
         });
         (outcome, asked)
     }

@@ -23,7 +23,21 @@ depends on the `gateway` crate.
   file; a failed rename undoes the earlier ones (`swap`). It never deletes
   or overwrites a backup: an older one is kept under a dated name. Run again
   after a crash, it finishes the swap.
+- Run again with a new Gateway in place, it offers to switch back (`swap::
+  switch_back`, same rules: moves that never replace a file, undone on a
+  failure, only a marked file removed), or to update to its own build.
+- Before each swap it offers to copy the `.runvil` folder beside itself as
+  `.runvil-backup-<stamp>`, without models (`runvil_copy`); `.runvil` is
+  only read.
+- It asks in Windows message boxes (`ask`, `window`), with no console
+  window; "Retry" while the Gateway or Workshop runs. Only release builds
+  show a box: the one `unsafe` call, `window/show.rs`, is the only file
+  of this crate on xtask's unsafe allowlist. Test builds print each box and
+  take answers from `RUNVIL_SWAP_TEST_ANSWERS`. `--yes` puts the new
+  Gateway in without asking (never switching back, never copying
+  `.runvil`: the copy needs its own yes) and writes the result to its
+  output.
 
-16.30 built the swap behind a command line (`swap-installer [--yes]
-[FOLDER]`); 16.31 adds switching back, the message boxes and the `.runvil`
-backup copy; 16.32 has `cargo xtask swap-installer` make the one file.
+16.30 built the swap behind a command line; 16.31 added switching back, the
+message boxes and the `.runvil` copy; 16.32 has `cargo xtask
+swap-installer` make the one file.

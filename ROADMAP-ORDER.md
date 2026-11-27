@@ -31,6 +31,12 @@ still hold. Groups 1 to 4 are done.
    (decision 479; its approved sketch gets a quick update first if the
    move changes it noticeably).
 7. The Windows swap installer (your OK on the proposed details first).
+7a. "Try it" on Settings > API (your addition, 2026-11-27): each route gets
+    a Try it button that builds its input boxes from the API description,
+    sends the request with the page's sign-in, and shows the real answer.
+    First reading requests (GET) only; then changing requests, each with a
+    clear "Are you sure?" step showing what will change. A sketch first, and
+    your OK on it before anything is built.
 8. 10 Model names and the model list, the rest.
 9. 12 Load settings and model server options, the rest.
 10. 14 More request routes.
@@ -258,7 +264,8 @@ How it is done:
 ## The page's menu and structure (the owner's decision, 2026-11-26)
 
 Decision 479 (OVERNIGHT-DECISIONS.md). The left menu, top to bottom:
-**Local, Remote, Profiles, Logs, Settings** (Settings at the bottom).
+**Local, Remote, Profiles, Logs, API, Settings** (Settings at the bottom;
+API added 2026-11-27, decision 533).
 - **Local:** the model list, model details, Add a model (Discover) and
   Model folders (moved here from Settings > System; its approved sketch
   gets a quick update first if the move changes it noticeably).
@@ -272,9 +279,12 @@ Decision 479 (OVERNIGHT-DECISIONS.md). The left menu, top to bottom:
   request monitor; error messages on the page link straight to the
   relevant log. Built with 28.
 - **Settings:** System, Engines (llama.cpp now; SGLang and others with
-  33), Secrets, Security, Gateway (the Stop button and Launch at Login) and
-  a new API section with the admin API's docs made from the code (38b;
-  a sketch first).
+  33), Secrets, Security and Gateway (the Stop button and Launch at Login).
+- **API** (decision 533, 2026-11-27): its own menu item between Logs and
+  Settings, holding what 16.41 to 16.43 built as Settings > API (the routes
+  and the settings reference; Try it later, item 7a). `/docs` keeps working.
+  Moved out of Settings with the next milestone that touches the page
+  (16.48). SPEC-QUESTIONS.md row 56.
 - Now: the llama.cpp section is renamed Engines, with llama.cpp inside
   (milestone 16.14, a small change).
 

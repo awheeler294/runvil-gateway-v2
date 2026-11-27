@@ -23,6 +23,10 @@ pub const NEW: &str = "runvil-gateway.exe.new";
 /// under the local app-data folder.
 pub const DEFAULT_FOLDER: &str = "Runvil";
 
+/// The Gateway's and Workshop's folder in the user's folder (C-12.4),
+/// copied before a swap if the person says yes (question 4).
+pub const DOT_RUNVIL: &str = ".runvil";
+
 /// Where to look, as the program worked it out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Environment {
@@ -34,6 +38,9 @@ pub struct Environment {
     pub local_app_data: Option<PathBuf>,
     /// Folders only an administrator can change (Program Files).
     pub program_files: Vec<PathBuf>,
+    /// The `.runvil` folder in the user's folder, only ever read (to copy
+    /// it beside itself).
+    pub dot_runvil: Option<PathBuf>,
 }
 
 impl Environment {
@@ -49,6 +56,22 @@ impl Environment {
             .flatten()
             .filter(|folder| !folder.as_os_str().is_empty())
             .collect()
+    }
+
+    /// Every folder the program could use: the [`candidates`] and the
+    /// `.runvil` folder (its copy goes beside it). The test safeguard
+    /// judges each.
+    ///
+    /// [`candidates`]: Self::candidates
+    #[must_use]
+    pub fn places(&self) -> Vec<PathBuf> {
+        let mut places = self.candidates();
+        places.extend(
+            self.dot_runvil
+                .clone()
+                .filter(|folder| !folder.as_os_str().is_empty()),
+        );
+        places
     }
 }
 

@@ -2,14 +2,14 @@
 //! (every `cargo build`, `cargo test` and `cargo nextest run` build, never
 //! `cargo build --release`): before anything is looked at, every folder
 //! the installer could use must be inside the computer's temporary folder,
-//! and is never the real `%LOCALAPPDATA%\Runvil`. The real local app-data
-//! folder is asked from Windows itself, never from a variable a test could
-//! change. Places are judged from their text alone, so a real folder is
-//! never looked at on disk.
+//! and is never the real `%LOCALAPPDATA%\Runvil` or the real `.runvil`.
+//! The real local app-data and user folders are asked from Windows itself,
+//! never from a variable a test could change. Places are judged from their
+//! text alone, so a real folder is never looked at on disk.
 
 use std::path::{Path, PathBuf};
 
-use crate::find::DEFAULT_FOLDER;
+use crate::find::{DEFAULT_FOLDER, DOT_RUNVIL};
 use crate::paths::inside;
 
 /// The words every refusal line starts with.
@@ -22,6 +22,8 @@ pub struct System {
     pub temp_dir: PathBuf,
     /// The real local app-data folder, as Windows reports it.
     pub real_local_app_data: Option<PathBuf>,
+    /// The real user folder, as Windows reports it.
+    pub real_home: Option<PathBuf>,
 }
 
 impl System {
@@ -31,6 +33,7 @@ impl System {
         Self {
             temp_dir: std::env::temp_dir(),
             real_local_app_data: dirs::data_local_dir(),
+            real_home: dirs::home_dir(),
         }
     }
 }
@@ -39,16 +42,25 @@ impl System {
 ///
 /// # Errors
 ///
-/// The refusal, one line per place that is the real Runvil folder or is not
-/// inside the temporary folder.
+/// The refusal, one line per place that is (or holds) the real Runvil
+/// folder or the real `.runvil`, or is not inside the temporary folder.
 pub fn check(places: &[PathBuf], system: &System) -> Result<(), String> {
-    let real_runvil = system
-        .real_local_app_data
-        .as_ref()
-        .map(|folder| folder.join(DEFAULT_FOLDER));
+    let real: Vec<PathBuf> = [
+        system
+            .real_local_app_data
+            .as_ref()
+            .map(|folder| folder.join(DEFAULT_FOLDER)),
+        system
+            .real_home
+            .as_ref()
+            .map(|folder| folder.join(DOT_RUNVIL)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let lines: Vec<String> = places
         .iter()
-        .filter_map(|place| judge(place, real_runvil.as_deref(), &system.temp_dir))
+        .filter_map(|place| judge(place, &real, &system.temp_dir))
         .map(|line| format!("{MESSAGE_START}: {line}"))
         .collect();
     if lines.is_empty() {
@@ -59,12 +71,13 @@ pub fn check(places: &[PathBuf], system: &System) -> Result<(), String> {
 }
 
 /// Why `place` is refused, if it is.
-fn judge(place: &Path, real_runvil: Option<&Path>, temp_dir: &Path) -> Option<String> {
-    if let Some(real) = real_runvil
-        && (inside(place, real) || inside(real, place))
+fn judge(place: &Path, real: &[PathBuf], temp_dir: &Path) -> Option<String> {
+    if let Some(real) = real
+        .iter()
+        .find(|real| inside(place, real) || inside(real, place))
     {
         return Some(format!(
-            "{} is (or holds) the real Runvil folder {}; tests use stand-in folders only",
+            "{} is (or holds) the real folder {}; tests use stand-in folders only",
             place.display(),
             real.display()
         ));

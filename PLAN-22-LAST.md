@@ -639,3 +639,7 @@ folder giving "Not applied yet". It is written, not run.
 **Left.**
 - 16.48: slow folders and the "Slow" pill (after question 1).
 - The release build for the owner to try.
+
+**Added to 16.48 (decision 532):** Settings > API gets "Expand all" and "Collapse all" beside the filter box on both tabs; the Settings reference's section cards become collapsible like the route groups.
+
+**Also added to 16.48 (decision 533):** API moves out of Settings to its own left-menu item between Logs and Settings (Local, Remote, Profiles, Logs, API, Settings); `/docs` keeps working; the tests that list Settings' sections (caches.spec.ts, llama-cpp.spec.ts, api-docs.spec.ts, docs-page.spec.ts) follow.

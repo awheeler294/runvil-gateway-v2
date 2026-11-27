@@ -100,3 +100,5 @@ on what's new. Newest last.
   On the Model folders screen, "Browse…" opens a folder window: click into folders, go up, show hidden ones, and "Use this folder" to add it. Model folders are done except the "Slow" limit, which waits for your answer.
 - **16.30, the Windows swap installer part a: the swap itself.**
   Behind the scenes, the installer program can now find a Runvil install, check itself, ask, make sure nothing is running, and swap in the new Gateway safely (a re-run finishes a half-done swap; no backup is ever deleted). Its windows come in 16.31; not ready to try yet.
+- **16.31, the Windows swap installer part b: its windows and Switch back.**
+  The installer now talks in Windows message boxes (Enter always picks the safe answer), offers to switch back when run again, and can copy your .runvil settings folder first (models left out). The file to try comes in 16.32.

@@ -23,7 +23,9 @@ developer: report briefly and in plain language. The current plan is
   solve the Chrome blank-password check in KNOWN-PROBLEMS.md.
 - Brave Search API's public documentation pages that the spec links (the
   owner's OK, 2026-11-26, decision 512), only for the field names in
-  Brave's search answers and error bodies.
+  Brave's search answers and error bodies; and Brave's one documentation
+  page describing each web result's fields (the owner's OK, 2026-11-27,
+  decision 531), only for the age and site-name field names.
 - In the public repo github.com/cppalliance/tools-public, folder
   exhibits/what-to-steal, only these three reports (the owner's OK,
   2026-11-19): the UI-stack report, the single-crate SPA servers report and

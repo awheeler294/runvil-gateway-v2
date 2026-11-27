@@ -20,11 +20,20 @@ mod program;
 #[path = "swap/putting_in.rs"]
 mod putting_in;
 #[cfg(test)]
+#[path = "swap/questions.rs"]
+mod questions;
+#[cfg(test)]
 #[path = "swap/running.rs"]
 mod running;
+#[cfg(test)]
+#[path = "swap/runvil_copy.rs"]
+mod runvil_copy;
 #[cfg(test)]
 #[path = "swap/safeguard.rs"]
 mod safeguard;
 #[cfg(test)]
 #[path = "swap/support.rs"]
 mod support;
+#[cfg(test)]
+#[path = "swap/switching_back.rs"]
+mod switching_back;

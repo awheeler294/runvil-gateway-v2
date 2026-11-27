@@ -363,3 +363,53 @@ which should also refuse a release Gateway without the mark; retiring the
   `%LOCALAPPDATA%` is); on another, a rename fails and is undone.
 
 **For 16.31 (from the 16.30 re-check):** when an undo can't put something back, add "or run this file again" (a re-run finishes any half-done swap); on a drive that can't make file links, say so in plain words instead of the raw system error.
+
+## Done: 16.31, swap installer (b) (milestone 16.31)
+
+What it does now (still not ready to try; 16.32 makes the one file):
+- Double-clicked, it asks in Windows message boxes and says how it ended in
+  one; no console window. "Try again" is the box's Retry button while the
+  Gateway or Workshop runs; it still never stops a program. `--yes` puts
+  the new Gateway in without asking (never switches back, never waits) and
+  writes the result to its output.
+- Run again with the new Gateway in place: "Switch back?" (same build), or
+  Yes update / No switch back / Cancel (another build). With no Gateway but
+  Workshop's own kept (a run stopped half-way): Yes put the new one in / No
+  put Workshop's own back / Cancel. Without a backup: "nothing to put back;
+  reinstall Runvil".
+- Switching back keeps the swap's rules: checks the folder and running
+  programs again just before, moves that never replace a file, undone on a
+  failure, only a file with the new Gateway's mark removed, and a re-run
+  finishes a half-done one. Done says .runvil is as the new Gateway left it
+  and names the newest copy.
+- Before each swap it offers to copy .runvil (Yes / No / Cancel) to
+  `.runvil-backup-<stamp>` beside it, without `models` folders and
+  `*.gguf`/`*.part` files; made as `.incomplete` first, never overwriting;
+  .runvil is only read. A failed copy stops before the swap.
+- The question names the build date ("built 27 November 2026"), carried in
+  the file's footer (format GW02).
+- A failed undo says "Run this file again"; a drive that can't make file
+  links is said in plain words.
+- Message boxes need one small `unsafe` call (`window/show.rs`, release
+  builds only); xtask's unsafe allowlist now names that one file.
+
+Files: crates/swap-installer (new src/ask.rs, src/window.rs,
+src/window/show.rs, src/runvil_copy.rs, src/swap/back.rs; changed lib, main,
+cli, find, messages, payload, safeguard, swap, swap/moves, Cargo.toml,
+README.md, AGENTS.md; tests: new questions.rs, switching_back.rs,
+runvil_copy.rs, others updated); crates/xtask/src/checks.rs and
+checks-tests.rs (the allowlist); Cargo.lock (windows-sys for this crate, no
+new library).
+
+Left: 16.32 (`cargo xtask swap-installer` writes the footer with the date;
+retiring the `.cmd` files after the owner's try). Later list: a progress
+window while .runvil is copied.
+
+### 16.31 review fixes (milestone 16.31)
+- In every box the default button (Enter) is the one that changes nothing:
+  No, or Cancel.
+- `--yes` never copies `.runvil`; the copy needs its own yes in its box.
+- A junction or link inside `.runvil` is not followed (tested).
+- Not done: checking free space before the copy. Windows' free-space call
+  would need a second `unsafe` function, which the review said to skip; a
+  full drive still stops the copy, with nothing in Runvil changed.

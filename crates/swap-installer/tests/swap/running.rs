@@ -13,16 +13,16 @@ use swap_installer::Outcome;
 use swap_installer::find::{BACKUP, GATEWAY, WORKSHOP};
 use swap_installer::running::{self, Use};
 
-use crate::support::{Stage, WORKSHOPS, ours};
+use crate::support::{Stage, WORKSHOPS, ours, yes};
 
 /// The stand-in's only test, by its full name.
 const WAITS: &str = "running::stand_in_waits";
 
 /// A running stand-in program, stopped by its handle when dropped.
-struct StandIn(Child);
+pub(crate) struct StandIn(Child);
 
 impl StandIn {
-    fn start(exe: &Path) -> Self {
+    pub(crate) fn start(exe: &Path) -> Self {
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::copy(std::env::current_exe().unwrap(), exe).unwrap();
         let child = Command::new(exe)
@@ -88,12 +88,12 @@ fn a_program_started_while_waiting_is_caught_just_before_the_renames() {
     let installer = stage.installer(&ours("build 2"));
     let mut started = None;
     let mut asked = 0;
-    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |_| {
+    let outcome = swap_installer::run(&installer, &stage.environment(), &mut |question| {
         asked += 1;
         if asked == 2 {
             started = Some(StandIn::start(&stage.file(WORKSHOP)));
         }
-        true
+        yes(question)
     });
     assert_eq!(asked, 2);
     assert_eq!(outcome, Outcome::StillRunning);
@@ -108,7 +108,13 @@ fn a_gateway_running_from_another_folder_does_not_stop_the_swap() {
     stage.put(GATEWAY, WORKSHOPS);
     let elsewhere = StandIn::start(&stage.root().join("target").join(GATEWAY));
     let (outcome, _) = stage.run(&ours("build 1"), true);
-    assert_eq!(outcome, Outcome::Done { kept_older: None });
+    assert_eq!(
+        outcome,
+        Outcome::Done {
+            kept_older: None,
+            runvil_copy: None
+        }
+    );
     assert_eq!(stage.read(GATEWAY), ours("build 1"));
     drop(elsewhere);
 }

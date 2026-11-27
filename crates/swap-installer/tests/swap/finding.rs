@@ -8,7 +8,7 @@ use std::fs;
 use swap_installer::Outcome;
 use swap_installer::find::{self, BACKUP, Found, GATEWAY, WORKSHOP};
 
-use crate::support::{Stage, WORKSHOPS, ours};
+use crate::support::{Stage, WORKSHOPS, ours, yes};
 
 #[test]
 fn the_folders_are_tried_given_then_registry_then_local_app_data() {
@@ -74,7 +74,7 @@ fn a_dragged_folder_that_is_not_runvil_stops_with_a_clear_message() {
 
     let before = stage.snapshot();
     let installer = stage.installer(&ours("build 1"));
-    let outcome = swap_installer::run(&installer, &environment, &mut |_| true);
+    let outcome = swap_installer::run(&installer, &environment, &mut yes);
     assert_eq!(outcome, Outcome::NotRunvilFolder { folder: stray });
     assert!(
         outcome.message().contains(WORKSHOP),
@@ -123,7 +123,7 @@ fn a_folder_under_program_files_needs_administrator() {
     environment.given = Some(protected.clone());
     let before = stage.snapshot();
     let installer = stage.installer(&ours("build 1"));
-    let outcome = swap_installer::run(&installer, &environment, &mut |_| true);
+    let outcome = swap_installer::run(&installer, &environment, &mut yes);
     assert_eq!(outcome, Outcome::NeedsAdmin { folder: protected });
     assert!(outcome.message().contains("administrator"));
     assert_eq!(stage.snapshot(), before);

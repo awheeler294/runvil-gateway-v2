@@ -306,3 +306,7 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 ## From the 16.47 review
 
 - **The folder window and the keyboard:** Escape to close "Choose a folder", and focus kept inside the window while it is open (not in the approved sketch).
+
+## From the 16.31 review
+
+- **The installer's .runvil copy:** check free space before copying (needs a second small unsafe call, `GetDiskFreeSpaceExW`), and show progress while it copies. Today a full drive makes the copy fail, the swap stops and nothing changes.
