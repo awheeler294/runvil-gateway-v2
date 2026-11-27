@@ -25,7 +25,12 @@ use super::tests::{finish, get, launch, setup, wait_for_list, wait_until};
 
 /// A GGUF header (version 3): an architecture, a file type, a context
 /// length and, when given, a pooling type.
-fn gguf(architecture: &str, file_type: u32, context: u32, pooling: Option<u32>) -> Vec<u8> {
+pub(super) fn gguf(
+    architecture: &str,
+    file_type: u32,
+    context: u32,
+    pooling: Option<u32>,
+) -> Vec<u8> {
     let mut kv = Vec::new();
     let mut count = 0u64;
     let mut key = |name: &str, kind: u32, value: &[u8]| {
@@ -63,7 +68,7 @@ fn gguf(architecture: &str, file_type: u32, context: u32, pooling: Option<u32>) 
 }
 
 /// Puts `bytes` into the test home's models folder as `name`; its path.
-fn put_by_hand(home: &TestHome, name: &str, bytes: &[u8]) -> PathBuf {
+pub(super) fn put_by_hand(home: &TestHome, name: &str, bytes: &[u8]) -> PathBuf {
     let models = home.home().join(".runvil").join("models");
     fs::create_dir_all(&models).unwrap();
     let file = models.join(name);
@@ -80,7 +85,7 @@ fn load(found: &Discovery, file: &Path) {
 
 /// Checks `text` names neither the test's folder (where every real path
 /// lies, as it may be written) nor a model file.
-fn assert_no_path(home: &TestHome, text: &str) {
+pub(super) fn assert_no_path(home: &TestHome, text: &str) {
     let root = home.root().display().to_string();
     for real in [
         root.clone(),
@@ -93,7 +98,7 @@ fn assert_no_path(home: &TestHome, text: &str) {
 }
 
 /// A keyless chat naming `model`: its status and body.
-fn keyless_chat(found: &Discovery, model: &str) -> (u16, String) {
+pub(super) fn keyless_chat(found: &Discovery, model: &str) -> (u16, String) {
     let body = json!({"model": model, "messages": [{"role": "user", "content": "hi"}]});
     let answer = post(found.port, "/v1/chat/completions", &[], &body.to_string()).unwrap();
     (answer.status, answer.text())

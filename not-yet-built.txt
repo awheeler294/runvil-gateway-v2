@@ -73,7 +73,7 @@ S-3.19
 S-3.20
 S-3.21
 S-3.22
-S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; names matched as section 9 says beyond the exact name and public names (aliases, forgiving names, location codes); a known model found on disk that the states do not know answering S-10.3's 503 instead of 404; a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
+S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; forgiving names (S-9.13, S-9.14); a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
 S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
@@ -198,22 +198,21 @@ S-8.27
 S-8.28
 S-8.29
 S-8.30
-S-9.1  partly built: live-transcription models (feature 32) and aliases (S-9.4) in the list
+S-9.1  partly built: live-transcription models (feature 32)
 S-9.2  partly built: `images` (always `false` until pictures work, feature 19); `max_context` (needs the fitting plan, feature 13)
 S-9.3  partly built: live-transcription models' entries (S-23); online models' are built
-S-9.4  partly built: alias entries (`[[alias]]`, S-9.12) and an alias winning over a file's public name
 S-9.6
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
-S-9.9  partly built: the model server is still started with `--alias <model name>` (owner question B1, so replies name a file found on disk by its path); `GET /v1/models/{id}`, `GET /models`, `/health`'s `models`, `alias_for` and `/props` use public names as they are built
-S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact name, location codes on the load routes, then public names with the loaded model first); aliases, forgiving names and the other routes
-S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat (exact and public names) take names, without aliases (S-9.12) or forgiving names (S-9.13, S-9.14); the other routes of the table
-S-9.12  partly built: only the checks at start-up; requests by alias (S-9.10), aliases in the model list (S-9.4), staged edits (S-2.7)
+S-9.9  partly built: the model server is still started with `--alias <model name>` (owner question B1, so replies name a file found on disk by its path); `GET /v1/models/{id}`, `GET /models`, `/health`'s `models` and `/props` use public names as they are built
+S-9.10  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat and model details, then public names with the loaded model first); forgiving names (S-9.13) and the other routes
+S-9.11  partly built: only `GET /admin/model-info`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names and location codes as the table says), without forgiving names (S-9.13, S-9.14); the other routes of the table
+S-9.12  partly built: requests by alias on the routes not built yet (`GET /v1/models/{id}`, S-9.6, and the other rows of S-9.11)
 S-9.13
 S-9.14  partly built: "looks like a quant" (used by forgiving names, S-9.13); labels are read for the version list and helper files only
 S-9.15
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, `expert_count` and `tokenizer.chat_template` (for later features); use by loading (S-10, S-15)
-S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; aliases (S-9.12); `load_settings` gives only the context
+S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; a Hugging Face repo not on the computer (S-9.18) is answered 404; `load_settings` gives only the context
 S-9.18
 S-9.19
 S-9.20

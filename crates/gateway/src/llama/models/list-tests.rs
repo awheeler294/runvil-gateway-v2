@@ -67,12 +67,15 @@ fn s9_2_s9_9_a_model_named_by_its_location_is_listed_by_its_public_name() {
     let models = Models::new(["entry".to_owned()], 0);
     ready(&models, &["entry", FILE_A]);
     let order = strings(&["entry", FILE_A]);
-    let body = models.list_with(&[], &order).unwrap();
+    let body = models.list_with(&[], &order, &[]).unwrap();
     assert_eq!(ids(&body), ["entry", "Qwen3-8B-Q4_K_M"]);
     let text = String::from_utf8(body).unwrap();
     assert!(!text.contains("models"), "no path: {text}");
     // `/admin/status`'s `models` follows the list (S-10.24).
-    assert_eq!(models.listed_ids(&order, &[]), ["entry", "Qwen3-8B-Q4_K_M"]);
+    assert_eq!(
+        models.listed_ids(&order, &[], &[]),
+        ["entry", "Qwen3-8B-Q4_K_M"]
+    );
 }
 
 #[test]
@@ -84,7 +87,7 @@ fn s9_1_the_entries_come_first_then_the_other_local_models_in_the_librarys_order
         &["z/found:Q8_0", "first", "a/found:Q4_0", "second"],
     );
     let order = strings(&["second", "first", "a/found:Q4_0", "z/found:Q8_0"]);
-    let body = models.list_with(&[], &order).unwrap();
+    let body = models.list_with(&[], &order, &[]).unwrap();
     assert_eq!(
         ids(&body),
         ["second", "first", "a/found:Q4_0", "z/found:Q8_0"]
@@ -92,7 +95,7 @@ fn s9_1_the_entries_come_first_then_the_other_local_models_in_the_librarys_order
     // A model the library's last list does not hold yet comes last, in
     // the order it loaded.
     let body = models
-        .list_with(&[], &strings(&["second", "first"]))
+        .list_with(&[], &strings(&["second", "first"]), &[])
         .unwrap();
     assert_eq!(
         ids(&body),
@@ -107,69 +110,30 @@ fn s9_4_s9_9_one_entry_per_id_the_one_a_request_reaches() {
     let models = Models::new(Vec::<String>::new(), 0);
     ready(&models, &[FILE_B, "other", FILE_A]);
     let order = strings(&[FILE_A, "other", FILE_B]);
-    let body = models.list_with(&[], &order).unwrap();
+    let body = models.list_with(&[], &order, &[]).unwrap();
     assert_eq!(ids(&body), ["Qwen3-8B-Q4_K_M", "other"]);
-    assert_eq!(
-        models.reached("Qwen3-8B-Q4_K_M", &order).as_deref(),
-        Some(FILE_A)
-    );
     // A model whose own name is that text wins, even when it is not
     // listed (not loaded): requests naming the text reach it.
     let models = Models::new(["Qwen3-8B-Q4_K_M".to_owned()], 0);
     ready(&models, &[FILE_A]);
     let order = strings(&["Qwen3-8B-Q4_K_M", FILE_A]);
-    let body = models.list_with(&[], &order).unwrap();
+    let body = models.list_with(&[], &order, &[]).unwrap();
     assert_eq!(ids(&body), Vec::<String>::new());
-    assert_eq!(
-        models.reached("Qwen3-8B-Q4_K_M", &order).as_deref(),
-        Some("Qwen3-8B-Q4_K_M")
-    );
     // So does a model the library knows by that name but never loaded.
     let models = Models::new(Vec::<String>::new(), 0);
     ready(&models, &[FILE_A]);
     let order = strings(&["Qwen3-8B-Q4_K_M", FILE_A]);
-    assert!(ids(&models.list_with(&[], &order).unwrap()).is_empty());
-    assert_eq!(models.reached("Qwen3-8B-Q4_K_M", &order), None);
+    assert!(ids(&models.list_with(&[], &order, &[]).unwrap()).is_empty());
     // And an online model of that name.
     let models = Models::new(Vec::<String>::new(), 0);
     ready(&models, &[FILE_A]);
     let order = strings(&[FILE_A]);
     let online = [online("Qwen3-8B-Q4_K_M")];
-    let body = models.list_with(&online, &order).unwrap();
+    let body = models.list_with(&online, &order, &[]).unwrap();
     assert_eq!(ids(&body), ["Qwen3-8B-Q4_K_M"]);
     let list: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(list["data"][0]["owned_by"], "e", "the online model's entry");
-    assert!(models.listed_ids(&order, &online).is_empty());
-}
-
-#[test]
-fn s9_9_s9_10_a_request_reaches_a_file_by_its_public_name_the_loaded_one_first() {
-    let models = Models::new(Vec::<String>::new(), 0);
-    let order = strings(&[FILE_A, FILE_B]);
-    // Known (loaded once) but neither ready: the first in the library's
-    // order.
-    models.loading(FILE_B);
-    models.loading(FILE_A);
-    models.failed(FILE_A, "it broke");
-    models.failed(FILE_B, "it broke");
-    assert_eq!(
-        models.reached("Qwen3-8B-Q4_K_M", &order).as_deref(),
-        Some(FILE_A)
-    );
-    // The ready one wins.
-    ready(&models, &[FILE_B]);
-    assert_eq!(
-        models.reached("Qwen3-8B-Q4_K_M", &order).as_deref(),
-        Some(FILE_B)
-    );
-    // Exact names first; other letter case is no public name; a name no
-    // model has reaches none.
-    assert_eq!(models.reached(FILE_A, &order).as_deref(), Some(FILE_A));
-    assert_eq!(models.reached("qwen3-8b-q4_k_m", &order), None);
-    assert_eq!(models.reached("nothing", &order), None);
-    // A model that is not named by its location has no other name.
-    let models = Models::new(["org/repo:Q4_0".to_owned()], 0);
-    assert_eq!(models.reached("repo", &strings(&["org/repo:Q4_0"])), None);
+    assert!(models.listed_ids(&order, &online, &[]).is_empty());
 }
 
 #[test]
@@ -186,7 +150,7 @@ fn s9_2_s9_16_quant_and_native_context_come_after_the_contracts_fields_when_know
     );
     ready(&models, &["unknown"]);
     let body = models
-        .list_with(&[], &strings(&["known", "unknown"]))
+        .list_with(&[], &strings(&["known", "unknown"]), &[])
         .unwrap();
     let text = String::from_utf8(body).unwrap();
     assert!(
@@ -211,7 +175,7 @@ fn s9_5_quant_and_native_context_are_left_out_of_a_big_list() {
         };
         models.ready(name, listing(file), upstream());
     }
-    let list: Value = serde_json::from_slice(&models.list_with(&[], &names).unwrap()).unwrap();
+    let list: Value = serde_json::from_slice(&models.list_with(&[], &names, &[]).unwrap()).unwrap();
     assert!(list["data"][0].get("quant").is_none());
     assert!(list["data"][0].get("native_context").is_none());
 }
@@ -277,7 +241,7 @@ fn s9_2_s6_21_a_model_found_to_be_an_embedding_model_by_its_file_is_listed_so() 
     );
     let list: Value = serde_json::from_slice(
         &models
-            .list_with(&[], &strings(&["vectors", "told"]))
+            .list_with(&[], &strings(&["vectors", "told"]), &[])
             .unwrap(),
     )
     .unwrap();
@@ -290,4 +254,90 @@ fn s9_2_s6_21_a_model_found_to_be_an_embedding_model_by_its_file_is_listed_so() 
             .find("vectors")
             .is_some_and(|found| found.state == State::Ready)
     );
+}
+
+fn alias(name: &str, model: &str) -> crate::settings::alias::Alias {
+    crate::settings::alias::Alias {
+        name: name.to_owned(),
+        model: model.to_owned(),
+    }
+}
+
+#[test]
+fn s9_4_s9_1_s9_12_alias_entries_copy_their_model_with_alias_for_after_the_others() {
+    let models = Models::new(["entry".to_owned(), "cold".to_owned()], 7);
+    ready(&models, &["entry", FILE_A]);
+    let order = strings(&["entry", "cold", FILE_A]);
+    let aliases = [
+        alias("talk", "entry"),
+        alias("ghost", "nowhere"),
+        alias("sleepy", "cold"),
+        alias("far", "gpt"),
+        alias("hand", "Qwen3-8B-Q4_K_M"),
+    ];
+    let online = [online("gpt")];
+    let body = models.list_with(&online, &order, &aliases).unwrap();
+    // Aliases come last, in `[[alias]]` order; one whose model is not
+    // listed (matches nothing, or is not loaded) has no entry.
+    assert_eq!(
+        ids(&body),
+        ["entry", "Qwen3-8B-Q4_K_M", "gpt", "talk", "far", "hand"]
+    );
+    let list: Value = serde_json::from_slice(&body).unwrap();
+    let data = list["data"].as_array().unwrap();
+    for (alias_at, model_at) in [(3, 0), (4, 2), (5, 1)] {
+        let mut copied = data[alias_at].clone();
+        assert_eq!(copied["alias_for"], data[model_at]["id"], "{copied}");
+        let object = copied.as_object_mut().unwrap();
+        object.remove("alias_for");
+        object.insert("id".to_owned(), data[model_at]["id"].clone());
+        assert_eq!(copied, data[model_at], "a copy of its model's entry");
+    }
+    assert!(data[0].get("alias_for").is_none());
+    // `/admin/status`'s `models` stays the local models' ids (accepted
+    // decision for 16.34).
+    assert_eq!(
+        models.listed_ids(&order, &online, &aliases),
+        ["entry", "Qwen3-8B-Q4_K_M"]
+    );
+}
+
+#[test]
+fn s9_4_s9_10_an_alias_wins_over_a_file_s_public_name() {
+    let models = Models::new(["entry".to_owned()], 0);
+    ready(&models, &["entry", FILE_A]);
+    let order = strings(&["entry", FILE_A]);
+    // In any letter case: a request naming the file's public name reaches
+    // the alias's model, so the file's entry is left out.
+    for name in ["Qwen3-8B-Q4_K_M", "QWEN3-8B-Q4_K_M"] {
+        let aliases = [alias(name, "entry")];
+        let body = models.list_with(&[], &order, &aliases).unwrap();
+        assert_eq!(ids(&body), ["entry", name]);
+        assert_eq!(models.listed_ids(&order, &[], &aliases), ["entry"]);
+    }
+}
+
+#[test]
+fn s9_5_alias_for_is_left_out_of_a_big_list() {
+    let names: Vec<String> = (0..300).map(|n| format!("{n:0>200}")).collect();
+    let models = Models::new(names.clone(), 5);
+    ready(
+        &models,
+        &names.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    let aliases = [alias("talk", &names[0])];
+    let list: Value =
+        serde_json::from_slice(&models.list_with(&[], &names, &aliases).unwrap()).unwrap();
+    let entry = list["data"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(entry["id"], "talk");
+    assert!(entry.get("alias_for").is_none(), "{entry}");
+}
+
+#[test]
+fn s10_27_s9_1_a_removed_entry_still_answering_stays_listed_until_it_stops() {
+    let models = Models::new(["m".to_owned()], 0);
+    ready(&models, &["m"]);
+    models.removing("m");
+    // The apply took it out of the library's order.
+    assert_eq!(ids(&models.list_with(&[], &[], &[]).unwrap()), ["m"]);
 }

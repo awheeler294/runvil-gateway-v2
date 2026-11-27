@@ -191,6 +191,7 @@ export interface ModelListEntry {
   thinking: Thinking;
   images: boolean;
   parallel_tool_calls: boolean;
+  alias_for?: string | null;
   created?: number | null;
   default_temperature?: number;
   max_output?: number;
@@ -249,6 +250,7 @@ export interface OnlineModelListEntry {
   kind: string;
   description: string;
   thinking: string;
+  alias_for?: string | null;
   context?: number | null;
   created?: number | null;
   owned_by?: string | null;

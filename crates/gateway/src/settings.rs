@@ -51,6 +51,7 @@ use serde::Deserialize;
 use checked::checked_document;
 use problem::{Place, Problems};
 
+pub(crate) mod alias;
 pub(crate) mod apply;
 pub(crate) mod change_log;
 mod checked;
@@ -172,6 +173,8 @@ pub(crate) struct Settings {
     pub(crate) local_models: Vec<LocalModel>,
     /// The `[[profile]]` entries, in the file's order (C-7.1).
     pub(crate) profiles: Vec<profiles::Profile>,
+    /// The `[[alias]]` entries, in the file's order (S-9.12).
+    pub(crate) aliases: Vec<alias::Alias>,
     /// `[timeouts] load_stall_seconds` (S-1.11, S-2.22).
     pub(crate) load_stall_seconds: u64,
     /// `[timeouts] load_max_seconds` (S-1.11, S-2.22).
@@ -296,6 +299,8 @@ struct Document {
     local_model: Vec<LocalModel>,
     #[serde(default)]
     profile: Vec<profiles::Profile>,
+    #[serde(default)]
+    alias: Vec<toml::Table>,
     #[serde(default)]
     endpoint: Vec<toml::Table>,
     #[serde(default)]
@@ -455,6 +460,7 @@ pub(crate) fn parse_against(
             hf_token,
             local_models: document.local_model,
             profiles: document.profile,
+            aliases: alias::of(&document.alias),
             load_stall_seconds: timeouts.load_stall,
             load_max_seconds: timeouts.load_max,
             keepalive_seconds: timeouts.keepalive,

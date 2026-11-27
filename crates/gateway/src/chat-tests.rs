@@ -1,17 +1,10 @@
 use axum::http::StatusCode;
-use serde_json::{Map, Value, json};
+use serde_json::json;
 
 use super::upstream::{own_error, read_bounded};
-use super::{choose, named_as, ready};
+use super::{named_as, ready};
 use crate::llama::models::{Fields, FileFacts, Listing, Models, State, Upstream};
 use crate::llama::template::Thinking;
-
-fn object(value: Value) -> Map<String, Value> {
-    match value {
-        Value::Object(map) => map,
-        other => panic!("not an object: {other}"),
-    }
-}
 
 fn upstream() -> Upstream {
     Upstream {
@@ -108,65 +101,6 @@ fn s5_13_s9_2_a_ready_model_s_own_parallel_tool_calls_goes_with_it() {
     assert_eq!(ready(&models, "m").unwrap(), (upstream(), Some(true)));
     models.refresh_listing("m", &crate::settings::LocalModel::default());
     assert_eq!(ready(&models, "m").unwrap(), (upstream(), None));
-}
-
-#[test]
-fn s4_1_the_model_is_named_exactly_and_unknown_names_are_not_found() {
-    let models = Models::new(["Qwen".to_owned(), "other".to_owned()], 0);
-    assert_eq!(
-        choose(&models, &[], &object(json!({"model": "Qwen"}))).unwrap(),
-        "Qwen"
-    );
-    let (status, code, message, _) =
-        parts(choose(&models, &[], &object(json!({"model": "qwen"}))).unwrap_err());
-    assert_eq!(
-        (status, code.as_str(), message.as_str()),
-        (404, "model_not_found", "The model `qwen` does not exist.")
-    );
-    let (status, code, message, _) =
-        parts(choose(&models, &[], &object(json!({"model": 5}))).unwrap_err());
-    assert_eq!(
-        (status, code.as_str(), message.as_str()),
-        (400, "malformed_request", "`model` must be a string")
-    );
-    // No model: the only one known, else the only one running.
-    let (status, _, message, _) = parts(choose(&models, &[], &object(json!({}))).unwrap_err());
-    assert_eq!(status, 400);
-    assert!(message.starts_with("No model loaded."), "{message}");
-    models.ready("other", listing(), upstream());
-    assert_eq!(
-        choose(&models, &[], &object(json!({"model": null}))).unwrap(),
-        "other"
-    );
-    models.ready("Qwen", listing(), upstream());
-    let (_, _, message, _) = parts(choose(&models, &[], &object(json!({}))).unwrap_err());
-    assert_eq!(
-        message,
-        "`model` is required when more than one model is loaded"
-    );
-    let alone = Models::new(["only".to_owned()], 0);
-    assert_eq!(choose(&alone, &[], &object(json!({}))).unwrap(), "only");
-}
-
-#[test]
-fn s9_9_s9_10_s4_1_a_chat_reaches_a_file_by_its_public_name_and_its_server_gets_its_own_name() {
-    let file = "C:/Users/me/.runvil/models/Hand-Q4_K_M.gguf";
-    let models = Models::new(["entry".to_owned()], 0);
-    models.ready(file, listing(), upstream());
-    let order = ["entry".to_owned(), file.to_owned()];
-    // The name the list shows reaches the model, which is then served by
-    // its own name.
-    assert_eq!(
-        choose(&models, &order, &object(json!({"model": "Hand-Q4_K_M"}))).unwrap(),
-        file
-    );
-    assert_eq!(
-        choose(&models, &order, &object(json!({"model": file}))).unwrap(),
-        file
-    );
-    let (status, code, _, _) =
-        parts(choose(&models, &order, &object(json!({"model": "hand-q4_k_m"}))).unwrap_err());
-    assert_eq!((status, code.as_str()), (404, "model_not_found"));
 }
 
 #[test]

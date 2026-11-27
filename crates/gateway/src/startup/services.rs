@@ -62,6 +62,8 @@ fn library(
         ))
     })
     .map_err(StartError::Codes)?;
+    // The aliases in effect at start-up (S-9.12).
+    library.set_aliases(settings.aliases.clone());
     let first = Arc::clone(&library);
     let started = std::thread::Builder::new()
         .name("library".to_owned())

@@ -82,7 +82,8 @@ fn models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let online = gate.chat.providers.get();
         let order = gate.library.order();
-        answer(gate.models.list_with(&online.models, &order))
+        let aliases = gate.library.aliases();
+        answer(gate.models.list_with(&online.models, &order, &aliases))
     })
 }
 

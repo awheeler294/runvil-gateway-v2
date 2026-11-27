@@ -487,3 +487,7 @@ mod applied;
 #[cfg(test)]
 #[path = "models/list_names.rs"]
 mod list_names;
+
+#[cfg(test)]
+#[path = "models/aliases.rs"]
+mod aliases;

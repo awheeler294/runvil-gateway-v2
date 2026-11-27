@@ -77,6 +77,8 @@ pub(crate) fn take_effect(
     gate.chat.providers.set(after.online.clone());
     gate.chat.search.set(after.web_search.clone());
     gate.library.set_local_models(after.local_models.clone());
+    // Aliases take effect at apply (S-2.26, S-9.12).
+    gate.library.set_aliases(after.aliases.clone());
     for model in &after.local_models {
         gate.models.know(&model.name);
         gate.models.refresh_listing(&model.name, model);

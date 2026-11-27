@@ -44,3 +44,212 @@ fn s9_1_s9_7_the_order_is_the_entries_then_the_last_list_read_without_reading_th
     assert_eq!(order[..2], ["y", "x"]);
     assert_eq!(order.len(), 4, "{order:?}");
 }
+
+mod matcher {
+    use super::super::{Forms, Matcher, Reached, missing};
+    use crate::settings::alias::Alias;
+
+    const FILE_A: &str = "C:/models/a/Qwen3-8B-Q4_K_M.gguf";
+    const FILE_B: &str = "D:/scan/Qwen3-8B-Q4_K_M.gguf";
+
+    fn strings(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    fn alias(name: &str, model: &str) -> Alias {
+        Alias {
+            name: name.to_owned(),
+            model: model.to_owned(),
+        }
+    }
+
+    /// What `given` reaches among `local` and `online`, with `aliases`,
+    /// `ready` loaded and every location's code `loc:` and its public name.
+    fn reach(
+        (local, online, aliases): (&[&str], &[&str], &[Alias]),
+        ready: &[&str],
+        given: &str,
+        forms: Forms,
+    ) -> Reached {
+        let local = strings(local);
+        let online = strings(online);
+        let loaded = |name: &str| ready.contains(&name);
+        let code = |name: &str| {
+            Some(format!(
+                "loc:{}",
+                crate::library::hide::public_name(name).to_lowercase()
+            ))
+        };
+        Matcher {
+            local: &local,
+            online: &online,
+            aliases,
+            loaded: &loaded,
+            code: &code,
+        }
+        .reach(given, forms)
+    }
+
+    fn local(name: &str) -> Reached {
+        Reached::Local(name.to_owned())
+    }
+
+    #[test]
+    fn s9_10_s9_9_exact_names_first_then_public_names_the_loaded_one_first() {
+        let known: &[&str] = &["entry", FILE_A, FILE_B];
+        let set = (known, &[][..], &[][..]);
+        for forms in [Forms::Aliases, Forms::Codes] {
+            assert_eq!(reach(set, &[], "entry", forms), local("entry"));
+            assert_eq!(reach(set, &[], FILE_B, forms), local(FILE_B));
+            // Neither loaded: the first in the library's order.
+            assert_eq!(reach(set, &[], "Qwen3-8B-Q4_K_M", forms), local(FILE_A));
+            // The loaded one wins.
+            assert_eq!(
+                reach(set, &[FILE_B], "Qwen3-8B-Q4_K_M", forms),
+                local(FILE_B)
+            );
+            // Letter case counts; a name that is no location has no other.
+            assert_eq!(reach(set, &[], "ENTRY", forms), Reached::Nothing);
+            assert_eq!(reach(set, &[], "qwen3-8b-q4_k_m", forms), Reached::Nothing);
+            assert_eq!(reach(set, &[], "", forms), Reached::Nothing);
+        }
+        // A model whose own name is a file's public name wins over the file.
+        let set = (&[FILE_A, "Qwen3-8B-Q4_K_M"][..], &[][..], &[][..]);
+        assert_eq!(
+            reach(set, &[FILE_A], "Qwen3-8B-Q4_K_M", Forms::Aliases),
+            local("Qwen3-8B-Q4_K_M")
+        );
+        // An online model's exact name is the online model.
+        let set = (&[FILE_A][..], &["Qwen3-8B-Q4_K_M"][..], &[][..]);
+        assert_eq!(
+            reach(set, &[], "Qwen3-8B-Q4_K_M", Forms::Aliases),
+            Reached::Online("Qwen3-8B-Q4_K_M".to_owned())
+        );
+    }
+
+    #[test]
+    fn s9_11_s3_11_location_codes_only_on_the_load_routes() {
+        let set = (&["entry", FILE_A][..], &[][..], &[][..]);
+        let code = "loc:qwen3-8b-q4_k_m";
+        assert_eq!(reach(set, &[], code, Forms::Codes), local(FILE_A));
+        assert_eq!(reach(set, &[], code, Forms::Aliases), Reached::Nothing);
+        // Only a location has a code.
+        assert_eq!(reach(set, &[], "loc:entry", Forms::Codes), Reached::Nothing);
+    }
+
+    #[test]
+    fn s9_10_s9_12_an_alias_reaches_its_model_by_exact_or_public_name() {
+        let aliases = [
+            alias("talk", "entry"),
+            alias("file", "Qwen3-8B-Q4_K_M"),
+            alias("far", "gpt"),
+            alias("ghost", "nowhere"),
+            alias("other-alias", "talk"),
+        ];
+        let set = (&["entry", FILE_A][..], &["gpt"][..], &aliases[..]);
+        // Spaces around and letter case do not matter.
+        for given in ["talk", " TALK ", "Talk"] {
+            assert_eq!(reach(set, &[], given, Forms::Aliases), local("entry"));
+        }
+        assert_eq!(reach(set, &[], "file", Forms::Aliases), local(FILE_A));
+        assert_eq!(
+            reach(set, &[], "far", Forms::Aliases),
+            Reached::Online("gpt".to_owned())
+        );
+        // An alias whose model matches nothing, nor another alias's name.
+        assert_eq!(
+            reach(set, &[], "ghost", Forms::Aliases),
+            Reached::Dangling("nowhere".to_owned())
+        );
+        assert_eq!(
+            reach(set, &[], "other-alias", Forms::Aliases),
+            Reached::Dangling("talk".to_owned())
+        );
+        // The load routes take no alias.
+        assert_eq!(reach(set, &[], "talk", Forms::Codes), Reached::Nothing);
+        // An alias wins over a file's public name, any letter case.
+        let aliases = [alias("qwen3-8b-q4_k_m", "entry")];
+        let set = (&["entry", FILE_A][..], &[][..], &aliases[..]);
+        assert_eq!(
+            reach(set, &[FILE_A], "Qwen3-8B-Q4_K_M", Forms::Aliases),
+            local("entry")
+        );
+        assert_eq!(
+            reach(set, &[FILE_A], "Qwen3-8B-Q4_K_M", Forms::Codes),
+            local(FILE_A)
+        );
+    }
+
+    #[test]
+    fn s9_10_s3_10_a_refusal_names_an_alias_s_model_by_its_public_name() {
+        assert_eq!(missing("typo", &Reached::Nothing), "typo");
+        assert_eq!(
+            missing("ghost", &Reached::Dangling("nowhere".to_owned())),
+            "nowhere"
+        );
+        assert_eq!(
+            missing("ghost", &Reached::Dangling(FILE_A.to_owned())),
+            "Qwen3-8B-Q4_K_M"
+        );
+    }
+}
+
+#[tokio::test]
+async fn s9_17_s9_11_s9_12_model_details_take_an_alias_and_the_load_routes_do_not() {
+    use std::sync::Arc;
+
+    use crate::settings::alias::Alias;
+
+    let scratch = Scratch::new("library-alias-details");
+    let models_dir = scratch.join("models");
+    fs::create_dir_all(&models_dir).unwrap();
+    let file = scratch.join("chat.gguf");
+    fs::write(&file, b"GGUF").unwrap();
+    let chat = LocalModel {
+        name: "chat".to_owned(),
+        source: file.to_string_lossy().into_owned(),
+        ..LocalModel::default()
+    };
+    let library =
+        Arc::new(Library::new(models_dir, vec![chat], Models::new(Vec::new(), 0)).unwrap());
+    library.set_aliases(vec![
+        Alias {
+            name: "talk".to_owned(),
+            model: "chat".to_owned(),
+        },
+        Alias {
+            name: "ghost".to_owned(),
+            model: "nowhere".to_owned(),
+        },
+    ]);
+    assert_eq!(library.aliases().len(), 2);
+    let details = Arc::clone(&library)
+        .details(" TALK ".to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+    let details = serde_json::to_value(&details).unwrap();
+    assert_eq!(details["model"], " TALK ", "the name as given");
+    assert_eq!(details["name"], "chat");
+    assert!(
+        Arc::clone(&library)
+            .details("ghost".to_owned())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    // The load, unload and load-progress routes take no alias (S-9.11).
+    assert!(matches!(
+        Arc::clone(&library).target(Some("talk")).await.unwrap(),
+        crate::library::target::Named::NotFound
+    ));
+    // Aliases follow an apply.
+    library.set_aliases(Vec::new());
+    assert!(
+        Arc::clone(&library)
+            .details("talk".to_owned())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

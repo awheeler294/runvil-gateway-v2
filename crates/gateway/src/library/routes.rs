@@ -124,9 +124,14 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let Some(given) = given else {
             return ApiError::malformed("`model` is required").into_response();
         };
-        if gate.chat.providers.has(&given) {
+        // An online model, by its name or an alias of it (S-9.10, S-9.11).
+        let alias = gate.library.alias_model(&given);
+        let online = |name: &str| gate.chat.providers.has(name);
+        if online(&given) || alias.as_deref().is_some_and(online) {
             return crate::chat::online::not_local(&given, false).into_response();
         }
+        // An alias whose model matches nothing names that model (S-9.10).
+        let missing = alias.map_or_else(|| given.clone(), |model| super::hide::public_name(&model));
         match Arc::clone(&gate.library).details(given.clone()).await {
             Ok(Some(details)) => json(
                 StatusCode::OK,
@@ -137,7 +142,7 @@ fn model_info(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                 StatusCode::NOT_FOUND,
                 ErrorType::InvalidRequest,
                 "model_not_found",
-                format!("The model `{given}` does not exist."),
+                format!("The model `{missing}` does not exist."),
             )
             .into_response(),
         }

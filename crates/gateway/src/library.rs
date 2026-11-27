@@ -37,7 +37,7 @@ pub(crate) mod found;
 mod gguf;
 pub(crate) mod hide;
 mod known;
-mod names;
+pub(crate) mod names;
 pub(crate) mod remove;
 pub(crate) mod reveal;
 mod routes;
@@ -57,6 +57,7 @@ use serde::Serialize;
 
 use crate::llama::models::{Models, State};
 use crate::settings::LocalModel;
+use crate::settings::alias::Alias;
 use gguf::Header;
 use hide::{Codes, hide_paths, is_location, public_name};
 use known::{Known, file_title};
@@ -144,6 +145,8 @@ pub(crate) struct Library {
     disk: disk::Disk,
     /// The `[[local_model]]` entries in effect, replaced at apply (S-2.9).
     local_models: RwLock<Arc<Vec<LocalModel>>>,
+    /// The `[[alias]]` entries in effect, replaced at apply (S-9.12).
+    aliases: RwLock<Arc<Vec<Alias>>>,
     models: Models,
     codes: Codes,
     headers: Mutex<HashMap<PathBuf, Remembered>>,
@@ -181,6 +184,7 @@ impl Library {
             sources: disk::Sources::default(),
             disk: disk::Disk::default(),
             local_models: RwLock::new(Arc::new(local_models)),
+            aliases: RwLock::new(Arc::new(Vec::new())),
             models,
             codes: Codes::new()?,
             headers: Mutex::new(HashMap::new()),
@@ -338,33 +342,6 @@ impl Library {
         self.models.state(name).map(|(state, _)| state) == Some(State::Ready)
     }
 
-    /// The local model `given` names in `known` (S-9.10, S-9.11): its
-    /// exact name, else the public name of models named by their location,
-    /// the loaded one first, else the first.
-    fn lookup(&self, known: Vec<Known>, given: &str) -> Option<Known> {
-        let exact = known.iter().position(|model| model.name == given);
-        let public = || {
-            let named: Vec<usize> = known
-                .iter()
-                .enumerate()
-                .filter(|(_, model)| is_location(&model.name) && public_name(&model.name) == given)
-                .map(|(at, _)| at)
-                .collect();
-            named
-                .iter()
-                .copied()
-                .find(|at| {
-                    known
-                        .get(*at)
-                        .is_some_and(|model| self.is_loaded(&model.name))
-                })
-                .or_else(|| named.first().copied())
-        };
-        exact
-            .or_else(public)
-            .and_then(|at| known.into_iter().nth(at))
-    }
-
     /// The header of `file`, remembered while its size and modification
     /// time stay the same.
     fn header(&self, file: &Path) -> Option<Header> {
@@ -393,7 +370,7 @@ impl Library {
     pub(crate) async fn details(self: Arc<Self>, given: String) -> Result<Option<Details>, String> {
         let deadline = Instant::now() + self.wait;
         let known = self.current(deadline).await?;
-        let Some(known) = self.lookup(known, &given) else {
+        let Some(known) = self.named(known, &given, names::Forms::Aliases) else {
             return Ok(None);
         };
         let header = self.first_header(&known, deadline).await?;

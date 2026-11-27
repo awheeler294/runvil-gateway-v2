@@ -3,9 +3,11 @@
 //! (S-9.9), in the library's order (the `[[local_model]]` entries in the
 //! file's order, then the other local models, S-9.7), with its entry's own
 //! fields and what its file said ([`super::fields`]); then the online
-//! models in `[[model]]` order (S-9.3, S-16.3). No two entries share an
-//! `id`: only the model a request naming it reaches keeps it
-//! ([`Models::reached`]). Nothing is read from disk.
+//! models in `[[model]]` order (S-9.3, S-16.3); then one entry per alias
+//! whose model is listed, a copy of its model's with `alias_for` (S-9.4).
+//! No two entries share an `id`: only the model a request naming it
+//! reaches keeps it ([`crate::library::names::Matcher`]), and an alias
+//! wins over a file's public name. Nothing is read from disk.
 
 use std::sync::PoisonError;
 use std::sync::atomic::Ordering;
@@ -15,8 +17,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{Listing, Models, State};
-use crate::library::hide::{is_location, public_name};
+use crate::library::hide::public_name;
+use crate::library::names::{Forms, Matcher, Reached};
 use crate::llama::template::Thinking;
+use crate::settings::alias::Alias;
 use crate::settings::online::OnlineModel;
 
 /// Above this many bytes the list leaves out the fields beyond the
@@ -63,6 +67,10 @@ pub(crate) struct ListEntry<'a> {
     /// or in a list over 48 KiB (S-9.5).
     #[serde(skip_serializing_if = "Option::is_none")]
     native_context: Option<u64>,
+    /// For an alias's entry (S-9.4): the `id` of the model it names, as
+    /// listed; left out of other entries, and in a list over 48 KiB (S-9.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alias_for: Option<&'a str>,
 }
 
 /// An online model's entry (S-9.3): its `[[model]]` entry's fields, with
@@ -89,6 +97,10 @@ pub(crate) struct OnlineEntry<'a> {
     /// `adaptive_thinking`, `voices` and `provider`, those set.
     #[serde(flatten)]
     capabilities: &'a Map<String, Value>,
+    /// For an alias's entry (S-9.4): the online model it names; left out
+    /// of other entries, and in a list over 48 KiB (S-9.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alias_for: Option<&'a str>,
 }
 
 /// One entry of the list: a local model's or an online model's.
@@ -115,6 +127,22 @@ pub(crate) struct List<'a> {
 /// A listed local model: its `id`, its context and its listing.
 type Shown = (String, u32, Listing);
 
+/// The model entry an alias's entry copies (S-9.4).
+enum Of {
+    /// A local model's, under its own name, with its context and listing.
+    Local(Shown),
+    /// The online model at this place in the online models.
+    Online(usize),
+}
+
+/// An alias's entry (S-9.4): the alias's name, the listed `id` of its
+/// model, and the entry it copies.
+struct Aliased {
+    name: String,
+    alias_for: String,
+    of: Of,
+}
+
 impl Models {
     /// The ready models with their listings and known contexts, each with
     /// its name, in the library's order `order` (a model it does not hold
@@ -139,74 +167,110 @@ impl Models {
     }
 
     /// What the list holds (S-9.1, S-9.4): each ready model under its
-    /// public name, in order, one entry per `id`: a file's public name
-    /// another model has as its own name (a local model in `order` or the
-    /// states, or one of `online`) is left out, and of several files with
-    /// one public name the first stays, as requests reach it.
-    fn shown(&self, order: &[String], online: &[OnlineModel]) -> Vec<Shown> {
-        let known = self.names();
-        let named = |id: &str| {
-            order.iter().chain(&known).any(|name| name == id)
-                || online.iter().any(|model| model.name == id)
-        };
-        let mut shown: Vec<Shown> = Vec::new();
-        for (name, context, listing) in self.ready_in(order) {
-            let id = public_name(&name);
-            let taken = id != name && named(&id);
-            if !taken && !shown.iter().any(|(other, _, _)| *other == id) {
-                shown.push((id, context, listing));
+    /// public name, in order, one entry per `id`: only the model a request
+    /// naming that `id` reaches, not by an alias, keeps it ([`Matcher`],
+    /// S-9.10), so a file's public name another model has as its own name,
+    /// or an alias has, is left out, and of several files with one public
+    /// name the first stays; then the aliases in `aliases` whose model is
+    /// listed, in their order.
+    fn shown(
+        &self,
+        order: &[String],
+        online: &[OnlineModel],
+        aliases: &[Alias],
+    ) -> (Vec<Shown>, Vec<Aliased>) {
+        let ready = self.ready_in(order);
+        // A removed entry still answering is listed until it stops (S-10.27).
+        let mut local = self.known_in(order);
+        for (name, _, _) in &ready {
+            if !local.contains(name) {
+                local.push(name.clone());
             }
         }
-        shown
+        let online_names: Vec<String> = online.iter().map(|model| model.name.clone()).collect();
+        let loaded = |name: &str| self.is_ready(name);
+        let matcher = Matcher {
+            local: &local,
+            online: &online_names,
+            aliases,
+            loaded: &loaded,
+            code: &|_| None,
+        };
+        let mut shown: Vec<Shown> = Vec::new();
+        for (name, context, listing) in &ready {
+            let id = public_name(name);
+            let reaches = matcher.alias(&id).is_none()
+                && matcher.reach(&id, Forms::Aliases) == Reached::Local(name.clone());
+            if reaches && !shown.iter().any(|(other, _, _)| *other == id) {
+                shown.push((id, *context, listing.clone()));
+            }
+        }
+        let mut copies: Vec<Aliased> = Vec::new();
+        for alias in aliases {
+            let of = match matcher.reach(&alias.name, Forms::Aliases) {
+                Reached::Local(name) => ready
+                    .iter()
+                    .find(|(ready, _, _)| *ready == name)
+                    .map(|entry| (public_name(&name), Of::Local(entry.clone()))),
+                Reached::Online(name) => online
+                    .iter()
+                    .position(|model| model.name == name)
+                    .map(|at| (name, Of::Online(at))),
+                Reached::Dangling(_) | Reached::Nothing => None,
+            };
+            let taken = shown.iter().any(|(id, _, _)| *id == alias.name)
+                || online_names.contains(&alias.name)
+                || copies.iter().any(|other| other.name == alias.name);
+            if let Some((alias_for, of)) = of.filter(|_| !taken) {
+                copies.push(Aliased {
+                    name: alias.name.clone(),
+                    alias_for,
+                    of,
+                });
+            }
+        }
+        (shown, copies)
     }
 
     /// The `id`s `GET /v1/models` lists now for the local models, in its
     /// order (`models`, S-10.24), with the library's order `order` and the
     /// online models `online`.
-    pub(crate) fn listed_ids(&self, order: &[String], online: &[OnlineModel]) -> Vec<String> {
-        self.shown(order, online)
+    pub(crate) fn listed_ids(
+        &self,
+        order: &[String],
+        online: &[OnlineModel],
+        aliases: &[Alias],
+    ) -> Vec<String> {
+        self.shown(order, online, aliases)
+            .0
             .into_iter()
             .map(|(id, _, _)| id)
             .collect()
     }
 
-    /// The name of the local model a request naming `given` reaches by
-    /// S-9.10's steps 1 and 4, matched against the models the states know
-    /// and the library's order `order`, reading nothing from disk: a model
-    /// the states know by that exact name; none when a model the library
-    /// knows has it but the states do not; else, of the models named by
-    /// their location whose public name is `given` (exact text, S-9.9), the
-    /// ready one, else the first, in the library's order.
-    pub(crate) fn reached(&self, given: &str, order: &[String]) -> Option<String> {
-        if self.find(given).is_some() {
-            return Some(given.to_owned());
+    /// Every local model a request could name (S-4.1, S-9.10): the
+    /// library's order `order`, then the other models the states know.
+    pub(crate) fn known_in(&self, order: &[String]) -> Vec<String> {
+        let mut known = order.to_vec();
+        for name in self.names() {
+            if !known.contains(&name) {
+                known.push(name);
+            }
         }
-        if order.iter().any(|name| name == given) {
-            return None;
-        }
-        let entries = self
-            .0
-            .entries
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let mut named: Vec<(String, bool)> = entries
-            .iter()
-            .filter(|entry| {
-                !entry.removed && is_location(&entry.name) && public_name(&entry.name) == given
-            })
-            .map(|entry| (entry.name.clone(), entry.state == State::Ready))
-            .collect();
-        drop(entries);
-        named.sort_by_key(|(name, _)| place(order, name));
-        let ready = named.iter().position(|(_, ready)| *ready).unwrap_or(0);
-        named.into_iter().nth(ready).map(|(name, _)| name)
+        known
+    }
+
+    /// Whether `name`'s model server is running and ready.
+    pub(crate) fn is_ready(&self, name: &str) -> bool {
+        self.find(name)
+            .is_some_and(|found| found.state == State::Ready)
     }
 
     /// The body of `GET /v1/models` with no online models and the states'
     /// own order, for unit tests.
     #[cfg(test)]
     pub(crate) fn list_body(&self) -> Vec<u8> {
-        self.list_with(&[], &self.names()).unwrap_or_default()
+        self.list_with(&[], &self.names(), &[]).unwrap_or_default()
     }
 
     /// The body of `GET /v1/models` (C-5.1, S-9.1 to S-9.4): the local
@@ -218,43 +282,28 @@ impl Models {
         &self,
         online: &[OnlineModel],
         order: &[String],
+        aliases: &[Alias],
     ) -> Result<Vec<u8>, String> {
-        let listed = self.shown(order, online);
+        let (listed, copies) = self.shown(order, online, aliases);
         let body = |extras: bool| {
             let local = listed.iter().map(|(id, context, listing)| {
-                let fields = &listing.fields;
-                Entry::Local(ListEntry {
-                    id,
-                    object: "model",
-                    created: extras.then_some(self.0.created),
-                    owned_by: extras.then_some("runvil-gateway"),
-                    kind: fields.kind.name(),
-                    description: &fields.description,
-                    context: *context,
-                    thinking: listing.thinking,
-                    // Pictures are not built yet (feature 19).
-                    images: false,
-                    parallel_tool_calls: fields.parallel_tool_calls(),
-                    max_output: fields.max_output,
-                    default_temperature: fields.default_temperature,
-                    quant: listing.file.quant.as_deref().filter(|_| extras),
-                    native_context: listing.file.native_context.filter(|_| extras),
+                self.local_entry(id, (*context, listing), extras, None)
+            });
+            let online_entries = online
+                .iter()
+                .map(|model| self.online_entry(&model.name, model, extras, None));
+            let aliases = copies.iter().filter_map(|alias| {
+                let alias_for = Some(alias.alias_for.as_str());
+                Some(match &alias.of {
+                    Of::Local((_, context, listing)) => {
+                        self.local_entry(&alias.name, (*context, listing), extras, alias_for)
+                    }
+                    Of::Online(at) => {
+                        self.online_entry(&alias.name, online.get(*at)?, extras, alias_for)
+                    }
                 })
             });
-            let online = online.iter().map(|model| {
-                Entry::Online(OnlineEntry {
-                    id: &model.name,
-                    object: "model",
-                    created: extras.then_some(self.0.created),
-                    owned_by: extras.then_some(model.endpoint.as_str()),
-                    kind: &model.kind,
-                    description: &model.description,
-                    context: model.context,
-                    thinking: &model.thinking,
-                    capabilities: &model.capabilities,
-                })
-            });
-            let data = local.chain(online).collect();
+            let data = local.chain(online_entries).chain(aliases).collect();
             serde_json::to_vec(&List {
                 object: "list",
                 data,
@@ -270,6 +319,59 @@ impl Models {
             self.warn_once(small.len());
         }
         Ok(small)
+    }
+
+    /// A local model's entry under `id` (S-9.2), with its context and
+    /// listing; `extras` keeps the fields beyond the contract's (S-9.5),
+    /// `alias_for` among them.
+    fn local_entry<'a>(
+        &self,
+        id: &'a str,
+        (context, listing): (u32, &'a Listing),
+        extras: bool,
+        alias_for: Option<&'a str>,
+    ) -> Entry<'a> {
+        let fields = &listing.fields;
+        Entry::Local(ListEntry {
+            id,
+            object: "model",
+            created: extras.then_some(self.0.created),
+            owned_by: extras.then_some("runvil-gateway"),
+            kind: fields.kind.name(),
+            description: &fields.description,
+            context,
+            thinking: listing.thinking,
+            // Pictures are not built yet (feature 19).
+            images: false,
+            parallel_tool_calls: fields.parallel_tool_calls(),
+            max_output: fields.max_output,
+            default_temperature: fields.default_temperature,
+            quant: listing.file.quant.as_deref().filter(|_| extras),
+            native_context: listing.file.native_context.filter(|_| extras),
+            alias_for: alias_for.filter(|_| extras),
+        })
+    }
+
+    /// An online model's entry under `id` (S-9.3), as [`Self::local_entry`].
+    fn online_entry<'a>(
+        &self,
+        id: &'a str,
+        model: &'a OnlineModel,
+        extras: bool,
+        alias_for: Option<&'a str>,
+    ) -> Entry<'a> {
+        Entry::Online(OnlineEntry {
+            id,
+            object: "model",
+            created: extras.then_some(self.0.created),
+            owned_by: extras.then_some(model.endpoint.as_str()),
+            kind: &model.kind,
+            description: &model.description,
+            context: model.context,
+            thinking: &model.thinking,
+            capabilities: &model.capabilities,
+            alias_for: alias_for.filter(|_| extras),
+        })
     }
 
     /// Warns that the list is `size` bytes, over what the discovery proof

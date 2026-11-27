@@ -11406,6 +11406,13 @@
             "format": "uint64",
             "minimum": 0,
             "description": "The context length in its file's header; left out when not known,\nor in a list over 48 KiB (S-9.5)."
+          },
+          "alias_for": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an alias's entry (S-9.4): the `id` of the model it names, as\nlisted; left out of other entries, and in a list over 48 KiB (S-9.5)."
           }
         },
         "required": [
@@ -11634,6 +11641,13 @@
           },
           "thinking": {
             "type": "string"
+          },
+          "alias_for": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an alias's entry (S-9.4): the online model it names; left out\nof other entries, and in a list over 48 KiB (S-9.5)."
           }
         },
         "required": [

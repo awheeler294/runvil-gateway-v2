@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use super::tests::{finish, get, launch, model_file, setup, toml_path, wait_for_list, wait_until};
 
 /// `method path` with the key and the JSON `body`.
-fn send(found: &Discovery, method: &str, path: &str, body: &str) -> RawResponse {
+pub(super) fn send(found: &Discovery, method: &str, path: &str, body: &str) -> RawResponse {
     let port = found.port;
     let mut text = format!(
         "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n{}\r\n",
@@ -35,7 +35,7 @@ fn send(found: &Discovery, method: &str, path: &str, body: &str) -> RawResponse 
 }
 
 /// `path` with `?revision=` the settings' revision now (E-1.2).
-fn revised(found: &Discovery, path: &str) -> String {
+pub(super) fn revised(found: &Discovery, path: &str) -> String {
     let revision = get(found, "/admin/config-dirty")["revision"].clone();
     format!("{path}?revision={}", revision.as_str().unwrap())
 }

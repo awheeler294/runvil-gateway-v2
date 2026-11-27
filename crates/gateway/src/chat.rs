@@ -2,8 +2,9 @@
 //! S-4.2, S-4.3).
 //!
 //! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
-//! The model is chosen by its exact name or a model file's public name
-//! (S-9.9), or, with no `model`, as S-4.1 says. A known model that is not
+//! The model is chosen by its exact name, an alias or a model file's public
+//! name ([`choose`], S-9.10), or, with no `model`, as S-4.1 says; a model the
+//! library found on disk and never loaded is `model_not_loaded`. A known model that is not
 //! ready is answered at once, before any stream starts (S-10.3): 503 `model_provisioning` while it downloads
 //! (S-18.34) and, for a start-up model, while llama.cpp is installed
 //! automatically (S-13.41), `model_loading` while it starts, `model_not_loaded`
@@ -20,10 +21,11 @@
 //! Not built yet (LATER.md): the request checks of section 5, waiting for
 //! a request slot and its time limit (S-8.12, S-8.14), the early stream's
 //! `: queued`, `: admitted` and request id (S-8.2), prompt progress
-//! (S-8.3), and aliases and other names (S-9.10). A chat naming an online
-//! model goes to its provider instead ([`online`]).
+//! (S-8.3), and forgiving names (S-9.13). A chat naming an online model,
+//! or an alias of one, goes to its provider instead ([`online`]).
 
 mod body;
+mod choose;
 mod limits;
 pub(crate) mod online;
 mod routes;
@@ -50,6 +52,7 @@ use crate::http::registry::Credential;
 use crate::library::hide::{hide_paths, is_location, public_name};
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
+use choose::Chosen;
 
 pub(crate) use limits::Limits;
 
@@ -129,14 +132,13 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     };
     // `n` comes right after the body, before the model (S-5.2).
     online::count(&mut request)?;
-    if let Some(Value::String(name)) = request.get("model")
-        && gate.chat.providers.has(name)
-    {
-        let name = name.clone();
-        let started = tokio::time::Instant::now();
-        return online::answer(&gate.chat, &name, request, keyless, started).await;
-    }
-    let name = choose(&gate.models, &gate.library.order(), &request)?;
+    let name = match chosen(gate, &request)? {
+        Chosen::Local(name) => name,
+        Chosen::Online(name) => {
+            let started = tokio::time::Instant::now();
+            return online::answer(&gate.chat, &name, request, keyless, started).await;
+        }
+    };
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
     // The first-word clock starts here (S-8.5).
@@ -150,6 +152,23 @@ async fn answer(gate: &Gate, request: Request) -> Result<Response, ApiError> {
     }
     .map_err(|error| named_as(error, &name))?;
     Ok(held(response, in_progress))
+}
+
+/// The model `request` names (S-4.1, [`choose::choose`]), matched against
+/// the local models the library and the states know, the online models and
+/// the aliases in effect, all read from memory (decision 505).
+fn chosen(gate: &Gate, request: &Map<String, Value>) -> Result<Chosen, ApiError> {
+    let local = gate.models.known_in(&gate.library.order());
+    let online: Vec<String> = gate
+        .chat
+        .providers
+        .get()
+        .models
+        .iter()
+        .map(|model| model.name.clone())
+        .collect();
+    let aliases = gate.library.aliases();
+    choose::choose(&gate.models, (&local, &online, &aliases), request)
 }
 
 /// `error` about the model `name` as a caller sees it (S-3.9, S-3.10): a
@@ -217,51 +236,6 @@ fn held(response: Response, in_progress: InProgress) -> Response {
 async fn read_body(request: Request) -> Result<Vec<u8>, ApiError> {
     let (parts, body) = request.into_parts();
     read_json(&parts, body).await
-}
-
-/// The model the request names (S-4.1): its exact name, letter case
-/// counting, else the public name of a model named by its location, as the
-/// model list shows it (S-9.9, [`Models::reached`] with the library's order
-/// `order`); with no `model`, the only model the Gateway knows, else the
-/// only one running. The model's own name is what goes on (S-9.10).
-fn choose(
-    models: &Models,
-    order: &[String],
-    request: &Map<String, Value>,
-) -> Result<String, ApiError> {
-    match request.get("model") {
-        Some(Value::String(name)) => match models.reached(name, order) {
-            Some(reached) => {
-                if reached != *name {
-                    tracing::info!("model \"{name}\" matched model \"{reached}\"");
-                }
-                Ok(reached)
-            }
-            None => Err(ApiError::new(
-                StatusCode::NOT_FOUND,
-                ErrorType::InvalidRequest,
-                "model_not_found",
-                format!("The model `{name}` does not exist."),
-            )),
-        },
-        None | Some(Value::Null) => {
-            let mut known = models.names();
-            if known.len() == 1 {
-                return Ok(known.remove(0));
-            }
-            let mut running = models.running();
-            match running.len() {
-                1 => Ok(running.remove(0)),
-                0 => Err(ApiError::malformed(
-                    "No model loaded. Load one with POST /admin/load-model first, or name one in `model`.",
-                )),
-                _ => Err(ApiError::malformed(
-                    "`model` is required when more than one model is loaded",
-                )),
-            }
-        }
-        Some(_) => Err(ApiError::malformed("`model` must be a string")),
-    }
 }
 
 /// How to reach `name`'s model server, with its entry's own

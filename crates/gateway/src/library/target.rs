@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use super::disk::ollama::Tag;
 use super::hide::is_location;
 use super::known::Known;
+use super::names::Forms;
 use super::shared::Outcome;
 use super::{FOUND_CONTEXT, Library, facts};
 use crate::settings::{FIRST_RUN_MEMORY_FORMAT, LocalModel, Written};
@@ -180,19 +181,12 @@ impl Library {
         self.models.reload_required(name, entry)
     }
 
-    /// The model `given` names in `known`: its exact name, a location code,
-    /// else a public name.
-    pub(super) fn named(&self, known: Vec<Known>, given: &str) -> Option<Known> {
-        let code = known.iter().position(|model| {
-            model.name != given
-                && is_location(&model.name)
-                && self.codes.code(&model.name).as_deref() == Some(given)
-        });
-        let exact = known.iter().any(|model| model.name == given);
-        match code {
-            Some(at) if !exact => known.into_iter().nth(at),
-            _ => self.lookup(known, given),
-        }
+    /// The model `given` names in `known` on a route taking `forms`
+    /// (S-9.10, S-9.11, [`super::names::Matcher`]).
+    pub(super) fn named(&self, known: Vec<Known>, given: &str, forms: Forms) -> Option<Known> {
+        let names: Vec<String> = known.iter().map(|model| model.name.clone()).collect();
+        let name = self.matched(&names, given, forms)?;
+        known.into_iter().find(|model| model.name == name)
     }
 
     /// The local model `given` names on the load routes, or with no name
@@ -202,7 +196,7 @@ impl Library {
         let deadline = Instant::now() + self.wait;
         let mut known = self.current(deadline).await?;
         let found = match given {
-            Some(given) => self.named(known, given),
+            Some(given) => self.named(known, given, Forms::Codes),
             None if known.len() == 1 => known.pop(),
             None => return Ok(Named::NotOne),
         };

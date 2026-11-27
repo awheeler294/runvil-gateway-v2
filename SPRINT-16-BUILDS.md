@@ -70,3 +70,5 @@ on what's new. Newest last.
   Workshop's real search client was tested against the Gateway (with a stand-in Brave); "How you try it" in PLAN-31.md tells you how to turn web search on with your Brave key (one Notepad step until feature 35).
 - **16.33, feature 10 part a: the model list shows short names.**
   A model found on disk now shows in Workshop's model list by its short name (like `Hand-Q4_K_M`), never its file path, with its quant and context size; errors no longer reveal file paths either. Old long names still work.
+- **16.34, feature 10 part b: aliases.**
+  Nicknames for models written in your settings file (`[[alias]]`) now work in chats, the model list and model details, local or online; every place now finds a model by name the same way.

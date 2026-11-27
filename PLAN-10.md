@@ -332,3 +332,47 @@ the outside test `gateway-conformance/tests/models/list_names.rs`.
 Left: aliases and the full matcher (16.34), forgiving names (16.35),
 `GET /v1/models/{id}` and the bare `org/repo` entry (16.36), the `--alias`
 name once question B1 is answered.
+
+## Done: 10 part (milestone 16.34)
+
+What the Gateway now does:
+- `[[alias]]` entries are in effect: read at start-up and taken at each
+  apply (S-9.12, S-2.26), spaces around `name` and `model` removed.
+- One name matcher (`library/names.rs`) for S-9.10's steps 1 to 4 with
+  S-9.11's forms: an exact name (online models first), a location code
+  (load, unload and load-progress routes only), an alias (chat and model
+  details; letter case and spaces ignored; its model found by exact or
+  public name only), then a file's public name, the loaded one first. It
+  reads nothing from disk. It replaces 16.33's `Models::reached` and the
+  library's own lookup, so chat, the load routes and model details match
+  names the same way.
+- Chat: an alias reaches its model (an alias of an online model goes to
+  its provider); the model server still gets the model's own name (`--alias`
+  unchanged, question B1 still open); the log says which model a name
+  matched; an alias whose model matches nothing is 404 naming that model,
+  by its public name when it is a path; a model the library found on disk
+  but never loaded answers 503 `model_not_loaded` instead of 404 (S-4.1,
+  S-10.3); a missing `model` counts every model a request could name (the
+  library's, the loaded ones and the online ones).
+- The list (S-9.4): one entry per alias whose model is listed, after the
+  online models, a copy of its model's entry with `alias_for` (left out
+  above 48 KiB, S-9.5); an alias wins over a file's public name (any letter
+  case). `/admin/status`'s `models` stays the local ids (accepted decision).
+- Model details (`GET /admin/model-info`) take an alias (S-9.17's alias
+  part, brought forward from 16.37): an alias of an online model is 400
+  `model_not_local`; an alias whose model matches nothing is 404 naming
+  that model. The load routes take no alias.
+
+Files: new `settings/alias.rs`, `chat/choose.rs` (split out of `chat.rs`),
+`settings.rs`, `library.rs`, `library/names.rs`, `library/target.rs`,
+`library/routes.rs`, `llama/models/list.rs`, `llama/models/routes.rs`,
+`progress/routes.rs`, `startup/services.rs`, `settings/apply/effects.rs`,
+`docs/openapi.json` and the page's generated types (`alias_for`); tests in
+`settings/alias-tests.rs`, `library/names-tests.rs`, `chat/choose-tests.rs`
+(the two chat-choice tests moved there from `chat-tests.rs`),
+`list-tests.rs`, `models-tests.rs`, and the new outside test
+`gateway-conformance/tests/models/aliases.rs`.
+
+Left: forgiving names (16.35), `GET /v1/models/{id}` and the bare
+`org/repo` entry (16.36), the Hugging Face repo question (16.37), the
+`--alias` name once question B1 is answered.
