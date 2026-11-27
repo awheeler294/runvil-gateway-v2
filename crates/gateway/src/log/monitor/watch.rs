@@ -10,11 +10,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use axum::body::{Body, BodyDataStream, Bytes};
+use axum::body::{Body, Bytes, HttpBody};
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
-use futures_util::{Stream, StreamExt as _};
+use hyper::body::{Frame, SizeHint};
 use serde_json::Value;
 
 use super::Monitor;
@@ -89,13 +89,19 @@ impl Recording {
             .get(CONTENT_LENGTH)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse::<usize>().ok());
-        let watched = Watched {
-            body: body.into_data_stream(),
+        let mut watched = Watched {
+            body,
             left,
             read,
             recording: Some(self),
         };
-        Response::from_parts(parts, Body::from_stream(watched))
+        // An empty body is never read: the row ends now.
+        if watched.body.is_end_stream() {
+            watched.ended(false);
+        }
+        // A body, not a stream, so its exact size (and Content-Length)
+        // is kept for whole replies.
+        Response::from_parts(parts, Body::new(watched))
     }
 
     /// Holds `wanted` bytes of the monitor's gathering budget, giving back
@@ -169,9 +175,10 @@ impl Read {
     }
 }
 
-/// A reply's body, passed on unchanged while its recording reads it.
+/// A reply's body, passed on unchanged, its size included, while its
+/// recording reads it.
 struct Watched {
-    body: BodyDataStream,
+    body: Body,
     /// The bytes still to come, when the reply's length is known.
     left: Option<usize>,
     read: Read,
@@ -281,13 +288,20 @@ impl Watched {
     }
 }
 
-impl Stream for Watched {
-    type Item = Result<Bytes, axum::Error>;
+impl HttpBody for Watched {
+    type Data = Bytes;
+    type Error = axum::Error;
 
-    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let polled = self.body.poll_next_unpin(cx);
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
+        let polled = Pin::new(&mut self.body).poll_frame(cx);
         match &polled {
-            Poll::Ready(Some(Ok(bytes))) => {
+            Poll::Ready(Some(Ok(frame))) => {
+                let Some(bytes) = frame.data_ref() else {
+                    return polled;
+                };
                 self.seen(bytes);
                 if let Some(left) = &mut self.left {
                     *left = left.saturating_sub(bytes.len());
@@ -301,6 +315,14 @@ impl Stream for Watched {
             Poll::Pending => {}
         }
         polled
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
     }
 }
 

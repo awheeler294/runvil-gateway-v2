@@ -449,3 +449,6 @@ was not given `timings` (optional; the inside tests cover them).
 - Accepted: `include_prompt` other than true/false is a 400; a caller gone
   early is "cancelled" with no error message; a read past 10 s is 500
   `blocking_task_failed`.
+- The recording wraps a reply as a body, not a stream, so a whole reply
+  keeps its exact size and is sent with `Content-Length`, as before 17.5. A
+  reply with an empty body ends its row at once.

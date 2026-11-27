@@ -387,3 +387,36 @@ async fn s21_19_a_stream_past_done_completes_when_the_caller_leaves() {
     let (entry, reply, _) = monitor.one(&id).unwrap();
     assert_eq!((entry.status, reply.as_str()), (Status::Completed, "done"));
 }
+
+#[tokio::test]
+async fn s21_24_a_wrapped_whole_body_keeps_its_size() {
+    // The server then sends Content-Length, not a chunked body (C-4.2).
+    use axum::body::HttpBody as _;
+    let monitor = monitor();
+    for status in [StatusCode::OK, StatusCode::NOT_FOUND] {
+        let answer = json!({"choices": [{"message": {"content": "sized"}}]});
+        let length = u64::try_from(answer.to_string().len()).unwrap();
+        let recording = monitor.start(CHAT, &chat(), true, Instant::now()).unwrap();
+        let id = recording.id();
+        let wrapped = recording.reply(json_response(status, &answer));
+        assert_eq!(wrapped.body().size_hint().exact(), Some(length), "{status}");
+        drain(wrapped).await;
+        assert_ne!(row(&monitor, &id).status, Status::Running);
+    }
+}
+
+#[tokio::test]
+async fn s21_19_an_empty_body_ends_its_row_at_once() {
+    let monitor = monitor();
+    let recording = monitor.start(CHAT, &chat(), true, Instant::now()).unwrap();
+    let id = recording.id();
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = StatusCode::BAD_GATEWAY;
+    let wrapped = recording.reply(response);
+    assert_eq!(row(&monitor, &id).status, Status::Error);
+    drop(wrapped);
+    assert_eq!(
+        row(&monitor, &id).error.as_deref(),
+        Some("The reply's status was 502.")
+    );
+}
