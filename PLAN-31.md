@@ -266,26 +266,58 @@ Behind the scenes; plain rules with unit tests.
 
 ## How you try it (after 16.29, with Notepad)
 
-You need a Brave Search API key (brave.com/search/api; you sign up
-yourself). Nothing on the page changes.
-1. Quit the Gateway from the Runvil tray icon (right-click, Quit) and
-   double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before.
-2. Copy `%USERPROFILE%\.runvil\gateway.toml` somewhere safe, open it in
-   Notepad and add at the end (your key in place of `BSA...`):
+**What you need:** your own Brave Search API key. You get it yourself
+from Brave by signing up for their Search API. It is a line of letters and
+numbers, often starting with `BSA`.
+
+**Why Notepad:** the Settings page has no web search screen yet; that
+screen comes with feature 35. So for now you turn web search on by adding
+three lines to the Gateway's settings file. This is the only step that
+uses Notepad.
+
+1. Right-click the Runvil tray icon and choose Quit, to stop the Gateway.
+   Then double-click `SWAP-IN-NEW-GATEWAY.cmd`, as before.
+2. Make a safe copy of your settings file first: copy
+   `%USERPROFILE%\.runvil\gateway.toml` (paste that into File Explorer's
+   address bar to find the folder) to your desktop.
+3. Open `gateway.toml` in Notepad. First use Edit > Find to look for
+   `[tools.web_search]`: if it is already there, change the lines under it
+   instead of adding new ones (the same heading twice breaks the file).
+   Otherwise, at the very end, add these three lines,
+   putting your own key between the quotes in place of `BSA...`:
    ```
    [tools.web_search]
    provider = "brave"
    api_key = "BSA..."
    ```
-3. Save, then start Workshop (it starts the Gateway). In Workshop, use a
-   feature that searches the web and ask about something recent; the
-   results come through the Gateway. (The conductor confirms the exact
-   Workshop steps before sending these to you.)
-4. If nothing comes back, `%USERPROFILE%\.runvil\logs\gateway.log` names
-   the problem (your key is never written there).
-To undo: put the copy back, or double-click `SWITCH-BACK-GATEWAY.cmd`.
-The key stays plain text in the file until Secrets (feature 35) lets you
-enter it on the page, where it is kept encrypted.
+   Save and close Notepad.
+4. Start Workshop as usual; it starts the Gateway, which now reads the
+   three lines.
+5. In Workshop's chat, ask about something recent, for example "Search the
+   web for this week's news about Rust and tell me the top three links."
+
+**Not confirmed: the Workshop part.** Workshop's code shows that its chat
+offers the model a set of web tools, and that any search it makes goes
+through the Gateway. It has no on/off switch of its own. What could not be
+confirmed is how the page shows a search, and whether the model you choose
+will decide to search at all; some models use tools better than others. If
+the answer has no links from the web, that may be the model, not the
+Gateway.
+
+**For now the results have links and site names but no titles or
+descriptions.** Reading those from Brave's answer waits for your answer to
+question 2.
+
+**If something goes wrong:** open `%USERPROFILE%\.runvil\logs\gateway.log`
+in Notepad and look at the last lines; they say what failed. Your Brave key
+is never written there.
+
+**To undo:** put your safe copy of `gateway.toml` back, or double-click
+`SWITCH-BACK-GATEWAY.cmd`.
+
+Your key sits in plain text in `gateway.toml` until feature 35 adds the
+Secrets screen, where you will enter it on the page and it is kept
+encrypted.
 
 ## Done: 31 part (milestone 16.25)
 
@@ -473,3 +505,36 @@ answers), `tests/provider_search.rs`; outside: the conformance file
 result field names (owner question 2). The 25-second limit has no outside
 test (it would take 25 seconds); the inside test covers it with a short
 limit.
+
+## Done: 31 part (milestone 16.29)
+
+**What the Gateway now does:** nothing new inside; this milestone proves it
+from outside with Runvil's own search client. Six new outside tests start
+the built Gateway with the fake search provider behind it (never the real
+Brave) and search through the Harness client's real `GatewaySearch`
+(pinned commit `1664eaf`, pointed at the test Gateway directly):
+- a search with every option comes back cleaned (trimmed query, tracking
+  removed, the domain lists, at most 2 per site, cut to the count), and
+  the provider got Brave's parameters with the Brave key only;
+- a search with no options gets the Gateway's own defaults;
+- a blank query (400), no web search section (404), no key (503), Brave's
+  own errors (429, 500, with its key hidden) and an unreachable provider
+  (502) all reach the client as its backend error with the Gateway's status
+  and body, word for word; a long message is cut by the client to its own
+  limit.
+
+**Accepted decisions taken:** `plugin-web` (BSL-1.0, the same pinned
+commit, already in the tree through the client) is a test-only library of
+the conformance crate, since the client searches only through its
+`SearchProvider` trait; C-16.2's line is left as it is.
+
+**Files:** new `crates/gateway-conformance/tests/web_search/harness.rs`;
+`tests/web_search.rs`, `Cargo.toml`, `README.md` of the conformance crate;
+`Cargo.lock` (one line); `not-yet-built.txt` (C-6.2 gone; C-6.1 and C-17.1
+shortened); "How you try it" above, rewritten.
+
+**Left for feature 31:** owner question 1 (the Gateway asks Brave for at
+most 20 for now); owner question 2 (Brave's five result field names, so
+titles, descriptions, ages, extra snippets and Brave's site names: S-23.9
+and C-6.1 stay partly built); the release build for you to try; the
+Workshop steps of "How you try it" are not confirmed.

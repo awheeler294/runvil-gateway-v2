@@ -66,3 +66,5 @@ on what's new. Newest last.
   The Gateway now answers web searches (`/v1/tools/web_search`) through Brave with your key, within its time limits, for apps on this computer; tested only against a stand-in Brave. Titles and descriptions wait for your answer about Brave's pages.
 - **16.28, feature 31 part d: when Brave fails.**
   Brave's own errors are passed on with your key hidden; a slow, broken or oversized answer gives a clear error; a redirect never carries your key elsewhere and never reaches this computer or your home network.
+- **16.29, feature 31 part e: web search checked with Workshop's own search code.**
+  Workshop's real search client was tested against the Gateway (with a stand-in Brave); "How you try it" in PLAN-31.md tells you how to turn web search on with your Brave key (one Notepad step until feature 35).

@@ -33,6 +33,11 @@ harness-gateway-client = { git = "https://github.com/cppalliance/runvil-harness"
 # functions take and return these types. Already in the tree through the
 # client (an indirect library made direct).
 runvil = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf363569d629d8ec65f3e0381bded3449bd" }
+# BSL-1.0. The search vocabulary (`SearchProvider`, `SearchQuery`) of the
+# Harness client's `GatewaySearch`, from the same pinned commit: its only
+# public way to search is this trait (R-31, C-17.1). Already in the tree
+# through the client (an indirect library made direct; decision of 16.29).
+plugin-web = { git = "https://github.com/cppalliance/runvil-harness", rev = "1664eaf363569d629d8ec65f3e0381bded3449bd" }
 # MIT. Runs the Harness client's async calls (PLAN.md list).
 tokio.workspace = true
 

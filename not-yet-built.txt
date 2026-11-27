@@ -651,8 +651,7 @@ C-3.10  partly built: the Linux and macOS login entries (stage 6, other platform
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
 C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); speech-to-text entries are not built (C-5.1)
-C-6.1  partly built: the results' title, description, age, extra snippets and Brave's site name read from Brave's answer (owner question 2), and the outside test with the real `GatewaySearch` (milestone 16.29)
-C-6.2  partly built: the client's backend error seen through the real `GatewaySearch` (milestone 16.29)
+C-6.1  partly built: the results' title, description, age, extra snippets and Brave's site name read from Brave's answer (owner question 2)
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.4
@@ -675,7 +674,7 @@ C-15.6
 C-15.7
 C-16.1
 C-16.2
-C-17.1  partly built: `GatewaySearch` against the web search relay (C-6, a later stage); a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
+C-17.1  partly built: a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
 E-1.1  partly built: the revision on the reads of the resource routes E-1.13 (32)
 E-1.2  partly built: the checks on the resource routes E-1.13 (32)
 E-1.4  partly built: the dry run on the staging writes not built yet (the resource routes E-1.13, 32)

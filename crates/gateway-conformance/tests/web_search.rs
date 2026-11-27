@@ -10,11 +10,16 @@
 //! and a section and key set up by a staged edit taking effect at apply
 //! (S-2.9), with the key reaching the fake and nowhere else (S-3.15)), and
 //! `failures.rs` (the provider's failures, its own errors (S-4.18) and
-//! redirects, milestone 16.28).
+//! redirects, milestone 16.28), and `harness.rs` (the Harness client's real
+//! `GatewaySearch` against the Gateway, C-17.1, milestone 16.29).
 
 #[cfg(test)]
 #[path = "web_search/setup.rs"]
 mod setup;
+
+#[cfg(test)]
+#[path = "web_search/harness.rs"]
+mod harness;
 
 #[cfg(test)]
 #[path = "web_search/answers.rs"]

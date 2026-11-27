@@ -44,8 +44,10 @@ built Gateway with the fake llama-server behind it: streamed rounds with
 thinking and tool calls, errors before and during a stream and how the
 client classifies them, a long wait covered by keep-alives, a model still
 loading, and the model list through `fetch_model_catalog` and
-`GatewayBroker`. The client's own tests (layer 1) run with `cargo xtask
-harness-tests`.
+`GatewayBroker`. Its web search part (`tests/web_search/harness.rs`)
+drives the client's `GatewaySearch` against the built Gateway with the fake
+search provider behind it. The client's own tests (layer 1) run with
+`cargo xtask harness-tests`.
 The first-run tests (`tests/download/first_run.rs`) check the first-run
 file's model from outside: it is listed with at least the 32,768-token
 context Workshop's chat agent needs (`min_context: 32768` in Workshop's
