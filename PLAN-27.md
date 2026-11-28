@@ -640,3 +640,77 @@ Fixes after the 18.5/18.6 review:
   (`lines`, the record); outside new `security/public_requests.rs`, more
   in `public_download.rs`.
 - Re-check fixes: a start that a stop overtook never lets go of a newer start's `cloudflared` (it is cleared only by its own, current start, under one lock with the new state), and a stop during the start-up start leaves the state `off` with no error (only a start that failed by itself is `failed`); hyper's bare 400 for a malformed request line through the public address is tested (no body).
+
+## Done: the page's parts behind the scenes (milestone 18.7)
+
+What the page now has (features 27 and 35), with no screen, menu item or
+control yet (the sketch waits for the owner's OK):
+- `web/src/services/secrets.ts` (Settings > Secrets, S-20.23): the rows
+  read field by field from `GET /admin/endpoints` (each connection, its
+  key's status and hint, its models), `GET /admin/hf/token` (set by
+  `HF_TOKEN`: no box offered; a saved token kept beside it), `GET
+  /admin/config` (the web search key's status and hint, a row only when
+  `[tools.web_search]` is set up; a `${NAME}` written for any of the keys)
+  and `GET /admin/env` (the `.env` list: name, set, hint, used by); the
+  rows "＋ Add a key" offers. Saving stages: a connection's key through
+  `POST /admin/endpoints/{id}` with only `api_key` (the connections'
+  store), the Hugging Face token through `PUT`/`DELETE /admin/hf/token`
+  with the revision read (read afresh when none is known), the web search
+  key through `PUT /admin/config` (the settings stager). A blank key is
+  never sent (the conductor's OK). A 412 says S-20.21's words; refusals
+  come back for the screen to place.
+- `web/src/services/security.ts` (Settings > Security, decisions 615 and
+  616): the allowed websites in effect and staged, adding (surrounding
+  spaces removed, already listed ignoring letter case: nothing staged) and
+  removing one, staged through `PUT /admin/config`; an origin is checked
+  exactly as the Gateway checks it, with S-3.19's words, so a bad one is
+  never sent. The public address: on in effect and staged, `state`,
+  `address` (while running), `error` (while failed), whether the page can
+  turn it on (a browser, not Workshop's panel), and turning it on or off
+  staged (the Gateway's 403 `sign_in_required` comes back as a refusal).
+  Named keys: the list (always asked afresh), making one (the key handed
+  to the caller in the outcome only; an answer the page can't read is
+  never shown, as it may hold the key) and revoking one.
+- Neither file keeps a key: a typed key goes only into the body of the
+  call that stages it, never into an address, the browser's storage,
+  cookies, the console or any state the services hold (tests watch all of
+  these, and check the sources never name them).
+
+Files: new `web/src/services/secrets.ts`, `secrets.test.ts`,
+`security.ts`, `security.test.ts` (23 tests after the review fixes). Try it's refusal of `POST
+/admin/api-keys` was already done in 18.2; `try-it-guard.test.ts` passes
+unchanged. `not-yet-built.txt` unchanged: S-20.23 waits for its screen.
+
+Left: the screens (18.9, 18.10) after the owner's OK on the sketch; a
+store that asks again every 5 seconds, if the screens need one.
+
+Fixes after the 18.7 review (no key leak found):
+- A typed key that is `***` (spaces around it ignored) is treated like a
+  blank one: nothing is sent (`empty`). The Gateway reads `***` as "keep
+  the saved key" and would save it as a real Hugging Face token.
+- In Workshop's panel, turning the public address on is refused by the
+  page with S-20.25's words, "Turn this on from Settings opened from the
+  tray.", and nothing is sent; turning it off still works there. The
+  Gateway's 403 `sign_in_required` stays the second guard.
+- A connection's key is now sent by the Secrets service itself (`POST
+  /admin/endpoints/{id}` with only `api_key`), with the revision read
+  afresh from `GET /admin/endpoints` just before, so a staging made since
+  the screen's read (another key, another connection) never gives a
+  spurious 412; the connections' store is asked again after a staging.
+  Tests: the stale-revision case, two saves in a row, a real 412.
+
+## The owner's answers of 2026-11-28 (night): decision 620
+
+1. The Secrets and Security sketch (sketches/settings-secrets-security.html)
+   is OK as drawn: build the two screens.
+2. Local and home-network connections are not marked "Needs an API key"
+   (needs_secret); SPEC-QUESTIONS rows 61 and 62 stay open for the spec side.
+3. Yes: tighten the llama.cpp download like cloudflared's, as a small first
+   item in sprint 19.
+4. Slowing down repeated wrong-key tries through the public address must be
+   built before the public address can be turned on; until then the public
+   address stays unavailable (moved up from LATER.md).
+
+Renumbered by the conductor: **18.8** the wrong-key slow-down (and the
+public address unavailable until it is in place); **18.9** Settings >
+Secrets; **18.10** Settings > Security.

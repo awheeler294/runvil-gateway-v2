@@ -328,5 +328,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 
 - **Check `cloudflared`'s Windows signature** before running it, besides
   the published checksum it is checked against now.
-- **Slow down repeated wrong-key tries from the internet** through the
-  public address (each try is answered at once today).
+- (Moved up by the owner, 2026-11-28, decision 620: slowing down repeated
+  wrong-key tries through the public address is now milestone 18.8, and the
+  public address stays unavailable until it is built.)

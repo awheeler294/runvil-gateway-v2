@@ -15,3 +15,5 @@ on what's new. Newest last.
   A stage key can never send a key (a connection it adds waits for you to enter the key, marked "needs a key"), can undo only its own staged changes, and the review and change log name the key that staged each change.
 - **18.5 and 18.6, feature 27: the public address through Cloudflare, behind the scenes.**
   Off unless you turn it on yourself (by hand in gateway.toml, or from Settings opened in a browser, then Apply); a program with a key can only turn it off. Through it, nothing answers without a key; the first turn-on downloads Cloudflare's program, checked against its published checksum, and it stops when turned off or when the Gateway stops. Its switch comes with the Security screen, after your OK.
+- **18.7, features 27 and 35: the page's parts behind the Secrets and Security screens, behind the scenes.**
+  The page can now read and save every key row, the allowed websites, the public address switch and the named keys, never keeping a key anywhere; nothing shows yet (the screens are 18.9 and 18.10).
