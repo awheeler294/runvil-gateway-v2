@@ -899,3 +899,20 @@ rerun-and-ignored.
   entry is written; it failed before the fix. Afterwards the conformance
   test passed 12 times in a row, the models failures file once and the
   whole models conformance file once.
+
+## 2026-11-27 (sprint 17, 17.8's push): a Try it browser test failed once
+
+- **Test:** `web/tests/api-try-it.spec.ts:292`,
+  `e2_4_s2_12_try_it_apply_asks_in_red_and_a_typed_key_is_never_sent_in_a_browser`.
+- **What it printed:** after typing `{"api_key": "sk-typed-in-a-test-0123"}` into
+  `PATCH /admin/endpoints/{id}`'s body box and pressing Send, the
+  `.rv-try-line` ("Not sent: /api_key looks like a key…") was not found
+  within 5 s ("element(s) not found"). 122 other browser tests passed.
+- **What else was running:** only the full pre-push run (one Chrome, alarm
+  on); a demo helper was reading files and planning, running no builds or
+  tests. Passed in the 17.2, 17.3, 17.5 and 17.7 pushes, and passed 9 of 9
+  when its file was run alone straight after (16:25).
+- **Guess, not checked:** a redraw (the revision read when Try it opens)
+  may replace the body box or the line between the fill and the Send. No key
+  could be sent either way: the sender checks again on its own. To look at
+  in sprint 18.
