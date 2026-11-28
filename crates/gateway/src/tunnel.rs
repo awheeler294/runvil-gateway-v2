@@ -375,7 +375,7 @@ impl Tunnel {
     }
 }
 
-/// [`Tunnel::finish`] under a lock already held.
+/// The method `finish`, for a caller that already holds the lock.
 fn finish(inner: &mut Inner, generation: u64) -> bool {
     let current = inner.generation == generation;
     if current {
