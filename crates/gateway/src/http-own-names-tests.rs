@@ -268,7 +268,7 @@ async fn s3_18_off_loopback_an_origin_matching_a_foreign_host_is_refused_on_ever
                     assert!(response.headers().get("set-cookie").is_none());
                     assert_eq!(
                         message(response).await,
-                        Some(format!("Requests from {origin} are not allowed.")),
+                        Some(super::origin_tests::refused(&origin)),
                         "{route:?} {headers:?}"
                     );
                 }
@@ -338,7 +338,7 @@ async fn s2_28_s3_18_through_the_home_network_listener_only_this_computer_s_name
         assert_eq!(response.status(), StatusCode::FORBIDDEN, "{host}");
         assert_eq!(
             message(response).await,
-            Some(format!("Requests from {origin} are not allowed."))
+            Some(super::origin_tests::refused(&origin))
         );
     }
 }

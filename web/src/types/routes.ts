@@ -5,6 +5,7 @@ export interface Routes {
   GET:
     | "/admin/aliases"
     | `/admin/aliases/${string}`
+    | "/admin/api-keys"
     | "/admin/caches"
     | `/admin/caches/${string}`
     | "/admin/cloud-models"
@@ -60,6 +61,7 @@ export interface Routes {
     | `/v1/models/${string}`;
   POST:
     | "/admin/aliases"
+    | "/admin/api-keys"
     | "/admin/caches/clear"
     | "/admin/cloud-models/refresh"
     | "/admin/config-apply"
@@ -67,6 +69,7 @@ export interface Routes {
     | "/admin/downloads"
     | `/admin/endpoints/${string}`
     | "/admin/hf/token/validate"
+    | "/admin/identity"
     | "/admin/library/remove"
     | "/admin/library/remove-preview"
     | "/admin/llama/backend"
@@ -100,6 +103,7 @@ export interface Routes {
     | `/admin/settings/${string}`;
   DELETE:
     | `/admin/aliases/${string}`
+    | `/admin/api-keys/${string}`
     | `/admin/downloads/${string}`
     | `/admin/endpoints/${string}`
     | "/admin/hf/token"

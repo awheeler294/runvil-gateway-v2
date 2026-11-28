@@ -50,11 +50,11 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 20 (the two staged files of S-2.7 with the record of the
+    // The program's 21 (the two staged files of S-2.7 with the record of the
     // settings file they were made from, the saved keys kept while
-    // applying, S-2.9, and the change log, E-1.19, included), LM Studio's 3,
-    // Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 26);
+    // applying, S-2.9, the change log, E-1.19, and the named API keys file,
+    // S-3.16, included), LM Studio's 3, Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 27);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -67,6 +67,7 @@ fn every_place_is_listed() {
         &found.runtime_dir,
         &found.launch_lock,
         &found.config_log(),
+        &found.api_keys_file(),
         &found.others.lm_studio_settings,
         &found.others.hermes_root,
     ]
@@ -359,5 +360,21 @@ fn e1_19_r41_3_the_change_log_is_a_place_the_safeguard_checks() {
             .all()
             .iter()
             .any(|place| place.name == "change log" && place.path == log)
+    );
+}
+
+#[test]
+fn s3_16_r41_3_the_named_keys_file_is_a_place_the_safeguard_checks() {
+    // In the state folder even with a settings file named elsewhere.
+    let found = places(&[(HOME_VARIABLE, "home")])
+        .unwrap()
+        .with_settings_file(PathBuf::from("elsewhere").join("gateway.toml"));
+    let file = found.state_dir.join("api-keys.toml");
+    assert_eq!(found.api_keys_file(), file);
+    assert!(
+        found
+            .all()
+            .iter()
+            .any(|place| place.name == "named API keys file" && place.path == file)
     );
 }

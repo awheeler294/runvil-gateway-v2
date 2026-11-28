@@ -203,7 +203,7 @@ mod tests {
         assert_eq!(answer.status, 403);
         assert_eq!(
             answer.json().unwrap(),
-            json!({"error": {"message": "Requests from http://evil.example are not allowed.", "type": "authentication_error", "code": "origin_not_allowed"}})
+            json!({"error": {"message": "Requests from http://evil.example are not allowed: add it to server.cors_origins to let that website call the Gateway.", "type": "authentication_error", "code": "origin_not_allowed"}})
         );
         let wrong = get(&found, "/config/", &["Authorization: Bearer wrong"]);
         assert_eq!(wrong.status, 401);

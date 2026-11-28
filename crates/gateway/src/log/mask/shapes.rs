@@ -17,7 +17,22 @@ const PREFIXES: &[&str] = &[
     "sk-",
     "gsk_",
     "xai-",
+    NAMED_KEY,
 ];
+
+/// The Gateway's own named keys (S-3.16): `rvgw-` and 48 hexadecimal
+/// digits. The Gateway keeps only their hash, so it hides them by their
+/// shape (proposed decision 2 of PLAN-27.md).
+const NAMED_KEY: &str = "rvgw-";
+
+/// A named key at `at`, for the places that otherwise hide keys by their
+/// value only (the request monitor).
+pub(super) fn named_key(bytes: &[u8], at: usize) -> Option<(usize, usize)> {
+    bytes[at..]
+        .starts_with(NAMED_KEY.as_bytes())
+        .then(|| min_run(bytes, at, at + NAMED_KEY.len()))
+        .flatten()
+}
 
 /// How many key characters must follow a prefix.
 const MIN_KEY_RUN: usize = 16;

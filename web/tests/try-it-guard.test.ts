@@ -21,9 +21,13 @@ function short(verdict: Verdict): string {
   return Object.entries(NO_TRY).find(([, words]) => words === verdict.reason)?.[0] ?? `unknown reason: ${verdict.reason}`;
 }
 
-/** Every route of the committed description and its verdict, written out (102 routes). */
+/** Every route of the committed description and its verdict, written out (106 routes). */
 const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/aliases": "reading",
+  // Its answer holds a new key, shown only once (S-3.16; PLAN-27.md, 18.2).
+  "POST /admin/api-keys": "newKey",
+  "GET /admin/api-keys": "reading",
+  "DELETE /admin/api-keys/{id}": "red",
   "POST /admin/aliases": "ask",
   "GET /admin/aliases/{name}": "reading",
   "PUT /admin/aliases/{name}": "ask",
@@ -60,6 +64,8 @@ const VERDICTS: Readonly<Record<string, string>> = {
   // It reaches Hugging Face, maybe with the saved token, as the GET does (decision of 17.1's review).
   "HEAD /admin/hf/relay/{tag}/{path}": "file",
   "GET /admin/hf/search": "reading",
+  // It needs no key and changes nothing (S-3.17).
+  "POST /admin/identity": "light",
   "GET /admin/hf/token": "reading",
   "PUT /admin/hf/token": "key",
   "DELETE /admin/hf/token": "ask",
@@ -136,6 +142,10 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 102);
+  assert.equal(Object.keys(VERDICTS).length, 106);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
+});
+
+test("s3_16_e2_4_creating_a_named_key_has_no_try_it", () => {
+  assert.equal(NO_TRY.newKey, "No Try it here: its answer holds a new key, and keys are never shown on this page.");
 });

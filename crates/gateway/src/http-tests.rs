@@ -23,6 +23,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
     Gate {
         port: 8081,
         key: ApiKey::for_tests("the-key"),
+        named_keys: Arc::new(crate::auth::named_keys::NamedKeys::for_tests()),
         session: crate::auth::Session::for_tests(7),
         check_host,
         trust_loopback: true,
@@ -41,6 +42,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             .unwrap(),
         ),
         request_limit: std::sync::atomic::AtomicUsize::new(crate::http::body::BODY_LIMIT),
+        allowed_sites: crate::http::sites::AllowList::default(),
         llama: Arc::new(crate::llama::manage::Manage::for_tests()),
         loads: Arc::new(crate::llama::loads::Loads::for_tests(
             models.clone(),
@@ -208,6 +210,202 @@ async fn r25_named_pieces_reach_the_handler_in_the_request_extensions() {
         .await
         .unwrap();
     assert_eq!(&body[..], b"ann|a/b%20c");
+}
+
+/// `method path` from this computer with `headers` (a `Host` naming this
+/// computer unless `headers` has one).
+fn from_here(method: &str, path: &str, headers: &[(&str, &str)]) -> Request {
+    let mut builder = Request::builder().method(method).uri(path);
+    if !headers.iter().any(|(name, _)| *name == "host") {
+        builder = builder.header("host", "127.0.0.1:8081");
+    }
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let mut request = builder.body(Body::empty()).unwrap();
+    let peer: SocketAddr = "127.0.0.1:5000".parse().unwrap();
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+#[tokio::test]
+async fn s3_20_every_answer_carries_the_security_headers_once() {
+    let served = served(true);
+    served
+        .gate
+        .allowed_sites
+        .set(&["http://app.example".to_owned()]);
+    let bearer = ("authorization", "Bearer the-key");
+    let samples = [
+        ("GET", "/health", vec![], StatusCode::OK),
+        ("GET", "/v1/models", vec![bearer], StatusCode::OK),
+        ("GET", "/admin/status", vec![], StatusCode::UNAUTHORIZED),
+        ("GET", "/nope", vec![], StatusCode::NOT_FOUND),
+        (
+            "DELETE",
+            "/v1/models",
+            vec![],
+            StatusCode::METHOD_NOT_ALLOWED,
+        ),
+        (
+            "OPTIONS",
+            "/v1/models",
+            vec![],
+            StatusCode::METHOD_NOT_ALLOWED,
+        ),
+        (
+            "GET",
+            "/health",
+            vec![("host", "evil.example:8081")],
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "GET",
+            "/v1/models",
+            vec![bearer, ("origin", "http://evil.example")],
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "OPTIONS",
+            "/v1/models",
+            vec![("origin", "http://app.example")],
+            StatusCode::NO_CONTENT,
+        ),
+        ("GET", "/config/", vec![], StatusCode::OK),
+        ("GET", "/config/app.js", vec![], StatusCode::OK),
+        ("GET", "/auth?key=the-key", vec![], StatusCode::FOUND),
+        // An event stream, which never ends by itself (C-7.4).
+        ("GET", "/admin/progress", vec![bearer], StatusCode::OK),
+    ];
+    for (method, path, headers, status) in samples {
+        let answer = respond(&served, from_here(method, path, &headers)).await;
+        assert_eq!(answer.status(), status, "{method} {path} {headers:?}");
+        for (name, value) in [
+            ("x-content-type-options", "nosniff"),
+            ("referrer-policy", "no-referrer"),
+            ("x-frame-options", "DENY"),
+            (
+                "permissions-policy",
+                "camera=(), microphone=(), geolocation=()",
+            ),
+        ] {
+            let found: Vec<_> = answer.headers().get_all(name).iter().collect();
+            assert_eq!(found, [value], "{method} {path} {name}");
+        }
+    }
+}
+
+static CROSS_SITE: [Route; 1] = [Route {
+    method: "GET",
+    pattern: "/relayed",
+    access: Access::Open,
+    handler: cross_site,
+    lists_problems: false,
+    doc: crate::http::registry::operation::FOR_TESTS,
+}];
+
+/// Answers as a model server or provider might: with its own cross-site
+/// permissions.
+fn cross_site(_: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let mut answer = json(StatusCode::OK, b"{}".to_vec());
+        for (name, value) in [
+            ("access-control-allow-origin", "*"),
+            ("access-control-allow-credentials", "true"),
+            ("access-control-allow-methods", "GET, POST"),
+            ("access-control-expose-headers", "x-secret"),
+        ] {
+            answer
+                .headers_mut()
+                .insert(name, axum::http::HeaderValue::from_static(value));
+        }
+        answer
+    })
+}
+
+/// The `Access-Control-*` headers of `answer`.
+fn cross_site_headers(answer: &Response) -> Vec<(String, String)> {
+    answer
+        .headers()
+        .iter()
+        .filter(|(name, _)| name.as_str().starts_with("access-control-"))
+        .map(|(name, value)| {
+            (
+                name.as_str().to_owned(),
+                value.to_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn s3_12_a_route_s_own_cross_site_headers_are_never_passed_on() {
+    let served = Served {
+        gate: Arc::new(gate(true)),
+        table: Table::build(CROSS_SITE.iter(), []).unwrap(),
+        listener: super::Listener::Main,
+    };
+    served
+        .gate
+        .allowed_sites
+        .set(&["http://app.example".to_owned()]);
+    // No website, or the Gateway's own address: none at all.
+    for headers in [vec![], vec![("origin", "http://127.0.0.1:8081")]] {
+        let answer = respond(&served, from_here("GET", "/relayed", &headers)).await;
+        assert_eq!(answer.status(), StatusCode::OK, "{headers:?}");
+        assert!(
+            cross_site_headers(&answer).is_empty(),
+            "{headers:?}: {:?}",
+            answer.headers()
+        );
+    }
+    // A listed website: only its own origin, never the route's others.
+    let listed = [("origin", "http://app.example")];
+    let answer = respond(&served, from_here("GET", "/relayed", &listed)).await;
+    assert_eq!(
+        cross_site_headers(&answer),
+        [(
+            "access-control-allow-origin".to_owned(),
+            "http://app.example".to_owned()
+        )]
+    );
+}
+
+#[tokio::test]
+async fn s3_12_options_is_405_without_cross_site_headers_unless_a_listed_preflight() {
+    let served = served(true);
+    served
+        .gate
+        .allowed_sites
+        .set(&["http://app.example".to_owned()]);
+    for headers in [
+        vec![],
+        vec![("origin", "http://evil.example")],
+        vec![("origin", "http://127.0.0.1:8081")],
+        vec![("authorization", "Bearer the-key")],
+        vec![("access-control-request-method", "POST")],
+    ] {
+        for path in ["/v1/models", "/v1/chat/completions", "/admin/status"] {
+            let answer = respond(&served, from_here("OPTIONS", path, &headers)).await;
+            assert_eq!(
+                answer.status(),
+                StatusCode::METHOD_NOT_ALLOWED,
+                "{path} {headers:?}"
+            );
+            assert!(
+                cross_site_headers(&answer).is_empty(),
+                "{path} {headers:?}: {:?}",
+                answer.headers()
+            );
+        }
+    }
+    let listed = [("origin", "http://app.example")];
+    let answer = respond(&served, from_here("OPTIONS", "/v1/models", &listed)).await;
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        answer.headers()["access-control-allow-origin"],
+        "http://app.example"
+    );
 }
 
 #[test]

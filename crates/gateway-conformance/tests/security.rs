@@ -437,3 +437,23 @@ mod cross_site;
 #[cfg(test)]
 #[path = "security/own_names.rs"]
 mod own_names;
+
+#[cfg(test)]
+#[path = "security/headers.rs"]
+mod headers;
+
+#[cfg(test)]
+#[path = "security/allow_list.rs"]
+mod allow_list;
+
+#[cfg(test)]
+#[path = "security/named_keys.rs"]
+mod named_keys;
+
+#[cfg(test)]
+#[path = "security/identity.rs"]
+mod identity;
+
+#[cfg(test)]
+#[path = "security/provider.rs"]
+mod provider;

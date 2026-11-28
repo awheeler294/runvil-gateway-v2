@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry, NamedEntry, OnlineModelListEntry } from "./api-2.ts";
-import type { SecretStatus, SettingEntry, Source, Source2, StagedChange, StagedVia, Status2, Variable } from "./api-3.ts";
+import type { ModelListEntry, NamedEntry, NamedKey, OnlineModelListEntry } from "./api-2.ts";
+import type { SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Status2, Variable } from "./api-3.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -48,6 +48,32 @@ export interface Aliases {
 
 /** One entry of the list: a local model's or an online model's. */
 export type AnyModelListEntry = ModelListEntry | OnlineModelListEntry;
+
+/** The create answer: the row and the key, shown only here. */
+export interface ApiKeyCreated {
+  id: string;
+  name: string;
+  key: string;
+  hint: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+/** The list's answer. */
+export interface ApiKeyList {
+  keys: NamedKey[];
+}
+
+/** What `POST /admin/api-keys` takes. */
+export interface ApiKeyRequest {
+  name: string;
+  expires_at?: string | null;
+}
+
+/** The revoke answer. */
+export interface ApiKeyRevoked {
+  revoked: string;
+}
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
@@ -409,39 +435,11 @@ export interface HfTokenStaged {
   revision: string;
 }
 
-/** The job's state. */
-export type JobState = "idle" | "running" | "success" | "error";
-
-/** `GET /admin/library`'s body. */
-export interface LibraryList {
-  models: LibraryModel[];
-}
-
-/** One row of `GET /admin/library` (S-9.7), in its order. */
-export interface LibraryModel {
-  name: string;
-  title: string;
-  author: string;
-  quant: string;
-  repo: string | null;
-  downloaded: boolean;
-  size_bytes: number;
-  location: string | null;
-  removable: boolean;
-  files: string[] | null;
-  added_by: string;
-  state: string;
-  error: string | null;
-  loaded: boolean;
-  reload_required: boolean;
-  memory_warning: string | null;
-}
-
-/** `GET /admin/logs/sources`'s answer (S-21.5). */
-export interface Listed {
-  sources: Source2[];
-  default_source_id: string | null;
-  log_dir: string;
+/** The proof. */
+export interface IdentityProof {
+  proof: string;
+  pid: number;
+  version: string;
 }
 
 export * from "./api-2.ts";

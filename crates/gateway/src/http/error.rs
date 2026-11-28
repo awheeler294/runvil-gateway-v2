@@ -243,6 +243,16 @@ impl ApiError {
         )
     }
 
+    /// 401 for a request with a named key past its expiry (S-3.16).
+    pub(crate) fn expired_key() -> Self {
+        Self::new(
+            StatusCode::UNAUTHORIZED,
+            ErrorType::Authentication,
+            "unauthorized",
+            "This API key has expired.",
+        )
+    }
+
     /// 401 for a request from this computer with no key that fails a
     /// condition of loopback trust, with S-3.2's `message`.
     pub(crate) fn keyless_refused(message: &'static str) -> Self {
@@ -265,15 +275,17 @@ impl ApiError {
         )
     }
 
-    /// 403 for a request from a website that is not the Gateway's own
-    /// (S-3.18). Until the allow-list (S-3.19) is built, the message names
-    /// no setting (DECISIONS.md D-124).
+    /// 403 for a request from a website that is neither the Gateway's own
+    /// nor on the allow-list (S-3.18), naming the setting that would let it
+    /// in (S-3.19).
     pub(crate) fn origin_not_allowed(origin: &str) -> Self {
         Self::new(
             StatusCode::FORBIDDEN,
             ErrorType::Authentication,
             "origin_not_allowed",
-            format!("Requests from {origin} are not allowed."),
+            format!(
+                "Requests from {origin} are not allowed: add it to server.cors_origins to let that website call the Gateway."
+            ),
         )
     }
 

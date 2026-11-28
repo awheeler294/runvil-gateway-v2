@@ -5,6 +5,53 @@
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
 import type { NamedEntry } from "./api-2.ts";
 
+/** What the job does. */
+export type Operation = "install" | "update" | "switch";
+
+/** `GET /admin/orphans`'s answer (S-19.27). */
+export interface Orphans {
+  orphans: Record<string, unknown>[];
+  total_bytes: number;
+}
+
+/** `GET /admin/config-pending`'s answer (S-2.8). */
+export interface PendingConfig {
+  pending: boolean;
+  config: Record<string, unknown> | null;
+  changes: StagedChange[];
+  restart_required: boolean;
+  profile: PendingProfile;
+  file_changed_since_staged: boolean;
+  revision: string;
+}
+
+/** The saved profile selection (C-12.2). */
+export interface PendingProfile {
+  active_profile: string | null;
+}
+
+/** One profile (E-1.12). */
+export interface Profile {
+  revision: string;
+  profile: NamedEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** A removal's answers, for the OpenAPI document only. */
+export type ProfileRemoveResult = ProfileRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.6). */
+export interface ProfileRemoved {
+  profile: string;
+}
+
+/** A removal's answer (E-1.6). */
+export interface ProfileRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: ProfileRemoved;
+}
+
 /** A write's answer (E-1.6). */
 export interface ProfileStaged {
   staged: string[];

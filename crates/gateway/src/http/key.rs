@@ -1,13 +1,19 @@
-//! Reading and checking the key (C-10.1, C-10.3, S-3.1).
+//! Reading and checking the key (C-10.1, C-10.3, S-3.1, S-3.16).
 //!
 //! The key is read from `Authorization: Bearer <key>` (the scheme in any
 //! letter case, the value trimmed), or, when no `Authorization` header has
 //! the `Bearer` scheme, from `x-api-key`. Any other `Authorization` scheme
-//! counts as presenting a credential. The comparison is constant-time.
+//! counts as presenting a credential. A presented key is compared in
+//! constant time with the Gateway's key, then with the named keys
+//! (S-3.16), which judge it by its SHA-256 hash.
+
+use std::fmt;
 
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 use subtle::ConstantTimeEq as _;
+
+use super::registry::Credential;
 
 /// The header that can carry the key instead of `Authorization`.
 pub(crate) const X_API_KEY: &str = "x-api-key";
@@ -17,12 +23,75 @@ pub(crate) const X_API_KEY: &str = "x-api-key";
 pub(crate) enum Refusal {
     /// No key was presented.
     Missing,
-    /// A key was presented and it is not the Gateway's.
+    /// A key was presented and it is neither the Gateway's nor a named
+    /// one that still works (a revoked one included).
     Wrong,
+    /// A named key past its expiry (S-3.16).
+    Expired,
 }
 
-/// Checks the request's `headers` against `key`.
-pub(crate) fn check(headers: &HeaderMap, key: &str) -> Result<(), Refusal> {
+/// A named key's id: 16 lower-case hexadecimal digits (S-3.16).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct KeyId(pub(crate) [u8; 16]);
+
+impl KeyId {
+    /// The id as text.
+    pub(crate) fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.0).unwrap_or_default()
+    }
+}
+
+impl fmt::Debug for KeyId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "KeyId({})", self.as_str())
+    }
+}
+
+/// What the named keys say of a presented key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// It is the named key with this id, not expired.
+    Valid(KeyId),
+    /// It is a named key past its expiry.
+    Expired,
+    /// It is no named key (a revoked one included).
+    Unknown,
+}
+
+/// Checks the request's `headers` against the Gateway's `key`, then, for a
+/// key that is not it, against the named keys (`named`).
+pub(crate) fn check(
+    headers: &HeaderMap,
+    key: &str,
+    named: impl FnOnce(&[u8]) -> Named,
+) -> Result<Credential, Refusal> {
+    match presented(headers) {
+        Presented::Nothing => Err(Refusal::Missing),
+        Presented::Other => Err(Refusal::Wrong),
+        Presented::Key(presented) if bool::from(presented.ct_eq(key.as_bytes())) => {
+            Ok(Credential::Key)
+        }
+        Presented::Key(presented) => match named(presented) {
+            Named::Valid(id) => Ok(Credential::NamedKey(id)),
+            Named::Expired => Err(Refusal::Expired),
+            Named::Unknown => Err(Refusal::Wrong),
+        },
+    }
+}
+
+/// What a request presents as its key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Presented<'h> {
+    /// No key at all.
+    Nothing,
+    /// Only `Authorization` headers of other schemes.
+    Other,
+    /// This key, trimmed.
+    Key(&'h [u8]),
+}
+
+/// The key `headers` present.
+fn presented(headers: &HeaderMap) -> Presented<'_> {
     let mut other_scheme = false;
     for value in headers.get_all(AUTHORIZATION) {
         let value = trim(value.as_bytes());
@@ -31,26 +100,17 @@ pub(crate) fn check(headers: &HeaderMap, key: &str) -> Result<(), Refusal> {
             None => (value, &[][..]),
         };
         if scheme.eq_ignore_ascii_case(b"bearer") {
-            return compare(trim(rest), key);
+            return Presented::Key(trim(rest));
         }
         other_scheme = true;
     }
     if let Some(value) = headers.get(X_API_KEY) {
-        return compare(trim(value.as_bytes()), key);
+        return Presented::Key(trim(value.as_bytes()));
     }
     if other_scheme {
-        Err(Refusal::Wrong)
+        Presented::Other
     } else {
-        Err(Refusal::Missing)
-    }
-}
-
-/// Compares a presented key with the Gateway's in constant time.
-fn compare(presented: &[u8], key: &str) -> Result<(), Refusal> {
-    if bool::from(presented.ct_eq(key.as_bytes())) {
-        Ok(())
-    } else {
-        Err(Refusal::Wrong)
+        Presented::Nothing
     }
 }
 
@@ -72,9 +132,15 @@ fn trim(bytes: &[u8]) -> &[u8] {
 mod tests {
     use axum::http::{HeaderMap, HeaderValue};
 
-    use super::{Refusal, check};
+    use super::{KeyId, Named, Refusal};
+    use crate::http::registry::Credential;
 
     const KEY: &str = "the-key";
+
+    /// `check` with no named keys.
+    fn check(headers: &HeaderMap, key: &str) -> Result<(), Refusal> {
+        super::check(headers, key, |_| Named::Unknown).map(|_| ())
+    }
 
     fn headers(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
         let mut map = HeaderMap::new();
@@ -136,5 +202,34 @@ mod tests {
                 "{pairs:?}"
             );
         }
+    }
+
+    #[test]
+    fn s3_1_s3_16_a_key_that_is_not_the_gateway_s_is_asked_of_the_named_keys() {
+        let id = KeyId(*b"0123456789abcdef");
+        let bearer = headers(&[("authorization", "Bearer  rvgw-abc ")]);
+        let mut asked = Vec::new();
+        let found = super::check(&bearer, KEY, |presented| {
+            asked.push(presented.to_vec());
+            Named::Valid(id)
+        });
+        assert_eq!(found, Ok(Credential::NamedKey(id)));
+        assert_eq!(asked, [b"rvgw-abc".to_vec()]);
+        let header = headers(&[("x-api-key", "rvgw-abc")]);
+        assert_eq!(
+            super::check(&header, KEY, |_| Named::Expired),
+            Err(Refusal::Expired)
+        );
+        assert_eq!(
+            super::check(&header, KEY, |_| Named::Unknown),
+            Err(Refusal::Wrong)
+        );
+        // The Gateway's own key is never asked of them.
+        let own = headers(&[("authorization", "Bearer the-key")]);
+        assert_eq!(
+            super::check(&own, KEY, |_| unreachable!()),
+            Ok(Credential::Key)
+        );
+        assert_eq!(format!("{id:?}"), "KeyId(0123456789abcdef)");
     }
 }

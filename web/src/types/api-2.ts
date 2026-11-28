@@ -2,8 +2,48 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending, JobState } from "./api.ts";
-import type { Queue, Reset, StagedChange, Status, Thinking } from "./api-3.ts";
+import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
+import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
+
+/** What `POST /admin/identity` takes. */
+export interface IdentityRequest {
+  challenge: string;
+}
+
+/** The job's state. */
+export type JobState = "idle" | "running" | "success" | "error";
+
+/** `GET /admin/library`'s body. */
+export interface LibraryList {
+  models: LibraryModel[];
+}
+
+/** One row of `GET /admin/library` (S-9.7), in its order. */
+export interface LibraryModel {
+  name: string;
+  title: string;
+  author: string;
+  quant: string;
+  repo: string | null;
+  downloaded: boolean;
+  size_bytes: number;
+  location: string | null;
+  removable: boolean;
+  files: string[] | null;
+  added_by: string;
+  state: string;
+  error: string | null;
+  loaded: boolean;
+  reload_required: boolean;
+  memory_warning: string | null;
+}
+
+/** `GET /admin/logs/sources`'s answer (S-21.5). */
+export interface Listed {
+  sources: Source2[];
+  default_source_id: string | null;
+  log_dir: string;
+}
 
 /** `GET /admin/requests`'s answer (S-21.21). */
 export interface Listed2 {
@@ -336,6 +376,16 @@ export interface NamedEntry {
   pending: EntryPending | null;
 }
 
+/** One key as the list shows it: never the key or its hash. */
+export interface NamedKey {
+  id: string;
+  name: string;
+  hint: string;
+  created_at: string;
+  expires_at: string | null;
+  expired: boolean;
+}
+
 /** One entry (E-1.9). */
 export interface OnlineModel {
   revision: string;
@@ -393,50 +443,3 @@ export interface OnlineModels {
 
 /** A read's answers. */
 export type OnlineModelsRead = OnlineModels | OnlineModel;
-
-/** What the job does. */
-export type Operation = "install" | "update" | "switch";
-
-/** `GET /admin/orphans`'s answer (S-19.27). */
-export interface Orphans {
-  orphans: Record<string, unknown>[];
-  total_bytes: number;
-}
-
-/** `GET /admin/config-pending`'s answer (S-2.8). */
-export interface PendingConfig {
-  pending: boolean;
-  config: Record<string, unknown> | null;
-  changes: StagedChange[];
-  restart_required: boolean;
-  profile: PendingProfile;
-  file_changed_since_staged: boolean;
-  revision: string;
-}
-
-/** The saved profile selection (C-12.2). */
-export interface PendingProfile {
-  active_profile: string | null;
-}
-
-/** One profile (E-1.12). */
-export interface Profile {
-  revision: string;
-  profile: NamedEntry;
-  running: Record<string, unknown> | null;
-}
-
-/** A removal's answers, for the OpenAPI document only. */
-export type ProfileRemoveResult = ProfileRemovedStaged | DryRunAnswer;
-
-/** What a removal removed (E-1.6). */
-export interface ProfileRemoved {
-  profile: string;
-}
-
-/** A removal's answer (E-1.6). */
-export interface ProfileRemovedStaged {
-  staged: string[];
-  revision: string;
-  removed: ProfileRemoved;
-}

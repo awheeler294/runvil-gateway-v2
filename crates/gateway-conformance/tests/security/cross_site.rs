@@ -74,7 +74,9 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                 assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
                 assert_eq!(answer.header("content-type"), Some("application/json"));
                 assert_eq!(answer.header("set-cookie"), None);
-                let message = format!("Requests from {origin} are not allowed.");
+                let message = format!(
+                    "Requests from {origin} are not allowed: add it to server.cors_origins to let that website call the Gateway."
+                );
                 let mut found_body = answer.json().unwrap();
                 // The settings routes also list the request as a whole
                 // (E-1.5); nothing else differs.
@@ -200,7 +202,8 @@ fn s3_18_an_empty_origin_is_refused_and_named_as_two_quotes() {
             assert_eq!(answer.status, 403, "{method} {path} {headers:?}");
             let found_body = answer.json().unwrap();
             assert_eq!(
-                found_body["error"]["message"], r#"Requests from "" are not allowed."#,
+                found_body["error"]["message"],
+                r#"Requests from "" are not allowed: add it to server.cors_origins to let that website call the Gateway."#,
                 "{method} {path} {headers:?}"
             );
             assert_eq!(found_body["error"]["code"], "origin_not_allowed");

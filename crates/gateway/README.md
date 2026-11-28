@@ -142,20 +142,37 @@ without a key; `GET /auth?key=<key>` sets the sign-in cookie
 `runvil-gateway-session` (HMAC of the key with a secret chosen at each
 start), which counts in place of the key from the page itself
 (`Sec-Fetch-Site` `same-origin` or `none`). Every request with an
-`Origin` header that is not the Gateway's own address (`http://` or
-`https://` and the request's `Host`) is refused before its route runs,
-whatever key or cookie it carries: 403 `authentication_error`
-`origin_not_allowed`, `Requests from <origin> are not allowed.` (S-3.18,
-`http/trust.rs`; after the `Host`, route and this-computer checks).
-Requests without `Origin` (Workshop, the Harness client, `curl`) are
-untouched; the allow-list (S-3.19) is not built.
+`Origin` header that is neither the Gateway's own address (`http://` or
+`https://` and the request's `Host`) nor on `[server] cors_origins` is
+refused before its route runs, whatever key or cookie it carries: 403
+`authentication_error` `origin_not_allowed`, `Requests from <origin> are
+not allowed: add it to server.cors_origins to let that website call the
+Gateway.` (S-3.18, `http/trust.rs`; after the `Host`, route and
+this-computer checks). Requests without `Origin` (Workshop, the Harness
+client, `curl`) are untouched. A listed website (S-3.19, `http/sites.rs`;
+matched as written, letter case ignored; replaced at apply) gets its
+origin back in `Access-Control-Allow-Origin` with `Vary: Origin`, and its
+`OPTIONS` preflight answers 204; it must send the key: the cookie and
+loopback trust never apply to it. Every answer carries
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+`X-Frame-Options: DENY` and `Permissions-Policy` (S-3.20); no other
+`Access-Control-*` header ever leaves the Gateway (S-3.12).
 Who may connect (C-10.2, S-3.2 to S-3.6, `http.rs`): with `[server]
 trust_loopback = true` (the default) a program on this computer with no
 `Authorization`, no `x-api-key`, an acceptable `Sec-Fetch-Site` and its own
 `Origin` or none may chat with local models, read `/v1/models` and load
 the page without a key; every other route answers 401 with S-3.2's message,
 and with `trust_loopback = false` everything but `/health` and `/auth`
-needs the key or the cookie. Routes for this computer only (S-3.4) give
+needs the key or the cookie. Named API keys (S-3.16, `auth/named_keys.rs`):
+`POST`/`GET /admin/api-keys` and `DELETE /admin/api-keys/{id}` make, list
+and revoke keys (`rvgw-` and 48 hex digits) at once; each opens what the
+Gateway's key opens until it expires (401 `This API key has expired.`) or
+is revoked; `<home>/.runvil/api-keys.toml` keeps only their SHA-256 hash,
+and they are hidden by their shape in logs and the request monitor.
+`POST /admin/identity` (S-3.17, `auth/identity.rs`) answers HMAC-SHA256
+of a challenge keyed with the Gateway's key, to a program on this
+computer with no key, whatever `trust_loopback` says (decision 619).
+Routes for this computer only (S-3.4) give
 another computer a bare 403 before the key is looked at. With `[server]
 lan_access = true` a second listener takes every IPv4 address at
 `lan_port` (default 8090; `startup/home_network.rs`): requests through it
@@ -273,7 +290,7 @@ need the sign-in cookie, decision 520).
 Its modules are `startup` (places, finding the settings file, safeguard, command line, start order, the
 waiting launch, the stop, the tray, the registry values (Launch at Login, the installer's speech choice), starting programs that outlive the Gateway), `settings` (with `folders`, `protected` (other apps' private folders, system and credential folders, S-2.19), `scan_dirs` (S-19.16 at start-up), `keys`, `schema`, `values`, `rules`, `expand`, `dot_env`, `first_run`), `discovery` (`gateway.json`, the
 instance lock, finding another live Gateway), `http` (the registry, dispatcher and checks, errors), `auth` (the
-sign-in link and cookie), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
+sign-in link and cookie, the named API keys and the identity proof), `web` (the page's files), `chat` (the chat relay), `llama` (finding and installing
 llama.cpp; starting, watching and
 stopping model servers, their record and leftovers; the models' states and list), `download` (Hugging
 Face), `downloads` (the download manager), `system` (the computer and its cards), `hf` (Hugging Face through the

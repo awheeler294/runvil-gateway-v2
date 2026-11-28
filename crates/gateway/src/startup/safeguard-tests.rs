@@ -112,12 +112,13 @@ fn every_line_starts_with_test_safeguard_and_names_the_place() {
     let system = system(&scratch);
     let outside = scratch.0.join("elsewhere");
     let text = refusal_text(&places_with_home(&outside), &system);
-    // The program's 20 places and other apps' 6 (R-41.3).
+    // The program's 21 places and other apps' 6 (R-41.3).
     // (secret.key and the saved keys file are two of them, S-2.13; the
     // staged settings and saved keys files two more, S-2.7, with the record
     // of the file they were made from; the saved keys kept while applying
-    // one more, S-2.9; the change log one more, E-1.19.)
-    assert_eq!(text.lines().count(), 26, "{text}");
+    // one more, S-2.9; the change log one more, E-1.19; the named API keys
+    // file one more, S-3.16.)
+    assert_eq!(text.lines().count(), 27, "{text}");
     for line in text.lines() {
         assert!(line.starts_with("test safeguard: "), "{line}");
         assert!(line.contains(&outside.display().to_string()), "{line}");

@@ -50,18 +50,40 @@ pub(crate) enum Access {
     /// let in on the conditions of loopback trust (C-10.2, S-3.2), else it
     /// needs the key or the sign-in cookie. The page's files (C-8.1).
     ThisComputerNoKey,
+    /// Callers on this computer, with no credential needed whatever
+    /// `[server] trust_loopback` says (the identity proof, S-3.17; the
+    /// owner's decision 619): a key or the sign-in cookie that is presented
+    /// is judged as on every route, and a website on the allow-list must
+    /// send the key (S-3.19).
+    ThisComputerKeyless,
     /// Callers on this computer; the route checks what it needs itself and
     /// the headers' keys are not looked at (the sign-in link's `?key=`,
     /// C-8.3, C-10.1).
     ThisComputerRouteChecks,
 }
 
+impl Access {
+    /// Whether a route with this access is for this computer only (S-3.4).
+    pub(crate) const fn for_this_computer_only(self) -> bool {
+        matches!(
+            self,
+            Self::ThisComputerKeyOrCookie
+                | Self::ThisComputerCookieOnly
+                | Self::ThisComputerNoKey
+                | Self::ThisComputerKeyless
+                | Self::ThisComputerRouteChecks
+        )
+    }
+}
+
 /// What let a request in; in the request's extensions when its handler is
 /// called, so a route can tell the sign-in cookie from the key (S-3.9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Credential {
-    /// The key, as a bearer header or `x-api-key`.
+    /// The Gateway's key, as a bearer header or `x-api-key`.
     Key,
+    /// A named key (S-3.16), with its id, the same way.
+    NamedKey(super::key::KeyId),
     /// The sign-in cookie (S-3.3).
     Cookie,
     /// Nothing: an open route, loopback trust (S-3.2) or a route that

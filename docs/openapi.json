@@ -645,6 +645,199 @@
         }
       }
     },
+    "/admin/api-keys": {
+      "get": {
+        "operationId": "list_api_keys",
+        "description": "Lists the named API keys, oldest first: each one's id, name, hint (its first 3 characters and last 4), creation time, expiry and whether it has expired. It never shows a key or its hash, and changes nothing. The Gateway's own key is not listed.",
+        "tags": [
+          "Access and security"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every named key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                },
+                "example": {
+                  "keys": [
+                    {
+                      "id": "3f9a0c2e7b1d4a65",
+                      "name": "Hermes on the desktop",
+                      "hint": "rvg…9c41",
+                      "created_at": "2026-11-27T18:04:11Z",
+                      "expires_at": "2027-06-30T00:00:00Z",
+                      "expired": false
+                    },
+                    {
+                      "id": "b07d55e1a9c3f218",
+                      "name": "Old script",
+                      "hint": "rvg…02fe",
+                      "created_at": "2026-09-02T08:30:00Z",
+                      "expires_at": "2026-10-01T00:00:00Z",
+                      "expired": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_api_key",
+        "description": "Makes a new named API key for one program, at once (not staged): it opens exactly what the Gateway's own key opens, until it expires or is revoked. The answer is the only place the key is ever shown: the Gateway keeps only its SHA-256 hash in api-keys.toml, so copy it now. name is 1 to 64 characters and may repeat; expires_at is an RFC 3339 time in the future, or null for never. The Gateway's own key (server.api_key) is not one of these and cannot be made or revoked here.",
+        "tags": [
+          "Access and security"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyRequest"
+              },
+              "example": {
+                "name": "Hermes on the desktop",
+                "expires_at": "2027-06-30T00:00:00Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new key, shown this once, with its row.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                },
+                "example": {
+                  "id": "3f9a0c2e7b1d4a65",
+                  "name": "Hermes on the desktop",
+                  "key": "rvgw-<48 lower-case hexadecimal digits, shown only here>",
+                  "hint": "rvg…9c41",
+                  "created_at": "2026-11-27T18:04:11Z",
+                  "expires_at": "2027-06-30T00:00:00Z"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/api-keys/{id}": {
+      "delete": {
+        "operationId": "revoke_api_key",
+        "description": "Revokes one named API key at once: it stops working on the next request, and the other keys keep working. An unknown id is 404 api_key_not_found. It cannot be undone: make a new key instead.",
+        "tags": [
+          "Access and security"
+        ],
+        "x-applies": "at_once",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The key's id, as list_api_keys gives it.",
+            "example": "3f9a0c2e7b1d4a65"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The key is revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyRevoked"
+                },
+                "example": {
+                  "revoked": "3f9a0c2e7b1d4a65"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/caches": {
       "get": {
         "operationId": "list_caches",
@@ -4167,6 +4360,71 @@
                 "example": {
                   "status": "valid",
                   "retry_after_seconds": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/identity": {
+      "post": {
+        "operationId": "identify_gateway",
+        "description": "Proves this is the real Gateway before an app sends it its key: send a random challenge of 16 to 512 characters, and compare proof with HMAC-SHA256 of the challenge's UTF-8 bytes keyed with the Gateway's key, as 64 lower-case hexadecimal digits. A program that does not know the key cannot make the proof. It needs no key or sign-in, only a caller on this computer, and changes nothing. pid and version are as in the discovery file.",
+        "tags": [
+          "Access and security"
+        ],
+        "x-applies": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityRequest"
+              },
+              "example": {
+                "challenge": "8f1c2d9e4b7a6053c1e2f3a4b5c6d7e8"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The proof, with the Gateway's process id and version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityProof"
+                },
+                "example": {
+                  "proof": "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+                  "pid": 41872,
+                  "version": "0.4.0"
                 }
               }
             }
@@ -9570,6 +9828,96 @@
         ],
         "description": "One entry of the list: a local model's or an online model's."
       },
+      "ApiKeyCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id, which revokes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "key": {
+            "type": "string",
+            "description": "The key itself: `rvgw-` and 48 lower-case hexadecimal digits. Shown\nonly in this answer."
+          },
+          "hint": {
+            "type": "string",
+            "description": "Its first 3 characters, `…` and its last 4."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was made (RFC 3339)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it stops working (RFC 3339), or null for never."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "key",
+          "hint",
+          "created_at",
+          "expires_at"
+        ],
+        "description": "The create answer: the row and the key, shown only here."
+      },
+      "ApiKeyList": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedKey"
+            },
+            "description": "Every named key, oldest first."
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "description": "The list's answer."
+      },
+      "ApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The key's name: 1 to 64 characters, not blank; names may repeat."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it stops working: an RFC 3339 time in the future, or null for\nnever."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "What `POST /admin/api-keys` takes."
+      },
+      "ApiKeyRevoked": {
+        "type": "object",
+        "properties": {
+          "revoked": {
+            "type": "string",
+            "description": "The id of the key revoked."
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "description": "The revoke answer."
+      },
       "Applies": {
         "oneOf": [
           {
@@ -11276,6 +11624,44 @@
         ],
         "description": "A write's answer (S-2.7): the staged files and the revision after it."
       },
+      "IdentityProof": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "type": "string",
+            "description": "HMAC-SHA256 of the challenge's UTF-8 bytes keyed with the Gateway's\nkey, as 64 lower-case hexadecimal digits."
+          },
+          "pid": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The Gateway's process id, as in the discovery file."
+          },
+          "version": {
+            "type": "string",
+            "description": "The Gateway's version, as in the discovery file."
+          }
+        },
+        "required": [
+          "proof",
+          "pid",
+          "version"
+        ],
+        "description": "The proof."
+      },
+      "IdentityRequest": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "A random challenge of 16 to 512 characters."
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "description": "What `POST /admin/identity` takes."
+      },
       "JobState": {
         "oneOf": [
           {
@@ -12974,6 +13360,47 @@
           "pending"
         ],
         "description": "One entry as the settings show it, with how it differs from what runs."
+      },
+      "NamedKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's id, which revokes it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the owner gave it."
+          },
+          "hint": {
+            "type": "string",
+            "description": "Its first 3 characters, `…` and its last 4."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was made (RFC 3339)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it stops working (RFC 3339), or null for never."
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "Whether it has expired."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hint",
+          "created_at",
+          "expires_at",
+          "expired"
+        ],
+        "description": "One key as the list shows it: never the key or its hash."
       },
       "OnlineModel": {
         "type": "object",

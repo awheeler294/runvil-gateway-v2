@@ -16,6 +16,8 @@ pub(crate) struct Gate {
     pub(crate) port: u16,
     /// The bearer key.
     pub(crate) key: ApiKey,
+    /// The named keys (S-3.16), checked after the Gateway's own key.
+    pub(crate) named_keys: Arc<crate::auth::named_keys::NamedKeys>,
     /// This run's sign-in secret, which makes and checks the sign-in
     /// cookie (S-3.3).
     pub(crate) session: crate::auth::Session,
@@ -45,6 +47,10 @@ pub(crate) struct Gate {
     /// S-2.29).
     /// Replaced at apply (S-2.9), read at each request.
     pub(crate) request_limit: std::sync::atomic::AtomicUsize,
+    /// The websites allowed to call the Gateway from a browser (`[server]
+    /// cors_origins`, S-3.19). Replaced at apply (S-2.9), read at each
+    /// request.
+    pub(crate) allowed_sites: super::sites::AllowList,
     /// Loading and unloading models (S-10.5, S-10.8, S-10.22).
     pub(crate) loads: Arc<crate::llama::loads::Loads>,
     /// The download manager (`/admin/downloads`, S-18.15 to S-18.17).

@@ -302,6 +302,13 @@ pub(super) fn session(
     Ok(session)
 }
 
+/// The named API keys (S-3.16), read from their file in the state folder.
+pub(super) fn named_keys(places: &Places) -> Arc<crate::auth::named_keys::NamedKeys> {
+    Arc::new(crate::auth::named_keys::NamedKeys::load(
+        places.api_keys_file(),
+    ))
+}
+
 /// Starts the background start-up work (S-1.1 steps 6 to 8): the
 /// llama.cpp side, then the profile's models. The loads learn the model
 /// server program first. `started` is marked done when the work ends (the

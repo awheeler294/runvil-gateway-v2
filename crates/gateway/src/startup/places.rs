@@ -379,6 +379,7 @@ impl Places {
                 &with_ending(&self.secrets_file(), ".previous"),
             ),
             place("change log", &self.config_log()),
+            place("named API keys file", &self.api_keys_file()),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),

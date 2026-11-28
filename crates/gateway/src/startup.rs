@@ -77,9 +77,11 @@ use stop::Stop;
 /// How long open connections get to finish after the stop begins (S-1.24).
 const STOP_GRACE: Duration = Duration::from_secs(10);
 
-/// How long the end of a run waits for work still running off the async
-/// runtime's thread (a cache being cleared, say) before the process exits
-/// without it.
+/// This program's version, as the start-up line names it.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// How long the end of a run waits for work still off the async runtime's
+/// thread (a cache being cleared, say) before the process exits without it.
 const RUNTIME_END_LIMIT: Duration = Duration::from_secs(5);
 
 /// Why the Gateway could not start.
@@ -413,6 +415,7 @@ async fn serving(
     let gate = Arc::new(http::Gate {
         port: address.port(),
         key: settings.api_key.clone(),
+        named_keys: services::named_keys(places),
         session: services::session(&settings.api_key, secrets)?,
         check_host: address.ip().is_loopback(),
         trust_loopback: settings.trust_loopback,
@@ -424,6 +427,7 @@ async fn serving(
         library,
         hf: hf_area(places, settings, token.clone())?,
         request_limit: std::sync::atomic::AtomicUsize::new(settings.request_limit),
+        allowed_sites: http::sites::AllowList::new(&settings.cors_origins),
         loads: Arc::clone(&loads),
         llama: Arc::clone(&manage),
         downloads: Arc::clone(&downloads),
@@ -441,10 +445,7 @@ async fn serving(
     let (close, mut server) = home_network::spawn((listener, app), home, &gate)?;
     discovery::publish(places, &published)?;
     gate.sheets.start();
-    tracing::info!(
-        "runvil-gateway {} serving on http://{address}",
-        env!("CARGO_PKG_VERSION")
-    );
+    tracing::info!("runvil-gateway {VERSION} serving on http://{address}");
     let (feed, tray) = hand_over(
         launch,
         address.port(),

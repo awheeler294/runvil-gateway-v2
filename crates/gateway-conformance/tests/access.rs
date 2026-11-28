@@ -211,6 +211,9 @@ mod tests {
             "/config/{rest}",
             // Admitted like the page (E-2.4, decision 520); its data needs the key.
             "/docs",
+            // The identity proof needs no key (S-3.17, decision 619); its
+            // answer is a proof, never the key.
+            "/admin/identity",
         ];
         // This test's folder, where every real path lies, as it may be
         // written: with `\`, with `/`, and `\` escaped in JSON (S-3.9).

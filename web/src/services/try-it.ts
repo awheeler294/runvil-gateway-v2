@@ -4,8 +4,9 @@
 // Checked in this order, failing closed (anything it cannot read gives
 // none):
 // 1. a fixed list with no Try it: stopping the Gateway, the routes whose
-//    input is a key, and the Hugging Face relay's HEAD, which reaches
-//    Hugging Face as its GET (a file answer) does;
+//    input is a key, the one whose answer is a new key (S-3.16), and the
+//    Hugging Face relay's HEAD, which reaches Hugging Face as its GET (a
+//    file answer) does;
 // 2. a required parameter or required body field marked `writeOnly` (a key
 //    route no one listed);
 // 3. an answer that is a stream that never ends, on a route with no body;
@@ -34,6 +35,7 @@ export type Verdict = { readonly offered: true; readonly kind: TryKind } | { rea
 export const NO_TRY = {
   stops: "No Try it here: this stops the Gateway, and this page with it.",
   key: "No Try it here: what this route takes is a key, and keys are never typed on this page.",
+  newKey: "No Try it here: its answer holds a new key, and keys are never shown on this page.",
   endless: "No Try it here: this answer is a stream that never ends.",
   file: "No Try it here: this answer is a file, not something to read here.",
   changes: "No Try it here: this page can't tell what it changes.",
@@ -65,6 +67,8 @@ const FIXED: Readonly<Record<string, string>> = {
   "PUT /admin/secrets/{name}": NO_TRY.key,
   "PUT /admin/hf/token": NO_TRY.key,
   "POST /admin/endpoints/{id}": NO_TRY.key,
+  // Its answer is the only place a new named key is shown (S-3.16).
+  "POST /admin/api-keys": NO_TRY.newKey,
   "HEAD /admin/hf/relay/{tag}/{path}": NO_TRY.file,
 };
 

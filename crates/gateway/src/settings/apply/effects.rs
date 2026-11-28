@@ -119,6 +119,7 @@ pub(crate) fn take_effect(
     ));
     gate.request_limit
         .store(after.request_limit, Ordering::Relaxed);
+    gate.allowed_sites.set(&after.cors_origins);
     gate.profiles.set_defined(&after.profiles);
     gate.log_level.set(after.log_level);
     gate.monitor.set_enabled(after.request_monitor);

@@ -50,11 +50,9 @@ S-2.26  partly built: the entries' keys are read and checked; the sampling defau
 S-2.27  partly built: the sections are read and checked, and connections, online models and web search take effect at apply; speech (S-23.2, S-23.3) is not built
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
-S-2.31  partly built: `public_tunnel` and `cors_origins` are read and checked; their features are not built (S-3.19, S-3.21)
+S-2.31  partly built: `public_tunnel` is read and checked; its feature is not built (S-3.21)
 S-2.32  partly built: the keys with an effect have it only as their sections are built
-S-2.33  partly built: the shared safe writer is built and used for every settings file but the named-key file (S-3.16), which comes with its feature
-S-3.1  partly built: comparing the key with the named keys (S-3.16)
-S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /models`, `GET /props`, `POST /admin/identity`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /models`, `GET /props`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach); the public address (S-3.22)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test; the public address's listener, which admits only that address's own name (S-3.22)
@@ -63,13 +61,10 @@ S-3.7  partly built: the other model-round routes (`/v1/completions`, `/v1/messa
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes; codes taken back by `GET /admin/status?model=` (S-10.24), `POST /models/load` and `POST /models/unload` (S-4.13) come with those routes
-S-3.12
-S-3.15  partly built: hiding named keys, the sign-in cookie, provider keys and the `.env` values (none exists yet; keys saved from the page are hidden as soon as read); the `key` of `/auth?key=` logged as `<redacted>`
-S-3.16
-S-3.17
-S-3.18  partly built: no website other than the Gateway's own address is let through yet, since the allow-list (S-3.19, `[server] cors_origins` is read and checked but has no effect) and the public address (S-3.21) are not built; the refusal names no allow-list until S-3.19 is built (D-124)
-S-3.19
-S-3.20
+S-3.15  partly built: hiding the sign-in cookie, provider keys and the `.env` values (keys saved from the page are hidden as soon as read); the `key` of `/auth?key=` logged as `<redacted>`
+S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner only is in the code (the shared safe writer) but untested on this Windows laptop (stage 6, other platforms); the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
+S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
+S-3.18  partly built: the public address (S-3.21)
 S-3.21
 S-3.22
 S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
@@ -168,7 +163,7 @@ S-7.24
 S-7.25
 S-7.26
 S-8.1  partly built: online providers' streams (section 16)
-S-8.2  partly built: only on `POST /v1/chat/completions` to local models; `/v1/completions`, `/v1/messages` (Anthropic's `event: error`), `/v1/responses` (`response.failed`) and online models; `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17); the headers of S-3.20
+S-8.2  partly built: only on `POST /v1/chat/completions` to local models; `/v1/completions`, `/v1/messages` (Anthropic's `event: error`), `/v1/responses` (`response.failed`) and online models; `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17)
 S-8.3
 S-8.4
 S-8.5  partly built: the relayed routes not built yet (`/v1/completions`, `/v1/messages`, `/v1/responses`); time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
@@ -644,7 +639,7 @@ C-17.1  partly built: a round that offers `tools` through the real client (the c
 E-1.1  partly built: the revision on the reads of the resource routes E-1.13 (32)
 E-1.2  partly built: the checks on the resource routes E-1.13 (32)
 E-1.4  partly built: the dry run on the staging writes not built yet (the resource routes E-1.13, 32)
-E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview) and on routes not built yet (E-1.13, 32; the named keys routes, 27)
+E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview) and on routes not built yet (E-1.13, 32)
 E-1.6  partly built: the routes of E-1.13 (32) and access by a key's scope (E-1.18, feature 27); the shared rules are built and used by the settings sections (E-1.7), the local model entries (E-1.8), the online model entries (E-1.9), one connection (E-1.10), the aliases (E-1.11) and the profiles (E-1.12)
 E-1.13
 E-1.15  partly built: needs_secret is always false until connections' keys are checked (E-3.5, feature 29); named keys and agents as staged_by (features 27, 39)

@@ -94,6 +94,12 @@ impl Places {
         self.state_dir.join("test-revealed.txt")
     }
 
+    /// `<home>/.runvil/api-keys.toml`, the named API keys' hashes
+    /// (S-3.16), in the state folder whatever settings file is used.
+    pub(crate) fn api_keys_file(&self) -> PathBuf {
+        self.state_dir.join(crate::auth::named_keys::FILE_NAME)
+    }
+
     /// `<home>/.runvil/config-log.jsonl`, the change log (E-1.19), in the
     /// state folder whatever settings file is used.
     pub(crate) fn config_log(&self) -> PathBuf {

@@ -440,3 +440,22 @@ fn s21_29_a_name_is_matched_only_as_a_whole_word() {
         assert_eq!(hidden(line), line, "{line}");
     }
 }
+
+#[test]
+fn s21_13_s3_15_named_keys_are_hidden_by_their_shape() {
+    // The Gateway keeps only their hash, so it cannot hide them by value
+    // (S-3.16; proposed decision 2 of PLAN-27.md).
+    let key = "rvgw-0123456789abcdef0123456789abcdef0123456789abcdef";
+    assert_eq!(hidden(&format!("used {key}.")), "used <redacted>.");
+    assert_eq!(
+        hidden(&format!(r#"{{"text": "a {key} b"}}"#)),
+        r#"{"text": "a <redacted> b"}"#
+    );
+    assert_eq!(hidden("rvgw-short"), "rvgw-short");
+    // The request monitor hides them too, beside the known values.
+    assert_eq!(
+        super::hide_values(&format!("my key is {key}, and xyz"), &["xyz".to_owned()]),
+        "my key is <redacted>, and <redacted>"
+    );
+    assert_eq!(super::hide_values("rvgw-short", &[]), "rvgw-short");
+}

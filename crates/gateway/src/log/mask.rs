@@ -83,14 +83,18 @@ pub(crate) fn mask(line: &str, secrets: &[String]) -> String {
 }
 
 /// `text` with each of `secrets` hidden wherever its exact value appears,
-/// case kept (S-21.28); nothing else is changed. The request monitor hides
-/// keys this way only (decision 579).
+/// case kept (S-21.28), and the Gateway's named keys hidden by their shape,
+/// as it keeps no value of theirs (S-3.16); nothing else is changed. The
+/// request monitor hides keys this way only (decision 579).
 pub(crate) fn hide_values(text: &str, secrets: &[String]) -> String {
     let mut text = text.to_owned();
     for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
         if text.contains(secret.as_str()) {
             text = text.replace(secret.as_str(), REDACTED);
         }
+    }
+    if text.contains("rvgw-") {
+        text = rewrite(&text, shapes::named_key);
     }
     text
 }

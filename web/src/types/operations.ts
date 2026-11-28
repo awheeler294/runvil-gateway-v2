@@ -1,7 +1,7 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
 // Each operation's answer when it works, and its request body (E-2.1).
 
-import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApplyAnswer, CancelledDownload, Cleared, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Full, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, LibraryList, Listed, Listed2, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
+import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApiKeyCreated, ApiKeyList, ApiKeyRequest, ApiKeyRevoked, ApplyAnswer, CancelledDownload, Cleared, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Full, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, IdentityProof, IdentityRequest, LibraryList, Listed, Listed2, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
 
 export type ListAliasesAnswer = Aliases;
 export type AddAliasAnswer = DryRunAnswer;
@@ -12,6 +12,10 @@ export type ReplaceAliasBody = AliasValues;
 export type UpdateAliasAnswer = AliasWriteResult;
 export type UpdateAliasBody = AliasValues;
 export type RemoveAliasAnswer = AliasRemoveResult;
+export type ListApiKeysAnswer = ApiKeyList;
+export type CreateApiKeyAnswer = ApiKeyCreated;
+export type CreateApiKeyBody = ApiKeyRequest;
+export type RevokeApiKeyAnswer = ApiKeyRevoked;
 export type ListCachesAnswer = { caches: ({ key: string; group: string; opt_in: boolean; paths: string[]; measured_paths: string[]; size_bytes: number; entry_count: number; system_disk_bytes: number | null; present: boolean; clearable: boolean; clear_size_bytes: number; clear_entry_count: number; blocked_reason: string | null; })[]; total_bytes: number; clearable_bytes: number; free_bytes: number | null; total_disk_bytes: number | null; refreshing: boolean; };
 export type ClearCachesAnswer = { results: { key: string; freed_bytes: number; removed_entries: number; errors: string[]; }[]; freed_bytes: number; sizes: { caches: ({ key: string; group: string; opt_in: boolean; paths: string[]; measured_paths: string[]; size_bytes: number; entry_count: number; system_disk_bytes: number | null; present: boolean; clearable: boolean; clear_size_bytes: number; clear_entry_count: number; blocked_reason: string | null; })[]; total_bytes: number; clearable_bytes: number; free_bytes: number | null; total_disk_bytes: number | null; refreshing: boolean; }; };
 export type ClearCachesBody = { keys: string[]; };
@@ -48,6 +52,8 @@ export type SetHfTokenAnswer = HfTokenResult;
 export type SetHfTokenBody = HfTokenRequest;
 export type RemoveHfTokenAnswer = HfTokenResult;
 export type CheckHfTokenAnswer = HfTokenCheck;
+export type IdentifyGatewayAnswer = IdentityProof;
+export type IdentifyGatewayBody = IdentityRequest;
 export type ListLibraryAnswer = LibraryList;
 export type RemoveModelFilesAnswer = RemovedModel;
 export type RemoveModelFilesBody = RemoveRequest;

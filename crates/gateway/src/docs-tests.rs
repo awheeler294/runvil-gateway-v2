@@ -102,7 +102,9 @@ fn e2_1_e2_2_marks_and_sign_in_follow_the_routes_access() {
                     route.pattern
                 );
             }
-            Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => {
+            Access::ThisComputerNoKey
+            | Access::KeyOrLoopbackTrust
+            | Access::ThisComputerKeyless => {
                 assert_eq!(security[0], serde_json::json!({}));
             }
         }

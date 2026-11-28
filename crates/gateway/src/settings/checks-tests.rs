@@ -152,6 +152,16 @@ fn s2_21_s2_24_s2_28_s2_30_s2_31_server_download_and_page_values_are_checked() {
 }
 
 #[test]
+fn s3_19_s2_31_cors_origins_is_read() {
+    assert!(valid("").cors_origins.is_empty());
+    let written = "cors_origins = [\"http://a.example\", \"https://B.example:8443\"]\n";
+    assert_eq!(
+        valid(written).cors_origins,
+        ["http://a.example", "https://B.example:8443"]
+    );
+}
+
+#[test]
 fn s2_29_max_request_mb_is_read() {
     assert_eq!(valid("").request_limit, 64 * 1024 * 1024);
     assert_eq!(valid("max_request_mb = 2\n").request_limit, 2 * 1024 * 1024);

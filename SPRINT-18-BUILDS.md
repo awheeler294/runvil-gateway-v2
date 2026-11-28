@@ -1,0 +1,11 @@
+# Sprint 18 builds (night of 2026-11-27): security
+
+Each finished piece gets a fresh release build (try it with
+SWAP-IN-NEW-GATEWAY.cmd; go back with SWITCH-BACK-GATEWAY.cmd) and two lines
+on what's new. Newest last.
+- **Sketch for the owner: Settings > Secrets and Settings > Security** (sketches/settings-secrets-security.html).
+  Open it in a browser and click through; the two screens are built only after your OK, everything behind them is built meanwhile.
+- **18.1, feature 27 (Security extras): security headers on every answer, and chosen websites.**
+  Every answer now carries the browser protections (no sniffing, no framing, no referrer, no camera/microphone/location); websites listed in `server.cors_origins` may call the Gateway from a browser, always with a key (never the sign-in or keyless trust), taking effect at Apply.
+- **18.2, feature 27: named keys and the identity proof, behind the scenes.**
+  Programs can now get their own key (create, list, revoke; an expiry date), kept only as a scrambled fingerprint and shown in full only once; a program on this computer can check it is talking to the real Gateway before sending its key. The screen for keys comes after your OK on the sketch.

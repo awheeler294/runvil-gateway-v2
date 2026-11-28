@@ -3198,6 +3198,7 @@
   var NO_TRY = {
     stops: "No Try it here: this stops the Gateway, and this page with it.",
     key: "No Try it here: what this route takes is a key, and keys are never typed on this page.",
+    newKey: "No Try it here: its answer holds a new key, and keys are never shown on this page.",
     endless: "No Try it here: this answer is a stream that never ends.",
     file: "No Try it here: this answer is a file, not something to read here.",
     changes: "No Try it here: this page can't tell what it changes.",
@@ -3209,6 +3210,8 @@
     "PUT /admin/secrets/{name}": NO_TRY.key,
     "PUT /admin/hf/token": NO_TRY.key,
     "POST /admin/endpoints/{id}": NO_TRY.key,
+    // Its answer is the only place a new named key is shown (S-3.16).
+    "POST /admin/api-keys": NO_TRY.newKey,
     "HEAD /admin/hf/relay/{tag}/{path}": NO_TRY.file
   };
   var KEY_HEADERS = ["authorization", "x-api-key", "cookie"];

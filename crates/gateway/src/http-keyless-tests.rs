@@ -96,8 +96,9 @@ fn path_of(pattern: &str) -> String {
 /// The routes S-3.2 lets a program on this computer use without a key, as
 /// far as they are built, and the two that need nothing at all; and the
 /// `/docs` page, admitted like the page (E-2.4, decision 520,
-/// SPEC-QUESTIONS.md row 54): its data still needs the key or the cookie.
-const KEYLESS: [&str; 10] = [
+/// SPEC-QUESTIONS.md row 54): its data still needs the key or the cookie;
+/// and the identity proof (S-3.17).
+const KEYLESS: [&str; 11] = [
     "/v1/chat/completions",
     "/v1/tools/web_search",
     "/v1/models",
@@ -108,6 +109,7 @@ const KEYLESS: [&str; 10] = [
     "/config/",
     "/config/{*rest}",
     "/docs",
+    "/admin/identity",
 ];
 
 #[tokio::test]
@@ -232,6 +234,14 @@ async fn s3_2_with_trust_loopback_off_only_health_and_the_sign_in_link_need_no_k
         assert_eq!(keyless.status(), StatusCode::UNAUTHORIZED, "{path}");
         assert_eq!(message(keyless).await.as_deref(), Some(MISSING), "{path}");
     }
+    // The identity proof still needs none (S-3.17, decision 619): its
+    // empty body is refused, not the caller.
+    assert_eq!(
+        answer(&served, "POST", "/admin/identity", HERE, &[])
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(
         answer(&served, "GET", "/health", HERE, &[]).await.status(),
         StatusCode::OK
@@ -384,7 +394,7 @@ async fn s2_28_s3_18_another_site_s_origin_is_refused_through_the_home_network_l
             assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{path}");
             assert_eq!(
                 message(refused).await.as_deref(),
-                Some("Requests from http://evil.example are not allowed."),
+                Some(super::origin_tests::refused("http://evil.example").as_str()),
                 "{path}"
             );
         }

@@ -87,7 +87,7 @@ async fn s3_2_s3_18_a_keyless_page_request_that_fails_a_condition_is_refused() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_eq!(
         message(response).await,
-        "Requests from http://evil.example are not allowed."
+        super::origin_tests::refused("http://evil.example")
     );
 }
 

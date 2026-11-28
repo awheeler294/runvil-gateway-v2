@@ -289,3 +289,124 @@ computer always (SPEC-QUESTIONS.md row 60). 18.5 and 18.6 no longer wait.
   matches as written, letter case ignored, a default port not treated as no
   port; any `OPTIONS` from a listed site counts as a preflight.
 - The owner's questions 1 to 5 above are answered (decisions 615 to 619).
+
+## Done: security headers and chosen websites (milestone 18.1)
+
+What the Gateway now does (feature 27):
+- Every answer (routes, refusals, bare 403s, 404, 405, streams, the page
+  and its files, the sign-in redirect, preflights) carries
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY` and `Permissions-Policy` (S-3.20), each added
+  once, only where missing, so the page's own (S-3.13) are not doubled.
+- `[server] cors_origins` is read and held in the Gate, replaced at apply
+  (like `request_limit`). A listed `Origin` (matched as written, letter
+  case ignored; `http://a.com:80` is not `http://a.com`) passes S-3.18 and
+  its replies, refusals included, carry its origin in
+  `Access-Control-Allow-Origin` plus `Vary: Origin`; never
+  `Access-Control-Allow-Credentials`. Any `OPTIONS` from a listed site to
+  a path a route serves answers 204 with S-3.19's headers; a path with a
+  route for this computer only still gives another computer its bare 403;
+  unlisted `OPTIONS` keep 405; a listed site's preflight to a path no
+  route serves gets the plain 404 (the Gateway's choice: S-3.19 does not
+  say).
+- A listed site must send the key: the sign-in cookie and keyless trust
+  never apply to it. The Gateway's own address stays its own even if
+  listed, so the page keeps working.
+- Any `Access-Control-*` header a route's answer carries is removed; only
+  a listed site gets one (S-3.12).
+- The S-3.18 refusal now names the setting: `Requests from <origin> are
+  not allowed: add it to server.cors_origins to let that website call the
+  Gateway.` (D-124 ends).
+
+Files: `http.rs`, new `http/sites.rs` (allow-list, headers, preflight;
+a new file inside the `http` area), `http/trust.rs`, `http/gate.rs`,
+`http/registry.rs`, `http/error.rs`, `settings.rs`, `settings/server.rs`,
+`settings/apply/effects.rs`, `startup.rs` (a `VERSION` constant keeps
+`serving` under clippy's line limit), `crates/gateway/README.md`; tests in
+`http-origin-tests.rs`, `http-tests.rs`, `http/sites.rs`,
+`settings/checks-tests.rs` and the S-3.18 message in four other inside
+test files; outside `security/headers.rs`, `security/allow_list.rs`
+(wired in `security.rs`), message updates in `security/cross_site.rs` and
+`page.rs`. `not-yet-built.txt`: S-3.19 and S-3.20 removed; S-3.18 and
+S-2.31 shortened to the public address; "the headers of S-3.20" dropped
+from S-8.2.
+
+Left: the public address (S-3.21, S-3.22: milestones 18.5, 18.6). That a
+this-computer route refuses another computer's preflight is tested inside
+only (an outside test would listen where other computers can reach it).
+The Settings > Security screen for the list waits for the sketch (18.9).
+
+## Done: named keys and the identity proof (milestone 18.2)
+
+What the Gateway now does (feature 27):
+- `POST /admin/api-keys` makes a named key at once (not staged): `rvgw-`
+  and 48 random hex digits, shown only in that 201 answer (sent with
+  `Cache-Control: no-store`). `GET /admin/api-keys` lists id, name, hint,
+  created, expiry and `expired`, oldest first, never a key or its hash.
+  `DELETE /admin/api-keys/{id}` revokes one at once (404
+  `api_key_not_found` for an unknown id). This computer only, key or
+  cookie; their 4xx list problems (E-1.5).
+- `<home>/.runvil/api-keys.toml` holds only each key's SHA-256 hash, with
+  id (16 random hex digits; names may repeat), name, hint, creation time
+  and expiry, written through the safe writer (S-2.33). A failed write is
+  500 `config_write_error` and changes nothing. A file that cannot be read
+  at start is left as it is: no named key works, and making or revoking
+  one is refused until it is fixed (the Gateway's choice).
+- A named key works wherever the Gateway's key does, as a bearer header or
+  `x-api-key`; it is hashed and compared in constant time with every
+  stored hash. Expired: 401 `This API key has expired.`; revoked: 401
+  `Incorrect API key provided.` (S-3.1, S-3.16). The log routes stay the
+  page's (S-21.2). Until 18.4, a named key's staged changes show
+  `staged_by` as the Gateway's key.
+- `POST /admin/identity` answers `{"proof", "pid", "version"}`: proof is
+  HMAC-SHA256 of the challenge (16 to 512 characters) keyed with the
+  Gateway's key. From this computer it needs no key whatever
+  `trust_loopback` says (decision 619): a new access kind,
+  `ThisComputerKeyless`; a key that is presented is still judged, and a
+  listed website must send the key. Other computers: bare 403.
+- Named keys are hidden by their shape (`rvgw-` and 16 or more key
+  characters) in `gateway.log`, model server logs, the export and the
+  request monitor (proposed decision 2).
+- `api-keys.toml` is a place the test safeguard checks.
+- 18.1 follow-ups: S-3.12 tests (inside and outside: a route's or a
+  provider's own `Access-Control-*` headers never pass; `OPTIONS` 405 with
+  none); a streamed chat sample in the outside S-3.20 test; no
+  `Access-Control-Allow-Credentials` on a listed site's refusals.
+
+Files: new `auth/named_keys.rs` (+ `-tests.rs`), `auth/named_keys/routes.rs`
+(+ `routes-tests.rs`), `auth/identity.rs` (+ `-tests.rs`),
+`auth/identity/routes.rs`, `auth/examples/*.json`; `auth.rs`, `http.rs`,
+`http/key.rs`, `http/registry.rs`, `http/gate.rs`, `http/error.rs`,
+`chat.rs`, `docs/openapi.rs`, `log/mask.rs`, `log/mask/shapes.rs`,
+`startup.rs`, `startup/services.rs`, `startup/places.rs`,
+`startup/places/files.rs`, `crates/gateway/README.md`; tests in
+`http-tests.rs`, `http-keyless-tests.rs`, `http-routes-tests.rs`,
+`docs-tests.rs`, `log/mask-tests.rs`, `startup/places-tests.rs`,
+`startup/safeguard-tests.rs` (one place more); outside `access.rs` (the
+identity proof is keyless),
+`security/named_keys.rs`, `security/identity.rs`, `security/headers.rs`
+(S-3.12), `security/allow_list.rs`, and `security/provider.rs` (the fake
+provider helper, split from `security.rs` for the 500-line limit).
+`docs/openapi.json` and the page's types regenerated.
+`not-yet-built.txt`: S-3.12, S-3.1, S-2.33 removed; S-3.16 and S-3.17
+shortened to the inside-only 403 (and, for S-3.16, the owner-only file on
+Linux and macOS); `POST /admin/identity` dropped from S-3.2; named keys
+dropped from S-3.15 and E-1.5.
+
+Left: scopes and `last_used_at` (18.3); `named_key` as `staged_by` and the
+change log entries (18.4); Try it refusing `POST /admin/api-keys` (18.7);
+the named-keys screen (after the sketch). S-3.15 keeps its line: the
+cookie and provider keys look hidden by value already, but the `.env`
+values and `/auth?key=` are not done.
+
+Fixes after the 18.2 review:
+- Try it never runs `POST /admin/api-keys`: "No Try it here: its answer
+  holds a new key, and keys are never shown on this page." (pulled forward
+  from 18.7; `web/src/services/try-it.ts` fixed list, `NO_TRY.newKey`;
+  `web/tests/try-it-guard.test.ts` now lists the four new routes).
+- Outside test: a chat sent with a named key, its prompt holding the key
+  and the provider's reply holding an `rvgw-` string, never shows either in
+  the request monitor (`security/named_keys.rs`).
+- `api-keys.toml` with two keys sharing one id counts as unreadable: no
+  named key works, making or revoking is refused, the file is kept, and a
+  warning is logged.

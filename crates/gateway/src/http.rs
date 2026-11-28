@@ -2,10 +2,15 @@
 //! S-3.5; on the main listener only), finds its route in the [`registry`]
 //! or gets 404/405 without a key (S-4.16, S-4.17), then, for routes for this
 //! computer only, the peer check (C-3.7, C-10.4, S-3.4), then the cross-site
-//! check, whatever key or cookie it carries (S-3.18), then the key check
-//! where its route needs it (C-10.1, S-3.1), where the sign-in cookie counts
-//! in place of the key (S-3.3) and, on the routes S-3.2 lists, loopback
-//! trust in place of both (C-10.2), and is answered by its route's handler.
+//! check, whatever key or cookie it carries (S-3.18), which also lets
+//! through the websites the owner allows (S-3.19: their preflight
+//! `OPTIONS` answers 204 after the peer check), then the key check
+//! where its route needs it (C-10.1, S-3.1), where a named key counts as the
+//! Gateway's key ([`key`], S-3.16), the sign-in cookie counts in place of
+//! the key (S-3.3) and, on the routes S-3.2 lists, loopback trust in place
+//! of both (C-10.2); the identity proof needs none of them from this
+//! computer (S-3.17, decision 619). It is then answered by its route's
+//! handler.
 //! A request through the home-network listener (S-2.28) never counts as
 //! from this computer, and the `Host` check does not apply to it. Where the
 //! `Host` check does not apply, a `Host` that does not name this computer
@@ -13,7 +18,9 @@
 //! comes in without a key (D-137, [`host`]). Every answer carries
 //! `Content-Length` (C-2.2), except event streams (the progress stream,
 //! which never ends by itself, C-7.4, and streamed chat replies, which the
-//! chat relay passes on as they arrive).
+//! chat relay passes on as they arrive). Every answer also carries the
+//! security headers (S-3.20) and, only for a listed website, its
+//! cross-site permission (S-3.19, [`sites`]).
 //!
 //! This file and the registry name no area of the Gateway: each area signs
 //! up its own routes (R-25), and `cargo xtask tidy` checks it.
@@ -22,9 +29,10 @@ pub(crate) mod body;
 pub(crate) mod error;
 mod gate;
 pub(crate) mod host;
-mod key;
+pub(crate) mod key;
 pub(crate) mod registry;
 mod routes;
+pub(crate) mod sites;
 pub(crate) mod trust;
 
 use std::net::SocketAddr;
@@ -41,6 +49,7 @@ pub(crate) use gate::Gate;
 use registry::{
     Access, Credential, Found, Params, REFUSED_PATHS, ROUTES, Route, Table, TableError,
 };
+use trust::Site;
 
 /// Which listener a request came through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,10 +96,21 @@ async fn dispatch(State(served): State<Arc<Served>>, request: Request) -> Respon
     response
 }
 
-/// The answer to `request`: its route's, or the refusal.
+/// The answer to `request`: its route's, or the refusal, or a listed
+/// website's preflight; each with the security headers (S-3.20) and, for a
+/// listed website, its cross-site permission (S-3.19), which a route's own
+/// answer never carries (S-3.12).
 async fn respond(served: &Served, mut request: Request) -> Response {
-    match checked(served, &request) {
-        Err(refusal) => *refusal,
+    let site = {
+        let own_host = this_computer(served, &request).own_host(&request);
+        trust::origin(request.headers(), own_host, &served.gate.allowed_sites)
+    };
+    let listed = match &site {
+        Ok(Site::Listed(origin)) => Some(origin.clone()),
+        _ => None,
+    };
+    let mut response = match checked(served, &request, site) {
+        Err(answer) => *answer,
         Ok((route, params, credential)) => {
             request.extensions_mut().insert(params);
             request.extensions_mut().insert(credential);
@@ -100,16 +120,23 @@ async fn respond(served: &Served, mut request: Request) -> Response {
                     .request_limit
                     .load(std::sync::atomic::Ordering::Relaxed),
             ));
-            (route.handler)(Arc::clone(&served.gate), request).await
+            let mut response = (route.handler)(Arc::clone(&served.gate), request).await;
+            sites::strip(response.headers_mut());
+            response
         }
-    }
+    };
+    sites::finish(response.headers_mut(), listed.as_ref());
+    response
 }
 
 /// The route of `request`, with its named pieces and what let it in, once
-/// it has passed the checks, in the order they apply; else the refusal.
+/// it has passed the checks, in the order they apply; else the refusal, or
+/// the answer to a listed website's preflight. `site` is the cross-site
+/// check's finding (S-3.18).
 fn checked(
     served: &Served,
     request: &Request,
+    site: Result<Site, ApiError>,
 ) -> Result<(&'static Route, Params, Credential), Box<Response>> {
     let (gate, table) = (served.gate.as_ref(), &served.table);
     let main = served.listener == Listener::Main;
@@ -118,6 +145,13 @@ fn checked(
     }
     let method = request.method().as_str();
     let path = request.uri().path();
+    let here = main && from_this_computer(request);
+    if method == "OPTIONS"
+        && matches!(site, Ok(Site::Listed(_)))
+        && let Some(answer) = preflight(table, path, here)
+    {
+        return Err(Box::new(answer));
+    }
     let (route, params) = match table.find(method, path) {
         Found::Route(route, params) => (route, params),
         Found::Missing => return Err(Box::new(ApiError::route_not_found().into_response())),
@@ -125,16 +159,8 @@ fn checked(
             return Err(Box::new(method_not_allowed(method, path, &allowed)));
         }
     };
-    let this_computer_only = matches!(
-        route.access,
-        Access::ThisComputerKeyOrCookie
-            | Access::ThisComputerCookieOnly
-            | Access::ThisComputerNoKey
-            | Access::ThisComputerRouteChecks
-    );
-    let here = main && from_this_computer(request);
     let own_host = this_computer(served, request).own_host(request);
-    if this_computer_only && !here {
+    if route.access.for_this_computer_only() && !here {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     // A route that lists its problems lists the request as a whole in its
@@ -147,14 +173,19 @@ fn checked(
         };
         Box::new(error.into_response())
     };
-    trust::origin(request.headers(), own_host).map_err(refused)?;
-    let caller = Caller { here, own_host };
+    let site = site.map_err(refused)?;
+    let caller = Caller {
+        here,
+        own_host,
+        listed: matches!(site, Site::Listed(_)),
+    };
     let admitted = match route.access {
         Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
             key_or_cookie(gate, request, caller)
         }
         Access::ThisComputerNoKey | Access::KeyOrLoopbackTrust => no_key(gate, request, caller),
+        Access::ThisComputerKeyless => keyless_here(gate, request, caller),
         Access::ThisComputerCookieOnly => cookie_only(gate, request, caller),
     };
     let credential = admitted.map_err(refused)?;
@@ -168,6 +199,34 @@ struct Caller<'r> {
     here: bool,
     /// Its `Host`, when that names this computer (D-137).
     own_host: Option<&'r [u8]>,
+    /// Whether it came from a website on the allow-list (S-3.19): then
+    /// only the key lets it in, never the sign-in cookie or loopback trust.
+    listed: bool,
+}
+
+/// The answer to a preflight `OPTIONS` from a listed website for `path`
+/// (S-3.19): 204, but a path with a route for this computer only still
+/// gives another computer (`here` false) its bare 403 (S-3.4); `None`
+/// when no route serves `path`, which is then not found (S-4.16, S-4.17).
+fn preflight(table: &Table, path: &str, here: bool) -> Option<Response> {
+    let routes: Vec<&Route> = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+        .into_iter()
+        .filter_map(|method| match table.find(method, path) {
+            Found::Route(route, _) => Some(route),
+            Found::Missing | Found::MethodNotAllowed(_) => None,
+        })
+        .collect();
+    if routes.is_empty() {
+        return None;
+    }
+    if !here
+        && routes
+            .iter()
+            .any(|route| route.access.for_this_computer_only())
+    {
+        return Some(bare(StatusCode::FORBIDDEN));
+    }
+    Some(sites::preflight())
 }
 
 /// What names this computer for `request`: the main listener's port, or
@@ -197,12 +256,11 @@ fn key_or_cookie(
     caller: Caller<'_>,
 ) -> Result<Credential, ApiError> {
     let headers = request.headers();
-    match key::check(headers, gate.key.as_str()) {
-        Ok(()) => Ok(Credential::Key),
+    match judge_key(gate, headers) {
+        Ok(credential) => Ok(credential),
         Err(key::Refusal::Wrong) => Err(ApiError::wrong_key()),
-        Err(key::Refusal::Missing) if gate.session.admits(headers, gate.key.as_str()) => {
-            Ok(Credential::Cookie)
-        }
+        Err(key::Refusal::Expired) => Err(ApiError::expired_key()),
+        Err(key::Refusal::Missing) if signed_in(gate, headers, caller) => Ok(Credential::Cookie),
         Err(key::Refusal::Missing) => Err(match trusted(gate, headers, caller) {
             Ok(()) => ApiError::keyless_refused(
                 "This route needs the Gateway's API key: send Authorization: Bearer <key>, or open the Settings page from the tray.",
@@ -218,8 +276,11 @@ fn key_or_cookie(
 /// neither as [`key_or_cookie`] tells it; loopback trust never admits.
 fn cookie_only(gate: &Gate, request: &Request, caller: Caller<'_>) -> Result<Credential, ApiError> {
     let headers = request.headers();
-    let wrong = key::check(headers, gate.key.as_str()) == Err(key::Refusal::Wrong);
-    if !wrong && gate.session.admits(headers, gate.key.as_str()) {
+    let wrong = matches!(
+        judge_key(gate, headers),
+        Err(key::Refusal::Wrong | key::Refusal::Expired)
+    );
+    if !wrong && signed_in(gate, headers, caller) {
         return Ok(Credential::Cookie);
     }
     key_or_cookie(gate, request, caller)?;
@@ -243,6 +304,8 @@ fn trusted(
             "An API key is required: the request did not come from this computer.",
         ));
     }
+    // A listed website's origin is never the Gateway's own, so it never
+    // meets these conditions (S-3.19).
     trust::keyless(headers, caller.own_host)
 }
 
@@ -253,10 +316,41 @@ fn trusted(
 fn no_key(gate: &Gate, request: &Request, caller: Caller<'_>) -> Result<Credential, ApiError> {
     let headers = request.headers();
     let presented = headers.contains_key(AUTHORIZATION) || headers.contains_key(key::X_API_KEY);
-    if presented || gate.session.admits(headers, gate.key.as_str()) {
+    if presented || signed_in(gate, headers, caller) {
         return key_or_cookie(gate, request, caller);
     }
     trusted(gate, headers, caller).map(|()| Credential::Nothing)
+}
+
+/// Admits a request from this computer with no credential at all, whatever
+/// `[server] trust_loopback` says (S-3.17, decision 619); a key or the
+/// sign-in cookie that it presents is judged as [`key_or_cookie`] judges
+/// it, and a listed website must send the key (S-3.19).
+fn keyless_here(
+    gate: &Gate,
+    request: &Request,
+    caller: Caller<'_>,
+) -> Result<Credential, ApiError> {
+    let headers = request.headers();
+    let presented = headers.contains_key(AUTHORIZATION) || headers.contains_key(key::X_API_KEY);
+    if presented || caller.listed || signed_in(gate, headers, caller) {
+        return key_or_cookie(gate, request, caller);
+    }
+    Ok(Credential::Nothing)
+}
+
+/// What the key a request presents is: the Gateway's (C-10.1), a named
+/// key (S-3.16), or why it is refused.
+fn judge_key(gate: &Gate, headers: &axum::http::HeaderMap) -> Result<Credential, key::Refusal> {
+    key::check(headers, gate.key.as_str(), |presented| {
+        gate.named_keys.judge(presented)
+    })
+}
+
+/// Whether `headers` carry the sign-in cookie, as the page sends it (S-3.3);
+/// never for a request from a listed website (S-3.19).
+fn signed_in(gate: &Gate, headers: &axum::http::HeaderMap, caller: Caller<'_>) -> bool {
+    !caller.listed && gate.session.admits(headers, gate.key.as_str())
 }
 
 /// Whether the request's peer is a loopback address, an IPv4 one written

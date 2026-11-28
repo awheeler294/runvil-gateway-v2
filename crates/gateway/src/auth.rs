@@ -9,7 +9,12 @@
 //! another key) matches nothing. It counts in place of the key only on a
 //! request whose `Sec-Fetch-Site` header is present and `same-origin` or
 //! `none`.
+//!
+//! The area also holds the named API keys ([`named_keys`], S-3.16) and
+//! the identity proof ([`identity`], S-3.17).
 
+mod identity;
+pub(crate) mod named_keys;
 mod routes;
 
 use std::fmt::{self, Write as _};

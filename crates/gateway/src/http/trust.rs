@@ -1,17 +1,19 @@
 //! Loopback trust (C-10.2, S-3.2): when a program on this computer may come
 //! without a key, and what `Sec-Fetch-Site` says about a request (which the
 //! sign-in cookie needs too, S-3.3); and the cross-site check every request
-//! passes, whatever it carries (S-3.18).
+//! passes, whatever it carries (S-3.18), which also lets through the
+//! websites the owner allows (S-3.19).
 //!
 //! Whether trust is on (`[server] trust_loopback`), whether the request
 //! came from this computer and whether its `Host` names this computer
 //! ([`super::host::ThisComputer::own_host`], D-137) are judged by the caller
 //! ([`super::checked`]).
 
-use axum::http::HeaderMap;
 use axum::http::header::ORIGIN;
+use axum::http::{HeaderMap, HeaderValue};
 
 use super::error::ApiError;
+use super::sites::AllowList;
 
 /// The browser's fetch metadata header.
 const SEC_FETCH_SITE: &str = "sec-fetch-site";
@@ -69,32 +71,52 @@ pub(crate) fn keyless(headers: &HeaderMap, host: Option<&[u8]>) -> Result<(), Ap
     Ok(())
 }
 
+/// What a request's `Origin` headers name, once they pass S-3.18.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Site {
+    /// No website: no `Origin` header, or only the Gateway's own address.
+    Own,
+    /// A website on the allow-list (S-3.19): the first such origin, as
+    /// sent (without surrounding spaces). Keyless trust and the sign-in
+    /// cookie never apply to it.
+    Listed(HeaderValue),
+}
+
 /// The cross-site check every request passes, whatever key or cookie it
 /// carries (S-3.18): every `Origin` header must be the Gateway's own
 /// address, `http://` or `https://` followed by exactly the request's
 /// `Host`, when that `Host` names this computer (`host`, `None` when it
-/// does not: then no origin is the Gateway's own, D-137); a request without
-/// one passes. Else 403 `origin_not_allowed` naming the first origin that
-/// is not (an empty one as `""`). The allow-list (S-3.19) and the public
-/// address (S-3.21) are not built, so no other website passes.
-pub(crate) fn origin(headers: &HeaderMap, host: Option<&[u8]>) -> Result<(), ApiError> {
-    match headers
-        .get_all(ORIGIN)
-        .iter()
-        .find(|origin| !own_origin(origin.as_bytes(), host))
-    {
-        Some(origin) => {
-            let value = origin.as_bytes().trim_ascii();
+/// does not: then no origin is the Gateway's own, D-137), or a website on
+/// `listed` (S-3.19); a request without one passes. The Gateway's own
+/// address stays its own even when listed. Else 403 `origin_not_allowed`
+/// naming the first origin that is neither (an empty one as `""`). The
+/// public address (S-3.21) is not built, so no other website passes.
+pub(crate) fn origin(
+    headers: &HeaderMap,
+    host: Option<&[u8]>,
+    listed: &AllowList,
+) -> Result<Site, ApiError> {
+    let mut site = Site::Own;
+    for origin in headers.get_all(ORIGIN) {
+        let value = origin.as_bytes().trim_ascii();
+        if own_origin(value, host) {
+            continue;
+        }
+        if !listed.admits(value) {
             // An empty origin is named `""` (S-3.18, D-136).
             let named = if value.is_empty() {
                 "\"\"".into()
             } else {
                 String::from_utf8_lossy(value)
             };
-            Err(ApiError::origin_not_allowed(&named))
+            return Err(ApiError::origin_not_allowed(&named));
         }
-        None => Ok(()),
+        if site == Site::Own {
+            let sent = HeaderValue::from_bytes(value).unwrap_or_else(|_| origin.clone());
+            site = Site::Listed(sent);
+        }
     }
+    Ok(site)
 }
 
 /// Whether `origin` (an `Origin` header's value) is `http://` or
@@ -119,6 +141,7 @@ fn strip_prefix_ignoring_case<'t>(text: &'t [u8], prefix: &[u8]) -> Option<&'t [
 mod tests {
     use axum::http::{HeaderMap, HeaderValue};
 
+    use super::super::sites::AllowList;
     use super::{FetchSite, fetch_site, keyless, origin};
 
     /// The `Host` of `headers`, taken as naming this computer.
@@ -235,7 +258,10 @@ mod tests {
             ],
         ] {
             let map = headers(&pairs);
-            assert!(origin(&map, host_of(&map)).is_ok(), "{pairs:?}");
+            assert!(
+                origin(&map, host_of(&map), &AllowList::default()).is_ok(),
+                "{pairs:?}"
+            );
         }
         for (pairs, named) in [
             (
@@ -279,12 +305,12 @@ mod tests {
             ),
         ] {
             let map = headers(&pairs);
-            let refusal = origin(&map, host_of(&map)).unwrap_err();
+            let refusal = origin(&map, host_of(&map), &AllowList::default()).unwrap_err();
             assert_eq!(refusal.status(), axum::http::StatusCode::FORBIDDEN);
             assert_eq!(
                 refusal.object(),
                 serde_json::json!({
-                    "message": format!("Requests from {named} are not allowed."),
+                    "message": format!("Requests from {named} are not allowed: add it to server.cors_origins to let that website call the Gateway."),
                     "type": "authentication_error",
                     "code": "origin_not_allowed",
                 }),
@@ -308,12 +334,12 @@ mod tests {
                 "{pairs:?}"
             );
         }
-        let refusal = origin(&headers(&foreign), None).unwrap_err();
+        let refusal = origin(&headers(&foreign), None, &AllowList::default()).unwrap_err();
         assert_eq!(
             refusal.object()["message"],
-            "Requests from http://evil.example:8081 are not allowed."
+            "Requests from http://evil.example:8081 are not allowed: add it to server.cors_origins to let that website call the Gateway."
         );
         // Without `Origin`, the cross-site check has nothing to refuse.
-        assert!(origin(&headers(&foreign[..1]), None).is_ok());
+        assert!(origin(&headers(&foreign[..1]), None, &AllowList::default()).is_ok());
     }
 }
