@@ -222,8 +222,8 @@
       return { status: 0, body: "", contentType: null };
     }
   }
-  function unreadable(status) {
-    return `The Gateway sent an answer this page can't read (${status}).`;
+  function unreadable(status2) {
+    return `The Gateway sent an answer this page can't read (${status2}).`;
   }
   function connect(opened2, bridge, tell) {
     mode = opened2;
@@ -609,13 +609,13 @@
     { kind: "classifier", label: "Classify" }
   ];
   function kindWord(kind2) {
-    return KINDS.find((chip2) => chip2.kind === kind2)?.label ?? kind2;
+    return KINDS.find((chip3) => chip3.kind === kind2)?.label ?? kind2;
   }
   function kindCounts(items) {
     const counts = { all: items.length };
-    for (const chip2 of KINDS) {
-      if (chip2.kind !== null) {
-        const kind2 = chip2.kind;
+    for (const chip3 of KINDS) {
+      if (chip3.kind !== null) {
+        const kind2 = chip3.kind;
         counts[kind2] = items.filter((kinds) => kinds.includes(kind2)).length;
       }
     }
@@ -630,8 +630,8 @@
   function tierWord(tier) {
     return TIERS[tier] ?? tier;
   }
-  function liveWord(status) {
-    return status === "stale" ? "stale" : "live";
+  function liveWord(status2) {
+    return status2 === "stale" ? "stale" : "live";
   }
   var STALE_NOTE = "Catalog is stale. Models will populate once this provider is refreshed.";
   var ALL_FAMILIES = "All families";
@@ -728,7 +728,7 @@
   }
   function kindsOf(models) {
     const found = new Set(models.map((model) => model.kind));
-    const known = KINDS.map((chip2) => chip2.kind).filter((kind2) => kind2 !== null && found.has(kind2));
+    const known = KINDS.map((chip3) => chip3.kind).filter((kind2) => kind2 !== null && found.has(kind2));
     const others = [...found].filter((kind2) => !known.includes(kind2));
     return [...known, ...others];
   }
@@ -1106,8 +1106,8 @@
   function failedLoadTarget(name, error) {
     return error.includes(LAST_OUTPUT) ? { kind: "model", name, quoted: quotedLines(error) } : { kind: "gateway" };
   }
-  function applyTarget(status) {
-    return status === 500 ? { kind: "gateway" } : null;
+  function applyTarget(status2) {
+    return status2 === 500 ? { kind: "gateway" } : null;
   }
   function linkWords(target) {
     return target.kind === "model" ? "Open its log" : "Open the Gateway's log";
@@ -2513,11 +2513,11 @@
   };
   function place(host) {
     let shown3;
-    return (key, draw14) => {
+    return (key, draw15) => {
       const text10 = JSON.stringify(key);
       if (text10 !== shown3) {
         shown3 = text10;
-        host.replaceChildren(...draw14());
+        host.replaceChildren(...draw15());
       }
     };
   }
@@ -2618,6 +2618,844 @@
     mount(host) {
       hardwarePill(host, { icon: "≡", unit: "RAM", label: "The computer's memory" }, ram);
     }
+  });
+
+  // src/core/mark.ts
+  function markElement(mark2, className, size3) {
+    const tile = element("span", className);
+    tile.setAttribute("aria-hidden", "true");
+    if (mark2.kind === "letters") {
+      tile.append(element("span", "rv-prov-letters", mark2.text));
+      return tile;
+    }
+    if (mark2.tile === "light") {
+      tile.classList.add("rv-prov-light");
+    }
+    const image = element("img", mark2.rounded ? "rv-prov-logo rv-prov-rounded" : "rv-prov-logo");
+    image.alt = "";
+    image.width = size3;
+    image.height = size3;
+    image.src = mark2.file;
+    tile.append(image);
+    return tile;
+  }
+
+  // src/services/endpoints.ts
+  var ENDPOINTS = "/admin/endpoints";
+  var CONFIG = "/admin/config";
+  var LIST_EVERY_MS2 = 5e3;
+  function readRow4(value) {
+    const id = filled(at(value, "id"));
+    if (id === null) {
+      return void 0;
+    }
+    const status2 = at(value, "status");
+    return {
+      id,
+      protocol: text(at(value, "protocol"), ""),
+      baseUrl: text(at(value, "base_url"), ""),
+      status: status2 === "set" || status2 === "reenter" ? status2 : "missing",
+      hint: text(at(value, "hint"), null),
+      models: list(at(value, "models")).flatMap((model) => {
+        const name = filled(at(model, "name"));
+        return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
+      })
+    };
+  }
+  function readEndpoints(value) {
+    const endpoints2 = at(value, "endpoints");
+    if (!Array.isArray(endpoints2)) {
+      return void 0;
+    }
+    const supported = {};
+    for (const [id, protocol] of Object.entries(objectOf(at(value, "supported")) ?? {})) {
+      if (typeof protocol === "string") {
+        supported[id] = protocol;
+      }
+    }
+    return {
+      known: true,
+      revision: filled(at(value, "revision")),
+      supported,
+      rows: endpoints2.map(readRow4).filter((row2) => row2 !== void 0)
+    };
+  }
+  function endpointsStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    const made = makeStore(
+      { known: false, revision: null, supported: {}, rows: [] },
+      () => deps.every(LIST_EVERY_MS2, () => ask(false))
+    );
+    async function ask(fresh) {
+      asked2 += 1;
+      const mine = asked2;
+      const value = await deps.ask(fresh);
+      if (value === void 0 || mine < used) {
+        return;
+      }
+      const read2 = readEndpoints(value);
+      if (read2 === void 0) {
+        deps.unreadable();
+        return;
+      }
+      used = mine;
+      made.set(read2);
+    }
+    async function stage(method, id, body) {
+      if (made.store.now().revision === null) {
+        await ask(true);
+      }
+      const revision2 = made.store.now().revision;
+      if (revision2 === null) {
+        return { kind: "failed" };
+      }
+      const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision2)}`;
+      const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
+      if (answer !== void 0 && answer.status === 200) {
+        const next = filled(at(jsonBody(answer), "revision"));
+        if (next !== null) {
+          made.set({ ...made.store.now(), revision: next });
+        }
+        await Promise.all([deps.staged(), ask(true)]);
+        return { kind: "staged" };
+      }
+      const refusal = readRefusal(answer);
+      if (refusal === void 0) {
+        deps.report(answer);
+        return { kind: "failed" };
+      }
+      if (refusal.status === 412) {
+        deps.stale();
+        await ask(true);
+        return { kind: "stale", message: STALE };
+      }
+      return { kind: "refused", refusal };
+    }
+    return {
+      ...made.store,
+      refresh: () => ask(true),
+      connect: (id, body) => stage("POST", id, JSON.stringify(body)),
+      remove: (id) => stage("DELETE", id, null)
+    };
+  }
+  var endpoints = endpointsStore({
+    ask(fresh) {
+      if (fresh) {
+        forget(ENDPOINTS);
+      }
+      return get(ENDPOINTS);
+    },
+    send,
+    report,
+    every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
+    staged: () => changes.refresh(),
+    stale() {
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG);
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/services/stage-settings.ts
+  var CONFIG2 = "/admin/config";
+  var PENDING2 = "/admin/config-pending";
+  var NotJson = class extends Error {
+  };
+  var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
+  var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
+  function skip(text10, from) {
+    let i = from;
+    while (i < text10.length && SPACE.has(text10.charAt(i))) {
+      i += 1;
+    }
+    return i;
+  }
+  function stringEnd(text10, from) {
+    let i = from + 1;
+    while (i < text10.length) {
+      const c = text10.charAt(i);
+      if (c === "\\") {
+        i += 2;
+      } else if (c === '"') {
+        return i + 1;
+      } else {
+        i += 1;
+      }
+    }
+    throw new NotJson();
+  }
+  function members(text10, from) {
+    const list2 = [];
+    let i = skip(text10, from + 1);
+    if (text10.charAt(i) === "}") {
+      return { list: list2, close: i };
+    }
+    for (; ; ) {
+      if (text10.charAt(i) !== '"') {
+        throw new NotJson();
+      }
+      const keyEnd = stringEnd(text10, i);
+      const key = JSON.parse(text10.slice(i, keyEnd));
+      i = skip(text10, keyEnd);
+      if (text10.charAt(i) !== ":") {
+        throw new NotJson();
+      }
+      const start = skip(text10, i + 1);
+      const end = valueEnd(text10, start);
+      list2.push({ key, start, end });
+      i = skip(text10, end);
+      if (text10.charAt(i) === "}") {
+        return { list: list2, close: i };
+      }
+      if (text10.charAt(i) !== ",") {
+        throw new NotJson();
+      }
+      i = skip(text10, i + 1);
+    }
+  }
+  function valueEnd(text10, from) {
+    const c = text10.charAt(from);
+    if (c === '"') {
+      return stringEnd(text10, from);
+    }
+    if (c === "{") {
+      return members(text10, from).close + 1;
+    }
+    if (c === "[") {
+      let i2 = skip(text10, from + 1);
+      if (text10.charAt(i2) === "]") {
+        return i2 + 1;
+      }
+      for (; ; ) {
+        i2 = skip(text10, valueEnd(text10, i2));
+        if (text10.charAt(i2) === "]") {
+          return i2 + 1;
+        }
+        if (text10.charAt(i2) !== ",") {
+          throw new NotJson();
+        }
+        i2 = skip(text10, i2 + 1);
+      }
+    }
+    let i = from;
+    while (i < text10.length && !SPACE.has(text10.charAt(i)) && !",]}".includes(text10.charAt(i))) {
+      i += 1;
+    }
+    if (!LITERAL.test(text10.slice(from, i))) {
+      throw new NotJson();
+    }
+    return i;
+  }
+  function find2(list2, key) {
+    return list2.filter((member) => member.key === key).at(-1);
+  }
+  function setIn(text10, from, path, value) {
+    const [key, ...rest2] = path;
+    const { list: list2, close } = members(text10, from);
+    const found = find2(list2, key);
+    if (found !== void 0) {
+      if (rest2.length === 0) {
+        return text10.slice(0, found.start) + value + text10.slice(found.end);
+      }
+      if (text10.charAt(found.start) !== "{") {
+        throw new NotJson();
+      }
+      return setIn(text10, found.start, rest2, value);
+    }
+    const inner = rest2.reduceRight((made, name) => `{${JSON.stringify(name)}:${made}}`, value);
+    const member = `${JSON.stringify(key)}:${inner}`;
+    const last = list2.at(-1);
+    return last === void 0 ? text10.slice(0, close) + member + text10.slice(close) : `${text10.slice(0, last.end)},${member}${text10.slice(last.end)}`;
+  }
+  function setAt(text10, path, value) {
+    try {
+      const start = skip(text10, 0);
+      if (text10.charAt(start) !== "{" || skip(text10, valueEnd(text10, start)) !== text10.length) {
+        return void 0;
+      }
+      return setIn(text10, start, path, value);
+    } catch {
+      return void 0;
+    }
+  }
+  function configText(body) {
+    try {
+      const start = skip(body, 0);
+      if (body.charAt(start) !== "{") {
+        return void 0;
+      }
+      const found = find2(members(body, start).list, "config");
+      return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
+    } catch {
+      return void 0;
+    }
+  }
+  function valueAt(value, path) {
+    return path.reduce((place2, key) => at(place2, key), value);
+  }
+  async function readBase(deps) {
+    const pendingAnswer = await deps.send("GET", PENDING2, null);
+    const pending2 = deps.report(pendingAnswer);
+    if (pending2 === void 0 || pendingAnswer === void 0) {
+      return void 0;
+    }
+    const revision2 = filled(at(pending2, "revision"));
+    if (revision2 === null) {
+      deps.unreadable();
+      return void 0;
+    }
+    let answer = pendingAnswer;
+    let value = pending2;
+    if (at(pending2, "pending") !== true) {
+      const read2 = await deps.send("GET", CONFIG2, null);
+      const config = deps.report(read2);
+      if (config === void 0 || read2 === void 0) {
+        return void 0;
+      }
+      answer = read2;
+      value = config;
+    }
+    const text10 = configText(answer.body);
+    if (text10 === void 0) {
+      deps.unreadable();
+      return void 0;
+    }
+    return { text: text10, config: at(value, "config"), revision: revision2 };
+  }
+  function settingsStager(deps) {
+    return {
+      async stage(path, change2) {
+        const base = await readBase(deps);
+        if (base === void 0) {
+          return { kind: "failed" };
+        }
+        const current = valueAt(base.config, path);
+        const next = change2(current === void 0 ? void 0 : JSON.parse(JSON.stringify(current)));
+        if (next === void 0) {
+          return { kind: "unchanged" };
+        }
+        const config = setAt(base.text, path, JSON.stringify(next));
+        if (config === void 0) {
+          deps.unreadable();
+          return { kind: "failed" };
+        }
+        const put = `${CONFIG2}?revision=${encodeURIComponent(base.revision)}`;
+        const answer = await deps.send("PUT", put, `{"config":${config}}`);
+        if (answer !== void 0 && answer.status === 200) {
+          await deps.staged();
+          return { kind: "staged" };
+        }
+        const refusal = readRefusal(answer);
+        if (refusal === void 0) {
+          deps.report(answer);
+          return { kind: "failed" };
+        }
+        if (refusal.status === 412) {
+          deps.stale();
+          return { kind: "stale", message: STALE };
+        }
+        return { kind: "refused", refusal };
+      }
+    };
+  }
+  var settings = settingsStager({
+    send,
+    report,
+    async staged() {
+      askAgain(CONFIG2);
+      await changes.refresh();
+    },
+    stale() {
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG2);
+    },
+    unreadable: () => notify("error", unreadable(200))
+  });
+
+  // src/services/secrets.ts
+  var ENDPOINTS2 = "/admin/endpoints";
+  var HF_TOKEN = "/admin/hf/token";
+  var CONFIG3 = "/admin/config";
+  var ENV = "/admin/env";
+  var SEARCH_KEY = "tools.web_search.api_key";
+  var SEARCH_KEY_PATH = ["tools", "web_search", "api_key"];
+  function status(value) {
+    return value === "set" || value === "reenter" ? value : "missing";
+  }
+  function reference(value) {
+    const name = typeof value === "string" ? /^\$\{([^{}$]+)\}$/.exec(value)?.[1] : void 0;
+    return name ?? null;
+  }
+  function secretRow(kind2, id, value, more = {}) {
+    const read2 = status(at(value, "status"));
+    return {
+      kind: kind2,
+      id,
+      status: read2,
+      hint: text(at(value, "hint"), null),
+      models: [],
+      variable: null,
+      byEnvironment: false,
+      savedKept: false,
+      offer: read2 === "missing" ? "add" : "replace",
+      ...more
+    };
+  }
+  function connectionRows(answer, config) {
+    const written = /* @__PURE__ */ new Map();
+    for (const entry of list(at(config, "endpoint"))) {
+      const id = filled(at(entry, "id"));
+      if (id !== null) {
+        written.set(id, reference(at(entry, "api_key")));
+      }
+    }
+    return list(at(answer, "endpoints")).flatMap((endpoint) => {
+      const id = filled(at(endpoint, "id"));
+      if (id === null) {
+        return [];
+      }
+      const models = list(at(endpoint, "models")).flatMap((model) => {
+        const name = filled(at(model, "name"));
+        return name === null ? [] : [name];
+      });
+      return [secretRow("connection", id, endpoint, { models, variable: written.get(id) ?? null })];
+    });
+  }
+  function hfRow(answer, config) {
+    if (objectOf(answer) === void 0 || at(answer, "status") === void 0) {
+      return [];
+    }
+    const byEnvironment = at(answer, "source") === "environment";
+    const more = {
+      variable: reference(at(at(config, "hf"), "token")),
+      byEnvironment,
+      savedKept: byEnvironment && status(at(answer, "stored")) !== "missing"
+    };
+    return [secretRow("hf", "hf", answer, byEnvironment ? { ...more, offer: null } : more)];
+  }
+  function searchRow(answer) {
+    const config = at(answer, "config");
+    const section = objectOf(at(at(config, "tools"), "web_search"));
+    if (section === void 0) {
+      return [];
+    }
+    const entry = at(at(answer, "settings"), SEARCH_KEY);
+    return [secretRow("web_search", "web_search", entry, { variable: reference(section["api_key"]) })];
+  }
+  function envRows(answer) {
+    return list(at(answer, "variables")).flatMap((variable) => {
+      const name = filled(at(variable, "name"));
+      if (name === null) {
+        return [];
+      }
+      return [
+        {
+          name,
+          set: at(variable, "set") === true,
+          hint: text(at(variable, "hint"), null),
+          usedBy: list(at(variable, "used_by")).filter((one) => typeof one === "string")
+        }
+      ];
+    });
+  }
+  function readSecrets(answers2) {
+    const config = at(answers2.config, "config");
+    return {
+      rows: [...connectionRows(answers2.endpoints, config), ...hfRow(answers2.hfToken, config), ...searchRow(answers2.config)],
+      variables: envRows(answers2.env),
+      hfRevision: filled(at(answers2.hfToken, "revision"))
+    };
+  }
+  function withoutKey(rows3) {
+    return rows3.filter((row2) => row2.status === "missing" && row2.offer !== null);
+  }
+  function secretsService(deps) {
+    async function stage(route, target, method, body, known) {
+      const revision2 = known ?? filled(at(await deps.ask(route, true), "revision"));
+      if (revision2 === null) {
+        return { kind: "failed" };
+      }
+      const query = `?revision=${encodeURIComponent(revision2)}`;
+      const answer = method === "POST" ? await deps.send("POST", `${ENDPOINTS2}/${encodeURIComponent(target)}${query}`, body) : method === "PUT" ? await deps.send("PUT", `${HF_TOKEN}${query}`, body) : await deps.send("DELETE", `${HF_TOKEN}${query}`, null);
+      if (answer !== void 0 && answer.status === 200) {
+        await deps.staged();
+        return { kind: "staged" };
+      }
+      const refusal = readRefusal(answer);
+      if (refusal === void 0) {
+        deps.report(answer);
+        return { kind: "failed" };
+      }
+      if (refusal.status === 412) {
+        deps.stale();
+        return { kind: "stale", message: STALE };
+      }
+      return { kind: "refused", refusal };
+    }
+    return {
+      async load() {
+        const [endpointsAnswer, hfToken, config, env] = await Promise.all([
+          deps.ask(ENDPOINTS2, false),
+          deps.ask(HF_TOKEN, false),
+          deps.ask(CONFIG3, false),
+          deps.ask(ENV, false)
+        ]);
+        return readSecrets({ endpoints: endpointsAnswer, hfToken, config, env });
+      },
+      saveKey(row2, key, hfRevision) {
+        const trimmed = key.trim();
+        if (trimmed === "" || trimmed === "***") {
+          return Promise.resolve({ kind: "empty" });
+        }
+        switch (row2.kind) {
+          case "connection":
+            return stage(ENDPOINTS2, row2.id, "POST", JSON.stringify({ api_key: key }), null);
+          case "hf":
+            return stage(HF_TOKEN, "", "PUT", JSON.stringify({ token: key }), hfRevision);
+          case "web_search":
+            return deps.stageSetting(SEARCH_KEY_PATH, () => key);
+        }
+      },
+      removeHfToken: (hfRevision) => stage(HF_TOKEN, "", "DELETE", null, hfRevision)
+    };
+  }
+  var secrets = secretsService({
+    ask(path, fresh) {
+      if (fresh) {
+        forget(path);
+      }
+      return get(path);
+    },
+    send,
+    report,
+    stageSetting: (path, change2) => settings.stage(path, change2),
+    async staged() {
+      forget(HF_TOKEN);
+      askAgain(CONFIG3);
+      await Promise.all([changes.refresh(), endpoints.refresh()]);
+    },
+    stale() {
+      forget(HF_TOKEN);
+      void changes.refresh();
+      void changes.review();
+      askAgain(CONFIG3);
+    }
+  });
+
+  // src/parts/secrets/words.ts
+  var NOTE = "API keys for online providers and services. The Gateway keeps them encrypted and never shows them again.";
+  var BOX_HINT = "The key goes straight to the Gateway, which keeps it encrypted. This page never shows it again.";
+  var EMPTY = "Type or paste the key first.";
+  var ALL_SET = "Every row has a key.";
+  var HF_BY_ENVIRONMENT = "Set by the environment variable HF_TOKEN";
+  var HF_SAVED_KEPT = "A saved token is kept but not used while HF_TOKEN is set";
+  function rowName(row2) {
+    switch (row2.kind) {
+      case "connection":
+        return row2.id;
+      case "hf":
+        return "Hugging Face token";
+      case "web_search":
+        return "Web search key";
+    }
+  }
+  function subline(row2) {
+    if (row2.hint !== null) {
+      return { text: row2.hint, mono: true };
+    }
+    if (row2.kind === "connection") {
+      return { text: `Serves ${row2.models.length === 0 ? "nothing yet" : row2.models.join(", ")}`, mono: false };
+    }
+    return { text: "", mono: false };
+  }
+  function chip(row2, staged) {
+    if (staged) {
+      return { text: "Waiting for Apply", tone: "staged" };
+    }
+    switch (row2.status) {
+      case "set":
+        return { text: "Key set", tone: "set" };
+      case "reenter":
+        return { text: "Enter again", tone: "again" };
+      case "missing":
+        return { text: "No key", tone: "none" };
+    }
+  }
+  function offer(row2) {
+    if (row2.byEnvironment || row2.offer === null) {
+      return { kind: "note", text: HF_BY_ENVIRONMENT };
+    }
+    if (row2.variable !== null) {
+      return { kind: "note", text: `From the environment variable ${row2.variable}` };
+    }
+    return {
+      kind: "buttons",
+      label: row2.offer === "add" ? "＋ Add key" : "Replace",
+      remove: row2.kind === "hf" && row2.status !== "missing"
+    };
+  }
+  function boxLabel(row2) {
+    return `${row2.status === "missing" ? "New key" : "Replacement key"} for ${rowName(row2)}`;
+  }
+  function markLetters(row2) {
+    if (row2.kind === "hf") {
+      return "HF";
+    }
+    if (row2.kind === "web_search") {
+      return "WS";
+    }
+    return (row2.id.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2).join("").toUpperCase();
+  }
+  function rowKey(row2) {
+    return `${row2.kind}:${row2.id}`;
+  }
+
+  // src/parts/secrets/draw.ts
+  function outcomeMessage(outcome2) {
+    switch (outcome2.kind) {
+      case "staged":
+      case "unchanged":
+        return null;
+      case "empty":
+        return EMPTY;
+      case "stale":
+        return outcome2.message;
+      case "refused":
+        return outcome2.refusal.message;
+      case "failed":
+        return "The key was not saved.";
+    }
+  }
+  function draw4(host) {
+    const place2 = element("div", "rv-secrets");
+    host.append(place2);
+    const view = { secrets: null, open: null, boxMessage: null, picker: false, staged: /* @__PURE__ */ new Set(), busy: false };
+    let closed = false;
+    const input = element("input", "rv-sec-box");
+    input.type = "text";
+    input.id = "rv-sec-key";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.placeholder = "Paste the key";
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("autocorrect", "off");
+    input.addEventListener("keydown", (event) => {
+      const row2 = openRow();
+      if (event.key === "Enter" && !view.busy && row2 !== void 0) {
+        event.preventDefault();
+        void save2(row2);
+      }
+    });
+    const openRow = () => view.secrets?.rows.find((row2) => rowKey(row2) === view.open);
+    const reload = async () => {
+      const read2 = await secrets.load();
+      if (!closed) {
+        view.secrets = read2;
+        render();
+      }
+    };
+    const save2 = async (row2) => {
+      view.busy = true;
+      render();
+      let outcome2 = { kind: "failed" };
+      try {
+        outcome2 = await secrets.saveKey(row2, input.value, view.secrets?.hfRevision ?? null);
+      } finally {
+        if (outcome2.kind !== "stale") {
+          input.value = "";
+        }
+        view.busy = false;
+      }
+      view.boxMessage = outcomeMessage(outcome2);
+      if (outcome2.kind === "staged") {
+        view.staged.add(rowKey(row2));
+        view.open = null;
+        view.picker = false;
+      }
+      if (outcome2.kind === "staged" || outcome2.kind === "stale") {
+        await reload();
+        return;
+      }
+      render();
+    };
+    const removeHf = async () => {
+      view.busy = true;
+      const outcome2 = await secrets.removeHfToken(view.secrets?.hfRevision ?? null);
+      view.busy = false;
+      if (outcome2.kind === "staged") {
+        view.staged.add("hf:hf");
+      } else if (outcome2.kind === "refused" || outcome2.kind === "stale") {
+        notify("error", outcome2.kind === "refused" ? outcome2.refusal.message : outcome2.message);
+      }
+      await reload();
+    };
+    const openBox = (row2) => {
+      if (view.open !== rowKey(row2)) {
+        input.value = "";
+      }
+      view.open = rowKey(row2);
+      view.boxMessage = null;
+      render();
+      input.focus();
+    };
+    const keyBox = (row2) => {
+      const box = element("div", "rv-sec-keybox");
+      const label = element("label", "rv-sec-flabel", boxLabel(row2));
+      label.htmlFor = input.id;
+      box.append(label, input);
+      if (view.boxMessage !== null) {
+        const message = element("div", "rv-sec-ferr", view.boxMessage);
+        message.setAttribute("role", "alert");
+        box.append(message);
+      }
+      box.append(element("div", "rv-sec-fhint", BOX_HINT));
+      const buttons = element("div", "rv-sec-ebtns");
+      const saveButton = element("button", "rv-sec-btn", "Save");
+      saveButton.type = "button";
+      saveButton.disabled = view.busy;
+      saveButton.addEventListener("click", () => void save2(row2));
+      const cancel = element("button", "rv-sec-btn2", "Cancel");
+      cancel.type = "button";
+      cancel.disabled = view.busy;
+      cancel.addEventListener("click", () => {
+        input.value = "";
+        view.open = null;
+        view.boxMessage = null;
+        render();
+      });
+      buttons.append(saveButton, cancel);
+      box.append(buttons);
+      return box;
+    };
+    const removeButton = () => {
+      const button12 = element("button", "rv-sec-danger", "Remove");
+      button12.type = "button";
+      button12.disabled = view.busy;
+      button12.addEventListener("click", () => void removeHf());
+      return button12;
+    };
+    const rowElement4 = (row2) => {
+      const key = rowKey(row2);
+      const item2 = element("div", "rv-sec-row");
+      item2.dataset["row"] = key;
+      const info2 = element("div", "rv-sec-info");
+      info2.append(element("div", "rv-sec-name", rowName(row2)));
+      const under = subline(row2);
+      if (under.text !== "") {
+        info2.append(element("div", under.mono ? "rv-sec-sub rv-sec-mono" : "rv-sec-sub", under.text));
+      }
+      const actions = element("div", "rv-sec-actions");
+      const shown3 = chip(row2, view.staged.has(key));
+      actions.append(element("span", `rv-sec-chip rv-sec-chip-${shown3.tone}`, shown3.text));
+      const offered = offer(row2);
+      if (offered.kind === "note") {
+        actions.append(element("span", "rv-sec-envnote", offered.text));
+      } else {
+        const button12 = element("button", offered.label === "Replace" ? "rv-sec-btn2" : "rv-sec-btn", offered.label);
+        button12.type = "button";
+        button12.addEventListener("click", () => openBox(row2));
+        actions.append(button12);
+        if (offered.remove && !view.staged.has(key)) {
+          actions.append(removeButton());
+        }
+      }
+      item2.append(markElement({ kind: "letters", text: markLetters(row2) }, "rv-prov-mark", 20), info2, actions);
+      if (row2.savedKept) {
+        const kept = element("div", "rv-sec-kept", HF_SAVED_KEPT);
+        kept.append(removeButton());
+        item2.append(kept);
+      }
+      if (view.open === key) {
+        item2.append(keyBox(row2));
+      }
+      return item2;
+    };
+    const envTable = (read2) => {
+      const table2 = element("table", "rv-sec-env");
+      const head2 = element("tr", "");
+      for (const title of ["Name", "Set", "Hint", "Used by"]) {
+        head2.append(element("th", "", title));
+      }
+      table2.append(head2);
+      for (const variable of read2.variables) {
+        const line3 = element("tr", "");
+        line3.append(
+          element("td", "rv-sec-mono rv-sec-envname", variable.name),
+          element("td", "", variable.set ? "Yes" : "No"),
+          element("td", "rv-sec-mono", variable.hint ?? "—"),
+          element("td", "rv-sec-mono", variable.usedBy.length === 0 ? "Nothing" : variable.usedBy.join(", "))
+        );
+        table2.append(line3);
+      }
+      return table2;
+    };
+    function render() {
+      if (closed) {
+        return;
+      }
+      const read2 = view.secrets;
+      const parts2 = [element("h2", "rv-sec-title", "Secrets"), element("p", "rv-sec-note", NOTE)];
+      const add = element("button", "rv-sec-btn2 rv-sec-add", "＋ Add a key");
+      add.type = "button";
+      add.setAttribute("aria-expanded", String(view.picker));
+      add.addEventListener("click", () => {
+        view.picker = !view.picker;
+        render();
+      });
+      parts2.push(add);
+      if (read2 === null) {
+        parts2.push(element("p", "rv-sec-note", "Reading the keys…"));
+        place2.replaceChildren(...parts2);
+        return;
+      }
+      if (view.picker) {
+        const picker = element("div", "rv-sec-picker");
+        const missing = withoutKey(read2.rows).filter((row2) => !view.staged.has(rowKey(row2)));
+        if (missing.length === 0) {
+          picker.append(element("div", "rv-sec-pick rv-sec-pick-none", ALL_SET));
+        }
+        for (const row2 of missing) {
+          const pick2 = element("button", "rv-sec-pick", rowName(row2));
+          pick2.type = "button";
+          pick2.addEventListener("click", () => openBox(row2));
+          picker.append(pick2);
+        }
+        parts2.push(picker);
+      }
+      const rows3 = element("div", "rv-sec-rows");
+      rows3.append(...read2.rows.map(rowElement4));
+      parts2.push(rows3);
+      if (read2.variables.length > 0) {
+        parts2.push(element("h3", "rv-sec-subtitle", "The .env file (read only)"), envTable(read2));
+      }
+      place2.replaceChildren(...parts2);
+    }
+    render();
+    void reload();
+    const unwatch = changes.watch((now) => {
+      if (now.known && !now.dirty && view.staged.size > 0) {
+        view.staged.clear();
+        void reload();
+      }
+    });
+    return () => {
+      closed = true;
+      unwatch();
+      input.value = "";
+    };
+  }
+
+  // src/parts/secrets/register.ts
+  registerPart({
+    slot: "settings",
+    key: "secrets",
+    label: "Secrets",
+    order: 40,
+    modes: ["browser", "panel"],
+    mount: draw4
   });
 
   // src/parts/system/caches-card.ts
@@ -2769,7 +3607,7 @@
   function texts(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
-  function readRow4(value) {
+  function readRow5(value) {
     const row2 = fields2(value);
     const key = text5(row2?.key);
     if (row2 === void 0 || key === null || key === "") {
@@ -2795,7 +3633,7 @@
     }
     const rows3 = Array.isArray(answer.caches) ? answer.caches : [];
     return {
-      rows: rows3.map(readRow4).filter((row2) => row2 !== void 0),
+      rows: rows3.map(readRow5).filter((row2) => row2 !== void 0),
       total: count2(answer.total_bytes),
       free: count2(answer.free_bytes),
       refreshing: answer.refreshing === true
@@ -2931,7 +3769,7 @@
         show(view());
       }
     }
-    function status() {
+    function status2() {
       if (caches === void 0) {
         return loading ? LOADING : FAILED;
       }
@@ -2973,7 +3811,7 @@
         busy: busy(),
         refreshButton: loading ? "Measuring…" : "Refresh",
         free: caches?.free === null || caches === void 0 ? null : freeText(caches.free),
-        status: status(),
+        status: status2(),
         refreshing: caches?.refreshing === true ? REFRESHING : null,
         rows: rows3().map(rowView),
         total: caches?.total === null || caches === void 0 ? null : sizeText2(caches.total),
@@ -3142,7 +3980,7 @@
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw4(host) {
+  function draw5(host) {
     const place2 = element("div", "rv-caches-place");
     host.append(place2);
     let wanted;
@@ -3170,7 +4008,7 @@
     label: "System",
     order: 10,
     modes: ["browser", "panel"],
-    mount: draw4
+    mount: draw5
   });
 
   // src/parts/vram/register.ts
@@ -3222,11 +4060,11 @@
   }
   function resolved(shape, schemas) {
     const found = fields3(shape);
-    const reference = found?.["$ref"];
-    if (typeof reference !== "string") {
+    const reference2 = found?.["$ref"];
+    if (typeof reference2 !== "string") {
       return found;
     }
-    const name = /^#\/components\/schemas\/(.+)$/.exec(reference)?.[1];
+    const name = /^#\/components\/schemas\/(.+)$/.exec(reference2)?.[1];
     return name === void 0 ? void 0 : fields3(fields3(schemas)?.[name]);
   }
   function writeOnly(param) {
@@ -3262,10 +4100,10 @@
   function answerTypes(responses) {
     const all = [];
     const success = [];
-    for (const [status, answer] of Object.entries(responses)) {
+    for (const [status2, answer] of Object.entries(responses)) {
       const types = Object.keys(fields3(fields3(answer)?.["content"]) ?? {});
       all.push(...types);
-      if (/^2\d\d$/.test(status)) {
+      if (/^2\d\d$/.test(status2)) {
         success.push(...types);
       }
     }
@@ -3491,18 +4329,18 @@
     if (all === void 0) {
       return [];
     }
-    return Object.entries(all).flatMap(([status, value]) => {
+    return Object.entries(all).flatMap(([status2, value]) => {
       const answer = fields4(value);
       if (answer === void 0) {
         return [];
       }
       const content = fields4(answer["content"]);
       const example2 = contentExample(content, 2);
-      const refusal = status === "default";
+      const refusal = status2 === "default";
       return [
         {
-          status,
-          label: refusal ? "refusal or failure" : status,
+          status: status2,
+          label: refusal ? "refusal or failure" : status2,
           description: text6(answer["description"]),
           body: example2 ?? (refusal && content !== void 0 ? ERROR_SAMPLE : null),
           noBody: content === void 0
@@ -3739,7 +4577,7 @@
     }
     return { words: `Takes effect: ${known[0]}`, code: `x-applies: ${String(value)}. ${known[1]}`, kind: "plain" };
   }
-  function readRow5(key, value, required) {
+  function readRow6(key, value, required) {
     const shape = fields5(value);
     if (shape === void 0) {
       return { key, kind: DASH, description: DASH, required: required.includes(key), defaultValue: null, allowed: DASH, applies: null, marks: [] };
@@ -3781,7 +4619,7 @@
       if (isTable(table2)) {
         inner.push(...readTable(`${path}.${key}`, `[${path}.${key}]`, table2));
       } else {
-        rows3.push(readRow5(key, value, required));
+        rows3.push(readRow6(key, value, required));
       }
     }
     return [{ name, rows: rows3 }, ...inner];
@@ -3802,7 +4640,7 @@
       } else if (isTable(items)) {
         groups.push(...readTable(key, `[[${key}]]`, items));
       } else {
-        top.push(readRow5(key, one, Array.isArray(required) ? required : []));
+        top.push(readRow6(key, one, Array.isArray(required) ? required : []));
       }
     }
     const sections = [{ name: TOP, rows: top }, ...groups].filter((section) => section.rows.length > 0);
@@ -4351,14 +5189,14 @@ ${sent.body}`;
     }
     let doc;
     let ref;
-    let reference = "waiting";
+    let reference2 = "waiting";
     let tab = "routes";
     let filter = "";
     let opened2 = null;
-    let status = null;
+    let status2 = null;
     const open = /* @__PURE__ */ new Set();
     const openSections = /* @__PURE__ */ new Set();
-    const draw14 = () => {
+    const draw15 = () => {
       if (stopped || doc === void 0) {
         return;
       }
@@ -4384,10 +5222,10 @@ ${sent.body}`;
         groups,
         count: tab === "routes" && words !== "" ? `${shownCount} of ${doc.total}` : null,
         empty,
-        reference,
+        reference: reference2,
         sections: cards2,
         opened: opened2,
-        status,
+        status: status2,
         trying: trying.view(),
         canExpand: words === "" && opens.includes(false),
         canCollapse: words === "" && opens.includes(true)
@@ -4403,10 +5241,10 @@ ${sent.body}`;
         }
       } else if (tab === "routes") {
         opened2 = null;
-        status = null;
+        status2 = null;
       }
     };
-    const trying = trySession(deps.tryIt, () => draw14(), place2);
+    const trying = trySession(deps.tryIt, () => draw15(), place2);
     const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
     show({ kind: "waiting" });
     void deps.schema().then((value) => {
@@ -4414,12 +5252,12 @@ ${sent.body}`;
         return;
       }
       ref = readSettings(value);
-      reference = ref === void 0 ? "failed" : "read";
+      reference2 = ref === void 0 ? "failed" : "read";
       const first = ref?.sections[0];
       if (first !== void 0) {
         openSections.add(first.name);
       }
-      draw14();
+      draw15();
     });
     void deps.describe().then((value) => {
       if (stopped) {
@@ -4434,7 +5272,7 @@ ${sent.body}`;
       if (first !== void 0) {
         open.add(first.name);
       }
-      draw14();
+      draw15();
     });
     return {
       press(press) {
@@ -4447,12 +5285,12 @@ ${sent.body}`;
             tab = press.tab;
             filter = "";
             opened2 = null;
-            status = null;
+            status2 = null;
             break;
           case "filter":
             filter = press.text;
             opened2 = null;
-            status = null;
+            status2 = null;
             break;
           case "group":
             toggle(open, press.name);
@@ -4469,15 +5307,15 @@ ${sent.body}`;
           case "route":
             if (opened2 === press.key) {
               opened2 = null;
-              status = null;
+              status2 = null;
             } else {
               opened2 = press.key;
-              status = route(press.key)?.answers[0]?.status ?? null;
+              status2 = route(press.key)?.answers[0]?.status ?? null;
             }
             break;
           case "answer":
             if (opened2 === press.key) {
-              status = press.status;
+              status2 = press.status;
             }
             break;
           case "try": {
@@ -4516,7 +5354,7 @@ ${sent.body}`;
         if (opened2 !== before) {
           trying.close();
         }
-        draw14();
+        draw15();
       },
       stop() {
         stopped = true;
@@ -4789,7 +5627,7 @@ ${sent.body}`;
   }
 
   // src/screens/api/draw-view.ts
-  var NOTE = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly. Open a route and press Try it to send it to this Gateway and see the real answer.";
+  var NOTE2 = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly. Open a route and press Try it to send it to this Gateway and see the real answer.";
   var PLACEHOLDER = {
     routes: "Filter by address, name or words",
     settings: "Filter by section, setting or words"
@@ -4853,22 +5691,22 @@ ${sent.body}`;
     }
     return [heading("Parameters"), table2];
   }
-  function answers(route, status, act) {
+  function answers(route, status2, act) {
     if (route.answers.length === 0) {
       return [];
     }
     const tabs = element("div", "rv-api-status-tabs");
     for (const answer of route.answers) {
       const one = button5(
-        `rv-api-st${answer.status === status ? " rv-on" : ""}`,
+        `rv-api-st${answer.status === status2 ? " rv-on" : ""}`,
         answer.label,
         () => act({ does: "answer", key: route.key, status: answer.status })
       );
       one.dataset["status"] = answer.status;
-      one.setAttribute("aria-pressed", String(answer.status === status));
+      one.setAttribute("aria-pressed", String(answer.status === status2));
       tabs.append(one);
     }
-    const chosen = route.answers.find((answer) => answer.status === status) ?? route.answers[0];
+    const chosen = route.answers.find((answer) => answer.status === status2) ?? route.answers[0];
     const shown3 = [heading("Answers"), tabs];
     if (chosen !== void 0) {
       shown3.push(element("div", "rv-api-st-desc", chosen.description));
@@ -4880,7 +5718,7 @@ ${sent.body}`;
     }
     return shown3;
   }
-  function detail(route, status, trying, act) {
+  function detail(route, status2, trying, act) {
     const box = element("div", "rv-api-detail");
     const facts = element("div", "rv-api-kv");
     facts.append(
@@ -4895,7 +5733,7 @@ ${sent.body}`;
     if (route.request !== null) {
       box.append(heading("Example request body"), example(route.request));
     }
-    box.append(...answers(route, status, act));
+    box.append(...answers(route, status2, act));
     return box;
   }
   function routeBox(route, view, act) {
@@ -5055,7 +5893,7 @@ ${sent.body}`;
     const tools = element("div", "rv-api-tools");
     tools.append(tabs, search2, fold, count6);
     const list2 = element("div", "rv-api-list");
-    wrap.append(head2, element("p", "rv-api-note", NOTE), tools, list2);
+    wrap.append(head2, element("p", "rv-api-note", NOTE2), tools, list2);
     host.replaceChildren(wrap);
     return (view) => {
       version.textContent = `version ${view.doc.version}`;
@@ -5099,7 +5937,7 @@ ${sent.body}`;
     schema: () => call("GET", "/admin/schema"),
     tryIt: { send: tryRoute, copy, signedIn: live, revision, changed: () => void changes.refresh() }
   };
-  function draw5(host, context) {
+  function draw6(host, context) {
     const onDocs = context.onDocs === true;
     const own3 = onDocs ? host : element("div", "rv-api-screen");
     if (!onDocs) {
@@ -5132,7 +5970,7 @@ ${sent.body}`;
     menu: { label: "API", icon: "{}", order: 50 },
     modes: ["browser", "panel"],
     alsoOnDocs: true,
-    render: draw5
+    render: draw6
   });
 
   // src/services/system.ts
@@ -5388,7 +6226,7 @@ ${sent.body}`;
     query.set("direction", "-1");
     query.set("limit", String(LIMIT));
     query.set("full", "true");
-    const tags = CHIPS.filter((chip2) => ticked2.includes(chip2.label)).flatMap((chip2) => chip2.tags);
+    const tags = CHIPS.filter((chip3) => ticked2.includes(chip3.label)).flatMap((chip3) => chip3.tags);
     const base = `/admin/hf/search?${query.toString()}`;
     return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
   }
@@ -7109,7 +7947,7 @@ ${sent.body}`;
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG6 = null;
+    let CONFIG7 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -7234,7 +8072,7 @@ ${sent.body}`;
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG6 = freeze(cfg);
+      CONFIG7 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -7530,7 +8368,7 @@ ${sent.body}`;
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG6);
+        hook.call(DOMPurify, currentNode, data, CONFIG7);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -7893,7 +8731,7 @@ ${sent.body}`;
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG6 = null;
+      CONFIG7 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -7901,7 +8739,7 @@ ${sent.body}`;
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG6) _parseConfig({});
+      if (!CONFIG7) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -10029,12 +10867,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", "Types");
     const buttons = /* @__PURE__ */ new Map();
-    for (const label of [ALL, ...CHIPS.map((chip2) => chip2.label)]) {
-      const chip2 = element("button", "rv-disc-chip", label);
-      chip2.type = "button";
-      chip2.addEventListener("click", () => act()?.chip(label));
-      buttons.set(label, chip2);
-      chips.append(chip2);
+    for (const label of [ALL, ...CHIPS.map((chip3) => chip3.label)]) {
+      const chip3 = element("button", "rv-disc-chip", label);
+      chip3.type = "button";
+      chip3.addEventListener("click", () => act()?.chip(label));
+      buttons.set(label, chip3);
+      chips.append(chip3);
     }
     sub.append(format, sort, fits, chips);
     host.append(top, sub);
@@ -10042,14 +10880,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       sort.value = view.sort;
       fits.classList.toggle("rv-on", view.fitsOnly);
       fits.setAttribute("aria-pressed", String(view.fitsOnly));
-      for (const [label, chip2] of buttons) {
+      for (const [label, chip3] of buttons) {
         const on = label === ALL ? view.chips.length === 0 : view.chips.includes(label);
-        chip2.classList.toggle("rv-on", on);
-        chip2.setAttribute("aria-pressed", String(on));
+        chip3.classList.toggle("rv-on", on);
+        chip3.setAttribute("aria-pressed", String(on));
       }
     };
   }
-  function draw6(host) {
+  function draw7(host) {
     const top = element("div", "rv-disc-controls");
     const list2 = element("div", "rv-disc-list");
     list2.setAttribute("aria-label", "Hugging Face models");
@@ -10099,7 +10937,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw6
+    render: draw7
   });
 
   // src/services/loads.ts
@@ -10839,7 +11677,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function reveal(body) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
-  function draw7(host, context) {
+  function draw8(host, context) {
     const controls4 = element("div", "rv-local-controls");
     const list2 = element("div", "rv-local-list");
     list2.setAttribute("aria-label", "Models on this computer");
@@ -10885,7 +11723,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦", order: 10 },
     modes: ["browser", "panel"],
-    render: draw7
+    render: draw8
   });
 
   // src/services/requests.ts
@@ -10902,12 +11740,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function textOrNull(value) {
     return value === null || typeof value === "string" ? value : void 0;
   }
-  function readRow6(value) {
+  function readRow7(value) {
     const id = own(value, "id");
     const route = own(value, "route");
     const model = textOrNull(own(value, "model"));
     const withKey = own(value, "with_key");
-    const status = own(value, "status");
+    const status2 = own(value, "status");
     const startedAt = amount2(own(value, "started_at"));
     const durationMs = amount2(own(value, "duration_ms"));
     const promptPreview = own(value, "prompt_preview");
@@ -10916,7 +11754,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const numbers2 = ["prompt_tokens", "completion_tokens", "total_tokens", "tokens_per_second", "prompt_tokens_per_second", "decode_ms", "first_token_ms"].map((key) => amount2(own(value, key)));
     const stopReason = textOrNull(own(value, "stop_reason"));
     const error = textOrNull(own(value, "error"));
-    if (typeof id !== "string" || typeof route !== "string" || model === void 0 || typeof withKey !== "boolean" || typeof status !== "string" || !STATUSES.includes(status) || typeof startedAt !== "number" || typeof durationMs !== "number" || typeof promptPreview !== "string" || typeof promptTruncated !== "boolean" || typeof replyTruncated !== "boolean" || numbers2.some((one) => one === void 0) || stopReason === void 0 || error === void 0) {
+    if (typeof id !== "string" || typeof route !== "string" || model === void 0 || typeof withKey !== "boolean" || typeof status2 !== "string" || !STATUSES.includes(status2) || typeof startedAt !== "number" || typeof durationMs !== "number" || typeof promptPreview !== "string" || typeof promptTruncated !== "boolean" || typeof replyTruncated !== "boolean" || numbers2.some((one) => one === void 0) || stopReason === void 0 || error === void 0) {
       return void 0;
     }
     const [promptTokens, completionTokens, totalTokens, tokensPerSecond, promptTokensPerSecond, decodeMs, firstTokenMs] = numbers2;
@@ -10925,7 +11763,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       route,
       model,
       withKey,
-      status,
+      status: status2,
       startedAt,
       durationMs,
       promptPreview,
@@ -10954,20 +11792,20 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { capacity: capacity ?? 0, active: active ?? 0, queued: queued ?? 0, free: free ?? 0 };
   }
   function readMonitor(value) {
-    const status = own(value, "status");
+    const status2 = own(value, "status");
     const activeModel = textOrNull(own(value, "active_model"));
     const contextLength = amount2(own(value, "context_length"));
     const queue = readQueue(own(value, "queue"));
     const enabled = own(value, "enabled");
     const entries2 = own(value, "entries");
-    if (typeof status !== "string" || activeModel === void 0 || contextLength === void 0 || queue === void 0 || typeof enabled !== "boolean" || !Array.isArray(entries2)) {
+    if (typeof status2 !== "string" || activeModel === void 0 || contextLength === void 0 || queue === void 0 || typeof enabled !== "boolean" || !Array.isArray(entries2)) {
       return void 0;
     }
-    const rows3 = entries2.map(readRow6).filter((row2) => row2 !== void 0);
-    return { status, activeModel, contextLength, queue, enabled, rows: rows3 };
+    const rows3 = entries2.map(readRow7).filter((row2) => row2 !== void 0);
+    return { status: status2, activeModel, contextLength, queue, enabled, rows: rows3 };
   }
   function readRequest(value) {
-    const row2 = readRow6(value);
+    const row2 = readRow7(value);
     const reply = own(value, "reply");
     const prompt = textOrNull(own(value, "prompt"));
     if (row2 === void 0 || typeof reply !== "string" || prompt === void 0) {
@@ -10984,8 +11822,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const line3 = lines2.find((one) => one.startsWith("user:")) ?? lines2[0] ?? "";
     return Array.from(line3).slice(0, FIRST_LINE).join("");
   }
-  function statusWords(status) {
-    return { running: "Running", completed: "Done", error: "Failed", cancelled: "Stopped" }[status];
+  function statusWords(status2) {
+    return { running: "Running", completed: "Done", error: "Failed", cancelled: "Stopped" }[status2];
   }
   function fromWords(withKey) {
     return withKey ? "A program with the key" : "A program on this computer, no key";
@@ -11069,7 +11907,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return { sources: read2, defaultId, dir };
   }
   function readLog(value) {
-    const status = own2(value, "status");
+    const status2 = own2(value, "status");
     const reason = own2(value, "reason");
     const path = own2(value, "path");
     const lines2 = own2(value, "lines");
@@ -11079,12 +11917,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const dropped = count5(own2(value, "dropped_bytes"));
     const truncatedHead = own2(value, "truncated_head");
     const text10 = (field2) => field2 === null || typeof field2 === "string";
-    if (typeof status !== "string" || !STATUSES2.includes(status) || !text10(reason) || !text10(path) || !text10(cursor) || !Array.isArray(lines2) || !lines2.every((line3) => typeof line3 === "string") || typeof reset !== "boolean" || dropped === void 0 || typeof truncatedHead !== "boolean") {
+    if (typeof status2 !== "string" || !STATUSES2.includes(status2) || !text10(reason) || !text10(path) || !text10(cursor) || !Array.isArray(lines2) || !lines2.every((line3) => typeof line3 === "string") || typeof reset !== "boolean" || dropped === void 0 || typeof truncatedHead !== "boolean") {
       return void 0;
     }
     const why2 = reset && typeof resetReason === "string" && RESETS.includes(resetReason) ? resetReason : null;
     return {
-      status,
+      status: status2,
       reason,
       path,
       lines: lines2,
@@ -11206,7 +12044,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let list2;
     let chosen = null;
     let generation = 0;
-    let status = "waiting";
+    let status2 = "waiting";
     let message = null;
     let path = null;
     let lines2 = [];
@@ -11222,7 +12060,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let bottom = 0;
     let marked = /* @__PURE__ */ new Set();
     const source = () => list2?.sources.find((one) => one.id === chosen);
-    const draw14 = () => {
+    const draw15 = () => {
       if (!open) {
         return;
       }
@@ -11244,7 +12082,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         groups,
         dir: list2?.dir ?? "",
         path: source()?.path ?? path,
-        status,
+        status: status2,
         message,
         lines: lines2,
         dividers,
@@ -11277,7 +12115,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       if (mine !== generation || read2 === void 0) {
         return;
       }
-      status = read2.status;
+      status2 = read2.status;
       path = read2.path ?? path;
       message = read2.status === "empty" ? read2.reason ?? "This log is empty." : read2.status === "unreadable" ? read2.reason ?? "This log could not be read." : null;
       cursor = read2.cursor ?? cursor;
@@ -11295,7 +12133,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         append(read2.lines, started);
       }
-      draw14();
+      draw15();
     };
     const followRead = async () => {
       const mine = generation;
@@ -11318,13 +12156,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       ready = false;
       cursor = null;
-      status = "waiting";
+      status2 = "waiting";
       message = null;
       lines2 = [];
       dividers = [];
       truncatedHead = false;
       bottom += 1;
-      draw14();
+      draw15();
       const listed = readSources(await deps.sources());
       if (mine !== generation || !open) {
         return;
@@ -11339,7 +12177,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         chosen ??= listed.defaultId;
       }
       path = source()?.path ?? null;
-      draw14();
+      draw15();
       const answer = await deps.read(logAddress(chosen, null));
       took(mine, readLog(answer), true);
       if (mine === generation && open) {
@@ -11370,7 +12208,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           stopFollow?.();
           stopFollow = void 0;
         }
-        draw14();
+        draw15();
       },
       async exportLogs() {
         if (!open || exporting) {
@@ -11378,7 +12216,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         exporting = true;
         exportNote = null;
-        draw14();
+        draw15();
         const got = await deps.exportLogs();
         exporting = false;
         if (got !== void 0 && "file" in got) {
@@ -11389,11 +12227,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         } else if (got !== void 0) {
           exportNote = { ok: false, text: got.words };
         }
-        draw14();
+        draw15();
       },
       closeExportNote() {
         exportNote = null;
-        draw14();
+        draw15();
       },
       open(target) {
         if (open) {
@@ -11415,11 +12253,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.addEventListener("click", run);
     return made;
   }
-  function chip() {
+  function chip2() {
     return element("span", "rv-logs-red", "<redacted>");
   }
   function withChips(text10) {
-    return redactedParts(text10).map((part2) => part2 === null ? chip() : document.createTextNode(part2));
+    return redactedParts(text10).map((part2) => part2 === null ? chip2() : document.createTextNode(part2));
   }
   function lineRow(line3, fresh) {
     const classes = ["rv-logs-ln"];
@@ -11558,7 +12396,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       showLines(view);
       const footText = element("span", "rv-logs-foot-text", view.footer);
       const keys = element("span", "rv-logs-foot-keys", "Keys are hidden by the Gateway: ");
-      keys.append(chip());
+      keys.append(chip2());
       foot.replaceChildren(...view.following ? [element("span", "rv-logs-spin"), footText, keys] : [footText, keys]);
     };
   }
@@ -11666,9 +12504,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     const model = cell("rv-req-m", row2.model);
     model.append(element("span", "rv-req-prev", row2.preview));
-    const status = element("td", "");
-    status.append(element("span", `rv-req-st rv-${row2.status}`, row2.statusWords));
-    line3.append(cell("rv-req-num rv-req-left", row2.started), model, cell("rv-req-r", row2.route), cell("", row2.from), status, cell("rv-req-num", row2.time), cell("rv-req-num", row2.tokens), cell("rv-req-num", row2.speed));
+    const status2 = element("td", "");
+    status2.append(element("span", `rv-req-st rv-${row2.status}`, row2.statusWords));
+    line3.append(cell("rv-req-num rv-req-left", row2.started), model, cell("rv-req-r", row2.route), cell("", row2.from), status2, cell("rv-req-num", row2.time), cell("rv-req-num", row2.tokens), cell("rv-req-num", row2.speed));
     if (!row2.open) {
       return [line3];
     }
@@ -11798,7 +12636,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       open: row2.id === opened2,
       detail: row2.id === opened2 && detail2?.id === row2.id ? detailView(detail2) : null
     });
-    const draw14 = () => {
+    const draw15 = () => {
       if (!alive) {
         return;
       }
@@ -11831,7 +12669,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         detail2 = readRequest(answer) ?? detail2;
       }
-      draw14();
+      draw15();
     };
     const tick = async () => {
       const read2 = readMonitor(await deps.list());
@@ -11844,7 +12682,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         opened2 = null;
         detail2 = null;
       }
-      draw14();
+      draw15();
       if (row2 !== void 0 && (detail2?.id !== row2.id || detail2.status === "running" || detail2.status !== row2.status)) {
         await readOne(row2.id);
       }
@@ -11858,7 +12696,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (on && stopModels === void 0) {
           stopModels = deps.models((now) => {
             models = now;
-            draw14();
+            draw15();
           });
         } else if (!on) {
           stopModels?.();
@@ -11873,28 +12711,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (opened2 === id) {
           opened2 = null;
           detail2 = null;
-          draw14();
+          draw15();
           return;
         }
         opened2 = id;
         detail2 = null;
-        draw14();
+        draw15();
         void readOne(id);
       },
       askClear() {
         asking = true;
-        draw14();
+        draw15();
       },
       cancelClear() {
         asking = false;
-        draw14();
+        draw15();
       },
       async clear() {
         if (!alive) {
           return;
         }
         asking = false;
-        draw14();
+        draw15();
         if (await deps.clear()) {
           await tick();
         }
@@ -11916,7 +12754,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/logs/draw.ts
-  var NOTE2 = "See what the Gateway and its model servers wrote, for example why a model failed to load, and the recent chats sent to the Gateway.";
+  var NOTE3 = "See what the Gateway and its model servers wrote, for example why a model failed to load, and the recent chats sent to the Gateway.";
   function save(file, name) {
     const address2 = URL.createObjectURL(file);
     const link = element("a", "rv-logs-save");
@@ -11953,10 +12791,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.addEventListener("click", run);
     return made;
   }
-  function draw8(host, context) {
+  function draw9(host, context) {
     const own3 = element("div", "rv-logs-screen");
     const top = element("div", "rv-logs-top");
-    top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE2));
+    top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE3));
     const tabs = element("div", "rv-logs-tabs");
     tabs.setAttribute("role", "tablist");
     const logsHost = element("div", "rv-logs-tab-logs");
@@ -12029,11 +12867,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Logs",
     menu: { label: "Logs", icon: "☰", order: 40 },
     modes: ["browser", "panel"],
-    render: draw8
+    render: draw9
   });
 
   // src/services/scan-folders.ts
-  var CONFIG = "/admin/config";
+  var CONFIG4 = "/admin/config";
   var SUGGESTED = "/admin/folders/suggested";
   var FOLDERS_EVERY_MS = 5e3;
   function scanDirsOf(config) {
@@ -12044,12 +12882,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (path === null) {
       return void 0;
     }
-    const status = at(value, "status");
+    const status2 = at(value, "status");
     return {
       path,
       subfolders: at(value, "subfolders") === true,
       source: at(value, "source") === "command_line" ? "command_line" : "file",
-      status: typeof status === "string" ? status : "",
+      status: typeof status2 === "string" ? status2 : "",
       models: list(at(value, "models")).length
     };
   }
@@ -12105,11 +12943,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var scanFolders = scanFoldersStore({
     ask(fresh) {
       if (fresh) {
-        forget(CONFIG);
+        forget(CONFIG4);
       }
-      return get(CONFIG);
+      return get(CONFIG4);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG4),
     unreadable: () => notify("error", unreadable(200))
   });
   async function suggestedFolders() {
@@ -12123,223 +12961,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return read2;
   }
-
-  // src/services/stage-settings.ts
-  var CONFIG2 = "/admin/config";
-  var PENDING2 = "/admin/config-pending";
-  var NotJson = class extends Error {
-  };
-  var SPACE = /* @__PURE__ */ new Set([" ", "	", "\n", "\r"]);
-  var LITERAL = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)$/;
-  function skip(text10, from) {
-    let i = from;
-    while (i < text10.length && SPACE.has(text10.charAt(i))) {
-      i += 1;
-    }
-    return i;
-  }
-  function stringEnd(text10, from) {
-    let i = from + 1;
-    while (i < text10.length) {
-      const c = text10.charAt(i);
-      if (c === "\\") {
-        i += 2;
-      } else if (c === '"') {
-        return i + 1;
-      } else {
-        i += 1;
-      }
-    }
-    throw new NotJson();
-  }
-  function members(text10, from) {
-    const list2 = [];
-    let i = skip(text10, from + 1);
-    if (text10.charAt(i) === "}") {
-      return { list: list2, close: i };
-    }
-    for (; ; ) {
-      if (text10.charAt(i) !== '"') {
-        throw new NotJson();
-      }
-      const keyEnd = stringEnd(text10, i);
-      const key = JSON.parse(text10.slice(i, keyEnd));
-      i = skip(text10, keyEnd);
-      if (text10.charAt(i) !== ":") {
-        throw new NotJson();
-      }
-      const start = skip(text10, i + 1);
-      const end = valueEnd(text10, start);
-      list2.push({ key, start, end });
-      i = skip(text10, end);
-      if (text10.charAt(i) === "}") {
-        return { list: list2, close: i };
-      }
-      if (text10.charAt(i) !== ",") {
-        throw new NotJson();
-      }
-      i = skip(text10, i + 1);
-    }
-  }
-  function valueEnd(text10, from) {
-    const c = text10.charAt(from);
-    if (c === '"') {
-      return stringEnd(text10, from);
-    }
-    if (c === "{") {
-      return members(text10, from).close + 1;
-    }
-    if (c === "[") {
-      let i2 = skip(text10, from + 1);
-      if (text10.charAt(i2) === "]") {
-        return i2 + 1;
-      }
-      for (; ; ) {
-        i2 = skip(text10, valueEnd(text10, i2));
-        if (text10.charAt(i2) === "]") {
-          return i2 + 1;
-        }
-        if (text10.charAt(i2) !== ",") {
-          throw new NotJson();
-        }
-        i2 = skip(text10, i2 + 1);
-      }
-    }
-    let i = from;
-    while (i < text10.length && !SPACE.has(text10.charAt(i)) && !",]}".includes(text10.charAt(i))) {
-      i += 1;
-    }
-    if (!LITERAL.test(text10.slice(from, i))) {
-      throw new NotJson();
-    }
-    return i;
-  }
-  function find2(list2, key) {
-    return list2.filter((member) => member.key === key).at(-1);
-  }
-  function setIn(text10, from, path, value) {
-    const [key, ...rest2] = path;
-    const { list: list2, close } = members(text10, from);
-    const found = find2(list2, key);
-    if (found !== void 0) {
-      if (rest2.length === 0) {
-        return text10.slice(0, found.start) + value + text10.slice(found.end);
-      }
-      if (text10.charAt(found.start) !== "{") {
-        throw new NotJson();
-      }
-      return setIn(text10, found.start, rest2, value);
-    }
-    const inner = rest2.reduceRight((made, name) => `{${JSON.stringify(name)}:${made}}`, value);
-    const member = `${JSON.stringify(key)}:${inner}`;
-    const last = list2.at(-1);
-    return last === void 0 ? text10.slice(0, close) + member + text10.slice(close) : `${text10.slice(0, last.end)},${member}${text10.slice(last.end)}`;
-  }
-  function setAt(text10, path, value) {
-    try {
-      const start = skip(text10, 0);
-      if (text10.charAt(start) !== "{" || skip(text10, valueEnd(text10, start)) !== text10.length) {
-        return void 0;
-      }
-      return setIn(text10, start, path, value);
-    } catch {
-      return void 0;
-    }
-  }
-  function configText(body) {
-    try {
-      const start = skip(body, 0);
-      if (body.charAt(start) !== "{") {
-        return void 0;
-      }
-      const found = find2(members(body, start).list, "config");
-      return found === void 0 || body.charAt(found.start) !== "{" ? void 0 : body.slice(found.start, found.end);
-    } catch {
-      return void 0;
-    }
-  }
-  function valueAt(value, path) {
-    return path.reduce((place2, key) => at(place2, key), value);
-  }
-  async function readBase(deps) {
-    const pendingAnswer = await deps.send("GET", PENDING2, null);
-    const pending2 = deps.report(pendingAnswer);
-    if (pending2 === void 0 || pendingAnswer === void 0) {
-      return void 0;
-    }
-    const revision2 = filled(at(pending2, "revision"));
-    if (revision2 === null) {
-      deps.unreadable();
-      return void 0;
-    }
-    let answer = pendingAnswer;
-    let value = pending2;
-    if (at(pending2, "pending") !== true) {
-      const read2 = await deps.send("GET", CONFIG2, null);
-      const config = deps.report(read2);
-      if (config === void 0 || read2 === void 0) {
-        return void 0;
-      }
-      answer = read2;
-      value = config;
-    }
-    const text10 = configText(answer.body);
-    if (text10 === void 0) {
-      deps.unreadable();
-      return void 0;
-    }
-    return { text: text10, config: at(value, "config"), revision: revision2 };
-  }
-  function settingsStager(deps) {
-    return {
-      async stage(path, change2) {
-        const base = await readBase(deps);
-        if (base === void 0) {
-          return { kind: "failed" };
-        }
-        const current = valueAt(base.config, path);
-        const next = change2(current === void 0 ? void 0 : JSON.parse(JSON.stringify(current)));
-        if (next === void 0) {
-          return { kind: "unchanged" };
-        }
-        const config = setAt(base.text, path, JSON.stringify(next));
-        if (config === void 0) {
-          deps.unreadable();
-          return { kind: "failed" };
-        }
-        const put = `${CONFIG2}?revision=${encodeURIComponent(base.revision)}`;
-        const answer = await deps.send("PUT", put, `{"config":${config}}`);
-        if (answer !== void 0 && answer.status === 200) {
-          await deps.staged();
-          return { kind: "staged" };
-        }
-        const refusal = readRefusal(answer);
-        if (refusal === void 0) {
-          deps.report(answer);
-          return { kind: "failed" };
-        }
-        if (refusal.status === 412) {
-          deps.stale();
-          return { kind: "stale", message: STALE };
-        }
-        return { kind: "refused", refusal };
-      }
-    };
-  }
-  var settings = settingsStager({
-    send,
-    report,
-    async staged() {
-      askAgain(CONFIG2);
-      await changes.refresh();
-    },
-    stale() {
-      void changes.refresh();
-      void changes.review();
-      askAgain(CONFIG2);
-    },
-    unreadable: () => notify("error", unreadable(200))
-  });
 
   // src/screens/model-folders/edits.ts
   function entryPath(entry) {
@@ -12420,8 +13041,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     partial: { label: "Partly read", tone: "warn" },
     slow: { label: "Slow", tone: "warn" }
   };
-  function statusView(status) {
-    return STATUS2[status] ?? { label: status === "" ? "—" : status, tone: "plain" };
+  function statusView(status2) {
+    return STATUS2[status2] ?? { label: status2 === "" ? "—" : status2, tone: "plain" };
   }
   function modelsText(count6) {
     return `${count6} model${count6 === 1 ? "" : "s"}`;
@@ -12781,7 +13402,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/model-folders/draw.ts
-  var NOTE3 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
+  var NOTE4 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
   function rowLine(row2, busy, act) {
     const line3 = element("tr", "rv-folders-row");
     const path = element("td", "rv-folders-path", row2.path);
@@ -12849,7 +13470,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return { button: button12, close: () => closeWindow?.() };
   }
-  function draw9(host) {
+  function draw10(host) {
     const card2 = element("div", "rv-folders-card");
     const rows3 = element("tbody", "rv-folders-rows");
     const table2 = element("table", "rv-folders-table");
@@ -12863,7 +13484,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     adding.box.append(browsing.button);
     card2.append(
       element("h3", "rv-folders-title", "Model folders"),
-      element("div", "rv-folders-note", NOTE3),
+      element("div", "rv-folders-note", NOTE4),
       table2,
       adding.box,
       element("div", "rv-folders-suggested", "Suggested:"),
@@ -12882,11 +13503,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       rows3.replaceChildren(...view.rows.map((row2) => rowLine(row2, view.busy, act)));
       chips.replaceChildren(
         ...view.chips.map((folder) => {
-          const chip2 = element("button", "rv-folders-chip", `+ ${folder}`);
-          chip2.type = "button";
-          chip2.disabled = view.busy;
-          chip2.addEventListener("click", () => void act()?.addChip(folder));
-          return chip2;
+          const chip3 = element("button", "rv-folders-chip", `+ ${folder}`);
+          chip3.type = "button";
+          chip3.disabled = view.busy;
+          chip3.addEventListener("click", () => void act()?.addChip(folder));
+          return chip3;
         })
       );
       if (view.noSuggestions) {
@@ -12918,13 +13539,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Model folders",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw9
+    render: draw10
   });
 
   // src/services/profiles.ts
   var PROFILES = "/admin/profiles";
   var STATUS3 = "/admin/status";
-  var CONFIG3 = "/admin/config";
+  var CONFIG5 = "/admin/config";
   var PENDING3 = "/admin/config-pending";
   var SWITCH = "/admin/switch-profile";
   var PROFILES_EVERY_MS = 5e3;
@@ -12977,11 +13598,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     async function ask() {
       asked2 += 1;
       const mine = asked2;
-      const [profiles2, config, pending2, status] = await Promise.all([deps.ask(PROFILES), deps.ask(CONFIG3), deps.ask(PENDING3), deps.ask(STATUS3)]);
-      if (profiles2 === void 0 || config === void 0 || pending2 === void 0 || status === void 0 || mine < used) {
+      const [profiles2, config, pending2, status2] = await Promise.all([deps.ask(PROFILES), deps.ask(CONFIG5), deps.ask(PENDING3), deps.ask(STATUS3)]);
+      if (profiles2 === void 0 || config === void 0 || pending2 === void 0 || status2 === void 0 || mine < used) {
         return;
       }
-      const state2 = readState({ profiles: profiles2, config, pending: pending2, status });
+      const state2 = readState({ profiles: profiles2, config, pending: pending2, status: status2 });
       if (state2 === void 0) {
         deps.unreadable();
         return;
@@ -13073,7 +13694,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/profiles/view.ts
-  var NOTE4 = "A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.";
+  var NOTE5 = "A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.";
   var NO_MODELS = "No models: nothing loads when the Gateway starts with this profile.";
   var APPLY_FIRST = "Apply first: the Gateway and Workshop don't know this profile yet, so it can't be activated.";
   var NEXT_START_LIST = "The new list is used from the next start after you apply.";
@@ -13475,19 +14096,19 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const models = element("div", "rv-profiles-models");
       models.append(
         ...card2.models.map((model) => {
-          const chip2 = element("span", "rv-profiles-pm");
-          chip2.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
+          const chip3 = element("span", "rv-profiles-pm");
+          chip3.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
           if (model.local) {
-            chip2.append(element("span", "rv-profiles-pm-tag", "local"));
+            chip3.append(element("span", "rv-profiles-pm-tag", "local"));
           }
-          return chip2;
+          return chip3;
         })
       );
       box.append(models);
     }
     return box;
   }
-  function draw10(host) {
+  function draw11(host) {
     const screen = element("div", "rv-profiles-screen");
     const top = element("div", "rv-profiles-top");
     const add = element("button", "rv-profiles-new", "＋ New profile");
@@ -13495,7 +14116,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     top.append(element("h1", "rv-profiles-title", "Profiles"), add);
     const panelHost = element("div", "rv-profiles-panel-host");
     const list2 = element("div", "rv-profiles-list");
-    screen.append(top, element("p", "rv-profiles-note", NOTE4), panelHost, list2);
+    screen.append(top, element("p", "rv-profiles-note", NOTE5), panelHost, list2);
     host.append(screen);
     let opened2;
     const act = () => opened2;
@@ -13558,125 +14179,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Profiles",
     menu: { label: "Profiles", icon: "☺", order: 30 },
     modes: ["browser", "panel"],
-    render: draw10
-  });
-
-  // src/services/endpoints.ts
-  var ENDPOINTS = "/admin/endpoints";
-  var CONFIG4 = "/admin/config";
-  var LIST_EVERY_MS2 = 5e3;
-  function readRow7(value) {
-    const id = filled(at(value, "id"));
-    if (id === null) {
-      return void 0;
-    }
-    const status = at(value, "status");
-    return {
-      id,
-      protocol: text(at(value, "protocol"), ""),
-      baseUrl: text(at(value, "base_url"), ""),
-      status: status === "set" || status === "reenter" ? status : "missing",
-      hint: text(at(value, "hint"), null),
-      models: list(at(value, "models")).flatMap((model) => {
-        const name = filled(at(model, "name"));
-        return name === null ? [] : [{ name, upstream: text(at(model, "upstream"), "") }];
-      })
-    };
-  }
-  function readEndpoints(value) {
-    const endpoints2 = at(value, "endpoints");
-    if (!Array.isArray(endpoints2)) {
-      return void 0;
-    }
-    const supported = {};
-    for (const [id, protocol] of Object.entries(objectOf(at(value, "supported")) ?? {})) {
-      if (typeof protocol === "string") {
-        supported[id] = protocol;
-      }
-    }
-    return {
-      known: true,
-      revision: filled(at(value, "revision")),
-      supported,
-      rows: endpoints2.map(readRow7).filter((row2) => row2 !== void 0)
-    };
-  }
-  function endpointsStore(deps) {
-    let asked2 = 0;
-    let used = 0;
-    const made = makeStore(
-      { known: false, revision: null, supported: {}, rows: [] },
-      () => deps.every(LIST_EVERY_MS2, () => ask(false))
-    );
-    async function ask(fresh) {
-      asked2 += 1;
-      const mine = asked2;
-      const value = await deps.ask(fresh);
-      if (value === void 0 || mine < used) {
-        return;
-      }
-      const read2 = readEndpoints(value);
-      if (read2 === void 0) {
-        deps.unreadable();
-        return;
-      }
-      used = mine;
-      made.set(read2);
-    }
-    async function stage(method, id, body) {
-      if (made.store.now().revision === null) {
-        await ask(true);
-      }
-      const revision2 = made.store.now().revision;
-      if (revision2 === null) {
-        return { kind: "failed" };
-      }
-      const path = `${ENDPOINTS}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision2)}`;
-      const answer = method === "POST" ? await deps.send("POST", path, body) : await deps.send("DELETE", path, null);
-      if (answer !== void 0 && answer.status === 200) {
-        const next = filled(at(jsonBody(answer), "revision"));
-        if (next !== null) {
-          made.set({ ...made.store.now(), revision: next });
-        }
-        await Promise.all([deps.staged(), ask(true)]);
-        return { kind: "staged" };
-      }
-      const refusal = readRefusal(answer);
-      if (refusal === void 0) {
-        deps.report(answer);
-        return { kind: "failed" };
-      }
-      if (refusal.status === 412) {
-        deps.stale();
-        await ask(true);
-        return { kind: "stale", message: STALE };
-      }
-      return { kind: "refused", refusal };
-    }
-    return {
-      ...made.store,
-      refresh: () => ask(true),
-      connect: (id, body) => stage("POST", id, JSON.stringify(body)),
-      remove: (id) => stage("DELETE", id, null)
-    };
-  }
-  var endpoints = endpointsStore({
-    ask(fresh) {
-      if (fresh) {
-        forget(ENDPOINTS);
-      }
-      return get(ENDPOINTS);
-    },
-    send,
-    report,
-    every: (intervalMs, task) => every(intervalMs, task, ENDPOINTS),
-    staged: () => changes.refresh(),
-    stale() {
-      void changes.refresh();
-      void changes.review();
-      askAgain(CONFIG4);
-    },
-    unreadable: () => notify("error", unreadable(200))
+    render: draw11
   });
 
   // src/services/sheet-read.ts
@@ -13925,7 +14428,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     const offered = sheet2.sheet.providers.filter((provider) => offerOf(provider, effect.supported) === "offered");
     const counts = kindCounts(offered.map(kindsHad));
-    const chips = KINDS.map((chip2) => ({ kind: chip2.kind, label: chip2.label, count: counts[chip2.kind ?? "all"] ?? 0, on: chip2.kind === choices.bucket }));
+    const chips = KINDS.map((chip3) => ({ kind: chip3.kind, label: chip3.label, count: counts[chip3.kind ?? "all"] ?? 0, on: chip3.kind === choices.bucket }));
     const bucket = choices.bucket;
     const shown3 = offered.filter((provider) => bucket === null || kindsHad(provider).includes(bucket));
     const chosen = offered.find((provider) => provider.name === choices.selected);
@@ -13945,7 +14448,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         noModels: provider.models.length === 0,
         selected: provider.name === chosen?.name
       })),
-      empty: shown3.length === 0 ? `No providers serve ${chips.find((chip2) => chip2.on)?.label ?? "All"} yet.` : null,
+      empty: shown3.length === 0 ? `No providers serve ${chips.find((chip3) => chip3.on)?.label ?? "All"} yet.` : null,
       panel: chosen === void 0 ? null : panelView(chosen, effect, choices)
     };
   }
@@ -14176,26 +14679,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-  }
-
-  // src/core/mark.ts
-  function markElement(mark2, className, size3) {
-    const tile = element("span", className);
-    tile.setAttribute("aria-hidden", "true");
-    if (mark2.kind === "letters") {
-      tile.append(element("span", "rv-prov-letters", mark2.text));
-      return tile;
-    }
-    if (mark2.tile === "light") {
-      tile.classList.add("rv-prov-light");
-    }
-    const image = element("img", mark2.rounded ? "rv-prov-logo rv-prov-rounded" : "rv-prov-logo");
-    image.alt = "";
-    image.width = size3;
-    image.height = size3;
-    image.src = mark2.file;
-    tile.append(image);
-    return tile;
   }
 
   // src/screens/providers/draw-list.ts
@@ -14515,11 +14998,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       drawn = text10;
       chips.replaceChildren(
-        ...view.chips.map((chip2) => {
-          const button12 = element("button", chip2.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip2.label} ${chip2.count}`);
+        ...view.chips.map((chip3) => {
+          const button12 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
           button12.type = "button";
-          button12.setAttribute("aria-pressed", String(chip2.on));
-          button12.addEventListener("click", () => act()?.bucket(chip2.kind));
+          button12.setAttribute("aria-pressed", String(chip3.on));
+          button12.addEventListener("click", () => act()?.bucket(chip3.kind));
           return button12;
         })
       );
@@ -14541,7 +15024,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       again.disabled = !view.refresh.enabled;
     };
   }
-  function draw11(host) {
+  function draw12(host) {
     const top = element("div", "rv-prov-controls");
     const state2 = element("div", "rv-prov-state");
     const list2 = element("div", "rv-prov-list");
@@ -14592,12 +15075,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/remote",
     modes: ["browser", "panel"],
-    render: draw11
+    render: draw12
   });
 
   // src/services/online.ts
-  var CONFIG5 = "/admin/config";
-  var ENDPOINTS2 = "/admin/endpoints";
+  var CONFIG6 = "/admin/config";
+  var ENDPOINTS3 = "/admin/endpoints";
   var LIST_EVERY_MS3 = 5e3;
   function readModel2(value) {
     const name = filled(at(value, "name"));
@@ -14669,26 +15152,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var online = onlineStore({
     askConfig(fresh) {
       if (fresh) {
-        forget(CONFIG5);
+        forget(CONFIG6);
       }
-      return get(CONFIG5);
+      return get(CONFIG6);
     },
     askEndpoints(fresh) {
       if (fresh) {
-        forget(ENDPOINTS2);
+        forget(ENDPOINTS3);
       }
-      return get(ENDPOINTS2);
+      return get(ENDPOINTS3);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG5),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG6),
     unreadable: () => notify("error", unreadable(200))
   });
 
   // src/screens/remote/view.ts
   var NO_CONNECTIONS = "No connections yet.";
   var CUT_AT = 30;
-  function keyChip(status) {
-    const label = status === "set" ? "Key set" : status === "reenter" ? "Enter again" : "No key";
-    return { label, tone: status };
+  function keyChip(status2) {
+    const label = status2 === "set" ? "Key set" : status2 === "reenter" ? "Enter again" : "No key";
+    return { label, tone: status2 };
   }
   function contextTag(tokens) {
     const label = contextLabel(tokens);
@@ -14744,11 +15227,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function remoteView(online2, effect, choices) {
     const known = online2.known && effect.known;
     const counts = kindCounts(online2.rows.map((row2) => [row2.kind]));
-    const chips = KINDS.map((chip2) => ({
-      kind: chip2.kind,
-      label: chip2.label,
-      count: counts[chip2.kind ?? "all"] ?? 0,
-      on: chip2.kind === choices.filter
+    const chips = KINDS.map((chip3) => ({
+      kind: chip3.kind,
+      label: chip3.label,
+      count: counts[chip3.kind ?? "all"] ?? 0,
+      on: chip3.kind === choices.filter
     }));
     const shown3 = choices.filter === null ? online2.rows : online2.rows.filter((row2) => row2.kind === choices.filter);
     const connections = [...effect.rows].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -15021,17 +15504,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       drawn = text10;
       chips.replaceChildren(
-        ...view.chips.map((chip2) => {
-          const button12 = element("button", chip2.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip2.label} ${chip2.count}`);
+        ...view.chips.map((chip3) => {
+          const button12 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
           button12.type = "button";
-          button12.setAttribute("aria-pressed", String(chip2.on));
-          button12.addEventListener("click", () => act()?.filter(chip2.kind));
+          button12.setAttribute("aria-pressed", String(chip3.on));
+          button12.addEventListener("click", () => act()?.filter(chip3.kind));
           return button12;
         })
       );
     };
   }
-  function draw12(host) {
+  function draw13(host) {
     const top = element("div", "rv-remote-controls");
     const list2 = element("div", "rv-remote-list");
     list2.setAttribute("aria-label", "Connections and their models");
@@ -15071,14 +15554,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Remote",
     menu: { label: "Remote", icon: "☁", order: 20 },
     modes: ["browser", "panel"],
-    render: draw12
+    render: draw13
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw13(host, context, shown3) {
+  function draw14(host, context, shown3) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown3) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -15111,7 +15594,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙", order: 60 },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw13
+    render: draw14
   });
 
   // src/core/docs.ts

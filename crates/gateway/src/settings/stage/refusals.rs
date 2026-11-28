@@ -4,13 +4,17 @@
 //! it is on disk now; a value for `[hf] cache_dir` while an environment
 //! variable decides it (S-2.17); new key text for `[hf] token` while
 //! `HF_TOKEN` decides it (S-2.2); a change to `[server] log_level` while
-//! `RUST_LOG` decides it (E-1.23). And, from any caller but the Settings
-//! page with its sign-in cookie, an edit that turns the public address on
-//! (S-3.21, [`turns_tunnel_on`]).
+//! `RUST_LOG` decides it (E-1.23). And an edit that turns the public
+//! address on ([`turns_tunnel_on`]): from anyone while it is locked
+//! (decision 621), else from any caller but the Settings page with its
+//! sign-in cookie (S-3.21).
+
+use std::path::Path;
 
 use serde_json::{Map, Value};
 use toml::Table;
 
+use super::review::by::{By, Kind};
 use super::{DOCUMENT, Place as Staging, Refusal, SET_BY_ENVIRONMENT_HINT};
 use crate::settings::model_edits;
 use crate::settings::problem::Place;
@@ -176,6 +180,42 @@ pub(super) fn turns_tunnel_on(before: &Table, after: &Table) -> bool {
             == Some(true)
     };
     on(after) && !on(before)
+}
+
+/// Whether `caller` may stage an edit that turns the public address on:
+/// nobody while it is locked (decision 621, [`tunnel_locked`]), then only
+/// the owner with the sign-in cookie (S-3.21).
+pub(super) fn may_turn_tunnel_on(caller: &By, place: &Staging<'_>) -> Result<(), Refusal> {
+    if crate::tunnel::locked::is_locked(place.var_os) {
+        return Err(Refusal::Rejected(tunnel_locked(
+            place.settings_file,
+            Some(DOCUMENT),
+        )));
+    }
+    if caller.kind != Kind::Page {
+        return Err(Refusal::SignInRequired);
+    }
+    Ok(())
+}
+
+/// The 422 `config_write_rejected` refusal of turning the public address
+/// on while it is locked (decision 621), for the settings file at `path`,
+/// pointing at `server.public_tunnel` in the document at `document` (E-1.5;
+/// `None`: the settings file itself, as an apply says).
+pub(crate) fn tunnel_locked(path: &Path, document: Option<&str>) -> Refused {
+    let mut problems = Problems::default();
+    let at = Place::key(&["server", "public_tunnel"]);
+    problems
+        .add(Problem::at(at, crate::tunnel::locked::MESSAGE).hinted(crate::tunnel::locked::HINT));
+    let errors = problems.listed(document);
+    let message = crate::settings::SettingsError::Invalid {
+        path: path.to_path_buf(),
+        problems,
+    };
+    Refused {
+        message: message.to_string(),
+        errors,
+    }
 }
 
 #[cfg(test)]

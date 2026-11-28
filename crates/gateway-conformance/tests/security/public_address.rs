@@ -26,6 +26,16 @@ use serde_json::{Value, json};
 use super::scopes::key_with;
 use super::tests::{cookie, finish, send};
 
+/// The variable that unlocks the public address in a test build, for
+/// these tests of what it does (decision 621: it is locked until the
+/// wrong-key slow-down is built; `public_locked.rs`).
+pub(super) const UNLOCK: &str = "RUNVIL_TEST_UNLOCK_PUBLIC_ADDRESS";
+
+/// A command for a Gateway in `home` with the public address unlocked.
+pub(super) fn unlocked(home: &TestHome) -> GatewayCommand<'_> {
+    GatewayCommand::new(home).env(UNLOCK, "1")
+}
+
 /// The public name the stand-in reports.
 pub(super) const NAME: &str = "fake-quick-tunnel.trycloudflare.com";
 
@@ -47,7 +57,7 @@ pub(super) fn start_with(
         config,
     )
     .unwrap();
-    let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+    let (gateway, found) = start_live(&home, unlocked(&home)).unwrap();
     (home, gateway, found, tool)
 }
 
@@ -119,7 +129,7 @@ fn wait_for_state(found: &Discovery, state: &str) -> Value {
 }
 
 /// Whether nothing is staged.
-fn nothing_staged(found: &Discovery) -> bool {
+pub(super) fn nothing_staged(found: &Discovery) -> bool {
     let answer = send(
         found,
         "GET",
@@ -426,7 +436,7 @@ fn s3_21_on_in_the_file_it_starts_at_each_start() {
         ),
     )
     .unwrap();
-    let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+    let (gateway, found) = start_live(&home, unlocked(&home)).unwrap();
     let now = wait_for_state(&found, "running");
     assert_eq!(now["address"], DEFAULT_ADDRESS);
     assert_eq!(cloudflared::runs(&tool).unwrap().len(), 1);

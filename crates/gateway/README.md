@@ -189,6 +189,12 @@ trust, and there is no preflight; with the key, routes for this computer
 give a bare 403, and only the public name is admitted in `Host`. Its origin
 passes S-3.18 while it runs. It stops when turned off and at the stop
 (S-1.24), and ends with the Gateway however it ends (its own job object).
+Until the wrong-key slow-down is built it is locked (decision 621,
+`tunnel/locked.rs`): turning it on is refused for everyone with 422
+`config_write_rejected` at `server.public_tunnel`, a file that says
+`true` does not start it (`off`, with why as its `error`, and a log line),
+and nothing is downloaded; turning it off still works. Only a test build
+unlocks it, with `RUNVIL_TEST_UNLOCK_PUBLIC_ADDRESS=1`.
 Routes for this computer only (S-3.4) give
 another computer a bare 403 before the key is looked at. With `[server]
 lan_access = true` a second listener takes every IPv4 address at

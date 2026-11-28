@@ -64,6 +64,6 @@ test("demo_17_9_the_privacy_check_catches_each_kind_of_problem", () => {
 
 test("demo_17_9_the_demo_holds_nothing_real_or_private", () => {
   const text = readFileSync(DEMO, "utf8");
-  assert.ok(text.includes("Demo with made-up data — no Gateway is running"), "the demo file is the built demo");
+  assert.ok(text.includes("Demo with Mock Data"), "the demo file is the built demo");
   assert.deepEqual(problems(text), []);
 });

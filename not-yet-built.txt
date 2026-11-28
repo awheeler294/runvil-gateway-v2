@@ -543,13 +543,12 @@ S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
 S-20.22  partly built: speech models in the cards and the tick list wait for feature 32 (decision 538); browser tests written, not yet run
-S-20.23
 S-20.24
 S-20.25
 S-20.26  partly built: now on the Remote page (decision 479); "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
 S-20.27
 S-20.28
-S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the Secrets key boxes (S-20.23, feature 35); the Add a model key box's browser tests written, not yet run
+S-20.29  partly built: publishers' pictures on the Local list (S-20.9); the Add a model key box's browser tests written, not yet run
 S-20.30
 S-20.32
 S-20.35

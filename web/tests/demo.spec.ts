@@ -31,7 +31,7 @@ test("demo_17_9_the_demo_opens_from_disk_shows_every_screen_and_sends_nothing", 
 
   await page.goto(DEMO);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
-  await expect(page.locator("#demo-banner")).toHaveText("Demo with made-up data — no Gateway is running");
+  await expect(page.locator("#demo-banner")).toHaveText("Demo with Mock Data");
   await expect(page.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Profiles", "Logs", "API", "Settings"]);
 
   const screen = page.locator(".rv-screen");
@@ -56,7 +56,7 @@ test("demo_17_9_the_demo_opens_from_disk_shows_every_screen_and_sends_nothing", 
     ["System", true],
     ["Gateway", false],
     ["Engines", true],
-    ["Secrets", false],
+    ["Secrets", true],
     ["Security", false],
   ] as const) {
     await sections.filter({ hasText: label }).click();
@@ -68,6 +68,10 @@ test("demo_17_9_the_demo_opens_from_disk_shows_every_screen_and_sends_nothing", 
     }
   }
   await expect(screen).toContainText("Security");
+  // Secrets (milestone 18.9) shows the made-up rows, hints only.
+  await sections.filter({ hasText: "Secrets" }).click();
+  await expect(screen.locator(".rv-sec-name")).toHaveText(["openai", "mistral", "Hugging Face token", "Web search key"]);
+  await expect(screen).toContainText("From the environment variable HF_TOKEN_FOR_RUNVIL");
 
   // Model folders, opened from Local.
   await visit("Local", "#/local", "Qwen3-8B-GGUF");

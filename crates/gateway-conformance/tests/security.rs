@@ -10,7 +10,9 @@
 //! Workshop's client keeps one is still served (OVERNIGHT-DECISIONS.md 62).
 //! The cross-site check for every request (S-3.18) is in
 //! `security/cross_site.rs`; the public address (S-3.21, S-3.22) in
-//! `security/public_address.rs` and `security/public_download.rs`.
+//! `security/public_address.rs` and `security/public_download.rs`, and it
+//! locked until the wrong-key slow-down is built (decision 621) in
+//! `security/public_locked.rs`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -478,3 +480,7 @@ mod public_download;
 #[cfg(test)]
 #[path = "security/public_requests.rs"]
 mod public_requests;
+
+#[cfg(test)]
+#[path = "security/public_locked.rs"]
+mod public_locked;

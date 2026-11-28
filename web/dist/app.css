@@ -556,6 +556,305 @@
   color: var(--dim);
 }
 
+/* src/core/mark.css */
+.rv-prov-mark,
+.rv-prov-dlogo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+}
+.rv-prov-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+}
+.rv-prov-dlogo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+.rv-prov-mark.rv-prov-light,
+.rv-prov-dlogo.rv-prov-light {
+  background: #ffffff;
+}
+.rv-prov-logo {
+  display: block;
+  object-fit: contain;
+}
+.rv-prov-mark .rv-prov-rounded {
+  border-radius: 5px;
+}
+.rv-prov-dlogo .rv-prov-rounded {
+  border-radius: 7px;
+}
+.rv-prov-letters {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}
+.rv-prov-dlogo .rv-prov-letters {
+  font-size: 18px;
+}
+
+/* src/parts/secrets/secrets.css */
+.rv-sec-title {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.rv-sec-note {
+  font-size: 12.5px;
+  color: var(--faint2);
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.rv-sec-subtitle {
+  font-size: 13.5px;
+  margin: 22px 0 8px;
+  color: var(--dim);
+  font-weight: 600;
+}
+.rv-sec-btn {
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1px solid var(--accent-dim);
+  color: var(--accent);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 138, 30, 0.18),
+      rgba(255, 138, 30, 0.06));
+}
+.rv-sec-btn2 {
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.rv-sec-btn2:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.rv-sec-danger {
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  color: #e06a6a;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+}
+.rv-sec-btn:disabled,
+.rv-sec-btn2:disabled,
+.rv-sec-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rv-sec-picker {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  padding: 6px;
+  margin: 8px 0 12px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+}
+.rv-sec-pick {
+  display: flex;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  background: none;
+  border: none;
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+}
+.rv-sec-pick:hover {
+  background: var(--panel-3);
+}
+.rv-sec-pick-none {
+  cursor: default;
+  color: var(--faint2);
+}
+.rv-sec-rows {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  overflow: hidden;
+  margin-top: 12px;
+}
+.rv-sec-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+}
+.rv-sec-row:last-child {
+  border-bottom: none;
+}
+.rv-sec-info {
+  flex: 1;
+  min-width: 180px;
+}
+.rv-sec-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rv-sec-sub {
+  font-size: 12px;
+  color: var(--faint2);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.rv-sec-mono {
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.rv-sec-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rv-sec-envnote {
+  font-size: 12px;
+  color: #8fb4ff;
+}
+.rv-sec-kept {
+  flex-basis: 100%;
+  margin-left: 44px;
+  font-size: 12px;
+  color: #e8b06a;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.rv-sec-chip {
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.rv-sec-chip-set {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.4);
+  background: rgba(75, 191, 115, 0.07);
+}
+.rv-sec-chip-none {
+  color: var(--faint2);
+}
+.rv-sec-chip-again {
+  color: #e8b06a;
+  border-color: rgba(232, 176, 106, 0.45);
+  background: rgba(232, 176, 106, 0.07);
+}
+.rv-sec-chip-staged {
+  color: #e8b06a;
+  border-style: dashed;
+  border-color: rgba(232, 176, 106, 0.5);
+}
+.rv-sec-keybox {
+  flex-basis: 100%;
+  margin: 4px 0 0 44px;
+  border: 1px solid rgba(255, 138, 30, 0.35);
+  border-radius: 10px;
+  background: #10121b;
+  padding: 10px 12px;
+}
+.rv-sec-flabel {
+  display: block;
+  font-size: 12.5px;
+  color: var(--dim);
+  margin: 0 0 5px;
+}
+.rv-sec-box {
+  width: 100%;
+  max-width: 360px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 7px 10px;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+.rv-sec-box:focus {
+  border-color: rgba(255, 138, 30, 0.6);
+}
+.rv-sec-ferr {
+  color: #f0a0a0;
+  font-size: 12.5px;
+  margin-top: 6px;
+}
+.rv-sec-fhint {
+  color: var(--faint2);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.rv-sec-ebtns {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rv-sec-env {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+.rv-sec-env th {
+  color: var(--faint2);
+  font-weight: 500;
+  font-size: 11px;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rv-sec-env td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--dim);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.rv-sec-env td.rv-sec-envname {
+  color: var(--text);
+}
+.rv-sec-box {
+  font-family:
+    ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.05em;
+  -webkit-text-security: disc;
+}
+
 /* src/parts/system/caches.css */
 .rv-caches-card {
   border: 1px solid var(--line);
@@ -3728,50 +4027,6 @@
 }
 .rv-profiles-screen [hidden] {
   display: none;
-}
-
-/* src/core/mark.css */
-.rv-prov-mark,
-.rv-prov-dlogo {
-  flex: none;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #0c0e14;
-  border: 1px solid var(--line-soft);
-}
-.rv-prov-mark {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
-}
-.rv-prov-dlogo {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-}
-.rv-prov-mark.rv-prov-light,
-.rv-prov-dlogo.rv-prov-light {
-  background: #ffffff;
-}
-.rv-prov-logo {
-  display: block;
-  object-fit: contain;
-}
-.rv-prov-mark .rv-prov-rounded {
-  border-radius: 5px;
-}
-.rv-prov-dlogo .rv-prov-rounded {
-  border-radius: 7px;
-}
-.rv-prov-letters {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--dim);
-  letter-spacing: 0.02em;
-}
-.rv-prov-dlogo .rv-prov-letters {
-  font-size: 18px;
 }
 
 /* src/screens/providers/panel.css */

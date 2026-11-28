@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     `<style>\n${inlineSafe(css, "style")}\n${inlineSafe(demoCss, "style")}</style>`,
     "</head>",
     '<body class="rv-demo">',
-    '<div id="demo-banner" role="note">Demo with made-up data — no Gateway is running</div>',
+    '<div id="demo-banner" role="note">Demo with Mock Data</div>',
     '<div id="app"></div>',
     `<script>\n${inlineSafe(js, "script")}</script>`,
     "</body>",

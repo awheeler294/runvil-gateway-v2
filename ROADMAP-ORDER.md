@@ -29,6 +29,10 @@ updated. It follows the items of "A. Opus work" below.
 - **Sprint 18, security:** 27 Security extras (7f), plus the Secrets and
   Security screens under Settings (part of 35; a sketch first for anything
   not in the mock, built behind the scenes meanwhile).
+- **Sprint 19 starts with (the owner, 2026-11-28, decisions 620 and 621):**
+  19.1 the wrong-key slow-down through the public address (its plan is kept
+  at the end of PLAN-27.md; the public address stays locked until it is
+  built), then 19.2 the llama.cpp download tightened like cloudflared's.
 - **Sprint 19, models and requests:** 12 per-model load settings (9),
   14 more chat routes (10), and the two web search leftovers (7e).
 - **Sprint 20, Vinnie's extras:** 39 Agent tools (12), plus the Gateway

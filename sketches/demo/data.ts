@@ -86,6 +86,21 @@ export function sampleLibrary(): DemoModel[] {
   ];
 }
 
+/** The Secrets screen's made-up answers (milestone 18.9): only hints, never a key. */
+export const SAMPLE_SECRETS = {
+  /** `GET /admin/hf/token` (S-17.8): the token comes from the variable gateway.toml names. */
+  hfToken: { status: "set", hint: "hf_…demo", source: "settings", stored: "missing" },
+  /** The web search key's entry in `GET /admin/config`'s `settings` (S-2.12). */
+  webSearchKey: { status: "missing", hint: null },
+  /** `GET /admin/env` (S-2.3): the `.env` file's variables. */
+  env: {
+    variables: [
+      { name: "HF_TOKEN_FOR_RUNVIL", set: true, hint: "hf_…demo", used_by: ["hf.token"] },
+      { name: "OLD_DEMO_TOKEN", set: false, hint: null, used_by: [] },
+    ],
+  },
+} as const;
+
 /** The settings file in effect, in TOML's shape (`GET /admin/config`'s `config`). */
 export function sampleConfig(): Json {
   return {
@@ -93,6 +108,7 @@ export function sampleConfig(): Json {
     server: { api_key: "***", trust_loopback: true },
     local: { max_loaded_models: 2, scan_dirs: [`${HOME}\\Models`] },
     hf: { token: "${HF_TOKEN_FOR_RUNVIL}" },
+    tools: { web_search: {} },
     endpoint: [
       { id: "openai", protocol: "openai", base_url: "https://api.openai.com/v1", api_key: "***" },
       { id: "mistral", protocol: "openai", base_url: "https://api.mistral.ai/v1", api_key: "***" },

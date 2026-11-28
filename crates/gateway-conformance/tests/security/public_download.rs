@@ -8,7 +8,7 @@
 use std::fs;
 
 use gateway_conformance::discovery::{Discovery, settings_path, start_live};
-use gateway_conformance::{GatewayCommand, RunningGateway, TestHome, fake_exe};
+use gateway_conformance::{RunningGateway, TestHome, fake_exe};
 use gateway_fakes::FakeServer;
 use gateway_fakes::cloudflared::{self, DEFAULT_ADDRESS, TunnelConfig};
 use gateway_fakes::github::{self, Asset, GithubConfig, Release};
@@ -50,7 +50,7 @@ fn start_with(test: &str, sum: Option<&str>) -> (TestHome, RunningGateway, Disco
     )
     .unwrap();
     let server = FakeServer::start(&fake_exe("fake-github").unwrap(), &root).unwrap();
-    let command = GatewayCommand::new(&home).env("RUNVIL_GITHUB_API_URL", server.url());
+    let command = super::public_address::unlocked(&home).env("RUNVIL_GITHUB_API_URL", server.url());
     let (gateway, found) = start_live(&home, command).unwrap();
     (home, gateway, found, server)
 }

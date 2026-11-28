@@ -65,3 +65,43 @@ fn s3_21_a_stop_during_the_start_up_start_leaves_it_off() {
     assert_eq!(report.state, State::Failed);
     assert_eq!(report.error.as_deref(), Some("cloudflared exited"));
 }
+
+#[tokio::test]
+async fn d621_on_in_the_file_it_is_not_started_while_locked() {
+    let scratch = Scratch::new("d621_tunnel_locked_at_start");
+    let folder = scratch.join("cloudflared");
+    let tunnel = std::sync::Arc::new(Tunnel::new(
+        folder.clone(),
+        Some("http://127.0.0.1:9".to_owned()),
+    ));
+    let gate = std::sync::Arc::new(crate::http::tests::gate(false));
+    tunnel.launch(&gate, true);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let report = tunnel.report();
+    assert_eq!(report.state, State::Off);
+    assert_eq!(report.address, None);
+    assert_eq!(report.error.as_deref(), Some(super::locked::MESSAGE));
+    assert!(!tunnel.is_up());
+    // Nothing downloaded: its folder was never made.
+    assert!(!folder.exists());
+}
+
+#[tokio::test]
+async fn d621_a_start_is_refused_while_locked() {
+    let scratch = Scratch::new("d621_tunnel_start_locked");
+    let folder = scratch.join("cloudflared");
+    let tunnel = std::sync::Arc::new(Tunnel::new(
+        folder.clone(),
+        Some("http://127.0.0.1:9".to_owned()),
+    ));
+    let gate = std::sync::Arc::new(crate::http::tests::gate(false));
+    let refused = tunnel.start(&gate).await;
+    assert_eq!(refused, Err(super::locked::MESSAGE.to_owned()));
+    let report = tunnel.report();
+    assert_eq!(report.state, State::Off);
+    assert_eq!(report.address, None);
+    assert_eq!(report.error.as_deref(), Some(super::locked::MESSAGE));
+    assert!(!tunnel.is_up());
+    // Nothing downloaded: its folder was never made.
+    assert!(!folder.exists());
+}

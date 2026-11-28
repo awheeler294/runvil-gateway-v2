@@ -714,3 +714,197 @@ Fixes after the 18.7 review (no key leak found):
 Renumbered by the conductor: **18.8** the wrong-key slow-down (and the
 public address unavailable until it is in place); **18.9** Settings >
 Secrets; **18.10** Settings > Security.
+
+## The owner's change of plan of 2026-11-28 (night): decision 621
+
+1. Tonight: **18.8** locks the public address so it cannot be turned on
+   (neither from the page nor by editing gateway.toml); then **18.9**
+   Settings > Secrets; then **18.10** Settings > Security if it can be pushed
+   by about 7:30 AM.
+2. The demo for Vinnie (sketches/gateway-demo.html) is rebuilt with sprint
+   18's screens as part of each screen's push. Its banner becomes "Demo with
+   Mock Data" in white letters, with no orange strip (the owner, same night).
+3. The wrong-key slow-down moves to sprint 19 as its first milestone (19.1);
+   the public address stays locked until it is built. (The llama.cpp
+   download tightening of decision 620 follows it in sprint 19.)
+4. Everything pushed and handed over before 8 AM (the owner leaves with the
+   laptop, without the network); no sprint 19 work tonight.
+
+## Plan kept for sprint 19: the wrong-key slow-down (milestone 19.1)
+
+The owner's rule (decisions 620 and 621; not in the spec): slow down
+repeated wrong-key tries through the public address; the public address
+stays locked until this is built. Planned in sprint 18 by a build helper,
+approved by the conductor; no code written yet.
+
+What it does:
+- Only requests through the public address's listener
+  (`Listener::Public`). The main and home-network listeners are unchanged.
+- The caller is the address in `CF-Connecting-IP`, which Cloudflare adds
+  to every request through the tunnel (Cloudflare sets it, so a caller
+  can't choose it; this is from memory, since decision 617 does not allow
+  reading Cloudflare's docs for it). Exactly one such header holding an
+  address (spaces around it ignored). An IPv4 address counts as itself, and
+  so does an IPv4 address written as IPv6 (`::ffff:203.0.113.7`). An IPv6
+  address counts by its /64 (its first 64 bits), since one IPv6 caller
+  usually holds the whole /64 (the conductor's ruling). A missing header, an
+  unreadable one or two of them: all such requests share one bucket.
+- A failure is a request refused for its key: no key, a wrong key, a
+  revoked key or an expired key (the 401). A valid key forgets that
+  caller's failures but not its doubling. A scope refusal (403 with a valid
+  key) is therefore never a failure.
+- 5 failures from one caller within 10 minutes lock it. While locked,
+  every request from it, even with the right key, gets 429 before its key
+  is looked at: type `rate_limit_error`, code `too_many_wrong_keys`,
+  message "Too many wrong API keys from your address: try again in N
+  seconds." (N in whole seconds, rounded up, at least 1), with the same
+  N in `Retry-After`, no `WWW-Authenticate`, and the S-3.20 headers (already
+  added to every answer by `sites::finish`). The request that makes the
+  fifth failure is itself still the 401.
+- The lock lasts 1 minute the first time and doubles each further time
+  (1, 2, 4, 8, 16, 32, then 60 minutes at most). The doubling is forgotten
+  after 60 minutes with no failure.
+  Proposed decision 1 (approved by the conductor): those 60 minutes count
+  from the last failure, or from the end of the last lock when that is
+  later. Otherwise a 60-minute lock would always be followed by a 1-minute
+  one.
+- Held in memory only: at most 10,000 callers, and when full the one
+  touched longest ago is dropped. Emptied when the public address stops (an
+  apply turning it off, the Gateway's stop) or fails by itself. One warning
+  line in gateway.log when a caller is locked, with its address (`/64` for
+  IPv6, "an unknown address" for the shared bucket) and the lock's length
+  in seconds, and never a key.
+- Order through the public listener: the `Host` check (bare 403, never
+  counted), then the lock (429), then the key (401, counted), then routes as
+  now.
+
+Code (inside the existing `tunnel` and `http` areas, no new area):
+- New `crates/gateway/src/tunnel/tries.rs` (+ `tries-tests.rs`): `Caller`
+  (read from the headers, the /64 grouping, how it is shown in the log) and
+  `Tries`, a `Mutex<HashMap<Caller, Entry>>`. Every method takes `now:
+  Instant`, so the tests choose the time and never sleep: `locked(caller,
+  now)` gives the time left, `failed(caller, now)` gives the lock's length
+  when this failure locks, `succeeded(caller, now)` forgets the failures and
+  removes the entry when it has had no lock, and `clear()`. `Tunnel` holds
+  one (`tries()`), and `stop()` and `failed()` clear it.
+- New `crates/gateway/src/http/public.rs`: `public_host` and `key_only`
+  move there from `http.rs` (now 485 lines; a split inside the area), and
+  `key_only` gains the lock check, the counting and the warning line.
+- `http/error.rs`: `ApiError::too_many_wrong_keys(left)` (429, with
+  `Retry-After`).
+- `crates/gateway/README.md`: the rule, under the public address.
+
+Tests, named `d620_...` (no spec ID; nothing in the repo yet names tests
+after a decision):
+- Inside, `tunnel/tries-tests.rs`, on a chosen clock:
+  - counting and the 1-minute first lock;
+  - failures older than 10 minutes no longer count;
+  - doubling 1, 2, 4, 8, 16, 32, 60, 60;
+  - the doubling forgotten after 60 quiet minutes;
+  - a valid key resets the count but not the doubling;
+  - the shared bucket (no header, an unreadable header, a list, a port, two
+    headers);
+  - IPv6 counted by /64, and IPv4 written as IPv6 counted as IPv4;
+  - the 10,000 cap dropping the oldest;
+  - `clear()`.
+- Inside, through the public listener (`http-public-tests.rs`):
+  - the 429 even with the right key, its envelope and headers;
+  - another address and the main listener unchanged;
+  - a scope refusal not counted (a `read` named key on `POST
+    /admin/unload-model`);
+  - the shared bucket;
+  - stopping forgets every lock.
+- Outside, new `crates/gateway-conformance/tests/security/public_tries.rs`,
+  with `fake-cloudflared` only (never real `cloudflared`), sending
+  `CF-Connecting-IP` straight to the public listener:
+  - the lock, even with the right key; other addresses and the main listener
+    unchanged; the one log line, with no key in it;
+  - a scope refusal not counted, and a valid key resetting the count;
+  - the shared bucket and the IPv6 /64;
+  - turning off and on again forgets every lock.
+- Existing tests that send more than 5 keyless or wrong-key requests through
+  the public listener from one bucket get a different `CF-Connecting-IP`
+  for each try:
+  - inside, `s3_22_s3_2_every_request_needs_the_key_never_trust_or_the_cookie`
+    and `s3_22_without_the_key_every_path_and_method_is_refused_first`;
+  - outside, `s3_22_without_the_key_every_path_and_method_is_the_401` in
+    `security/public_requests.rs`.
+
+Then: run the whole of the security, startup, stopping and config
+conformance files and every finishing check. Lift the lock of decision 621
+(18.8) only as part of this milestone, once all of this passes.
+
+## Done: the public address locked (milestone 18.8)
+
+What the Gateway now does (feature 27, decision 621): until the wrong-key
+slow-down (19.1) is built, nobody can turn the public address on.
+- Staging (dry runs, imports and the resource routes included) or applying
+  an edit that turns `server.public_tunnel` on is refused for every caller,
+  the owner with the sign-in cookie included: 422 `config_write_rejected`,
+  one problem at `server.public_tunnel` (E-1.5; `/config/server/public_tunnel`
+  for `PUT /admin/config`, `/public_tunnel` for `PATCH
+  /admin/settings/server`), "The public address is not available yet: it
+  waits for the wrong-key slow-down.", hint "Leave server.public_tunnel off
+  for now."; nothing staged or applied. This check comes before S-3.21's
+  403 `sign_in_required`.
+- A gateway.toml that already says `true` (a hand edit) does not start it,
+  at start-up or at any apply: it stays `off`, `GET /admin/config` shows
+  that message as its `error`, and gateway.log has one line ("gateway.toml
+  turns the public address on, but it was not started: ..."). Keeping it as
+  the file says is no turning on, so other edits still stage and apply.
+- Turning it off still works (any caller, as before). Nothing is downloaded.
+- How tests unlock it: the environment variable
+  `RUNVIL_TEST_UNLOCK_PUBLIC_ADDRESS=1`, read only in builds with
+  `debug_assertions` (the code reading it is `#[cfg(debug_assertions)]`, so a
+  release build has no way to unlock it). The existing public address tests
+  set it: outside through `public_address::unlocked()` (`public_address.rs`,
+  `public_download.rs`, `public_requests.rs`), inside through
+  `Home::stage_by_with` (`tunnel_on-tests.rs`). Lifting the lock in 19.1 is
+  deleting `tunnel/locked.rs` and its three callers.
+
+Files: new `crates/gateway/src/tunnel/locked.rs`; `tunnel.rs` (+ tests),
+`settings/stage.rs`, `settings/stage/refusals.rs`, `settings/stage/tunnel_on-tests.rs`,
+`settings/apply/routes.rs`, `settings/apply/test_home.rs`,
+`settings/view/routes.rs` (the route's words; `docs/openapi.json`
+regenerated), `crates/gateway/README.md`; outside new
+`security/public_locked.rs`, and `security.rs`, `public_address.rs`,
+`public_download.rs`. Tests named `d621_...` (no earlier test was named
+for an owner decision).
+
+Left: lifting the lock with 19.1.
+
+## Done: Settings > Secrets (milestone 18.9)
+
+What the page now has (feature 35; S-20.23, S-20.21, S-20.29; the owner's
+approved sketch, decision 620): a Secrets section in Settings' side list,
+after Engines, in a browser and in Workshop's panel.
+- One row per connection, the Hugging Face token and the web search key
+  (when `[tools.web_search]` is set up): its mark, name, hint (or "Serves
+  <models>"), a chip ("Key set", "No key", "Enter again", or "Waiting for
+  Apply" once staged from the screen until the bar is clear) and "＋ Add
+  key" or "Replace"; "Remove" for a saved Hugging Face token. A key written
+  as `${NAME}` shows "From the environment variable <NAME>" in place of the
+  buttons; while `HF_TOKEN` decides, "Set by the environment variable
+  HF_TOKEN", and, with a saved token too, "A saved token is kept but not
+  used while HF_TOKEN is set" with Remove. "＋ Add a key" lists the rows
+  without a key. Below, read only, the `.env` file's variables.
+- The key box: a text box with its characters masked, autofill and
+  spelling help off (decision 483, as on Remote: no password field), made
+  once so a redraw never loses or shows it. Save (or Enter) hands the typed
+  key straight to the 18.7 service, which stages it (S-20.21: the changes
+  bar counts it); blank or `***` is refused at once ("Type or paste the key
+  first."), nothing sent. The box is emptied when the answer comes (kept
+  only after a 412, as S-20.21 and Remote do), on Cancel and when the
+  section closes. A refusal shows under the box, as text.
+- The demo for Vinnie (sketches/gateway-demo.html) rebuilt with it, with
+  made-up rows (hints only) and staging in memory.
+
+Files: new `web/src/parts/secrets/` (`register.ts`, `draw.ts`, `words.ts`,
+`words.test.ts`, `secrets.css`); browser test `web/tests/secrets.spec.ts`
+(written, not run by the helper); `web/tests/demo.spec.ts` (Secrets now
+built); demo `sketches/demo/data.ts`, `state.ts`, `placeholders.ts`,
+`README.md`, `sketches/gateway-demo.html`. `not-yet-built.txt`: S-20.23
+removed; S-20.29 no longer names the Secrets key boxes.
+
+Left: Remote's "＋ Add API key" opening Secrets (S-20.14, still listed);
+running the browser tests.

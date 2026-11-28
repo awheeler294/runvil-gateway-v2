@@ -271,7 +271,8 @@ fn refused(refusal: Refusal) -> Response {
 /// settings in effect), an edit that turns it on needs the sign-in cookie
 /// (`owner`), and it is started now, so a failure writes nothing;
 /// `started` then says so. A key leaves one that failed as it is: only the
-/// owner starts it again.
+/// owner starts it again. While it is locked (decision 621) it is never
+/// started, and an edit that turns it on is refused for everyone.
 fn tunnel_first(
     gate: &Arc<Gate>,
     runtime: &tokio::runtime::Handle,
@@ -281,6 +282,17 @@ fn tunnel_first(
 ) -> Result<(), Refusal> {
     if !staged.public_tunnel || gate.tunnel.is_up() {
         return Ok(());
+    }
+    // Locked (decision 621): never started; turning it on is refused.
+    if gate.tunnel.locked() {
+        return if running.public_tunnel {
+            Ok(())
+        } else {
+            let file = gate.view.settings_file();
+            Err(Refusal::Rejected(
+                crate::settings::stage::refusals::tunnel_locked(file, None),
+            ))
+        };
     }
     if !owner {
         return if running.public_tunnel {

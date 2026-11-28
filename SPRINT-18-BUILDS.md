@@ -17,3 +17,7 @@ on what's new. Newest last.
   Off unless you turn it on yourself (by hand in gateway.toml, or from Settings opened in a browser, then Apply); a program with a key can only turn it off. Through it, nothing answers without a key; the first turn-on downloads Cloudflare's program, checked against its published checksum, and it stops when turned off or when the Gateway stops. Its switch comes with the Security screen, after your OK.
 - **18.7, features 27 and 35: the page's parts behind the Secrets and Security screens, behind the scenes.**
   The page can now read and save every key row, the allowed websites, the public address switch and the named keys, never keeping a key anywhere; nothing shows yet (the screens are 18.9 and 18.10).
+- **18.8, feature 27: the public address is locked until the wrong-key slow-down exists (your decision 621).**
+  Nobody can turn it on, not from the page, not with a key, not by editing gateway.toml (it stays off and says why); turning it off still works. The slow-down is sprint 19's first milestone.
+- **18.9, feature 35: Settings > Secrets, visible.**
+  Open Settings > Secrets: every connection, the Hugging Face token and the web search key with "Key set", "No key" or "Enter again"; "＋ Add key" / "Replace" open a hidden box and Save waits in the changes bar for Apply; the .env list below. The demo for Vinnie now shows it too, under "Demo with Mock Data".

@@ -9,6 +9,7 @@ import {
   HOME,
   type Json,
   LOG_LINES,
+  SAMPLE_SECRETS,
   nowSeconds,
   requestEntry,
   sampleConfig,
@@ -64,6 +65,16 @@ const toStage = (): Json => {
 };
 const list = (value: unknown): Json[] => (Array.isArray(value) ? (value as Json[]) : []);
 const stagedFiles = (): string[] => [`${HOME}\\.runvil\\gateway.toml.next`];
+/** Keys staged from Secrets (milestone 18.9), by setting: only "(new key)" or "(removed)" is kept. */
+const stagedKeys = new Map<string, string>();
+
+/** Stages `what` for the key at `setting`; the answer. */
+function stageKey(setting: string, what: string): Reply {
+  toStage();
+  stagedKeys.set(setting, what);
+  revision += 1;
+  return ok({ staged: stagedFiles(), revision: rev() });
+}
 
 /** The settings that differ between what runs and what is staged, as review rows. */
 function changes(): Json[] {
@@ -85,6 +96,9 @@ function changes(): Json[] {
         needs_secret: false,
       });
     }
+  }
+  for (const [path, pending] of stagedKeys) {
+    rows.push({ path, running: "(unchanged)", pending, applies: "apply", secret: true, staged_by: { kind: "page", name: null, via: "admin_api" }, restart_required: false, needs_secret: false });
   }
   return rows;
 }
@@ -240,7 +254,15 @@ export function answer(asked: Asked): Reply | undefined {
   const call = `${method} ${path}`;
   switch (call) {
     case "GET /admin/config":
-      return ok({ config: copy(live), settings: {}, revision: rev() });
+      return ok({ config: copy(live), settings: { "tools.web_search.api_key": SAMPLE_SECRETS.webSearchKey }, revision: rev() });
+    case "GET /admin/hf/token":
+      return ok({ ...SAMPLE_SECRETS.hfToken, revision: rev() });
+    case "PUT /admin/hf/token":
+      return stageKey("hf.token", "(new key)");
+    case "DELETE /admin/hf/token":
+      return stageKey("hf.token", "(removed)");
+    case "GET /admin/env":
+      return ok(SAMPLE_SECRETS.env);
     case "PUT /admin/config":
       if (body !== null && typeof body === "object") {
         staged = copy(body as Json);
@@ -264,10 +286,12 @@ export function answer(asked: Asked): Reply | undefined {
         live = staged;
         staged = null;
       }
+      stagedKeys.clear();
       revision += 1;
       return ok({ applied: true, reloaded: true, restart_required: false, revision: rev() });
     case "POST /admin/config-revert":
       staged = null;
+      stagedKeys.clear();
       revision += 1;
       return ok({ reverted: stagedFiles(), revision: rev() });
     case "GET /admin/profiles":
@@ -357,8 +381,13 @@ export function answer(asked: Asked): Reply | undefined {
   }
   if (method === "POST" && path.startsWith("/admin/endpoints/")) {
     const id = decodeURIComponent(path.slice("/admin/endpoints/".length));
-    const doc = toStage();
     const sent = (body ?? {}) as Json;
+    // A key alone, from Secrets (S-16.27): the connection is kept as it is.
+    if (Object.keys(sent).length === 1 && "api_key" in sent) {
+      const answered = stageKey(`endpoint.${id}.api_key`, "(new key)");
+      return { ...answered, body: { ...(answered.body as Json), endpoint: { id, status: "set", hint: DEMO_KEY_HINT, pending: "changed" } } };
+    }
+    const doc = toStage();
     const rest = list(doc["endpoint"]).filter((entry) => entry["id"] !== id);
     doc["endpoint"] = [...rest, { id, protocol: sent["protocol"] ?? "openai", base_url: sent["base_url"] ?? "", api_key: "***" }];
     revision += 1;
