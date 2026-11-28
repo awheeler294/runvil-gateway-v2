@@ -235,6 +235,15 @@ Not in your mock (it has the Secrets rows, their chips and the "＋ Add key" /
 
 ## Questions for you (recommendation first)
 
+**Answered (the owner, 2026-11-27, evening): yes to all five
+recommendations**, recorded as decisions 615 to 619 in order: 615
+Security holds the allowed websites and the public address; 616 a
+named-keys screen now, on Security; 617 the builder may read Cloudflare's
+public `cloudflared` release page and quick-tunnel docs, only for the file
+names, the checksum and the address line (CLAUDE.md's reading list); 618 a
+new code area `tunnel`; 619 the identity proof is keyless from this
+computer always (SPEC-QUESTIONS.md row 60). 18.5 and 18.6 no longer wait.
+
 1. **What goes on Settings > Security?** Recommend: allowed websites and the
    public address (moved here from Settings > Gateway, where S-20.25 puts
    it); trust and home-network settings stay in Gateway.
@@ -279,4 +288,4 @@ Not in your mock (it has the Secrets rows, their chips and the "＋ Add key" /
 - Proposed by that builder, for the conductor to decide: a listed origin
   matches as written, letter case ignored, a default port not treated as no
   port; any `OPTIONS` from a listed site counts as a preflight.
-- The owner's questions 1 to 5 above are on HANDOFF.md's waiting list.
+- The owner's questions 1 to 5 above are answered (decisions 615 to 619).

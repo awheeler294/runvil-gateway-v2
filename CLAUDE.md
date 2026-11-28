@@ -26,6 +26,10 @@ developer: report briefly and in plain language. The current plan is
   Brave's search answers and error bodies; and Brave's one documentation
   page describing each web result's fields (the owner's OK, 2026-11-27,
   decision 531), only for the age and site-name field names.
+- Cloudflare's public `cloudflared` release page and its quick-tunnel
+  documentation (the owner's OK, 2026-11-27, decision 617), only for the
+  download's file names, its published checksum and the line that reports
+  the public address.
 - In the public repo github.com/cppalliance/tools-public, folder
   exhibits/what-to-steal, only these three reports (the owner's OK,
   2026-11-19): the UI-stack report, the single-crate SPA servers report and

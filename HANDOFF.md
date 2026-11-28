@@ -40,8 +40,8 @@ hold 18.1's detailed plan, ready to build.
 1. **18.1** security headers and the allowed-websites list, then 18.2 to
    18.4 (named keys, key scopes, stage keys and the change log) as
    PLAN-27.md says; 18.1+18.2 and 18.3+18.4 may share a push.
-2. 18.5 to 18.9 depend on the owner's answers below (18.6 needs question 3,
-   the tunnel area question 4, the screens the sketch).
+2. 18.5 to 18.9: the owner's answers are in (decisions 615 to 619, below);
+   only the screens still wait for the sketch.
 3. **A sketch first:** sketches/settings-secrets-security.html (what it must
    show is in PLAN-27.md); a sketch helper may draw it beside a builder.
 Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
@@ -77,20 +77,21 @@ Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
 - Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd, the release
   exe, or the swap-installer program outside its tests.
 
-## Waiting for the owner (from PLAN-27.md, recommendation first)
+## The owner's answers (2026-11-27, evening: yes to all five)
 
-1. Settings > Security holds the allowed websites and the public address;
-   trust and home-network settings stay under Gateway. Recommend yes.
-2. A named-keys screen now, on Security (it was on the later list,
-   decision 409). Recommend yes.
-3. May a builder read Cloudflare's public cloudflared release page and its
-   quick-tunnel docs (file names, checksum, the address line only)?
-   Recommend yes; 18.6 waits on it.
-4. A new code area `tunnel` for the public address. Recommend yes.
-5. The identity proof with "trust programs on this computer" off: S-3.2 and
-   S-3.17 disagree. Recommend keyless from this computer always, plus a
-   SPEC-QUESTIONS line.
+615. Settings > Security holds the allowed websites and the public address;
+     trust and home-network settings stay under Gateway.
+616. A named-keys screen now, on Security (overrides the later list,
+     decision 409).
+617. A builder may read Cloudflare's public cloudflared release page and its
+     quick-tunnel docs, only for file names, the checksum and the address
+     line (added to CLAUDE.md's reading list).
+618. A new code area `tunnel` for the public address.
+619. The identity proof is keyless from this computer always, whatever
+     "trust programs on this computer" says (SPEC-QUESTIONS row 60).
 
-Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 59.
+Nothing waiting for the owner.
+
+Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 60.
 Decision 579 was built as recommended (the request monitor hides known
 keys by exact value; other prompt text stays as written).
