@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { type SecurityDeps, isOrigin, originProblem, readNamedKeys, readSecurity, securityService } from "./security.ts";
+import { LOCKED_REASON, PUBLIC_ADDRESS_LOCKED, type SecurityDeps, isOrigin, originProblem, readNamedKeys, readSecurity, securityService } from "./security.ts";
 
 type Answer = NonNullable<Awaited<ReturnType<SecurityDeps["send"]>>>;
 
@@ -98,6 +98,10 @@ test("s3_19_s3_21_the_websites_and_the_public_address_are_read_in_effect_and_sta
     error: "cloudflared ended",
     canTurnOn: true,
   });
+  // Locked (decision 621, 18.8): gateway.toml says on, it was not started; the Gateway says why while `off`.
+  const locked = "The public address is not available yet: it waits for the wrong-key slow-down.";
+  const filed = { settings: { "server.public_tunnel": { value: true, state: "off", error: locked } } };
+  assert.equal(readSecurity(filed, undefined, "browser").publicAddress.error, locked, "the reason while off");
   for (const bad of [undefined, null, 3, {}, { settings: { "server.public_tunnel": { state: "odd", value: "yes" } } }]) {
     assert.deepEqual(readSecurity(bad, bad, "browser"), {
       origins: [],
@@ -107,7 +111,7 @@ test("s3_19_s3_21_the_websites_and_the_public_address_are_read_in_effect_and_sta
   }
 });
 
-function fake(mode: "browser" | "panel" = "browser") {
+function fake(mode: "browser" | "panel" = "browser", locked = false) {
   const reads: unknown[] = [];
   const asks: { path: string; fresh: boolean }[] = [];
   const sent: { method: string; path: string; body: string | null }[] = [];
@@ -134,6 +138,7 @@ function fake(mode: "browser" | "panel" = "browser") {
       return Promise.resolve(next === undefined ? { kind: "unchanged" } : { kind: "staged" });
     },
     mode: () => mode,
+    locked: () => locked,
   };
   return { deps, service: securityService(deps), reads, asks, sent, answers, reported, current, stagings };
 }
@@ -180,6 +185,21 @@ test("s3_21_s20_25_in_workshops_panel_turning_it_on_is_refused_here_and_nothing_
   f.current.push(true);
   assert.deepEqual(await f.service.setPublicAddress(false), { kind: "staged" }, "turning it off still works there");
   assert.deepEqual(f.stagings, [{ path: ["server", "public_tunnel"], next: false }]);
+});
+
+test("d621_while_locked_turning_the_public_address_on_is_refused_here_and_nothing_is_sent", async () => {
+  const words = "The public address is not available yet: it waits for the wrong-key slow-down.";
+  assert.equal(PUBLIC_ADDRESS_LOCKED, true, "locked until the wrong-key slow-down (19.1)");
+  assert.equal(LOCKED_REASON, words);
+  for (const mode of ["browser", "panel"] as const) {
+    const f = fake(mode, true);
+    assert.deepEqual(await f.service.setPublicAddress(true), { kind: "locked", message: words });
+    assert.deepEqual(f.stagings, [], "nothing staged or sent");
+    assert.deepEqual(f.sent, []);
+    f.current.push(true);
+    assert.deepEqual(await f.service.setPublicAddress(false), { kind: "staged" }, "turning it off still works");
+    assert.deepEqual(f.stagings, [{ path: ["server", "public_tunnel"], next: false }]);
+  }
 });
 
 test("s3_19_s3_21_load_reads_the_settings_and_the_staged_edit", async () => {

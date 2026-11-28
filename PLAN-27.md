@@ -908,3 +908,70 @@ removed; S-20.29 no longer names the Secrets key boxes.
 
 Left: Remote's "＋ Add API key" opening Secrets (S-20.14, still listed);
 running the browser tests.
+
+## Done: Settings > Security (milestone 18.10)
+
+What the page now has (features 27 and 35; S-3.19, S-3.21, S-3.16, E-1.17,
+S-20.25, S-20.29; the owner's approved sketch, decisions 620 and 621): a
+Security section in Settings' side list, after Secrets, in a browser and in
+Workshop's panel, with three cards.
+- Allowed websites: the list in effect; a website the staged edit adds is
+  marked "Added, waiting for Apply", one it drops "Removed, waiting for
+  Apply" (struck through). Add (or Enter) checks the typed website as the
+  Gateway does and shows the Gateway's own words when it is not one,
+  sending nothing; a good one, and Remove, are staged (S-2.7) and the
+  changes bar counts them. The marks go when the bar is clear.
+- Public address: its state (Off, Starting…, Running, Failed) and switch.
+  Locked (decision 621): the switch can't turn it on, and the card shows
+  the Gateway's reason, "The public address is not available yet: it waits
+  for the wrong-key slow-down." If gateway.toml has it on, the card shows
+  the Gateway's error instead and the switch turns it off (staged). The
+  sketch's warning and Workshop's panel line ("Turn this on from Settings
+  opened from the tray.") are in the code for when the lock is lifted, not
+  shown while locked. Lifting it in 19.1 is setting `PUBLIC_ADDRESS_LOCKED`
+  in `web/src/parts/security/words.ts` to `false`.
+- Named keys: the table (name, hint, "Read only" / "Stage changes" / "Full
+  control" with the code name as tooltip, created, expires with an
+  "Expired" mark, last used; local time). "＋ New key": name (1 to 64
+  characters; an empty one is refused, nothing sent), power level and
+  expiry (Never, 30 days, 90 days picked first, 1 year); made at once. The
+  new key is shown once with Copy and "Copy it now and give it to the
+  program. You won't see it again."; Done, or leaving the section,
+  forgets it ("＋ New key" waits for Done, as in the sketch). It is held only in the drawing code's closure and the
+  one element showing it: never in the screen's state, the browser's
+  storage, an address or the console. Revoke asks first, in red, and
+  revokes at once.
+- The demo for Vinnie (sketches/gateway-demo.html) rebuilt with it: one
+  made-up website, two made-up keys (hints only), the public address
+  locked; a key made in the demo is plainly fake (`rvgw-demo-NOT-A-REAL-KEY`).
+  The demo's `PUT /admin/config` now reads the body's `config` as the
+  Gateway does (it kept the whole body before).
+
+Files: new `web/src/parts/security/` (`register.ts`, `draw.ts`, `words.ts`,
+`words.test.ts`, `security.css`); browser test `web/tests/security.spec.ts`
+(written, not run by the helper); `web/tests/demo.spec.ts` (Security now
+built), `caches.spec.ts` and `llama-cpp.spec.ts` (Security in the side
+list); demo `sketches/demo/data.ts`, `state.ts`, `placeholders.ts`,
+`README.md`, `sketches/gateway-demo.html`. `not-yet-built.txt` unchanged
+(S-20.25 is Settings > Gateway).
+
+Left: running the browser tests; lifting the lock with 19.1.
+
+## The owner's answer of 2026-11-28 (early morning): decision 622
+
+The Settings side-list item planned as "Gateway" (S-20.25, sprint 20) is
+named **General**: the whole app is the Gateway, so a "Gateway" item inside
+it is confusing. It holds the `[server]`, `[timeouts]`, `[local]`,
+`[downloads]`, `[hf]` and `[ui]` settings, home-network access, trust and
+the Stop button. SPEC-QUESTIONS row 63 for the spec side.
+
+Fixes after the 18.10 browser run and review:
+- The Security service read the public address's `error` only while
+  `failed`; the Gateway gives the lock's reason while `off` (18.8), so a
+  gateway.toml that turns it on now shows that reason on the card.
+- The lock is now in the service too: `PUBLIC_ADDRESS_LOCKED` and the
+  Gateway's words live in `web/src/services/security.ts`, and turning the
+  public address on is refused there with those words, nothing sent
+  (browser and panel alike); turning it off is unchanged.
+- The demo's planned "Gateway" Settings item is now "General" (decision
+  622), at `#/settings/general`.

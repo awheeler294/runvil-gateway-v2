@@ -26,7 +26,8 @@ updated. It follows the items of "A. Opus work" below.
   data and build step live beside it in sketches/, never in the Gateway or
   its page. Committed and pushed before sprint 18 starts. Profiles comes
   first, even if that leaves the demo short of time (the owner, 2026-11-27).
-- **Sprint 18, security:** 27 Security extras (7f), plus the Secrets and
+- **Sprint 18, security (done 2026-11-28, milestones 18.1 to 18.10; the public
+  address locked until 19.1):** 27 Security extras (7f), plus the Secrets and
   Security screens under Settings (part of 35; a sketch first for anything
   not in the mock, built behind the scenes meanwhile).
 - **Sprint 19 starts with (the owner, 2026-11-28, decisions 620 and 621):**

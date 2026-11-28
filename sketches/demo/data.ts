@@ -101,11 +101,22 @@ export const SAMPLE_SECRETS = {
   },
 } as const;
 
+/** The Security screen's made-up named keys (milestone 18.10): hints only. */
+export function sampleNamedKeys(): Json[] {
+  return [
+    { id: "demo0000000000a1", name: "Harness on the laptop", hint: "rvg…demo", scope: "stage", created_at: "2026-11-20T09:14:00Z", expires_at: "2027-02-18T00:00:00Z", expired: false, last_used_at: "2026-11-27T21:02:00Z" },
+    { id: "demo0000000000b2", name: "Home dashboard", hint: "rvg…dem2", scope: "read", created_at: "2026-10-02T18:40:00Z", expires_at: "2026-11-01T00:00:00Z", expired: true, last_used_at: "2026-10-31T23:58:00Z" },
+  ];
+}
+
+/** A new named key in the demo: plainly not a real one. */
+export const DEMO_NEW_KEY = "rvgw-demo-NOT-A-REAL-KEY";
+
 /** The settings file in effect, in TOML's shape (`GET /admin/config`'s `config`). */
 export function sampleConfig(): Json {
   return {
     "config-version": 0,
-    server: { api_key: "***", trust_loopback: true },
+    server: { api_key: "***", trust_loopback: true, cors_origins: ["https://notes.example.com"], public_tunnel: false },
     local: { max_loaded_models: 2, scan_dirs: [`${HOME}\\Models`] },
     hf: { token: "${HF_TOKEN_FOR_RUNVIL}" },
     tools: { web_search: {} },

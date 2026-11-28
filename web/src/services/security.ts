@@ -89,7 +89,7 @@ export interface PublicAddress {
   readonly state: TunnelState;
   /** The public address while `running`. */
   readonly address: string | null;
-  /** The reason while `failed`. */
+  /** The reason while `failed`, or why it was not started while locked (`off`, decision 621). */
   readonly error: string | null;
   /** Whether the page can turn it on: in a browser, not in Workshop's panel (S-3.21, S-20.25). */
   readonly canTurnOn: boolean;
@@ -131,7 +131,7 @@ export function readSecurity(config: unknown, pending: unknown, mode: Mode): Sec
       staged: server === undefined ? null : server["public_tunnel"] === true,
       state,
       address: state === "running" ? filled(at(tunnel, "address")) : null,
-      error: state === "failed" ? text(at(tunnel, "error"), null) : null,
+      error: state === "running" ? null : text(at(tunnel, "error"), null),
       canTurnOn: mode === "browser",
     },
   };
@@ -205,8 +205,19 @@ export type OriginOutcome = SettingsOutcome | { readonly kind: "invalid"; readon
 /** S-20.25's words in Workshop's panel, where the public address is never turned on (S-3.21). */
 export const TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
 
-/** What turning the public address on or off gave: a staging's outcome, or `panel` (nothing sent). */
-export type TunnelOutcome = SettingsOutcome | { readonly kind: "panel"; readonly message: string };
+/**
+ * Whether the public address is locked (decision 621, milestone 18.8): the
+ * Gateway refuses to turn it on until the wrong-key slow-down (19.1) is
+ * built, and the page refuses first, sending nothing. Lifting the lock in
+ * 19.1 is setting this to `false`.
+ */
+export const PUBLIC_ADDRESS_LOCKED = true;
+
+/** The Gateway's reason while it is locked, word for word (milestone 18.8). */
+export const LOCKED_REASON = "The public address is not available yet: it waits for the wrong-key slow-down.";
+
+/** What turning the public address on or off gave: a staging's outcome, or `locked` or `panel` (nothing sent). */
+export type TunnelOutcome = SettingsOutcome | { readonly kind: "locked" | "panel"; readonly message: string };
 
 // ---- The calls ----
 
@@ -221,6 +232,8 @@ export interface SecurityDeps {
   stageSetting(path: KeyPath, change: Change): Promise<SettingsOutcome>;
   /** How the page was opened. */
   mode(): Mode;
+  /** Whether the public address is locked (decision 621). */
+  locked(): boolean;
 }
 
 /** The Security screen's calls. */
@@ -278,6 +291,9 @@ export function securityService(deps: SecurityDeps): SecurityService {
     setPublicAddress(on) {
       // In Workshop's panel it is never turned on: refused here, nothing
       // sent (the Gateway's 403 `sign_in_required` stays a second guard).
+      if (on && deps.locked()) {
+        return Promise.resolve({ kind: "locked", message: LOCKED_REASON });
+      }
       if (on && deps.mode() !== "browser") {
         return Promise.resolve({ kind: "panel", message: TURN_ON_IN_BROWSER });
       }
@@ -323,4 +339,5 @@ export const security: SecurityService = securityService({
   report,
   stageSetting: (path, change) => settings.stage(path, change),
   mode: pageMode,
+  locked: () => PUBLIC_ADDRESS_LOCKED,
 });

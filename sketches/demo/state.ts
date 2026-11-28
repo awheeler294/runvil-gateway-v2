@@ -9,12 +9,14 @@ import {
   HOME,
   type Json,
   LOG_LINES,
+  DEMO_NEW_KEY,
   SAMPLE_SECRETS,
   nowSeconds,
   requestEntry,
   sampleConfig,
   sampleLibrary,
   sampleLogSources,
+  sampleNamedKeys,
   sampleRequests,
 } from "./data.ts";
 
@@ -49,6 +51,8 @@ const library = sampleLibrary();
 const loading = new Map<string, number>();
 let requests: Json[] = sampleRequests();
 let nextRequest = 5;
+let namedKeys: Json[] = sampleNamedKeys();
+let nextKey = 1;
 interface Job {
   id: number;
   source: string;
@@ -101,6 +105,34 @@ function changes(): Json[] {
     rows.push({ path, running: "(unchanged)", pending, applies: "apply", secret: true, staged_by: { kind: "page", name: null, via: "admin_api" }, restart_required: false, needs_secret: false });
   }
   return rows;
+}
+
+/** `GET /admin/config`'s `settings`: the web search key (18.9), the allowed websites and the public address (18.10, locked: off). */
+function settingsEntries(): Json {
+  const server = (live["server"] ?? {}) as Json;
+  return {
+    "tools.web_search.api_key": SAMPLE_SECRETS.webSearchKey,
+    "server.cors_origins": { value: server["cors_origins"] ?? [] },
+    "server.public_tunnel": { value: false, state: "off" },
+  };
+}
+
+/** Makes a named key in memory; the key shown once is plainly fake. */
+function createKey(body: unknown): Reply {
+  const asked = (body ?? {}) as Json;
+  const row = {
+    id: `demo00000000new${nextKey}`,
+    name: typeof asked["name"] === "string" ? asked["name"] : "New key",
+    hint: "rvg…-KEY",
+    scope: asked["scope"] === "read" || asked["scope"] === "stage" ? asked["scope"] : "admin",
+    created_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    expires_at: typeof asked["expires_at"] === "string" ? asked["expires_at"] : null,
+    expired: false,
+    last_used_at: null,
+  };
+  nextKey += 1;
+  namedKeys = [...namedKeys, row];
+  return { status: 201, body: { ...row, key: DEMO_NEW_KEY } };
 }
 
 function library_(): Json {
@@ -254,7 +286,7 @@ export function answer(asked: Asked): Reply | undefined {
   const call = `${method} ${path}`;
   switch (call) {
     case "GET /admin/config":
-      return ok({ config: copy(live), settings: { "tools.web_search.api_key": SAMPLE_SECRETS.webSearchKey }, revision: rev() });
+      return ok({ config: copy(live), settings: settingsEntries(), revision: rev() });
     case "GET /admin/hf/token":
       return ok({ ...SAMPLE_SECRETS.hfToken, revision: rev() });
     case "PUT /admin/hf/token":
@@ -265,7 +297,9 @@ export function answer(asked: Asked): Reply | undefined {
       return ok(SAMPLE_SECRETS.env);
     case "PUT /admin/config":
       if (body !== null && typeof body === "object") {
-        staged = copy(body as Json);
+        // The body is `{"config": <the document>}` (S-2.7).
+        const sent = (body as Json)["config"];
+        staged = copy(sent !== null && typeof sent === "object" ? (sent as Json) : (body as Json));
         revision += 1;
       }
       return ok({ staged: stagedFiles(), revision: rev() });
@@ -294,6 +328,10 @@ export function answer(asked: Asked): Reply | undefined {
       stagedKeys.clear();
       revision += 1;
       return ok({ reverted: stagedFiles(), revision: rev() });
+    case "GET /admin/api-keys":
+      return ok({ keys: namedKeys });
+    case "POST /admin/api-keys":
+      return createKey(body);
     case "GET /admin/profiles":
       return ok({ profiles: list(live["profile"]).map((entry) => entry["name"]) });
     case "POST /admin/switch-profile": {
@@ -392,6 +430,11 @@ export function answer(asked: Asked): Reply | undefined {
     doc["endpoint"] = [...rest, { id, protocol: sent["protocol"] ?? "openai", base_url: sent["base_url"] ?? "", api_key: "***" }];
     revision += 1;
     return ok({ staged: stagedFiles(), revision: rev(), endpoint: { id, status: "set", hint: DEMO_KEY_HINT, pending: "added" } });
+  }
+  if (method === "DELETE" && path.startsWith("/admin/api-keys/")) {
+    const id = decodeURIComponent(path.slice("/admin/api-keys/".length));
+    namedKeys = namedKeys.filter((key) => key["id"] !== id);
+    return ok({ revoked: id });
   }
   if (method === "DELETE" && path.startsWith("/admin/endpoints/")) {
     const id = decodeURIComponent(path.slice("/admin/endpoints/".length));

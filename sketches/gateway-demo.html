@@ -863,6 +863,318 @@
   -webkit-text-security: disc;
 }
 
+/* web/src/parts/security/security.css */
+.rv-secu-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  max-width: 780px;
+}
+.rv-secu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rv-secu-ctitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  flex: 1;
+}
+.rv-secu-cnote {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--faint2);
+  line-height: 1.6;
+}
+.rv-secu-none {
+  font-size: 12.5px;
+  color: var(--faint2);
+}
+.rv-secu-origins {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rv-secu-origin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+}
+.rv-secu-o {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.rv-secu-origin-added {
+  border-style: dashed;
+  border-color: rgba(232, 176, 106, 0.5);
+}
+.rv-secu-origin-removed {
+  opacity: 0.55;
+}
+.rv-secu-origin-removed .rv-secu-o {
+  text-decoration: line-through;
+}
+.rv-secu-x {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--faint2);
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-family: inherit;
+}
+.rv-secu-x:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rv-secu-addline {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.rv-secu-input {
+  width: 100%;
+  max-width: 360px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 7px 10px;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.rv-secu-input:focus {
+  border-color: rgba(255, 138, 30, 0.6);
+}
+.rv-secu-exp-in {
+  max-width: 200px;
+}
+.rv-secu-err {
+  color: #f0a0a0;
+  font-size: 12.5px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.rv-secu-chip {
+  font-size: 11px;
+  border-radius: 20px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+  font-family: inherit;
+}
+.rv-secu-chip-staged {
+  color: #e8b06a;
+  border-style: dashed;
+  border-color: rgba(232, 176, 106, 0.5);
+}
+.rv-secu-expired {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.4);
+}
+.rv-secu-scope {
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.rv-secu-switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: #2a3040;
+  border: 1px solid #3a4152;
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+}
+.rv-secu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #9aa2b4;
+  transition: left 0.15s;
+}
+.rv-secu-switch.rv-secu-on {
+  background: rgba(255, 138, 30, 0.35);
+  border-color: var(--accent-dim);
+}
+.rv-secu-switch.rv-secu-on::after {
+  left: 20px;
+  background: var(--accent);
+}
+.rv-secu-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rv-secu-state {
+  font-size: 11.5px;
+  border-radius: 20px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+.rv-secu-state-running {
+  color: #5fd08a;
+  border-color: rgba(75, 191, 115, 0.4);
+}
+.rv-secu-state-starting {
+  color: #8fb4ff;
+  border-color: rgba(77, 141, 254, 0.4);
+}
+.rv-secu-state-failed {
+  color: #f0a0a0;
+  border-color: rgba(224, 106, 106, 0.4);
+}
+.rv-secu-waiting {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: #e8b06a;
+}
+.rv-secu-addr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 12.5px;
+}
+.rv-secu-addr span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.rv-secu-warn,
+.rv-secu-errbox,
+.rv-secu-locked {
+  font-size: 12.5px;
+  margin-top: 10px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  line-height: 1.55;
+}
+.rv-secu-warn {
+  color: #e8b06a;
+  background: rgba(232, 176, 106, 0.07);
+  border: 1px solid rgba(232, 176, 106, 0.3);
+}
+.rv-secu-errbox {
+  color: #f0a0a0;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+}
+.rv-secu-locked {
+  color: var(--dim);
+  border: 1px dashed #4a5270;
+}
+.rv-secu-panel {
+  color: var(--dim);
+  font-size: 12.5px;
+  margin-top: 10px;
+  border: 1px dashed #4a5270;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.rv-secu-form {
+  border: 1px solid rgba(255, 138, 30, 0.35);
+  border-radius: 10px;
+  background: #10121b;
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.rv-secu-flabel {
+  display: block;
+  font-size: 12.5px;
+  color: var(--dim);
+  margin: 8px 0 5px;
+}
+.rv-secu-flabel:first-child {
+  margin-top: 0;
+}
+.rv-secu-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rv-secu-once {
+  border: 1px solid rgba(75, 191, 115, 0.45);
+  background: rgba(75, 191, 115, 0.06);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.rv-secu-key {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  color: #d9f5e3;
+}
+.rv-secu-oncenote {
+  font-size: 12.5px;
+  color: #e8b06a;
+}
+.rv-secu-keys {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 10px;
+}
+.rv-secu-keys th {
+  color: var(--faint2);
+  font-weight: 500;
+  font-size: 11px;
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.rv-secu-keys td {
+  padding: 8px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--dim);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.rv-secu-keys td.rv-secu-kname {
+  color: var(--text);
+  font-weight: 600;
+}
+.rv-secu-confirm {
+  border: 1px solid rgba(224, 106, 106, 0.35);
+  border-radius: 10px;
+  background: rgba(224, 106, 106, 0.05);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
 /* web/src/parts/system/caches.css */
 .rv-caches-card {
   border: 1px solid var(--line);
@@ -22308,10 +22620,17 @@ body.rv-demo .rv-frame {
       ]
     }
   };
+  function sampleNamedKeys() {
+    return [
+      { id: "demo0000000000a1", name: "Harness on the laptop", hint: "rvg…demo", scope: "stage", created_at: "2026-11-20T09:14:00Z", expires_at: "2027-02-18T00:00:00Z", expired: false, last_used_at: "2026-11-27T21:02:00Z" },
+      { id: "demo0000000000b2", name: "Home dashboard", hint: "rvg…dem2", scope: "read", created_at: "2026-10-02T18:40:00Z", expires_at: "2026-11-01T00:00:00Z", expired: true, last_used_at: "2026-10-31T23:58:00Z" }
+    ];
+  }
+  var DEMO_NEW_KEY = "rvgw-demo-NOT-A-REAL-KEY";
   function sampleConfig() {
     return {
       "config-version": 0,
-      server: { api_key: "***", trust_loopback: true },
+      server: { api_key: "***", trust_loopback: true, cors_origins: ["https://notes.example.com"], public_tunnel: false },
       local: { max_loaded_models: 2, scan_dirs: [`${HOME}\\Models`] },
       hf: { token: "${HF_TOKEN_FOR_RUNVIL}" },
       tools: { web_search: {} },
@@ -22429,6 +22748,8 @@ body.rv-demo .rv-frame {
   var loading = /* @__PURE__ */ new Map();
   var requests = sampleRequests();
   var nextRequest = 5;
+  var namedKeys = sampleNamedKeys();
+  var nextKey = 1;
   var downloads = [];
   var nextDownload = 1;
   var rev = () => `demo-revision-${revision}`;
@@ -22470,6 +22791,30 @@ body.rv-demo .rv-frame {
       rows3.push({ path, running: "(unchanged)", pending: pending2, applies: "apply", secret: true, staged_by: { kind: "page", name: null, via: "admin_api" }, restart_required: false, needs_secret: false });
     }
     return rows3;
+  }
+  function settingsEntries() {
+    const server = live["server"] ?? {};
+    return {
+      "tools.web_search.api_key": SAMPLE_SECRETS.webSearchKey,
+      "server.cors_origins": { value: server["cors_origins"] ?? [] },
+      "server.public_tunnel": { value: false, state: "off" }
+    };
+  }
+  function createKey(body) {
+    const asked2 = body ?? {};
+    const row2 = {
+      id: `demo00000000new${nextKey}`,
+      name: typeof asked2["name"] === "string" ? asked2["name"] : "New key",
+      hint: "rvg…-KEY",
+      scope: asked2["scope"] === "read" || asked2["scope"] === "stage" ? asked2["scope"] : "admin",
+      created_at: (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      expires_at: typeof asked2["expires_at"] === "string" ? asked2["expires_at"] : null,
+      expired: false,
+      last_used_at: null
+    };
+    nextKey += 1;
+    namedKeys = [...namedKeys, row2];
+    return { status: 201, body: { ...row2, key: DEMO_NEW_KEY } };
   }
   function library_() {
     return {
@@ -22610,7 +22955,7 @@ body.rv-demo .rv-frame {
     const call2 = `${method} ${path}`;
     switch (call2) {
       case "GET /admin/config":
-        return ok({ config: copy(live), settings: { "tools.web_search.api_key": SAMPLE_SECRETS.webSearchKey }, revision: rev() });
+        return ok({ config: copy(live), settings: settingsEntries(), revision: rev() });
       case "GET /admin/hf/token":
         return ok({ ...SAMPLE_SECRETS.hfToken, revision: rev() });
       case "PUT /admin/hf/token":
@@ -22621,7 +22966,8 @@ body.rv-demo .rv-frame {
         return ok(SAMPLE_SECRETS.env);
       case "PUT /admin/config":
         if (body !== null && typeof body === "object") {
-          staged = copy(body);
+          const sent = body["config"];
+          staged = copy(sent !== null && typeof sent === "object" ? sent : body);
           revision += 1;
         }
         return ok({ staged: stagedFiles(), revision: rev() });
@@ -22650,6 +22996,10 @@ body.rv-demo .rv-frame {
         stagedKeys.clear();
         revision += 1;
         return ok({ reverted: stagedFiles(), revision: rev() });
+      case "GET /admin/api-keys":
+        return ok({ keys: namedKeys });
+      case "POST /admin/api-keys":
+        return createKey(body);
       case "GET /admin/profiles":
         return ok({ profiles: list(live["profile"]).map((entry) => entry["name"]) });
       case "POST /admin/switch-profile": {
@@ -22747,6 +23097,11 @@ body.rv-demo .rv-frame {
       doc["endpoint"] = [...rest2, { id, protocol: sent["protocol"] ?? "openai", base_url: sent["base_url"] ?? "", api_key: "***" }];
       revision += 1;
       return ok({ staged: stagedFiles(), revision: rev(), endpoint: { id, status: "set", hint: DEMO_KEY_HINT, pending: "added" } });
+    }
+    if (method === "DELETE" && path.startsWith("/admin/api-keys/")) {
+      const id = decodeURIComponent(path.slice("/admin/api-keys/".length));
+      namedKeys = namedKeys.filter((key) => key["id"] !== id);
+      return ok({ revoked: id });
     }
     if (method === "DELETE" && path.startsWith("/admin/endpoints/")) {
       const id = decodeURIComponent(path.slice("/admin/endpoints/".length));
@@ -25552,11 +25907,11 @@ body.rv-demo .rv-frame {
   };
   function place(host) {
     let shown3;
-    return (key, draw15) => {
+    return (key, draw16) => {
       const text10 = JSON.stringify(key);
       if (text10 !== shown3) {
         shown3 = text10;
-        host.replaceChildren(...draw15());
+        host.replaceChildren(...draw16());
       }
     };
   }
@@ -26370,11 +26725,11 @@ body.rv-demo .rv-frame {
       return box;
     };
     const removeButton = () => {
-      const button12 = element("button", "rv-sec-danger", "Remove");
-      button12.type = "button";
-      button12.disabled = view.busy;
-      button12.addEventListener("click", () => void removeHf());
-      return button12;
+      const button13 = element("button", "rv-sec-danger", "Remove");
+      button13.type = "button";
+      button13.disabled = view.busy;
+      button13.addEventListener("click", () => void removeHf());
+      return button13;
     };
     const rowElement4 = (row2) => {
       const key = rowKey(row2);
@@ -26393,10 +26748,10 @@ body.rv-demo .rv-frame {
       if (offered.kind === "note") {
         actions.append(element("span", "rv-sec-envnote", offered.text));
       } else {
-        const button12 = element("button", offered.label === "Replace" ? "rv-sec-btn2" : "rv-sec-btn", offered.label);
-        button12.type = "button";
-        button12.addEventListener("click", () => openBox(row2));
-        actions.append(button12);
+        const button13 = element("button", offered.label === "Replace" ? "rv-sec-btn2" : "rv-sec-btn", offered.label);
+        button13.type = "button";
+        button13.addEventListener("click", () => openBox(row2));
+        actions.append(button13);
         if (offered.remove && !view.staged.has(key)) {
           actions.append(removeButton());
         }
@@ -26497,8 +26852,676 @@ body.rv-demo .rv-frame {
     mount: draw4
   });
 
+  // web/src/services/security.ts
+  var CONFIG4 = "/admin/config";
+  var PENDING3 = "/admin/config-pending";
+  var API_KEYS = "/admin/api-keys";
+  var ORIGINS = "server.cors_origins";
+  var TUNNEL = "server.public_tunnel";
+  var ORIGINS_PATH = ["server", "cors_origins"];
+  var TUNNEL_PATH = ["server", "public_tunnel"];
+  function isOrigin(text10) {
+    const rest2 = text10.startsWith("http://") ? text10.slice(7) : text10.startsWith("https://") ? text10.slice(8) : void 0;
+    if (rest2 === void 0) {
+      return false;
+    }
+    const colon = rest2.lastIndexOf(":");
+    const split = colon >= 0 && !rest2.endsWith("]");
+    const host = split ? rest2.slice(0, colon) : rest2;
+    const port = split ? rest2.slice(colon + 1) : null;
+    const bracketed = host.startsWith("[") && host.endsWith("]");
+    const hostOk = host !== "" && (bracketed || !/[[\]:]/.test(host)) && /^[A-Za-z0-9\-.[\]:]+$/.test(host);
+    const portOk = port === null || /^\+?[0-9]+$/.test(port) && Number(port) > 0 && Number(port) <= 65535;
+    return hostOk && portOk;
+  }
+  function originProblem(text10) {
+    return isOrigin(text10) ? null : `server.cors_origins: "${text10}" is not a website origin (scheme://host[:port], no path; "*" is not allowed)`;
+  }
+  function texts(value) {
+    return list2(value).filter((one) => typeof one === "string");
+  }
+  function tunnelState(value) {
+    return value === "starting" || value === "running" || value === "failed" ? value : "off";
+  }
+  function stagedServer(pending2) {
+    if (at(pending2, "pending") !== true) {
+      return void 0;
+    }
+    return objectOf(at(at(pending2, "config"), "server")) ?? {};
+  }
+  function readSecurity(config, pending2, mode2) {
+    const entries2 = at(config, "settings");
+    const origins = at(entries2, ORIGINS);
+    const tunnel = at(entries2, TUNNEL);
+    const server = stagedServer(pending2);
+    const state2 = tunnelState(at(tunnel, "state"));
+    return {
+      origins: texts(at(origins, "value")),
+      stagedOrigins: server === void 0 ? null : texts(server["cors_origins"]),
+      publicAddress: {
+        on: at(tunnel, "value") === true,
+        staged: server === void 0 ? null : server["public_tunnel"] === true,
+        state: state2,
+        address: state2 === "running" ? filled(at(tunnel, "address")) : null,
+        error: state2 === "running" ? null : text(at(tunnel, "error"), null),
+        canTurnOn: mode2 === "browser"
+      }
+    };
+  }
+  function scope(value) {
+    return value === "read" || value === "stage" ? value : "admin";
+  }
+  function keyRow(value) {
+    const id = filled(at(value, "id"));
+    if (id === null) {
+      return void 0;
+    }
+    return {
+      id,
+      name: text(at(value, "name"), ""),
+      hint: text(at(value, "hint"), ""),
+      scope: scope(at(value, "scope")),
+      createdAt: text(at(value, "created_at"), ""),
+      expiresAt: filled(at(value, "expires_at")),
+      expired: at(value, "expired") === true,
+      lastUsedAt: filled(at(value, "last_used_at"))
+    };
+  }
+  function readNamedKeys(value) {
+    const keys = at(value, "keys");
+    return Array.isArray(keys) ? keys.map(keyRow).filter((row2) => row2 !== void 0) : void 0;
+  }
+  var TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
+  var PUBLIC_ADDRESS_LOCKED = true;
+  var LOCKED_REASON = "The public address is not available yet: it waits for the wrong-key slow-down.";
+  function securityService(deps) {
+    function refused(answer2) {
+      const refusal = readRefusal(answer2);
+      if (refusal === void 0) {
+        deps.report(answer2);
+        return { kind: "failed" };
+      }
+      return { kind: "refused", refusal };
+    }
+    return {
+      async load() {
+        const [config, pending2] = await Promise.all([deps.ask(CONFIG4, false), deps.ask(PENDING3, false)]);
+        return readSecurity(config, pending2, deps.mode());
+      },
+      addOrigin(typed) {
+        const origin = typed.trim();
+        const problem = originProblem(origin);
+        if (problem !== null) {
+          return Promise.resolve({ kind: "invalid", message: problem });
+        }
+        return deps.stageSetting(ORIGINS_PATH, (current2) => {
+          const now = texts(current2);
+          return now.some((one) => one.toLowerCase() === origin.toLowerCase()) ? void 0 : [...now, origin];
+        });
+      },
+      removeOrigin(origin) {
+        return deps.stageSetting(ORIGINS_PATH, (current2) => {
+          const now = texts(current2);
+          return now.includes(origin) ? now.filter((one) => one !== origin) : void 0;
+        });
+      },
+      setPublicAddress(on) {
+        if (on && deps.locked()) {
+          return Promise.resolve({ kind: "locked", message: LOCKED_REASON });
+        }
+        if (on && deps.mode() !== "browser") {
+          return Promise.resolve({ kind: "panel", message: TURN_ON_IN_BROWSER });
+        }
+        return deps.stageSetting(TUNNEL_PATH, (current2) => current2 === true === on ? void 0 : on);
+      },
+      async listKeys() {
+        const value = await deps.ask(API_KEYS, true);
+        return value === void 0 ? void 0 : readNamedKeys(value);
+      },
+      async createKey(key) {
+        const body = JSON.stringify({ name: key.name, scope: key.scope, expires_at: key.expiresAt });
+        const answer2 = await deps.send("POST", API_KEYS, body);
+        if (answer2 === void 0 || answer2.status < 200 || answer2.status >= 300) {
+          return refused(answer2);
+        }
+        const made = jsonBody(answer2);
+        const row2 = keyRow(made);
+        const secret = filled(at(made, "key"));
+        if (row2 === void 0 || secret === null) {
+          deps.report({ status: answer2.status, body: "", contentType: null });
+          return { kind: "failed" };
+        }
+        return { kind: "created", key: secret, row: row2 };
+      },
+      async revokeKey(id) {
+        const answer2 = await deps.send("DELETE", `${API_KEYS}/${encodeURIComponent(id)}`, null);
+        return answer2 !== void 0 && answer2.status === 200 ? { kind: "revoked" } : refused(answer2);
+      }
+    };
+  }
+  var security = securityService({
+    ask(path, fresh) {
+      if (fresh) {
+        forget(path);
+      }
+      return get(path);
+    },
+    send,
+    report,
+    stageSetting: (path, change2) => settings.stage(path, change2),
+    mode: pageMode,
+    locked: () => PUBLIC_ADDRESS_LOCKED
+  });
+
+  // web/src/parts/security/words.ts
+  var NOTE2 = "Who besides this computer may reach the Gateway, and with which keys. Trusting programs on this computer and the home network stay under Gateway.";
+  var ORIGINS_NOTE = "Web apps at another address that may call the Gateway from a browser. They must always send a key; this computer's sign-in never applies to them. Changes take effect at Apply.";
+  var NO_ORIGINS = "None: only this computer's own pages may call the Gateway from a browser.";
+  var ORIGIN_PLACEHOLDER = "https://app.example.com or http://localhost:5173";
+  function originRows(security2) {
+    const staged2 = security2.stagedOrigins;
+    const rows3 = security2.origins.map((origin) => ({
+      origin,
+      mark: staged2 !== null && !staged2.includes(origin) ? "removed" : null
+    }));
+    for (const origin of staged2 ?? []) {
+      if (!security2.origins.includes(origin)) {
+        rows3.push({ origin, mark: "added" });
+      }
+    }
+    return rows3;
+  }
+  function originChip(mark2) {
+    return mark2 === "added" ? "Added, waiting for Apply" : mark2 === "removed" ? "Removed, waiting for Apply" : null;
+  }
+  var TUNNEL_NOTE = "A temporary address on the internet (through Cloudflare's free tunnel), so your models can be reached from anywhere. Off unless you turn it on. Every request through it needs an API key; this computer's sign-in never applies there.";
+  var TUNNEL_WARNING = "Anyone who has this address and one of your keys can use your models and change your settings. The address changes each time the tunnel starts. The first time, the Gateway downloads Cloudflare's program (about 30 MB).";
+  function stateWord(state2) {
+    switch (state2) {
+      case "starting":
+        return "Starting…";
+      case "running":
+        return "Running";
+      case "failed":
+        return "Failed";
+      case "off":
+        return "Off";
+    }
+  }
+  function tunnelView(address2, locked) {
+    const on = address2.staged ?? address2.on;
+    const cannot = locked || !address2.canTurnOn;
+    const disabled = !on && cannot;
+    const title = !disabled ? "" : locked ? LOCKED_REASON : TURN_ON_IN_BROWSER;
+    return {
+      on,
+      disabled,
+      title,
+      waiting: address2.staged !== null && address2.staged !== address2.on ? `Waiting for Apply: ${address2.staged ? "turn on" : "turn off"}.` : null,
+      locked: locked && address2.error !== LOCKED_REASON ? LOCKED_REASON : null,
+      error: address2.error,
+      address: address2.address,
+      warning: !locked && (on || address2.state !== "off") ? TUNNEL_WARNING : null,
+      panel: !locked && !address2.canTurnOn ? TURN_ON_IN_BROWSER : null
+    };
+  }
+  var KEYS_NOTE = "Give each program its own key, with a power level and an expiry date. Revoking one leaves the others working. The Gateway's own key (the one Workshop uses) is not listed here and can't be revoked.";
+  var SHOWN_ONCE = "Copy it now and give it to the program. You won't see it again.";
+  var NO_KEYS = "No named keys yet.";
+  var NAME_NEEDED = "Give the key a name (1 to 64 characters).";
+  function scopeWord(scope2) {
+    switch (scope2) {
+      case "read":
+        return "Read only";
+      case "stage":
+        return "Stage changes";
+      case "admin":
+        return "Full control";
+    }
+  }
+  var SCOPE_CHOICES = [
+    ["read", "Read only (read): look, chat, no changes"],
+    ["stage", "Stage changes (stage): propose settings, never apply them or add keys"],
+    ["admin", "Full control (admin): everything you can do"]
+  ];
+  var EXPIRY_CHOICES = [
+    ["Never", null],
+    ["In 30 days", 30],
+    ["In 90 days", 90],
+    ["In 1 year", 365]
+  ];
+  var DEFAULT_EXPIRY = "In 90 days";
+  function expiresAt(days, now) {
+    if (days === null) {
+      return null;
+    }
+    return new Date(now.getTime() + days * 864e5).toISOString().replace(/\.\d{3}Z$/, "Z");
+  }
+  function revokeQuestion(name) {
+    return `Revoke "${name}"? Any program using it stops working at once. This can't be undone; you can make a new key.`;
+  }
+  var two2 = (value) => String(value).padStart(2, "0");
+  function when(text10, withTime = true) {
+    const time = new Date(text10);
+    if (text10 === "" || Number.isNaN(time.getTime())) {
+      return text10;
+    }
+    const day = `${time.getFullYear()}-${two2(time.getMonth() + 1)}-${two2(time.getDate())}`;
+    return withTime ? `${day} ${two2(time.getHours())}:${two2(time.getMinutes())}` : day;
+  }
+  function keyCells(row2) {
+    return {
+      name: row2.name,
+      hint: row2.hint,
+      scope: scopeWord(row2.scope),
+      scopeCode: row2.scope,
+      created: when(row2.createdAt),
+      expires: row2.expiresAt === null ? "Never" : when(row2.expiresAt, false),
+      expired: row2.expired,
+      lastUsed: row2.lastUsedAt === null ? "Never" : when(row2.lastUsedAt)
+    };
+  }
+
+  // web/src/parts/security/draw.ts
+  function stagingMessage(outcome2) {
+    switch (outcome2.kind) {
+      case "staged":
+      case "unchanged":
+        return null;
+      case "stale":
+      case "invalid":
+      case "locked":
+      case "panel":
+        return outcome2.message;
+      case "refused":
+        return outcome2.refusal.problems[0]?.message ?? outcome2.refusal.message;
+      case "failed":
+        return "The change was not staged.";
+    }
+  }
+  function button3(className, text10, onClick, disabled = false) {
+    const made = element("button", className, text10);
+    made.type = "button";
+    made.disabled = disabled;
+    made.addEventListener("click", onClick);
+    return made;
+  }
+  function card2(title, note, ...head2) {
+    const made = element("div", "rv-secu-card");
+    const top = element("div", "rv-secu-head");
+    top.append(element("span", "rv-secu-ctitle", title), ...head2);
+    made.append(top, element("p", "rv-secu-cnote", note));
+    return made;
+  }
+  function draw5(host) {
+    const place2 = element("div", "rv-security");
+    host.append(place2);
+    const view = { security: null, keys: null, originMessage: null, tunnelMessage: null, form: false, formMessage: null, revoking: null, busy: false };
+    let shown3 = null;
+    let closed = false;
+    const originInput = element("input", "rv-secu-input rv-secu-origin-in");
+    originInput.type = "text";
+    originInput.placeholder = ORIGIN_PLACEHOLDER;
+    originInput.autocomplete = "off";
+    originInput.spellcheck = false;
+    originInput.setAttribute("aria-label", "Website to allow");
+    originInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !view.busy) {
+        event.preventDefault();
+        void addOrigin();
+      }
+    });
+    const nameInput = element("input", "rv-secu-input rv-secu-name-in");
+    nameInput.type = "text";
+    nameInput.id = "rv-secu-name";
+    nameInput.maxLength = 64;
+    nameInput.autocomplete = "off";
+    nameInput.placeholder = "for example: Harness on the desktop";
+    const scopeSelect = element("select", "rv-secu-input rv-secu-scope-in");
+    scopeSelect.id = "rv-secu-scope";
+    for (const [value, label] of SCOPE_CHOICES) {
+      const option = element("option", "", label);
+      option.value = value;
+      scopeSelect.append(option);
+    }
+    const expirySelect = element("select", "rv-secu-input rv-secu-exp-in");
+    expirySelect.id = "rv-secu-exp";
+    for (const [label] of EXPIRY_CHOICES) {
+      const option = element("option", "", label);
+      option.value = label;
+      expirySelect.append(option);
+    }
+    const reloadSecurity = async (fresh = false) => {
+      if (fresh) {
+        forget(CONFIG4);
+        forget(PENDING3);
+      }
+      const read2 = await security.load();
+      if (!closed) {
+        view.security = read2;
+        render();
+      }
+    };
+    const reloadKeys = async () => {
+      const read2 = await security.listKeys();
+      if (!closed) {
+        view.keys = read2;
+        render();
+      }
+    };
+    const staging = async (run, slot) => {
+      view.busy = true;
+      render();
+      const outcome2 = await run();
+      view.busy = false;
+      view[slot] = stagingMessage(outcome2);
+      await reloadSecurity(true);
+      return outcome2.kind === "staged" || outcome2.kind === "unchanged";
+    };
+    async function addOrigin() {
+      if (await staging(() => security.addOrigin(originInput.value), "originMessage")) {
+        originInput.value = "";
+        render();
+      }
+    }
+    const createKey2 = async () => {
+      const name = nameInput.value.trim();
+      if (name === "") {
+        view.formMessage = NAME_NEEDED;
+        render();
+        return;
+      }
+      const days = EXPIRY_CHOICES.find(([label]) => label === expirySelect.value)?.[1] ?? null;
+      view.busy = true;
+      render();
+      const outcome2 = await security.createKey({ name, scope: scopeSelect.value, expiresAt: expiresAt(days, /* @__PURE__ */ new Date()) });
+      view.busy = false;
+      if (closed) {
+        return;
+      }
+      if (outcome2.kind === "created") {
+        shown3 = { name: outcome2.row.name, key: outcome2.key };
+        view.form = false;
+        view.formMessage = null;
+      } else {
+        view.formMessage = outcome2.kind === "refused" ? outcome2.refusal.problems[0]?.message ?? outcome2.refusal.message : "The key was not made.";
+      }
+      await reloadKeys();
+    };
+    const revoke = async (id) => {
+      view.busy = true;
+      render();
+      const outcome2 = await security.revokeKey(id);
+      view.busy = false;
+      view.revoking = null;
+      if (outcome2.kind === "revoked") {
+        notify("success", "Key revoked.");
+      } else if (outcome2.kind === "refused") {
+        notify("error", outcome2.refusal.message);
+      }
+      await reloadKeys();
+    };
+    const originsCard = (read2) => {
+      const made = card2("Allowed websites", ORIGINS_NOTE);
+      const list3 = element("div", "rv-secu-origins");
+      const rows3 = originRows(read2);
+      for (const row2 of rows3) {
+        const line3 = element("div", `rv-secu-origin${row2.mark === null ? "" : ` rv-secu-origin-${row2.mark}`}`);
+        line3.dataset["origin"] = row2.origin;
+        line3.append(element("span", "rv-secu-o", row2.origin));
+        const chip3 = originChip(row2.mark);
+        if (chip3 !== null) {
+          line3.append(element("span", "rv-secu-chip rv-secu-chip-staged", chip3));
+        }
+        if (row2.mark !== "removed") {
+          line3.append(button3("rv-secu-x", "Remove", () => void staging(() => security.removeOrigin(row2.origin), "originMessage"), view.busy));
+        }
+        list3.append(line3);
+      }
+      if (rows3.length === 0) {
+        list3.append(element("div", "rv-secu-none", NO_ORIGINS));
+      }
+      const add = element("div", "rv-secu-addline");
+      add.append(originInput, button3("rv-sec-btn", "Add", () => void addOrigin(), view.busy));
+      made.append(list3, add);
+      if (view.originMessage !== null) {
+        const message = element("div", "rv-secu-err", view.originMessage);
+        message.setAttribute("role", "alert");
+        made.append(message);
+      }
+      return made;
+    };
+    const tunnelCard = (read2) => {
+      const shownCard = tunnelView(read2.publicAddress, PUBLIC_ADDRESS_LOCKED);
+      const state2 = read2.publicAddress.state;
+      const toggle2 = element("button", `rv-secu-switch${shownCard.on ? " rv-secu-on" : ""}`);
+      toggle2.type = "button";
+      toggle2.setAttribute("role", "switch");
+      toggle2.setAttribute("aria-checked", String(shownCard.on));
+      toggle2.setAttribute("aria-label", "Public address");
+      toggle2.disabled = shownCard.disabled || view.busy;
+      if (shownCard.title !== "") {
+        toggle2.title = shownCard.title;
+      }
+      toggle2.addEventListener("click", () => void staging(() => security.setPublicAddress(!shownCard.on), "tunnelMessage"));
+      const made = card2("Public address", TUNNEL_NOTE, element("span", `rv-secu-state rv-secu-state-${state2}`, stateWord(state2)), toggle2);
+      made.dataset["card"] = "tunnel";
+      if (shownCard.waiting !== null) {
+        made.append(element("p", "rv-secu-waiting", shownCard.waiting));
+      }
+      if (shownCard.locked !== null) {
+        made.append(element("div", "rv-secu-locked", shownCard.locked));
+      }
+      if (shownCard.address !== null) {
+        const address2 = shownCard.address;
+        const line3 = element("div", "rv-secu-addr");
+        line3.append(element("span", "", address2), button3("rv-sec-btn2", "Copy", () => void navigator.clipboard?.writeText(address2).catch(() => void 0)));
+        made.append(line3);
+      }
+      if (shownCard.error !== null) {
+        made.append(element("div", "rv-secu-errbox", shownCard.error));
+      }
+      if (shownCard.warning !== null) {
+        made.append(element("div", "rv-secu-warn", shownCard.warning));
+      }
+      if (shownCard.panel !== null) {
+        made.append(element("div", "rv-secu-panel", shownCard.panel));
+      }
+      if (view.tunnelMessage !== null) {
+        const message = element("div", "rv-secu-err", view.tunnelMessage);
+        message.setAttribute("role", "alert");
+        made.append(message);
+      }
+      return made;
+    };
+    const newKeyForm = () => {
+      const form = element("div", "rv-secu-form");
+      const label = (text10, input) => {
+        const made = element("label", "rv-secu-flabel", text10);
+        made.htmlFor = input.id;
+        return made;
+      };
+      form.append(label("Name (which program it's for)", nameInput), nameInput, label("Power level", scopeSelect), scopeSelect, label("Expires", expirySelect), expirySelect);
+      if (view.formMessage !== null) {
+        const message = element("div", "rv-secu-err", view.formMessage);
+        message.setAttribute("role", "alert");
+        form.append(message);
+      }
+      const buttons = element("div", "rv-secu-btns");
+      buttons.append(
+        button3("rv-sec-btn", "Create key", () => void createKey2(), view.busy),
+        button3("rv-sec-btn2", "Cancel", () => {
+          view.form = false;
+          view.formMessage = null;
+          render();
+        }, view.busy)
+      );
+      form.append(buttons);
+      return form;
+    };
+    const onceBox = (made) => {
+      const box = element("div", "rv-secu-once");
+      box.append(element("b", "", `Your new key for "${made.name}"`), element("div", "rv-secu-key", made.key), element("div", "rv-secu-oncenote", SHOWN_ONCE));
+      const buttons = element("div", "rv-secu-btns");
+      const copy3 = button3("rv-sec-btn", "Copy", () => {
+        void navigator.clipboard?.writeText(made.key).then(
+          () => {
+            copy3.textContent = "Copied";
+          },
+          () => void 0
+        );
+      });
+      buttons.append(
+        copy3,
+        button3("rv-sec-btn2", "Done", () => {
+          forgetKey();
+          render();
+        })
+      );
+      box.append(buttons);
+      return box;
+    };
+    const keyTable = (keys) => {
+      const table2 = element("table", "rv-secu-keys");
+      const head2 = element("tr", "");
+      for (const title of ["Name", "Key", "Power", "Created", "Expires", "Last used", ""]) {
+        head2.append(element("th", "", title));
+      }
+      table2.append(head2);
+      for (const row2 of keys) {
+        const cells = keyCells(row2);
+        const line3 = element("tr", "rv-secu-keyrow");
+        line3.dataset["key"] = row2.id;
+        const scope2 = element("span", "rv-secu-chip rv-secu-scope", cells.scope);
+        scope2.title = cells.scopeCode;
+        const scopeCell = element("td", "");
+        scopeCell.append(scope2);
+        const expires = element("td", "rv-secu-expires", cells.expires);
+        if (cells.expired) {
+          expires.append(" ", element("span", "rv-secu-chip rv-secu-expired", "Expired"));
+        }
+        const act = element("td", "");
+        act.append(
+          button3("rv-sec-danger", "Revoke", () => {
+            view.revoking = row2.id;
+            render();
+          }, view.busy)
+        );
+        line3.append(element("td", "rv-secu-kname", cells.name), element("td", "rv-sec-mono", cells.hint), scopeCell, element("td", "", cells.created), expires, element("td", "", cells.lastUsed), act);
+        table2.append(line3);
+        if (view.revoking === row2.id) {
+          const ask = element("tr", "rv-secu-askrow");
+          const cell2 = element("td", "");
+          cell2.colSpan = 7;
+          const confirm = element("div", "rv-secu-confirm", revokeQuestion(row2.name));
+          confirm.setAttribute("role", "alert");
+          const buttons = element("div", "rv-secu-btns");
+          buttons.append(
+            button3("rv-sec-danger rv-secu-dorevoke", "Revoke", () => void revoke(row2.id), view.busy),
+            button3("rv-sec-btn2", "Cancel", () => {
+              view.revoking = null;
+              render();
+            }, view.busy)
+          );
+          confirm.append(buttons);
+          cell2.append(confirm);
+          ask.append(cell2);
+          table2.append(ask);
+        }
+      }
+      if (keys.length === 0) {
+        const line3 = element("tr", "");
+        const cell2 = element("td", "rv-secu-none", NO_KEYS);
+        cell2.colSpan = 7;
+        line3.append(cell2);
+        table2.append(line3);
+      }
+      return table2;
+    };
+    const keysCard = () => {
+      const add = button3(
+        "rv-sec-btn2 rv-secu-newkey",
+        "＋ New key",
+        () => {
+          nameInput.value = "";
+          scopeSelect.value = "read";
+          expirySelect.value = DEFAULT_EXPIRY;
+          view.form = true;
+          view.formMessage = null;
+          render();
+          nameInput.focus();
+        },
+        view.form || shown3 !== null || view.busy
+      );
+      const made = card2("Named keys", KEYS_NOTE, add);
+      made.dataset["card"] = "keys";
+      if (view.form) {
+        made.append(newKeyForm());
+      }
+      if (shown3 !== null) {
+        made.append(onceBox(shown3));
+      }
+      if (view.keys === null) {
+        made.append(element("p", "rv-secu-none", "Reading the keys…"));
+      } else if (view.keys !== void 0) {
+        made.append(keyTable(view.keys));
+      }
+      return made;
+    };
+    function forgetKey() {
+      if (shown3 !== null) {
+        shown3.key = "";
+      }
+      shown3 = null;
+    }
+    function render() {
+      if (closed) {
+        return;
+      }
+      const parts2 = [element("h2", "rv-sec-title", "Security"), element("p", "rv-sec-note", NOTE2)];
+      const read2 = view.security;
+      if (read2 === null) {
+        parts2.push(element("p", "rv-sec-note", "Reading the settings…"));
+      } else {
+        parts2.push(originsCard(read2), tunnelCard(read2));
+      }
+      parts2.push(keysCard());
+      place2.replaceChildren(...parts2);
+    }
+    render();
+    void reloadSecurity();
+    void reloadKeys();
+    let dirty = null;
+    const unwatch = changes2.watch((now) => {
+      if (now.known && dirty !== null && dirty !== now.dirty) {
+        void reloadSecurity(true);
+      }
+      if (now.known) {
+        dirty = now.dirty;
+      }
+    });
+    return () => {
+      closed = true;
+      unwatch();
+      forgetKey();
+      originInput.value = "";
+      nameInput.value = "";
+      place2.replaceChildren();
+    };
+  }
+
+  // web/src/parts/security/register.ts
+  registerPart({
+    slot: "settings",
+    key: "security",
+    label: "Security",
+    order: 50,
+    modes: ["browser", "panel"],
+    mount: draw5
+  });
+
   // web/src/parts/system/caches-card.ts
-  function button3(className, words, focus, act, disabled = false) {
+  function button4(className, words, focus, act, disabled = false) {
     const made = element("button", className, words);
     made.type = "button";
     made.disabled = disabled;
@@ -26554,7 +27577,7 @@ body.rv-demo .rv-frame {
     const size3 = element("td", "rv-cache-r");
     size3.append(element("span", "rv-cache-size", row2.size));
     if (row2.contentsButton !== null) {
-      size3.append(" ", button3("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
+      size3.append(" ", button4("rv-cache-contents rv-caches-btn2 rv-caches-small", row2.contentsButton, `contents:${row2.key}`, () => act({ does: "contents", key: row2.key })));
     }
     line3.append(tick, name, size3);
     if (row2.contents === null) {
@@ -26582,24 +27605,24 @@ body.rv-demo .rv-frame {
     }
     const actions = element("div", "rv-caches-question-actions");
     actions.append(
-      button3("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
-      button3("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
+      button4("rv-caches-yes rv-caches-danger", "Delete", "yes", () => act({ does: "yes" })),
+      button4("rv-caches-no rv-caches-btn2", "Cancel", "no", () => act({ does: "no" }))
     );
     box.append(said, actions);
     return box;
   }
   function cachesCard(view, act) {
-    const card2 = element("section", "rv-caches-card");
+    const card3 = element("section", "rv-caches-card");
     const title = element("h3", "rv-caches-title");
     title.append(element("span", "rv-caches-heading", "Caches"));
     if (view.free !== null) {
       title.append(element("span", "rv-caches-pill rv-caches-free", view.free));
     }
-    title.append(button3("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
-    card2.append(title);
+    title.append(button4("rv-caches-refresh rv-caches-btn2", view.refreshButton, "refresh", () => act({ does: "refresh" }), view.busy));
+    card3.append(title);
     for (const words of [view.status, view.refreshing]) {
       if (words !== null) {
-        card2.append(element("div", "rv-caches-status", words));
+        card3.append(element("div", "rv-caches-status", words));
       }
     }
     if (view.rows.length > 0) {
@@ -26616,21 +27639,21 @@ body.rv-demo .rv-frame {
         total.append(element("td", ""), label, size3);
         table2.append(total);
       }
-      card2.append(table2);
+      card3.append(table2);
     }
     const actions = element("div", "rv-caches-actions");
-    actions.append(button3("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
-    card2.append(actions);
+    actions.append(button4("rv-caches-clear rv-caches-danger", "Clear", "clear", () => act({ does: "clear" }), !view.canClear));
+    card3.append(actions);
     if (view.question !== null) {
-      card2.append(question2(view.question, act));
+      card3.append(question2(view.question, act));
     }
     if (view.outcome !== null) {
       const shown3 = element("div", `rv-caches-outcome ${view.outcome.kind === "ok" ? "rv-caches-done" : "rv-caches-warn"}`);
       shown3.setAttribute("role", "status");
       shown3.append(...view.outcome.lines.map((line3) => element("div", "rv-caches-outcome-line", line3)));
-      card2.append(shown3);
+      card3.append(shown3);
     }
-    return card2;
+    return card3;
   }
 
   // web/src/parts/system/caches-read.ts
@@ -26643,7 +27666,7 @@ body.rv-demo .rv-frame {
   function count2(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
   }
-  function texts(value) {
+  function texts2(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
   function readRow5(value) {
@@ -26655,8 +27678,8 @@ body.rv-demo .rv-frame {
     return {
       key,
       group: text5(row2.group) ?? "",
-      paths: texts(row2.paths),
-      measuredPaths: texts(row2.measured_paths),
+      paths: texts2(row2.paths),
+      measuredPaths: texts2(row2.measured_paths),
       size: count2(row2.size_bytes) ?? 0,
       entries: count2(row2.entry_count) ?? 0,
       present: row2.present === true,
@@ -26700,7 +27723,7 @@ body.rv-demo .rv-frame {
     if (result === void 0 || key === null) {
       return void 0;
     }
-    return { key, freed: count2(result.freed_bytes) ?? 0, errors: texts(result.errors) };
+    return { key, freed: count2(result.freed_bytes) ?? 0, errors: texts2(result.errors) };
   }
   function readCleared(value) {
     const answer2 = fields2(value);
@@ -27019,18 +28042,18 @@ body.rv-demo .rv-frame {
     const now = document.activeElement;
     return now instanceof HTMLElement && place2.contains(now) ? now.dataset["focus"] : void 0;
   }
-  function draw5(host) {
+  function draw6(host) {
     const place2 = element("div", "rv-caches-place");
     host.append(place2);
     let wanted;
-    const show = (card2) => {
+    const show = (card3) => {
       const now = document.activeElement;
       if (now !== null && now !== document.body && !place2.contains(now)) {
         wanted = void 0;
       } else {
         wanted = focused2(place2) ?? wanted;
       }
-      place2.replaceChildren(card2);
+      place2.replaceChildren(card3);
       const again = wanted === void 0 ? null : place2.querySelector(`[data-focus="${CSS.escape(wanted)}"]`);
       if (again !== null && !again.disabled) {
         again.focus();
@@ -27047,7 +28070,7 @@ body.rv-demo .rv-frame {
     label: "System",
     order: 10,
     modes: ["browser", "panel"],
-    mount: draw5
+    mount: draw6
   });
 
   // web/src/parts/vram/register.ts
@@ -27303,21 +28326,21 @@ body.rv-demo .rv-frame {
   function signInWords(kind2) {
     return SIGN_IN[kind2];
   }
-  function signIn(security) {
-    if (!Array.isArray(security)) {
+  function signIn(security2) {
+    if (!Array.isArray(security2)) {
       return "unknown";
     }
-    if (security.length === 0) {
+    if (security2.length === 0) {
       return "open";
     }
-    const cookieOnly = security.every((one) => {
+    const cookieOnly = security2.every((one) => {
       const entry = fields4(one);
       return entry !== void 0 && Object.keys(entry).length === 1 && "cookie" in entry;
     });
     if (cookieOnly) {
       return "cookie-only";
     }
-    const optional = security.some((one) => {
+    const optional = security2.some((one) => {
       const entry = fields4(one);
       return entry !== void 0 && Object.keys(entry).length === 0;
     });
@@ -28235,7 +29258,7 @@ ${sent.body}`;
     let status2 = null;
     const open = /* @__PURE__ */ new Set();
     const openSections = /* @__PURE__ */ new Set();
-    const draw15 = () => {
+    const draw16 = () => {
       if (stopped || doc === void 0) {
         return;
       }
@@ -28251,7 +29274,7 @@ ${sent.body}`;
       }
       const groups = kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes }));
       const cards2 = sections.map((section) => ({ ...section, open: words !== "" || openSections.has(section.name) }));
-      const opens = tab === "routes" ? groups.map((group) => group.open) : cards2.map((card2) => card2.open);
+      const opens = tab === "routes" ? groups.map((group) => group.open) : cards2.map((card3) => card3.open);
       show({
         kind: "shown",
         doc,
@@ -28283,7 +29306,7 @@ ${sent.body}`;
         status2 = null;
       }
     };
-    const trying = trySession(deps.tryIt, () => draw15(), place2);
+    const trying = trySession(deps.tryIt, () => draw16(), place2);
     const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
     show({ kind: "waiting" });
     void deps.schema().then((value) => {
@@ -28296,7 +29319,7 @@ ${sent.body}`;
       if (first !== void 0) {
         openSections.add(first.name);
       }
-      draw15();
+      draw16();
     });
     void deps.describe().then((value) => {
       if (stopped) {
@@ -28311,7 +29334,7 @@ ${sent.body}`;
       if (first !== void 0) {
         open.add(first.name);
       }
-      draw15();
+      draw16();
     });
     return {
       press(press) {
@@ -28393,7 +29416,7 @@ ${sent.body}`;
         if (opened3 !== before) {
           trying.close();
         }
-        draw15();
+        draw16();
       },
       stop() {
         stopped = true;
@@ -28464,7 +29487,7 @@ ${sent.body}`;
     ["header", "Headers"]
   ];
   var LEFT_OUT = "Left out: it carries a key, and keys are never typed here.";
-  function button4(className, words, act) {
+  function button5(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.addEventListener("click", act);
@@ -28472,7 +29495,7 @@ ${sent.body}`;
   }
   function helpWithLink(words, label, press, after = "") {
     const help = element("div", "rv-try-help", words);
-    help.append(button4("rv-try-link", label, press));
+    help.append(button5("rv-try-link", label, press));
     if (after !== "") {
       help.append(after);
     }
@@ -28539,7 +29562,7 @@ ${sent.body}`;
   function whyBox(why2, act) {
     const box = element("div", `rv-try-why rv-try-${why2.tone}`, why2.words);
     if (why2.link !== void 0) {
-      box.append(" ", button4("rv-try-link", why2.link.label, () => act({ does: "try-reread" })), why2.link.after);
+      box.append(" ", button5("rv-try-link", why2.link.label, () => act({ does: "try-reread" })), why2.link.after);
     }
     if (why2.items !== void 0) {
       const list3 = element("ul", "rv-try-fix");
@@ -28561,7 +29584,7 @@ ${sent.body}`;
       element("span", "rv-try-ms", answer2.ms)
     );
     if (answer2.body !== null) {
-      head2.append(button4("rv-try-btn rv-try-copy", copied ? "Copied" : "Copy", () => act({ does: "try-copy" })));
+      head2.append(button5("rv-try-btn rv-try-copy", copied ? "Copied" : "Copy", () => act({ does: "try-copy" })));
     }
     box.append(head2);
     if (answer2.why !== null) {
@@ -28581,11 +29604,11 @@ ${sent.body}`;
     head2.append(
       element("span", "rv-try-title", "Try it"),
       element("span", `rv-try-signin rv-try-pill-${trying.pill}`, PILL[trying.pill]),
-      button4("rv-try-btn rv-try-close", "Close", () => act({ does: "try-close" }))
+      button5("rv-try-btn rv-try-close", "Close", () => act({ does: "try-close" }))
     );
     box.append(head2);
     const values = { ...trying.values };
-    const send2 = button4("rv-try-send", "Send", () => act({ does: "try-send" }));
+    const send2 = button5("rv-try-send", "Send", () => act({ does: "try-send" }));
     const address2 = element("span", "rv-try-addr");
     let bodyError = null;
     const update = () => {
@@ -28654,7 +29677,7 @@ ${sent.body}`;
       return opened(route, trying, act);
     }
     const row2 = element("div", "rv-try-row");
-    const open = button4("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
+    const open = button5("rv-try-open", "Try it", () => act({ does: "try", key: route.key }));
     let hint = CHANGING_HINT;
     if (verdict.kind === "reading") {
       hint = READING_HINT;
@@ -28666,14 +29689,14 @@ ${sent.body}`;
   }
 
   // web/src/screens/api/draw-view.ts
-  var NOTE2 = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly. Open a route and press Try it to send it to this Gateway and see the real answer.";
+  var NOTE3 = "Every route this Gateway answers and every setting it reads, described from its own code, so this always matches what this Gateway does. For people and programs that use the Gateway directly. Open a route and press Try it to send it to this Gateway and see the real answer.";
   var PLACEHOLDER = {
     routes: "Filter by address, name or words",
     settings: "Filter by section, setting or words"
   };
   var EXPAND_ALL = "Expand all";
   var COLLAPSE_ALL = "Collapse all";
-  function button5(className, words, act) {
+  function button6(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.addEventListener("click", act);
@@ -28736,7 +29759,7 @@ ${sent.body}`;
     }
     const tabs = element("div", "rv-api-status-tabs");
     for (const answer2 of route.answers) {
-      const one = button5(
+      const one = button6(
         `rv-api-st${answer2.status === status2 ? " rv-on" : ""}`,
         answer2.label,
         () => act({ does: "answer", key: route.key, status: answer2.status })
@@ -28914,8 +29937,8 @@ ${sent.body}`;
     if (newTab !== null) {
       head2.append(newTabLink(newTab));
     }
-    const routesTab = button5("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
-    const settingsTab = button5("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
+    const routesTab = button6("rv-api-tab", "", () => act({ does: "tab", tab: "routes" }));
+    const settingsTab = button6("rv-api-tab", "Settings reference", () => act({ does: "tab", tab: "settings" }));
     const tabs = element("div", "rv-api-tabs");
     tabs.append(routesTab, settingsTab);
     const input = element("input", "rv-api-filter");
@@ -28924,15 +29947,15 @@ ${sent.body}`;
     input.addEventListener("input", () => act({ does: "filter", text: input.value }));
     const search2 = element("label", "rv-api-search");
     search2.append(magnifier(), input);
-    const expand = button5("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
-    const collapse = button5("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
+    const expand = button6("rv-api-fold-btn", EXPAND_ALL, () => act({ does: "all", open: true }));
+    const collapse = button6("rv-api-fold-btn", COLLAPSE_ALL, () => act({ does: "all", open: false }));
     const fold = element("span", "rv-api-fold");
     fold.append(expand, collapse);
     const count6 = element("span", "rv-api-count");
     const tools = element("div", "rv-api-tools");
     tools.append(tabs, search2, fold, count6);
     const list3 = element("div", "rv-api-list");
-    wrap2.append(head2, element("p", "rv-api-note", NOTE2), tools, list3);
+    wrap2.append(head2, element("p", "rv-api-note", NOTE3), tools, list3);
     host.replaceChildren(wrap2);
     return (view) => {
       version.textContent = `version ${view.doc.version}`;
@@ -28976,7 +29999,7 @@ ${sent.body}`;
     schema: () => call("GET", "/admin/schema"),
     tryIt: { send: tryRoute, copy: copy2, signedIn: live2, revision: revision2, changed: () => void changes2.refresh() }
   };
-  function draw6(host, context) {
+  function draw7(host, context) {
     const onDocs = context.onDocs === true;
     const own3 = onDocs ? host : element("div", "rv-api-screen");
     if (!onDocs) {
@@ -29009,21 +30032,21 @@ ${sent.body}`;
     menu: { label: "API", icon: "{}", order: 50 },
     modes: ["browser", "panel"],
     alsoOnDocs: true,
-    render: draw6
+    render: draw7
   });
 
   // web/src/services/system.ts
   function readMemory(system) {
     const cards2 = field(system, "gpus");
-    let card2;
+    let card3;
     if (Array.isArray(cards2)) {
       const first = cards2[0];
-      card2 = cards2.length === 0 ? null : {
+      card3 = cards2.length === 0 ? null : {
         free: amount(field(first, "free_bytes")) ?? null,
         total: amount(field(first, "total_bytes")) ?? null
       };
     }
-    return { card: card2, ramFree: amount(field(field(system, "ram"), "free_bytes")) };
+    return { card: card3, ramFree: amount(field(field(system, "ram"), "free_bytes")) };
   }
   function merged(last, next) {
     return {
@@ -29387,11 +30410,11 @@ ${sent.body}`;
     return size3 !== null && size3 * OVERHEAD > total;
   }
   function recommended(versions, memory2) {
-    const card2 = memory2.card;
-    if (card2 === null || card2 === void 0) {
+    const card3 = memory2.card;
+    if (card3 === null || card3 === void 0) {
       return null;
     }
-    for (const room of [card2.free, card2.total]) {
+    for (const room of [card3.free, card3.total]) {
       if (room === null) {
         continue;
       }
@@ -30986,7 +32009,7 @@ ${sent.body}`;
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG7 = null;
+    let CONFIG8 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -31111,7 +32134,7 @@ ${sent.body}`;
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG7 = freeze(cfg);
+      CONFIG8 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -31407,7 +32430,7 @@ ${sent.body}`;
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG7);
+        hook.call(DOMPurify, currentNode, data, CONFIG8);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -31770,7 +32793,7 @@ ${sent.body}`;
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG7 = null;
+      CONFIG8 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -31778,7 +32801,7 @@ ${sent.body}`;
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG7) _parseConfig({});
+      if (!CONFIG8) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -33436,13 +34459,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return null;
     }
   }
-  function wrapWide(card2) {
-    const document2 = card2.ownerDocument;
+  function wrapWide(card3) {
+    const document2 = card3.ownerDocument;
     if (document2 === null) {
       return [];
     }
     const wrapped = [];
-    for (const wide of Array.from(card2.querySelectorAll("table, pre"))) {
+    for (const wide of Array.from(card3.querySelectorAll("table, pre"))) {
       if (wide.parentElement?.closest("table, pre") != null || wide.parentNode === null) {
         continue;
       }
@@ -33464,9 +34487,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function headingName(text10) {
     return text10.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
   }
-  function headingNames(card2) {
+  function headingNames(card3) {
     const names = /* @__PURE__ */ new Map();
-    for (const heading2 of Array.from(card2.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+    for (const heading2 of Array.from(card3.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
       const base = headingName(heading2.textContent ?? "");
       let name = base;
       for (let repeat2 = 1; names.has(name); repeat2 += 1) {
@@ -33476,7 +34499,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return names;
   }
-  function anchorTarget(card2, href) {
+  function anchorTarget(card3, href) {
     if (!anchorInText(href)) {
       return null;
     }
@@ -33486,7 +34509,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       name = decodeURIComponent(fragment);
     } catch {
     }
-    const names = headingNames(card2);
+    const names = headingNames(card3);
     return names.get(name) ?? names.get(name.toLowerCase()) ?? null;
   }
   function followAnchors(body) {
@@ -33526,14 +34549,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         shown3 = markdown;
         unwatch();
         cleaner ??= makeCleaner(window, window.location.href);
-        const card2 = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
-        if (card2 === null) {
+        const card3 = markdown === null || cleaner === null ? null : cleanCard(markdown, cleaner);
+        if (card3 === null) {
           body.replaceChildren();
           part2.hidden = true;
           return;
         }
-        const wide = wrapWide(card2);
-        body.replaceChildren(card2);
+        const wide = wrapWide(card3);
+        body.replaceChildren(card3);
         part2.hidden = false;
         const measure = () => {
           for (const { box, hint } of wide) {
@@ -33689,11 +34712,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button12 = element("button", "rv-q-download", "↓ Download");
-    button12.type = "button";
-    button12.disabled = action.busy;
-    button12.addEventListener("click", () => act.download(source));
-    return button12;
+    const button13 = element("button", "rv-q-download", "↓ Download");
+    button13.type = "button";
+    button13.disabled = action.busy;
+    button13.addEventListener("click", () => act.download(source));
+    return button13;
   }
   function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
@@ -33748,7 +34771,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const hiddenNote = element("span", "rv-q-hidden");
     const note = element("p", "rv-disc-note");
     const table2 = element("div", "rv-q-table");
-    const card2 = drawCard();
+    const card3 = drawCard();
     const rows3 = /* @__PURE__ */ new Map();
     const tableHead = element("div", "rv-q-row rv-q-head");
     for (const label of ["Quant", "Size", "Fit", "Actions"]) {
@@ -33788,7 +34811,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const show = (view) => {
       if (view === null) {
         repo = null;
-        card2.show(null);
+        card3.show(null);
         host.replaceChildren();
         return;
       }
@@ -33800,7 +34823,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         names.append(element("h2", "rv-disc-d-title", view.name), element("div", "rv-disc-d-owner", view.owner));
         head2.replaceChildren(avatar(view.owner, 46, "rv-disc-d-mark"), names);
         section.replaceChildren("Available GGUF quantizations", hiddenNote);
-        host.replaceChildren(head2, specs, tags, section, note, table2, card2.element);
+        host.replaceChildren(head2, specs, tags, section, note, table2, card3.element);
         headShown = "";
       }
       const headText3 = JSON.stringify([view.downloaded, view.downloads, view.likes, view.updated, view.tags]);
@@ -33830,9 +34853,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         tags.hidden = view.tags.length === 0;
       }
       showVersions(view.versions);
-      card2.show(view.card);
+      card3.show(view.card);
     };
-    return { show, stop: card2.stop };
+    return { show, stop: card3.stop };
   }
 
   // web/src/screens/discover/draw.ts
@@ -33926,7 +34949,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
     };
   }
-  function draw7(host) {
+  function draw8(host) {
     const top = element("div", "rv-disc-controls");
     const list3 = element("div", "rv-disc-list");
     list3.setAttribute("aria-label", "Hugging Face models");
@@ -33976,7 +34999,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw7
+    render: draw8
   });
 
   // web/src/services/loads.ts
@@ -34258,7 +35281,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   var NOT_REMOVED_HERE = "Stored outside the Gateway's models folder; not removed here.";
   var NO_REMOVAL = { frees: void 0, confirming: false };
-  function button6(row2, pending2) {
+  function button7(row2, pending2) {
     if (pending2?.kind === "load") {
       return { label: progressText(pending2.progress), does: null };
     }
@@ -34311,7 +35334,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       quant: row2.quant,
       size: sizeText4(size3),
       fit: fitFor(size3, memory2) ?? null,
-      button: button6(row2, pending2),
+      button: button7(row2, pending2),
       note: !row2.downloaded && row2.repo === null ? "File not found" : null,
       unload: unloadButton(row2, pending2),
       error: row2.state === "failed" ? row2.error : null,
@@ -34516,12 +35539,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button12) {
-        showIf(made, button12 !== null);
-        does = button12?.does ?? null;
+      set(button13) {
+        showIf(made, button13 !== null);
+        does = button13?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button12?.label ?? "")) {
-          made.textContent = button12?.label ?? "";
+        if (made.textContent !== (button13?.label ?? "")) {
+          made.textContent = button13?.label ?? "";
         }
       }
     };
@@ -34675,11 +35698,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button12 = element("button", "rv-local-filter", filter.label);
-      button12.type = "button";
-      button12.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button12);
-      group.append(button12);
+      const button13 = element("button", "rv-local-filter", filter.label);
+      button13.type = "button";
+      button13.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button13);
+      group.append(button13);
     }
     controls4.append(group);
     const head2 = element("div", "rv-local-head");
@@ -34689,9 +35712,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head2, rows3);
     let drawn = "";
     return (view) => {
-      for (const [id, button12] of buttons) {
-        button12.classList.toggle("rv-on", id === view.filter);
-        button12.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button13] of buttons) {
+        button13.classList.toggle("rv-on", id === view.filter);
+        button13.setAttribute("aria-pressed", String(id === view.filter));
       }
       count6.textContent = view.known ? view.count : "";
       const text10 = JSON.stringify(view.rows);
@@ -34716,7 +35739,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   async function reveal(body) {
     return report(await send("POST", "/admin/reveal", body)) !== void 0;
   }
-  function draw8(host, context) {
+  function draw9(host, context) {
     const controls4 = element("div", "rv-local-controls");
     const list3 = element("div", "rv-local-list");
     list3.setAttribute("aria-label", "Models on this computer");
@@ -34762,7 +35785,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Local",
     menu: { label: "Local", icon: "▦", order: 10 },
     modes: ["browser", "panel"],
-    render: draw8
+    render: draw9
   });
 
   // web/src/services/requests.ts
@@ -34879,12 +35902,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   function speedText(perSecond2) {
     return perSecond2 === null ? "—" : `${perSecond2.toFixed(1)} /s`;
   }
-  function two2(value) {
+  function two3(value) {
     return String(value).padStart(2, "0");
   }
   function clockText(seconds) {
     const at7 = new Date(seconds * 1e3);
-    return `${two2(at7.getHours())}:${two2(at7.getMinutes())}:${two2(at7.getSeconds())}`;
+    return `${two3(at7.getHours())}:${two3(at7.getMinutes())}:${two3(at7.getSeconds())}`;
   }
   function clearQuestion(finished) {
     return finished === 1 ? "Clear the 1 finished request? Its prompt and reply are gone for good. Requests still running stay." : `Clear the ${finished.toLocaleString("en-US")} finished requests? Their prompts and replies are gone for good. Requests still running stay.`;
@@ -35008,7 +36031,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return bytes === 0 ? "empty" : `${Math.round(bytes / 1024).toLocaleString("en-US")} KB`;
   }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  function two3(value) {
+  function two4(value) {
     return String(value).padStart(2, "0");
   }
   function sameDay(a, b) {
@@ -35016,7 +36039,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function whenText(seconds, now) {
     const at7 = new Date(seconds * 1e3);
-    const time = `${two3(at7.getHours())}:${two3(at7.getMinutes())}`;
+    const time = `${two4(at7.getHours())}:${two4(at7.getMinutes())}`;
     if (sameDay(at7, now)) {
       return time;
     }
@@ -35099,7 +36122,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let bottom = 0;
     let marked = /* @__PURE__ */ new Set();
     const source = () => list3?.sources.find((one) => one.id === chosen);
-    const draw15 = () => {
+    const draw16 = () => {
       if (!open) {
         return;
       }
@@ -35172,7 +36195,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         append(read2.lines, started);
       }
-      draw15();
+      draw16();
     };
     const followRead = async () => {
       const mine = generation;
@@ -35201,7 +36224,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       dividers = [];
       truncatedHead = false;
       bottom += 1;
-      draw15();
+      draw16();
       const listed = readSources(await deps.sources());
       if (mine !== generation || !open) {
         return;
@@ -35216,7 +36239,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         chosen ??= listed.defaultId;
       }
       path = source()?.path ?? null;
-      draw15();
+      draw16();
       const answer2 = await deps.read(logAddress(chosen, null));
       took(mine, readLog(answer2), true);
       if (mine === generation && open) {
@@ -35247,7 +36270,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           stopFollow?.();
           stopFollow = void 0;
         }
-        draw15();
+        draw16();
       },
       async exportLogs() {
         if (!open || exporting) {
@@ -35255,7 +36278,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         exporting = true;
         exportNote = null;
-        draw15();
+        draw16();
         const got = await deps.exportLogs();
         exporting = false;
         if (got !== void 0 && "file" in got) {
@@ -35266,11 +36289,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         } else if (got !== void 0) {
           exportNote = { ok: false, text: got.words };
         }
-        draw15();
+        draw16();
       },
       closeExportNote() {
         exportNote = null;
-        draw15();
+        draw16();
       },
       open(target) {
         if (open) {
@@ -35286,7 +36309,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/logs/draw-logs.ts
-  function button7(className, text10, run) {
+  function button8(className, text10, run) {
     const made = element("button", className, text10);
     made.type = "button";
     made.addEventListener("click", run);
@@ -35332,7 +36355,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     for (const group of groups) {
       made.push(element("div", "rv-logs-src-h", group.heading));
       for (const one of group.sources) {
-        const entry = button7(one.on ? "rv-logs-src rv-on" : "rv-logs-src", "", () => act.choose(one.id));
+        const entry = button8(one.on ? "rv-logs-src rv-on" : "rv-logs-src", "", () => act.choose(one.id));
         entry.setAttribute("aria-pressed", String(one.on));
         const meta = element("span", "rv-logs-meta", one.meta);
         if (one.running !== null) {
@@ -35350,8 +36373,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const notice = element("div", "rv-logs-notice");
     const sources = element("div", "rv-logs-sources");
     const path = element("span", "rv-logs-path");
-    const follow = button7("rv-logs-switch", "", () => act.follow());
-    const exporting = button7("rv-logs-export", "", () => act.exportLogs());
+    const follow = button8("rv-logs-switch", "", () => act.follow());
+    const exporting = button8("rv-logs-export", "", () => act.exportLogs());
     const head2 = element("div", "rv-logs-head");
     head2.append(path, follow, exporting);
     const earlier = element("div", "rv-logs-earlier");
@@ -35410,7 +36433,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         notice.hidden = false;
         notice.className = view.exportNote.ok ? "rv-logs-notice rv-ok" : "rv-logs-notice rv-err";
-        notice.replaceChildren(element("span", "rv-logs-notice-text", view.exportNote.text), button7("rv-logs-close", "✕", () => act.closeExportNote()));
+        notice.replaceChildren(element("span", "rv-logs-notice-text", view.exportNote.text), button8("rv-logs-close", "✕", () => act.closeExportNote()));
         notice.lastElementChild?.setAttribute("aria-label", "Close");
       }
       const list3 = JSON.stringify([view.groups, view.dir]);
@@ -35443,7 +36466,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   // web/src/screens/logs/draw-requests.ts
   var PRIVACY = "The newest 50 chats sent to the Gateway (Workshop's and other programs', local and online models), kept in memory only and emptied when the Gateway restarts. Only this page, opened in a browser from the tray, can read them. Prompts are kept as text: pictures show as [image], and keys and headers are never kept.";
   var HEADINGS = ["Started", "Model", "Route", "From", "Status", "Time", "Tokens in → out", "Speed"];
-  function button8(className, text10, run) {
+  function button9(className, text10, run) {
     const made = element("button", className, text10);
     made.type = "button";
     made.addEventListener("click", (event) => {
@@ -35476,7 +36499,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       line3.append(off);
     }
     const right = element("span", "rv-req-right");
-    right.append(button8("rv-req-clear", "Clear finished", () => act.askClear()));
+    right.append(button9("rv-req-clear", "Clear finished", () => act.askClear()));
     line3.append(right);
     return line3;
   }
@@ -35484,7 +36507,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const box = element("div", "rv-req-confirm");
     box.setAttribute("role", "alertdialog");
     const buttons = element("div", "rv-req-btns");
-    buttons.append(button8("rv-req-yes", "Clear", () => act.clear()), button8("rv-req-no", "Cancel", () => act.cancelClear()));
+    buttons.append(button9("rv-req-yes", "Clear", () => act.clear()), button9("rv-req-no", "Cancel", () => act.cancelClear()));
     box.append(element("span", "rv-req-question", words), buttons);
     return box;
   }
@@ -35497,7 +36520,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       const error = element("div", "rv-req-err");
       error.append(element("span", "rv-req-err-text", detail2.error));
       if (detail2.link !== null) {
-        error.append(" ", button8("rv-req-log", detail2.link, () => act.openLog(row2.id)));
+        error.append(" ", button9("rv-req-log", detail2.link, () => act.openLog(row2.id)));
       }
       box.append(error);
     }
@@ -35675,7 +36698,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       open: row2.id === opened3,
       detail: row2.id === opened3 && detail2?.id === row2.id ? detailView(detail2) : null
     });
-    const draw15 = () => {
+    const draw16 = () => {
       if (!alive) {
         return;
       }
@@ -35708,7 +36731,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         detail2 = readRequest(answer2) ?? detail2;
       }
-      draw15();
+      draw16();
     };
     const tick = async () => {
       const read2 = readMonitor(await deps.list());
@@ -35721,7 +36744,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         opened3 = null;
         detail2 = null;
       }
-      draw15();
+      draw16();
       if (row2 !== void 0 && (detail2?.id !== row2.id || detail2.status === "running" || detail2.status !== row2.status)) {
         await readOne(row2.id);
       }
@@ -35735,7 +36758,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (on && stopModels === void 0) {
           stopModels = deps.models((now) => {
             models = now;
-            draw15();
+            draw16();
           });
         } else if (!on) {
           stopModels?.();
@@ -35750,28 +36773,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (opened3 === id) {
           opened3 = null;
           detail2 = null;
-          draw15();
+          draw16();
           return;
         }
         opened3 = id;
         detail2 = null;
-        draw15();
+        draw16();
         void readOne(id);
       },
       askClear() {
         asking = true;
-        draw15();
+        draw16();
       },
       cancelClear() {
         asking = false;
-        draw15();
+        draw16();
       },
       async clear() {
         if (!alive) {
           return;
         }
         asking = false;
-        draw15();
+        draw16();
         if (await deps.clear()) {
           await tick();
         }
@@ -35793,7 +36816,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/logs/draw.ts
-  var NOTE3 = "See what the Gateway and its model servers wrote, for example why a model failed to load, and the recent chats sent to the Gateway.";
+  var NOTE4 = "See what the Gateway and its model servers wrote, for example why a model failed to load, and the recent chats sent to the Gateway.";
   function save(file, name) {
     const address2 = URL.createObjectURL(file);
     const link = element("a", "rv-logs-save");
@@ -35830,10 +36853,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.addEventListener("click", run);
     return made;
   }
-  function draw9(host, context) {
+  function draw10(host, context) {
     const own3 = element("div", "rv-logs-screen");
     const top = element("div", "rv-logs-top");
-    top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE3));
+    top.append(element("h1", "rv-logs-title", "Logs"), element("p", "rv-logs-note", NOTE4));
     const tabs = element("div", "rv-logs-tabs");
     tabs.setAttribute("role", "tablist");
     const logsHost = element("div", "rv-logs-tab-logs");
@@ -35850,12 +36873,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     requestsTab.append(counted);
     tabs.append(logsTab, requestsTab);
     const drawTabs = () => {
-      for (const [button12, mine] of [
+      for (const [button13, mine] of [
         [logsTab, "logs"],
         [requestsTab, "requests"]
       ]) {
-        button12.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
-        button12.setAttribute("aria-selected", String(tab === mine));
+        button13.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
+        button13.setAttribute("aria-selected", String(tab === mine));
       }
       counted.textContent = count6 === null ? "" : ` ${count6.toLocaleString("en-US")}`;
     };
@@ -35906,11 +36929,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Logs",
     menu: { label: "Logs", icon: "☰", order: 40 },
     modes: ["browser", "panel"],
-    render: draw9
+    render: draw10
   });
 
   // web/src/services/scan-folders.ts
-  var CONFIG4 = "/admin/config";
+  var CONFIG5 = "/admin/config";
   var SUGGESTED = "/admin/folders/suggested";
   var FOLDERS_EVERY_MS = 5e3;
   function scanDirsOf(config) {
@@ -35982,11 +37005,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var scanFolders = scanFoldersStore({
     ask(fresh) {
       if (fresh) {
-        forget(CONFIG4);
+        forget(CONFIG5);
       }
-      return get(CONFIG4);
+      return get(CONFIG5);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG4),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG5),
     unreadable: () => notify("error", unreadable(200))
   });
   async function suggestedFolders() {
@@ -36191,11 +37214,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     input.setAttribute("aria-label", ADD_PLACEHOLDER);
     input.spellcheck = false;
     input.autocomplete = "off";
-    const button12 = doc.createElement("button");
-    button12.className = "rv-folders-btn2 rv-folders-addbtn";
-    button12.type = "button";
-    button12.textContent = "Add";
-    box.append(input, button12);
+    const button13 = doc.createElement("button");
+    button13.className = "rv-folders-btn2 rv-folders-addbtn";
+    button13.type = "button";
+    button13.textContent = "Add";
+    box.append(input, button13);
     const submit = () => {
       const typed = input.value;
       void add(typed).then((clear) => {
@@ -36204,7 +37227,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     };
-    button12.addEventListener("click", submit);
+    button13.addEventListener("click", submit);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
@@ -36214,7 +37237,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return {
       box,
       busy(on) {
-        button12.disabled = on;
+        button13.disabled = on;
       }
     };
   }
@@ -36381,7 +37404,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return node;
     };
-    const button12 = (className, text10, onClick) => {
+    const button13 = (className, text10, onClick) => {
       const node = made("button", className, text10);
       node.type = "button";
       node.addEventListener("click", onClick);
@@ -36404,9 +37427,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     hiddenBox.type = "checkbox";
     hiddenBox.addEventListener("change", () => act.showHidden(hiddenBox.checked));
     hiddenLabel.append(hiddenBox, " Show hidden folders");
-    const choose2 = button12("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
+    const choose2 = button13("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
     choose2.disabled = true;
-    const cancel = button12("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
+    const cancel = button13("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
     const actions = made("div", "rv-folders-actions");
     actions.append(choose2, cancel);
     dialog.append(title, crumbs, message, folders, hiddenLabel, actions);
@@ -36427,10 +37450,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         drawn = list3;
         const rows3 = [];
         if (view.up) {
-          rows3.push(button12("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
+          rows3.push(button13("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
         }
         view.folders.forEach((name, index) => {
-          rows3.push(button12("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
+          rows3.push(button13("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
         });
         if (view.empty) {
           rows3.push(made("div", "rv-folders-empty", NO_FOLDERS));
@@ -36441,7 +37464,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/model-folders/draw.ts
-  var NOTE4 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
+  var NOTE5 = "Folders the Gateway looks in for model files you already have. Nothing in them is moved or changed.";
   function rowLine(row2, busy, act) {
     const line3 = element("tr", "rv-folders-row");
     const path = element("td", "rv-folders-path", row2.path);
@@ -36477,9 +37500,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function browseButton(screen, stage) {
     let closeWindow;
-    const button12 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
-    button12.type = "button";
-    button12.addEventListener("click", () => {
+    const button13 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
+    button13.type = "button";
+    button13.addEventListener("click", () => {
       if (closeWindow !== void 0) {
         return;
       }
@@ -36500,17 +37523,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           closed() {
             drawing.element.remove();
             closeWindow = void 0;
-            button12.focus();
+            button13.focus();
           }
         },
         (view) => drawing.show(view)
       );
       drawing.element.querySelector(".rv-folders-cancel")?.focus();
     });
-    return { button: button12, close: () => closeWindow?.() };
+    return { button: button13, close: () => closeWindow?.() };
   }
-  function draw10(host) {
-    const card2 = element("div", "rv-folders-card");
+  function draw11(host) {
+    const card3 = element("div", "rv-folders-card");
     const rows3 = element("tbody", "rv-folders-rows");
     const table2 = element("table", "rv-folders-table");
     table2.append(rows3);
@@ -36521,15 +37544,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const screen = element("div", "rv-folders-screen");
     const browsing = browseButton(screen, (path) => act()?.addChip(path) ?? Promise.resolve(false));
     adding.box.append(browsing.button);
-    card2.append(
+    card3.append(
       element("h3", "rv-folders-title", "Model folders"),
-      element("div", "rv-folders-note", NOTE4),
+      element("div", "rv-folders-note", NOTE5),
       table2,
       adding.box,
       element("div", "rv-folders-suggested", "Suggested:"),
       chips
     );
-    screen.append(card2);
+    screen.append(card3);
     host.append(screen);
     let drawn = "";
     const show = (view) => {
@@ -36578,14 +37601,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Model folders",
     back: "#/local",
     modes: ["browser", "panel"],
-    render: draw10
+    render: draw11
   });
 
   // web/src/services/profiles.ts
   var PROFILES = "/admin/profiles";
   var STATUS3 = "/admin/status";
-  var CONFIG5 = "/admin/config";
-  var PENDING3 = "/admin/config-pending";
+  var CONFIG6 = "/admin/config";
+  var PENDING4 = "/admin/config-pending";
   var SWITCH = "/admin/switch-profile";
   var PROFILES_EVERY_MS = 5e3;
   var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], running: null, saved: null };
@@ -36637,7 +37660,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     async function ask() {
       asked2 += 1;
       const mine = asked2;
-      const [profiles2, config, pending2, status2] = await Promise.all([deps.ask(PROFILES), deps.ask(CONFIG5), deps.ask(PENDING3), deps.ask(STATUS3)]);
+      const [profiles2, config, pending2, status2] = await Promise.all([deps.ask(PROFILES), deps.ask(CONFIG6), deps.ask(PENDING4), deps.ask(STATUS3)]);
       if (profiles2 === void 0 || config === void 0 || pending2 === void 0 || status2 === void 0 || mine < used) {
         return;
       }
@@ -36733,7 +37756,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/profiles/view.ts
-  var NOTE5 = "A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.";
+  var NOTE6 = "A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.";
   var NO_MODELS = "No models: nothing loads when the Gateway starts with this profile.";
   var APPLY_FIRST = "Apply first: the Gateway and Workshop don't know this profile yet, so it can't be activated.";
   var NEXT_START_LIST = "The new list is used from the next start after you apply.";
@@ -36905,12 +37928,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       },
       edit(name) {
-        const card2 = cards(sources.profiles.now()).find((one) => one.name === name && one.edit);
-        if (card2 === void 0 || draft !== null) {
+        const card3 = cards(sources.profiles.now()).find((one) => one.name === name && one.edit);
+        if (card3 === void 0 || draft !== null) {
           return;
         }
-        const live3 = card2.kind === "new" ? null : card2.was ?? card2.name;
-        opened3({ orig: card2.name, live: live3, name: card2.name, models: card2.models.map((model) => model.name), error: null, asking: false });
+        const live3 = card3.kind === "new" ? null : card3.was ?? card3.name;
+        opened3({ orig: card3.name, live: live3, name: card3.name, models: card3.models.map((model) => model.name), error: null, asking: false });
       },
       cancel() {
         draft = null;
@@ -36933,7 +37956,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           return;
         }
         const orig = draft.orig;
-        const taken = cards(sources.profiles.now()).filter((card2) => card2.kind !== "removed" && card2.name !== orig).map((card2) => card2.name);
+        const taken = cards(sources.profiles.now()).filter((card3) => card3.kind !== "removed" && card3.name !== orig).map((card3) => card3.name);
         const problem = nameProblem(draft.name, taken);
         if (problem !== null) {
           draft = { ...draft, error: problem };
@@ -36990,7 +38013,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/profiles/draw-panel.ts
-  function button9(className, words, run) {
+  function button10(className, words, run) {
     const made = element("button", className, words);
     made.type = "button";
     made.addEventListener("click", run);
@@ -37021,14 +38044,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const confirm = element("div", "rv-profiles-confirm");
     const question4 = element("span", "rv-profiles-question");
     const questionWarning = element("div", "rv-profiles-question-warn");
-    const yes = button9("rv-profiles-danger rv-profiles-remove-yes", "Remove", acts.remove);
-    const no = button9("rv-profiles-btn rv-profiles-remove-no", "Cancel", acts.cancelRemove);
+    const yes = button10("rv-profiles-danger rv-profiles-remove-yes", "Remove", acts.remove);
+    const no = button10("rv-profiles-btn rv-profiles-remove-no", "Cancel", acts.cancelRemove);
     const confirmButtons = element("div", "rv-profiles-confirm-btns");
     confirmButtons.append(yes, no);
     confirm.append(question4, questionWarning, confirmButtons);
-    const save2 = button9("rv-profiles-activate rv-profiles-save", "Save", acts.save);
-    const cancel = button9("rv-profiles-btn rv-profiles-cancel", "Cancel", acts.cancel);
-    const remove = button9("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
+    const save2 = button10("rv-profiles-activate rv-profiles-save", "Save", acts.save);
+    const cancel = button10("rv-profiles-btn rv-profiles-cancel", "Cancel", acts.cancel);
+    const remove = button10("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
     const buttons = element("div", "rv-profiles-panel-btns");
     buttons.append(save2, cancel, element("span", "rv-profiles-grow"), remove);
     panel.append(title, nameLabel, error, ticksLabel, ticks, element("div", "rv-profiles-ticknote", TICK_NOTE), warning, confirm, buttons);
@@ -37081,60 +38104,60 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/profiles/draw.ts
-  function cardLine(card2, busy, act) {
+  function cardLine(card3, busy, act) {
     const classes = ["rv-profiles-card"];
-    if (card2.active) {
+    if (card3.active) {
       classes.push("rv-active");
     }
-    if (card2.waiting !== null) {
+    if (card3.waiting !== null) {
       classes.push("rv-waiting");
     }
-    if (card2.kind === "removed") {
+    if (card3.kind === "removed") {
       classes.push("rv-removed");
     }
     const box = element("div", classes.join(" "));
-    box.dataset["profile"] = card2.name;
+    box.dataset["profile"] = card3.name;
     const head2 = element("div", "rv-profiles-head");
     const name = element("div", "rv-profiles-name");
-    name.append(element("span", "rv-profiles-nm", card2.name));
-    if (card2.active) {
+    name.append(element("span", "rv-profiles-nm", card3.name));
+    if (card3.active) {
       name.append(element("span", "rv-profiles-active", "Active"));
     }
-    if (card2.next) {
+    if (card3.next) {
       name.append(element("span", "rv-profiles-next", "Starts next time"));
     }
-    if (card2.waiting !== null) {
-      name.append(element("span", "rv-profiles-wait", card2.waiting));
+    if (card3.waiting !== null) {
+      name.append(element("span", "rv-profiles-wait", card3.waiting));
     }
-    if (card2.was !== null) {
-      name.append(element("span", "rv-profiles-was", `was ${card2.was}`));
+    if (card3.was !== null) {
+      name.append(element("span", "rv-profiles-was", `was ${card3.was}`));
     }
     const actions = element("div", "rv-profiles-actions");
-    if (card2.activate !== null) {
+    if (card3.activate !== null) {
       const activate = element("button", "rv-profiles-activate", "Activate");
       activate.type = "button";
-      activate.disabled = busy || card2.activate === "greyed";
-      activate.addEventListener("click", () => void act()?.activate(card2.target));
+      activate.disabled = busy || card3.activate === "greyed";
+      activate.addEventListener("click", () => void act()?.activate(card3.target));
       actions.append(activate);
     }
-    if (card2.edit) {
+    if (card3.edit) {
       const edit = element("button", "rv-profiles-btn rv-profiles-edit", "Edit");
       edit.type = "button";
       edit.disabled = busy;
-      edit.addEventListener("click", () => act()?.edit(card2.name));
+      edit.addEventListener("click", () => act()?.edit(card3.name));
       actions.append(edit);
     }
     head2.append(name, actions);
     box.append(head2);
-    if (card2.hint !== null) {
-      box.append(element("div", "rv-profiles-hint", card2.hint));
+    if (card3.hint !== null) {
+      box.append(element("div", "rv-profiles-hint", card3.hint));
     }
-    if (card2.noModels !== null) {
-      box.append(element("div", "rv-profiles-nomodels", card2.noModels));
+    if (card3.noModels !== null) {
+      box.append(element("div", "rv-profiles-nomodels", card3.noModels));
     } else {
       const models = element("div", "rv-profiles-models");
       models.append(
-        ...card2.models.map((model) => {
+        ...card3.models.map((model) => {
           const chip3 = element("span", "rv-profiles-pm");
           chip3.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
           if (model.local) {
@@ -37147,7 +38170,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return box;
   }
-  function draw11(host) {
+  function draw12(host) {
     const screen = element("div", "rv-profiles-screen");
     const top = element("div", "rv-profiles-top");
     const add = element("button", "rv-profiles-new", "＋ New profile");
@@ -37155,7 +38178,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     top.append(element("h1", "rv-profiles-title", "Profiles"), add);
     const panelHost = element("div", "rv-profiles-panel-host");
     const list3 = element("div", "rv-profiles-list");
-    screen.append(top, element("p", "rv-profiles-note", NOTE5), panelHost, list3);
+    screen.append(top, element("p", "rv-profiles-note", NOTE6), panelHost, list3);
     host.append(screen);
     let opened3;
     const act = () => opened3;
@@ -37191,7 +38214,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         return;
       }
       drawn = text10;
-      list3.replaceChildren(...view.cards.map((card2) => cardLine(card2, view.busy, act)));
+      list3.replaceChildren(...view.cards.map((card3) => cardLine(card3, view.busy, act)));
     };
     opened3 = openProfiles(
       {
@@ -37218,7 +38241,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Profiles",
     menu: { label: "Profiles", icon: "☺", order: 30 },
     modes: ["browser", "panel"],
-    render: draw11
+    render: draw12
   });
 
   // web/src/services/sheet-read.ts
@@ -37767,7 +38790,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // web/src/screens/providers/draw-key.ts
   var FOCUS = "data-rv-focus";
-  function button10(className, words, act) {
+  function button11(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.setAttribute(FOCUS, className);
@@ -37798,8 +38821,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-    const connectButton = button10("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
-    const cancelButton = button10("rv-prov-kf-cancel", "Cancel", () => {
+    const connectButton = button11("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
+    const cancelButton = button11("rv-prov-kf-cancel", "Cancel", () => {
       input.value = "";
       actions.cancel();
     });
@@ -37837,8 +38860,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const box = element("div", "rv-prov-confirm");
     box.append(element("p", "rv-prov-question", question4));
     const buttons = element("div", "rv-prov-kf-actions");
-    const remove = button10("rv-prov-confirm-remove", "Remove", () => actions.remove());
-    const cancel = button10("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
+    const remove = button11("rv-prov-confirm-remove", "Remove", () => actions.remove());
+    const cancel = button11("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
     remove.disabled = busy;
     buttons.append(remove, cancel);
     box.append(buttons);
@@ -38011,10 +39034,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // web/src/screens/providers/draw.ts
   function refreshButton(className, act) {
-    const button12 = element("button", className);
-    button12.type = "button";
-    button12.addEventListener("click", () => act()?.refresh());
-    return button12;
+    const button13 = element("button", className);
+    button13.type = "button";
+    button13.addEventListener("click", () => act()?.refresh());
+    return button13;
   }
   function controls2(host, act) {
     const top = element("div", "rv-prov-top");
@@ -38038,11 +39061,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text10;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
-          const button12 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
-          button12.type = "button";
-          button12.setAttribute("aria-pressed", String(chip3.on));
-          button12.addEventListener("click", () => act()?.bucket(chip3.kind));
-          return button12;
+          const button13 = element("button", chip3.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip3.label} ${chip3.count}`);
+          button13.type = "button";
+          button13.setAttribute("aria-pressed", String(chip3.on));
+          button13.addEventListener("click", () => act()?.bucket(chip3.kind));
+          return button13;
         })
       );
     };
@@ -38063,7 +39086,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       again.disabled = !view.refresh.enabled;
     };
   }
-  function draw12(host) {
+  function draw13(host) {
     const top = element("div", "rv-prov-controls");
     const state2 = element("div", "rv-prov-state");
     const list3 = element("div", "rv-prov-list");
@@ -38114,11 +39137,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/remote",
     modes: ["browser", "panel"],
-    render: draw12
+    render: draw13
   });
 
   // web/src/services/online.ts
-  var CONFIG6 = "/admin/config";
+  var CONFIG7 = "/admin/config";
   var ENDPOINTS3 = "/admin/endpoints";
   var LIST_EVERY_MS3 = 5e3;
   function readModel2(value) {
@@ -38191,9 +39214,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var online = onlineStore({
     askConfig(fresh) {
       if (fresh) {
-        forget(CONFIG6);
+        forget(CONFIG7);
       }
-      return get(CONFIG6);
+      return get(CONFIG7);
     },
     askEndpoints(fresh) {
       if (fresh) {
@@ -38201,7 +39224,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return get(ENDPOINTS3);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG6),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG7),
     unreadable: () => notify("error", unreadable(200))
   });
 
@@ -38390,35 +39413,35 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function pick(item2, selected, choose2) {
     item2.classList.toggle("rv-selected", selected);
-    const button12 = element("button", "rv-remote-pick");
-    button12.type = "button";
+    const button13 = element("button", "rv-remote-pick");
+    button13.type = "button";
     if (selected) {
-      button12.setAttribute("aria-current", "true");
+      button13.setAttribute("aria-current", "true");
     }
-    button12.addEventListener("click", choose2);
-    item2.append(button12);
-    return button12;
+    button13.addEventListener("click", choose2);
+    item2.append(button13);
+    return button13;
   }
   function modelElement2(row2, under, actions) {
     const item2 = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
-    const button12 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const button13 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-name", row2.text);
     if (row2.whole !== null) {
       name.title = row2.whole;
     }
     meta.append(name, element("span", "rv-remote-sub", row2.sub));
-    button12.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
+    button13.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
     return item2;
   }
   function connectionElement(row2, actions) {
     const item2 = element("li", "rv-remote-conn");
-    const button12 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
+    const button13 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-cname");
     name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
     meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
-    button12.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
+    button13.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
     return item2;
   }
   function drawList4(host, actions) {
@@ -38450,7 +39473,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // web/src/screens/remote/draw-panel.ts
-  function button11(className, words, act) {
+  function button12(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.addEventListener("click", act);
@@ -38495,14 +39518,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     const acting = element("div", "rv-remote-acting");
     if (view.remove) {
-      const remove = button11("rv-remote-remove", "Remove", () => actions.askRemove());
+      const remove = button12("rv-remote-remove", "Remove", () => actions.askRemove());
       remove.disabled = view.busy;
       acting.append(remove);
     }
     if (view.remove && view.question !== null) {
       const confirm = element("div", "rv-remote-confirm");
       const buttons = element("div", "rv-remote-confirm-actions");
-      buttons.append(button11("rv-remote-confirm-remove", "Remove", () => actions.remove()), button11("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
+      buttons.append(button12("rv-remote-confirm-remove", "Remove", () => actions.remove()), button12("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
       confirm.append(element("p", "rv-remote-question", view.question), buttons);
       acting.append(confirm);
     }
@@ -38544,16 +39567,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text10;
       chips.replaceChildren(
         ...view.chips.map((chip3) => {
-          const button12 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
-          button12.type = "button";
-          button12.setAttribute("aria-pressed", String(chip3.on));
-          button12.addEventListener("click", () => act()?.filter(chip3.kind));
-          return button12;
+          const button13 = element("button", chip3.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip3.label} ${chip3.count}`);
+          button13.type = "button";
+          button13.setAttribute("aria-pressed", String(chip3.on));
+          button13.addEventListener("click", () => act()?.filter(chip3.kind));
+          return button13;
         })
       );
     };
   }
-  function draw13(host) {
+  function draw14(host) {
     const top = element("div", "rv-remote-controls");
     const list3 = element("div", "rv-remote-list");
     list3.setAttribute("aria-label", "Connections and their models");
@@ -38593,14 +39616,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Remote",
     menu: { label: "Remote", icon: "☁", order: 20 },
     modes: ["browser", "panel"],
-    render: draw13
+    render: draw14
   });
 
   // web/src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw14(host, context, shown3) {
+  function draw15(host, context, shown3) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown3) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -38633,13 +39656,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙", order: 60 },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw14
+    render: draw15
   });
 
   // sketches/demo/placeholders.ts
   var LATER = [
-    ["gateway", "Gateway", 20, "The Stop button and Launch at Login."],
-    ["security", "Security", 50, "Who may use the Gateway and from where."]
+    ["general", "General", 20, "The Stop button and Launch at Login."]
   ];
   for (const [key, label, order, what] of LATER) {
     registerPart({
@@ -38649,8 +39671,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       order,
       modes: ["browser", "panel"],
       mount(host) {
-        const card2 = document.createElement("div");
-        card2.className = "demo-placeholder";
+        const card3 = document.createElement("div");
+        card3.className = "demo-placeholder";
         const title = document.createElement("h2");
         title.textContent = label;
         const note = document.createElement("p");
@@ -38658,8 +39680,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         note.textContent = "Not built yet — coming in a later sprint";
         const plan = document.createElement("p");
         plan.textContent = what;
-        card2.append(title, note, plan);
-        host.append(card2);
+        card3.append(title, note, plan);
+        host.append(card3);
       }
     });
   }
