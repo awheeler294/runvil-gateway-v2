@@ -130,7 +130,7 @@ function settingRow(root: Root, section: string, key: string) {
 /** Opens the API screen from the rail, between Logs and Settings (decision 533). */
 async function openApi(opened: Opened): Promise<Root> {
   const { root } = opened;
-  await expect(root.locator(".rv-rail-item .rv-rail-label")).toHaveText(["Local", "Remote", "Logs", "API", "Settings"]);
+  await expect(root.locator(".rv-rail-item .rv-rail-label")).toHaveText(["Local", "Remote", "Profiles", "Logs", "API", "Settings"]);
   await root.locator(".rv-rail-item", { hasText: "API" }).click();
   await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/api");
   await expect(root.locator(".rv-screen-name")).toHaveText("API");

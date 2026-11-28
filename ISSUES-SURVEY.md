@@ -399,10 +399,10 @@ in a comment (R-93).
 | `runvil-gateway#24` | waits for feature 26 | none |
 | `runvil-gateway#25` | waits for feature 25 | none |
 | `runvil-gateway#26` | passes (`GET /admin/env` waits for feature 26) | `s3_6_s3_2_no_route_shows_a_secret_without_the_key` |
-| `runvil-gateway#27` | waits for feature 35 | none |
-| `runvil-gateway#28` | waits for feature 35 | none |
+| `runvil-gateway#27` | written, browser test not yet run (17.8) | `s20_22_s20_21_c7_3_the_profiles_screen_lists_switches_and_stages_in_a_browser` and `..._in_workshops_panel` (web/tests/profiles.spec.ts) |
+| `runvil-gateway#28` | passes in the page's unit tests (17.8); browser test not yet run | `s20_22_each_card_names_its_models_with_no_count`, and the profiles.spec.ts tests |
 | `runvil-gateway#29` | waits for feature 35 (and 32) | none |
-| `runvil-gateway#30` | passes (the page's button waits for feature 35) | `c7_3_c12_2_a_profile_added_after_the_start_is_refused_and_the_selection_kept`, `c7_3_c12_2_an_undefined_or_malformed_name_changes_nothing_across_a_restart` |
+| `runvil-gateway#30` | passes (17.8: the page greys Activate until Apply, `s20_22_d538_a_profile_waiting_for_apply_has_activate_greyed`, `s20_22_c7_3_a_profile_staged_with_the_whole_settings_is_listed_and_chosen_only_after_apply`; browser test not yet run) | `c7_3_c12_2_a_profile_added_after_the_start_is_refused_and_the_selection_kept`, `c7_3_c12_2_an_undefined_or_malformed_name_changes_nothing_across_a_restart` |
 | `runvil-harness#12` | passes (keeping one call, S-7.21, waits for feature 17) | `c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_unchanged`, **new** `s5_13_a_chat_with_tools_asks_the_model_server_for_several_calls_unless_the_caller_says_no` |
 | `runvil-workshop#6` | passes | `c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_is_attached_to_and_kept` |
 | `runvil-workshop#11` | passes | `c5_1_c5_2_s6_21_every_entry_says_never_always_or_switchable_whatever_the_template`, `s6_21_c5_1_a_thinking_setting_other_than_the_three_stops_start_up_naming_it` |

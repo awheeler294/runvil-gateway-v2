@@ -103,6 +103,17 @@ export function setRestart(text: string): void {
   }
 }
 
+/**
+ * Takes the restart notice away: after a profile switch back to the
+ * running profile, which needs no restart (S-20.22, PLAN-PROFILES.md
+ * decision 4).
+ */
+export function clearRestart(): void {
+  if (shown.restart !== null) {
+    change({ ...shown, restart: null });
+  }
+}
+
 /** Calls `watcher` now and at every change, until the stop it gives. */
 export function watch(watcher: (now: Shown) => void): Stop {
   const own = (now: Shown): void => watcher(now);

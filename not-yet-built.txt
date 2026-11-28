@@ -542,17 +542,16 @@ S-19.50
 S-20.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-20.2  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the panel-mode difference that comes with a later screen: no stop button (S-20.28)
 S-20.4  partly built: the log viewer's line, which comes with that screen
-S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}`, the Local screen's `POST /admin/reveal` and the llama.cpp section's `/admin/llama/*` routes are called so far; `GET /admin/config-dirty` and the other screens' routes come later
+S-20.5  partly built: only `GET /admin/system`, `GET /admin/downloads`, the Local screen's `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `GET /admin/load-progress`, `POST /admin/unload-model`, `POST /admin/library/remove` and `POST /admin/library/remove-preview`, and Discover's `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads` and `DELETE /admin/downloads/{id}`, the Local screen's `POST /admin/reveal`, the llama.cpp section's `/admin/llama/*` routes, and the Profiles screen's `GET /admin/profiles`, `GET /admin/status`, `POST /admin/switch-profile`, `GET /admin/config`, `GET /admin/config-pending` and `PUT /admin/config` are called so far; `GET /admin/config-dirty` and the other screens' routes come later
 S-20.6  partly built: the green notice for an edit applied, and what the entries' own codes add, which come with those screens
-S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/profiles`, `#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is) and their rail entries (the rail shows Local, Remote, Logs, API and Settings so far; Profiles comes with feature 35, decision 479; Logs is at `#/logs`, decision 538)
+S-20.7  partly built: browser tests written, not run (KNOWN-PROBLEMS.md); the other screens and their addresses (`#/secrets`, and the Settings sections of S-20.24 to S-20.27 under `#/settings/<section>`; `#/settings` alone shows the first section built until System is); the rail shows Local, Remote, Profiles, Logs, API and Settings (Logs is at `#/logs`, decision 538)
 S-20.9  partly built: the publisher's picture for a model with a `repo` (S-20.29); every row shows the page's own mark
 S-20.10  partly built: "↓ Download" for a model not downloaded that has a `repo` (S-20.18); the row's `memory_warning` shown as text under the row (D-122), which needs the owner's sketch first (the Gateway already sends it)
 S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); browser tests written, not yet run
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
-S-20.21  partly built: the profile switch's restart notice (S-20.22)
-S-20.22
+S-20.22  partly built: speech models in the cards and the tick list wait for feature 32 (decision 538); browser tests written, not yet run
 S-20.23
 S-20.24
 S-20.25
@@ -622,7 +621,7 @@ C-6.1  partly built: the results' age and Brave's own site name read from Brave'
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.4
-C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, and `GET`, `POST` and `DELETE /admin/endpoints` are built; the routes of the page's later screens come with those screens
+C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status` and `POST /admin/switch-profile` are built; the routes of the page's later screens come with those screens
 C-9.1
 C-9.2
 C-9.3

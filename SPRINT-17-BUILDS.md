@@ -24,3 +24,6 @@ on what's new. Newest last.
 - **17.7, feature 28 (Logs) part d: the Requests tab, and "Open its log" links.**
   Logs now has a Requests tab listing recent chats (first line of the prompt, model, time, tokens, speed); click one to see its prompt, reply and numbers. "Clear finished" asks first.
   A model that failed to load now has "Open its log" on Local and in its red notice, which opens that model's log with the problem lines in red. Feature 28 is done.
+- **17.8, Profiles as its own menu item (item 7d).**
+  The left menu is now Local, Remote, Profiles, Logs, API, Settings. Profiles lists your profiles with their models, Activate switches, New and Edit stage changes for Apply,
+  and Remove asks first; a profile waiting for Apply has Activate greyed. Fixes old bugs #27 (heading twice), #28 ("0 models") and #30 (new profile became "No profile").

@@ -138,9 +138,9 @@ async function remotePage(page: Page, open: Open): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Remote");
   await expect(root.locator(".rv-back")).toBeHidden();
 
-  // The rail: Local, Remote, Logs, API, Settings (decisions 479 and 533; Profiles comes later); Remote is lit.
+  // The rail: Local, Remote, Profiles, Logs, API, Settings (decisions 479, 533 and 538); Remote is lit.
   const items = root.locator(".rv-rail-item");
-  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Logs", "API", "Settings"]);
+  await expect(items.locator(".rv-rail-label")).toHaveText(["Local", "Remote", "Profiles", "Logs", "API", "Settings"]);
   await expect(items.nth(1)).toHaveAttribute("href", "#/remote");
   await expect(items.nth(1).locator(".rv-rail-icon")).toHaveText("☁");
   await expect(items.nth(1)).toHaveAttribute("aria-current", "page");

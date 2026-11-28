@@ -100,13 +100,14 @@ test("page_registry_lists_the_rail_items_by_their_menu_order", () => {
   registerScreen(item("#/rail-local", "Local", 10));
   registerScreen(item("#/rail-logs", "Logs", 40, ["browser"]));
   registerScreen(item("#/rail-remote", "Remote", 20));
+  registerScreen(item("#/rail-profiles", "Profiles", 30));
   assert.deepEqual(
     menuFor("browser").map((one) => one.menu?.label),
-    ["Local", "Remote", "Logs", "API", "Settings"],
+    ["Local", "Remote", "Profiles", "Logs", "API", "Settings"],
   );
   assert.deepEqual(
     menuFor("panel").map((one) => one.menu?.label),
-    ["Local", "Remote", "API", "Settings"],
+    ["Local", "Remote", "Profiles", "API", "Settings"],
     "only the screens with a rail item that show in the mode",
   );
 });

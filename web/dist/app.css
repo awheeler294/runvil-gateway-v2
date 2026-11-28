@@ -3403,6 +3403,333 @@
   cursor: default;
 }
 
+/* src/screens/profiles/profiles.css */
+.rv-profiles-screen {
+  padding: 16px 20px 20px;
+  max-width: 760px;
+}
+.rv-profiles-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rv-profiles-title {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 650;
+}
+.rv-profiles-note {
+  color: var(--faint2);
+  font-size: 13px;
+  margin: 0 0 16px;
+  max-width: 640px;
+  line-height: 1.6;
+}
+.rv-profiles-new {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 15px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid #3a4152;
+  background: #2a3040;
+  color: #e7e9ee;
+}
+.rv-profiles-activate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--accent-dim);
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 138, 30, 0.18),
+      rgba(255, 138, 30, 0.06));
+  color: var(--accent);
+  font-weight: 600;
+}
+.rv-profiles-btn {
+  font-size: 13px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+.rv-profiles-btn:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+.rv-profiles-danger {
+  font-size: 13px;
+  color: #e06a6a;
+  background: rgba(224, 106, 106, 0.07);
+  border: 1px solid rgba(224, 106, 106, 0.3);
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+.rv-profiles-screen button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rv-profiles-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.rv-profiles-card.rv-active {
+  border-color: rgba(255, 138, 30, 0.4);
+  box-shadow: 0 0 0 1px rgba(255, 138, 30, 0.15);
+}
+.rv-profiles-card.rv-waiting {
+  border-style: dashed;
+}
+.rv-profiles-card.rv-removed {
+  opacity: 0.55;
+}
+.rv-profiles-card.rv-removed .rv-profiles-nm {
+  text-decoration: line-through;
+}
+.rv-profiles-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rv-profiles-name {
+  font-size: 15.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.rv-profiles-active,
+.rv-profiles-next,
+.rv-profiles-wait {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 20px;
+  padding: 2px 9px;
+}
+.rv-profiles-active {
+  color: var(--accent);
+  border: 1px solid rgba(255, 138, 30, 0.4);
+  background: rgba(255, 138, 30, 0.08);
+}
+.rv-profiles-next {
+  color: #8fb4ff;
+  border: 1px solid rgba(77, 141, 254, 0.4);
+  background: rgba(77, 141, 254, 0.08);
+}
+.rv-profiles-wait {
+  font-weight: 500;
+  color: #e8b06a;
+  border: 1px dashed rgba(232, 176, 106, 0.5);
+}
+.rv-profiles-was {
+  font-size: 12px;
+  color: var(--faint2);
+  font-weight: 400;
+}
+.rv-profiles-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rv-profiles-hint {
+  font-size: 12px;
+  color: var(--faint2);
+  margin-top: 8px;
+}
+.rv-profiles-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rv-profiles-pm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 4px 12px 4px 5px;
+  overflow-wrap: anywhere;
+}
+.rv-profiles-pm-logo {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 6px;
+  background: #0c0e14;
+  border: 1px solid var(--line-soft);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #8fb4ff;
+}
+.rv-profiles-pm-tag {
+  font-size: 10.5px;
+  color: var(--faint2);
+  border-left: 1px solid var(--line);
+  padding-left: 7px;
+  margin-left: 2px;
+}
+.rv-profiles-nomodels {
+  font-size: 12.5px;
+  color: var(--faint2);
+  margin-top: 12px;
+}
+.rv-profiles-panel {
+  border: 1px solid rgba(255, 138, 30, 0.35);
+  border-radius: 12px;
+  background: #10121b;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.rv-profiles-panel-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.rv-profiles-flabel {
+  display: block;
+  font-size: 12.5px;
+  color: var(--dim);
+  margin: 8px 0 5px;
+}
+.rv-profiles-ticks-label {
+  margin-top: 12px;
+}
+.rv-profiles-name-box {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  max-width: 340px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 7px 10px;
+  font-size: 13px;
+  outline: none;
+}
+.rv-profiles-name-box:focus {
+  border-color: rgba(255, 138, 30, 0.6);
+}
+.rv-profiles-ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 6px;
+  max-width: 520px;
+}
+.rv-profiles-tick {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rv-profiles-tick:hover {
+  background: var(--panel-2);
+}
+.rv-profiles-tick-box {
+  accent-color: var(--accent);
+}
+.rv-profiles-tick-source {
+  display: block;
+  color: var(--faint2);
+  font-size: 11.5px;
+}
+.rv-profiles-tick-order {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--faint2);
+  font-family:
+    ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.rv-profiles-tick-none,
+.rv-profiles-ticknote {
+  font-size: 11.5px;
+  color: var(--faint2);
+  margin-top: 6px;
+}
+.rv-profiles-tick-none {
+  padding: 4px 8px;
+}
+.rv-profiles-error {
+  color: #f0a0a0;
+  font-size: 12.5px;
+  margin-top: 6px;
+}
+.rv-profiles-warn,
+.rv-profiles-question-warn {
+  color: #e8b06a;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.rv-profiles-warn {
+  margin-top: 10px;
+  background: rgba(232, 176, 106, 0.07);
+  border: 1px solid rgba(232, 176, 106, 0.3);
+  border-radius: 8px;
+  padding: 7px 10px;
+  max-width: 560px;
+}
+.rv-profiles-confirm {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rv-profiles-confirm-btns,
+.rv-profiles-panel-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rv-profiles-panel-btns {
+  margin-top: 14px;
+}
+.rv-profiles-grow {
+  flex: 1;
+}
+.rv-profiles-screen [hidden] {
+  display: none;
+}
+
 /* src/core/mark.css */
 .rv-prov-mark,
 .rv-prov-dlogo {

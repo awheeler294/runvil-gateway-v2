@@ -248,6 +248,11 @@
       change({ ...shown, restart: text10 });
     }
   }
+  function clearRestart() {
+    if (shown.restart !== null) {
+      change({ ...shown, restart: null });
+    }
+  }
   function watch(watcher) {
     const own3 = (now) => watcher(now);
     watchers.add(own3);
@@ -819,8 +824,8 @@
   function snapshotsLabel(count6) {
     return count6 === 1 ? "+1 snapshot" : `+${count6} snapshots`;
   }
-  function addSelectedLabel(ticked, of) {
-    return `＋ Add selected (${ticked} of ${of})`;
+  function addSelectedLabel(ticked2, of) {
+    return `＋ Add selected (${ticked2} of ${of})`;
   }
   function abilities(model) {
     const chips = [
@@ -935,9 +940,9 @@
     return staged === null ? effect.some((one) => one.id === provider) : staged.includes(provider);
   }
   var EMPTY_KEY = "Enter a key to connect.";
-  function connectStep(provider, ticked, connected, key, supported = {}) {
+  function connectStep(provider, ticked2, connected, key, supported = {}) {
     const ids = new Set(provider.models.map((model) => model.id));
-    const models = [...new Set(ticked)].filter((id) => ids.has(id));
+    const models = [...new Set(ticked2)].filter((id) => ids.has(id));
     if (models.length === 0) {
       return { kind: "nothing" };
     }
@@ -1062,7 +1067,7 @@
   var PENDING = "/admin/config-pending";
   var APPLY = "/admin/config-apply";
   var REVERT = "/admin/config-revert";
-  var READ_AGAIN = ["/admin/config", "/admin/endpoints", "/admin/library"];
+  var READ_AGAIN = ["/admin/config", "/admin/endpoints", "/admin/library", "/admin/profiles"];
   var DIRTY_EVERY_MS = 5e3;
   var APPLIED = "Settings applied";
   var REVERTED = "Changes reverted.";
@@ -2664,11 +2669,11 @@
   };
   function place(host) {
     let shown3;
-    return (key, draw13) => {
+    return (key, draw14) => {
       const text10 = JSON.stringify(key);
       if (text10 !== shown3) {
         shown3 = text10;
-        host.replaceChildren(...draw13());
+        host.replaceChildren(...draw14());
       }
     };
   }
@@ -3068,14 +3073,14 @@
     let clearing = false;
     let asking = false;
     let outcome2 = null;
-    const ticked = /* @__PURE__ */ new Set();
+    const ticked2 = /* @__PURE__ */ new Set();
     const opened3 = /* @__PURE__ */ new Set();
     const contents = /* @__PURE__ */ new Map();
     let round = 0;
     const rows3 = () => (caches?.rows ?? []).filter((row2) => row2.present).sort((a, b) => rank(a) - rank(b));
     const measuring = () => caches?.refreshing === true;
     const canTick = (row2) => tickable(row2) && !measuring();
-    const chosen = () => rows3().filter((row2) => canTick(row2) && ticked.has(row2.key));
+    const chosen = () => rows3().filter((row2) => canTick(row2) && ticked2.has(row2.key));
     const busy = () => loading || clearing;
     function render() {
       if (open) {
@@ -3110,7 +3115,7 @@
         count: entriesText(row2.entries),
         tickable: boxed,
         measuring: boxed && measuring() ? REFRESHING : null,
-        ticked: canTick(row2) && ticked.has(row2.key),
+        ticked: canTick(row2) && ticked2.has(row2.key),
         warning: boxed && row2.key === MODELS_KEY ? MODELS_WARNING : null,
         reason: row2.blocked,
         contentsButton: hf ? opened3.has(row2.key) ? "Hide" : "Contents" : null,
@@ -3143,9 +3148,9 @@
         asking = false;
       }
       const shown3 = new Set(rows3().filter(canTick).map((row2) => row2.key));
-      for (const key of [...ticked]) {
+      for (const key of [...ticked2]) {
         if (!shown3.has(key)) {
-          ticked.delete(key);
+          ticked2.delete(key);
         }
       }
     }
@@ -3190,7 +3195,7 @@
         return;
       }
       const answer = typeof reply === "string" ? void 0 : readCleared(reply.value);
-      ticked.clear();
+      ticked2.clear();
       newRound();
       if (answer === void 0) {
         outcome2 = reply === "refused" ? null : { kind: "warn", lines: [CLEAR_UNKNOWN] };
@@ -3241,9 +3246,9 @@
           case "tick":
             if (!busy() && rows3().some((row2) => row2.key === press.key && canTick(row2))) {
               if (press.on) {
-                ticked.add(press.key);
+                ticked2.add(press.key);
               } else {
-                ticked.delete(press.key);
+                ticked2.delete(press.key);
               }
               asking = false;
               render();
@@ -3326,14 +3331,14 @@
 
   // src/parts/vram/register.ts
   function vram(system) {
-    const cards = field(system, "gpus");
-    if (!Array.isArray(cards)) {
+    const cards2 = field(system, "gpus");
+    if (!Array.isArray(cards2)) {
       return void 0;
     }
-    if (cards.length === 0) {
+    if (cards2.length === 0) {
       return "—";
     }
-    const total = amount(field(cards[0], "total_bytes"));
+    const total = amount(field(cards2[0], "total_bytes"));
     return total === void 0 ? void 0 : gib(total);
   }
   registerPart({
@@ -4506,7 +4511,7 @@ ${sent.body}`;
     let status = null;
     const open = /* @__PURE__ */ new Set();
     const openSections = /* @__PURE__ */ new Set();
-    const draw13 = () => {
+    const draw14 = () => {
       if (stopped || doc === void 0) {
         return;
       }
@@ -4521,8 +4526,8 @@ ${sent.body}`;
         empty = `No setting matches "${words}".`;
       }
       const groups = kept.map((group) => ({ name: group.name, open: words !== "" || open.has(group.name), size: size(group.routes.length), routes: group.routes }));
-      const cards = sections.map((section) => ({ ...section, open: words !== "" || openSections.has(section.name) }));
-      const opens = tab === "routes" ? groups.map((group) => group.open) : cards.map((card2) => card2.open);
+      const cards2 = sections.map((section) => ({ ...section, open: words !== "" || openSections.has(section.name) }));
+      const opens = tab === "routes" ? groups.map((group) => group.open) : cards2.map((card2) => card2.open);
       show({
         kind: "shown",
         doc,
@@ -4533,7 +4538,7 @@ ${sent.body}`;
         count: tab === "routes" && words !== "" ? `${shownCount} of ${doc.total}` : null,
         empty,
         reference,
-        sections: cards,
+        sections: cards2,
         opened: opened3,
         status,
         trying: trying.view(),
@@ -4554,7 +4559,7 @@ ${sent.body}`;
         status = null;
       }
     };
-    const trying = trySession(deps.tryIt, () => draw13(), place2);
+    const trying = trySession(deps.tryIt, () => draw14(), place2);
     const route = (key) => doc?.groups.flatMap((group) => group.routes).find((one) => one.key === key);
     show({ kind: "waiting" });
     void deps.schema().then((value) => {
@@ -4567,7 +4572,7 @@ ${sent.body}`;
       if (first !== void 0) {
         openSections.add(first.name);
       }
-      draw13();
+      draw14();
     });
     void deps.describe().then((value) => {
       if (stopped) {
@@ -4582,7 +4587,7 @@ ${sent.body}`;
       if (first !== void 0) {
         open.add(first.name);
       }
-      draw13();
+      draw14();
     });
     return {
       press(press) {
@@ -4664,7 +4669,7 @@ ${sent.body}`;
         if (opened3 !== before) {
           trying.close();
         }
-        draw13();
+        draw14();
       },
       stop() {
         stopped = true;
@@ -5250,11 +5255,11 @@ ${sent.body}`;
 
   // src/services/system.ts
   function readMemory(system) {
-    const cards = field(system, "gpus");
+    const cards2 = field(system, "gpus");
     let card2;
-    if (Array.isArray(cards)) {
-      const first = cards[0];
-      card2 = cards.length === 0 ? null : {
+    if (Array.isArray(cards2)) {
+      const first = cards2[0];
+      card2 = cards2.length === 0 ? null : {
         free: amount(field(first, "free_bytes")) ?? null,
         total: amount(field(first, "total_bytes")) ?? null
       };
@@ -5484,14 +5489,14 @@ ${sent.body}`;
     { label: "TTS", tags: ["text-to-speech"] }
   ];
   var ALL = "All";
-  function chipsAfter(ticked, pressed) {
+  function chipsAfter(ticked2, pressed) {
     if (pressed === ALL) {
       return [];
     }
-    return ticked.includes(pressed) ? ticked.filter((one) => one !== pressed) : [...ticked, pressed];
+    return ticked2.includes(pressed) ? ticked2.filter((one) => one !== pressed) : [...ticked2, pressed];
   }
   var LIMIT = 100;
-  function searchPaths(q2, sort, ticked) {
+  function searchPaths(q2, sort, ticked2) {
     const query = new URLSearchParams();
     if (q2 !== "") {
       query.set("q", q2);
@@ -5501,7 +5506,7 @@ ${sent.body}`;
     query.set("direction", "-1");
     query.set("limit", String(LIMIT));
     query.set("full", "true");
-    const tags = CHIPS.filter((chip2) => ticked.includes(chip2.label)).flatMap((chip2) => chip2.tags);
+    const tags = CHIPS.filter((chip2) => ticked2.includes(chip2.label)).flatMap((chip2) => chip2.tags);
     const base = `/admin/hf/search?${query.toString()}`;
     return tags.length === 0 ? [base] : tags.map((tag) => `${base}&pipeline_tag=${encodeURIComponent(tag)}`);
   }
@@ -5744,7 +5749,7 @@ ${sent.body}`;
     const pageValues = /* @__PURE__ */ new Map();
     const smallest = /* @__PURE__ */ new Map();
     const versions = /* @__PURE__ */ new Map();
-    const cards = /* @__PURE__ */ new Map();
+    const cards2 = /* @__PURE__ */ new Map();
     let running = /* @__PURE__ */ new Set();
     const stops = [];
     const key = (id) => id.toLowerCase();
@@ -5782,12 +5787,12 @@ ${sent.body}`;
     }
     function askCard(result) {
       const id = key(result.id);
-      if (cards.has(id)) {
+      if (cards2.has(id)) {
         return;
       }
-      cards.set(id, null);
+      cards2.set(id, null);
       void sources.readme(result.owner, result.name).then((text10) => {
-        cards.set(id, text10);
+        cards2.set(id, text10);
         update();
       });
     }
@@ -5865,7 +5870,7 @@ ${sent.body}`;
         updated: fresh?.updated ?? result.updated,
         tags: Array.isArray(tags) ? tags.filter((tag) => typeof tag === "string").slice(0, 14) : [],
         versions: shown3,
-        card: cards.get(key(result.id)) ?? null
+        card: cards2.get(key(result.id)) ?? null
       };
     }
     async function run() {
@@ -7222,7 +7227,7 @@ ${sent.body}`;
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
-    let CONFIG5 = null;
+    let CONFIG6 = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
@@ -7347,7 +7352,7 @@ ${sent.body}`;
         if (trustedTypesPolicy === void 0) trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
         if (trustedTypesPolicy && typeof emptyHTML === "string") emptyHTML = _createTrustedHTML("");
       }
-      CONFIG5 = freeze(cfg);
+      CONFIG6 = freeze(cfg);
     };
     const ALL_SVG_TAGS = addToSet({}, [
       ...svg$1,
@@ -7643,7 +7648,7 @@ ${sent.body}`;
     function _executeHooks(hooks2, currentNode, data) {
       if (hooks2.length === 0) return;
       arrayForEach(hooks2, (hook) => {
-        hook.call(DOMPurify, currentNode, data, CONFIG5);
+        hook.call(DOMPurify, currentNode, data, CONFIG6);
       });
     }
     const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType) {
@@ -8006,7 +8011,7 @@ ${sent.body}`;
       SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
-      CONFIG5 = null;
+      CONFIG6 = null;
       SET_CONFIG = false;
       SET_CONFIG_ALLOWED_TAGS = null;
       SET_CONFIG_ALLOWED_ATTR = null;
@@ -8014,7 +8019,7 @@ ${sent.body}`;
       emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG5) _parseConfig({});
+      if (!CONFIG6) _parseConfig({});
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
       if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value))) return false;
@@ -9925,11 +9930,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       full.title = "Not enough free disk space";
       return full;
     }
-    const button11 = element("button", "rv-q-download", "↓ Download");
-    button11.type = "button";
-    button11.disabled = action.busy;
-    button11.addEventListener("click", () => act.download(source));
-    return button11;
+    const button12 = element("button", "rv-q-download", "↓ Download");
+    button12.type = "button";
+    button12.disabled = action.busy;
+    button12.addEventListener("click", () => act.download(source));
+    return button12;
   }
   function versionRow(row2, act) {
     const made = element("div", "rv-q-row");
@@ -10752,12 +10757,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     });
     return {
       element: made,
-      set(button11) {
-        showIf(made, button11 !== null);
-        does = button11?.does ?? null;
+      set(button12) {
+        showIf(made, button12 !== null);
+        does = button12?.does ?? null;
         made.disabled = does === null;
-        if (made.textContent !== (button11?.label ?? "")) {
-          made.textContent = button11?.label ?? "";
+        if (made.textContent !== (button12?.label ?? "")) {
+          made.textContent = button12?.label ?? "";
         }
       }
     };
@@ -10911,11 +10916,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     group.setAttribute("aria-label", "Show");
     const buttons = /* @__PURE__ */ new Map();
     for (const filter of FILTERS) {
-      const button11 = element("button", "rv-local-filter", filter.label);
-      button11.type = "button";
-      button11.addEventListener("click", () => actions.filter(filter.id));
-      buttons.set(filter.id, button11);
-      group.append(button11);
+      const button12 = element("button", "rv-local-filter", filter.label);
+      button12.type = "button";
+      button12.addEventListener("click", () => actions.filter(filter.id));
+      buttons.set(filter.id, button12);
+      group.append(button12);
     }
     controls4.append(group);
     const head2 = element("div", "rv-local-head");
@@ -10925,9 +10930,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     host.append(head2, rows3);
     let drawn = "";
     return (view) => {
-      for (const [id, button11] of buttons) {
-        button11.classList.toggle("rv-on", id === view.filter);
-        button11.setAttribute("aria-pressed", String(id === view.filter));
+      for (const [id, button12] of buttons) {
+        button12.classList.toggle("rv-on", id === view.filter);
+        button12.setAttribute("aria-pressed", String(id === view.filter));
       }
       count6.textContent = view.known ? view.count : "";
       const text10 = JSON.stringify(view.rows);
@@ -11335,7 +11340,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let bottom = 0;
     let marked = /* @__PURE__ */ new Set();
     const source = () => list2?.sources.find((one) => one.id === chosen);
-    const draw13 = () => {
+    const draw14 = () => {
       if (!open) {
         return;
       }
@@ -11408,7 +11413,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         append(read2.lines, started);
       }
-      draw13();
+      draw14();
     };
     const followRead = async () => {
       const mine = generation;
@@ -11437,7 +11442,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       dividers = [];
       truncatedHead = false;
       bottom += 1;
-      draw13();
+      draw14();
       const listed = readSources(await deps.sources());
       if (mine !== generation || !open) {
         return;
@@ -11452,7 +11457,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         chosen ??= listed.defaultId;
       }
       path = source()?.path ?? null;
-      draw13();
+      draw14();
       const answer = await deps.read(logAddress(chosen, null));
       took(mine, readLog(answer), true);
       if (mine === generation && open) {
@@ -11483,7 +11488,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           stopFollow?.();
           stopFollow = void 0;
         }
-        draw13();
+        draw14();
       },
       async exportLogs() {
         if (!open || exporting) {
@@ -11491,7 +11496,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
         exporting = true;
         exportNote = null;
-        draw13();
+        draw14();
         const got = await deps.exportLogs();
         exporting = false;
         if (got !== void 0 && "file" in got) {
@@ -11502,11 +11507,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         } else if (got !== void 0) {
           exportNote = { ok: false, text: got.words };
         }
-        draw13();
+        draw14();
       },
       closeExportNote() {
         exportNote = null;
-        draw13();
+        draw14();
       },
       open(target) {
         if (open) {
@@ -11911,7 +11916,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       open: row2.id === opened3,
       detail: row2.id === opened3 && detail2?.id === row2.id ? detailView(detail2) : null
     });
-    const draw13 = () => {
+    const draw14 = () => {
       if (!alive) {
         return;
       }
@@ -11944,7 +11949,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       } else {
         detail2 = readRequest(answer) ?? detail2;
       }
-      draw13();
+      draw14();
     };
     const tick = async () => {
       const read2 = readMonitor(await deps.list());
@@ -11957,7 +11962,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         opened3 = null;
         detail2 = null;
       }
-      draw13();
+      draw14();
       if (row2 !== void 0 && (detail2?.id !== row2.id || detail2.status === "running" || detail2.status !== row2.status)) {
         await readOne(row2.id);
       }
@@ -11971,7 +11976,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (on && stopModels === void 0) {
           stopModels = deps.models((now) => {
             models = now;
-            draw13();
+            draw14();
           });
         } else if (!on) {
           stopModels?.();
@@ -11986,28 +11991,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         if (opened3 === id) {
           opened3 = null;
           detail2 = null;
-          draw13();
+          draw14();
           return;
         }
         opened3 = id;
         detail2 = null;
-        draw13();
+        draw14();
         void readOne(id);
       },
       askClear() {
         asking = true;
-        draw13();
+        draw14();
       },
       cancelClear() {
         asking = false;
-        draw13();
+        draw14();
       },
       async clear() {
         if (!alive) {
           return;
         }
         asking = false;
-        draw13();
+        draw14();
         if (await deps.clear()) {
           await tick();
         }
@@ -12086,12 +12091,12 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     requestsTab.append(counted);
     tabs.append(logsTab, requestsTab);
     const drawTabs = () => {
-      for (const [button11, mine] of [
+      for (const [button12, mine] of [
         [logsTab, "logs"],
         [requestsTab, "requests"]
       ]) {
-        button11.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
-        button11.setAttribute("aria-selected", String(tab === mine));
+        button12.className = tab === mine ? "rv-logs-tab rv-on" : "rv-logs-tab";
+        button12.setAttribute("aria-selected", String(tab === mine));
       }
       counted.textContent = count6 === null ? "" : ` ${count6.toLocaleString("en-US")}`;
     };
@@ -12644,11 +12649,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     input.setAttribute("aria-label", ADD_PLACEHOLDER);
     input.spellcheck = false;
     input.autocomplete = "off";
-    const button11 = doc.createElement("button");
-    button11.className = "rv-folders-btn2 rv-folders-addbtn";
-    button11.type = "button";
-    button11.textContent = "Add";
-    box.append(input, button11);
+    const button12 = doc.createElement("button");
+    button12.className = "rv-folders-btn2 rv-folders-addbtn";
+    button12.type = "button";
+    button12.textContent = "Add";
+    box.append(input, button12);
     const submit = () => {
       const typed = input.value;
       void add(typed).then((clear) => {
@@ -12657,7 +12662,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       });
     };
-    button11.addEventListener("click", submit);
+    button12.addEventListener("click", submit);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
@@ -12667,7 +12672,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return {
       box,
       busy(on) {
-        button11.disabled = on;
+        button12.disabled = on;
       }
     };
   }
@@ -12834,7 +12839,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return node;
     };
-    const button11 = (className, text10, onClick) => {
+    const button12 = (className, text10, onClick) => {
       const node = made("button", className, text10);
       node.type = "button";
       node.addEventListener("click", onClick);
@@ -12857,9 +12862,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     hiddenBox.type = "checkbox";
     hiddenBox.addEventListener("change", () => act.showHidden(hiddenBox.checked));
     hiddenLabel.append(hiddenBox, " Show hidden folders");
-    const choose2 = button11("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
+    const choose2 = button12("rv-folders-btn rv-folders-use", "Use this folder", () => void act.choose());
     choose2.disabled = true;
-    const cancel = button11("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
+    const cancel = button12("rv-folders-btn2 rv-folders-cancel", "Cancel", () => act.cancel());
     const actions = made("div", "rv-folders-actions");
     actions.append(choose2, cancel);
     dialog.append(title, crumbs, message, folders, hiddenLabel, actions);
@@ -12880,10 +12885,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         drawn = list2;
         const rows3 = [];
         if (view.up) {
-          rows3.push(button11("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
+          rows3.push(button12("rv-folders-entry rv-folders-up", "← Up", () => act.up()));
         }
         view.folders.forEach((name, index) => {
-          rows3.push(button11("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
+          rows3.push(button12("rv-folders-entry", `📁 ${name}`, () => act.open(index)));
         });
         if (view.empty) {
           rows3.push(made("div", "rv-folders-empty", NO_FOLDERS));
@@ -12930,9 +12935,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function browseButton(screen, stage) {
     let closeWindow;
-    const button11 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
-    button11.type = "button";
-    button11.addEventListener("click", () => {
+    const button12 = element("button", "rv-folders-btn2 rv-folders-browse", "Browse…");
+    button12.type = "button";
+    button12.addEventListener("click", () => {
       if (closeWindow !== void 0) {
         return;
       }
@@ -12953,14 +12958,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           closed() {
             drawing.element.remove();
             closeWindow = void 0;
-            button11.focus();
+            button12.focus();
           }
         },
         (view) => drawing.show(view)
       );
       drawing.element.querySelector(".rv-folders-cancel")?.focus();
     });
-    return { button: button11, close: () => closeWindow?.() };
+    return { button: button12, close: () => closeWindow?.() };
   }
   function draw9(host) {
     const card2 = element("div", "rv-folders-card");
@@ -13034,9 +13039,649 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     render: draw9
   });
 
+  // src/services/profiles.ts
+  var PROFILES = "/admin/profiles";
+  var STATUS3 = "/admin/status";
+  var CONFIG3 = "/admin/config";
+  var PENDING3 = "/admin/config-pending";
+  var SWITCH = "/admin/switch-profile";
+  var PROFILES_EVERY_MS = 5e3;
+  var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], running: null, saved: null };
+  function readEntries2(config) {
+    if (objectOf(config) === void 0) {
+      return void 0;
+    }
+    return list(at(config, "profile")).flatMap((entry) => {
+      const name = filled(at(entry, "name"));
+      if (name === null) {
+        return [];
+      }
+      const models = list(at(entry, "models")).filter((model) => typeof model === "string");
+      return [{ name, models }];
+    });
+  }
+  function readLocalModels(config) {
+    return list(at(config, "local_model")).flatMap((entry) => {
+      const name = filled(at(entry, "name"));
+      if (name === null) {
+        return [];
+      }
+      return [{ name, source: text(at(entry, "source"), text(at(entry, "path"), "")) }];
+    });
+  }
+  function readState(answers3) {
+    const names = at(answers3.profiles, "profiles");
+    const live2 = readEntries2(at(answers3.config, "config"));
+    if (!Array.isArray(names) || live2 === void 0 || objectOf(answers3.pending) === void 0) {
+      return void 0;
+    }
+    const pending2 = at(answers3.pending, "pending") === true;
+    const stagedConfig = at(answers3.pending, "config");
+    const staged = pending2 ? readEntries2(stagedConfig) ?? null : null;
+    const inEffect = names.filter((name) => typeof name === "string" && name !== "").map((name) => ({ name, models: live2.find((entry) => entry.name === name)?.models ?? [] }));
+    return {
+      known: true,
+      inEffect,
+      staged,
+      localModels: readLocalModels(staged === null ? at(answers3.config, "config") : stagedConfig),
+      running: filled(at(answers3.status, "profile")),
+      saved: filled(at(at(answers3.pending, "profile"), "active_profile"))
+    };
+  }
+  function profilesStore(deps) {
+    let asked2 = 0;
+    let used = 0;
+    const made = makeStore(UNKNOWN, () => deps.every(PROFILES_EVERY_MS, ask));
+    async function ask() {
+      asked2 += 1;
+      const mine = asked2;
+      const [profiles2, config, pending2, status] = await Promise.all([deps.ask(PROFILES), deps.ask(CONFIG3), deps.ask(PENDING3), deps.ask(STATUS3)]);
+      if (profiles2 === void 0 || config === void 0 || pending2 === void 0 || status === void 0 || mine < used) {
+        return;
+      }
+      const state2 = readState({ profiles: profiles2, config, pending: pending2, status });
+      if (state2 === void 0) {
+        deps.unreadable();
+        return;
+      }
+      used = mine;
+      made.set(state2);
+    }
+    return { ...made.store, refresh: ask };
+  }
+  var profiles = profilesStore({
+    ask(route) {
+      forget(route);
+      return get(route);
+    },
+    every: (intervalMs, task) => every(intervalMs, task, PROFILES),
+    unreadable: () => notify("error", unreadable(200))
+  });
+  function readSwitch(answer, show, odd) {
+    const value = show(answer);
+    if (answer?.status !== 200 || value === void 0) {
+      return { kind: "failed" };
+    }
+    const restart = at(value, "restart_required");
+    if (typeof restart !== "boolean") {
+      odd();
+      return { kind: "failed" };
+    }
+    return { kind: "switched", restartRequired: restart };
+  }
+  async function switchProfile(name) {
+    const answer = await send("POST", SWITCH, JSON.stringify({ name }));
+    return readSwitch(answer, report, () => notify("error", unreadable(200)));
+  }
+
+  // src/screens/profiles/edits.ts
+  var PROFILE_LIST = ["profile"];
+  function nameProblem(name, taken) {
+    if (name === "") {
+      return "Give the profile a name.";
+    }
+    if (name.trim() !== name) {
+      return "The name can't start or end with a space.";
+    }
+    if (name === "." || name === "..") {
+      return `The name can't be "." or "..".`;
+    }
+    if (name.includes("/") || name.includes("\\")) {
+      return "The name can't hold / or \\.";
+    }
+    if (taken.includes(name)) {
+      return `There is already a profile called "${name}".`;
+    }
+    return null;
+  }
+  function ticked(models, model, on) {
+    if (on) {
+      return models.includes(model) ? [...models] : [...models, model];
+    }
+    return models.filter((one) => one !== model);
+  }
+  function profileChange(edit) {
+    let missing = false;
+    return {
+      change(current) {
+        missing = false;
+        const entries2 = Array.isArray(current) ? current : [];
+        if (edit.kind === "add") {
+          return [...entries2, { name: edit.name, models: [...edit.models] }];
+        }
+        const name = edit.kind === "change" ? edit.from : edit.name;
+        const place2 = entries2.findIndex((entry) => at(entry, "name") === name);
+        const found = entries2[place2];
+        if (place2 === -1 || found === null || typeof found !== "object") {
+          missing = true;
+          return void 0;
+        }
+        if (edit.kind === "remove") {
+          const left = entries2.filter((_2, index) => index !== place2);
+          return left.length === 0 ? null : left;
+        }
+        const next = { ...found, name: edit.name, models: [...edit.models] };
+        if (JSON.stringify(next) === JSON.stringify(found)) {
+          return void 0;
+        }
+        return entries2.map((entry, index) => index === place2 ? next : entry);
+      },
+      missing: () => missing
+    };
+  }
+
+  // src/screens/profiles/view.ts
+  var NOTE4 = "A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.";
+  var NO_MODELS = "No models: nothing loads when the Gateway starts with this profile.";
+  var APPLY_FIRST = "Apply first: the Gateway and Workshop don't know this profile yet, so it can't be activated.";
+  var NEXT_START_LIST = "The new list is used from the next start after you apply.";
+  var READING2 = "Still reading the models…";
+  var TICK_NOTE = "Online models can't be in a profile: they need no loading. Speech models come with dictation (feature 32).";
+  var WAITING = {
+    new: "New, not applied yet",
+    changed: "Changed, not applied yet",
+    renamed: "Renamed, not applied yet",
+    removed: "Removed when you apply"
+  };
+  function sameModels(one, other) {
+    return JSON.stringify(one.models) === JSON.stringify(other.models);
+  }
+  function placed(state2) {
+    const live2 = state2.inEffect;
+    const staged = state2.staged;
+    if (staged === null) {
+      return live2.map((entry) => ({ entry, kind: "live", was: null }));
+    }
+    const stagedNames = new Set(staged.map((entry) => entry.name));
+    const renamedFrom = /* @__PURE__ */ new Set();
+    const shown3 = staged.map((entry, index) => {
+      const same = live2.find((one) => one.name === entry.name);
+      if (same !== void 0) {
+        return { entry, kind: sameModels(same, entry) ? "live" : "changed", was: null };
+      }
+      const there = live2[index];
+      if (there !== void 0 && !stagedNames.has(there.name) && sameModels(there, entry)) {
+        renamedFrom.add(there.name);
+        return { entry, kind: "renamed", was: there.name };
+      }
+      return { entry, kind: "new", was: null };
+    });
+    const removed = live2.filter((entry) => !stagedNames.has(entry.name) && !renamedFrom.has(entry.name)).map((entry) => ({ entry, kind: "removed", was: null }));
+    return [...shown3, ...removed];
+  }
+  function cards(state2) {
+    const local = new Set(state2.localModels.map((model) => model.name));
+    return placed(state2).map(({ entry, kind: kind2, was }) => {
+      const inEffect = kind2 === "new" ? null : was ?? entry.name;
+      const active = inEffect !== null && inEffect === state2.running;
+      const next = inEffect !== null && inEffect === state2.saved && state2.saved !== state2.running;
+      const hidden = active && state2.saved === state2.running || next;
+      let hint = null;
+      if (kind2 === "new" || kind2 === "renamed") {
+        hint = APPLY_FIRST;
+      } else if (kind2 === "changed" && active) {
+        hint = NEXT_START_LIST;
+      }
+      return {
+        name: entry.name,
+        kind: kind2,
+        was,
+        waiting: kind2 === "live" ? null : WAITING[kind2],
+        active,
+        next,
+        activate: hidden ? null : kind2 === "live" ? "on" : "greyed",
+        target: inEffect ?? entry.name,
+        edit: kind2 !== "removed",
+        hint,
+        models: entry.models.map((name) => ({ name, local: local.has(name) })),
+        noModels: entry.models.length === 0 ? NO_MODELS : null
+      };
+    });
+  }
+  function danglingWarning(state2) {
+    const saved = state2.saved;
+    if (!state2.known || saved === null || state2.inEffect.some((entry) => entry.name === saved)) {
+      return null;
+    }
+    return `The Gateway will start with no profile next time: there is no profile called "${saved}" any more. Activate one to choose.`;
+  }
+  function editView(state2, draft) {
+    const shownTicked = draft.models.filter((model) => state2.localModels.some((local) => local.name === model));
+    const startsWith = draft.live !== null && draft.live === state2.saved;
+    const typed = draft.name.trim() === "" ? "…" : draft.name.trim();
+    return {
+      title: draft.orig === null ? "New profile" : `Edit "${draft.orig}"`,
+      reading: !state2.known,
+      error: draft.error,
+      ticks: state2.localModels.map((model) => {
+        const at7 = shownTicked.indexOf(model.name);
+        return { name: model.name, source: model.source, order: at7 === -1 ? null : at7 + 1 };
+      }),
+      warning: startsWith && draft.name !== draft.live ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${draft.live ?? ""}" and starts with no profile, unless you activate "${typed}" after applying.` : null,
+      canRemove: draft.orig !== null,
+      question: draft.asking && draft.orig !== null ? `Remove the profile "${draft.orig}"? It waits in the orange bar until you apply.` : null,
+      questionWarning: draft.asking && startsWith ? "It is the profile the Gateway starts with: after you apply, the next start loads no profile unless you activate another one." : null
+    };
+  }
+
+  // src/screens/profiles/controller.ts
+  var STALE_WORDS = STALE;
+  function restartAfterSwitch(name, restartRequired, applyNeedsRestart) {
+    if (restartRequired) {
+      return `Restart the Gateway to start profile ${name}.`;
+    }
+    return applyNeedsRestart ? RESTART_NOTICE : null;
+  }
+  function openProfiles(sources, show) {
+    let open = true;
+    let busy = false;
+    let draft = null;
+    let key = 0;
+    let warned = null;
+    const update = () => {
+      if (!open) {
+        return;
+      }
+      const state2 = sources.profiles.now();
+      show({
+        known: state2.known,
+        cards: cards(state2),
+        edit: draft === null ? null : { ...editView(state2, draft), key, name: draft.name },
+        busy
+      });
+    };
+    const stops = [
+      sources.profiles.watch((state2) => {
+        const warning = danglingWarning(state2);
+        if (warning !== null && warning !== warned) {
+          sources.notify(warning);
+        }
+        warned = warning;
+        update();
+      })
+    ];
+    const opened3 = (next) => {
+      key += 1;
+      draft = next;
+      update();
+    };
+    async function stage(edit) {
+      if (busy) {
+        return;
+      }
+      busy = true;
+      update();
+      let done;
+      try {
+        done = await sources.stage(edit);
+      } finally {
+        busy = false;
+        update();
+      }
+      const { outcome: outcome2 } = done;
+      if (outcome2.kind === "refused") {
+        sources.notify(outcome2.refusal.message);
+        for (const problem of outcome2.refusal.problems) {
+          if (problem.message !== "" && problem.message !== outcome2.refusal.message) {
+            sources.notify(problem.message);
+          }
+        }
+      } else if (outcome2.kind === "stale") {
+        sources.notify(outcome2.message);
+      } else if (done.missing) {
+        sources.notify(STALE_WORDS);
+      } else if (outcome2.kind === "staged" || outcome2.kind === "unchanged") {
+        draft = null;
+        void sources.refresh();
+      }
+      update();
+    }
+    return {
+      newProfile() {
+        if (draft === null) {
+          opened3({ orig: null, live: null, name: "", models: [], error: null, asking: false });
+        }
+      },
+      edit(name) {
+        const card2 = cards(sources.profiles.now()).find((one) => one.name === name && one.edit);
+        if (card2 === void 0 || draft !== null) {
+          return;
+        }
+        const live2 = card2.kind === "new" ? null : card2.was ?? card2.name;
+        opened3({ orig: card2.name, live: live2, name: card2.name, models: card2.models.map((model) => model.name), error: null, asking: false });
+      },
+      cancel() {
+        draft = null;
+        update();
+      },
+      typeName(text10) {
+        if (draft !== null) {
+          draft = { ...draft, name: text10, error: null };
+          update();
+        }
+      },
+      tick(model, on) {
+        if (draft !== null) {
+          draft = { ...draft, models: ticked(draft.models, model, on) };
+          update();
+        }
+      },
+      async save() {
+        if (draft === null || !sources.profiles.now().known) {
+          return;
+        }
+        const orig = draft.orig;
+        const taken = cards(sources.profiles.now()).filter((card2) => card2.kind !== "removed" && card2.name !== orig).map((card2) => card2.name);
+        const problem = nameProblem(draft.name, taken);
+        if (problem !== null) {
+          draft = { ...draft, error: problem };
+          update();
+          return;
+        }
+        const { name, models } = draft;
+        await stage(orig === null ? { kind: "add", name, models } : { kind: "change", from: orig, name, models });
+      },
+      askRemove() {
+        if (draft !== null && draft.orig !== null) {
+          draft = { ...draft, asking: true };
+          update();
+        }
+      },
+      cancelRemove() {
+        if (draft !== null) {
+          draft = { ...draft, asking: false };
+          update();
+        }
+      },
+      async remove() {
+        if (draft?.orig === null || draft?.orig === void 0 || !draft.asking) {
+          return;
+        }
+        await stage({ kind: "remove", name: draft.orig });
+      },
+      async activate(name) {
+        if (busy) {
+          return;
+        }
+        busy = true;
+        update();
+        let outcome2;
+        try {
+          outcome2 = await sources.switchTo(name);
+        } finally {
+          busy = false;
+          update();
+        }
+        if (outcome2.kind === "switched") {
+          sources.restart(restartAfterSwitch(name, outcome2.restartRequired, sources.applyNeedsRestart()));
+        }
+        await sources.refresh();
+        update();
+      },
+      stop() {
+        open = false;
+        for (const stop of stops.splice(0)) {
+          stop();
+        }
+      }
+    };
+  }
+
+  // src/screens/profiles/draw-panel.ts
+  function button9(className, words, run) {
+    const made = element("button", className, words);
+    made.type = "button";
+    made.addEventListener("click", run);
+    return made;
+  }
+  function makePanel(first, acts) {
+    const panel = element("div", "rv-profiles-panel");
+    const title = element("h3", "rv-profiles-panel-title");
+    const nameLabel = element("label", "rv-profiles-flabel", "Name");
+    const box = element("input", "rv-profiles-name-box");
+    box.type = "text";
+    box.placeholder = "for example writing";
+    box.value = first.name;
+    box.setAttribute("aria-label", "Name");
+    box.addEventListener("input", () => acts.typeName(box.value));
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        acts.save();
+      }
+    });
+    nameLabel.append(box);
+    const error = element("div", "rv-profiles-error");
+    error.setAttribute("role", "alert");
+    const ticksLabel = element("div", "rv-profiles-flabel rv-profiles-ticks-label", "Models loaded when the Gateway starts with this profile (in this order)");
+    const ticks = element("div", "rv-profiles-ticks");
+    const warning = element("div", "rv-profiles-warn");
+    const confirm = element("div", "rv-profiles-confirm");
+    const question4 = element("span", "rv-profiles-question");
+    const questionWarning = element("div", "rv-profiles-question-warn");
+    const yes = button9("rv-profiles-danger rv-profiles-remove-yes", "Remove", acts.remove);
+    const no = button9("rv-profiles-btn rv-profiles-remove-no", "Cancel", acts.cancelRemove);
+    const confirmButtons = element("div", "rv-profiles-confirm-btns");
+    confirmButtons.append(yes, no);
+    confirm.append(question4, questionWarning, confirmButtons);
+    const save2 = button9("rv-profiles-activate rv-profiles-save", "Save", acts.save);
+    const cancel = button9("rv-profiles-btn rv-profiles-cancel", "Cancel", acts.cancel);
+    const remove = button9("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
+    const buttons = element("div", "rv-profiles-panel-btns");
+    buttons.append(save2, cancel, element("span", "rv-profiles-grow"), remove);
+    panel.append(title, nameLabel, error, ticksLabel, ticks, element("div", "rv-profiles-ticknote", TICK_NOTE), warning, confirm, buttons);
+    let drawnTicks = "";
+    return {
+      element: panel,
+      key: first.key,
+      show(view, busy) {
+        title.textContent = view.title;
+        error.textContent = view.error ?? "";
+        error.hidden = view.error === null;
+        warning.textContent = view.warning ?? "";
+        warning.hidden = view.warning === null;
+        question4.textContent = view.question ?? "";
+        questionWarning.textContent = view.questionWarning ?? "";
+        questionWarning.hidden = view.questionWarning === null;
+        confirm.hidden = view.question === null;
+        remove.hidden = !view.canRemove;
+        for (const control of [save2, remove, yes]) {
+          control.disabled = busy;
+        }
+        save2.disabled = busy || view.reading;
+        const tickText = JSON.stringify([view.ticks, busy, view.reading]);
+        if (tickText !== drawnTicks) {
+          drawnTicks = tickText;
+          ticks.replaceChildren(
+            ...view.ticks.map((tick) => {
+              const line3 = element("label", "rv-profiles-tick");
+              const check = element("input", "rv-profiles-tick-box");
+              check.type = "checkbox";
+              check.checked = tick.order !== null;
+              check.disabled = busy;
+              check.addEventListener("change", () => acts.tick(tick.name, check.checked));
+              const words = element("span", "rv-profiles-tick-name", tick.name);
+              if (tick.source !== "") {
+                words.append(element("small", "rv-profiles-tick-source", tick.source));
+              }
+              line3.append(check, words, element("span", "rv-profiles-tick-order", tick.order === null ? "" : `${tick.order}.`));
+              return line3;
+            })
+          );
+          if (view.reading) {
+            ticks.append(element("div", "rv-profiles-tick-none rv-profiles-reading", READING2));
+          } else if (view.ticks.length === 0) {
+            ticks.append(element("div", "rv-profiles-tick-none", "No local models yet."));
+          }
+        }
+      }
+    };
+  }
+
+  // src/screens/profiles/draw.ts
+  function cardLine(card2, busy, act) {
+    const classes = ["rv-profiles-card"];
+    if (card2.active) {
+      classes.push("rv-active");
+    }
+    if (card2.waiting !== null) {
+      classes.push("rv-waiting");
+    }
+    if (card2.kind === "removed") {
+      classes.push("rv-removed");
+    }
+    const box = element("div", classes.join(" "));
+    box.dataset["profile"] = card2.name;
+    const head2 = element("div", "rv-profiles-head");
+    const name = element("div", "rv-profiles-name");
+    name.append(element("span", "rv-profiles-nm", card2.name));
+    if (card2.active) {
+      name.append(element("span", "rv-profiles-active", "Active"));
+    }
+    if (card2.next) {
+      name.append(element("span", "rv-profiles-next", "Starts next time"));
+    }
+    if (card2.waiting !== null) {
+      name.append(element("span", "rv-profiles-wait", card2.waiting));
+    }
+    if (card2.was !== null) {
+      name.append(element("span", "rv-profiles-was", `was ${card2.was}`));
+    }
+    const actions = element("div", "rv-profiles-actions");
+    if (card2.activate !== null) {
+      const activate = element("button", "rv-profiles-activate", "Activate");
+      activate.type = "button";
+      activate.disabled = busy || card2.activate === "greyed";
+      activate.addEventListener("click", () => void act()?.activate(card2.target));
+      actions.append(activate);
+    }
+    if (card2.edit) {
+      const edit = element("button", "rv-profiles-btn rv-profiles-edit", "Edit");
+      edit.type = "button";
+      edit.disabled = busy;
+      edit.addEventListener("click", () => act()?.edit(card2.name));
+      actions.append(edit);
+    }
+    head2.append(name, actions);
+    box.append(head2);
+    if (card2.hint !== null) {
+      box.append(element("div", "rv-profiles-hint", card2.hint));
+    }
+    if (card2.noModels !== null) {
+      box.append(element("div", "rv-profiles-nomodels", card2.noModels));
+    } else {
+      const models = element("div", "rv-profiles-models");
+      models.append(
+        ...card2.models.map((model) => {
+          const chip2 = element("span", "rv-profiles-pm");
+          chip2.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
+          if (model.local) {
+            chip2.append(element("span", "rv-profiles-pm-tag", "local"));
+          }
+          return chip2;
+        })
+      );
+      box.append(models);
+    }
+    return box;
+  }
+  function draw10(host) {
+    const screen = element("div", "rv-profiles-screen");
+    const top = element("div", "rv-profiles-top");
+    const add = element("button", "rv-profiles-new", "＋ New profile");
+    add.type = "button";
+    top.append(element("h1", "rv-profiles-title", "Profiles"), add);
+    const panelHost = element("div", "rv-profiles-panel-host");
+    const list2 = element("div", "rv-profiles-list");
+    screen.append(top, element("p", "rv-profiles-note", NOTE4), panelHost, list2);
+    host.append(screen);
+    let opened3;
+    const act = () => opened3;
+    add.addEventListener("click", () => act()?.newProfile());
+    let panel = null;
+    let drawn = "";
+    const show = (view) => {
+      add.disabled = view.edit !== null || view.busy;
+      if (view.edit === null) {
+        panel?.element.remove();
+        panel = null;
+      } else {
+        if (panel === null || panel.key !== view.edit.key) {
+          panel?.element.remove();
+          panel = makePanel(view.edit, {
+            typeName: (text11) => act()?.typeName(text11),
+            tick: (model, on) => act()?.tick(model, on),
+            save: () => void act()?.save(),
+            cancel: () => act()?.cancel(),
+            askRemove: () => act()?.askRemove(),
+            cancelRemove: () => act()?.cancelRemove(),
+            remove: () => void act()?.remove()
+          });
+          panelHost.append(panel.element);
+          panel.show(view.edit, view.busy);
+          panel.element.querySelector(".rv-profiles-name-box")?.focus();
+        } else {
+          panel.show(view.edit, view.busy);
+        }
+      }
+      const text10 = JSON.stringify([view.cards, view.busy]);
+      if (text10 === drawn) {
+        return;
+      }
+      drawn = text10;
+      list2.replaceChildren(...view.cards.map((card2) => cardLine(card2, view.busy, act)));
+    };
+    opened3 = openProfiles(
+      {
+        profiles,
+        refresh: () => profiles.refresh(),
+        async stage(edit) {
+          const made = profileChange(edit);
+          const outcome2 = await settings.stage(PROFILE_LIST, (current) => made.change(current));
+          return { outcome: outcome2, missing: made.missing() };
+        },
+        switchTo: switchProfile,
+        applyNeedsRestart: () => changes.now().restart,
+        restart: (text10) => text10 === null ? clearRestart() : setRestart(text10),
+        notify: (text10) => notify("error", text10)
+      },
+      show
+    );
+    return () => opened3?.stop();
+  }
+
+  // src/screens/profiles/register.ts
+  registerScreen({
+    hash: "#/profiles",
+    title: "Profiles",
+    menu: { label: "Profiles", icon: "☺", order: 30 },
+    modes: ["browser", "panel"],
+    render: draw10
+  });
+
   // src/services/endpoints.ts
   var ENDPOINTS = "/admin/endpoints";
-  var CONFIG3 = "/admin/config";
+  var CONFIG4 = "/admin/config";
   var LIST_EVERY_MS2 = 5e3;
   function readRow7(value) {
     const id = filled(at(value, "id"));
@@ -13147,7 +13792,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     stale() {
       void changes.refresh();
       void changes.review();
-      askAgain(CONFIG3);
+      askAgain(CONFIG4);
     },
     unreadable: () => notify("error", unreadable(200))
   });
@@ -13337,7 +13982,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const kind2 = choices.kind !== null && kinds.includes(choices.kind) ? choices.kind : choices.bucket !== null && kinds.includes(choices.bucket) ? choices.bucket : kinds[0] ?? null;
     const families = familiesOf(visibleModels(provider.models, kind2, null));
     const family = choices.family !== null && families.includes(choices.family) ? choices.family : null;
-    const ticked = new Set(
+    const ticked2 = new Set(
       provider.models.filter((model) => choices.ticked.includes(model.id) && !isAdded(provider.name, model.id, effect.rows)).map((model) => model.id)
     );
     let rows3 = null;
@@ -13365,8 +14010,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       allFamilies: ALL_FAMILIES,
       families,
       family,
-      add: addSelectedLabel(ticked.size, provider.models.length),
-      canAdd: ticked.size > 0 && choices.busy !== true,
+      add: addSelectedLabel(ticked2.size, provider.models.length),
+      canAdd: ticked2.size > 0 && choices.busy !== true,
       keySet: keySet(provider.name, effect.rows),
       remove: canRemove(provider.name, effect.rows, choices.staged ?? null),
       question: choices.asking === true ? removeQuestion(provider.displayName, effect.rows.find((one) => one.id === provider.name)?.models.length ?? 0) : null,
@@ -13718,7 +14363,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw-key.ts
   var FOCUS = "data-rv-focus";
-  function button9(className, words, act) {
+  function button10(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.setAttribute(FOCUS, className);
@@ -13749,8 +14394,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
     };
-    const connectButton = button9("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
-    const cancelButton = button9("rv-prov-kf-cancel", "Cancel", () => {
+    const connectButton = button10("rv-prov-connect", "Connect", () => void connect2().catch(() => void 0));
+    const cancelButton = button10("rv-prov-kf-cancel", "Cancel", () => {
       input.value = "";
       actions.cancel();
     });
@@ -13788,8 +14433,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const box = element("div", "rv-prov-confirm");
     box.append(element("p", "rv-prov-question", question4));
     const buttons = element("div", "rv-prov-kf-actions");
-    const remove = button9("rv-prov-confirm-remove", "Remove", () => actions.remove());
-    const cancel = button9("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
+    const remove = button10("rv-prov-confirm-remove", "Remove", () => actions.remove());
+    const cancel = button10("rv-prov-kf-cancel", "Cancel", () => actions.cancelRemove());
     remove.disabled = busy;
     buttons.append(remove, cancel);
     box.append(buttons);
@@ -13962,10 +14607,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 
   // src/screens/providers/draw.ts
   function refreshButton(className, act) {
-    const button11 = element("button", className);
-    button11.type = "button";
-    button11.addEventListener("click", () => act()?.refresh());
-    return button11;
+    const button12 = element("button", className);
+    button12.type = "button";
+    button12.addEventListener("click", () => act()?.refresh());
+    return button12;
   }
   function controls2(host, act) {
     const top = element("div", "rv-prov-top");
@@ -13989,11 +14634,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text10;
       chips.replaceChildren(
         ...view.chips.map((chip2) => {
-          const button11 = element("button", chip2.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip2.label} ${chip2.count}`);
-          button11.type = "button";
-          button11.setAttribute("aria-pressed", String(chip2.on));
-          button11.addEventListener("click", () => act()?.bucket(chip2.kind));
-          return button11;
+          const button12 = element("button", chip2.on ? "rv-prov-chip rv-on" : "rv-prov-chip", `${chip2.label} ${chip2.count}`);
+          button12.type = "button";
+          button12.setAttribute("aria-pressed", String(chip2.on));
+          button12.addEventListener("click", () => act()?.bucket(chip2.kind));
+          return button12;
         })
       );
     };
@@ -14014,7 +14659,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       again.disabled = !view.refresh.enabled;
     };
   }
-  function draw10(host) {
+  function draw11(host) {
     const top = element("div", "rv-prov-controls");
     const state2 = element("div", "rv-prov-state");
     const list2 = element("div", "rv-prov-list");
@@ -14065,11 +14710,11 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Add a model",
     back: "#/remote",
     modes: ["browser", "panel"],
-    render: draw10
+    render: draw11
   });
 
   // src/services/online.ts
-  var CONFIG4 = "/admin/config";
+  var CONFIG5 = "/admin/config";
   var ENDPOINTS2 = "/admin/endpoints";
   var LIST_EVERY_MS3 = 5e3;
   function readModel2(value) {
@@ -14142,9 +14787,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var online = onlineStore({
     askConfig(fresh) {
       if (fresh) {
-        forget(CONFIG4);
+        forget(CONFIG5);
       }
-      return get(CONFIG4);
+      return get(CONFIG5);
     },
     askEndpoints(fresh) {
       if (fresh) {
@@ -14152,7 +14797,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       }
       return get(ENDPOINTS2);
     },
-    every: (intervalMs, task) => every(intervalMs, task, CONFIG4),
+    every: (intervalMs, task) => every(intervalMs, task, CONFIG5),
     unreadable: () => notify("error", unreadable(200))
   });
 
@@ -14341,35 +14986,35 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function pick(item2, selected, choose2) {
     item2.classList.toggle("rv-selected", selected);
-    const button11 = element("button", "rv-remote-pick");
-    button11.type = "button";
+    const button12 = element("button", "rv-remote-pick");
+    button12.type = "button";
     if (selected) {
-      button11.setAttribute("aria-current", "true");
+      button12.setAttribute("aria-current", "true");
     }
-    button11.addEventListener("click", choose2);
-    item2.append(button11);
-    return button11;
+    button12.addEventListener("click", choose2);
+    item2.append(button12);
+    return button12;
   }
   function modelElement2(row2, under, actions) {
     const item2 = element("li", under ? "rv-remote-model rv-remote-under" : "rv-remote-model");
-    const button11 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
+    const button12 = pick(item2, row2.selected, () => actions.chooseModel(row2.connection, row2.name));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-name", row2.text);
     if (row2.whole !== null) {
       name.title = row2.whole;
     }
     meta.append(name, element("span", "rv-remote-sub", row2.sub));
-    button11.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
+    button12.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, element("span", "rv-remote-ctx", row2.context));
     return item2;
   }
   function connectionElement(row2, actions) {
     const item2 = element("li", "rv-remote-conn");
-    const button11 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
+    const button12 = pick(item2, row2.selected, () => actions.chooseConnection(row2.id));
     const meta = element("span", "rv-remote-meta");
     const name = element("span", "rv-remote-cname");
     name.append(element("span", "rv-remote-conn-id", row2.id), element("span", "rv-remote-proto", row2.protocol));
     meta.append(name, element("span", "rv-remote-url", row2.baseUrl));
-    button11.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
+    button12.append(markElement(row2.mark, "rv-prov-mark", LIST_SIZE), meta, keyElement(row2.key));
     return item2;
   }
   function drawList4(host, actions) {
@@ -14401,7 +15046,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/screens/remote/draw-panel.ts
-  function button10(className, words, act) {
+  function button11(className, words, act) {
     const made = element("button", className, words);
     made.type = "button";
     made.addEventListener("click", act);
@@ -14446,14 +15091,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     const acting = element("div", "rv-remote-acting");
     if (view.remove) {
-      const remove = button10("rv-remote-remove", "Remove", () => actions.askRemove());
+      const remove = button11("rv-remote-remove", "Remove", () => actions.askRemove());
       remove.disabled = view.busy;
       acting.append(remove);
     }
     if (view.remove && view.question !== null) {
       const confirm = element("div", "rv-remote-confirm");
       const buttons = element("div", "rv-remote-confirm-actions");
-      buttons.append(button10("rv-remote-confirm-remove", "Remove", () => actions.remove()), button10("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
+      buttons.append(button11("rv-remote-confirm-remove", "Remove", () => actions.remove()), button11("rv-remote-cancel", "Cancel", () => actions.cancelRemove()));
       confirm.append(element("p", "rv-remote-question", view.question), buttons);
       acting.append(confirm);
     }
@@ -14495,16 +15140,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       drawn = text10;
       chips.replaceChildren(
         ...view.chips.map((chip2) => {
-          const button11 = element("button", chip2.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip2.label} ${chip2.count}`);
-          button11.type = "button";
-          button11.setAttribute("aria-pressed", String(chip2.on));
-          button11.addEventListener("click", () => act()?.filter(chip2.kind));
-          return button11;
+          const button12 = element("button", chip2.on ? "rv-remote-chip rv-on" : "rv-remote-chip", `${chip2.label} ${chip2.count}`);
+          button12.type = "button";
+          button12.setAttribute("aria-pressed", String(chip2.on));
+          button12.addEventListener("click", () => act()?.filter(chip2.kind));
+          return button12;
         })
       );
     };
   }
-  function draw11(host) {
+  function draw12(host) {
     const top = element("div", "rv-remote-controls");
     const list2 = element("div", "rv-remote-list");
     list2.setAttribute("aria-label", "Connections and their models");
@@ -14544,14 +15189,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     title: "Remote",
     menu: { label: "Remote", icon: "☁", order: 20 },
     modes: ["browser", "panel"],
-    render: draw11
+    render: draw12
   });
 
   // src/screens/settings/draw.ts
   function address(key) {
     return `#/settings/${key}`;
   }
-  function draw12(host, context, shown3) {
+  function draw13(host, context, shown3) {
     const sections = sectionsFor(context.mode);
     const chosen = sections.find((section) => address(section.key) === shown3) ?? sections[0];
     const nav = element("nav", "rv-settings-nav");
@@ -14584,7 +15229,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     menu: { label: "Settings", icon: "⚙", order: 60 },
     modes: ["browser", "panel"],
     subpages: (mode2) => sectionsFor(mode2).map((section) => section.key),
-    render: draw12
+    render: draw13
   });
 
   // src/core/bridge.ts
@@ -14690,7 +15335,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/core/index.ts
-  var WAITING = "Waiting for Workshop: the Gateway's data isn't available here.";
+  var WAITING2 = "Waiting for Workshop: the Gateway's data isn't available here.";
   function start() {
     const how = opened2(window.location.search);
     const root = document.getElementById("app");
@@ -14703,7 +15348,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     if (how.mode === "browser") {
       connect("browser");
     } else if (how.bridge === null || window.parent === window) {
-      setWaiting(WAITING);
+      setWaiting(WAITING2);
     } else {
       const panel = new Bridge(how.bridge, (route) => router?.show(route));
       connect(

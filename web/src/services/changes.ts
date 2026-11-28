@@ -29,7 +29,7 @@ export const APPLY = "/admin/config-apply";
 export const REVERT = "/admin/config-revert";
 
 /** The routes the screens read, asked again after an Apply or a Revert (decision 454). */
-const READ_AGAIN = ["/admin/config", "/admin/endpoints", "/admin/library"] as const;
+const READ_AGAIN = ["/admin/config", "/admin/endpoints", "/admin/library", "/admin/profiles"] as const;
 
 /** How often the dirty check is asked while showing (S-20.21). */
 export const DIRTY_EVERY_MS = 5_000;

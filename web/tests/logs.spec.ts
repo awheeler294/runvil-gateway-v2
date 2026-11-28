@@ -42,7 +42,7 @@ function writeModelLog(gateway: TestGateway): string {
 /** Opens the Logs screen from the rail. */
 async function openLogs(opened: Opened): Promise<Root> {
   const { root } = opened;
-  await expect(root.locator(".rv-rail-item .rv-rail-label")).toHaveText(["Local", "Remote", "Logs", "API", "Settings"]);
+  await expect(root.locator(".rv-rail-item .rv-rail-label")).toHaveText(["Local", "Remote", "Profiles", "Logs", "API", "Settings"]);
   await expect(root.locator(".rv-rail-item", { hasText: "Logs" }).locator(".rv-rail-icon")).toHaveText("☰");
   await root.locator(".rv-rail-item", { hasText: "Logs" }).click();
   await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/logs");

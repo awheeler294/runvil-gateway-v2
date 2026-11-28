@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Shown, clearNotices, dismiss, notify, setRestart, watch } from "./notices.ts";
+import { type Shown, clearNotices, clearRestart, dismiss, notify, setRestart, watch } from "./notices.ts";
 
 test("s20_6_a_notices_watcher_hears_changes_until_its_stop", () => {
   const heard: Shown[] = [];
@@ -64,5 +64,18 @@ test("s20_36_a_notice_can_carry_a_link_to_a_log_or_words_in_its_place", () => {
   notify("error", "in the panel", { aside: "To see its whole log, open Settings in a browser from the tray." });
   assert.equal(heard.at(-1)?.notices.at(-1)?.aside, "To see its whole log, open Settings in a browser from the tray.");
   clearNotices();
+  stop();
+});
+
+test("s20_21_s20_22_the_restart_notice_goes_when_a_switch_back_needs_no_restart", () => {
+  const heard: Shown[] = [];
+  const stop = watch((now) => heard.push(now));
+  setRestart("Restart the Gateway to start profile coding.");
+  assert.equal(heard.at(-1)?.restart, "Restart the Gateway to start profile coding.");
+  clearRestart();
+  assert.equal(heard.at(-1)?.restart, null);
+  const told = heard.length;
+  clearRestart();
+  assert.equal(heard.length, told, "nothing to clear: nobody is told");
   stop();
 });

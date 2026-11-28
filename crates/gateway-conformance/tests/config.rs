@@ -135,3 +135,7 @@ mod secrets;
 #[cfg(test)]
 #[path = "config/secret_refusals.rs"]
 mod secret_refusals;
+
+#[cfg(test)]
+#[path = "config/profile_screen.rs"]
+mod profile_screen;
