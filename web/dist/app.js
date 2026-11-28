@@ -5150,6 +5150,37 @@ ${sent.body}`;
     link.rel = "noopener";
     return link;
   }
+  function typingIn(list2) {
+    const active = list2.ownerDocument.activeElement;
+    if (active === null || !list2.contains(active) || active.closest(".rv-try") === null) {
+      return null;
+    }
+    const box = active;
+    const id = box.dataset["id"];
+    if (id === void 0 || box.tagName !== "INPUT" && box.tagName !== "TEXTAREA") {
+      return null;
+    }
+    const text10 = box.type !== "checkbox";
+    return {
+      id,
+      start: text10 ? box.selectionStart : null,
+      end: text10 ? box.selectionEnd : null,
+      direction: text10 ? box.selectionDirection : null,
+      scroll: box.scrollTop
+    };
+  }
+  function keepTyping(list2, typing) {
+    const box = Array.from(list2.querySelectorAll(".rv-try [data-id]")).find((one) => one.dataset["id"] === typing.id);
+    if (box === void 0) {
+      return;
+    }
+    box.focus({ preventScroll: true });
+    if (box.type !== "checkbox" && typing.start !== null && typing.end !== null) {
+      const length = box.value.length;
+      box.setSelectionRange(Math.min(typing.start, length), Math.min(typing.end, length), typing.direction ?? "none");
+    }
+    box.scrollTop = typing.scroll;
+  }
   function browserView(host, act, newTab) {
     const wrap = element("div", "rv-api");
     const head2 = element("div", "rv-api-head");
@@ -5195,12 +5226,16 @@ ${sent.body}`;
       collapse.disabled = !view.canCollapse;
       count6.textContent = view.count ?? "";
       count6.hidden = view.count === null;
+      const typing = typingIn(list2);
       if (view.empty !== null) {
         list2.replaceChildren(emptyBox(view.empty));
       } else if (view.tab === "settings") {
         list2.replaceChildren(...view.sections.map((section) => sectionBox(section, act)));
       } else {
         list2.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
+      }
+      if (typing !== null) {
+        keepTyping(list2, typing);
       }
     };
   }

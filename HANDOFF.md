@@ -29,20 +29,20 @@ build-notes file, SPRINT-18-BUILDS.md, in the style of
   long lines (17.4).
 - Spec questions added: rows 57 (Try it vs S-20.5), 58 (counting cut log
   lines), 59 (the restart notice vs S-20.21).
-- KNOWN-PROBLEMS.md: a Try it browser test failed once in 17.8's push
-  (passed alone 9 of 9); look at it early in sprint 18.
+- KNOWN-PROBLEMS.md: a Try it browser test failed once in 17.8's push; the
+  cause was a real page bug (a redraw lost what was being typed), fixed and
+  reviewed the same day (sprint 17 follow-up).
 
 ## Next (sprint 18, security)
 
 PLAN-27.md is written (milestones 18.1 to 18.9). Its "Conductor's notes"
 hold 18.1's detailed plan, ready to build.
-1. The flaky Try it test (KNOWN-PROBLEMS.md, 2026-11-27): a short look.
-2. **18.1** security headers and the allowed-websites list, then 18.2 to
+1. **18.1** security headers and the allowed-websites list, then 18.2 to
    18.4 (named keys, key scopes, stage keys and the change log) as
    PLAN-27.md says; 18.1+18.2 and 18.3+18.4 may share a push.
-3. 18.5 to 18.9 depend on the owner's answers below (18.6 needs question 3,
+2. 18.5 to 18.9 depend on the owner's answers below (18.6 needs question 3,
    the tunnel area question 4, the screens the sketch).
-4. **A sketch first:** sketches/settings-secrets-security.html (what it must
+3. **A sketch first:** sketches/settings-secrets-security.html (what it must
    show is in PLAN-27.md); a sketch helper may draw it beside a builder.
 Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
 

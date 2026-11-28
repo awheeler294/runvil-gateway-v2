@@ -39,3 +39,5 @@ on what's new. Newest last.
 4. **Logs > Requests**: send a chat from Workshop, then click its row to see the prompt, reply, tokens and speed.
 5. **API**: open `GET /v1/models`, press Try it, then Send. Open `POST /admin/config-apply` to see the red "Are you sure?" (press Cancel).
 6. The demo: double-click sketches\gateway-demo.html in the gateway-v2 folder; nothing needs to be running.
+- **Sprint 17 follow-up: typing in Try it is never lost.**
+  If the API page refreshed Try it while you typed in a box (it reads the settings revision as it opens), your typing could go nowhere; now the box keeps your place. Found by a test that failed once.

@@ -916,3 +916,12 @@ rerun-and-ignored.
   may replace the body box or the line between the fill and the Send. No key
   could be sent either way: the sender checks again on its own. To look at
   in sprint 18.
+- **Cause and fix (17.8 follow-up, 2026-11-27):** the guess was right. The
+  revision read when Try it opens draws Try it again, which made a new body
+  box; when it came back between the test's click into the box and its
+  typing, the box lost the focus and the typing went nowhere, so Send asked
+  "Are you sure?" with the example instead of refusing the key. A person
+  typing at that moment would lose keystrokes the same way. Fixed in the
+  page (draw-view.ts): a Try it box being typed in keeps the focus and its
+  place in the text when Try it is drawn again. New Node tests in
+  draw-view.test.ts, seen failing first.

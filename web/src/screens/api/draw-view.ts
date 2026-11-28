@@ -11,7 +11,9 @@
 // "Takes effect: …" and its marks). Under an opened route's description,
 // Try it (draw-try.ts, decision 537). The heading, the filter box and its
 // buttons are drawn once, so typing never loses the box; the list is drawn
-// again on each change. Everything from the description is set as text.
+// again on each change, and a Try it box being typed in keeps the focus and
+// its place in the text through it (a late revision read draws it again while
+// the person types). Everything from the description is set as text.
 
 import { element } from "../../core/frame.ts";
 import { type Mark, type RouteRow, signInWords } from "../../services/api-docs.ts";
@@ -265,6 +267,50 @@ function newTabLink(address: string): HTMLAnchorElement {
   return link;
 }
 
+/** A Try it box with the focus: its id, its place in the text and how far it is scrolled. */
+interface Typing {
+  readonly id: string;
+  readonly start: number | null;
+  readonly end: number | null;
+  readonly direction: "forward" | "backward" | "none" | null;
+  readonly scroll: number;
+}
+
+/** The Try it text box (or tick box) in `list` with the focus, or `null`. */
+function typingIn(list: HTMLElement): Typing | null {
+  const active = list.ownerDocument.activeElement;
+  if (active === null || !list.contains(active) || active.closest(".rv-try") === null) {
+    return null;
+  }
+  const box = active as HTMLInputElement | HTMLTextAreaElement;
+  const id = box.dataset["id"];
+  if (id === undefined || (box.tagName !== "INPUT" && box.tagName !== "TEXTAREA")) {
+    return null;
+  }
+  const text = box.type !== "checkbox";
+  return {
+    id,
+    start: text ? box.selectionStart : null,
+    end: text ? box.selectionEnd : null,
+    direction: text ? box.selectionDirection : null,
+    scroll: box.scrollTop,
+  };
+}
+
+/** Gives the focus back to `typing`'s box as drawn again in `list`, at the same place in its text. */
+function keepTyping(list: HTMLElement, typing: Typing): void {
+  const box = Array.from(list.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".rv-try [data-id]")).find((one) => one.dataset["id"] === typing.id);
+  if (box === undefined) {
+    return;
+  }
+  box.focus({ preventScroll: true });
+  if (box.type !== "checkbox" && typing.start !== null && typing.end !== null) {
+    const length = box.value.length;
+    box.setSelectionRange(Math.min(typing.start, length), Math.min(typing.end, length), typing.direction ?? "none");
+  }
+  box.scrollTop = typing.scroll;
+}
+
 /** The browser's view: drawn once (with "Open in a new tab ↗" when `newTab` is given), then kept up to date. */
 export function browserView(host: HTMLElement, act: Act, newTab: string | null): (view: Shown) => void {
   const wrap = element("div", "rv-api");
@@ -312,12 +358,16 @@ export function browserView(host: HTMLElement, act: Act, newTab: string | null):
     collapse.disabled = !view.canCollapse;
     count.textContent = view.count ?? "";
     count.hidden = view.count === null;
+    const typing = typingIn(list);
     if (view.empty !== null) {
       list.replaceChildren(emptyBox(view.empty));
     } else if (view.tab === "settings") {
       list.replaceChildren(...view.sections.map((section) => sectionBox(section, act)));
     } else {
       list.replaceChildren(...view.groups.map((group) => groupBox(group, view, act)));
+    }
+    if (typing !== null) {
+      keepTyping(list, typing);
     }
   };
 }

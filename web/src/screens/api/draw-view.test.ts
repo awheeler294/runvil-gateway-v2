@@ -3,7 +3,11 @@
 // when there is nothing to open or close; the Settings reference's cards
 // open and close like the route groups (▾/▸, the rows only when open);
 // every value set as text. In jsdom, a test-only document for Node
-// (OVERNIGHT-DECISIONS.md entry 66). Node's own test runner.
+// (OVERNIGHT-DECISIONS.md entry 66). Try it drawn again while a box in it
+// is being typed in (a late revision read) keeps that box's focus and its
+// place in the text, so the rest of the typing still lands in it (the
+// one-off browser failure of 17.8's push, KNOWN-PROBLEMS.md). Node's own
+// test runner.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -109,4 +113,104 @@ test("e2_4_settings_reference_cards_open_and_close_like_the_route_groups", () =>
   assert.equal(host.querySelector("b"), null);
   heads[1]?.click();
   assert.deepEqual(pressed, [{ does: "section", name: MARKUP }]);
+});
+
+type Group = Shown["groups"][number];
+type Row = Group["routes"][number];
+type Trying = NonNullable<Shown["trying"]>;
+
+const PATCH = "PATCH /admin/endpoints/{id}";
+const EXAMPLE = '{\n  "api_key": "***",\n  "enabled": true\n}';
+
+/** A staged change taking a revision, a dry run and a body with a key, as `PATCH /admin/endpoints/{id}` does. */
+const PATCH_ROW: Row = {
+  key: PATCH,
+  method: "PATCH",
+  path: "/admin/endpoints/{id}",
+  name: "update_endpoint",
+  group: "Online",
+  description: "Stages a change.",
+  signIn: "key",
+  marks: [],
+  parameters: [],
+  request: null,
+  answers: [],
+  tryIt: { offered: true, kind: "ask" },
+  boxes: [
+    { id: "path:id", name: "id", place: "path", required: true, help: "", value: "openai", secret: false },
+    { id: "query:revision", name: "revision", place: "query", required: false, help: "", value: "", secret: false },
+    { id: "query:dry_run", name: "dry_run", place: "query", required: false, help: "", value: "", secret: false },
+  ],
+  body: { example: EXAMPLE, writeOnly: ["api_key"], whole: false },
+};
+
+/** Try it opened on the route, the revision as read so far. */
+function trying(revision: string): Trying {
+  return {
+    key: PATCH,
+    kind: "ask",
+    pill: "signed-in",
+    boxes: PATCH_ROW.boxes,
+    values: { "path:id": "openai", "query:revision": revision, "query:dry_run": "", body: EXAMPLE },
+    address: `/admin/endpoints/openai?revision=${revision}`,
+    ready: true,
+    bodyError: null,
+    dry: false,
+    sending: false,
+    answer: null,
+    line: null,
+    copied: false,
+    confirm: null,
+  };
+}
+
+/** The routes tab with the route opened and Try it on it. */
+function tryView(revision: string): Shown {
+  return {
+    ...VIEW,
+    tab: "routes",
+    sections: [],
+    groups: [{ name: "Online", open: true, size: "1 route", routes: [PATCH_ROW] }],
+    opened: PATCH,
+    trying: trying(revision),
+  };
+}
+
+test("e2_4_s2_12_try_it_drawn_again_keeps_the_box_being_typed_in", () => {
+  const { host, pressed, update } = drawn(tryView(""));
+  const document = host.ownerDocument;
+  // The person clicks into the body box and selects some of its text, as a browser's fill does first.
+  const first = host.querySelector<HTMLTextAreaElement>(".rv-try-body-box");
+  assert.ok(first !== null);
+  first.focus();
+  first.setSelectionRange(2, 9, "forward");
+  first.scrollTop = 0;
+  assert.equal(document.activeElement, first);
+  // Then the revision read comes back, and Try it is drawn again: a new box, with the focus and the place kept.
+  update(tryView("rev-2"));
+  assert.equal(host.querySelector<HTMLInputElement>('.rv-try-input[data-id="query:revision"]')?.value, "rev-2");
+  const box = host.querySelector<HTMLTextAreaElement>(".rv-try-body-box");
+  assert.ok(box !== null);
+  assert.notEqual(box, first);
+  assert.equal(document.activeElement, box, "the body box keeps the focus");
+  assert.deepEqual([box.selectionStart, box.selectionEnd, box.selectionDirection], [2, 9, "forward"], "and its place in the text");
+  // The rest of the typing goes where the focus is, as the keyboard's does, and reaches Try it.
+  const typed = '{"api_key": "sk-typed-in-a-test-0123"}';
+  const focused = document.activeElement as HTMLTextAreaElement;
+  focused.value = typed;
+  focused.dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event("input", { bubbles: true }));
+  assert.deepEqual(pressed, [{ does: "try-type", id: "body", value: typed }]);
+});
+
+test("e2_4_try_it_drawn_again_takes_no_focus_when_none_was_in_it", () => {
+  const { host, update } = drawn(tryView(""));
+  const document = host.ownerDocument;
+  const filter = host.querySelector<HTMLInputElement>(".rv-api-filter");
+  filter?.focus();
+  update(tryView("rev-2"));
+  assert.equal(document.activeElement, filter);
+  // The dry run's tick box keeps the focus too, with no place in a text.
+  host.querySelector<HTMLInputElement>('[data-id="query:dry_run"]')?.focus();
+  update(tryView("rev-3"));
+  assert.equal((document.activeElement as HTMLElement | null)?.dataset["id"], "query:dry_run");
 });
