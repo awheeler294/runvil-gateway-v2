@@ -925,3 +925,27 @@ rerun-and-ignored.
   page (draw-view.ts): a Try it box being typed in keeps the focus and its
   place in the text when Try it is drawn again. New Node tests in
   draw-view.test.ts, seen failing first.
+
+## 2026-11-28 (sprint 18, 18.3/18.4's push): a scoped-key test failed once
+
+- **Test:** `auth::named_keys::routes::tests::e1_18_e1_17_a_key_is_refused_what_its_scope_does_not_allow`
+  (`crates/gateway/src/auth/named_keys/routes-tests.rs`).
+- **What it printed:** panicked at `crates\gateway\src\llama\scratch.rs:39:21`:
+  ``called `Result::unwrap()` on an `Err` value: Os { code: 145, kind:
+  DirectoryNotEmpty }`` (0.167 s), when the test's temporary folder was
+  removed at its end.
+- **What else was running:** only the full pre-push run (nextest, the whole
+  workspace in parallel); nothing else.
+- **Cause:** a request let in by a named key saves when the key was last
+  used in the background (18.3, decision 4). The test ended and removed its
+  folder while that save was still writing its temporary file into it. The
+  same save, started just before a stop, could also still be running when
+  the Gateway ends.
+- **Fix:** the named keys count their background saves and can be waited
+  for (`NamedKeys::wait_for_saves`). The test's Gateway waits for them
+  before its folder is removed; the stop waits for them too, up to the
+  grace of 10 seconds (S-1.24, `startup/stop.rs`); and a background save
+  never makes the folder again if it is gone. A save cut off at exit leaves
+  `api-keys.toml` whole (the safe writer, S-2.33). New inside test, written
+  before the code: `e1_17_a_background_save_of_the_last_use_can_be_waited_for`.
+  Afterwards the named-key tests passed 30 times in a row.

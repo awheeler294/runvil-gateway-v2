@@ -14,12 +14,36 @@ use crate::http::Gate;
 use crate::http::tests::{call, gate};
 use crate::llama::scratch::Scratch;
 
+/// A Gateway whose named keys live in a test's folder. Dropped before the
+/// folder (declared after it), it waits for the saves of when keys were
+/// last used still running in the background, so none writes into the
+/// folder while it is removed.
+struct Keyed(Arc<Gate>);
+
+impl std::ops::Deref for Keyed {
+    type Target = Arc<Gate>;
+
+    fn deref(&self) -> &Arc<Gate> {
+        &self.0
+    }
+}
+
+impl Drop for Keyed {
+    fn drop(&mut self) {
+        let done = self
+            .0
+            .named_keys
+            .wait_for_saves(std::time::Duration::from_secs(10));
+        assert!(done || std::thread::panicking(), "a save did not end");
+    }
+}
+
 /// A Gateway whose named keys live in `scratch`.
-fn gate_in(scratch: &Scratch) -> Arc<Gate> {
-    Arc::new(Gate {
+fn gate_in(scratch: &Scratch) -> Keyed {
+    Keyed(Arc::new(Gate {
         named_keys: Arc::new(NamedKeys::load(scratch.join("api-keys.toml"))),
         ..gate(true)
-    })
+    }))
 }
 
 /// `method path` from this computer with `headers` and `body`.

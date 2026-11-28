@@ -377,3 +377,22 @@ fn e1_17_s3_16_saves_beside_creates_and_revokes_lose_nothing() {
     let kept: Vec<String> = made[5..].iter().map(|made| made.row.id.clone()).collect();
     assert_eq!(ids, kept);
 }
+
+#[tokio::test]
+async fn e1_17_a_background_save_of_the_last_use_can_be_waited_for() {
+    let scratch = Scratch::new("e1_17_save_waited_for");
+    let keys = std::sync::Arc::new(NamedKeys::load(file(&scratch)));
+    let made = keys.create("app", KeyScope::Read, None).unwrap();
+    let Named::Valid(id, _) = keys.judge(made.key.as_str().as_bytes()) else {
+        panic!("not valid");
+    };
+    assert!(keys.wait_for_saves(std::time::Duration::ZERO));
+    // A save held up (here: the file held by the test) is still pending.
+    let writing = keys.writing();
+    assert_eq!(keys.note_use(id).as_deref(), Some("app"));
+    assert!(!keys.wait_for_saves(std::time::Duration::from_millis(50)));
+    drop(writing);
+    assert!(keys.wait_for_saves(std::time::Duration::from_secs(10)));
+    let text = fs::read_to_string(file(&scratch)).unwrap();
+    assert!(text.contains("last_used_at"), "{text}");
+}

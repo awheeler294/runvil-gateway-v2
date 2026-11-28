@@ -25,7 +25,8 @@ pub(crate) mod routes;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
 use rand::TryRng as _;
 use schemars::JsonSchema;
@@ -181,6 +182,9 @@ pub(crate) struct NamedKeys {
     /// so none lands out of order, and `state` is never held while the
     /// disk is slow.
     writer: Mutex<()>,
+    /// How many saves run in the background, and the signal each gives
+    /// when done ([`NamedKeys::wait_for_saves`]).
+    saves: (Mutex<usize>, Condvar),
 }
 
 impl fmt::Debug for NamedKeys {
@@ -212,6 +216,7 @@ impl NamedKeys {
             path,
             state: Mutex::new(state),
             writer: Mutex::new(()),
+            saves: (Mutex::new(0), Condvar::new()),
         }
     }
 
@@ -225,6 +230,7 @@ impl NamedKeys {
                 unreadable: None,
             }),
             writer: Mutex::new(()),
+            saves: (Mutex::new(0), Condvar::new()),
         }
     }
 
@@ -341,10 +347,33 @@ impl NamedKeys {
     pub(crate) fn note_use(self: &Arc<Self>, id: KeyId) -> Option<String> {
         let (name, save) = self.used_at(id, OffsetDateTime::now_utc());
         if save && let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            *self.pending() += 1;
             let keys = Arc::clone(self);
-            drop(runtime.spawn_blocking(move || keys.save_uses()));
+            drop(runtime.spawn_blocking(move || {
+                keys.save_uses();
+                *keys.pending() -= 1;
+                keys.saves.1.notify_all();
+            }));
         }
         name
+    }
+
+    /// Waits up to `limit` for the saves running in the background to end
+    /// (at the stop, and before a test removes its folder); whether none
+    /// is left.
+    pub(crate) fn wait_for_saves(&self, limit: Duration) -> bool {
+        let pending = self.pending();
+        let (pending, _) = self
+            .saves
+            .1
+            .wait_timeout_while(pending, limit, |pending| *pending > 0)
+            .unwrap_or_else(PoisonError::into_inner);
+        *pending == 0
+    }
+
+    /// The count of saves running in the background.
+    fn pending(&self) -> std::sync::MutexGuard<'_, usize> {
+        self.saves.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Notes that the key `id` admitted a request at `now`, kept to the

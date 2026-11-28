@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{oneshot, watch};
 
-use super::{STOP_GRACE, run_then_end, stop_work};
+use super::stop::stop_work;
+use super::{STOP_GRACE, run_then_end};
 use crate::downloads::Downloads;
 use crate::library::Library;
 use crate::llama::models::Models;
@@ -86,6 +87,11 @@ async fn s1_24_c3_7_a_drain_that_never_ends_is_cut_off_after_the_grace() {
     let models = Models::new([], 0);
     let library = Arc::new(Library::new(PathBuf::new(), Vec::new(), models.clone()).unwrap());
     let downloads = Downloads::for_tests(models.clone(), library, PathBuf::new());
+    let gate = crate::http::Gate {
+        downloads: Arc::new(downloads),
+        models: models.clone(),
+        ..crate::http::tests::gate(true)
+    };
     let (close, closed) = watch::channel(false);
     // Stands in for the server with a connection that never finishes.
     let mut server = tokio::spawn(std::future::pending::<()>());
@@ -93,7 +99,7 @@ async fn s1_24_c3_7_a_drain_that_never_ends_is_cut_off_after_the_grace() {
     let began = Instant::now();
     tokio::time::timeout(
         Duration::from_secs(10),
-        stop_work(&downloads, &models, close, Some(&mut server), grace),
+        stop_work(&gate, close, Some(&mut server), grace),
     )
     .await
     .expect("the stop's work waited past its limit");

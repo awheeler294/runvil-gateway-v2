@@ -62,7 +62,6 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use tokio::net::TcpListener;
-use tokio::sync::watch;
 
 use crate::discovery::{self, DiscoveryError, InstanceLock, Published};
 use crate::http;
@@ -301,35 +300,6 @@ fn tray_gateway(
     }
 }
 
-/// The stop sequence's work before `gateway.json` goes (S-1.24): no new
-/// download starts, no new connections (open ones get up to `grace`, 10
-/// seconds, when the server still runs, and are then dropped), running
-/// downloads are cancelled and get up to 5 seconds to write their marks
-/// (S-1.25), and every model server is stopped, ones still loading
-/// included, each waited for up to 5 seconds (S-1.20), which also ends the
-/// start-up loads. Every wait has its limit, so the stop always goes on.
-async fn stop_work(
-    downloads: &crate::downloads::Downloads,
-    models: &crate::llama::models::Models,
-    close: watch::Sender<bool>,
-    server: Option<&mut tokio::task::JoinHandle<()>>,
-    grace: Duration,
-) {
-    downloads.refuse_new();
-    let _ = close.send(true);
-    if let Some(server) = server
-        && tokio::time::timeout(grace, &mut *server).await.is_err()
-    {
-        tracing::warn!(
-            "open connections did not finish within {} seconds; dropping them",
-            grace.as_secs()
-        );
-        server.abort();
-    }
-    downloads.stop_all().await;
-    models.stop_all();
-}
-
 /// Waits until the stop is asked for: Quit or `POST /shutdown`, Ctrl+C or
 /// the console closing.
 async fn stop_asked(stop: &Stop) {
@@ -471,7 +441,7 @@ async fn serving(
             tracing::info!("shutting down");
             // Ends the event streams, which never end by themselves (C-7.4).
             stop.request();
-            stop_work(&downloads, &models, close, Some(&mut server), STOP_GRACE).await;
+            stop::stop_work(&gate, close, Some(&mut server), STOP_GRACE).await;
         }
         // The stop's work is done with the error and its reason shown,
         // `gateway.json` and the lock are let go, and the tray keeps them
@@ -479,7 +449,7 @@ async fn serving(
         // streams end and the icon goes as the process exits. Without a
         // tray the Gateway ends at once.
         (Err(error), Some(tray)) => {
-            let work = stop_work(&downloads, &models, close, None, STOP_GRACE);
+            let work = stop::stop_work(&gate, close, None, STOP_GRACE);
             let gone = stopped::let_go(places, lock, Some(&gate.llama.job));
             let another = stopped::taken_elsewhere(&places.instance_lock, tray::LOOK_EVERY);
             stopped::hold(tray, error, (work, gone), (stop_asked(&stop), another)).await;
