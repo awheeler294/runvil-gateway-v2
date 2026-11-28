@@ -1,0 +1,60 @@
+/* The demo's own additions (milestone 17.9): the banner on top, the page's
+   frame fitted under it, the placeholders' cards and the strip that lists
+   any route the demo could not answer. */
+
+body.rv-demo {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#demo-banner {
+  flex: none;
+  padding: 6px 14px;
+  background: #ff8a1e;
+  color: #14110c;
+  font-weight: 600;
+  text-align: center;
+}
+
+body.rv-demo #app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+body.rv-demo .rv-frame {
+  height: 100%;
+}
+
+.demo-placeholder {
+  max-width: 560px;
+  padding: 18px 20px;
+  border: 1px dashed var(--line, #262b3a);
+  border-radius: var(--r, 14px);
+  background: var(--panel, #131520);
+}
+
+.demo-placeholder h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.demo-placeholder-note {
+  color: var(--accent, #ff8a1e);
+  font-weight: 600;
+}
+
+#demo-unknown {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  max-width: 60vw;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 13px;
+}

@@ -1,94 +1,79 @@
-# Handoff: start sprint 17 (2026-11-27)
+# Handoff: start sprint 18 (written 2026-11-27, end of sprint 17)
 
 Read CLAUDE.md first. The order of work is
-[ROADMAP-ORDER.md](ROADMAP-ORDER.md), section "The order from 2026-11-26",
-as changed by the owner's decisions 535 and 536 (items 7a to 7f, then 9 to
-19). Number this sprint's milestones **17.1, 17.2, …** (the owner,
-2026-11-27), each naming its feature. Start a new build-notes file,
-SPRINT-17-BUILDS.md, in the style of [SPRINT-16-BUILDS.md](SPRINT-16-BUILDS.md).
+[ROADMAP-ORDER.md](ROADMAP-ORDER.md): section "Today's sprints (the owner's
+plan, 2026-11-27)" gives the themed sprints 18 to 22; the item numbers
+behind them are in "The order from 2026-11-26". Number the next sprint's
+milestones **18.1, 18.2, …**, each naming its feature. Start a new
+build-notes file, SPRINT-18-BUILDS.md, in the style of
+[SPRINT-17-BUILDS.md](SPRINT-17-BUILDS.md).
 
-## Sprint 16 in short (all pushed, every check passing, release built)
+## Sprint 17 in short (visible screens; all pushed, every check passing)
 
-48 milestones, 16.1 to 16.48 except 16.32 (the installer's last part,
-moved later by decision 535; it becomes a 17.x milestone when its turn
-comes) and 16.49 (the web search leftovers, now ROADMAP item 7e).
-- 16.15, 16.17: two real timing bugs (a waiting launch; a clean stop while
-  a model starts).
-- 16.8, 16.11 to 16.13: the Remote page end to end; Anthropic's rest.
-- 16.14: Settings > Engines.
-- 16.16 and 16.18 to 16.24: the spec update review and its fixes
-  (SPEC-UPDATE-2026-11-26.md).
-- 16.25 to 16.29, 16.38: web search (PLAN-31.md).
-- 16.33 to 16.37: model names (PLAN-10.md).
-- 16.39 to 16.43, 16.48: the API reference (PLAN-38B.md), now its own menu
-  item at #/api, with /docs.
-- 16.44 to 16.48: Model folders under Local (PLAN-22-LAST.md), "Slow" after
-  5 s.
-- 16.30, 16.31: the swap installer's logic and message boxes
-  (PLAN-SWAP-INSTALLER.md).
+- 17.1 to 17.3: **Try it** on the API page and /docs (PLAN-TRY-IT.md,
+  decisions 540 to 571): reading requests, then changing requests with
+  "Are you sure?" (red for Apply, unload, clearing caches, removing files),
+  then requests that change no settings (chats sent whole, 300 s). A key
+  typed into a body is refused twice (page and sender).
+- 17.4 to 17.7: **feature 28, Logs and the request monitor** (PLAN-28.md,
+  decisions 572 to 607): log routes (list, read, follow, ZIP export,
+  cookie-only from this computer), keys hidden in every line and in model
+  server logs as written, the request monitor (last 50 chats in memory),
+  speed lines every 10 s, the Logs screen with its Requests tab, and "Open
+  its log" links from failed loads.
+- 17.8: **Profiles as its own menu item** (PLAN-PROFILES.md, decisions 608
+  to 614); old bugs #27, #28, #30 pass.
+- 17.9: **the demo for Vinnie**, sketches/gateway-demo.html: the real page with made-up data, built by `node sketches/demo/build.ts` (sketches/demo/README.md); web/tests/demo-privacy.test.ts fails the unit tests if anything private gets in. Rebuild it when screens change.
+- Real bugs found and fixed on the way: whole chat replies lost their
+  Content-Length through the monitor (17.5); masking keys was quadratic on
+  long lines (17.4).
+- Spec questions added: rows 57 (Try it vs S-20.5), 58 (counting cut log
+  lines), 59 (the restart notice vs S-20.21).
+- KNOWN-PROBLEMS.md: a Try it browser test failed once in 17.8's push
+  (passed alone 9 of 9); look at it early in sprint 18.
 
-## The owner's decisions (OVERNIGHT-DECISIONS.md)
+## Next (sprint 18, security)
 
-Sprint 16: 485, 486, 512, 531 to 539. The newest: 535 (installer later),
-536 (visible parts of the page first), 537 (Try it sketch approved with
-seven recommendations), 538 (Logs and Profiles sketches approved), 539
-(the API page's code moved to web/src/screens/api). Plans hold
-proposed-and-accepted decisions: PLAN-31.md 487-496, PLAN-SWAP-INSTALLER.md
-497-503, PLAN-10.md 504-511, PLAN-38B.md 513-522, PLAN-22-LAST.md 523-530.
-Spec questions: SPEC-QUESTIONS.md rows 47 to 56 are new. LATER.md has the
-new later items.
-
-## Next, in order (sprint 17)
-
-1. **Try it** on the API page (ROADMAP-ORDER.md item 7b): approved sketch
-   sketches/api-try-it.html and decision 537 (reading requests first, the
-   seven rules). A plan helper first (PLAN-TRY-IT.md), then build.
-2. **28 Logs and the request monitor** (item 7c): approved sketch
-   sketches/logs.html, decision 538. Plan, then build.
-3. **Profiles as its own menu item** (item 7d, split out of 35): approved
-   sketch sketches/profiles.html, decision 538 (its speech-model part waits
-   for 32). Plan, then build.
-4. **Web search leftovers** (item 7e, decision 531): read Brave's one page
-   describing each web result's fields, only for the age and site-name
-   names (CLAUDE.md); add `extra_snippets=true` (SPEC-QUESTIONS row 55).
-   Where: `chat/web_search/answer.rs` (`unnamed_fields`), `ask.rs`.
-5. **27 Security extras** (item 7f), then items 9 to 13 (12, 14, 35's
-   Settings/Secrets/Security/Gateway screens, 39, 42), item 14 (the
-   installer file to try), item 15 (old bugs, third check).
+1. The flaky Try it test above (a short look first).
+2. **27 Security extras** (ROADMAP-ORDER.md item 7f), with the scoped keys
+   from 37. A plan helper first (PLAN-27.md).
+3. **The Secrets and Security screens under Settings** (part of 35): check
+   the owner's mock and sketches/; anything not in the mock gets a sketch
+   first (sketches/ only) and waits for the owner's OK; build behind the
+   scenes meanwhile.
+Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
 
 ## How the conductor works (keep doing this)
 
-- Helper rules and the push script are in the shared notes folder:
+- Helper rules and the push script: copy `helper-rules.md` and `push.sh`
+  from the shared notes folder
   `C:\Users\cleanroom\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_8bbc303f-167f-4c1d-9d5a-28af70de52e8\`
-  (`helper-rules.md`, already set for sprint 17; `push.sh`). Copy both into
-  the new scratchpad.
-- The pre-push hook (.githooks/pre-push) runs every check in CLAUDE.md;
-  push.sh adds the gateway release clippy, `git push origin main`, and the
-  release build. Run it in the background to a log; read its `===`,
-  Summary, `passed (` and `all checks` lines.
+  into the new scratchpad, and change "sprint 17"/"17.N" in the rules to
+  the new sprint. Sprint 17 added one rule (keep it): after any web/src
+  change, run `npm run build` in web and `cargo xtask web-check` last.
+- The pre-push hook runs every check in CLAUDE.md; push.sh adds the
+  release clippy, `git push origin main` and the release build. Run it in
+  the background to a log; read its `===`, Summary, `passed (`, `FAIL [`
+  and `all checks` lines.
 - One builder at a time; a fresh reviewer (sonnet) per milestone; fixes go
-  back to the builder; key, security or installer fixes are re-checked by
-  the same reviewer. While a push runs, the next builder only reads and
-  waits for "push done" (builders usually hand back with a plan; send
-  "push done" when the push ends, with any decisions). Sketch helpers
-  (sketches/ only, no builds or tests) may run beside a builder when the
-  owner asks for sketches early.
-- The conductor runs the browser tests the builder names:
-  `node test.ts --owner-approved tests/<file>.spec.ts ...` in `web/` (one
-  Chrome, alarm on). The pre-push hook runs them all again.
-- Commit only named paths; the pre-commit hook runs `cargo fmt --all
-  --check` on the whole folder, so a builder's unformatted files block any
-  commit until it formats.
-- After each milestone: a two-line note in the sprint's builds file; the
-  push rebuilds the release.
-- Before each milestone check the weekly usage
-  (`mcp__ccd_session_mgmt__get_usage`); tell the owner and pause at 98%.
-- Hand over at 70% of context unless the owner says otherwise.
-- The owner prefers very short replies while work runs; full summaries at
-  hand-overs.
+  back to the builder; key or security fixes are re-checked by the same
+  reviewer. While a push runs, the next builder only reads and plans, and
+  waits for "push done". A small screen can be planned and built by one
+  helper (plan, stop, "push done", build).
+- The conductor runs the browser tests each builder names
+  (`node test.ts --owner-approved tests/<file>.spec.ts ...` in `web/`, one
+  Chrome, alarm on), plus nearby screens' tests when shared parts change.
+- Tell builders to run the whole of the related outside test files
+  (config, online, online_anthropic, models, requests, logs, page): a
+  narrow run missed a real failure in 17.5.
+- Merge a large plan's parts into fewer milestones to save push rounds
+  (each push takes about 20 minutes).
+- Before each milestone check weekly usage
+  (`mcp__ccd_session_mgmt__get_usage`); stop safely at 95% (the owner,
+  2026-11-27). Hand over at 80% of context (the owner, 2026-11-27).
 - Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd, the release
   exe, or the swap-installer program outside its tests.
 
 ## Waiting for the owner
 
-- Nothing waiting.
+- Nothing waiting. (Open for the spec side, no answer needed today: SPEC-QUESTIONS rows 57 to 59. Decision 579 was built as recommended: the request monitor hides the Gateway's key, the saved keys and the sign-in cookie by exact value, other prompt text stays as written.)

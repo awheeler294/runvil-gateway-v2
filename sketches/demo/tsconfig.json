@@ -1,0 +1,22 @@
+{
+  // The demo's sources (milestone 17.9), checked with web/'s own TypeScript:
+  //   web/node_modules/.bin/tsc -p sketches/demo/tsconfig.json
+  // They run in the page (fake.ts and the rest) or in Node (build.ts).
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "typeRoots": ["../../web/node_modules/@types"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["*.ts"]
+}

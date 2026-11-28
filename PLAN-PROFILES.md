@@ -111,7 +111,9 @@ S-20.5 and C-8.5 (the Profiles routes), S-20.6, S-20.4, S-10.26, C-7.1 to C-7.3.
 - S-20.7: drop `#/profiles` and the rail's Profiles. S-20.5 and C-8.5: add
   `GET /admin/profiles`, `GET /admin/status`, `POST /admin/switch-profile`.
 
-## Proposed decisions (each easy to change)
+## Decisions (proposed 1 to 5; accepted by the conductor, 2026-11-27, as decisions 608 to 612 in order; 611 differs from S-20.21, SPEC-QUESTIONS row 59)
+
+Also accepted: **613** a rename is recognised only at the same place with the same models; **614** "No local models yet." when the tick list is empty, and "Still reading the models…" (Save greyed) until the list is read.
 
 1. The tick list shows each local model's name and its `source` (no size).
 2. A model in a profile that is not a local model (a speech model) is shown

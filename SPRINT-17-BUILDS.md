@@ -27,3 +27,15 @@ on what's new. Newest last.
 - **17.8, Profiles as its own menu item (item 7d).**
   The left menu is now Local, Remote, Profiles, Logs, API, Settings. Profiles lists your profiles with their models, Activate switches, New and Edit stage changes for Apply,
   and Remove asks first; a profile waiting for Apply has Activate greyed. Fixes old bugs #27 (heading twice), #28 ("0 models") and #30 (new profile became "No profile").
+- **17.9, the demo for Vinnie (no feature): sketches/gateway-demo.html.**
+  One file that runs the real page with made-up data, no Gateway needed: double-click it to open it in a browser. Every built screen works, Try it included;
+  Gateway, Secrets and Security under Settings say "Not built yet". Rebuild it with `node sketches/demo/build.ts` (sketches/demo/README.md).
+
+## Sprint 17 checkpoint: how to try what's new
+
+1. Run SWAP-IN-NEW-GATEWAY.cmd (go back any time with SWITCH-BACK-GATEWAY.cmd), then open Settings from the Gateway's tray icon.
+2. **Profiles** (left menu): see your profiles and their models; press Edit, tick a model, Save, then Apply in the orange bar; press Activate on another profile.
+3. **Logs**: pick the Gateway's log or a model's log; tick Follow and load a model on Local to watch lines arrive; press Export logs for a ZIP.
+4. **Logs > Requests**: send a chat from Workshop, then click its row to see the prompt, reply, tokens and speed.
+5. **API**: open `GET /v1/models`, press Try it, then Send. Open `POST /admin/config-apply` to see the red "Are you sure?" (press Cancel).
+6. The demo: double-click sketches\gateway-demo.html in the gateway-v2 folder; nothing needs to be running.
