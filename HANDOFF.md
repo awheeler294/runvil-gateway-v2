@@ -34,13 +34,16 @@ build-notes file, SPRINT-18-BUILDS.md, in the style of
 
 ## Next (sprint 18, security)
 
-1. The flaky Try it test above (a short look first).
-2. **27 Security extras** (ROADMAP-ORDER.md item 7f), with the scoped keys
-   from 37. A plan helper first (PLAN-27.md).
-3. **The Secrets and Security screens under Settings** (part of 35): check
-   the owner's mock and sketches/; anything not in the mock gets a sketch
-   first (sketches/ only) and waits for the owner's OK; build behind the
-   scenes meanwhile.
+PLAN-27.md is written (milestones 18.1 to 18.9). Its "Conductor's notes"
+hold 18.1's detailed plan, ready to build.
+1. The flaky Try it test (KNOWN-PROBLEMS.md, 2026-11-27): a short look.
+2. **18.1** security headers and the allowed-websites list, then 18.2 to
+   18.4 (named keys, key scopes, stage keys and the change log) as
+   PLAN-27.md says; 18.1+18.2 and 18.3+18.4 may share a push.
+3. 18.5 to 18.9 depend on the owner's answers below (18.6 needs question 3,
+   the tunnel area question 4, the screens the sketch).
+4. **A sketch first:** sketches/settings-secrets-security.html (what it must
+   show is in PLAN-27.md); a sketch helper may draw it beside a builder.
 Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
 
 ## How the conductor works (keep doing this)
@@ -74,6 +77,20 @@ Then sprints 19 to 22 as ROADMAP-ORDER.md lists them.
 - Never run SWAP-IN-NEW-GATEWAY.cmd / SWITCH-BACK-GATEWAY.cmd, the release
   exe, or the swap-installer program outside its tests.
 
-## Waiting for the owner
+## Waiting for the owner (from PLAN-27.md, recommendation first)
 
-- Nothing waiting. (Open for the spec side, no answer needed today: SPEC-QUESTIONS rows 57 to 59. Decision 579 was built as recommended: the request monitor hides the Gateway's key, the saved keys and the sign-in cookie by exact value, other prompt text stays as written.)
+1. Settings > Security holds the allowed websites and the public address;
+   trust and home-network settings stay under Gateway. Recommend yes.
+2. A named-keys screen now, on Security (it was on the later list,
+   decision 409). Recommend yes.
+3. May a builder read Cloudflare's public cloudflared release page and its
+   quick-tunnel docs (file names, checksum, the address line only)?
+   Recommend yes; 18.6 waits on it.
+4. A new code area `tunnel` for the public address. Recommend yes.
+5. The identity proof with "trust programs on this computer" off: S-3.2 and
+   S-3.17 disagree. Recommend keyless from this computer always, plus a
+   SPEC-QUESTIONS line.
+
+Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 59.
+Decision 579 was built as recommended (the request monitor hides known
+keys by exact value; other prompt text stays as written).
