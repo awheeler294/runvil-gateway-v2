@@ -149,8 +149,8 @@ async function openSystem(opened: Opened): Promise<void> {
   await expect(root.locator(".rv-screen-name")).toHaveText("Settings");
   expect(new URL(opened.frame().url()).hash).toBe("#/settings");
   const sections = root.locator(".rv-set-item");
-  // API is its own rail item since 16.48 (decision 533).
-  await expect(sections).toHaveText(["System", "Engines"]);
+  // API is its own rail item since 16.48 (decision 533); Secrets since 18.9.
+  await expect(sections).toHaveText(["System", "Engines", "Secrets"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
   await expect(root.locator(".rv-caches-card")).toBeVisible();
 }
