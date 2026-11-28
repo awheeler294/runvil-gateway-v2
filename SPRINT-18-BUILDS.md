@@ -26,3 +26,5 @@ on what's new. Newest last.
 
 **Sprint 18 checkpoint (2026-11-28, about 6:30 AM):** all ten milestones pushed, every check passing; the release build is made by the last push.
 To try it: run SWAP-IN-NEW-GATEWAY.cmd, open Settings from the tray, then Settings > Secrets and Settings > Security; go back with SWITCH-BACK-GATEWAY.cmd.
+- **After the checkpoint (the owner's request): the demo for Vinnie shows more on Remote.**
+  Seven made-up connections (OpenAI, Mistral, Anthropic, Gemini, Groq, DeepSeek, OpenRouter) and sixteen online models across chat, image, speech to text, text to speech and embedding.

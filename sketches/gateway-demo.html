@@ -22636,11 +22636,29 @@ body.rv-demo .rv-frame {
       tools: { web_search: {} },
       endpoint: [
         { id: "openai", protocol: "openai", base_url: "https://api.openai.com/v1", api_key: "***" },
-        { id: "mistral", protocol: "openai", base_url: "https://api.mistral.ai/v1", api_key: "***" }
+        { id: "mistral", protocol: "openai", base_url: "https://api.mistral.ai/v1", api_key: "***" },
+        { id: "anthropic", protocol: "anthropic", base_url: "https://api.anthropic.com/v1", api_key: "***" },
+        { id: "gemini", protocol: "openai", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", api_key: "***" },
+        { id: "groq", protocol: "openai", base_url: "https://api.groq.com/openai/v1", api_key: "***" },
+        { id: "deepseek", protocol: "openai", base_url: "https://api.deepseek.com/v1", api_key: "***" },
+        { id: "openrouter", protocol: "openai", base_url: "https://openrouter.ai/api/v1", api_key: "***" }
       ],
       model: [
         { name: "openai/gpt-4o-mini", upstream: "gpt-4o-mini", kind: "chat", context: 128e3, images: true, endpoints: ["openai"] },
-        { name: "mistral/mistral-small-latest", upstream: "mistral-small-latest", kind: "chat", context: 32e3, endpoints: ["mistral"] }
+        { name: "openai/gpt-4.1", upstream: "gpt-4.1", kind: "chat", context: 1047576, images: true, endpoints: ["openai"] },
+        { name: "openai/gpt-image-1", upstream: "gpt-image-1", kind: "image", endpoints: ["openai"] },
+        { name: "openai/whisper-1", upstream: "whisper-1", kind: "transcription", endpoints: ["openai"] },
+        { name: "openai/tts-1", upstream: "tts-1", kind: "speech", endpoints: ["openai"] },
+        { name: "openai/text-embedding-3-small", upstream: "text-embedding-3-small", kind: "embedding", context: 8191, endpoints: ["openai"] },
+        { name: "mistral/mistral-small-latest", upstream: "mistral-small-latest", kind: "chat", context: 32e3, endpoints: ["mistral"] },
+        { name: "mistral/mistral-embed", upstream: "mistral-embed", kind: "embedding", context: 8192, endpoints: ["mistral"] },
+        { name: "anthropic/claude-3-5-haiku-latest", upstream: "claude-3-5-haiku-latest", kind: "chat", context: 2e5, images: true, endpoints: ["anthropic"] },
+        { name: "anthropic/claude-3-7-sonnet-latest", upstream: "claude-3-7-sonnet-latest", kind: "chat", context: 2e5, images: true, endpoints: ["anthropic"] },
+        { name: "gemini/gemini-2.0-flash", upstream: "gemini-2.0-flash", kind: "chat", context: 1048576, images: true, endpoints: ["gemini"] },
+        { name: "groq/llama-3.3-70b-versatile", upstream: "llama-3.3-70b-versatile", kind: "chat", context: 131072, endpoints: ["groq"] },
+        { name: "groq/whisper-large-v3", upstream: "whisper-large-v3", kind: "transcription", endpoints: ["groq"] },
+        { name: "deepseek/deepseek-chat", upstream: "deepseek-chat", kind: "chat", context: 64e3, endpoints: ["deepseek"] },
+        { name: "openrouter/meta-llama/llama-3.1-8b-instruct", upstream: "meta-llama/llama-3.1-8b-instruct", kind: "chat", context: 131072, endpoints: ["openrouter"] }
       ],
       local_model: [
         { name: "qwen8", source: "Qwen/Qwen3-8B-GGUF:Q4_K_M" },

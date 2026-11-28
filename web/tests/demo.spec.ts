@@ -70,7 +70,7 @@ test("demo_17_9_the_demo_opens_from_disk_shows_every_screen_and_sends_nothing", 
   await expect(screen).toContainText("Security");
   // Secrets (milestone 18.9) shows the made-up rows, hints only.
   await sections.filter({ hasText: "Secrets" }).click();
-  await expect(screen.locator(".rv-sec-name")).toHaveText(["openai", "mistral", "Hugging Face token", "Web search key"]);
+  await expect(screen.locator(".rv-sec-name")).toHaveText(["openai", "mistral", "anthropic", "gemini", "groq", "deepseek", "openrouter", "Hugging Face token", "Web search key"]);
   await expect(screen).toContainText("From the environment variable HF_TOKEN_FOR_RUNVIL");
   // Security (milestone 18.10): the made-up websites and keys; the public address locked.
   await sections.filter({ hasText: "Security" }).click();
