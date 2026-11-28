@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::{Action, Author, ChangeLog, Entry, KEPT, limit};
+use super::{Action, Author, ChangeLog, Entry, KEPT, KeyFacts, limit};
 use crate::llama::scratch::Scratch;
 use crate::settings::stage::review::by::{By, Kind};
 use crate::settings::stage::review::rows::Change;
@@ -45,6 +45,7 @@ impl Home {
                 by: Author::of(&By::kind(Kind::GatewayKey)),
                 revision: revision.to_owned(),
                 changes,
+                key: None,
             },
         );
     }
@@ -282,4 +283,59 @@ fn e1_19_the_file_is_kept_under_its_size_cap_and_read_within_it() {
     home.add(&log, Action::Apply, "new", &[]);
     assert!(fs::metadata(&home.log).unwrap().len() <= cap as u64);
     assert_eq!(log.read(1).unwrap()[0]["revision"], "new");
+}
+
+#[test]
+fn e1_19_a_named_key_made_or_revoked_is_an_entry_naming_the_key() {
+    let home = Home::new("key-actions");
+    let log = home.change_log();
+    // Read once: the file as it is now is what the log knows.
+    assert!(!log.notice(&home.settings_file, &|| "rev-0".to_owned()));
+    let mut extensions = axum::http::Extensions::new();
+    let id = crate::http::key::KeyId(*b"0123456789abcdef");
+    let scope = crate::http::registry::Scope::Admin;
+    extensions.insert(crate::http::registry::Credential::NamedKey(id, scope));
+    extensions.insert(crate::http::key::KeyName("helper".to_owned()));
+    for action in [Action::ApiKeyCreate, Action::ApiKeyRevoke] {
+        log.add_key(&Entry {
+            action,
+            by: Author::of(&By::of(&extensions)),
+            revision: "rev-0".to_owned(),
+            changes: &[],
+            key: Some(KeyFacts {
+                id: "3f9a0c2e7b1d4a65".to_owned(),
+                name: "script".to_owned(),
+                scope: "read",
+            }),
+        });
+    }
+    let entries = log.read(10).unwrap();
+    assert_eq!(entries.len(), 2);
+    for (entry, action) in entries.iter().zip(["api_key_revoke", "api_key_create"]) {
+        assert_eq!(entry["action"], action);
+        assert_eq!(entry["id"], "3f9a0c2e7b1d4a65");
+        assert_eq!(entry["name"], "script");
+        assert_eq!(entry["scope"], "read");
+        assert_eq!(entry["changes"], json!([]));
+        assert_eq!(
+            entry["by"],
+            json!({"kind": "named_key", "name": "helper", "via": "admin_api"})
+        );
+    }
+    // It keeps no digest, so a hand edit made before it is still noticed.
+    assert!(home.lines().iter().all(|line| !line.contains("\"file\"")));
+    home.hand_edit();
+    log.add_key(&Entry {
+        action: Action::ApiKeyCreate,
+        by: Author::of(&By::kind(Kind::Page)),
+        revision: "rev-0".to_owned(),
+        changes: &[],
+        key: Some(KeyFacts {
+            id: "b07d55e1a9c3f218".to_owned(),
+            name: "x".to_owned(),
+            scope: "stage",
+        }),
+    });
+    assert!(log.notice(&home.settings_file, &|| "rev-1".to_owned()));
+    assert_eq!(log.read(1).unwrap()[0]["action"], "file_changed");
 }

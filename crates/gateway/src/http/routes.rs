@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::Gate;
 use super::error::json;
 use super::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use super::registry::{Access, ROUTES, Route, now};
+use super::registry::{Access, ROUTES, Route, Scope, now};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -24,6 +24,7 @@ static HEALTH: Route = Route {
     method: "GET",
     pattern: "/health",
     access: Access::Open,
+    scope: Scope::None,
     handler: health,
     lists_problems: false,
     doc: Operation {

@@ -9,3 +9,7 @@ on what's new. Newest last.
   Every answer now carries the browser protections (no sniffing, no framing, no referrer, no camera/microphone/location); websites listed in `server.cors_origins` may call the Gateway from a browser, always with a key (never the sign-in or keyless trust), taking effect at Apply.
 - **18.2, feature 27: named keys and the identity proof, behind the scenes.**
   Programs can now get their own key (create, list, revoke; an expiry date), kept only as a scrambled fingerprint and shown in full only once; a program on this computer can check it is talking to the real Gateway before sending its key. The screen for keys comes after your OK on the sketch.
+- **18.3, feature 37 (scoped keys): each named key gets a power level, behind the scenes.**
+  A named key is now "read" (look and chat), "stage" (propose settings) or "admin" (everything); the Gateway refuses anything above a key's level before it runs, and remembers when each key was last used.
+- **18.4, features 37 and 27: what a "stage" key may stage, and who staged what.**
+  A stage key can never send a key (a connection it adds waits for you to enter the key, marked "needs a key"), can undo only its own staged changes, and the review and change log name the key that staged each change.

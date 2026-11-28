@@ -18,7 +18,7 @@ use super::{HEARTBEAT, Summary};
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -29,6 +29,7 @@ static STATUS: Route = Route {
     method: "GET",
     pattern: "/admin/status",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: status,
     lists_problems: false,
     doc: Operation {
@@ -62,6 +63,7 @@ static PROGRESS: Route = Route {
     method: "GET",
     pattern: "/admin/progress",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: progress,
     lists_problems: false,
     doc: Operation {

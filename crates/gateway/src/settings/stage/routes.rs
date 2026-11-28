@@ -33,7 +33,7 @@ use crate::http::body::read_json;
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::lock::Late;
 use crate::settings::revision;
 use write::{Done, Outcome};
@@ -50,6 +50,7 @@ static STAGE: Route = Route {
     method: "PUT",
     pattern: "/admin/config",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: put_config,
     lists_problems: true,
     doc: Operation {
@@ -92,6 +93,7 @@ static PENDING: Route = Route {
     method: "GET",
     pattern: "/admin/config-pending",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_pending,
     lists_problems: true,
     doc: Operation {
@@ -124,6 +126,7 @@ static DIRTY: Route = Route {
     method: "GET",
     pattern: "/admin/config-dirty",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_dirty,
     lists_problems: true,
     doc: Operation {
@@ -156,6 +159,7 @@ static REVERT: Route = Route {
     method: "POST",
     pattern: "/admin/config-revert",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: self::revert::post_revert,
     lists_problems: true,
     doc: Operation {
@@ -229,7 +233,7 @@ pub(crate) enum StageResult {
 fn put_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move {
         let (parts, body) = request.into_parts();
-        let caller = By::of(parts.extensions.get::<Credential>());
+        let caller = By::of(&parts.extensions);
         // A write names the revision it was made from (E-1.2); a dry run
         // needs none, so this is read before the body (E-1.4).
         let asked = match dry_run::asked(&parts) {

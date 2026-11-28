@@ -19,7 +19,7 @@ use super::{Item, Kind, add, listing, one, patch, remove, replace};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
-use crate::http::registry::{Credential, Params};
+use crate::http::registry::Params;
 use crate::settings::resources::local_models::routes::name_in_query;
 use crate::settings::resources::{asked, body_of, current, object_body};
 use crate::settings::stage::dry_run::DryRunAnswer;
@@ -288,7 +288,7 @@ pub(crate) async fn write(
         Some(name_in_path(&request).map_err(boxed)?)
     };
     let (parts, body) = request.into_parts();
-    let caller = By::of(parts.extensions.get::<Credential>());
+    let caller = By::of(&parts.extensions);
     let asked = asked(&parts).map_err(|error| boxed(error.structured()))?;
     let sent = if how == How::Remove {
         Ok(Map::new())

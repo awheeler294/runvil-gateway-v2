@@ -20,7 +20,7 @@ use serde::Serialize;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 
 use super::entries::Entry;
 use super::{View, config, env};
@@ -38,6 +38,7 @@ static ENV: Route = Route {
     method: "GET",
     pattern: "/admin/env",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: list_env,
     lists_problems: false,
     doc: Operation {
@@ -71,6 +72,7 @@ static CONFIG: Route = Route {
     method: "GET",
     pattern: "/admin/config",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_config,
     lists_problems: true,
     doc: Operation {

@@ -14,6 +14,7 @@ fn good() -> Value {
         "description": "Lists a. It changes nothing. Use b instead to change it.",
         "tags": ["A"],
         "x-applies": "none",
+        "x-scope": "read",
         "x-restart": false,
         "x-destructive": false,
         "x-this-computer-only": true,
@@ -37,11 +38,13 @@ fn e2_2_a_complete_operation_passes() {
 
 #[test]
 fn e2_2_each_missing_part_is_a_problem() {
-    let cases: [(&str, Value); 7] = [
+    let cases: [(&str, Value); 9] = [
         ("operationId", json!("ListA")),
         ("description", json!("Too short. Two.")),
         ("tags", json!([])),
         ("x-applies", json!("later")),
+        ("x-scope", json!("owner")),
+        ("x-scope", Value::Null),
         ("x-restart", Value::Null),
         (
             "requestBody",

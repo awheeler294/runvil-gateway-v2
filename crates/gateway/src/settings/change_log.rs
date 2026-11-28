@@ -14,7 +14,9 @@
 //! start and on the configuration routes ([`ChangeLog::notice`]); with no
 //! entry yet, from the file as it was at start (14.3 review). A hand
 //! edit's `by` is `{kind: file, name: null, via: null}` (decision 412).
-//! Named keys' actions come with feature 27.
+//! Each named key made or revoked (S-3.16) is an entry too, with the key's
+//! id, name and scope and no changes; it keeps no digest, since it changes
+//! no settings file ([`ChangeLog::add_key`]).
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -60,6 +62,10 @@ pub(crate) enum Action {
     Apply,
     /// A hand edit of `gateway.toml`.
     FileChanged,
+    /// A named key made (S-3.16).
+    ApiKeyCreate,
+    /// A named key revoked (S-3.16).
+    ApiKeyRevoke,
 }
 
 /// Who made a change (E-1.19's `by`).
@@ -67,7 +73,8 @@ pub(crate) enum Action {
 #[schemars(rename = "ConfigLogBy")]
 pub(crate) struct Author {
     /// `page` for the sign-in cookie, `gateway_key` for the Gateway's own
-    /// key (which Workshop's panel also uses), `file` for a hand edit.
+    /// key (which Workshop's panel also uses), `named_key` for a named key,
+    /// `file` for a hand edit.
     kind: AuthorKind,
     /// A named key's name; null otherwise.
     name: Option<String>,
@@ -84,6 +91,8 @@ enum AuthorKind {
     Page,
     /// The Gateway's own key.
     GatewayKey,
+    /// A named key (S-3.16), with its name.
+    NamedKey,
     /// A hand edit of `gateway.toml`.
     File,
 }
@@ -95,6 +104,7 @@ impl Author {
             kind: match by.kind {
                 Kind::Page => AuthorKind::Page,
                 Kind::GatewayKey => AuthorKind::GatewayKey,
+                Kind::NamedKey => AuthorKind::NamedKey,
             },
             name: by.name.clone(),
             via: Some(by.via),
@@ -121,6 +131,19 @@ pub(crate) struct Entry<'a> {
     pub(crate) revision: String,
     /// The change set's rows (E-1.15): keys only as `"***"` or null.
     pub(crate) changes: &'a [Change],
+    /// For a named key made or revoked, the key (never its text).
+    pub(crate) key: Option<KeyFacts>,
+}
+
+/// A named key made or revoked, as its change log entry names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KeyFacts {
+    /// Its id.
+    pub(crate) id: String,
+    /// Its name.
+    pub(crate) name: String,
+    /// Its scope: `read`, `stage` or `admin`.
+    pub(crate) scope: &'static str,
 }
 
 /// What the log knows of `gateway.toml`.
@@ -243,9 +266,25 @@ impl ChangeLog {
             by: Author::file(),
             revision: revision(),
             changes: &[],
+            key: None,
         };
         self.add_holding(&mut state, settings_file, &entry);
         true
+    }
+
+    /// Adds `entry`, a named key made or revoked, with no digest: it
+    /// changes no settings file, so a hand edit not noticed yet is still
+    /// noticed later. A log that cannot be written only warns.
+    pub(crate) fn add_key(&self, entry: &Entry<'_>) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let written = line(entry, None).and_then(|line| file::append(&self.path, self.cap, &line));
+        if let Err(error) = written {
+            let message = format!(
+                "the change log {} could not be written: {error}",
+                self.path.display()
+            );
+            state.warn_once("write key".to_owned(), &message);
+        }
     }
 
     /// The newest entry's digest; `None` when the log has none.
@@ -300,6 +339,11 @@ fn line(entry: &Entry<'_>, digest: Option<&str>) -> io::Result<String> {
         "revision": entry.revision,
         "changes": entry.changes,
     });
+    if let (Some(object), Some(key)) = (line.as_object_mut(), &entry.key) {
+        object.insert("id".to_owned(), Value::String(key.id.clone()));
+        object.insert("name".to_owned(), Value::String(key.name.clone()));
+        object.insert("scope".to_owned(), Value::String(key.scope.to_owned()));
+    }
     if let (Some(object), Some(digest)) = (line.as_object_mut(), digest) {
         object.insert(DIGEST.to_owned(), Value::String(digest.to_owned()));
     }

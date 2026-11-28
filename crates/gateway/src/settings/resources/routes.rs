@@ -27,7 +27,7 @@ use crate::http::error::ApiError;
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
 use crate::settings::stage::review::{self, by::By};
@@ -62,6 +62,7 @@ static GET: Route = Route {
     method: "GET",
     pattern: "/admin/settings/{section}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_section,
     lists_problems: true,
     doc: Operation {
@@ -95,6 +96,7 @@ static PUT: Route = Route {
     method: "PUT",
     pattern: "/admin/settings/{section}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: put_section,
     lists_problems: true,
     doc: Operation {
@@ -132,6 +134,7 @@ static PATCH: Route = Route {
     method: "PATCH",
     pattern: "/admin/settings/{section}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: patch_section,
     lists_problems: true,
     doc: Operation {
@@ -297,7 +300,7 @@ async fn write_section(gate: Arc<Gate>, request: Request, how: How) -> Response 
         Err(error) => return error.into_response(),
     };
     let (parts, body) = request.into_parts();
-    let caller = By::of(parts.extensions.get::<Credential>());
+    let caller = By::of(&parts.extensions);
     let asked = match asked(&parts) {
         Ok(asked) => asked,
         Err(error) => return error.structured().into_response(),

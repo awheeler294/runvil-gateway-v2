@@ -3,7 +3,16 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { NamedEntry } from "./api-2.ts";
+import type { NamedEntry, OnlineModel } from "./api-2.ts";
+
+/** The list (E-1.9). */
+export interface OnlineModels {
+  revision: string;
+  models: NamedEntry[];
+}
+
+/** A read's answers. */
+export type OnlineModelsRead = OnlineModels | OnlineModel;
 
 /** What the job does. */
 export type Operation = "install" | "update" | "switch";
@@ -284,7 +293,7 @@ export interface StagedBy {
 }
 
 /** Who a caller is (E-1.19's `kind`). */
-export type StagedByKind = "page" | "gateway_key";
+export type StagedByKind = "page" | "gateway_key" | "named_key";
 
 /** One change a staged edit makes (S-2.8). */
 export interface StagedChange {

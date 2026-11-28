@@ -288,6 +288,9 @@ pub(crate) struct Given<'a> {
     pub(crate) key: KeyNow,
     /// The cloud model sheet in use, when there is one.
     pub(crate) sheet: Option<&'a Sheet>,
+    /// Whether the caller may send keys: false for a named key whose
+    /// scope is below `admin` (E-3.5), which connects with no key instead.
+    pub(crate) keys_allowed: bool,
 }
 
 /// The address and protocol of a connect (S-16.27 step 2): `sent`, with
@@ -411,13 +414,26 @@ pub(crate) fn connect(
     let moved = current
         .as_ref()
         .is_some_and(|(address, _)| bare(address) != bare(&base_url));
-    key_check(
-        id,
-        body.api_key.is_some(),
-        current.is_some() && !moved,
-        moved,
-        given.key,
-    )?;
+    if given.keys_allowed {
+        key_check(
+            id,
+            body.api_key.is_some(),
+            current.is_some() && !moved,
+            moved,
+            given.key,
+        )?;
+    } else if body
+        .api_key
+        .as_deref()
+        .is_some_and(crate::settings::stage::keys_sent::is_new_key)
+    {
+        // E-3.5: no new key from this caller; without one the connection
+        // is staged with its key missing (or kept), never refused for it.
+        let message = crate::http::error::KEYS_NOT_ALLOWED.to_owned();
+        let hint = Some(crate::settings::stage::keys_sent::HINT);
+        let item = ErrorItem::new(pointer(&["api_key"]), message, hint);
+        return Err(crate::http::error::ApiError::keys_not_allowed().with_errors(vec![item]));
+    }
     let mut endpoints = take(doc, "endpoint");
     let place = existing.unwrap_or_else(|| {
         endpoints.push(json!({"id": id}));
@@ -471,3 +487,7 @@ pub(crate) fn connect(
 #[cfg(test)]
 #[path = "endpoints-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "endpoints/stage_key-tests.rs"]
+mod stage_key_tests;

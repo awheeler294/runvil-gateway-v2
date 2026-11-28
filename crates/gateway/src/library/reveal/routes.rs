@@ -23,7 +23,7 @@ use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::library::remove::erase::plain;
 use crate::settings::protected::private_problem;
 
@@ -36,6 +36,7 @@ static MODEL_PATH: Route = Route {
     method: "GET",
     pattern: "/admin/model-path",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: model_path,
     lists_problems: false,
     doc: Operation {
@@ -76,6 +77,7 @@ static REVEAL: Route = Route {
     method: "POST",
     pattern: "/admin/reveal",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: reveal,
     lists_problems: false,
     doc: Operation {

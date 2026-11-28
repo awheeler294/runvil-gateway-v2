@@ -27,7 +27,7 @@ use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 use crate::settings::resources::named::staging_words;
 use crate::settings::resources::{asked, body_of, current, object_body};
 use crate::settings::revision;
@@ -63,6 +63,7 @@ static LIST: Route = Route {
     method: "GET",
     pattern: "/admin/endpoints",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: list,
     lists_problems: true,
     doc: Operation {
@@ -96,6 +97,7 @@ static CONNECT: Route = Route {
     method: "POST",
     pattern: "/admin/endpoints/{id}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: post,
     lists_problems: true,
     doc: Operation {
@@ -135,6 +137,7 @@ static DISCONNECT: Route = Route {
     method: "DELETE",
     pattern: "/admin/endpoints/{id}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: delete,
     lists_problems: true,
     doc: Operation {
@@ -259,7 +262,8 @@ fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(error) => return error.structured().into_response(),
         };
         let (parts, body) = request.into_parts();
-        let caller = By::of(parts.extensions.get::<Credential>());
+        let caller = By::of(&parts.extensions);
+        let keys_allowed = caller.may_send_keys();
         let asked = match asked(&parts) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),
@@ -287,6 +291,7 @@ fn post(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
                     disk: &disk,
                     key: KeyNow::from(status),
                     sheet: sheet.as_deref().map(|in_use| &in_use.sheet),
+                    keys_allowed,
                 };
                 let _ = found.set(connect(&mut doc, sent, &given)?);
                 Ok(body_of(&doc))
@@ -354,7 +359,7 @@ fn delete(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(error) => return error.into_response(),
         };
         let (parts, _) = request.into_parts();
-        let caller = By::of(parts.extensions.get::<Credential>());
+        let caller = By::of(&parts.extensions);
         let asked = match asked(&parts) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),

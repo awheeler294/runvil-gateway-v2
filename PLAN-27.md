@@ -410,3 +410,112 @@ Fixes after the 18.2 review:
 - `api-keys.toml` with two keys sharing one id counts as unreadable: no
   named key works, making or revoking is refused, the file is kept, and a
   warning is logged.
+
+## Done: scopes and the gate (milestone 18.3)
+
+What the Gateway now does (feature 37, scoped keys):
+- `POST /admin/api-keys` takes `scope` (`read`, `stage` or `admin`; left
+  out or null is `admin`; anything else 400 at `/scope`). The create
+  answer and each list row show `scope`; each row also shows
+  `last_used_at`: when the key last got a request through, to the minute,
+  or null. Keys written before scopes read as `admin`.
+- `last_used_at` is kept in `api-keys.toml` and saved at most once a
+  minute per key, off the request's path (a background write); a failed
+  write only logs a warning (decision 4).
+- Every route names its lowest scope (`none`, `read`, `stage`, `admin`).
+  After the key check, a named key below it gets 403
+  `api_key_scope_refused`, `This API key's scope (<scope>) does not allow
+  this: <METHOD> <route pattern>.`, before the route runs. The Gateway's
+  key and the sign-in cookie are `admin`. `?dry_run=true` on a staging
+  write needs only `read`; a query whose field names are written with `%`
+  or `+` is never taken for a dry run, so the gate never sees a dry run
+  where the route sees a write. A refused request does not count as a use.
+- As E-1.18 says: GET/HEAD and the read-only checks are `read` (not the
+  named-key list or the log routes); staging writes and the revert are
+  `stage`; the secret routes (`/admin/secrets/{name}`, `PUT`/`DELETE
+  /admin/hf/token`), apply, named keys, loads, downloads, `/shutdown`
+  and the rest are `admin`; the identity proof, `/health`, the sign-in
+  link and the routes keyless trust may let in are `none` (decision 6).
+- The OpenAPI document gives each operation `x-scope` from the same field;
+  `cargo xtask` checks it.
+
+Files: `http/registry.rs` (`Scope`, the route's `scope`), new
+`http/scope.rs` (the check), `http.rs`, `http/key.rs`, `http/error.rs`,
+every `routes.rs` (one line each), `auth/named_keys.rs` (split: new
+`auth/named_keys/file.rs` holds reading and writing the file, a file inside
+the same area), `auth/named_keys/routes.rs` and its examples,
+`docs/openapi.rs`, `xtask/src/openapi_check.rs`; `docs/openapi.json` and
+the page's types regenerated. Tests: inside `http/registry-tests.rs`
+(every route's scope against E-1.18's table), `http/scope.rs`,
+`auth/named_keys-tests.rs`, `auth/named_keys/routes-tests.rs`; outside
+new `security/scopes.rs`. `not-yet-built.txt`: E-1.17, E-1.18, E-2.2
+removed.
+
+Left: capabilities (E-1.20, sprint 20); showing scopes on the API page
+and the named-keys screen (after the sketch).
+
+## Done: what a stage key may stage, and the change log (milestone 18.4)
+
+What the Gateway now does (features 37 and 27):
+- A named key below `admin` can never send a key. Any staging write
+  (`PUT /admin/config`, the section routes, the resource routes, dry runs
+  included) holding new key text, that is not `"***"`, not a `${NAME}`
+  reference, not blank and not null, in `server.api_key`, `hf.token`,
+  `tools.web_search.api_key`, a connection's `api_key` or a connection's
+  header value, is refused with 403 `api_key_scope_refused`, `Keys can't
+  be sent with this API key: the owner enters keys on the Settings page.`,
+  each place listed, before anything else is checked: the text is never
+  staged, logged or written. The secret routes are `admin` only.
+- `POST /admin/endpoints/{id}` from such a key stages the connection with
+  its key missing instead of the "an API key is needed" or "changing the
+  address clears its key" 400s; with `api_key` it is the 403 above.
+- The review marks every row of a connection that will have no key once
+  applied `needs_secret: true` (E-1.15).
+- `staged_by` and the change log's `by` name a named key:
+  `{"kind": "named_key", "name": "<its name>", "via": "admin_api"}`. The
+  staged edit's record also keeps the key's id and scope (never answered).
+- A key below `admin` may revert only when every staged change's
+  `staged_by` is that same key (by id); otherwise 409
+  `config_staged_by_others`, `Some staged changes were made by someone
+  else: ask the owner to review or revert them.`, nothing reverted. Such
+  a revert never cancels an apply in progress (decision 5).
+- The change log has `api_key_create` and `api_key_revoke` entries with
+  the key's `id`, `name` and `scope`, who did it and no changes. They keep
+  no digest of `gateway.toml`, so a hand edit is still noticed.
+  `GET /admin/config-log` is open to `read` keys.
+
+Files: `settings/stage/review/by.rs`, `settings/stage/review.rs`
+(`needs_secret`), `settings/stage/review/rows.rs`, new
+`settings/stage/keys_sent.rs` (+ `-tests.rs`), `settings/stage.rs`,
+`settings/stage/routes/write.rs`, `settings/stage/routes/revert.rs`,
+`settings/resources/endpoints.rs` (+ new `endpoints/stage_key-tests.rs`),
+`settings/resources/endpoints/routes.rs`, `settings/change_log.rs`,
+`settings/change_log/routes.rs`, `settings/view.rs`,
+`auth/named_keys/routes.rs`, and the callers of `By::of` (now given the
+request's extensions). Tests: inside `by-tests.rs`, `keys_sent-tests.rs`,
+`stage_key-tests.rs`, `change_log-tests.rs`, `revert.rs`; outside new
+`security/stage_keys.rs`. `not-yet-built.txt`: S-16.27 and E-1.16
+removed; E-1.6, E-1.15, E-1.19, E-3.5 and E-3.6 shortened to their agent
+parts (feature 39).
+
+Left: the agent tools' parts (`via: mcp`, `discard_changes`, tools taking
+no key: feature 39); the Review screen's "Needs an API key" line (with the
+Secrets screen).
+
+Fixes after the 18.3/18.4 review:
+- A dry run lowers a route to `read` only when the route takes one (its
+  description lists `?dry_run=`; `Route::takes_dry_run`). `POST
+  /admin/config-revert` takes none, so a read key's
+  `POST /admin/config-revert?dry_run=true` is the scope 403 and nothing
+  is reverted; a registry test checks every `stage` route but the revert
+  takes a dry run.
+- `api-keys.toml` is written outside the lock every named-key request
+  takes: writes take a separate write lock first, one at a time, each
+  from the keys as they are once it holds it, so a slow disk holds up
+  only other saves and no write lands out of order.
+- `POST /admin/endpoints/{id}` from a stage key refuses only new key text
+  (E-3.5); `"***"`, a `${NAME}` reference and null go on to S-16.27's own
+  rules.
+- A background save of when keys were last used never makes the state
+  folder again if it was removed meanwhile (it only warns); found because
+  a test's temporary folder came back after the test ended.

@@ -18,7 +18,7 @@ use crate::hf::TOKEN_PARAMETER;
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -29,6 +29,7 @@ static VALIDATE: Route = Route {
     method: "POST",
     pattern: "/admin/hf/token/validate",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: validate,
     lists_problems: false,
     doc: Operation {

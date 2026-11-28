@@ -128,7 +128,7 @@ async fn completions(gate: &Gate, request: Request) -> Response {
     };
     let with_key = matches!(
         credential,
-        Some(Credential::Key | Credential::NamedKey(_) | Credential::Cookie)
+        Some(Credential::Key | Credential::NamedKey(..) | Credential::Cookie)
     );
     let recording = gate.monitor.start(&route, &body, with_key, arrived);
     let response = answer(gate, credential, body, recording.as_ref())
@@ -163,7 +163,7 @@ async fn answer(
     // Forgiving names only with the key or the cookie (S-9.11, S-3.2).
     let forgiving = matches!(
         credential,
-        Some(Credential::Key | Credential::NamedKey(_) | Credential::Cookie)
+        Some(Credential::Key | Credential::NamedKey(..) | Credential::Cookie)
     );
     // `n` comes right after the body, before the model (S-5.2).
     online::count(&mut request)?;

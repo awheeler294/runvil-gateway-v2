@@ -8,7 +8,7 @@ use super::{OneAnswer, PatchBody, PatchResult};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::resources::endpoints::routes::ID_PATH;
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
@@ -26,6 +26,7 @@ static GET: Route = Route {
     method: "GET",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: super::get_one,
     lists_problems: true,
     doc: Operation {
@@ -60,6 +61,7 @@ static PATCH: Route = Route {
     method: "PATCH",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::patch_one,
     lists_problems: true,
     doc: Operation {

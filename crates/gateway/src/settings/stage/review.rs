@@ -162,7 +162,8 @@ pub(crate) fn marked(table: &Table, keys: &[Raw]) -> Map<String, Value> {
 
 /// The rows of the staged file `staged` with the keys `future` against
 /// what runs (`review`, with the saved keys `applied`), each credited as
-/// `who` says (E-1.15; null without it).
+/// `who` says (E-1.15; null without it), and each row of a connection
+/// that will have no key once applied marked `needs_secret` (E-3.5).
 pub(crate) fn rows_of(
     review: &Review<'_>,
     applied: &[Raw],
@@ -178,8 +179,37 @@ pub(crate) fn rows_of(
     let mut changes = rows::changes(&running, &pending, &context);
     for change in &mut changes {
         change.staged_by = who.and_then(|who| who.of(&change.segments));
+        change.needs_secret = needs_secret(staged, future, &change.segments);
     }
     changes
+}
+
+/// Whether the change at `segments` is about a connection (`endpoint.<id>`)
+/// still in the staged file `staged` with no key there and none in the
+/// keys `future`: its key will be `missing` once applied (E-1.15, E-3.5).
+fn needs_secret(staged: &Table, future: &[Raw], segments: &[String]) -> bool {
+    let [section, id, ..] = segments else {
+        return false;
+    };
+    if section != "endpoint" {
+        return false;
+    }
+    let entry = staged
+        .get("endpoint")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table)
+        .find(|entry| entry.get("id").and_then(toml::Value::as_str) == Some(id.as_str()));
+    let Some(entry) = entry else {
+        return false;
+    };
+    let written = entry
+        .get("api_key")
+        .and_then(toml::Value::as_str)
+        .is_some_and(|key| !key.trim().is_empty());
+    let saved = format!("endpoint.{id}.api_key");
+    !written && !future.iter().any(|raw| raw.setting() == saved)
 }
 
 /// The rows from what runs to the settings as they will be (E-1.6): the

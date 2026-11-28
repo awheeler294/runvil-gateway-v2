@@ -18,7 +18,7 @@ use crate::http::error::json;
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -29,6 +29,7 @@ static IDENTITY: Route = Route {
     method: "POST",
     pattern: "/admin/identity",
     access: Access::ThisComputerKeyless,
+    scope: Scope::None,
     handler: identity,
     lists_problems: false,
     doc: Operation {

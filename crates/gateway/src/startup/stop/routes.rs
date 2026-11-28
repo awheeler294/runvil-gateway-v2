@@ -13,7 +13,7 @@ use linkme::distributed_slice;
 use crate::http::Gate;
 use crate::http::error::bare;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -24,6 +24,7 @@ static SHUTDOWN: Route = Route {
     method: "POST",
     pattern: "/shutdown",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: shutdown,
     lists_problems: false,
     doc: Operation {

@@ -26,7 +26,7 @@ use crate::http::error::ApiError;
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::resources::current;
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
@@ -91,6 +91,7 @@ static GET: Route = Route {
     method: "GET",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_models,
     lists_problems: true,
     doc: Operation {
@@ -125,6 +126,7 @@ static POST: Route = Route {
     method: "POST",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: self::write::post_model,
     lists_problems: true,
     doc: Operation {
@@ -174,6 +176,7 @@ static PUT: Route = Route {
     method: "PUT",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: self::write::put_model,
     lists_problems: true,
     doc: Operation {
@@ -213,6 +216,7 @@ static PATCH: Route = Route {
     method: "PATCH",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: self::write::patch_model,
     lists_problems: true,
     doc: Operation {
@@ -251,6 +255,7 @@ static DELETE: Route = Route {
     method: "DELETE",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: self::write::delete_model,
     lists_problems: true,
     doc: Operation {

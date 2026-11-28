@@ -21,6 +21,9 @@ pub(crate) const SCHEMA: &str = "docs/config.schema.json";
 /// The values `x-applies` may have (E-2.2).
 const APPLIES: [&str; 3] = ["none", "staged", "at_once"];
 
+/// The values `x-scope` may have (E-2.2, E-1.18).
+const SCOPES: [&str; 4] = ["none", "read", "stage", "admin"];
+
 /// The committed document, read.
 ///
 /// # Errors
@@ -83,6 +86,12 @@ fn operation_problems(what: &str, operation: &Value) -> Vec<String> {
     if !applies.is_some_and(|applies| APPLIES.contains(&applies)) {
         problems.push(format!(
             "{what}: `x-applies` is not none, staged or at_once (E-2.2)"
+        ));
+    }
+    let scope = operation.get("x-scope").and_then(Value::as_str);
+    if !scope.is_some_and(|scope| SCOPES.contains(&scope)) {
+        problems.push(format!(
+            "{what}: `x-scope` is not none, read, stage or admin (E-2.2)"
         ));
     }
     for mark in ["x-restart", "x-destructive", "x-this-computer-only"] {

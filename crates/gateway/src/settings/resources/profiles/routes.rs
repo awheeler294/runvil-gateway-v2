@@ -8,7 +8,7 @@ use super::{OneAnswer, ProfileValues, RemoveResult, StagedAnswer, WriteResult};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
@@ -43,6 +43,7 @@ static ADD_PROFILE: Route = Route {
     method: "POST",
     pattern: LIST,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::post,
     lists_problems: true,
     doc: Operation {
@@ -91,6 +92,7 @@ static GET_PROFILE: Route = Route {
     method: "GET",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: super::get,
     lists_problems: true,
     doc: Operation {
@@ -124,6 +126,7 @@ static REPLACE_PROFILE: Route = Route {
     method: "PUT",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::put,
     lists_problems: true,
     doc: Operation {
@@ -163,6 +166,7 @@ static UPDATE_PROFILE: Route = Route {
     method: "PATCH",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::patch,
     lists_problems: true,
     doc: Operation {
@@ -201,6 +205,7 @@ static REMOVE_PROFILE: Route = Route {
     method: "DELETE",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::delete,
     lists_problems: true,
     doc: Operation {

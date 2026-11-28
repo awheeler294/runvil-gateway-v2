@@ -24,7 +24,7 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Credential, Params, ROUTES, Route, Scope};
 use crate::library::WAIT;
 use crate::library::shared::Outcome;
 
@@ -104,6 +104,7 @@ static SEARCH: Route = Route {
     method: "GET",
     pattern: "/admin/hf/search",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: hf_search,
     lists_problems: false,
     doc: Operation {
@@ -138,6 +139,7 @@ static MODEL: Route = Route {
     method: "GET",
     pattern: "/admin/hf/model/{owner}/{name}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: model_page,
     lists_problems: false,
     doc: Operation {
@@ -171,6 +173,7 @@ static VERSIONS: Route = Route {
     method: "GET",
     pattern: "/admin/hf/model/{owner}/{name}/versions",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: version_list,
     lists_problems: false,
     doc: Operation {
@@ -204,6 +207,7 @@ static README: Route = Route {
     method: "GET",
     pattern: "/admin/hf/model/{owner}/{name}/readme",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: model_card,
     lists_problems: false,
     doc: Operation {

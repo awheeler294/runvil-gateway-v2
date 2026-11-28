@@ -25,7 +25,7 @@ use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Credential, Params, ROUTES, Route, Scope};
 
 /// The words for one download's path (E-2.2).
 const ID_PATH: &[Parameter] = &[piece(
@@ -43,6 +43,7 @@ static START: Route = Route {
     method: "POST",
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: start_download,
     lists_problems: false,
     doc: Operation {
@@ -90,6 +91,7 @@ static LIST: Route = Route {
     method: "GET",
     pattern: "/admin/downloads",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: list_downloads,
     lists_problems: false,
     doc: Operation {
@@ -124,6 +126,7 @@ static CANCEL: Route = Route {
     method: "DELETE",
     pattern: "/admin/downloads/{id}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: cancel_download,
     lists_problems: false,
     doc: Operation {

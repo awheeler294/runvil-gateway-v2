@@ -1,6 +1,6 @@
 //! `GET /admin/config-log` (E-1.19): the change log, newest first. This
-//! computer only, with the key or the sign-in cookie (S-3.4; scopes come
-//! with feature 27); the cross-site check covers it (S-3.18). It takes no
+//! computer only, with the key (`read` scope or more, E-1.18) or the
+//! sign-in cookie (S-3.4); the cross-site check covers it (S-3.18). It takes no
 //! body. It notices a hand edit first when no edit runs (it never waits
 //! for one), within its time limit (decision 13).
 
@@ -20,7 +20,7 @@ use super::{Action, Author, limit};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::lock::Late;
 use crate::settings::stage::review::rows::Change;
 use crate::settings::stage::routes::{late, not_set_up, ok};
@@ -47,11 +47,12 @@ static CONFIG_LOG: Route = Route {
     method: "GET",
     pattern: "/admin/config-log",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_log,
     lists_problems: true,
     doc: Operation {
         id: "config_log",
-        description: "Lists the changes made to the configuration, newest first: each staging write, revert and apply, with who made it and the rows of the change set, and each hand edit of the settings file the Gateway noticed. \
+        description: "Lists the changes made to the configuration, newest first: each staging write, revert and apply, with who made it and the rows of the change set, each named API key made or revoked (its id, name and scope), and each hand edit of the settings file the Gateway noticed. \
             Keys show only as \"***\" or null, and a ${NAME} reference as written, never its value. Dry runs and refused writes are not listed; the newest 1000 entries are kept. It changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
@@ -95,8 +96,15 @@ struct LogEntry {
     by: Author,
     /// The settings' revision after it (E-1.1).
     revision: String,
-    /// The rows of the change set (E-1.15); empty for a hand edit.
+    /// The rows of the change set (E-1.15); empty for a hand edit and the
+    /// key actions.
     changes: Vec<Change>,
+    /// For a named key made or revoked: its id.
+    id: Option<String>,
+    /// For a named key made or revoked: its name.
+    name: Option<String>,
+    /// For a named key made or revoked: its scope.
+    scope: Option<String>,
 }
 
 /// `GET /admin/config-log` (E-1.19).

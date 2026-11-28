@@ -13,7 +13,7 @@ use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 use subtle::ConstantTimeEq as _;
 
-use super::registry::Credential;
+use super::registry::{Credential, Scope};
 
 /// The header that can carry the key instead of `Authorization`.
 pub(crate) const X_API_KEY: &str = "x-api-key";
@@ -47,11 +47,16 @@ impl fmt::Debug for KeyId {
     }
 }
 
+/// A named key's name, in the extensions of a request it let in (who
+/// staged a change, E-1.15; the change log, E-1.19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KeyName(pub(crate) String);
+
 /// What the named keys say of a presented key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Named {
-    /// It is the named key with this id, not expired.
-    Valid(KeyId),
+    /// It is the named key with this id and scope (E-1.17), not expired.
+    Valid(KeyId, Scope),
     /// It is a named key past its expiry.
     Expired,
     /// It is no named key (a revoked one included).
@@ -72,7 +77,7 @@ pub(crate) fn check(
             Ok(Credential::Key)
         }
         Presented::Key(presented) => match named(presented) {
-            Named::Valid(id) => Ok(Credential::NamedKey(id)),
+            Named::Valid(id, scope) => Ok(Credential::NamedKey(id, scope)),
             Named::Expired => Err(Refusal::Expired),
             Named::Unknown => Err(Refusal::Wrong),
         },
@@ -133,7 +138,7 @@ mod tests {
     use axum::http::{HeaderMap, HeaderValue};
 
     use super::{KeyId, Named, Refusal};
-    use crate::http::registry::Credential;
+    use crate::http::registry::{Credential, Scope};
 
     const KEY: &str = "the-key";
 
@@ -211,9 +216,9 @@ mod tests {
         let mut asked = Vec::new();
         let found = super::check(&bearer, KEY, |presented| {
             asked.push(presented.to_vec());
-            Named::Valid(id)
+            Named::Valid(id, Scope::Read)
         });
-        assert_eq!(found, Ok(Credential::NamedKey(id)));
+        assert_eq!(found, Ok(Credential::NamedKey(id, Scope::Read)));
         assert_eq!(asked, [b"rvgw-abc".to_vec()]);
         let header = headers(&[("x-api-key", "rvgw-abc")]);
         assert_eq!(

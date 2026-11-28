@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -24,6 +24,7 @@ static COMPLETIONS: Route = Route {
     method: "POST",
     pattern: "/v1/chat/completions",
     access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
     handler: completions,
     lists_problems: false,
     doc: Operation {

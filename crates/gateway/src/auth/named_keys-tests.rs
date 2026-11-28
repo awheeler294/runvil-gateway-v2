@@ -2,8 +2,9 @@ use std::fs;
 
 use time::{Duration, OffsetDateTime};
 
-use super::{NamedKeys, Revoked, hex_encode, sha256};
+use super::{KeyScope, NamedKeys, Revoked, hex_encode, sha256};
 use crate::http::key::Named;
+use crate::http::registry::Scope;
 use crate::llama::scratch::Scratch;
 
 /// The file in `scratch`.
@@ -20,7 +21,7 @@ fn is_lower_hex(text: &str) -> bool {
 fn s3_16_a_key_is_rvgw_and_48_hex_and_only_its_hash_is_in_the_file() {
     let scratch = Scratch::new("s3_16_only_the_hash");
     let keys = NamedKeys::load(file(&scratch));
-    let created = keys.create("Hermes", None).unwrap();
+    let created = keys.create("Hermes", KeyScope::Admin, None).unwrap();
     let key = created.key.as_str().to_owned();
     let digits = key.strip_prefix("rvgw-").unwrap();
     assert_eq!(digits.len(), 48);
@@ -57,10 +58,13 @@ fn s3_16_s3_1_a_key_is_judged_by_its_hash_against_every_stored_one() {
     let scratch = Scratch::new("s3_16_judged_by_hash");
     let keys = NamedKeys::load(file(&scratch));
     let made: Vec<_> = (0..5)
-        .map(|n| keys.create(&format!("app {n}"), None).unwrap())
+        .map(|n| {
+            keys.create(&format!("app {n}"), KeyScope::Admin, None)
+                .unwrap()
+        })
         .collect();
     for created in &made {
-        let Named::Valid(id) = keys.judge(created.key.as_str().as_bytes()) else {
+        let Named::Valid(id, Scope::Admin) = keys.judge(created.key.as_str().as_bytes()) else {
             panic!("{} is not valid", created.row.name);
         };
         assert_eq!(id.as_str(), created.row.id);
@@ -73,7 +77,7 @@ fn s3_16_s3_1_a_key_is_judged_by_its_hash_against_every_stored_one() {
         assert_eq!(keys.judge(other.as_bytes()), Named::Unknown, "{other}");
     }
     // Names may repeat; ids never do.
-    let twin = keys.create("app 0", None).unwrap();
+    let twin = keys.create("app 0", KeyScope::Admin, None).unwrap();
     assert_ne!(twin.row.id, made[0].row.id);
     let rows = keys.rows();
     assert_eq!(rows.len(), 6);
@@ -91,9 +95,11 @@ fn s3_16_a_key_past_its_expiry_is_expired() {
     let keys = NamedKeys::load(file(&scratch));
     let now = OffsetDateTime::now_utc();
     let expires = now + Duration::hours(1);
-    let created = keys.create("short", Some(expires)).unwrap();
+    let created = keys
+        .create("short", KeyScope::Admin, Some(expires))
+        .unwrap();
     let key = created.key.as_str().as_bytes();
-    assert!(matches!(keys.judge_at(key, now), Named::Valid(_)));
+    assert!(matches!(keys.judge_at(key, now), Named::Valid(..)));
     assert_eq!(keys.judge_at(key, expires), Named::Expired);
     assert_eq!(keys.judge_at(key, now + Duration::hours(2)), Named::Expired);
     let later = keys.rows_at(now + Duration::hours(2));
@@ -111,13 +117,16 @@ fn s3_16_a_key_past_its_expiry_is_expired() {
 fn s3_16_revoking_takes_effect_at_once_and_leaves_the_others() {
     let scratch = Scratch::new("s3_16_revoke");
     let keys = NamedKeys::load(file(&scratch));
-    let gone = keys.create("gone", None).unwrap();
-    let kept = keys.create("kept", None).unwrap();
-    assert_eq!(keys.revoke(&gone.row.id), Ok(Revoked::Done));
+    let gone = keys.create("gone", KeyScope::Admin, None).unwrap();
+    let kept = keys.create("kept", KeyScope::Admin, None).unwrap();
+    assert_eq!(
+        keys.revoke(&gone.row.id),
+        Ok(Revoked::Done("gone".to_owned(), KeyScope::Admin))
+    );
     assert_eq!(keys.judge(gone.key.as_str().as_bytes()), Named::Unknown);
     assert!(matches!(
         keys.judge(kept.key.as_str().as_bytes()),
-        Named::Valid(_)
+        Named::Valid(..)
     ));
     assert_eq!(keys.revoke(&gone.row.id), Ok(Revoked::NotFound));
     assert_eq!(keys.revoke("nope"), Ok(Revoked::NotFound));
@@ -132,15 +141,15 @@ fn s3_16_keys_are_read_back_at_the_next_start() {
     let expires = OffsetDateTime::now_utc() + Duration::days(30);
     let (first, rows) = {
         let keys = NamedKeys::load(file(&scratch));
-        let first = keys.create("one", Some(expires)).unwrap();
-        keys.create("two", None).unwrap();
+        let first = keys.create("one", KeyScope::Admin, Some(expires)).unwrap();
+        keys.create("two", KeyScope::Admin, None).unwrap();
         (first, keys.rows())
     };
     let again = NamedKeys::load(file(&scratch));
     assert_eq!(again.rows(), rows);
     assert!(matches!(
         again.judge(first.key.as_str().as_bytes()),
-        Named::Valid(_)
+        Named::Valid(..)
     ));
 }
 
@@ -150,21 +159,21 @@ fn s3_16_s2_33_a_failed_write_changes_nothing() {
     // A folder that cannot be made: a file has its name.
     fs::write(scratch.join("blocked"), "a file").unwrap();
     let blocked = NamedKeys::load(scratch.join("blocked").join("api-keys.toml"));
-    assert!(blocked.create("x", None).is_err());
+    assert!(blocked.create("x", KeyScope::Admin, None).is_err());
     assert!(blocked.rows().is_empty());
     // A revoke that cannot be written keeps the key working.
     let folder = scratch.join("state");
     fs::create_dir(&folder).unwrap();
     let keys = NamedKeys::load(folder.join("api-keys.toml"));
-    let created = keys.create("stays", None).unwrap();
+    let created = keys.create("stays", KeyScope::Admin, None).unwrap();
     fs::remove_dir_all(&folder).unwrap();
     fs::write(&folder, "a file now").unwrap();
     assert!(keys.revoke(&created.row.id).is_err());
     assert!(matches!(
         keys.judge(created.key.as_str().as_bytes()),
-        Named::Valid(_)
+        Named::Valid(..)
     ));
-    assert!(keys.create("more", None).is_err());
+    assert!(keys.create("more", KeyScope::Admin, None).is_err());
     assert_eq!(keys.rows().len(), 1);
 }
 
@@ -175,7 +184,7 @@ fn s3_16_an_unreadable_file_works_no_key_and_is_never_overwritten() {
     fs::write(file(&scratch), text).unwrap();
     let keys = NamedKeys::load(file(&scratch));
     assert!(keys.rows().is_empty());
-    let refused = keys.create("x", None).unwrap_err();
+    let refused = keys.create("x", KeyScope::Admin, None).unwrap_err();
     assert!(refused.0.contains("api-keys.toml"), "{refused:?}");
     assert!(keys.revoke("0123456789abcdef").is_err());
     assert_eq!(fs::read_to_string(file(&scratch)).unwrap(), text);
@@ -186,8 +195,8 @@ fn s3_16_two_keys_with_one_id_make_the_file_unreadable() {
     let scratch = Scratch::new("s3_16_twin_ids");
     let made = {
         let keys = NamedKeys::load(file(&scratch));
-        keys.create("one", None).unwrap();
-        keys.create("two", None).unwrap();
+        keys.create("one", KeyScope::Admin, None).unwrap();
+        keys.create("two", KeyScope::Admin, None).unwrap();
         keys.rows()
     };
     // A hand edit gives the second key the first one's id.
@@ -197,8 +206,174 @@ fn s3_16_two_keys_with_one_id_make_the_file_unreadable() {
     fs::write(file(&scratch), &text).unwrap();
     let keys = NamedKeys::load(file(&scratch));
     assert!(keys.rows().is_empty());
-    let refused = keys.create("three", None).unwrap_err();
+    let refused = keys.create("three", KeyScope::Admin, None).unwrap_err();
     assert!(refused.0.contains(&made[0].id), "{refused:?}");
     assert!(keys.revoke(&made[0].id).is_err());
     assert_eq!(fs::read_to_string(file(&scratch)).unwrap(), text);
+}
+
+#[test]
+fn e1_17_a_key_keeps_its_scope_and_a_key_written_without_one_is_admin() {
+    let scratch = Scratch::new("e1_17_scope_kept");
+    let keys = NamedKeys::load(file(&scratch));
+    let read = keys.create("reader", KeyScope::Read, None).unwrap();
+    let stage = keys.create("agent", KeyScope::Stage, None).unwrap();
+    assert_eq!(read.row.scope, KeyScope::Read);
+    for (made, scope) in [(&read, Scope::Read), (&stage, Scope::Stage)] {
+        let Named::Valid(_, found) = keys.judge(made.key.as_str().as_bytes()) else {
+            panic!("{} is not valid", made.row.name);
+        };
+        assert_eq!(found, scope);
+    }
+    let text = fs::read_to_string(file(&scratch)).unwrap();
+    assert!(text.contains("scope = \"stage\""), "{text}");
+    // Read back; a key written before scopes (no scope line) is admin.
+    let again = NamedKeys::load(file(&scratch));
+    assert_eq!(again.rows(), keys.rows());
+    fs::write(
+        file(&scratch),
+        text.replace(
+            "scope = \"read\"
+",
+            "",
+        ),
+    )
+    .unwrap();
+    let old = NamedKeys::load(file(&scratch));
+    assert_eq!(old.rows()[0].scope, KeyScope::Admin);
+    assert!(matches!(
+        old.judge(read.key.as_str().as_bytes()),
+        Named::Valid(_, Scope::Admin)
+    ));
+    // A scope that is not one of the three makes the file unreadable.
+    fs::write(
+        file(&scratch),
+        text.replace("scope = \"read\"", "scope = \"owner\""),
+    )
+    .unwrap();
+    assert!(NamedKeys::load(file(&scratch)).rows().is_empty());
+}
+
+#[test]
+fn e1_17_when_a_key_was_last_used_is_kept_to_the_minute_and_saved_once_a_minute() {
+    let scratch = Scratch::new("e1_17_last_used_saved");
+    let keys = NamedKeys::load(file(&scratch));
+    let made = keys.create("app", KeyScope::Read, None).unwrap();
+    let Named::Valid(id, _) = keys.judge(made.key.as_str().as_bytes()) else {
+        panic!("not valid");
+    };
+    assert_eq!(keys.rows()[0].last_used_at, None);
+    let at = OffsetDateTime::parse(
+        "2026-11-27T10:15:42Z",
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    assert_eq!(keys.used_at(id, at), (Some("app".to_owned()), true));
+    assert_eq!(
+        keys.rows()[0].last_used_at.as_deref(),
+        Some("2026-11-27T10:15:00Z")
+    );
+    // The same minute again: nothing to save.
+    assert_eq!(
+        keys.used_at(id, at + Duration::seconds(10)),
+        (Some("app".to_owned()), false)
+    );
+    assert!(!keys.used_at(id, at + Duration::seconds(17)).1);
+    // The next minute: saved again.
+    assert!(keys.used_at(id, at + Duration::seconds(30)).1);
+    keys.save_uses();
+    let text = fs::read_to_string(file(&scratch)).unwrap();
+    assert!(
+        text.contains("last_used_at = \"2026-11-27T10:16:00Z\""),
+        "{text}"
+    );
+    let again = NamedKeys::load(file(&scratch));
+    assert_eq!(
+        again.rows()[0].last_used_at.as_deref(),
+        Some("2026-11-27T10:16:00Z")
+    );
+    // A key revoked since: no name, nothing to save.
+    keys.revoke(&made.row.id).unwrap();
+    assert_eq!(keys.used_at(id, at + Duration::minutes(5)), (None, false));
+}
+
+#[test]
+fn e1_17_a_failed_save_of_the_last_use_only_warns() {
+    let scratch = Scratch::new("e1_17_last_used_unsaved");
+    let folder = scratch.join("state");
+    fs::create_dir(&folder).unwrap();
+    let keys = NamedKeys::load(folder.join("api-keys.toml"));
+    let made = keys.create("app", KeyScope::Stage, None).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
+    fs::write(&folder, "a file now").unwrap();
+    let Named::Valid(id, _) = keys.judge(made.key.as_str().as_bytes()) else {
+        panic!("not valid");
+    };
+    let (name, save) = keys.used_at(id, OffsetDateTime::now_utc());
+    assert_eq!((name.as_deref(), save), (Some("app"), true));
+    keys.save_uses();
+    // The key still works and the use is still shown.
+    assert!(matches!(
+        keys.judge(made.key.as_str().as_bytes()),
+        Named::Valid(_, Scope::Stage)
+    ));
+    assert!(keys.rows()[0].last_used_at.is_some());
+}
+
+#[test]
+fn e1_17_a_save_of_the_last_use_never_holds_up_a_request() {
+    let scratch = Scratch::new("e1_17_save_off_the_path");
+    let keys = std::sync::Arc::new(NamedKeys::load(file(&scratch)));
+    let made = keys.create("app", KeyScope::Read, None).unwrap();
+    let presented = made.key.as_str().as_bytes().to_vec();
+    let Named::Valid(id, _) = keys.judge(&presented) else {
+        panic!("not valid");
+    };
+    // A write that takes long (here: the file held by a test) holds up
+    // the saves behind it, never a request's judging or its use.
+    let writing = keys.writing();
+    let saver = {
+        let keys = std::sync::Arc::clone(&keys);
+        std::thread::spawn(move || keys.save_uses())
+    };
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert!(matches!(keys.judge(&presented), Named::Valid(..)));
+    assert_eq!(
+        keys.used_at(id, OffsetDateTime::now_utc()).0.as_deref(),
+        Some("app")
+    );
+    drop(writing);
+    saver.join().unwrap();
+    let text = fs::read_to_string(file(&scratch)).unwrap();
+    assert!(text.contains("last_used_at"), "{text}");
+}
+
+#[test]
+fn e1_17_s3_16_saves_beside_creates_and_revokes_lose_nothing() {
+    let scratch = Scratch::new("e1_17_saves_in_order");
+    let keys = std::sync::Arc::new(NamedKeys::load(file(&scratch)));
+    let saver = {
+        let keys = std::sync::Arc::clone(&keys);
+        std::thread::spawn(move || {
+            for _ in 0..40 {
+                keys.save_uses();
+            }
+        })
+    };
+    let mut made = Vec::new();
+    for n in 0..20 {
+        made.push(
+            keys.create(&format!("app {n}"), KeyScope::Admin, None)
+                .unwrap(),
+        );
+    }
+    for gone in &made[..5] {
+        keys.revoke(&gone.row.id).unwrap();
+    }
+    saver.join().unwrap();
+    keys.save_uses();
+    let again = NamedKeys::load(file(&scratch));
+    let ids: Vec<String> = again.rows().into_iter().map(|row| row.id).collect();
+    let kept: Vec<String> = made[5..].iter().map(|made| made.row.id.clone()).collect();
+    assert_eq!(ids, kept);
 }

@@ -14,7 +14,7 @@ use super::Report;
 use crate::http::Gate;
 use crate::http::error::json;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -25,6 +25,7 @@ static SYSTEM: Route = Route {
     method: "GET",
     pattern: "/admin/system",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: system,
     lists_problems: false,
     doc: Operation {

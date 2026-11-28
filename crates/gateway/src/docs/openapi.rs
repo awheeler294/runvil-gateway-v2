@@ -230,6 +230,7 @@ fn operation(route: &Route, generators: &mut Generators) -> Result<Value, String
         "description": doc.description,
         "tags": [doc.tag.name()],
         "x-applies": doc.marks.applies.name(),
+        "x-scope": route.scope.name(),
         "x-restart": doc.marks.restart,
         "x-destructive": doc.marks.destructive,
         "x-this-computer-only": !matches!(

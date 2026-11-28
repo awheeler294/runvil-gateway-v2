@@ -26,7 +26,7 @@ use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 /// How many lines a read gives when `lines` is left out (S-21.6).
 pub(crate) const DEFAULT_LINES: usize = 1000;
@@ -46,6 +46,7 @@ static SOURCES: Route = Route {
     method: "GET",
     pattern: "/admin/logs/sources",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: sources,
     lists_problems: false,
     doc: Operation {
@@ -80,6 +81,7 @@ static READ: Route = Route {
     method: "GET",
     pattern: "/admin/logs",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: read_log,
     lists_problems: false,
     doc: Operation {
@@ -136,6 +138,7 @@ static EXPORT: Route = Route {
     method: "GET",
     pattern: "/admin/logs/export",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: export_logs,
     lists_problems: false,
     doc: Operation {

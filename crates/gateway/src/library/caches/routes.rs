@@ -25,7 +25,7 @@ use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 
 /// The words for one cache's path (E-2.2).
 const KEY_PATH: &[Parameter] = &[piece(
@@ -43,6 +43,7 @@ static SIZES: Route = Route {
     method: "GET",
     pattern: "/admin/caches",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: sizes,
     lists_problems: false,
     doc: Operation {
@@ -83,6 +84,7 @@ static ENTRIES: Route = Route {
     method: "GET",
     pattern: "/admin/caches/{key}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: entries,
     lists_problems: false,
     doc: Operation {
@@ -117,6 +119,7 @@ static CLEAR: Route = Route {
     method: "POST",
     pattern: "/admin/caches/clear",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: clear,
     lists_problems: false,
     doc: Operation {

@@ -19,7 +19,7 @@ use super::{Applied, Job, Refusal, Running, apply, effects, write};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Applies, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::change_log::Action;
 use crate::settings::lock::Late;
 use crate::settings::revision;
@@ -49,6 +49,7 @@ static APPLY: Route = Route {
     method: "POST",
     pattern: "/admin/config-apply",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: post_apply,
     lists_problems: true,
     doc: Operation {
@@ -112,7 +113,7 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             return not_set_up();
         };
         let parts = request.into_parts().0;
-        let caller = By::of(parts.extensions.get::<Credential>());
+        let caller = By::of(&parts.extensions);
         // Only what the applier reviewed is applied (E-1.2, E-1.16).
         let asked = match revision::asked(&parts, true) {
             Ok(asked) => asked,

@@ -57,8 +57,8 @@ pub(crate) struct Change {
     pub(crate) staged_by: Option<By>,
     /// Whether it takes effect only at the next start (E-1.15).
     pub(crate) restart_required: bool,
-    /// Whether it needs a key not entered yet once applied (E-1.15,
-    /// E-3.5): false until connections' keys are checked (feature 29).
+    /// Whether it is about a connection that will have no key once
+    /// applied (E-1.15, E-3.5).
     pub(crate) needs_secret: bool,
     /// `path` piece by piece, an entry's label one piece even when it
     /// holds a dot: what tells changes apart (E-1.15).

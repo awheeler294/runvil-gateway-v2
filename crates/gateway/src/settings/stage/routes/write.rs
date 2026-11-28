@@ -16,7 +16,7 @@ use axum::response::Response;
 
 use super::{late, not_set_up, server_error};
 use crate::http::Gate;
-use crate::http::error::{ApiError, ErrorType};
+use crate::http::error::{ApiError, ErrorItem, ErrorType};
 use crate::settings::change_log::Action;
 use crate::settings::lock::Late;
 use crate::settings::problem::Refused;
@@ -24,7 +24,7 @@ use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, Asked, DryRun};
 use crate::settings::stage::review::by::By;
 use crate::settings::stage::review::{self, Review};
-use crate::settings::stage::{Imported, Place, Refusal, import_as, stage_as};
+use crate::settings::stage::{Imported, Place, Refusal, import_as, keys_sent, stage_as};
 use crate::settings::view::{Staging, View};
 
 /// How long staging may take, waiting for another edit included: its
@@ -88,6 +88,11 @@ impl Failed {
                 item.pointer = moved(&item.pointer);
             }
         }
+        if let Self::Refused(Refusal::KeysNotAllowed(pointers)) = &mut self {
+            for pointer in pointers {
+                *pointer = moved(pointer);
+            }
+        }
         self
     }
 
@@ -124,6 +129,18 @@ fn refused(refusal: Refusal) -> Response {
             "the settings file cannot be read; the Gateway's log says why",
         ),
         Refusal::Late => late("staging the settings edit", &Late::TimedOut),
+        Refusal::KeysNotAllowed(pointers) => {
+            let items = pointers
+                .into_iter()
+                .map(|pointer| {
+                    let message = crate::http::error::KEYS_NOT_ALLOWED.to_owned();
+                    ErrorItem::new(pointer, message, Some(keys_sent::HINT))
+                })
+                .collect();
+            ApiError::keys_not_allowed()
+                .with_errors(items)
+                .into_response()
+        }
         Refusal::NotWritten(reason) => server_error(
             "config_write_error",
             &reason,

@@ -8,7 +8,7 @@ use super::{ModelValues, ReadAnswer, RemoveResult, StagedAnswer, WriteResult};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::resources::named::staging_words;
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, DryRunAnswer};
@@ -50,6 +50,7 @@ static LIST: Route = Route {
     method: "GET",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: super::get,
     lists_problems: true,
     doc: Operation {
@@ -84,6 +85,7 @@ static ADD: Route = Route {
     method: "POST",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::post,
     lists_problems: true,
     doc: Operation {
@@ -132,6 +134,7 @@ static REPLACE: Route = Route {
     method: "PUT",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::put,
     lists_problems: true,
     doc: Operation {
@@ -170,6 +173,7 @@ static UPDATE: Route = Route {
     method: "PATCH",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::patch,
     lists_problems: true,
     doc: Operation {
@@ -208,6 +212,7 @@ static REMOVE: Route = Route {
     method: "DELETE",
     pattern: PATH,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Stage,
     handler: super::delete,
     lists_problems: true,
     doc: Operation {

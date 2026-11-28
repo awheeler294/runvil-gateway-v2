@@ -17,7 +17,6 @@ use super::{name_asked, now};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType, json};
-use crate::http::registry::Credential;
 use crate::settings::resources::local_models::{
     Item, OnDisk, Removed, add, one, patch, remove, replace,
 };
@@ -126,7 +125,7 @@ struct Found {
 /// staged as every staging write is.
 async fn write_model(gate: Arc<Gate>, request: Request, how: How) -> Response {
     let (parts, body) = request.into_parts();
-    let caller = By::of(parts.extensions.get::<Credential>());
+    let caller = By::of(&parts.extensions);
     let given = match name_asked(&parts) {
         Ok(given) => given,
         Err(error) => return error.into_response(),

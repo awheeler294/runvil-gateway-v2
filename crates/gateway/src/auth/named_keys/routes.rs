@@ -20,14 +20,16 @@ use serde_json::{Map, Value};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use super::{Created, Revoked, Row, WriteError};
+use super::{Created, KeyScope, Revoked, Row, WriteError};
 use crate::http::Gate;
 use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorItem, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
+use crate::settings::change_log::{Action, KeyFacts};
+use crate::settings::stage::review::by::By;
 
 /// The longest name, in characters.
 const MAX_NAME: usize = 64;
@@ -44,13 +46,14 @@ static CREATE: Route = Route {
     method: "POST",
     pattern: ALL,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: create,
     lists_problems: true,
     doc: Operation {
         id: "create_api_key",
-        description: "Makes a new named API key for one program, at once (not staged): it opens exactly what the Gateway's own key opens, until it expires or is revoked. \
+        description: "Makes a new named API key for one program, at once (not staged): it opens what its scope allows (read, stage or admin; admin when none is given), until it expires or is revoked. \
             The answer is the only place the key is ever shown: the Gateway keeps only its SHA-256 hash in api-keys.toml, so copy it now. \
-            name is 1 to 64 characters and may repeat; expires_at is an RFC 3339 time in the future, or null for never. \
+            name is 1 to 64 characters and may repeat; scope never changes; expires_at is an RFC 3339 time in the future, or null for never. \
             The Gateway's own key (server.api_key) is not one of these and cannot be made or revoked here.",
         tag: Tag::Access,
         marks: Marks::AT_ONCE,
@@ -81,11 +84,12 @@ static LIST: Route = Route {
     method: "GET",
     pattern: ALL,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: list,
     lists_problems: true,
     doc: Operation {
         id: "list_api_keys",
-        description: "Lists the named API keys, oldest first: each one's id, name, hint (its first 3 characters and last 4), creation time, expiry and whether it has expired. \
+        description: "Lists the named API keys, oldest first: each one's id, name, hint (its first 3 characters and last 4), scope, creation time, expiry, whether it has expired and when it last admitted a request (to the minute). \
             It never shows a key or its hash, and changes nothing. \
             The Gateway's own key is not listed.",
         tag: Tag::Access,
@@ -114,6 +118,7 @@ static REVOKE: Route = Route {
     method: "DELETE",
     pattern: "/admin/api-keys/{id}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: revoke,
     lists_problems: true,
     doc: Operation {
@@ -149,6 +154,9 @@ static REVOKE: Route = Route {
 struct CreateRequest {
     /// The key's name: 1 to 64 characters, not blank; names may repeat.
     name: String,
+    /// What it may do: `read`, `stage` or `admin` (E-1.18); `admin`
+    /// when left out or null.
+    scope: Option<KeyScope>,
     /// When it stops working: an RFC 3339 time in the future, or null for
     /// never.
     expires_at: Option<String>,
@@ -167,6 +175,8 @@ struct CreateAnswer {
     key: String,
     /// Its first 3 characters, `…` and its last 4.
     hint: String,
+    /// What it may do (E-1.18).
+    scope: KeyScope,
     /// When it was made (RFC 3339).
     created_at: String,
     /// When it stops working (RFC 3339), or null for never.
@@ -197,13 +207,20 @@ fn create(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Ok(bytes) => bytes,
             Err(error) => return error.structured().into_response(),
         };
-        let (name, expires_at) = match asked(&bytes, OffsetDateTime::now_utc()) {
+        let (name, scope, expires_at) = match asked(&bytes, OffsetDateTime::now_utc()) {
             Ok(asked) => asked,
             Err(error) => return error.into_response(),
         };
-        match gate.named_keys.create(&name, expires_at) {
+        match gate.named_keys.create(&name, scope, expires_at) {
             Ok(created) => {
                 tracing::info!("made the named API key {}", created.row.id);
+                let row = &created.row;
+                logged(
+                    &gate,
+                    Action::ApiKeyCreate,
+                    &parts.extensions,
+                    (&row.id, &row.name, row.scope),
+                );
                 created_answer(created)
             }
             Err(failed) => write_failed(&failed),
@@ -219,6 +236,7 @@ fn created_answer(created: Created) -> Response {
         name: row.name,
         key: key.as_str().to_owned(),
         hint: row.hint,
+        scope: row.scope,
         created_at: row.created_at,
         expires_at: row.expires_at,
     };
@@ -255,8 +273,14 @@ fn revoke(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             .unwrap_or_default()
             .to_owned();
         match gate.named_keys.revoke(&id) {
-            Ok(Revoked::Done) => {
+            Ok(Revoked::Done(name, scope)) => {
                 tracing::info!("revoked the named API key {id}");
+                logged(
+                    &gate,
+                    Action::ApiKeyRevoke,
+                    request.extensions(),
+                    (&id, &name, scope),
+                );
                 json(
                     StatusCode::OK,
                     serde_json::to_vec(&RevokeAnswer { revoked: id }).unwrap_or_default(),
@@ -266,6 +290,22 @@ fn revoke(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
             Err(failed) => write_failed(&failed),
         }
     })
+}
+
+/// Logs `action` on the key `(id, name, scope)` by the caller of a
+/// request with `extensions` (E-1.19).
+fn logged(
+    gate: &Gate,
+    action: Action,
+    extensions: &axum::http::Extensions,
+    (id, name, scope): (&str, &str, KeyScope),
+) {
+    let key = KeyFacts {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        scope: scope.name(),
+    };
+    gate.view.log_key(action, &By::of(extensions), key);
 }
 
 /// 404 `api_key_not_found` for `id`.
@@ -291,38 +331,41 @@ fn write_failed(failed: &WriteError) -> Response {
     .into_response()
 }
 
-/// The name and expiry the create body `bytes` asks for, judged at `now`.
+/// The name, scope and expiry the create body `bytes` asks for, judged
+/// at `now`.
 ///
 /// # Errors
 ///
 /// 400 `malformed_request` listing every problem (E-1.5): not a JSON
-/// object, a field other than `name` and `expires_at`, a name that is
-/// missing, not text, blank or over 64 characters, an `expires_at` that is
+/// object, a field other than `name`, `scope` and `expires_at`, a name
+/// that is missing, not text, blank or over 64 characters, a scope that is
+/// not `read`, `stage`, `admin` or null (E-1.17), an `expires_at` that is
 /// not text or null, cannot be read as RFC 3339 or is already past.
 pub(crate) fn asked(
     bytes: &[u8],
     now: OffsetDateTime,
-) -> Result<(String, Option<OffsetDateTime>), ApiError> {
+) -> Result<(String, KeyScope, Option<OffsetDateTime>), ApiError> {
     let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(bytes) else {
         return Err(refused(vec![problem(
             "",
-            "the body must be a JSON object with name and expires_at",
+            "the body must be a JSON object with name, scope and expires_at",
         )]));
     };
     let mut problems: Vec<ErrorItem> = object
         .keys()
-        .filter(|key| !matches!(key.as_str(), "name" | "expires_at"))
+        .filter(|key| !matches!(key.as_str(), "name" | "scope" | "expires_at"))
         .map(|other| {
             problem(
                 &format!("/{}", escaped(other)),
-                &format!("unknown field `{other}`: the body takes name and expires_at"),
+                &format!("unknown field `{other}`: the body takes name, scope and expires_at"),
             )
         })
         .collect();
     let name = name_of(&object, &mut problems);
+    let scope = scope_of(&object, &mut problems);
     let expires_at = expiry_of(&object, now, &mut problems);
     if problems.is_empty() {
-        Ok((name, expires_at))
+        Ok((name, scope, expires_at))
     } else {
         Err(refused(problems))
     }
@@ -343,6 +386,21 @@ fn name_of(object: &Map<String, Value>, problems: &mut Vec<ErrorItem>) -> String
     };
     problems.push(problem("/name", wrong));
     String::new()
+}
+
+/// The body's scope (E-1.17): `admin` when left out or null, or its
+/// problem added to `problems`.
+fn scope_of(object: &Map<String, Value>, problems: &mut Vec<ErrorItem>) -> KeyScope {
+    if let Some(found) = object.get("scope") {
+        if found.is_null() {
+            return KeyScope::Admin;
+        }
+        if let Some(scope) = found.as_str().and_then(KeyScope::named) {
+            return scope;
+        }
+        problems.push(problem("/scope", "scope must be read, stage or admin"));
+    }
+    KeyScope::Admin
 }
 
 /// The body's expiry, or its problem added to `problems`.

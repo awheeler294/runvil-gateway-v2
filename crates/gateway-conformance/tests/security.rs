@@ -457,3 +457,11 @@ mod identity;
 #[cfg(test)]
 #[path = "security/provider.rs"]
 mod provider;
+
+#[cfg(test)]
+#[path = "security/scopes.rs"]
+mod scopes;
+
+#[cfg(test)]
+#[path = "security/stage_keys.rs"]
+mod stage_keys;

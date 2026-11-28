@@ -30,7 +30,7 @@ use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 use crate::library::hide::hide_paths;
 
 #[distributed_slice(ROUTES)]
@@ -42,6 +42,7 @@ static REMOVE: Route = Route {
     method: "POST",
     pattern: "/admin/library/remove",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: remove,
     lists_problems: false,
     doc: Operation {
@@ -81,6 +82,7 @@ static PREVIEW: Route = Route {
     method: "POST",
     pattern: "/admin/library/remove-preview",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: preview,
     lists_problems: false,
     doc: Operation {

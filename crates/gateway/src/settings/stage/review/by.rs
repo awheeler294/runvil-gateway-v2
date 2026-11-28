@@ -1,11 +1,15 @@
 //! Who staged each change of the staged edit (E-1.15), shaped as the change
 //! log's `by` (E-1.19): `page` for the sign-in cookie, `gateway_key` for the
-//! Gateway's own key (named keys come with feature 27, agents with E-3).
+//! Gateway's own key, `named_key` with its name for a named key (S-3.16;
+//! agents come with E-3). A named key's id and scope are kept too, never
+//! answered: a `stage` key may revert only its own changes (E-3.6) and
+//! send no key (E-3.5).
 //!
 //! A staged edit keeps [`Who`] in its record, beside the digests that pair
 //! it with its keys (`gateway.toml.next.base`, decision 386): the caller who
 //! first staged it, then each path a later staging write changed, with
-//! that write's caller. A change is credited to the newest later write that
+//! that write's caller (a named key's name, id and scope as `by_name`,
+//! `by_key` and `by_scope`). A change is credited to the newest later write that
 //! touched its path, else to the first; a record written before this build
 //! has none, and its rows say null.
 
@@ -16,7 +20,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::rows;
-use crate::http::registry::Credential;
+use crate::http::key::KeyName;
+use crate::http::registry::{Credential, Scope};
 use crate::settings::profiles::toml_string;
 
 /// Who staged a change (E-1.15), as the change log's `by` (E-1.19).
@@ -30,6 +35,19 @@ pub(crate) struct By {
     pub(crate) name: Option<String>,
     /// How the change came: `admin_api`.
     pub(crate) via: Via,
+    /// A named key's id and scope; never answered.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) key: Option<KeyRef>,
+}
+
+/// A named key, as who staged a change keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KeyRef {
+    /// Its id (S-3.16).
+    pub(crate) id: String,
+    /// Its scope (E-1.17).
+    pub(crate) scope: Scope,
 }
 
 /// Who a caller is (E-1.19's `kind`).
@@ -41,6 +59,8 @@ pub(crate) enum Kind {
     Page,
     /// The Gateway's own key.
     GatewayKey,
+    /// A named key (S-3.16).
+    NamedKey,
 }
 
 /// How a change came (E-1.19's `via`).
@@ -58,12 +78,13 @@ impl Kind {
         match self {
             Self::Page => "page",
             Self::GatewayKey => "gateway_key",
+            Self::NamedKey => "named_key",
         }
     }
 
     /// The kind named `text`.
     fn named(text: &str) -> Option<Self> {
-        [Self::Page, Self::GatewayKey]
+        [Self::Page, Self::GatewayKey, Self::NamedKey]
             .into_iter()
             .find(|kind| kind.name() == text)
     }
@@ -76,16 +97,88 @@ impl By {
             kind,
             name: None,
             via: Via::AdminApi,
+            key: None,
         }
     }
 
-    /// The caller a request let in by `credential` is: the page for the
-    /// sign-in cookie, else the Gateway's own key.
-    pub(crate) fn of(credential: Option<&Credential>) -> Self {
-        Self::kind(if credential == Some(&Credential::Cookie) {
-            Kind::Page
-        } else {
-            Kind::GatewayKey
+    /// The caller of a request with the `extensions` the gate gave it: the
+    /// page for the sign-in cookie, a named key with its name, id and
+    /// scope, else the Gateway's own key.
+    pub(crate) fn of(extensions: &axum::http::Extensions) -> Self {
+        match extensions.get::<Credential>() {
+            Some(Credential::Cookie) => Self::kind(Kind::Page),
+            Some(Credential::NamedKey(id, scope)) => Self {
+                kind: Kind::NamedKey,
+                name: Some(
+                    extensions
+                        .get::<KeyName>()
+                        .map_or_else(String::new, |KeyName(name)| name.clone()),
+                ),
+                via: Via::AdminApi,
+                key: Some(KeyRef {
+                    id: id.as_str().to_owned(),
+                    scope: *scope,
+                }),
+            },
+            _ => Self::kind(Kind::GatewayKey),
+        }
+    }
+
+    /// Whether this caller may send key text (E-3.5): all but a named key
+    /// whose scope is below `admin`.
+    pub(crate) fn may_send_keys(&self) -> bool {
+        self.key
+            .as_ref()
+            .is_none_or(|key| key.scope == Scope::Admin)
+    }
+
+    /// Whether this caller may revert only its own changes (E-3.6): a
+    /// named key whose scope is below `admin`.
+    pub(crate) fn reverts_only_its_own(&self) -> bool {
+        !self.may_send_keys()
+    }
+
+    /// Whether `other` is the same named key as this one (by its id).
+    pub(crate) fn same_key(&self, other: &Self) -> bool {
+        matches!((&self.key, &other.key), (Some(mine), Some(theirs)) if mine.id == theirs.id)
+    }
+
+    /// Its lines in a record (`by`, and a named key's `by_name`,
+    /// `by_key` and `by_scope`).
+    fn record(&self) -> String {
+        let mut lines = format!("by = {}\n", toml_string(self.kind.name()));
+        if let Some(key) = &self.key {
+            let name = self.name.as_deref().unwrap_or_default();
+            lines.push_str("by_name = ");
+            lines.push_str(&toml_string(name));
+            lines.push_str("\nby_key = ");
+            lines.push_str(&toml_string(&key.id));
+            lines.push_str("\nby_scope = ");
+            lines.push_str(&toml_string(key.scope.name()));
+            lines.push('\n');
+        }
+        lines
+    }
+
+    /// The caller a record's `table` keeps; `None` when it keeps none
+    /// (or a named key without its id or scope).
+    fn from_record(table: &toml::Table) -> Option<Self> {
+        let text = |name: &str| table.get(name).and_then(toml::Value::as_str);
+        let kind = Kind::named(text("by")?)?;
+        if kind != Kind::NamedKey {
+            return Some(Self::kind(kind));
+        }
+        let scope = [Scope::Read, Scope::Stage, Scope::Admin]
+            .into_iter()
+            .find(|scope| Some(scope.name()) == text("by_scope"))?;
+        Some(Self {
+            kind,
+            name: Some(text("by_name").unwrap_or_default().to_owned()),
+            via: Via::AdminApi,
+            key: Some(KeyRef {
+                id: text("by_key")?.to_owned(),
+                scope,
+            }),
         })
     }
 }
@@ -152,16 +245,13 @@ impl Who {
     /// (none when unknown), then an `[[edit.later]]` for each later change,
     /// its path a list of pieces.
     pub(crate) fn record(&self) -> String {
-        let mut lines = self.first.as_ref().map_or_else(String::new, |first| {
-            format!("by = {}\n", toml_string(first.kind.name()))
-        });
+        let mut lines = self.first.as_ref().map_or_else(String::new, By::record);
         for (path, by) in &self.later {
             let pieces: Vec<String> = path.iter().map(|piece| toml_string(piece)).collect();
             lines.push_str("[[edit.later]]\npath = [");
             lines.push_str(&pieces.join(", "));
-            lines.push_str("]\nby = ");
-            lines.push_str(&toml_string(by.kind.name()));
-            lines.push('\n');
+            lines.push_str("]\n");
+            lines.push_str(&by.record());
         }
         lines
     }
@@ -169,13 +259,7 @@ impl Who {
     /// The one in the record's `[[edit]]` `table`; `None` when it keeps no
     /// one (a record written before this build) or cannot be read.
     pub(crate) fn from_record(table: &toml::Table) -> Option<Self> {
-        let kind = |table: &toml::Table| {
-            table
-                .get("by")
-                .and_then(toml::Value::as_str)
-                .and_then(Kind::named)
-                .map(By::kind)
-        };
+        let kind = By::from_record;
         let first = kind(table);
         let later = table
             .get("later")

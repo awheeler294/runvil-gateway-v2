@@ -1,12 +1,13 @@
 //! Named API keys (S-3.16): the owner gives each program its own key, with
-//! an expiry date, and revokes one without changing the others. Their
-//! routes are [`routes`].
+//! an expiry date and a scope (`read`, `stage` or `admin`, E-1.17), and
+//! revokes one without changing the others. Their routes are [`routes`].
 //!
 //! A key is `rvgw-` followed by 48 lower-case hexadecimal digits (192
 //! random bits from the operating system) and is shown only once, in the
 //! answer that creates it. `<home>/.runvil/api-keys.toml` keeps each key
 //! only as its SHA-256 hash, with its id (16 random hexadecimal digits;
-//! names may repeat), name, hint (S-2.12), creation time and expiry; it is
+//! names may repeat), name, hint (S-2.12), scope, creation time, expiry and
+//! when it last admitted a request, to the minute ([`mod@file`]); it is
 //! written through the safe writer, readable by its owner only on Linux and
 //! macOS (S-2.33). A presented key is hashed and compared in constant time
 //! with every stored hash. Keys are created and revoked at once, not
@@ -14,22 +15,28 @@
 //! failed write changes nothing. A file that cannot be read at start is
 //! kept as it is: no named key works and creating or revoking one is
 //! refused, so it is never overwritten.
+//!
+//! When a key was last used is saved at most once a minute per key, off the
+//! request's path: a failed write only logs a warning (proposed decision 4).
 
+mod file;
 pub(crate) mod routes;
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::{Mutex, PoisonError};
 
 use rand::TryRng as _;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use subtle::ConstantTimeEq as _;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::http::key::{KeyId, Named};
+use crate::http::registry::Scope;
 use crate::settings::store::hex_encode;
 
 /// The file's name, in the state folder.
@@ -44,9 +51,45 @@ const KEY_BYTES: usize = 24;
 /// How many random bytes an id holds (16 hexadecimal digits).
 const ID_BYTES: usize = 8;
 
-/// The file's opening comment.
-const HEADER: &str = "# Named API keys (S-3.16), written by the Gateway: each key is kept only as\n\
-                      # its SHA-256 hash. Create and revoke them from the Gateway, not here.\n\n";
+/// A named key's scope (E-1.17): what it may do (E-1.18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "ApiKeyScope")]
+pub(crate) enum KeyScope {
+    /// What changes nothing, and dry runs.
+    Read,
+    /// `read`, plus the configuration writes that stage, carrying no key.
+    Stage,
+    /// Everything.
+    Admin,
+}
+
+impl KeyScope {
+    /// Its name.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Stage => "stage",
+            Self::Admin => "admin",
+        }
+    }
+
+    /// The scope named `text`.
+    pub(crate) fn named(text: &str) -> Option<Self> {
+        [Self::Read, Self::Stage, Self::Admin]
+            .into_iter()
+            .find(|scope| scope.name() == text)
+    }
+
+    /// The same as a route's scope.
+    pub(crate) const fn scope(self) -> Scope {
+        match self {
+            Self::Read => Scope::Read,
+            Self::Stage => Scope::Stage,
+            Self::Admin => Scope::Admin,
+        }
+    }
+}
 
 /// One stored key.
 #[derive(Clone)]
@@ -55,29 +98,10 @@ struct Entry {
     name: String,
     hash: [u8; 32],
     hint: String,
+    scope: KeyScope,
     created_at: OffsetDateTime,
     expires_at: Option<OffsetDateTime>,
-}
-
-/// One key as the file holds it.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Written {
-    id: String,
-    name: String,
-    sha256: String,
-    hint: String,
-    created_at: String,
-    #[serde(default)]
-    expires_at: Option<String>,
-}
-
-/// The file.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct File {
-    #[serde(default)]
-    key: Vec<Written>,
+    last_used_at: Option<OffsetDateTime>,
 }
 
 /// One key as the list shows it: never the key or its hash.
@@ -96,6 +120,11 @@ pub(crate) struct Row {
     pub(crate) expires_at: Option<String>,
     /// Whether it has expired.
     pub(crate) expired: bool,
+    /// What it may do (E-1.17, E-1.18).
+    pub(crate) scope: KeyScope,
+    /// When it last admitted a request (RFC 3339, to the minute), or null
+    /// if never.
+    pub(crate) last_used_at: Option<String>,
 }
 
 /// A key just made: shown once, never logged.
@@ -125,10 +154,10 @@ pub(crate) struct Created {
 }
 
 /// What revoking found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Revoked {
-    /// The key is gone.
-    Done,
+    /// The key is gone: its name and scope, for the change log (E-1.19).
+    Done(String, KeyScope),
     /// No key has that id.
     NotFound,
 }
@@ -147,6 +176,11 @@ struct State {
 pub(crate) struct NamedKeys {
     path: PathBuf,
     state: Mutex<State>,
+    /// Held while the file is written, taken before `state`: writes run
+    /// one at a time, each from the keys as they are once it holds this,
+    /// so none lands out of order, and `state` is never held while the
+    /// disk is slow.
+    writer: Mutex<()>,
 }
 
 impl fmt::Debug for NamedKeys {
@@ -161,7 +195,7 @@ impl NamedKeys {
     /// The keys in the file at `path`: none when there is no file; none,
     /// and writes refused, when it cannot be read (logged).
     pub(crate) fn load(path: PathBuf) -> Self {
-        let state = match read(&path) {
+        let state = match file::read(&path) {
             Ok(keys) => State {
                 keys,
                 unreadable: None,
@@ -177,6 +211,7 @@ impl NamedKeys {
         Self {
             path,
             state: Mutex::new(state),
+            writer: Mutex::new(()),
         }
     }
 
@@ -189,6 +224,7 @@ impl NamedKeys {
                 keys: Vec::new(),
                 unreadable: None,
             }),
+            writer: Mutex::new(()),
         }
     }
 
@@ -212,7 +248,7 @@ impl NamedKeys {
         match found {
             None => Named::Unknown,
             Some(entry) if entry.expired(now) => Named::Expired,
-            Some(entry) => Named::Valid(entry.id),
+            Some(entry) => Named::Valid(entry.id, entry.scope.scope()),
         }
     }
 
@@ -230,16 +266,21 @@ impl NamedKeys {
             .collect()
     }
 
-    /// Makes a key named `name` that expires at `expires_at` (never for
-    /// `None`), once the file holds it.
+    /// Makes a key named `name` with `scope` that expires at
+    /// `expires_at` (never for `None`), once the file holds it.
     pub(crate) fn create(
         &self,
         name: &str,
+        scope: KeyScope,
         expires_at: Option<OffsetDateTime>,
     ) -> Result<Created, WriteError> {
         let digits: [u8; KEY_BYTES] = random()?;
         let key = NewKey(format!("{PREFIX}{}", hex_encode(&digits)));
-        let mut state = self.state();
+        let _writing = self.writing();
+        let state = self.state();
+        if let Some(why) = &state.unreadable {
+            return Err(refused(why));
+        }
         let id = loop {
             let text = hex_encode(&random::<ID_BYTES>()?);
             let mut id = [0u8; 16];
@@ -254,13 +295,16 @@ impl NamedKeys {
             name: name.to_owned(),
             hash: sha256(key.as_str().as_bytes()),
             hint: hint(key.as_str()),
+            scope,
             created_at: now.replace_nanosecond(0).unwrap_or(now),
             expires_at,
+            last_used_at: None,
         };
         let mut keys = state.keys.clone();
         keys.push(entry.clone());
-        self.write(&state, &keys)?;
-        state.keys = keys;
+        drop(state);
+        file::write(&self.path, &keys, true)?;
+        self.state().keys.push(entry.clone());
         Ok(Created {
             row: entry.row(now),
             key,
@@ -269,85 +313,85 @@ impl NamedKeys {
 
     /// Revokes the key with `id`, once the file no longer holds it.
     pub(crate) fn revoke(&self, id: &str) -> Result<Revoked, WriteError> {
-        let mut state = self.state();
-        let known = state.keys.iter().any(|entry| entry.id.as_str() == id);
-        if !known && state.unreadable.is_none() {
+        let _writing = self.writing();
+        let state = self.state();
+        let known = state.keys.iter().find(|entry| entry.id.as_str() == id);
+        let Some((name, scope)) = known.map(|entry| (entry.name.clone(), entry.scope)) else {
+            // A file that could not be read refuses (never overwritten).
+            if let Some(why) = &state.unreadable {
+                return Err(refused(why));
+            }
             return Ok(Revoked::NotFound);
-        }
+        };
         let keys: Vec<Entry> = state
             .keys
             .iter()
             .filter(|entry| entry.id.as_str() != id)
             .cloned()
             .collect();
-        self.write(&state, &keys)?;
-        state.keys = keys;
-        Ok(Revoked::Done)
+        drop(state);
+        file::write(&self.path, &keys, true)?;
+        self.state().keys.retain(|entry| entry.id.as_str() != id);
+        Ok(Revoked::Done(name, scope))
     }
 
-    /// Writes `keys` as the whole file, unless it could not be read at
-    /// start (`state`).
-    fn write(&self, state: &State, keys: &[Entry]) -> Result<(), WriteError> {
-        if let Some(why) = &state.unreadable {
-            return Err(WriteError(format!(
-                "{why}: fix or remove it, then restart the Gateway"
-            )));
+    /// Notes that the key `id` admitted a request now (E-1.17): its name,
+    /// for who staged a change; it is saved off the request's path, at
+    /// most once a minute ([`NamedKeys::used_at`]).
+    pub(crate) fn note_use(self: &Arc<Self>, id: KeyId) -> Option<String> {
+        let (name, save) = self.used_at(id, OffsetDateTime::now_utc());
+        if save && let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let keys = Arc::clone(self);
+            drop(runtime.spawn_blocking(move || keys.save_uses()));
         }
-        let mut tables = toml_edit::ArrayOfTables::new();
-        for entry in keys {
-            tables.push(entry.table());
-        }
-        let mut file = toml_edit::DocumentMut::new();
-        file.insert("key", toml_edit::Item::ArrayOfTables(tables));
-        let failed = |error: std::io::Error| {
-            WriteError(format!(
-                "{} could not be written: {error}",
-                self.path.display()
-            ))
+        name
+    }
+
+    /// Notes that the key `id` admitted a request at `now`, kept to the
+    /// minute: its name (`None` for a key revoked since), and whether the
+    /// file needs saving, which it does only when the minute is new.
+    pub(crate) fn used_at(&self, id: KeyId, now: OffsetDateTime) -> (Option<String>, bool) {
+        let minute = now
+            .replace_second(0)
+            .and_then(|time| time.replace_nanosecond(0))
+            .unwrap_or(now);
+        let mut state = self.state();
+        let Some(entry) = state.keys.iter_mut().find(|entry| entry.id == id) else {
+            return (None, false);
         };
-        if let Some(folder) = self
-            .path
-            .parent()
-            .filter(|folder| !folder.as_os_str().is_empty())
-        {
-            std::fs::create_dir_all(folder).map_err(failed)?;
+        let save = entry.last_used_at != Some(minute);
+        entry.last_used_at = Some(minute);
+        (Some(entry.name.clone()), save)
+    }
+
+    /// Saves when each key was last used; a failed write only logs a
+    /// warning (proposed decision 4).
+    pub(crate) fn save_uses(&self) {
+        let _writing = self.writing();
+        let keys = {
+            let state = self.state();
+            if state.unreadable.is_some() {
+                return;
+            }
+            state.keys.clone()
+        };
+        if let Err(failed) = file::write(&self.path, &keys, false) {
+            tracing::warn!(
+                "when the named API keys were last used was not saved: {}",
+                failed.0
+            );
         }
-        let bytes = format!("{HEADER}{file}");
-        crate::settings::safe_write::replace_private(&self.path, bytes.as_bytes()).map_err(failed)
+    }
+
+    /// The right to write the file, waiting for a write in progress.
+    pub(crate) fn writing(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.writer.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The state, even after a panic elsewhere.
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
-
-/// The keys in the file at `path`; none when there is none.
-fn read(path: &Path) -> Result<Vec<Entry>, String> {
-    let unreadable = |why: String| format!("{} cannot be read: {why}", path.display());
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(unreadable(error.to_string())),
-    };
-    let file: File =
-        toml::from_str(&text).map_err(|error| unreadable(error.message().to_owned()))?;
-    let keys: Vec<Entry> = file
-        .key
-        .into_iter()
-        .map(Entry::read)
-        .collect::<Result<_, _>>()
-        .map_err(unreadable)?;
-    // Two keys with one id (a hand edit) cannot be told apart to revoke.
-    for (at, entry) in keys.iter().enumerate() {
-        if keys[..at].iter().any(|earlier| earlier.id == entry.id) {
-            return Err(unreadable(format!(
-                "two keys have the id {}",
-                entry.id.as_str()
-            )));
-        }
-    }
-    Ok(keys)
 }
 
 impl Entry {
@@ -365,61 +409,16 @@ impl Entry {
             created_at: rfc3339(self.created_at),
             expires_at: self.expires_at.map(rfc3339),
             expired: self.expired(now),
+            scope: self.scope,
+            last_used_at: self.last_used_at.map(rfc3339),
         }
-    }
-
-    /// It as the file writes it: no `expires_at` for never.
-    fn table(&self) -> toml_edit::Table {
-        let mut table = toml_edit::Table::new();
-        table.insert("id", toml_edit::value(self.id.as_str()));
-        table.insert("name", toml_edit::value(self.name.as_str()));
-        table.insert("sha256", toml_edit::value(hex_encode(&self.hash)));
-        table.insert("hint", toml_edit::value(self.hint.as_str()));
-        table.insert("created_at", toml_edit::value(rfc3339(self.created_at)));
-        if let Some(expires_at) = self.expires_at {
-            table.insert("expires_at", toml_edit::value(rfc3339(expires_at)));
-        }
-        table
-    }
-
-    /// The entry `written` gives, or why it cannot be one.
-    fn read(written: Written) -> Result<Self, String> {
-        let id: [u8; 16] = written
-            .id
-            .as_bytes()
-            .try_into()
-            .ok()
-            .filter(|id: &[u8; 16]| id.iter().all(u8::is_ascii_hexdigit))
-            .ok_or_else(|| format!("the id {:?} is not 16 hexadecimal digits", written.id))?;
-        let hash = decode_hash(&written.sha256)
-            .ok_or_else(|| format!("the key {} has no SHA-256 hash", written.id))?;
-        let time = |text: &str| {
-            OffsetDateTime::parse(text, &Rfc3339)
-                .map_err(|_| format!("the key {}: {text:?} is not an RFC 3339 time", written.id))
-        };
-        Ok(Self {
-            id: KeyId(id),
-            created_at: time(&written.created_at)?,
-            expires_at: written.expires_at.as_deref().map(time).transpose()?,
-            name: written.name,
-            hash,
-            hint: written.hint,
-        })
     }
 }
 
-/// The 32 bytes that 64 hexadecimal digits give.
-fn decode_hash(text: &str) -> Option<[u8; 32]> {
-    let bytes = text.as_bytes();
-    if bytes.len() != 64 {
-        return None;
-    }
-    let mut hash = [0u8; 32];
-    for (at, pair) in bytes.chunks(2).enumerate() {
-        let pair = std::str::from_utf8(pair).ok()?;
-        *hash.get_mut(at)? = u8::from_str_radix(pair, 16).ok()?;
-    }
-    Some(hash)
+/// Why nothing is written while the file could not be read at start
+/// (`why`).
+fn refused(why: &str) -> WriteError {
+    WriteError(format!("{why}: fix or remove it, then restart the Gateway"))
 }
 
 /// The key's hint (S-2.12).

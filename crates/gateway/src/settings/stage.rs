@@ -17,7 +17,8 @@
 //! A refusal stages nothing. Keys are handled as [`secrets`] says, the
 //! values of headers and of a model's `env` as [`hidden_values`] says, and
 //! a `${NAME}` reference as a key only as [`references`] allows; the
-//! staged file is the file on disk edited as [`document`] says. Who staged
+//! staged file is the file on disk edited as [`document`] says; a key that
+//! may not send keys sends none ([`keys_sent`], E-3.5). Who staged
 //! what is kept with the staged edit ([`review::by`], E-1.15). A dry run
 //! (`?dry_run=true`, E-1.4, [`dry_run`]) makes every check and writes
 //! nothing.
@@ -43,6 +44,7 @@ pub(crate) mod files;
 mod hf_cache;
 mod hidden_values;
 mod import;
+pub(crate) mod keys_sent;
 mod references;
 pub(crate) mod refusals;
 pub(crate) mod review;
@@ -109,6 +111,9 @@ pub(crate) enum Refusal {
     NotWritten(String),
     /// The request's time limit passed before anything was written.
     Late,
+    /// 403 `api_key_scope_refused`: new key text from a key that may not
+    /// send keys (E-3.5), at these pointers into the body.
+    KeysNotAllowed(Vec<String>),
 }
 
 /// The `config` object of the request body `body` (S-2.7).
@@ -149,7 +154,7 @@ pub(crate) struct Ready {
 /// Stages the edit in `body` (S-2.7) as the Gateway's own key would.
 #[cfg(test)]
 pub(crate) fn stage(place: &Place<'_>, body: &[u8]) -> Result<Vec<PathBuf>, Refusal> {
-    stage_as(place, body, &By::of(None))
+    stage_as(place, body, &By::kind(by::Kind::GatewayKey))
 }
 
 /// Stages the edit in `body` (S-2.7) for `caller`: the staged files
@@ -232,6 +237,13 @@ fn ready(
         let at = Spot::key(&["active_profile"]);
         problems.add(Problem::at(at, ACTIVE_PROFILE).hinted(ACTIVE_PROFILE_HINT));
         return Err(rejected(problems));
+    }
+    // Keys never pass through a key that may not send them (E-3.5).
+    if !caller.may_send_keys() {
+        let found = keys_sent::sent_keys(&sent);
+        if !found.is_empty() {
+            return Err(Refusal::KeysNotAllowed(found));
+        }
     }
     let (disk_text, disk) = config::read_text(path).map_err(Refusal::Unreadable)?;
     let mut imported = Imported::default();

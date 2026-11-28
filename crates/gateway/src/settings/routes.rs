@@ -21,7 +21,7 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -32,6 +32,7 @@ static PROFILES: Route = Route {
     method: "GET",
     pattern: "/admin/profiles",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: profiles,
     lists_problems: false,
     doc: Operation {
@@ -66,6 +67,7 @@ static SWITCH: Route = Route {
     method: "POST",
     pattern: "/admin/switch-profile",
     access: Access::KeyOrCookie,
+    scope: Scope::Admin,
     handler: switch,
     lists_problems: false,
     doc: Operation {

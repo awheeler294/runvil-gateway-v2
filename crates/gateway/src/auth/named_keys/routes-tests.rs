@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
 
 use super::asked;
-use crate::auth::named_keys::NamedKeys;
+use crate::auth::named_keys::{KeyScope, NamedKeys};
 use crate::http::Gate;
 use crate::http::tests::{call, gate};
 use crate::llama::scratch::Scratch;
@@ -77,18 +77,33 @@ async fn s3_16_create_list_and_revoke_through_the_routes() {
         .collect();
     assert_eq!(
         fields,
-        ["id", "name", "key", "hint", "created_at", "expires_at"]
+        [
+            "id",
+            "name",
+            "key",
+            "hint",
+            "scope",
+            "created_at",
+            "expires_at"
+        ]
     );
     let key = made["key"].as_str().unwrap().to_owned();
     assert!(key.starts_with("rvgw-"));
     assert_eq!(made["name"], "Hermes");
+    // Made without a scope: admin (E-1.17).
+    assert_eq!(made["scope"], "admin");
     assert_eq!(made["expires_at"], "2099-01-31T00:00:00Z");
     OffsetDateTime::parse(
         made["created_at"].as_str().unwrap(),
         &time::format_description::well_known::Rfc3339,
     )
     .unwrap();
-    let (_, second, _) = create(&gate, &json!({"name": "Script", "expires_at": null})).await;
+    let (_, second, _) = create(
+        &gate,
+        &json!({"name": "Script", "scope": "read", "expires_at": null}),
+    )
+    .await;
+    assert_eq!(second["scope"], "read");
     // The list: oldest first, never a key.
     let listed = call(&gate, from_here("GET", "/admin/api-keys", &[OWN], "")).await;
     assert_eq!(listed.status(), StatusCode::OK);
@@ -99,9 +114,9 @@ async fn s3_16_create_list_and_revoke_through_the_routes() {
         listed,
         json!({"keys": [
             {"id": made["id"], "name": "Hermes", "hint": made["hint"], "created_at": made["created_at"],
-             "expires_at": "2099-01-31T00:00:00Z", "expired": false},
+             "expires_at": "2099-01-31T00:00:00Z", "expired": false, "scope": "admin", "last_used_at": null},
             {"id": second["id"], "name": "Script", "hint": second["hint"], "created_at": second["created_at"],
-             "expires_at": null, "expired": false},
+             "expires_at": null, "expired": false, "scope": "read", "last_used_at": null},
         ]})
     );
     // Revoke: gone at once; again, 404.
@@ -157,7 +172,7 @@ async fn s3_16_an_expired_named_key_is_401_this_api_key_has_expired() {
     let scratch = Scratch::new("s3_16_expired_route");
     let keys = NamedKeys::load(scratch.join("api-keys.toml"));
     let soon = OffsetDateTime::now_utc() + Duration::seconds(1);
-    let created = keys.create("soon", Some(soon)).unwrap();
+    let created = keys.create("soon", KeyScope::Admin, Some(soon)).unwrap();
     drop(keys);
     std::thread::sleep(std::time::Duration::from_millis(1100));
     let gate = gate_in(&scratch);
@@ -202,6 +217,17 @@ fn s3_16_e1_5_a_bad_body_is_400_listing_every_problem() {
     let long = "x".repeat(65);
     let longest = "é".repeat(64);
     assert!(asked(json!({"name": longest}).to_string().as_bytes(), now).is_ok());
+    // E-1.17: the three scopes, or none (admin).
+    for (sent, scope) in [
+        (json!({"name": "a"}), KeyScope::Admin),
+        (json!({"name": "a", "scope": null}), KeyScope::Admin),
+        (json!({"name": "a", "scope": "read"}), KeyScope::Read),
+        (json!({"name": "a", "scope": "stage"}), KeyScope::Stage),
+        (json!({"name": "a", "scope": "admin"}), KeyScope::Admin),
+    ] {
+        let (_, found, _) = asked(sent.to_string().as_bytes(), now).unwrap();
+        assert_eq!(found, scope, "{sent}");
+    }
     assert!(
         asked(
             br#"{"name": "a", "expires_at": " 2099-01-01T00:00:00+02:00 "}"#,
@@ -230,9 +256,10 @@ fn s3_16_e1_5_a_bad_body_is_400_listing_every_problem() {
             vec!["/expires_at"],
         ),
         (
-            json!({"name": "a", "scope": "read"}).to_string(),
+            json!({"name": "a", "scope": "owner"}).to_string(),
             vec!["/scope"],
         ),
+        (json!({"name": "a", "scope": 5}).to_string(), vec!["/scope"]),
         (
             json!({"expires_at": "x", "extra": 1}).to_string(),
             vec!["/extra", "/name", "/expires_at"],
@@ -261,4 +288,121 @@ async fn s3_16_e1_5_the_route_answers_a_bad_body_with_its_problems() {
     assert_eq!(answer["error"]["code"], "malformed_request");
     assert_eq!(answer["error"]["errors"][0]["pointer"], "/name");
     assert!(!scratch.join("api-keys.toml").exists());
+}
+
+/// The key a create with `scope` makes.
+async fn key_with(gate: &Arc<Gate>, scope: &str) -> String {
+    let (status, made, _) = create(gate, &json!({"name": scope, "scope": scope})).await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    made["key"].as_str().unwrap().to_owned()
+}
+
+/// `method path` with `key`: its status and body (null when not JSON).
+async fn with_key(gate: &Arc<Gate>, key: &str, method: &str, path: &str) -> (StatusCode, Value) {
+    let bearer = format!("Bearer {key}");
+    let headers = [("authorization", bearer.as_str())];
+    let answer = call(gate, from_here(method, path, &headers, "{}")).await;
+    let status = answer.status();
+    let bytes = axum::body::to_bytes(answer.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+/// Whether `answer` is E-1.18's refusal for `scope` and `asked`.
+fn scope_refused(status: StatusCode, answer: &Value, scope: &str, asked: &str) -> bool {
+    let message = format!("This API key's scope ({scope}) does not allow this: {asked}.");
+    status == StatusCode::FORBIDDEN
+        && answer["error"]["code"] == "api_key_scope_refused"
+        && answer["error"]["type"] == "authentication_error"
+        && answer["error"]["message"] == message.as_str()
+}
+
+#[tokio::test]
+async fn e1_18_e1_17_a_key_is_refused_what_its_scope_does_not_allow() {
+    let scratch = Scratch::new("e1_18_scopes_at_the_gate");
+    let gate = gate_in(&scratch);
+    let read = key_with(&gate, "read").await;
+    let stage = key_with(&gate, "stage").await;
+    let admin = key_with(&gate, "admin").await;
+    let refused = [
+        (&read, "PUT", "/admin/config", "read"),
+        (&read, "POST", "/admin/config-apply", "read"),
+        (&read, "POST", "/admin/config-revert", "read"),
+        (&read, "GET", "/admin/api-keys", "read"),
+        (&read, "POST", "/admin/load-model", "read"),
+        (&stage, "POST", "/admin/config-apply", "stage"),
+        (&stage, "POST", "/admin/api-keys", "stage"),
+        (&stage, "GET", "/admin/api-keys", "stage"),
+        (&stage, "PUT", "/admin/secrets/hf.token", "stage"),
+        (&stage, "PUT", "/admin/hf/token", "stage"),
+        (&stage, "POST", "/shutdown", "stage"),
+    ];
+    for (key, method, path, scope) in refused {
+        let (status, answer) = with_key(&gate, key, method, path).await;
+        let pattern = if path.starts_with("/admin/secrets/") {
+            "/admin/secrets/{name}"
+        } else {
+            path
+        };
+        let asked = format!("{method} {pattern}");
+        assert!(
+            scope_refused(status, &answer, scope, &asked),
+            "{scope} {asked}: {status} {answer}"
+        );
+        // The routes of ENHANCEMENTS.md section 1 list the problem (E-1.5).
+        let listed = !matches!(path, "/admin/load-model" | "/shutdown");
+        assert_eq!(answer["error"]["errors"].is_array(), listed, "{answer}");
+    }
+    // What each scope may do passes the gate (the route then answers).
+    for (key, method, path) in [
+        (&read, "GET", "/admin/status"),
+        (&read, "GET", "/admin/config-log"),
+        (&read, "PUT", "/admin/config?dry_run=true"),
+        (&read, "POST", "/admin/hf/token/validate"),
+        (&stage, "PUT", "/admin/config"),
+        (&stage, "POST", "/admin/config-revert"),
+        (&admin, "POST", "/admin/config-apply"),
+        (&admin, "GET", "/admin/api-keys"),
+    ] {
+        let (status, answer) = with_key(&gate, key, method, path).await;
+        assert_ne!(
+            answer["error"]["code"], "api_key_scope_refused",
+            "{method} {path}: {status} {answer}"
+        );
+    }
+    // `?dry_run=false` is a real write.
+    let (status, answer) = with_key(&gate, &read, "PUT", "/admin/config?dry_run=false").await;
+    assert!(
+        scope_refused(status, &answer, "read", "PUT /admin/config"),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn e1_17_the_list_shows_when_a_key_last_admitted_a_request() {
+    let scratch = Scratch::new("e1_17_last_used");
+    let gate = gate_in(&scratch);
+    let read = key_with(&gate, "read").await;
+    let last_used = |gate: Arc<Gate>| async move {
+        let listed = call(&gate, from_here("GET", "/admin/api-keys", &[OWN], "")).await;
+        body(listed).await["keys"][0]["last_used_at"].clone()
+    };
+    // A refused request is no use.
+    let (status, _) = with_key(&gate, &read, "POST", "/admin/config-apply").await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(last_used(Arc::clone(&gate)).await, Value::Null);
+    let (status, _) = with_key(&gate, &read, "GET", "/admin/status").await;
+    assert_eq!(status, StatusCode::OK);
+    let used = last_used(Arc::clone(&gate)).await;
+    let used = OffsetDateTime::parse(
+        used.as_str().unwrap(),
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    assert_eq!(used.second(), 0);
+    assert!(OffsetDateTime::now_utc() - used < Duration::minutes(2));
 }

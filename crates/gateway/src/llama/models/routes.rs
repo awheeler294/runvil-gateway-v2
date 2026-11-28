@@ -18,7 +18,7 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 
 /// The words for one model's path (E-2.2).
 const ID_PATH: &[Parameter] = &[piece(
@@ -46,6 +46,7 @@ static MODELS: Route = Route {
     method: "GET",
     pattern: "/v1/models",
     access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
     handler: models,
     lists_problems: false,
     doc: Operation {
@@ -73,6 +74,7 @@ static MODELS_SLASH: Route = Route {
     method: "GET",
     pattern: "/v1/models/",
     access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
     handler: models,
     lists_problems: false,
     doc: Operation {
@@ -99,6 +101,7 @@ static ONE_MODEL: Route = Route {
     method: "GET",
     pattern: "/v1/models/{*id}",
     access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
     handler: one_model,
     lists_problems: false,
     doc: Operation {

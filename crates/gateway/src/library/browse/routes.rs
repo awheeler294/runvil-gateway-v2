@@ -19,7 +19,7 @@ use crate::auth::query_value;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json as answer};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::protected::private_problem;
 
 #[distributed_slice(ROUTES)]
@@ -31,6 +31,7 @@ static SUGGESTED: Route = Route {
     method: "GET",
     pattern: "/admin/folders/suggested",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: suggested,
     lists_problems: false,
     doc: Operation {
@@ -65,6 +66,7 @@ static BROWSE: Route = Route {
     method: "GET",
     pattern: "/admin/folders",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: browse,
     lists_problems: false,
     doc: Operation {

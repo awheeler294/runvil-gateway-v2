@@ -16,7 +16,7 @@ use crate::http::Gate;
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -27,6 +27,7 @@ static WEB_SEARCH: Route = Route {
     method: "POST",
     pattern: "/v1/tools/web_search",
     access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
     handler: web_search,
     lists_problems: false,
     doc: Operation {

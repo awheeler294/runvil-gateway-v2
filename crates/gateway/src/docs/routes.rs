@@ -18,7 +18,7 @@ use super::openapi::{Document, document};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route, now};
+use crate::http::registry::{Access, ROUTES, Route, Scope, now};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -29,6 +29,7 @@ static OPENAPI: Route = Route {
     method: "GET",
     pattern: "/openapi.json",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: openapi,
     lists_problems: false,
     doc: Operation {
@@ -77,6 +78,7 @@ static CONFIG_SCHEMA: Route = Route {
     method: "GET",
     pattern: "/admin/schema",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: config_schema,
     lists_problems: false,
     doc: Operation {
@@ -133,6 +135,7 @@ static DOCS_PAGE: Route = Route {
     method: "GET",
     pattern: "/docs",
     access: Access::ThisComputerNoKey,
+    scope: Scope::None,
     handler: docs_page,
     lists_problems: false,
     doc: Operation {

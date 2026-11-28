@@ -12,7 +12,7 @@ use linkme::distributed_slice;
 
 use crate::http::Gate;
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece};
-use crate::http::registry::{Access, Params, ROUTES, Route, now};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope, now};
 
 /// The words for the page's files' path (E-2.2).
 const REST_PATH: &[Parameter] = &[piece(
@@ -30,6 +30,7 @@ static CONFIG: Route = Route {
     method: "GET",
     pattern: "/config",
     access: Access::ThisComputerNoKey,
+    scope: Scope::None,
     handler: config,
     lists_problems: false,
     doc: Operation {
@@ -60,6 +61,7 @@ static PAGE: Route = Route {
     method: "GET",
     pattern: "/config/",
     access: Access::ThisComputerNoKey,
+    scope: Scope::None,
     handler: page,
     lists_problems: false,
     doc: Operation {
@@ -93,6 +95,7 @@ static PAGE_FILE: Route = Route {
     method: "GET",
     pattern: "/config/{*rest}",
     access: Access::ThisComputerNoKey,
+    scope: Scope::None,
     handler: page_file,
     lists_problems: false,
     doc: Operation {

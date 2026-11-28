@@ -2,8 +2,15 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
+import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
 import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
+
+/** The proof. */
+export interface IdentityProof {
+  proof: string;
+  pid: number;
+  version: string;
+}
 
 /** What `POST /admin/identity` takes. */
 export interface IdentityRequest {
@@ -384,6 +391,8 @@ export interface NamedKey {
   created_at: string;
   expires_at: string | null;
   expired: boolean;
+  scope: ApiKeyScope;
+  last_used_at: string | null;
 }
 
 /** One entry (E-1.9). */
@@ -434,12 +443,3 @@ export type OnlineModelValues = Record<string, unknown>;
 
 /** A write's answers, for the OpenAPI document only. */
 export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;
-
-/** The list (E-1.9). */
-export interface OnlineModels {
-  revision: string;
-  models: NamedEntry[];
-}
-
-/** A read's answers. */
-export type OnlineModelsRead = OnlineModels | OnlineModel;

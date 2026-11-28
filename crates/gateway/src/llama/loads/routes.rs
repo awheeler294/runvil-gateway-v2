@@ -26,7 +26,7 @@ use crate::http::error::{ApiError, json as answer};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 use crate::library::hide::hide_paths;
 use crate::llama::models::{LoadProgress, State};
 
@@ -39,6 +39,7 @@ static LOAD_MODEL: Route = Route {
     method: "POST",
     pattern: "/admin/load-model",
     access: Access::KeyOrCookie,
+    scope: Scope::Admin,
     handler: load_model,
     lists_problems: false,
     doc: Operation {
@@ -77,6 +78,7 @@ static UNLOAD_MODEL: Route = Route {
     method: "POST",
     pattern: "/admin/unload-model",
     access: Access::KeyOrCookie,
+    scope: Scope::Admin,
     handler: unload_model,
     lists_problems: false,
     doc: Operation {
@@ -114,6 +116,7 @@ static LOAD_PROGRESS: Route = Route {
     method: "GET",
     pattern: "/admin/load-progress",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: load_progress,
     lists_problems: false,
     doc: Operation {

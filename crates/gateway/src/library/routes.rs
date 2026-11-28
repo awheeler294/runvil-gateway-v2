@@ -23,7 +23,7 @@ use crate::hf::TOKEN_PARAMETER;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, schema};
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, Credential, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -34,6 +34,7 @@ static LIBRARY: Route = Route {
     method: "GET",
     pattern: "/admin/library",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: library,
     lists_problems: false,
     doc: Operation {
@@ -68,6 +69,7 @@ static MODEL_INFO: Route = Route {
     method: "GET",
     pattern: "/admin/model-info",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: model_info,
     lists_problems: false,
     doc: Operation {
@@ -190,6 +192,7 @@ static MODEL_CHAT_TEMPLATE: Route = Route {
     method: "GET",
     pattern: "/admin/model-chat-template",
     access: Access::KeyOrCookie,
+    scope: Scope::Read,
     handler: model_chat_template,
     lists_problems: false,
     doc: Operation {
@@ -272,6 +275,7 @@ static ORPHANS: Route = Route {
     method: "GET",
     pattern: "/admin/orphans",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: orphans,
     lists_problems: false,
     doc: Operation {

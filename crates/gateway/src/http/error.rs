@@ -25,6 +25,10 @@ pub(crate) enum ErrorType {
     Server,
 }
 
+/// E-3.5's refusal of new key text from a key that may not send keys.
+pub(crate) const KEYS_NOT_ALLOWED: &str =
+    "Keys can't be sent with this API key: the owner enters keys on the Settings page.";
+
 /// A failure answered with the error envelope.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ApiError {
@@ -272,6 +276,28 @@ impl ApiError {
             ErrorType::Authentication,
             "sign_in_required",
             "Only the Settings page can read this: open it in a browser from the tray.",
+        )
+    }
+
+    /// 403 for a key whose scope does not allow what was asked, `asked`
+    /// (E-1.18), before the route runs.
+    pub(crate) fn scope_refused(scope: &str, asked: &str) -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorType::Authentication,
+            "api_key_scope_refused",
+            format!("This API key's scope ({scope}) does not allow this: {asked}."),
+        )
+    }
+
+    /// 403 for new key text sent with a key that may not send keys
+    /// (E-3.5).
+    pub(crate) fn keys_not_allowed() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorType::Authentication,
+            "api_key_scope_refused",
+            KEYS_NOT_ALLOWED,
         )
     }
 

@@ -426,7 +426,6 @@ S-16.20
 S-16.21  partly built: Gemini's translated replies (29a-3); `/v1/messages` (S-16.14, feature 14)
 S-16.22  partly built: Gemini's error events (29a-3)
 S-16.23  partly built: Gemini's streams (29a-3)
-S-16.27  partly built: a key with the `stage` scope staging the connection with its key `missing` (E-3.5, feature 27)
 S-16.32  partly built: a new connection's key as `${NAME}` from the sheet's `env_vars` (the page offers a typed key only, decision 477, question 6); the page's browser tests written, not yet run
 S-16.33
 S-16.34
@@ -640,24 +639,20 @@ E-1.1  partly built: the revision on the reads of the resource routes E-1.13 (32
 E-1.2  partly built: the checks on the resource routes E-1.13 (32)
 E-1.4  partly built: the dry run on the staging writes not built yet (the resource routes E-1.13, 32)
 E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview) and on routes not built yet (E-1.13, 32)
-E-1.6  partly built: the routes of E-1.13 (32) and access by a key's scope (E-1.18, feature 27); the shared rules are built and used by the settings sections (E-1.7), the local model entries (E-1.8), the online model entries (E-1.9), one connection (E-1.10), the aliases (E-1.11) and the profiles (E-1.12)
+E-1.6  partly built: the routes of E-1.13 (32); the shared rules are built and used by the settings sections (E-1.7), the local model entries (E-1.8), the online model entries (E-1.9), one connection (E-1.10), the aliases (E-1.11) and the profiles (E-1.12), with access by a key's scope (E-1.18)
 E-1.13
-E-1.15  partly built: needs_secret is always false until connections' keys are checked (E-3.5, feature 29); named keys and agents as staged_by (features 27, 39)
-E-1.16  partly built: only the revision check and the 409 after a hand edit on apply; not yet admin callers only (E-1.18, feature 27) and a stage key reverting its own changes (E-3.6, feature 39)
-E-1.17
-E-1.18
-E-1.19  partly built: the named keys' entries (api_key_create, api_key_revoke), named_key callers and the read scope (feature 27); via mcp (E-3.1, feature 39)
+E-1.15  partly built: agents as staged_by (E-3, feature 39)
+E-1.19  partly built: via mcp (E-3.1, feature 39)
 E-1.20
 E-2.1  partly built: the entries for /mcp and /llms.txt (not built yet)
-E-2.2  partly built: x-scope (with scoped keys, feature 27)
 E-2.3  partly built: server.mcp_server's default and x-applies (its entry comes with the agent tools, feature 39)
 E-2.5  partly built: the breaking-change check against the last release's copy (no release yet)
 E-3.1
 E-3.2
 E-3.3
 E-3.4
-E-3.5
-E-3.6
+E-3.5  partly built: the agent tools taking or returning no key (E-3.2, feature 39); stage keys are built
+E-3.6  partly built: the discard_changes tool (E-3.2, feature 39); a stage key's revert is built
 E-3.7
 E-3.8
 E-3.9

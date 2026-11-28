@@ -108,7 +108,9 @@ fn e1_6_a_write_changes_the_staged_edit_when_there_is_one_hand_edit_settings_fro
     let (scratch, settings_file, store) = home("staged", FILE);
     // A staged edit whose `bind` a hand edit has since changed on disk.
     let staged = FILE.replace("max_loaded_models = 1", "max_loaded_models = 3");
-    let who = Who::new(&By::of(None));
+    let who = Who::new(&By::kind(
+        crate::settings::stage::review::by::Kind::GatewayKey,
+    ));
     files::write_by(&settings_file, &store, (&staged, FILE), None, &who).unwrap();
     let edited = FILE.replace("127.0.0.1:0", "127.0.0.1:9000");
     fs::write(&settings_file, edited).unwrap();

@@ -16,7 +16,7 @@ use super::{Failure, InUse};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Tag, schema};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -27,6 +27,7 @@ static SHEET: Route = Route {
     method: "GET",
     pattern: "/admin/cloud-models",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: sheet,
     lists_problems: false,
     doc: Operation {
@@ -61,6 +62,7 @@ static REFRESH: Route = Route {
     method: "POST",
     pattern: "/admin/cloud-models/refresh",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: refresh,
     lists_problems: false,
     doc: Operation {

@@ -55,6 +55,7 @@ export interface ApiKeyCreated {
   name: string;
   key: string;
   hint: string;
+  scope: ApiKeyScope;
   created_at: string;
   expires_at: string | null;
 }
@@ -68,12 +69,16 @@ export interface ApiKeyList {
 export interface ApiKeyRequest {
   name: string;
   expires_at?: string | null;
+  scope?: ApiKeyScope | null;
 }
 
 /** The revoke answer. */
 export interface ApiKeyRevoked {
   revoked: string;
 }
+
+/** A named key's scope (E-1.17): what it may do (E-1.18). */
+export type ApiKeyScope = "read" | "stage" | "admin";
 
 /** When a change takes effect (S-2.6). */
 export type Applies = "apply" | "next_request" | "next_load" | "next_download" | "next_start";
@@ -125,7 +130,7 @@ export interface ConfigDirty {
 }
 
 /** What an entry records (E-1.19's `action`). */
-export type ConfigLogAction = "stage" | "revert" | "apply" | "file_changed";
+export type ConfigLogAction = "stage" | "revert" | "apply" | "file_changed" | "api_key_create" | "api_key_revoke";
 
 /** Who made a change (E-1.19's `by`). */
 export interface ConfigLogBy {
@@ -135,7 +140,7 @@ export interface ConfigLogBy {
 }
 
 /** Who made a change, by kind. */
-export type ConfigLogByKind = "page" | "gateway_key" | "file";
+export type ConfigLogByKind = "page" | "gateway_key" | "named_key" | "file";
 
 /** One entry of the change log (E-1.19), for the OpenAPI document only: the route answers the entries as the file holds them. */
 export interface ConfigLogEntry {
@@ -144,6 +149,9 @@ export interface ConfigLogEntry {
   by: ConfigLogBy;
   revision: string;
   changes: StagedChange[];
+  id: string | null;
+  name: string | null;
+  scope: string | null;
 }
 
 /** The processor: `{"logical_cores", "physical_cores"}`, each null when the system does not say. */
@@ -433,13 +441,6 @@ export type HfTokenResult = HfTokenStaged | DryRunAnswer;
 export interface HfTokenStaged {
   staged: string[];
   revision: string;
-}
-
-/** The proof. */
-export interface IdentityProof {
-  proof: string;
-  pid: number;
-  version: string;
 }
 
 export * from "./api-2.ts";

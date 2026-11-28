@@ -9,8 +9,8 @@
 //! Gateway's key ([`key`], S-3.16), the sign-in cookie counts in place of
 //! the key (S-3.3) and, on the routes S-3.2 lists, loopback trust in place
 //! of both (C-10.2); the identity proof needs none of them from this
-//! computer (S-3.17, decision 619). It is then answered by its route's
-//! handler.
+//! computer (S-3.17, decision 619); then a named key's scope ([`scope`],
+//! E-1.18). It is then answered by its route's handler.
 //! A request through the home-network listener (S-2.28) never counts as
 //! from this computer, and the `Host` check does not apply to it. Where the
 //! `Host` check does not apply, a `Host` that does not name this computer
@@ -32,6 +32,7 @@ pub(crate) mod host;
 pub(crate) mod key;
 pub(crate) mod registry;
 mod routes;
+mod scope;
 pub(crate) mod sites;
 pub(crate) mod trust;
 
@@ -112,6 +113,13 @@ async fn respond(served: &Served, mut request: Request) -> Response {
     let mut response = match checked(served, &request, site) {
         Err(answer) => *answer,
         Ok((route, params, credential)) => {
+            // A named key that is let in was used (E-1.17); its name goes
+            // with the request, for who staged a change (E-1.15).
+            if let Credential::NamedKey(id, _) = credential
+                && let Some(name) = served.gate.named_keys.note_use(id)
+            {
+                request.extensions_mut().insert(key::KeyName(name));
+            }
             request.extensions_mut().insert(params);
             request.extensions_mut().insert(credential);
             request.extensions_mut().insert(body::BodyLimit(
@@ -189,6 +197,7 @@ fn checked(
         Access::ThisComputerCookieOnly => cookie_only(gate, request, caller),
     };
     let credential = admitted.map_err(refused)?;
+    scope::check(route, credential, request.uri().query().unwrap_or_default()).map_err(refused)?;
     Ok((route, params, credential))
 }
 

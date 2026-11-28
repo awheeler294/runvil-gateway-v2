@@ -146,7 +146,7 @@ fn s3_16_e1_5_a_bad_body_is_400_and_makes_no_key() {
             json!({"name": "a", "expires_at": "2001-01-01T00:00:00Z"}),
             "/expires_at",
         ),
-        (json!({"name": "a", "scope": "read"}), "/scope"),
+        (json!({"name": "a", "scope": "owner"}), "/scope"),
     ] {
         let answer = create(&found, &body);
         assert_eq!(answer.status, 400, "{body}: {}", answer.text());

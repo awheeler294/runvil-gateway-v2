@@ -21,6 +21,7 @@ fn routes(list: &[(&'static str, &'static str)]) -> &'static [Route] {
             method,
             pattern,
             access: Access::KeyOrCookie,
+            scope: super::Scope::Read,
             handler: nothing,
             lists_problems: false,
             doc: super::operation::FOR_TESTS,
@@ -226,4 +227,101 @@ fn r25_s4_16_refused_paths_are_not_found_unless_served_with_the_method() {
         table.find("POST", "/other"),
         Found::MethodNotAllowed(_)
     ));
+}
+
+/// The scope E-1.18's table gives a route.
+fn e1_18_scope(route: &Route) -> super::Scope {
+    use super::Scope;
+    use super::operation::Applies;
+    // The checks that change nothing (E-1.18's `read` row).
+    const CHECKS: [&str; 5] = [
+        "/admin/validate-model",
+        "/admin/estimate-memory",
+        "/admin/validate-chat-template",
+        "/admin/library/remove-preview",
+        "/admin/hf/token/validate",
+    ];
+    let keyless = matches!(
+        route.access,
+        Access::Open
+            | Access::ThisComputerRouteChecks
+            | Access::ThisComputerNoKey
+            | Access::KeyOrLoopbackTrust
+            | Access::ThisComputerKeyless
+    );
+    // The secret routes are admin only (E-3.5).
+    let secret =
+        route.pattern.starts_with("/admin/secrets") || route.pattern.starts_with("/admin/hf/token");
+    if keyless {
+        Scope::None
+    } else if route.access == Access::ThisComputerCookieOnly
+        || route.pattern.starts_with("/admin/api-keys")
+    {
+        Scope::Admin
+    } else if matches!(route.method, "GET" | "HEAD")
+        || (route.method == "POST" && CHECKS.contains(&route.pattern))
+    {
+        Scope::Read
+    } else if (route.doc.marks.applies == Applies::Staged && !secret)
+        || (route.method, route.pattern) == ("POST", "/admin/config-revert")
+    {
+        Scope::Stage
+    } else {
+        Scope::Admin
+    }
+}
+
+#[test]
+fn e1_18_e2_2_every_route_s_scope_is_the_one_e1_18_gives() {
+    use super::{ROUTES, Scope};
+    let mut wrong = Vec::new();
+    for route in ROUTES {
+        if route.scope != e1_18_scope(route) {
+            wrong.push(format!(
+                "{} {}: {:?}, not {:?}",
+                route.method,
+                route.pattern,
+                route.scope,
+                e1_18_scope(route)
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let scope_of = |method: &str, pattern: &str| {
+        ROUTES
+            .iter()
+            .find(|route| route.method == method && route.pattern == pattern)
+            .map(|route| route.scope)
+    };
+    // A few by name, as E-1.16 to E-1.19 say.
+    for (method, pattern, scope) in [
+        ("POST", "/admin/config-apply", Scope::Admin),
+        ("GET", "/admin/api-keys", Scope::Admin),
+        ("GET", "/admin/config-log", Scope::Read),
+        ("PUT", "/admin/config", Scope::Stage),
+        ("POST", "/admin/endpoints/{id}", Scope::Stage),
+        ("PUT", "/admin/secrets/{name}", Scope::Admin),
+        ("POST", "/admin/identity", Scope::None),
+        ("GET", "/admin/logs", Scope::Admin),
+        ("POST", "/admin/load-model", Scope::Admin),
+    ] {
+        assert_eq!(scope_of(method, pattern), Some(scope), "{method} {pattern}");
+    }
+}
+
+#[test]
+fn e1_18_e1_4_every_staging_write_but_the_revert_takes_a_dry_run() {
+    use super::{ROUTES, Scope};
+    for route in ROUTES {
+        let revert = (route.method, route.pattern) == ("POST", "/admin/config-revert");
+        if route.scope == Scope::Stage {
+            assert_eq!(
+                route.takes_dry_run(),
+                !revert,
+                "{} {}",
+                route.method,
+                route.pattern
+            );
+        }
+    }
 }

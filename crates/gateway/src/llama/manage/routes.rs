@@ -29,7 +29,7 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, ROUTES, Route, now};
+use crate::http::registry::{Access, ROUTES, Route, Scope, now};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -40,6 +40,7 @@ static LLAMA_UPDATE: Route = Route {
     method: "GET",
     pattern: "/admin/llama/update",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: update,
     lists_problems: false,
     doc: Operation {
@@ -80,6 +81,7 @@ static LLAMA_BACKEND: Route = Route {
     method: "GET",
     pattern: "/admin/llama/backend",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: backend,
     lists_problems: false,
     doc: Operation {
@@ -115,6 +117,7 @@ static LLAMA_INSTALL: Route = Route {
     method: "POST",
     pattern: "/admin/llama/install",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: install,
     lists_problems: false,
     doc: Operation {
@@ -221,6 +224,7 @@ static LLAMA_UPDATE_RUN: Route = Route {
     method: "POST",
     pattern: "/admin/llama/update",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: run_update,
     lists_problems: false,
     doc: Operation {
@@ -259,6 +263,7 @@ static LLAMA_SWITCH: Route = Route {
     method: "POST",
     pattern: "/admin/llama/backend",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: run_switch,
     lists_problems: false,
     doc: Operation {
@@ -296,6 +301,7 @@ static LLAMA_RELEASE_NOTES: Route = Route {
     method: "GET",
     pattern: "/admin/llama/release-notes",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: release_notes,
     lists_problems: false,
     doc: Operation {

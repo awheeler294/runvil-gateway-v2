@@ -28,7 +28,7 @@ use crate::http::error::{ApiError, ErrorItem, ErrorType};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, Parameter, RequestBody, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 use crate::settings::resources::endpoints::pointer;
 use crate::settings::resources::named::staging_words;
 use crate::settings::resources::{asked, body_of, current};
@@ -71,6 +71,7 @@ static GET: Route = Route {
     method: "GET",
     pattern: "/admin/secrets",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_secrets,
     lists_problems: true,
     doc: Operation {
@@ -104,6 +105,7 @@ static PUT: Route = Route {
     method: "PUT",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: put_secret,
     lists_problems: true,
     doc: Operation {
@@ -143,6 +145,7 @@ static DELETE: Route = Route {
     method: "DELETE",
     pattern: ONE,
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: delete_secret,
     lists_problems: true,
     doc: Operation {
@@ -326,7 +329,7 @@ async fn stage(
     name: Name,
     sent: Option<Sent>,
 ) -> Response {
-    let caller = By::of(parts.extensions.get::<Credential>());
+    let caller = By::of(&parts.extensions);
     let field = sent
         .as_ref()
         .map_or_else(String::new, |sent| pointer(&[sent.field()]));

@@ -203,3 +203,84 @@ fn e1_15_restaging_over_an_older_record_credits_only_what_the_caller_changed() {
     );
     drop(home.scratch);
 }
+
+/// The extensions of a request a named key with `scope`, named `name`,
+/// let in.
+fn named(scope: crate::http::registry::Scope, name: &str) -> axum::http::Extensions {
+    let mut extensions = axum::http::Extensions::new();
+    let id = crate::http::key::KeyId(*b"0123456789abcdef");
+    extensions.insert(crate::http::registry::Credential::NamedKey(id, scope));
+    extensions.insert(crate::http::key::KeyName(name.to_owned()));
+    extensions
+}
+
+#[test]
+fn e1_15_e1_19_a_named_key_is_named_and_kept_in_the_record() {
+    use crate::http::registry::{Credential, Scope};
+    let agent = By::of(&named(Scope::Stage, "agent \"one\""));
+    assert_eq!(agent.kind, Kind::NamedKey);
+    assert_eq!(agent.name.as_deref(), Some("agent \"one\""));
+    // Answered as the change log's `by`: never its id or scope.
+    assert_eq!(
+        serde_json::to_value(&agent).unwrap(),
+        json!({"kind": "named_key", "name": "agent \"one\"", "via": "admin_api"})
+    );
+    // Who may send keys (E-3.5).
+    assert!(!agent.may_send_keys());
+    assert!(!By::of(&named(Scope::Read, "r")).may_send_keys());
+    assert!(By::of(&named(Scope::Admin, "a")).may_send_keys());
+    let mut cookie = axum::http::Extensions::new();
+    cookie.insert(Credential::Cookie);
+    assert_eq!(By::of(&cookie), page());
+    assert!(page().may_send_keys());
+    assert_eq!(By::of(&axum::http::Extensions::new()), key());
+    assert!(key().may_send_keys());
+    // The same key, whatever its name; never the page or the Gateway's key.
+    let renamed = By::of(&named(Scope::Stage, "other"));
+    assert!(agent.same_key(&renamed));
+    assert!(!agent.same_key(&key()));
+    assert!(!key().same_key(&key()));
+    // Kept in the record, read back the same.
+    let who = Who::new(&agent).after(&[at(&["local", "max_queue"])], &page());
+    let who = who.after(&[at(&["local", "max_loaded_models"])], &agent);
+    let record: toml::Table = format!("[[edit]]\n{}", who.record()).parse().unwrap();
+    let table = record["edit"].as_array().unwrap()[0].as_table().unwrap();
+    let back = Who::from_record(table).unwrap();
+    assert_eq!(back, who);
+    assert!(
+        back.of(&at(&["local", "max_loaded_models"]))
+            .unwrap()
+            .same_key(&agent)
+    );
+    assert!(
+        !back
+            .of(&at(&["local", "max_queue"]))
+            .unwrap()
+            .same_key(&agent)
+    );
+}
+
+#[test]
+fn e1_15_e3_5_a_connection_with_no_key_once_applied_needs_one() {
+    let home = Home::new("by-needs-secret", BASE);
+    let mut config = base(1);
+    config["endpoint"] = json!([{"id": "remote", "base_url": "https://api.example.com/v1"}]);
+    config["model"] = json!([{"name": "remote/m", "upstream": "m", "context": 8192,
+        "endpoints": ["remote"]}]);
+    home.stage_by(&config, &page()).unwrap();
+    let review = home.review();
+    let marks: Vec<(&str, bool)> = review
+        .changes
+        .iter()
+        .map(|row| (row.path.as_str(), row.needs_secret))
+        .collect();
+    assert_eq!(
+        marks,
+        [("endpoint.remote", true), ("model.remote/m", false)]
+    );
+    // With a key, staged with it: no mark.
+    config["endpoint"][0]["api_key"] = json!("sk-remote-key-0123");
+    home.stage_by(&config, &page()).unwrap();
+    assert!(home.review().changes.iter().all(|row| !row.needs_secret));
+    drop(home.scratch);
+}

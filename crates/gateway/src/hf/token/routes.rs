@@ -22,7 +22,7 @@ use crate::http::error::{ApiError, ErrorItem, ErrorType};
 use crate::http::registry::operation::{
     Answer, Applies, Content, Marks, Operation, RequestBody, Tag, schema,
 };
-use crate::http::registry::{Access, Credential, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 use crate::settings::resources::{asked, body_of, current, set_at};
 use crate::settings::revision;
 use crate::settings::stage::dry_run::{self, Asked, DryRunAnswer};
@@ -59,6 +59,7 @@ static GET: Route = Route {
     method: "GET",
     pattern: "/admin/hf/token",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: get_token,
     lists_problems: true,
     doc: Operation {
@@ -93,6 +94,7 @@ static PUT: Route = Route {
     method: "PUT",
     pattern: "/admin/hf/token",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: put_token,
     lists_problems: true,
     doc: Operation {
@@ -130,6 +132,7 @@ static DELETE: Route = Route {
     method: "DELETE",
     pattern: "/admin/hf/token",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Admin,
     handler: delete_token,
     lists_problems: true,
     doc: Operation {
@@ -250,7 +253,7 @@ fn settings_now(
 /// `PUT`, even of `"***"`, is refused while `HF_TOKEN` decides (S-17.8),
 /// judged by `gateway.toml` as it is on disk (S-2.2).
 async fn stage(gate: &Arc<Gate>, parts: &Parts, asked: Asked, token: Option<String>) -> Response {
-    let caller = By::of(parts.extensions.get::<Credential>());
+    let caller = By::of(&parts.extensions);
     let make = move |view: &View, staging: &Staging| {
         if token.is_some() {
             let var = |name: &str| std::env::var(name).ok();

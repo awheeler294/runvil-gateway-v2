@@ -186,8 +186,29 @@ impl View {
                 by: crate::settings::change_log::Author::of(by),
                 revision: self.revision(),
                 changes,
+                key: None,
             };
             staging.change_log.add(&self.settings_file, &entry);
+        }
+    }
+
+    /// Logs a named key made or revoked (`action`) by `by`, at the
+    /// revision now (E-1.19).
+    pub(crate) fn log_key(
+        &self,
+        action: crate::settings::change_log::Action,
+        by: &crate::settings::stage::review::by::By,
+        key: crate::settings::change_log::KeyFacts,
+    ) {
+        if let Some(staging) = &self.staging {
+            let entry = crate::settings::change_log::Entry {
+                action,
+                by: crate::settings::change_log::Author::of(by),
+                revision: self.revision(),
+                changes: &[],
+                key: Some(key),
+            };
+            staging.change_log.add_key(&entry);
         }
     }
 

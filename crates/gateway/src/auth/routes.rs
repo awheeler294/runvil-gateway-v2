@@ -16,7 +16,7 @@ use subtle::ConstantTimeEq as _;
 use crate::http::Gate;
 use crate::http::error::{ApiError, bare};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, secret};
-use crate::http::registry::{Access, ROUTES, Route};
+use crate::http::registry::{Access, ROUTES, Route, Scope};
 
 #[distributed_slice(ROUTES)]
 #[expect(
@@ -27,6 +27,7 @@ static AUTH: Route = Route {
     method: "GET",
     pattern: "/auth",
     access: Access::ThisComputerRouteChecks,
+    scope: Scope::None,
     handler: auth,
     lists_problems: false,
     doc: Operation {

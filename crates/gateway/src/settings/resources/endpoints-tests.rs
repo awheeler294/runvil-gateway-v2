@@ -21,6 +21,7 @@ fn given<'a>(id: &'a str, disk: &'a Map<String, Value>, key: KeyNow) -> Given<'a
         disk,
         key,
         sheet: None,
+        keys_allowed: true,
     }
 }
 

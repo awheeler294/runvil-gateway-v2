@@ -25,7 +25,6 @@ use super::routes::{dry_answer, id_of, on_disk, read_error};
 use super::views::{in_effect, var};
 use crate::http::Gate;
 use crate::http::body::read_json;
-use crate::http::registry::Credential;
 use crate::http::registry::operation::secret;
 use crate::settings::resources::named::Pending;
 use crate::settings::resources::{asked, body_of, current, object_body};
@@ -199,7 +198,7 @@ fn patch_one(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
             Err(error) => return error.into_response(),
         };
         let (parts, body) = request.into_parts();
-        let caller = By::of(parts.extensions.get::<Credential>());
+        let caller = By::of(&parts.extensions);
         let asked = match asked(&parts) {
             Ok(asked) => asked,
             Err(error) => return error.structured().into_response(),

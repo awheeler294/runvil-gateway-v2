@@ -23,7 +23,7 @@ use crate::hf::{Hf, TOKEN_PARAMETER};
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::operation::{Answer, Content, Marks, Operation, Parameter, Tag, piece};
-use crate::http::registry::{Access, Credential, Params, ROUTES, Route};
+use crate::http::registry::{Access, Credential, Params, ROUTES, Route, Scope};
 
 /// The words for the relay's path (E-2.2).
 const RELAY_PATH: &[Parameter] = &[
@@ -57,6 +57,7 @@ static RELAY_GET: Route = Route {
     method: "GET",
     pattern: "/admin/hf/relay/{tag}/{*path}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: relay,
     lists_problems: false,
     doc: Operation {
@@ -89,6 +90,7 @@ static RELAY_HEAD: Route = Route {
     method: "HEAD",
     pattern: "/admin/hf/relay/{tag}/{*path}",
     access: Access::ThisComputerKeyOrCookie,
+    scope: Scope::Read,
     handler: relay,
     lists_problems: false,
     doc: Operation {

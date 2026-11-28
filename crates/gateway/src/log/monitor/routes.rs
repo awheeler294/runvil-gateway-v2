@@ -24,7 +24,7 @@ use crate::http::error::{ApiError, ErrorType, json};
 use crate::http::registry::operation::{
     Answer, Content, Marks, Operation, Parameter, Tag, piece, schema,
 };
-use crate::http::registry::{Access, Params, ROUTES, Route};
+use crate::http::registry::{Access, Params, ROUTES, Route, Scope};
 use crate::log::mask::hide_values;
 
 /// How long reading the monitor may take.
@@ -82,6 +82,7 @@ static LIST: Route = Route {
     method: "GET",
     pattern: "/admin/requests",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: list,
     lists_problems: false,
     doc: Operation {
@@ -118,6 +119,7 @@ static ONE: Route = Route {
     method: "GET",
     pattern: "/admin/requests/{id}",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: one,
     lists_problems: false,
     doc: Operation {
@@ -164,6 +166,7 @@ static CLEAR: Route = Route {
     method: "DELETE",
     pattern: "/admin/requests",
     access: Access::ThisComputerCookieOnly,
+    scope: Scope::Admin,
     handler: clear,
     lists_problems: false,
     doc: Operation {

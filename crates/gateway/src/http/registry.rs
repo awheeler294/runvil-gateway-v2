@@ -76,14 +76,45 @@ impl Access {
     }
 }
 
+/// The lowest scope that may call a route (E-1.18), lowest first: a key
+/// whose scope is below it is refused before the route runs. The Gateway's
+/// key and the sign-in cookie are always `admin` (E-1.17). It is also the
+/// route's `x-scope` in the OpenAPI document (E-2.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Scope {
+    /// No key is needed at all (`/health`, the sign-in link, the identity
+    /// proof, and the routes loopback trust may let in, S-3.2); a key of
+    /// any scope that is presented passes.
+    None,
+    /// What changes nothing, and dry runs (E-1.4).
+    Read,
+    /// The configuration writes that stage, as long as they carry no new
+    /// key (E-3.5), and a revert of the key's own changes (E-3.6).
+    Stage,
+    /// Everything.
+    Admin,
+}
+
+impl Scope {
+    /// Its name, as E-1.18 and the OpenAPI document write it.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Read => "read",
+            Self::Stage => "stage",
+            Self::Admin => "admin",
+        }
+    }
+}
+
 /// What let a request in; in the request's extensions when its handler is
 /// called, so a route can tell the sign-in cookie from the key (S-3.9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Credential {
     /// The Gateway's key, as a bearer header or `x-api-key`.
     Key,
-    /// A named key (S-3.16), with its id, the same way.
-    NamedKey(super::key::KeyId),
+    /// A named key (S-3.16), with its id and scope (E-1.17), the same way.
+    NamedKey(super::key::KeyId, Scope),
     /// The sign-in cookie (S-3.3).
     Cookie,
     /// Nothing: an open route, loopback trust (S-3.2) or a route that
@@ -107,6 +138,8 @@ pub(crate) struct Route {
     pub(crate) pattern: &'static str,
     /// Who may call it.
     pub(crate) access: Access,
+    /// The lowest scope of key that may call it (E-1.18).
+    pub(crate) scope: Scope,
     /// The code that answers it.
     pub(crate) handler: Handler,
     /// Whether every 4xx it answers, the key and cross-site refusals
@@ -117,12 +150,25 @@ pub(crate) struct Route {
     pub(crate) doc: Operation,
 }
 
+impl Route {
+    /// Whether it takes `?dry_run=` (E-1.4): its description lists the
+    /// parameter, as the staging writes' do; the revert and the apply do
+    /// not.
+    pub(crate) fn takes_dry_run(&self) -> bool {
+        self.doc
+            .query
+            .iter()
+            .any(|parameter| parameter.name == "dry_run")
+    }
+}
+
 impl fmt::Debug for Route {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Route")
             .field("method", &self.method)
             .field("pattern", &self.pattern)
             .field("access", &self.access)
+            .field("scope", &self.scope)
             .finish_non_exhaustive()
     }
 }
