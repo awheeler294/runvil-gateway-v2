@@ -60,6 +60,32 @@ function documented(): Documented[] {
 
 const ROUTES = documented();
 
+/** Made-up Hugging Face search results for Local's "Add a model" (the owner's request): public GGUF repos, invented counts. */
+const SEARCH_ROWS: readonly (readonly [string, string, number, number])[] = [
+  ["Qwen/Qwen3-8B-GGUF", "text-generation", 250000, 300],
+  ["Qwen/Qwen3-4B-GGUF", "text-generation", 180000, 210],
+  ["Qwen/Qwen3-30B-A3B-GGUF", "text-generation", 140000, 260],
+  ["Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "text-generation", 120000, 190],
+  ["ggml-org/gemma-3-1b-it-GGUF", "text-generation", 95000, 80],
+  ["ggml-org/gemma-3-12b-it-GGUF", "image-text-to-text", 88000, 150],
+  ["unsloth/Llama-3.2-3B-Instruct-GGUF", "text-generation", 160000, 170],
+  ["bartowski/Meta-Llama-3.1-8B-Instruct-GGUF", "text-generation", 210000, 240],
+  ["bartowski/Mistral-Nemo-Instruct-2407-GGUF", "text-generation", 75000, 120],
+  ["bartowski/Phi-3.5-mini-instruct-GGUF", "text-generation", 64000, 90],
+  ["unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF", "text-generation", 110000, 200],
+  ["ggml-org/SmolVLM-500M-Instruct-GGUF", "image-text-to-text", 30000, 60],
+  ["nomic-ai/nomic-embed-text-v1.5-GGUF", "feature-extraction", 70000, 110],
+  ["ggml-org/whisper.cpp", "automatic-speech-recognition", 50000, 140],
+];
+const SEARCH_RESULTS = SEARCH_ROWS.map(([id, pipeline_tag, downloads, likes]) => ({
+  id,
+  downloads,
+  likes,
+  lastModified: "2025-05-01T00:00:00.000Z",
+  pipeline_tag,
+  tags: ["gguf", pipeline_tag],
+}));
+
 /** Routes answered with something other than their example. */
 function special(method: string, path: string): Reply | undefined {
   if (method === "GET" && path === "/openapi.json") {
@@ -67,6 +93,13 @@ function special(method: string, path: string): Reply | undefined {
   }
   if (method === "GET" && path === "/admin/schema") {
     return { status: 200, body: schema, type: "application/schema+json" };
+  }
+  if (method === "GET" && path.startsWith("/admin/hf/search?")) {
+    const query = new URLSearchParams(path.slice("/admin/hf/search?".length));
+    const q = (query.get("q") ?? "").toLowerCase();
+    const tag = query.get("pipeline_tag");
+    const found = SEARCH_RESULTS.filter((row) => (q === "" || row.id.toLowerCase().includes(q)) && (tag === null || row.pipeline_tag === tag));
+    return { status: 200, body: found };
   }
   if (method === "GET" && /^\/admin\/hf\/model\/[^/]+\/[^/]+\/readme$/.test(path)) {
     return { status: 200, body: "# A demo model card\n\nMade-up text: in the real Gateway this is the model's own card from Hugging Face.\n", type: "text/markdown" };

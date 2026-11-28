@@ -23164,12 +23164,43 @@ body.rv-demo .rv-frame {
     return found.sort((a, b) => b.pattern.source.length - a.pattern.source.length);
   }
   var ROUTES = documented();
+  var SEARCH_ROWS = [
+    ["Qwen/Qwen3-8B-GGUF", "text-generation", 25e4, 300],
+    ["Qwen/Qwen3-4B-GGUF", "text-generation", 18e4, 210],
+    ["Qwen/Qwen3-30B-A3B-GGUF", "text-generation", 14e4, 260],
+    ["Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "text-generation", 12e4, 190],
+    ["ggml-org/gemma-3-1b-it-GGUF", "text-generation", 95e3, 80],
+    ["ggml-org/gemma-3-12b-it-GGUF", "image-text-to-text", 88e3, 150],
+    ["unsloth/Llama-3.2-3B-Instruct-GGUF", "text-generation", 16e4, 170],
+    ["bartowski/Meta-Llama-3.1-8B-Instruct-GGUF", "text-generation", 21e4, 240],
+    ["bartowski/Mistral-Nemo-Instruct-2407-GGUF", "text-generation", 75e3, 120],
+    ["bartowski/Phi-3.5-mini-instruct-GGUF", "text-generation", 64e3, 90],
+    ["unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF", "text-generation", 11e4, 200],
+    ["ggml-org/SmolVLM-500M-Instruct-GGUF", "image-text-to-text", 3e4, 60],
+    ["nomic-ai/nomic-embed-text-v1.5-GGUF", "feature-extraction", 7e4, 110],
+    ["ggml-org/whisper.cpp", "automatic-speech-recognition", 5e4, 140]
+  ];
+  var SEARCH_RESULTS = SEARCH_ROWS.map(([id, pipeline_tag, downloads3, likes]) => ({
+    id,
+    downloads: downloads3,
+    likes,
+    lastModified: "2025-05-01T00:00:00.000Z",
+    pipeline_tag,
+    tags: ["gguf", pipeline_tag]
+  }));
   function special(method, path) {
     if (method === "GET" && path === "/openapi.json") {
       return { status: 200, body: demo_openapi_default };
     }
     if (method === "GET" && path === "/admin/schema") {
       return { status: 200, body: demo_schema_default, type: "application/schema+json" };
+    }
+    if (method === "GET" && path.startsWith("/admin/hf/search?")) {
+      const query = new URLSearchParams(path.slice("/admin/hf/search?".length));
+      const q2 = (query.get("q") ?? "").toLowerCase();
+      const tag = query.get("pipeline_tag");
+      const found = SEARCH_RESULTS.filter((row2) => (q2 === "" || row2.id.toLowerCase().includes(q2)) && (tag === null || row2.pipeline_tag === tag));
+      return { status: 200, body: found };
     }
     if (method === "GET" && /^\/admin\/hf\/model\/[^/]+\/[^/]+\/readme$/.test(path)) {
       return { status: 200, body: "# A demo model card\n\nMade-up text: in the real Gateway this is the model's own card from Hugging Face.\n", type: "text/markdown" };

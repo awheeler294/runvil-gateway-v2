@@ -28,3 +28,5 @@ on what's new. Newest last.
 To try it: run SWAP-IN-NEW-GATEWAY.cmd, open Settings from the tray, then Settings > Secrets and Settings > Security; go back with SWITCH-BACK-GATEWAY.cmd.
 - **After the checkpoint (the owner's request): the demo for Vinnie shows more on Remote.**
   Seven made-up connections (OpenAI, Mistral, Anthropic, Gemini, Groq, DeepSeek, OpenRouter) and sixteen online models across chat, image, speech to text, text to speech and embedding.
+- **The demo for Vinnie: more models in Local's "Add a model" (the owner's request).**
+  Its search now offers fourteen made-up results (Qwen, Gemma, Llama, Mistral, Phi, DeepSeek, an embedding model, a vision model, Whisper), filtered by the typed words and the chips.
