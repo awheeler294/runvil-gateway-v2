@@ -200,6 +200,9 @@ pub(crate) struct Settings {
     /// `[server] cors_origins`: the websites allowed to call the Gateway
     /// from a browser (S-3.19).
     pub(crate) cors_origins: Vec<String>,
+    /// `[server] public_tunnel`: the public address through Cloudflare
+    /// (S-3.21), off unless the owner turns it on.
+    pub(crate) public_tunnel: bool,
     /// One line for each key set that is accepted with no effect (S-2.5),
     /// for the log at start-up.
     pub(crate) notes: Vec<String>,
@@ -431,6 +434,7 @@ pub(crate) fn parse_against(
             embedding_model: document.local.embedding_model,
             request_limit: server.request_limit,
             cors_origins: server.cors_origins,
+            public_tunnel: server.public_tunnel,
             notes,
             saved: store::Saved::default(),
             written,

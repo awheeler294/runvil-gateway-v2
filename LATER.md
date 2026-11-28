@@ -323,3 +323,10 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 ## Model folders: the "Slow" limit (the owner, 2026-11-27)
 
 - If network drives often show "Slow" on the Model folders screen, raise the per-folder limit from 5 to 10 seconds (decision 531 set 5).
+
+## The public address (milestones 18.5 and 18.6, review)
+
+- **Check `cloudflared`'s Windows signature** before running it, besides
+  the published checksum it is checked against now.
+- **Slow down repeated wrong-key tries from the internet** through the
+  public address (each try is answered at once today).

@@ -115,17 +115,25 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
     let get = received.method == "GET";
     let read = get || received.method == "HEAD";
-    let (owner, repo) = REPO.split_once('/').unwrap_or_default();
+    let full = config.repo.as_deref().unwrap_or(REPO);
+    let (owner, repo) = full.split_once('/').unwrap_or_default();
     match parts.as_slice() {
         ["repos", o, r, "releases"] if get && *o == owner && *r == repo => {
             list(&shared, &config, &received)
         }
+        ["repos", o, r, "releases", "latest"] if get && *o == owner && *r == repo => config
+            .releases
+            .iter()
+            .find(|release| !release.draft && !release.prerelease)
+            .map_or_else(not_found, |release| {
+                github_json(200, &release_json(&shared, full, release), None)
+            }),
         ["repos", o, r, "releases", "tags", tag] if get && *o == owner && *r == repo => config
             .releases
             .iter()
             .find(|release| release.tag_name == *tag)
             .map_or_else(not_found, |release| {
-                github_json(200, &release_json(&shared, release), None)
+                github_json(200, &release_json(&shared, full, release), None)
             }),
         [o, r, "releases", "download", tag, name] if read && *o == owner && *r == repo => {
             download(&shared, &config, &received, tag, name, false)
@@ -149,13 +157,14 @@ fn list(shared: &Shared, config: &GithubConfig, received: &Received) -> Response
     let end = (start + per_page).min(all.len());
     let releases: Vec<Value> = all[start..end]
         .iter()
-        .map(|release| release_json(shared, release))
+        .map(|release| release_json(shared, config.repo.as_deref().unwrap_or(REPO), release))
         .collect();
     // As GitHub does: while there are more pages, the next one and the last.
     let address = |page: usize| {
         format!(
-            "<http://127.0.0.1:{}/repos/{REPO}/releases?per_page={per_page}&page={page}>",
-            shared.port
+            "<http://127.0.0.1:{}/repos/{}/releases?per_page={per_page}&page={page}>",
+            shared.port,
+            config.repo.as_deref().unwrap_or(REPO)
         )
     };
     let last = all.len().div_ceil(per_page).max(1);
@@ -175,7 +184,7 @@ fn asset_bytes(shared: &Shared, asset: &Asset) -> Option<Bytes> {
     std::fs::read(shared.root.join(file)).ok().map(Bytes::from)
 }
 
-fn release_json(shared: &Shared, release: &Release) -> Value {
+fn release_json(shared: &Shared, repo: &str, release: &Release) -> Value {
     let assets: Vec<Value> = release
         .assets
         .iter()
@@ -205,7 +214,7 @@ fn release_json(shared: &Shared, release: &Release) -> Value {
                 "created_at": release.published_at,
                 "updated_at": release.published_at,
                 "browser_download_url": format!(
-                    "http://127.0.0.1:{}/{REPO}/releases/download/{}/{}",
+                    "http://127.0.0.1:{}/{repo}/releases/download/{}/{}",
                     shared.port, release.tag_name, asset.name
                 ),
             })
@@ -218,7 +227,7 @@ fn release_json(shared: &Shared, release: &Release) -> Value {
         "prerelease": release.prerelease,
         "created_at": release.published_at,
         "published_at": release.published_at,
-        "html_url": format!("https://github.com/{REPO}/releases/tag/{}", release.tag_name),
+        "html_url": format!("https://github.com/{repo}/releases/tag/{}", release.tag_name),
         "body": release.body,
         "assets": assets,
     })

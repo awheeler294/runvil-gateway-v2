@@ -172,6 +172,23 @@ and they are hidden by their shape in logs and the request monitor.
 `POST /admin/identity` (S-3.17, `auth/identity.rs`) answers HMAC-SHA256
 of a challenge keyed with the Gateway's key, to a program on this
 computer with no key, whatever `trust_loopback` says (decision 619).
+The public address (S-3.21, S-3.22, `tunnel.rs`): `[server] public_tunnel`
+(off by default) runs Cloudflare's `cloudflared` as a quick tunnel to a
+loopback listener of its own and reports `state`, `address` and `error`
+under `server.public_tunnel` in `GET /admin/config`. Only the Settings page
+with its sign-in cookie may stage or apply turning it on (403
+`sign_in_required` otherwise; a key may turn it off). The program is
+downloaded the first time into `<home>/.runvil/cloudflared/` from
+Cloudflare's latest release, checked against the SHA-256 its notes
+publish, from GitHub's own hosts only, and checked again against its
+recorded checksum before each start; a failure is 500
+`apply_reload_failed` and writes nothing.
+Through that listener the key is checked first, before any route is
+looked for (named keys by their scope), never the cookie or loopback
+trust, and there is no preflight; with the key, routes for this computer
+give a bare 403, and only the public name is admitted in `Host`. Its origin
+passes S-3.18 while it runs. It stops when turned off and at the stop
+(S-1.24), and ends with the Gateway however it ends (its own job object).
 Routes for this computer only (S-3.4) give
 another computer a bare 403 before the key is looked at. With `[server]
 lan_access = true` a second listener takes every IPv4 address at
@@ -297,7 +314,8 @@ Face), `downloads` (the download manager), `system` (the computer and its cards)
 Gateway), `docs` (the OpenAPI document `GET /openapi.json`, made from each
 route's description in the registry, and the settings schema
 `GET /admin/schema`), `library` (every local model
-and its details), `progress` and `log`. In
+and its details), `tunnel` (the public address through Cloudflare:
+downloading and running `cloudflared`, decision 618), `progress` and `log`. In
 test builds (any build with debug assertions, never `cargo build --release`) it first runs the test safeguard
 (`startup::safeguard`, R-41): unless every place it would use is inside the
 computer's temporary folder, and it can work out the real home folder, it

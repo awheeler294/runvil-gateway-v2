@@ -100,6 +100,12 @@ impl Places {
         self.state_dir.join(crate::auth::named_keys::FILE_NAME)
     }
 
+    /// `<home>/.runvil/cloudflared`, the program of the public address
+    /// (S-3.21), in the state folder whatever settings file is used.
+    pub(crate) fn cloudflared_dir(&self) -> PathBuf {
+        self.state_dir.join("cloudflared")
+    }
+
     /// `<home>/.runvil/config-log.jsonl`, the change log (E-1.19), in the
     /// state folder whatever settings file is used.
     pub(crate) fn config_log(&self) -> PathBuf {

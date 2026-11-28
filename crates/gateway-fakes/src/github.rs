@@ -1,16 +1,20 @@
-//! The fake GitHub (`fake-github`): llama.cpp's official releases, reached by
-//! the Gateway through `RUNVIL_GITHUB_API_URL` (S-13.3, S-13.4, S-13.7,
-//! S-13.8, S-13.11).
+//! The fake GitHub (`fake-github`): llama.cpp's official releases, or
+//! another repo's (`cloudflare/cloudflared`'s, S-3.21), reached by the
+//! Gateway through `RUNVIL_GITHUB_API_URL` (S-13.3, S-13.4, S-13.7, S-13.8,
+//! S-13.11).
 //!
 //! Started by a test with `--root <folder> [--port <port>]`. The settings file
 //! `<folder>/fake-github.json` ([`GithubConfig`]), read at every request,
 //! lists the releases and their files (files the test put in the folder). It
-//! answers only for `ggml-org/llama.cpp`, as GitHub's API does:
+//! answers only for its repo, `ggml-org/llama.cpp` unless the settings name
+//! another, as GitHub's API does:
 //!
 //! - `GET /repos/ggml-org/llama.cpp/releases[?per_page=<n>&page=<n>]`: the
 //!   releases in the settings' order (newest first, as GitHub lists them),
 //!   with a `Link` header part marked `rel="next"` when there are more.
 //! - `GET /repos/ggml-org/llama.cpp/releases/tags/<tag>`: one release.
+//! - `GET /repos/ggml-org/llama.cpp/releases/latest`: the first release that
+//!   is neither a draft nor a prerelease, as GitHub's latest is.
 //! - `GET` and `HEAD /ggml-org/llama.cpp/releases/download/<tag>/<name>`: a
 //!   release file (the address each file's `browser_download_url` gives).
 //!
@@ -42,13 +46,15 @@ use crate::rule::Rule;
 
 /// The settings file's name, in the root folder.
 pub const CONFIG_FILE: &str = "fake-github.json";
-/// The only repo the fake has releases for.
+/// The repo the fake has releases for, unless the settings name another.
 pub const REPO: &str = "ggml-org/llama.cpp";
 
 /// The fake GitHub's settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GithubConfig {
+    /// The repo the releases are of, `owner/name`; [`REPO`] when left out.
+    pub repo: Option<String>,
     /// The releases, newest first.
     pub releases: Vec<Release>,
     /// Chosen answers, checked before anything else, in order.

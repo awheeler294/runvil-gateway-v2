@@ -162,6 +162,13 @@ fn s3_19_s2_31_cors_origins_is_read() {
 }
 
 #[test]
+fn s3_21_s2_31_public_tunnel_is_read_and_off_by_default() {
+    assert!(!valid("").public_tunnel);
+    assert!(valid("public_tunnel = true\n").public_tunnel);
+    assert!(!valid("public_tunnel = false\n").public_tunnel);
+}
+
+#[test]
 fn s2_29_max_request_mb_is_read() {
     assert_eq!(valid("").request_limit, 64 * 1024 * 1024);
     assert_eq!(valid("max_request_mb = 2\n").request_limit, 2 * 1024 * 1024);

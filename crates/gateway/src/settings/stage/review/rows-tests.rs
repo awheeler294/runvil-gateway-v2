@@ -58,6 +58,7 @@ fn s2_8_rows_name_paths_and_applies() {
             hint: None,
             cache: None,
             folders: None,
+            tunnel: None,
         },
     );
     let context = Context {

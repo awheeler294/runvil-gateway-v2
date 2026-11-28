@@ -279,6 +279,17 @@ impl ApiError {
         )
     }
 
+    /// 403 for staging or applying an edit that turns the public address
+    /// on without the sign-in cookie (S-3.21).
+    pub(crate) fn tunnel_owner_only() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            ErrorType::Authentication,
+            "sign_in_required",
+            "Only the owner can turn on the public address: open the Settings page from the tray, or edit gateway.toml.",
+        )
+    }
+
     /// 403 for a key whose scope does not allow what was asked, `asked`
     /// (E-1.18), before the route runs.
     pub(crate) fn scope_refused(scope: &str, asked: &str) -> Self {

@@ -50,11 +50,12 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 21 (the two staged files of S-2.7 with the record of the
+    // The program's 22 (the two staged files of S-2.7 with the record of the
     // settings file they were made from, the saved keys kept while
-    // applying, S-2.9, the change log, E-1.19, and the named API keys file,
-    // S-3.16, included), LM Studio's 3, Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 27);
+    // applying, S-2.9, the change log, E-1.19, the named API keys file,
+    // S-3.16, and the cloudflared folder, S-3.21, included), LM Studio's 3,
+    // Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 28);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -68,6 +69,7 @@ fn every_place_is_listed() {
         &found.launch_lock,
         &found.config_log(),
         &found.api_keys_file(),
+        &found.cloudflared_dir(),
         &found.others.lm_studio_settings,
         &found.others.hermes_root,
     ]
@@ -376,5 +378,21 @@ fn s3_16_r41_3_the_named_keys_file_is_a_place_the_safeguard_checks() {
             .all()
             .iter()
             .any(|place| place.name == "named API keys file" && place.path == file)
+    );
+}
+
+#[test]
+fn s3_21_r41_3_the_cloudflared_folder_is_a_place_the_safeguard_checks() {
+    // In the state folder even with a settings file named elsewhere.
+    let found = places(&[(HOME_VARIABLE, "home")])
+        .unwrap()
+        .with_settings_file(PathBuf::from("elsewhere").join("gateway.toml"));
+    let folder = found.state_dir.join("cloudflared");
+    assert_eq!(found.cloudflared_dir(), folder);
+    assert!(
+        found
+            .all()
+            .iter()
+            .any(|place| place.name == "cloudflared folder" && place.path == folder)
     );
 }

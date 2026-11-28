@@ -30,6 +30,8 @@
 //! streams end, no new connections are accepted, open ones get up to 10
 //! seconds, every model server is stopped (S-1.20), the discovery file is
 //! removed if it is still this process's (C-1.3), and the process exits with 0.
+//! The public address (S-3.21), when on in the file, starts once serving, and
+//! stops with the listeners.
 //! The log first says which way the stop was asked for. Every wait in it has a
 //! time limit, the async runtime's end included ([`RUNTIME_END_LIMIT`]), so the
 //! process always exits. The tray icon stays meanwhile, as it was, and goes
@@ -37,7 +39,7 @@
 
 pub(crate) mod cli;
 pub(crate) mod config_file;
-mod connections;
+pub(crate) mod connections;
 pub(crate) mod detached;
 pub(crate) mod diagnostics;
 pub(crate) mod hand_off;
@@ -408,13 +410,14 @@ async fn serving(
         logs: services::logs(places, secrets, &models),
         monitor: services::monitor(settings, secrets),
         speed: services::speed(settings, &models, &stop),
+        tunnel: services::tunnel(places),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.
     let home = home_network::listen(settings.home_network, address, home_network::address).await;
     let (close, mut server) = home_network::spawn((listener, app), home, &gate)?;
     discovery::publish(places, &published)?;
-    gate.sheets.start();
+    services::serving_started(&gate, settings);
     tracing::info!("runvil-gateway {VERSION} serving on http://{address}");
     let (feed, tray) = hand_over(
         launch,

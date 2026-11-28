@@ -4,7 +4,9 @@
 //! it is on disk now; a value for `[hf] cache_dir` while an environment
 //! variable decides it (S-2.17); new key text for `[hf] token` while
 //! `HF_TOKEN` decides it (S-2.2); a change to `[server] log_level` while
-//! `RUST_LOG` decides it (E-1.23).
+//! `RUST_LOG` decides it (E-1.23). And, from any caller but the Settings
+//! page with its sign-in cookie, an edit that turns the public address on
+//! (S-3.21, [`turns_tunnel_on`]).
 
 use serde_json::{Map, Value};
 use toml::Table;
@@ -160,6 +162,25 @@ pub(super) fn set_by_environment(
     }
     None
 }
+
+/// Whether staging `after` turns the public address on (S-3.21):
+/// `[server] public_tunnel` is true in it and was not in `before`, the
+/// staged edit so far, else the settings file on disk (a hand edit is the
+/// owner's own).
+pub(super) fn turns_tunnel_on(before: &Table, after: &Table) -> bool {
+    let on = |table: &Table| {
+        table
+            .get("server")
+            .and_then(|server| server.get("public_tunnel"))
+            .and_then(toml::Value::as_bool)
+            == Some(true)
+    };
+    on(after) && !on(before)
+}
+
+#[cfg(test)]
+#[path = "tunnel_on-tests.rs"]
+mod tunnel_on_tests;
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,151 @@
+//! `cloudflared` is stood in for by a batch file (no real tunnel ever runs
+//! in a test, REQUIREMENTS.md); Windows only, as the batch file is.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use super::{args, start};
+use crate::llama::scratch::Scratch;
+
+/// A stand-in at `folder` that records its arguments in `args.txt`, then
+/// runs `body` (batch lines).
+fn stand_in(folder: &Path, body: &str) -> PathBuf {
+    let program = folder.join("cloudflared.cmd");
+    let record = folder.join("args.txt");
+    std::fs::write(
+        &program,
+        format!(
+            "@echo off\r\necho %* > \"{}\"\r\n{body}\r\n",
+            record.display()
+        ),
+    )
+    .unwrap();
+    program
+}
+
+/// Waits up to 10 seconds for `process` to have ended.
+fn ends(process: &super::Process) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < deadline {
+        if process.ended().is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+#[test]
+fn s3_21_it_runs_a_quick_tunnel_to_the_listener_only() {
+    assert_eq!(
+        args(4321),
+        [
+            "tunnel",
+            "--no-autoupdate",
+            "--url",
+            "http://127.0.0.1:4321"
+        ]
+    );
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn s3_21_the_reported_address_is_taken_and_ending_it_stops_it() {
+    let scratch = Scratch::new("tunnel_run_reports");
+    let program = stand_in(
+        scratch.path(),
+        "echo INF starting 1>&2\r\necho INF ^|  https://calm-river.trycloudflare.com  ^| 1>&2\r\nping -n 60 127.0.0.1 >nul",
+    );
+    let (process, address) = start(&program, 4321, Duration::from_secs(20))
+        .await
+        .unwrap();
+    assert_eq!(address, "https://calm-river.trycloudflare.com");
+    let given = std::fs::read_to_string(scratch.join("args.txt")).unwrap();
+    assert_eq!(
+        given.trim(),
+        "tunnel --no-autoupdate --url http://127.0.0.1:4321"
+    );
+    assert_eq!(process.ended(), None);
+    process.end();
+    assert!(ends(&process));
+    drop(process);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn s3_21_no_address_within_the_limit_ends_it_with_the_reason() {
+    let scratch = Scratch::new("tunnel_run_silent");
+    let program = stand_in(
+        scratch.path(),
+        "echo INF starting\r\nping -n 60 127.0.0.1 >nul",
+    );
+    let began = Instant::now();
+    let why = start(&program, 4321, Duration::from_millis(1500))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        why,
+        "cloudflared did not report the public address within 1.5 seconds"
+    );
+    assert!(began.elapsed() < Duration::from_secs(10));
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn s3_21_ending_before_the_address_is_the_reason() {
+    let scratch = Scratch::new("tunnel_run_ends");
+    let program = stand_in(
+        scratch.path(),
+        "echo ERR failed to connect 1>&2\r\nexit /b 3",
+    );
+    let why = start(&program, 4321, Duration::from_secs(20))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        why,
+        "cloudflared ended without reporting the public address"
+    );
+}
+
+#[tokio::test]
+async fn s3_21_a_program_that_cannot_start_is_the_reason() {
+    let scratch = Scratch::new("tunnel_run_missing");
+    let why = start(&scratch.join("missing.exe"), 4321, Duration::from_secs(5))
+        .await
+        .unwrap_err();
+    assert!(why.starts_with("cloudflared cannot be started: "), "{why}");
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn s3_21_ending_it_while_it_starts_ends_the_wait_at_once() {
+    let scratch = Scratch::new("tunnel_run_ended_while_starting");
+    let program = stand_in(
+        scratch.path(),
+        "echo INF starting\r\nping -n 60 127.0.0.1 >nul",
+    );
+    let (process, lines) = super::spawn(&program, 4321).unwrap();
+    let process = std::sync::Arc::new(process);
+    let ender = std::sync::Arc::clone(&process);
+    let began = Instant::now();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        // Ending never waits for it to be gone.
+        let asked = Instant::now();
+        ender.end();
+        assert!(asked.elapsed() < Duration::from_millis(500));
+    });
+    let why = super::address(lines, Duration::from_secs(30))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        why,
+        "cloudflared ended without reporting the public address"
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        began.elapsed()
+    );
+    assert!(ends(&process));
+}

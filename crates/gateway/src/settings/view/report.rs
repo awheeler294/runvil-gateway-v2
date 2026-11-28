@@ -214,6 +214,7 @@ fn entry(setting: &Setting, value: Value, default: Value, source: Source) -> Ent
         hint: None,
         cache: None,
         folders: None,
+        tunnel: None,
     }
 }
 
@@ -331,6 +332,7 @@ fn secret(start: &Start<'_>, name: &str, setting: &Setting, file: Option<&Toml>)
         hint: Some(shown),
         cache: None,
         folders: None,
+        tunnel: None,
     }
 }
 
@@ -386,6 +388,7 @@ fn per_entry(start: &Start<'_>) -> Vec<(String, Entry)> {
                 hint: None,
                 cache: None,
                 folders: None,
+                tunnel: None,
             };
             found.push((format!("local_model.{named}.env"), entry));
         }

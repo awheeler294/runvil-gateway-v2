@@ -146,6 +146,7 @@ fn refused(refusal: Refusal) -> Response {
             &reason,
             format!("the staged edit could not be saved: {reason}"),
         ),
+        Refusal::SignInRequired => ApiError::tunnel_owner_only().structured().into_response(),
     }
 }
 

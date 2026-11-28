@@ -80,6 +80,10 @@ pub(crate) enum Site {
     /// sent (without surrounding spaces). Keyless trust and the sign-in
     /// cookie never apply to it.
     Listed(HeaderValue),
+    /// The public address while it runs (S-3.21): it passes, with no
+    /// cross-site permission; keyless trust and the sign-in cookie never
+    /// apply to it.
+    Public,
 }
 
 /// The cross-site check every request passes, whatever key or cookie it
@@ -89,17 +93,24 @@ pub(crate) enum Site {
 /// does not: then no origin is the Gateway's own, D-137), or a website on
 /// `listed` (S-3.19); a request without one passes. The Gateway's own
 /// address stays its own even when listed. Else 403 `origin_not_allowed`
-/// naming the first origin that is neither (an empty one as `""`). The
-/// public address (S-3.21) is not built, so no other website passes.
+/// naming the first origin that is none of these (an empty one as `""`).
+/// The public address passes while it runs (`public`, S-3.21).
 pub(crate) fn origin(
     headers: &HeaderMap,
     host: Option<&[u8]>,
     listed: &AllowList,
+    public: &dyn Fn(&[u8]) -> bool,
 ) -> Result<Site, ApiError> {
     let mut site = Site::Own;
     for origin in headers.get_all(ORIGIN) {
         let value = origin.as_bytes().trim_ascii();
         if own_origin(value, host) {
+            continue;
+        }
+        if !value.is_empty() && public(value) {
+            if site == Site::Own {
+                site = Site::Public;
+            }
             continue;
         }
         if !listed.admits(value) {
@@ -111,7 +122,7 @@ pub(crate) fn origin(
             };
             return Err(ApiError::origin_not_allowed(&named));
         }
-        if site == Site::Own {
+        if matches!(site, Site::Own | Site::Public) {
             let sent = HeaderValue::from_bytes(value).unwrap_or_else(|_| origin.clone());
             site = Site::Listed(sent);
         }
@@ -259,7 +270,7 @@ mod tests {
         ] {
             let map = headers(&pairs);
             assert!(
-                origin(&map, host_of(&map), &AllowList::default()).is_ok(),
+                origin(&map, host_of(&map), &AllowList::default(), &|_| false).is_ok(),
                 "{pairs:?}"
             );
         }
@@ -305,7 +316,8 @@ mod tests {
             ),
         ] {
             let map = headers(&pairs);
-            let refusal = origin(&map, host_of(&map), &AllowList::default()).unwrap_err();
+            let refusal =
+                origin(&map, host_of(&map), &AllowList::default(), &|_| false).unwrap_err();
             assert_eq!(refusal.status(), axum::http::StatusCode::FORBIDDEN);
             assert_eq!(
                 refusal.object(),
@@ -334,12 +346,21 @@ mod tests {
                 "{pairs:?}"
             );
         }
-        let refusal = origin(&headers(&foreign), None, &AllowList::default()).unwrap_err();
+        let refusal =
+            origin(&headers(&foreign), None, &AllowList::default(), &|_| false).unwrap_err();
         assert_eq!(
             refusal.object()["message"],
             "Requests from http://evil.example:8081 are not allowed: add it to server.cors_origins to let that website call the Gateway."
         );
         // Without `Origin`, the cross-site check has nothing to refuse.
-        assert!(origin(&headers(&foreign[..1]), None, &AllowList::default()).is_ok());
+        assert!(
+            origin(
+                &headers(&foreign[..1]),
+                None,
+                &AllowList::default(),
+                &|_| false
+            )
+            .is_ok()
+        );
     }
 }

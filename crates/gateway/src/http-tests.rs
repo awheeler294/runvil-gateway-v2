@@ -71,6 +71,10 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             crate::log::Secrets::default(),
         )),
         speed: crate::llama::speed::Speed::new(10),
+        tunnel: Arc::new(crate::tunnel::Tunnel::new(
+            std::path::PathBuf::new(),
+            Some("http://127.0.0.1:9".to_owned()),
+        )),
     }
 }
 

@@ -1,0 +1,67 @@
+//! The tunnel's own bookkeeping across starts and stops (S-3.21, S-1.24):
+//! a start that a stop overtook never touches a newer start, and a
+//! deliberate stop leaves the state `off`.
+
+use std::time::{Duration, Instant};
+
+use super::{State, Tunnel};
+use crate::llama::scratch::Scratch;
+
+/// A tunnel keeping its program in `scratch`.
+fn tunnel(scratch: &Scratch) -> std::sync::Arc<Tunnel> {
+    std::sync::Arc::new(Tunnel::new(scratch.join("cloudflared"), None))
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn s3_21_an_overtaken_start_never_lets_go_of_a_newer_start_s_process() {
+    let scratch = Scratch::new("tunnel_overtaken_start");
+    let program = scratch.join("cloudflared.cmd");
+    std::fs::write(&program, "@echo off\r\nping -n 60 127.0.0.1 >nul\r\n").unwrap();
+    let tunnel = tunnel(&scratch);
+    let old = tunnel.begin().unwrap();
+    tunnel.stop();
+    let new = tunnel.begin().unwrap();
+    let (process, _lines) = super::run::spawn(&program, 4321).unwrap();
+    let process = std::sync::Arc::new(process);
+    assert!(tunnel.register(new, &process));
+    // The old start ends late: not the current one, and it keeps nothing.
+    assert!(!tunnel.finish(old));
+    // A stop during the new start still ends its process at once.
+    let stopped = Instant::now();
+    tunnel.stop();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while process.ended().is_none() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        process.ended().is_some(),
+        "the new start's process still runs"
+    );
+    assert!(stopped.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn s3_21_a_stop_during_the_start_up_start_leaves_it_off() {
+    let scratch = Scratch::new("tunnel_stop_during_launch");
+    let tunnel = tunnel(&scratch);
+    // Stopped (turned off at apply, or the Gateway stopping) while it
+    // started: off, with no error.
+    let generation = tunnel.begin().unwrap();
+    tunnel.stop();
+    tunnel.failed_at_launch(
+        generation,
+        "the public address was turned off while it started".to_owned(),
+    );
+    let report = tunnel.report();
+    assert_eq!(report.state, State::Off);
+    assert_eq!(report.error, None);
+    // A start that failed by itself: failed, with the reason.
+    let generation = tunnel.begin().unwrap();
+    assert!(tunnel.finish(generation));
+    tunnel.lock().report.state = State::Off;
+    tunnel.failed_at_launch(generation, "cloudflared exited".to_owned());
+    let report = tunnel.report();
+    assert_eq!(report.state, State::Failed);
+    assert_eq!(report.error.as_deref(), Some("cloudflared exited"));
+}

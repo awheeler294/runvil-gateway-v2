@@ -97,6 +97,8 @@ pub(super) async fn stop_work(
     let (downloads, models) = (&gate.downloads, &gate.models);
     downloads.refuse_new();
     let _ = close.send(true);
+    // The public address stops with the listeners (S-3.21).
+    gate.tunnel.stop();
     if let Some(server) = server
         && tokio::time::timeout(grace, &mut *server).await.is_err()
     {

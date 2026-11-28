@@ -15,7 +15,10 @@
 //! from this computer, and the `Host` check does not apply to it. Where the
 //! `Host` check does not apply, a `Host` that does not name this computer
 //! is served but earns nothing: no origin is the Gateway's own and nothing
-//! comes in without a key (D-137, [`host`]). Every answer carries
+//! comes in without a key (D-137, [`host`]). A request through the public
+//! address's listener (S-3.22) must name the public address in `Host`,
+//! never counts as from this computer and comes in with the key only.
+//! Every answer carries
 //! `Content-Length` (C-2.2), except event streams (the progress stream,
 //! which never ends by itself, C-7.4, and streamed chat replies, which the
 //! chat relay passes on as they arrive). Every answer also carries the
@@ -61,6 +64,11 @@ pub(crate) enum Listener {
     /// from another computer (S-3.4), so it always needs the key (C-10.2),
     /// and the `Host` check does not apply (S-3.5).
     HomeNetwork,
+    /// The public address's own listener (S-3.22): a request through it
+    /// counts as from another computer, always needs the key, never the
+    /// sign-in cookie or loopback trust, and must name the public address in
+    /// `Host` (S-3.5).
+    Public,
 }
 
 /// The Gateway's state, its route table and the listener served.
@@ -104,9 +112,17 @@ async fn dispatch(State(served): State<Arc<Served>>, request: Request) -> Respon
 async fn respond(served: &Served, mut request: Request) -> Response {
     let site = {
         let own_host = this_computer(served, &request).own_host(&request);
-        trust::origin(request.headers(), own_host, &served.gate.allowed_sites)
+        let public = |origin: &[u8]| served.gate.tunnel.is_origin(origin);
+        trust::origin(
+            request.headers(),
+            own_host,
+            &served.gate.allowed_sites,
+            &public,
+        )
     };
+    // No cross-site permission is given through the public address.
     let listed = match &site {
+        _ if served.listener == Listener::Public => None,
         Ok(Site::Listed(origin)) => Some(origin.clone()),
         _ => None,
     };
@@ -151,10 +167,23 @@ fn checked(
     if main && gate.check_host && !host_admitted(request, gate.port) {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
+    let public = served.listener == Listener::Public;
+    if public && !public_host(request, gate) {
+        return Err(Box::new(bare(StatusCode::FORBIDDEN)));
+    }
+    // Through the public address the key comes first, before any route is
+    // looked for: without it every path and method is the 401, and there
+    // is no preflight (S-3.22; the owner's rule for 18.5).
+    let keyed = if public {
+        Some(key_only(gate, request).map_err(|error| Box::new(error.into_response()))?)
+    } else {
+        None
+    };
     let method = request.method().as_str();
     let path = request.uri().path();
     let here = main && from_this_computer(request);
     if method == "OPTIONS"
+        && !public
         && matches!(site, Ok(Site::Listed(_)))
         && let Some(answer) = preflight(table, path, here)
     {
@@ -185,9 +214,10 @@ fn checked(
     let caller = Caller {
         here,
         own_host,
-        listed: matches!(site, Site::Listed(_)),
+        listed: matches!(site, Site::Listed(_) | Site::Public),
     };
     let admitted = match route.access {
+        _ if let Some(credential) = keyed => Ok(credential),
         Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
             key_or_cookie(gate, request, caller)
@@ -250,6 +280,7 @@ fn this_computer(served: &Served, request: &Request) -> host::ThisComputer {
         port: match served.listener {
             Listener::Main => Some(served.gate.port),
             Listener::HomeNetwork => arrived.map(|at| at.port()),
+            Listener::Public => None,
         },
         own: arrived.map(|at| at.ip()),
     }
@@ -356,6 +387,39 @@ fn judge_key(gate: &Gate, headers: &axum::http::HeaderMap) -> Result<Credential,
     })
 }
 
+/// Admits a request through the public address's listener with the key
+/// only, the Gateway's or a named key (S-3.1, S-3.16): never the sign-in
+/// cookie or loopback trust (S-3.22).
+fn key_only(gate: &Gate, request: &Request) -> Result<Credential, ApiError> {
+    match judge_key(gate, request.headers()) {
+        Ok(credential) => Ok(credential),
+        Err(key::Refusal::Wrong) => Err(ApiError::wrong_key()),
+        Err(key::Refusal::Expired) => Err(ApiError::expired_key()),
+        Err(key::Refusal::Missing) => Err(ApiError::missing_key()),
+    }
+}
+
+/// Whether a request through the public address's listener names the
+/// public address while it runs: every `Host` header, and the authority of
+/// an absolute request target, must, and there must be at least one (S-3.5,
+/// S-3.22).
+fn public_host(request: &Request, gate: &Gate) -> bool {
+    let authority = request.uri().authority().map(|at| at.as_str().as_bytes());
+    let hosts = request
+        .headers()
+        .get_all(HOST)
+        .iter()
+        .map(axum::http::HeaderValue::as_bytes);
+    let mut named = false;
+    for name in authority.into_iter().chain(hosts) {
+        named = true;
+        if !gate.tunnel.admits_host(name) {
+            return false;
+        }
+    }
+    named
+}
+
 /// Whether `headers` carry the sign-in cookie, as the page sends it (S-3.3);
 /// never for a request from a listed website (S-3.19).
 fn signed_in(gate: &Gate, headers: &axum::http::HeaderMap, caller: Caller<'_>) -> bool {
@@ -415,3 +479,7 @@ mod routes_tests;
 #[cfg(test)]
 #[path = "http-own-names-tests.rs"]
 mod own_names_tests;
+
+#[cfg(test)]
+#[path = "http-public-tests.rs"]
+mod public_tests;

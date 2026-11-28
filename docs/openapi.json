@@ -1788,7 +1788,7 @@
     "/admin/config": {
       "get": {
         "operationId": "get_config",
-        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "description": "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key, and that of server.public_tunnel gives the public address's state (off, starting, running or failed), its address while running and the reason while failed. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         "tags": [
           "Settings"
         ],
@@ -14662,6 +14662,24 @@
             },
             "description": "Each scan folder in effect, with its status and models (S-19.18);\nonly for `local.scan_dirs`."
           },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "`off`, `starting`, `running` or `failed`."
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The public address while running, else null."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed, while failed, else null."
+          },
           "staged": {
             "type": [
               "string",
@@ -14782,6 +14800,24 @@
               "$ref": "#/components/schemas/ScanFolder"
             },
             "description": "Each scan folder in effect, with its status and models (S-19.18);\nonly for `local.scan_dirs`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "`off`, `starting`, `running` or `failed`."
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The public address while running, else null."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed, while failed, else null."
           }
         },
         "required": [
@@ -15138,6 +15174,31 @@
           }
         ],
         "description": "How a change came (E-1.19's `via`)."
+      },
+      "State": {
+        "oneOf": [
+          {
+            "type": "string",
+            "const": "off",
+            "description": "Not running."
+          },
+          {
+            "type": "string",
+            "const": "starting",
+            "description": "Being downloaded or started."
+          },
+          {
+            "type": "string",
+            "const": "running",
+            "description": "Running, at `address`."
+          },
+          {
+            "type": "string",
+            "const": "failed",
+            "description": "It could not start at start-up, or ended by itself; see `error`."
+          }
+        ],
+        "description": "The tunnel's state, as `GET /admin/config` reports it (S-3.21)."
       },
       "Status": {
         "oneOf": [

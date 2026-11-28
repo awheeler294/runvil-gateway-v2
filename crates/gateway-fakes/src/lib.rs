@@ -1,6 +1,6 @@
 //! Fake outside services for the Gateway's tests (REQUIREMENTS R-46).
 //!
-//! Four small programs, each reached by the Gateway only through settings a
+//! Small programs, each reached by the Gateway only through settings a
 //! user could set:
 //!
 //! - `fake-llama-server` ([`llama`]): started by the Gateway exactly as it
@@ -12,6 +12,9 @@
 //!   `[hf] base_url`.
 //! - `fake-github` ([`github`]): llama.cpp's official releases at
 //!   `RUNVIL_GITHUB_API_URL`.
+//! - `fake-cloudflared` ([`cloudflared`]): Cloudflare's `cloudflared`, put where
+//!   the Gateway keeps its own copy or served as the fake GitHub's release
+//!   file, so no test runs a real tunnel (S-3.21).
 //! - `fake-gpu-tool` ([`gpu_tool`]): `nvidia-smi`, `hipinfo` or `rocminfo`,
 //!   copied into a test folder under that name and reached through
 //!   `RUNVIL_NVIDIA_SMI` or `PATH`.
@@ -24,6 +27,7 @@
 //! `gateway` crate.
 
 pub mod apps;
+pub mod cloudflared;
 pub mod github;
 pub mod gpu_tool;
 pub mod hf;

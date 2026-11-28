@@ -73,4 +73,6 @@ pub(crate) struct Gate {
     /// The speed lines' interval (`[local] stats_interval_seconds`,
     /// S-21.25), changed at apply.
     pub(crate) speed: crate::llama::speed::Speed,
+    /// The public address through Cloudflare (S-3.21, S-3.22).
+    pub(crate) tunnel: Arc<crate::tunnel::Tunnel>,
 }

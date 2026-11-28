@@ -114,6 +114,9 @@ pub(crate) enum Refusal {
     /// 403 `api_key_scope_refused`: new key text from a key that may not
     /// send keys (E-3.5), at these pointers into the body.
     KeysNotAllowed(Vec<String>),
+    /// 403 `sign_in_required`: an edit that turns the public address on,
+    /// from a caller without the sign-in cookie (S-3.21).
+    SignInRequired,
 }
 
 /// The `config` object of the request body `body` (S-2.7).
@@ -281,6 +284,10 @@ fn ready(
     let staged: Table = text.parse().unwrap_or_default();
     if let Some(refused) = hand_edited(&refusals::hand_edits(&sent, &disk, &staged)) {
         return Err(Refusal::Rejected(refused));
+    }
+    // Only the owner turns the public address on (S-3.21).
+    if caller.kind != by::Kind::Page && refusals::turns_tunnel_on(current, &staged) {
+        return Err(Refusal::SignInRequired);
     }
     if let Some(refused) = refusals::set_by_environment(&sent, &disk, place) {
         return Err(refused);

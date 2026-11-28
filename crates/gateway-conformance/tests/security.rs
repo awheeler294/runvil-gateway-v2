@@ -9,7 +9,8 @@
 //! after 120 seconds, while a kept-alive connection left idle longer than
 //! Workshop's client keeps one is still served (OVERNIGHT-DECISIONS.md 62).
 //! The cross-site check for every request (S-3.18) is in
-//! `security/cross_site.rs`.
+//! `security/cross_site.rs`; the public address (S-3.21, S-3.22) in
+//! `security/public_address.rs` and `security/public_download.rs`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -465,3 +466,15 @@ mod scopes;
 #[cfg(test)]
 #[path = "security/stage_keys.rs"]
 mod stage_keys;
+
+#[cfg(test)]
+#[path = "security/public_address.rs"]
+mod public_address;
+
+#[cfg(test)]
+#[path = "security/public_download.rs"]
+mod public_download;
+
+#[cfg(test)]
+#[path = "security/public_requests.rs"]
+mod public_requests;

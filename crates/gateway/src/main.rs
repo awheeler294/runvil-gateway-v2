@@ -24,6 +24,7 @@ mod progress;
 mod settings;
 mod startup;
 mod system;
+mod tunnel;
 mod web;
 
 use std::io::Write as _;

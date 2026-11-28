@@ -200,6 +200,8 @@ export interface SectionSetting {
   source: Source;
   applies: Applies;
   changeable: boolean;
+  address?: string | null;
+  error?: string | null;
   exists?: boolean;
   folders?: ScanFolder[] | null;
   free_bytes?: number | null;
@@ -208,6 +210,7 @@ export interface SectionSetting {
   hub_dir?: string;
   set_by?: string | null;
   staged?: string | number | boolean | null | unknown[] | Record<string, unknown>;
+  state?: State;
   status?: SecretStatus | null;
   value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
   writable?: boolean;
@@ -220,6 +223,8 @@ export interface SettingEntry {
   source: Source;
   applies: Applies;
   changeable: boolean;
+  address?: string | null;
+  error?: string | null;
   exists?: boolean;
   folders?: ScanFolder[] | null;
   free_bytes?: number | null;
@@ -227,6 +232,7 @@ export interface SettingEntry {
   home_dir?: string;
   hub_dir?: string;
   set_by?: string | null;
+  state?: State;
   status?: SecretStatus | null;
   value?: string | number | boolean | null | unknown[] | Record<string, unknown>;
   writable?: boolean;
@@ -309,6 +315,9 @@ export interface StagedChange {
 
 /** How a change came (E-1.19's `via`). */
 export type StagedVia = "admin_api";
+
+/** The tunnel's state, as `GET /admin/config` reports it (S-3.21). */
+export type State = "off" | "starting" | "running" | "failed";
 
 /** What a read found (S-21.6, S-21.9). */
 export type Status = "ok" | "empty" | "unreadable";

@@ -80,7 +80,7 @@ static CONFIG: Route = Route {
         description: "Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. \
             A key written in the file shows as \"***\" (a ${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. \
             The values in effect can differ from the file when it was changed by hand after the start. \
-            The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key. \
+            The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key, and that of server.public_tunnel gives the public address's state (off, starting, running or failed), its address while running and the reason while failed. \
             It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
         tag: Tag::Settings,
         marks: Marks::READ,
@@ -168,6 +168,9 @@ fn get_config(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         };
         match read {
             Ok(mut answer) => {
+                if let Some(entry) = answer.settings.get_mut("server.public_tunnel") {
+                    entry.tunnel = Some(gate.tunnel.report());
+                }
                 if let Some(entry) = answer.settings.get_mut("local.scan_dirs") {
                     // Answered in time whatever the drives do (S-19.41).
                     entry.folders = Some(Arc::clone(&gate.library).scan_folders(paths).await);

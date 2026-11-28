@@ -1,7 +1,7 @@
 //! `[server]` (S-2.21, S-2.28, S-2.29): where to listen, the key, loopback
 //! trust, home-network access, the request size limit, the log level
-//! (E-1.23), the request monitor (S-21.14) and the allowed websites
-//! (S-3.19), each defaulted
+//! (E-1.23), the request monitor (S-21.14), the allowed websites
+//! (S-3.19) and the public address (S-3.21), each defaulted
 //! and checked (S-2.4). The kinds and ranges are checked before by
 //! [`super::schema`].
 
@@ -29,6 +29,7 @@ pub(super) struct Server {
     cloud_models_url: Option<String>,
     request_monitor: Option<bool>,
     cors_origins: Option<Vec<String>>,
+    public_tunnel: Option<bool>,
 }
 
 /// `[server]` defaulted and checked; `bind` and `api_key` are `None` when
@@ -50,6 +51,8 @@ pub(super) struct Checked {
     pub(super) request_monitor: bool,
     /// `cors_origins`, default empty (S-3.19).
     pub(super) cors_origins: Vec<String>,
+    /// `public_tunnel`, default false (S-3.21).
+    pub(super) public_tunnel: bool,
 }
 
 impl Server {
@@ -93,6 +96,7 @@ impl Server {
             log_level,
             request_monitor: self.request_monitor.unwrap_or(true),
             cors_origins: self.cors_origins.unwrap_or_default(),
+            public_tunnel: self.public_tunnel.unwrap_or(false),
             cloud_models_url: self
                 .cloud_models_url
                 .map(|url| url.trim().to_owned())

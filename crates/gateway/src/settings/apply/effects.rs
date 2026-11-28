@@ -23,6 +23,8 @@
 //! - the scan folders (S-19.15): the library takes the new `[local]
 //!   scan_dirs` folders, the `--scan-dir` ones kept; the apply route then
 //!   has it look at the disk at once ([`Effects::scan_changed`]);
+//! - the public address, stopped when turned off (S-3.21; turning it on
+//!   starts it in step 2, `apply/routes.rs`);
 //! - `GET /admin/config`'s values in effect (S-2.6).
 //!
 //! A removed entry's model is unloaded once it answers nothing, its load
@@ -120,6 +122,11 @@ pub(crate) fn take_effect(
     gate.request_limit
         .store(after.request_limit, Ordering::Relaxed);
     gate.allowed_sites.set(&after.cors_origins);
+    // Turned off, the public address stops (S-3.21); turned on, it
+    // started in step 2.
+    if !after.public_tunnel {
+        gate.tunnel.stop();
+    }
     gate.profiles.set_defined(&after.profiles);
     gate.log_level.set(after.log_level);
     gate.monitor.set_enabled(after.request_monitor);

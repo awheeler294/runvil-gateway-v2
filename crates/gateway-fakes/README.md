@@ -1,7 +1,7 @@
 # gateway-fakes
 
-Fake outside services for the Gateway's tests (REQUIREMENTS R-46): three
-small programs the Gateway reaches only through settings a user could set,
+Fake outside services for the Gateway's tests (REQUIREMENTS R-46): small
+programs the Gateway reaches only through settings a user could set,
 and the library tests use to set them up and read what they received. It
 never depends on the `gateway` crate (`cargo test -p xtask` checks this).
 
@@ -42,6 +42,16 @@ never depends on the `gateway` crate (`cargo test -p xtask` checks this).
   files, each with its `digest`. Settings in `fake-github.json` list the
   releases and choose missing files, missing or wrong digests, redirects to an
   assets host on a second port, and any status (rate limits included).
+  `repo` makes it another repo's releases (`cloudflare/cloudflared`), and
+  `releases/latest` answers the first that is neither a draft nor a
+  prerelease.
+- **`fake-cloudflared`** stands in for Cloudflare's `cloudflared`, so no
+  test runs a real tunnel (S-3.21): copied where the Gateway keeps its own
+  copy (`cloudflared::install`) or served as the fake GitHub's release
+  file. Each run records its arguments, process id and a loopback "alive
+  port" that answers while it lives (`cloudflared.runs.jsonl`), prints a
+  `https://<name>.trycloudflare.com` line (or not), and runs until ended,
+  until `exit_after_ms`, or at most `lifetime_ms` (`cloudflared.json`).
 
 The two web fakes are started by tests with `--root <folder> --port 0`
 (`FakeServer`); each prints `listening on http://127.0.0.1:<port>` first and

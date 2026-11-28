@@ -2,9 +2,12 @@
 //! the key or the sign-in cookie (C-10.4); the cross-site check covers it
 //! (S-3.18). It takes no body. It runs one at a time with staging,
 //! reviewing and reverting, within its time limit (decision 13); past it,
-//! nothing is written.
+//! nothing is written. An edit that turns the public address on is
+//! applied only from the Settings page with its sign-in cookie, and the
+//! address starts before anything is written (S-3.21, [`tunnel_first`]).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::extract::Request;
@@ -24,7 +27,7 @@ use crate::settings::change_log::Action;
 use crate::settings::lock::Late;
 use crate::settings::revision;
 use crate::settings::stage::Place;
-use crate::settings::stage::review::by::By;
+use crate::settings::stage::review::by::{By, Kind};
 use crate::settings::stage::routes::{late, not_set_up, ok, server_error};
 
 /// How long an apply may take, waiting for another edit included: its
@@ -139,6 +142,11 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
             let cancelled = || edits.cancelled_since(ticket);
             let running = staging.live.get();
             let entries = services.view.report().settings(&var_os);
+            let started = AtomicBool::new(false);
+            let first = |staged: &crate::settings::Settings| {
+                let owner = caller.kind == Kind::Page;
+                tunnel_first(&services, &runtime, (staged, &running), owner, &started)
+            };
             let outcome = apply(
                 &Job {
                     place: Place {
@@ -157,11 +165,16 @@ fn post_apply(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
                         entries: &entries,
                         state_file: &staging.state_file,
                         profile: running_profile.as_deref(),
+                        first: &first,
                     }),
                 },
                 &write::go,
-            )
-            .map_err(Ok)?;
+            );
+            // Nothing was written: a public address this apply started stops.
+            if outcome.is_err() && started.load(Ordering::SeqCst) {
+                services.tunnel.stop();
+            }
+            let outcome = outcome.map_err(Ok)?;
             // Step 4, under the lock, so the next edit sees it in effect; the
             // removed entries' unloads start here, so a request that stops
             // waiting cannot drop them (S-10.27).
@@ -246,5 +259,39 @@ fn refused(refusal: Refusal) -> Response {
         )
         .into_response(),
         Refusal::Late => late("applying the settings edit", &Late::TimedOut),
+        Refusal::SignInRequired => ApiError::tunnel_owner_only().structured().into_response(),
+        Refusal::ReloadFailed(reason) => {
+            server_error("apply_reload_failed", &reason, reason.clone())
+        }
     }
+}
+
+/// Step 2 for the public address (S-3.21): when the staged settings
+/// `staged` have it on and it is not running (`running` being the
+/// settings in effect), an edit that turns it on needs the sign-in cookie
+/// (`owner`), and it is started now, so a failure writes nothing;
+/// `started` then says so. A key leaves one that failed as it is: only the
+/// owner starts it again.
+fn tunnel_first(
+    gate: &Arc<Gate>,
+    runtime: &tokio::runtime::Handle,
+    (staged, running): (&crate::settings::Settings, &crate::settings::Settings),
+    owner: bool,
+    started: &AtomicBool,
+) -> Result<(), Refusal> {
+    if !staged.public_tunnel || gate.tunnel.is_up() {
+        return Ok(());
+    }
+    if !owner {
+        return if running.public_tunnel {
+            Ok(())
+        } else {
+            Err(Refusal::SignInRequired)
+        };
+    }
+    runtime.block_on(gate.tunnel.start(gate)).map_err(|why| {
+        Refusal::ReloadFailed(format!("the public address could not start: {why}"))
+    })?;
+    started.store(true, Ordering::SeqCst);
+    Ok(())
 }

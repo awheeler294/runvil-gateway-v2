@@ -268,6 +268,10 @@ pub(crate) struct Entry {
     /// only for `local.scan_dirs`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) folders: Option<Vec<crate::library::disk::scan_report::Folder>>,
+    /// The public address's `state`, `address` and `error` (S-3.21);
+    /// only for `server.public_tunnel`.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub(crate) tunnel: Option<crate::tunnel::Report>,
 }
 
 /// The shape of a setting's value: any JSON value.

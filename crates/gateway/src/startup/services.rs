@@ -309,6 +309,21 @@ pub(super) fn named_keys(places: &Places) -> Arc<crate::auth::named_keys::NamedK
     ))
 }
 
+/// The public address (S-3.21), off, keeping `cloudflared` in
+/// `<home>/.runvil/cloudflared` and downloading it from GitHub at
+/// `RUNVIL_GITHUB_API_URL` (tests), else GitHub itself.
+pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
+    let api = std::env::var("RUNVIL_GITHUB_API_URL").ok();
+    Arc::new(crate::tunnel::Tunnel::new(places.cloudflared_dir(), api))
+}
+
+/// What starts once serving: the cloud model sheet's refresh (E-1.23)
+/// and, when on in the file, the public address (S-3.21).
+pub(super) fn serving_started(gate: &Arc<crate::http::Gate>, settings: &settings::Settings) {
+    gate.sheets.start();
+    gate.tunnel.launch(gate, settings.public_tunnel);
+}
+
 /// Starts the background start-up work (S-1.1 steps 6 to 8): the
 /// llama.cpp side, then the profile's models. The loads learn the model
 /// server program first. `started` is marked done when the work ends (the

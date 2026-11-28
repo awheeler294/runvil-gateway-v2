@@ -15,7 +15,10 @@
 //!    (OVERNIGHT-DECISIONS.md 366) and no `"***"` written as a key
 //!    (decision 377). With keys staged, the store must be readable and the
 //!    key file not damaged (S-2.13).
-//! 2. (The home-network listener is part 26f.)
+//! 2. Changes that can fail are tried first, through [`Running::first`]:
+//!    turning the public address on needs the sign-in cookie, then it
+//!    starts (S-3.21); a failure writes nothing. (The home-network
+//!    listener is part 26f.)
 //! 3. Just before writing, nothing is written when a revert cancelled the
 //!    apply or the request stopped waiting. The files are written as
 //!    [`write`](mod@write) says; an apply cut short by a stop is finished or undone at
@@ -80,6 +83,9 @@ pub(crate) struct Running<'a> {
     pub(crate) state_file: &'a Path,
     /// The profile running.
     pub(crate) profile: Option<&'a str>,
+    /// Step 2: tries what can fail, given the settings the staged file
+    /// gives, before anything is written.
+    pub(crate) first: &'a dyn Fn(&Settings) -> Result<(), Refusal>,
 }
 
 /// An apply's outcome and, when an edit was applied, the settings the
@@ -131,6 +137,12 @@ pub(crate) enum Refusal {
     Cancelled,
     /// The request's time limit passed before anything was written.
     Late,
+    /// 403 `sign_in_required`: the edit turns the public address on and
+    /// the caller has no sign-in cookie (S-3.21).
+    SignInRequired,
+    /// 500 `apply_reload_failed`: a change could not take effect (step
+    /// 2); why.
+    ReloadFailed(String),
 }
 
 /// Clears the progress summary when the apply ends, unless another task's
@@ -207,6 +219,9 @@ pub(crate) fn apply(
     }
     // The rows the review shows, worked out before the staged files go.
     let changes = rows(job)?;
+    if let Some(running) = &job.running {
+        (running.first)(&settings)?;
+    }
     if (job.cancelled)() {
         return Err(Refusal::Cancelled);
     }

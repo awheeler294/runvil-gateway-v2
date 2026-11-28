@@ -128,6 +128,7 @@ fn entry(value: Value) -> Entry {
         hint: None,
         cache: None,
         folders: None,
+        tunnel: None,
     }
 }
 

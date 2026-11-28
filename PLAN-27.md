@@ -519,3 +519,124 @@ Fixes after the 18.3/18.4 review:
 - A background save of when keys were last used never makes the state
   folder again if it was removed meanwhile (it only warns); found because
   a test's temporary folder came back after the test ended.
+
+## Done: the public address (milestones 18.5 and 18.6)
+
+What the Gateway now does (feature 27):
+- `[server] public_tunnel` (off by default) gives the Gateway a temporary
+  public address: it runs Cloudflare's `cloudflared` as a quick tunnel
+  (`tunnel --no-autoupdate --url http://127.0.0.1:<port>`) to a loopback
+  listener used for nothing else, and takes the first
+  `https://<name>.trycloudflare.com` it prints (30 s limit).
+- Only the owner turns it on: staging (dry runs and imports included) or
+  applying an edit that turns it on without the sign-in cookie is 403
+  `sign_in_required`, S-3.21's message, nothing staged or applied. A key,
+  a named key by its scope, or Workshop's panel may turn it off, or keep
+  it on while staging something else. The first-run file never turns it
+  on; nothing starts it by itself.
+- Apply: turning it on starts it before anything is written (step 2);
+  a failure is 500 `apply_reload_failed`, `the public address could not
+  start: <reason>`, nothing written and the edit still staged; a write
+  that then fails stops it again. Turned off, it stops at once. On in the
+  file, it starts at each start (a failure leaves `failed`, a log line,
+  and the Gateway serves on). If `cloudflared` ends later, `failed` with
+  the reason and a log line; not restarted until the next start, or an
+  apply by the owner.
+- Through its listener every request needs the key (named keys by their
+  scope), even `/health`; never the sign-in cookie or loopback trust;
+  routes for this computer give a bare 403 (the identity proof included);
+  only the public name is admitted in `Host` (letter case ignored, `:443`
+  allowed). Every answer carries the S-3.20 headers. Its origin passes
+  S-3.18 while it runs, with no cross-site permission and no cookie.
+- `GET /admin/config`: `server.public_tunnel` adds `state` (`off`,
+  `starting`, `running`, `failed`), `address` and `error`.
+- It stops at the stop sequence (S-1.24, `startup/stop.rs`) and runs in a
+  job object of its own whose handle only the Gateway holds, so it ends
+  with the Gateway however the Gateway ends (tested by killing it).
+- 18.6: the first turn-on downloads the latest release's file for this
+  computer (`cloudflared-windows-amd64.exe`, `-386.exe`,
+  `cloudflared-linux-amd64`, `-arm64`) from GitHub (`RUNVIL_GITHUB_API_URL`
+  in tests) with llama.cpp's client limits, into
+  `<home>/.runvil/cloudflared/download/`, checks it against the SHA-256 in
+  the release notes' "SHA256 Checksums" list, and only then moves it to
+  `<home>/.runvil/cloudflared/cloudflared.exe`; any failure leaves no
+  program. Test builds never download from off this computer. The
+  `cloudflared/` folder is a place the test safeguard checks.
+- `cloudflared` is Apache-2.0, downloaded and run, never linked (R-10).
+
+What was read for decision 617 (2026-11-28): github.com/cloudflare/
+cloudflared/releases/latest (release 2026.11.2): the file names above and
+the "SHA256 Checksums:" list, `<file name>: <sha256>` per line; and
+Cloudflare's quick-tunnel page (developers.cloudflare.com, cloudflare-one
+.../do-more-with-tunnels/trycloudflare/, both addresses): only the command
+`cloudflared tunnel --url http://localhost:8080`; it does not quote the
+line that reports the address, so the Gateway looks for the address on
+any line.
+
+Proposed decisions (approved by the conductor with the plan): the latest
+release; the checksum from the release notes; the download counts within
+the apply's 60 s limit (a download that finished and passed its check
+is kept, with its record, even if the apply then answers late; one cut
+short or failing leaves no program and no download folder); a failed
+tunnel is started again only by an apply from the owner. Also: `:443` is
+accepted in `Host`; `/health` needs the key through the public address
+(the owner's rule for tonight).
+
+Files: new area `tunnel.rs`, `tunnel/address.rs`, `tunnel/download.rs`,
+`tunnel/run.rs`, `tunnel/listener.rs` (+ tests); `main.rs`, `http.rs`
+(`Listener::Public`, key only, the `Host` check), `http/trust.rs`
+(`Site::Public`), `http/gate.rs`, `http/error.rs`, `settings.rs`,
+`settings/server.rs`, `settings/stage.rs`, `settings/stage/refusals.rs`,
+`settings/stage/routes/write.rs`, `settings/apply.rs`,
+`settings/apply/routes.rs` (step 2), `settings/apply/effects.rs`,
+`settings/view/entries.rs`, `settings/view/report.rs`,
+`settings/view/routes.rs`, `startup.rs` (`connections` made visible to the
+area), `startup/services.rs`, `startup/stop.rs`, `startup/places.rs`,
+`startup/places/files.rs`, `crates/gateway/README.md`; fakes: new
+`fake-cloudflared` (`gateway-fakes/src/cloudflared.rs`), `fake-github`
+gains `repo` and `releases/latest`; outside tests
+`security/public_address.rs`, `security/public_download.rs`.
+`not-yet-built.txt`: S-3.22 and S-3.18 removed, S-2.31 removed; S-2.6,
+S-3.4, S-3.5 no longer name the public address; S-3.21 shortened to Linux
+(untried) and macOS (its release is a `.tgz`).
+
+Left: the Settings > Security screen's public-address part (18.9, after
+the sketch); macOS and Linux.
+
+Fixes after the 18.5/18.6 review:
+- The address is taken only from a line that is no error line (no `ERR`,
+  `error` or `failed`, and no quote before the address) and only when
+  its name is one quick-tunnel label with a dash inside (never `api`,
+  `www` or another one-word name), so a failure naming
+  `https://api.trycloudflare.com` never shows `running` or admits that
+  `Host`. The stand-in can print such lines first (`lines`).
+- Through the public address the key is checked before any route is
+  looked for: without a valid key every path and method is the 401,
+  unknown paths, wrong methods, `OPTIONS` and routes for this computer
+  included; with it, the usual 404, 405 and bare 403. There is no
+  preflight and no cross-site permission through it (proposed decision:
+  "no preflight through the public address"). Requests not naming the
+  public address (HTTP/1.0 with no `Host`, an absolute target naming
+  another host, two `Host` headers) are refused.
+- The download trusts only GitHub: `RUNVIL_GITHUB_API_URL` is used only
+  when it is on this computer (test builds: only then; release builds:
+  else GitHub itself, with a warning); the file must be https on
+  `github.com`, `objects.githubusercontent.com` or
+  `release-assets.githubusercontent.com` (an address on this computer
+  only with a stand-in API), and redirects are followed only there, at
+  most 5. After a checked download its SHA-256 is recorded beside it
+  (`cloudflared.exe.sha256`) and the program is checked against it
+  before each start; missing, without a record or not matching, both are
+  removed and it is downloaded again, checked. (llama.cpp's download
+  honours any `RUNVIL_GITHUB_API_URL` in every build and follows
+  reqwest's default redirects: the same gap, reported, not fixed.)
+- Stopping never waits: `cloudflared` is ended at once by its job and
+  handle (a thread looks for it to be gone), and a stop while it starts
+  ends it at once instead of after the 30 s wait for the address.
+- LATER.md: check `cloudflared`'s Windows signature; slow down repeated
+  wrong-key tries from the internet.
+- Files: `tunnel/address.rs`, `tunnel/download.rs`, `tunnel/run.rs`,
+  `tunnel.rs`, `http.rs` (+ tests); `gateway-fakes` `cloudflared.rs`
+  (`lines`, the record); outside new `security/public_requests.rs`, more
+  in `public_download.rs`.
+- Re-check fixes: a start that a stop overtook never lets go of a newer start's `cloudflared` (it is cleared only by its own, current start, under one lock with the new state), and a stop during the start-up start leaves the state `off` with no error (only a start that failed by itself is `failed`); hyper's bare 400 for a malformed request line through the public address is tested (no body).

@@ -13,3 +13,5 @@ on what's new. Newest last.
   A named key is now "read" (look and chat), "stage" (propose settings) or "admin" (everything); the Gateway refuses anything above a key's level before it runs, and remembers when each key was last used.
 - **18.4, features 37 and 27: what a "stage" key may stage, and who staged what.**
   A stage key can never send a key (a connection it adds waits for you to enter the key, marked "needs a key"), can undo only its own staged changes, and the review and change log name the key that staged each change.
+- **18.5 and 18.6, feature 27: the public address through Cloudflare, behind the scenes.**
+  Off unless you turn it on yourself (by hand in gateway.toml, or from Settings opened in a browser, then Apply); a program with a key can only turn it off. Through it, nothing answers without a key; the first turn-on downloads Cloudflare's program, checked against its published checksum, and it stops when turned off or when the Gateway stops. Its switch comes with the Security screen, after your OK.

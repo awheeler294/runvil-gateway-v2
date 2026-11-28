@@ -380,6 +380,7 @@ impl Places {
             ),
             place("change log", &self.config_log()),
             place("named API keys file", &self.api_keys_file()),
+            place("cloudflared folder", &self.cloudflared_dir()),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
             place("models folder", &self.models_dir),
