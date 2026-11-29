@@ -1,0 +1,112 @@
+# Feature 12, the rest: per-model load settings and model server options (sprint 19)
+
+Planned by a planning helper on 2026-11-28, approved by the conductor. The
+roadmap guessed 2 to 3 sessions; the plan is six build milestones and one
+real-model check. Milestone numbers may shift if a fix needs one of its own.
+
+Today the command line is built in `crates/gateway/src/llama/options.rs`
+(called from `llama/load.rs`); the help is read in `llama/help.rs`; the keys
+are checked in `settings/keys/local_model.rs` and `settings/values.rs`;
+`LocalModel` (`settings/model.rs`) does not yet keep `extra_args`, `env`,
+`chat_template`, `n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram` or
+`memory_mapping`. The `extra_args` checks (`llama/extra_args.rs`) and the
+template check (`llama/template_check.rs`) exist.
+
+Out-of-date lines in not-yet-built.txt, to correct in 19.3 after checking
+the code: S-11.5 and S-11.11 (refusing `--parallel` and `--slot-save-path`
+is built, `extra_args/managed.rs`); S-11.11 (the folder is
+`.runvil/runtime/llama-slots` since decision 87); S-11.2 (check against what
+26c built).
+
+## The conductor's rulings (2026-11-28)
+
+1. Layers set in `extra_args` (`-ngl`, `--gpu-layers`, `--n-gpu-layers`,
+   `--fit`, `-fit`): S-11.6 says they count as layers chosen by hand, which
+   means no plan and no fitting, so the Gateway passes none of its own layer
+   or `--fit` options then (and `extra_args` win anyway, S-11.3).
+2. S-10.5 to S-10.7 belong to feature 11, but S-11.7 needs them: their
+   load-settings parts are built here; their status and progress parts stay
+   with feature 11.
+3. Retrying a failed `--help` read is not built: the spec reads the help once
+   per program file. It stays on LATER.md and is asked of the owner
+   ("Waiting for you").
+4. Proposed decision, accepted: S-11.9's batch size uses the model's request
+   slots; with `parallel` left out, S-11.14's `default_parallel_slots`.
+
+## 19.3 `extra_args` and `env` reach the model server
+
+- `extra_args` last and winning (S-11.3); each option the Gateway adds is left
+  out when `extra_args` already set it: S-11.4 `-c`/`--ctx-size`, S-11.6
+  layers (ruling 1), S-11.8 `-fa`/`-ctk`/`-ctv`, S-11.25, S-11.11
+  `--metrics`/`--context-shift`, S-11.19 `--chat-template*`. `env` in
+  S-11.23's order; `CUDA_VISIBLE_DEVICES=-1` skipped when `env` sets it
+  (S-11.6). S-13.35 reads the model's `env` and `extra_args`. A test that
+  `--kv-unified` is never passed (S-11.26).
+- Files: `settings/model.rs`; `llama/options.rs` split into `llama/options/`
+  (inside the area); `gateway-fakes/src/llama/run.rs` records only the
+  variables a test names, never the whole environment.
+- Tests: s11_3_, s11_23_, s11_24_, s11_25_, s11_6_, s11_8_, s11_11_, s11_26_,
+  s1_7_; outside in `tests/llama/command_settings.rs` and
+  `tests/models/options.rs`.
+- Lines closed: S-11.11, S-11.23, S-11.24, S-11.25, S-11.26 (where fully built).
+
+## 19.4 Batch sizes, memory mapping, start refusals
+
+- S-11.9; S-11.10 except its "wholly on a card of its own" branches; S-11.13's
+  fallback for these options; S-11.17's messages.
+- Files: `llama/options/`, `llama/help.rs`, `llama/output.rs`; the fake gets a
+  control to print a refusal line and exit at start, if it has none.
+- Lines closed: S-11.9, S-11.17. Left for 13 (fitting): S-11.12, S-11.10's
+  card branches.
+
+## 19.5 Chat templates at load
+
+- S-11.18: the file written under `runtime/chat-templates`, rewritten only
+  when its text changes, a warning if it can't be written, deleted whenever
+  the model stops. S-11.21: the check before every load, before anything is
+  unloaded to make room, 400 `invalid_chat_template`. S-11.22's route.
+- Files: `llama/load.rs`, `llama/server/stopping.rs`, `llama/template_check/`;
+  `cargo xtask docs`.
+- Lines closed: S-11.18, S-11.20, S-11.21, S-11.22. S-11.19's Gemma 4 part
+  stays partly built until S-6.20 (feature 16).
+
+## 19.6 `GET /admin/llama/options`
+
+- S-11.14, option descriptions read from the help (`llama/help/`), and S-11.13's
+  part that feeds the route; route in `llama/routes.rs`; docs and the page's
+  type check.
+- Tests: s11_14_ inside; outside `tests/llama/options_route.rs`.
+- Lines closed: S-11.13, S-11.14.
+
+## 19.7 Load settings on the load route
+
+- The load route takes S-11.1's "yes" keys; S-11.2's 400
+  `invalid_load_settings` listing every problem; S-11.7 with its loose
+  whole-number reading; S-10.29 on the load route; S-10.6 remembering, with
+  roll-back when a call fails; S-10.27 forgetting; S-10.28's refusal parts.
+- Files: `llama/loads.rs` and `llama/loads/routes.rs` split (new
+  `loads/body.rs`, `llama/models/remembered.rs`).
+- Lines closed: S-10.6, S-11.7.
+
+## 19.8 `reload_required` by command line, and the model's details
+
+- S-11.3's last sentence: two loads are the same when command line and
+  environment are the same (today `llama/models/launched.rs` compares
+  settings). S-10.7's restart on the load route. S-9.17's `load_settings`
+  (`gpus` and `tensor_split` null until 13).
+- Lines closed: S-11.3 and S-11.1 except the keys of sections 6, 12, 14, 15, 22.
+
+## 19.9 Real-model check (alone; never with quick tests)
+
+Real llama-server with `extra_args`, `env`, a template written at launch, a
+refused option (S-11.17), and the real help read for S-11.14. The pinned
+llama.cpp download (well under 3 GB) into a temporary folder.
+
+## Left partly built after feature 12
+
+13 (fitting): S-11.4, S-11.6, S-11.8's out-of-memory retries and estimates,
+S-11.10, S-11.12, S-10.29. 18: S-11.5's queue. 19/14: S-1.7's projector.
+16: section 6's keys. 11: S-10.5's progress and status. 36: S-11.8's
+Settings page part.
+
+No screen is needed: one model's settings screen (S-20.30) is feature 36's.
