@@ -754,3 +754,16 @@ the spec's wording on every system, and with several cards all visible ones
 must be suitable (D9); Vinnie's finer splitting rules are kept (D8); the
 WebSocket message limit is raised to 24 MiB so an over-size append gets its
 error instead of a dropped connection (D12).
+
+## Done: the sketch of speech models in Profiles (milestone 20.2)
+
+Drawn first (the conductor's ruling on the order), 2026-11-29:
+`sketches/profiles-speech.html`, in the approved Profiles sketch's look, with
+nine cases to jump to: the "speech" tag on a card; the tick list with each
+speech model's role in plain words; the hint when the fast model is unticked
+while an accurate one is ticked (`runvil-gateway#29`); a fast model alone;
+an accurate one with no fast one; a second fast one; saved and waiting for
+Apply; the Gateway's own refusal; no speech models. Its four questions are on
+the "Waiting for you" list (HANDOFF.md). `sketches/MISSING-FROM-MOCK.md` has
+the three page parts. No Gateway code changed. Sprint 20 was then paused by
+the owner (weekly usage); 20.1 is next.

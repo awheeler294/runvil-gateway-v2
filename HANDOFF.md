@@ -1,57 +1,106 @@
-# Handoff: sprint 20 (dictation) is under way (started 2026-11-29, about 9 AM)
+# Handoff: sprint 20 (dictation) is paused after 20.2; restart it at 20.1 (written 2026-11-29, about 11:30 AM)
 
-Read CLAUDE.md first. Sprint 19 (models and requests) is finished: milestones
-19.1 to 19.15, all pushed with every check passing and a release built.
+Read CLAUDE.md first. **The owner stopped sprint 20 on 2026-11-29 to save
+weekly usage (it was at 50%) and restarts it after the weekly reset
+(2026-12-04).** The new session is still **sprint 20**: carry on with its
+milestone numbers (20.1, 20.3, 20.4, …; 20.2 is done).
 
-**The owner's order change (2026-11-29):** sprint 20 is **dictation
-(feature 32), ported from Vinnie's voice code** (spec D-153, R-95). Then:
-sprint 21 Gemini (29a-3), sprint 22 Vinnie's extras (39 Agent tools, plus
-the General screen under Settings, decision 622, with the Stop button),
-sprint 23 the quality check, sprint 24 the installer (ROADMAP-ORDER.md
-"Today's sprints"). Milestones are 20.1, 20.2, …, each naming its feature,
-with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
+Sprint 19 (models and requests) is finished: milestones 19.1 to 19.15, all
+pushed with every check passing and a release built.
 
-## Sprint 20 so far
+**The owner's order (2026-11-29):** sprint 20 is **dictation (feature 32),
+ported from Vinnie's voice code** (spec D-153, R-95). Then: sprint 21 Gemini
+(29a-3), sprint 22 Vinnie's extras (39 Agent tools, plus the General screen
+under Settings, decision 622, with the Stop button), sprint 23 the quality
+check, sprint 24 the installer (ROADMAP-ORDER.md "Today's sprints").
 
-- **Vinnie's files:** exactly R-95's 226 files, at commit 52fd92d, are in
-  `C:\Users\cleanroom\Documents\old-gateway-r95\` (outside the repo, never
-  committed). Helpers read the old code only there and never fetch anything
-  from the old Gateway. OLD-GATEWAY-READS.md lists every file, and the
-  other old-Gateway code those files lean on, which is NOT read (the
-  owner's answer, 2026-11-29: read none). **When dictation is finished,
-  delete that folder** (the owner, 2026-11-29); OLD-GATEWAY-READS.md keeps
-  the record.
-- **The owner's other answers (2026-11-29):** one new code area, `speech`,
-  inside the Gateway program is approved for the voice code; the handover
-  point is 80% of the context for good (CLAUDE.md changed).
-- **This sprint's extra rules (the owner, 2026-11-29):** keep the code as
-  small and simple as the spec allows, and each reviewer checks specifically
-  for unnecessary code; never wait for the owner (questions go to "Waiting
-  for you"); page parts not in the mock are sketched first and built behind
-  the scenes meanwhile; check the weekly usage before each milestone and
-  stop safely at 95%.
-- **The owner's decision 623 (2026-11-29), a small page addition, no sketch
-  needed:** Settings > Engines gets, below llama.cpp, a short note listing
-  the engines planned for later (SGLang, vLLM, AMD's NPU engine), "coming in
-  a later version", fitted into the current look. Build it with the next
-  milestone that touches the page. For the engines sprint (33): the list
-  then shows every engine, the ones that can't run on this computer greyed
-  out with a short reason (ROADMAP-MENU.md feature 33). SPEC-QUESTIONS row 70.
-- **The owner's decision 624 (2026-11-29), a naming change:** Settings >
-  Secrets is renamed **"API Keys"** (as Cursor calls the keys for
-  providers): the menu item, the heading and every place the page says
-  "Secrets" for that screen, links to it included. Security's named keys
-  stay as they are for now (the owner decides later). The screens are
-  otherwise as approved; the routes (`/admin/secrets`) keep their names.
-  Build it with the next milestone that touches the page. SPEC-QUESTIONS
-  row 71.
-- **The owner's decision 625 (2026-11-29):** yes to all seven
-  recommendations of PLAN-32.md's questions 1 to 7 (they are written out in
-  its "conductor's rulings"); for the real-speech check (20.13) the speech
-  files and whisper.cpp's `jfk.wav` may be fetched once into a temporary
-  folder that is deleted afterwards (CLAUDE.md's reading list has the
-  recording, for tests only).
-- Milestones done: none yet (see SPRINT-20-BUILDS.md once it exists).
+## Exactly where dictation stands
+
+**No Gateway code has changed yet.** Nothing of dictation is built; the
+release build is still sprint 19's (19.15). `not-yet-built.txt` is
+unchanged. What exists:
+
+1. **The plan: PLAN-32.md**, accepted, 13 milestones (20.1 to 20.13), with
+   "The conductor's rulings" at its top. The owner answered its questions 1
+   to 7 (decision 625: yes to every recommendation), so builders never
+   choose again. Read the whole file before starting a builder.
+2. **Vinnie's files:** exactly R-95's 226 files, at commit 52fd92d, are in
+   `C:\Users\cleanroom\Documents\old-gateway-r95\` (outside the repo, never
+   committed; if the folder is gone, fetch it again the way
+   OLD-GATEWAY-READS.md describes: only those paths, without signing in).
+   Helpers read the old code only there and never fetch anything from the
+   old Gateway. OLD-GATEWAY-READS.md lists every file and the other
+   old-Gateway code those files lean on, which is NOT read (the owner's
+   answer: read none). So far only the plan helper and the conductor opened
+   old files (listed below); fill the "Read by" column as builders report.
+   **When dictation is finished, delete that folder and check it is gone**
+   (the owner, 2026-11-29); OLD-GATEWAY-READS.md keeps the record.
+3. **Milestone 20.2 is done:** the sketch `sketches/profiles-speech.html`
+   (speech models in Profiles) and its lines in
+   `sketches/MISSING-FROM-MOCK.md`. It waits for the owner's OK (see
+   "Waiting for the owner"). Until then 20.12 builds only the Engines note
+   and the API Keys rename.
+4. **Next: milestone 20.1** (settings in effect, `speech` and `endpoints`
+   in `/admin/status`, the model-list hook, the live route's 400/503, the
+   cross-site test; all fresh, no old code needed), then 20.3, 20.4 and on
+   in PLAN-32.md's order. The first build the owner can try in Workshop
+   comes after 20.10; 20.13 is the real-speech check and the wrap-up.
+
+**Old files opened so far (2026-11-29).** The plan helper, for PLAN-32.md:
+every `.rs` under `stt/{whisper-ffi,engine,backend-whisper,api}/src` for its
+doc header, constants and greps, and line counts of all 226; read in full or
+in large part: `stt/README.md`, the four `Cargo.toml` and `build.rs`, both
+`AGENTS.md`; whisper-ffi `lib.rs`, `library.rs`; engine `lib.rs`,
+`engine.rs`, `policy.rs`; backend-whisper `lib.rs`, `model.rs`; api `lib.rs`,
+`service.rs`, `artifacts.rs`, `generation.rs`, `generation-snapshot.rs`,
+`generation-lease.rs`, `status.rs`, `model.rs`, `admission.rs`,
+`realtime.rs`, `realtime/` `route.rs`, `query.rs`, `route-errors.rs`,
+`registry.rs`, `session.rs`, `wire.rs`, `realtime/session/state.rs` and
+`items.rs`, `realtime/wire/client.rs`, `api/tests/it/main.rs`, the
+`realtime/*.json` fixtures and `audio/pcm16le-24khz.json`;
+`config/src/config/stt.rs` (outline), `whisper_rows.rs`, `whisper_auto.rs`;
+`app/tests/it/realtime_stt/authentication.rs` and greps of its siblings;
+parts of both workflows. The conductor: the four `Cargo.toml`, the four
+`build.rs`, `runner/stt_tests.rs`, the first lines of `whisper_auto.rs` and
+`boot_speech_tests.rs`, and greps of imports across all 226.
+
+## The owner's decisions of 2026-11-29 (all recorded where they belong)
+
+- **The `speech` code area** inside the Gateway program is approved for the
+  voice code. **The handover point is 80%** of the context, for good
+  (CLAUDE.md).
+- **This sprint's extra rules:** keep the code as small and simple as the
+  spec allows, and each reviewer checks specifically for unnecessary code;
+  never wait for the owner (questions go to "Waiting for you"); page parts
+  not in the mock are sketched first and built behind the scenes meanwhile;
+  check the weekly usage before each milestone and stop safely at 95%.
+- **Decision 623, a small page addition, no sketch needed:** Settings >
+  Engines gets, below llama.cpp, a short note listing the engines planned
+  for later (SGLang, vLLM, AMD's NPU engine), "coming in a later version",
+  fitted into the current look; built in 20.12. For the engines sprint
+  (33): the list then shows every engine, the ones that can't run on this
+  computer greyed out with a short reason (ROADMAP-MENU.md feature 33).
+  SPEC-QUESTIONS row 70.
+- **Decision 624, a naming change:** Settings > Secrets is renamed **"API
+  Keys"** (as Cursor calls the keys for providers); Security's named keys
+  stay as they are for now (the owner decides later); the screens are
+  otherwise as approved; the routes (`/admin/secrets`) keep their names;
+  the address becomes `#/settings/api-keys` (the conductor's call, as
+  decision 622 did for General). Built in 20.12, which lists the words and
+  the browser tests that read them. SPEC-QUESTIONS row 71.
+- **Decision 625:** yes to all seven recommendations of PLAN-32.md's
+  questions 1 to 7. For the real-speech check (20.13) the speech files
+  (about 0.65 GB) and whisper.cpp's `jfk.wav` may be fetched once into a
+  temporary folder that is deleted afterwards (CLAUDE.md's reading list has
+  the recording, for tests only).
+- **The conductor's two calls (told to the owner):** `/admin/status` gets
+  its `endpoints` list whole in 20.1 (S-10.24); quick tests use a scripted
+  stand-in for whisper through a test-only switch that release builds
+  ignore (`RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN`).
+- Still to write as the milestones reach them: SPEC-QUESTIONS rows for
+  PLAN-32.md section 5's differences (D5 to D10, D12) and for whether
+  Workshop's own fixture files have moved on; the new libraries, named with
+  license and reason, once 20.4 and 20.10 add them.
 
 ## Done in sprint 19 (build notes in SPRINT-19-BUILDS.md)
 
@@ -110,19 +159,20 @@ Recorded in the plans' rulings and Done sections; the main ones:
 
 ## How the conductor works (keep doing this)
 
-- Helper rules and the push script are in sprint 20's scratchpad:
-  `C:\Users\CLEANR~1\AppData\Local\Temp\claude\c1cf0170b4415f4d\10f8a8f2-6ae6-462b-8831-6395a53150aa\scratchpad\`
-  (`helper-rules.md`, which says sprint 20 and holds the R-95 rules, and
-  `push.sh`). Copy both into the new scratchpad and change the sprint
-  number. If that folder is gone, sprint 19's copies are in
-  `C:\Users\CLEANR~1\AppData\Local\Temp\claude\48ab2436f134f3cc\9587626b-57ff-4dce-8862-dc00a3995764\scratchpad\`
-  and older ones in
-  `C:\Users\cleanroom\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_8bbc303f-167f-4c1d-9d5a-28af70de52e8\`;
-  then add this sprint's rules by hand: run `npm run test:unit` after any
-  route change (`web/tests/try-it-guard.test.ts` lists every route's Try it
-  verdict); keyless routes go in `tests/access.rs`'s `keyless` list; any
-  loading or `llama/` change runs the whole `llama` and `models` conformance
-  files; the related files list includes `serving`, `access`, `routes`; a
+- **Helper rules:** `HELPER-RULES.md` in the repo root (sprint 20's, with
+  the R-95 rules and the reviewers' "unnecessary code" list). Give every
+  helper that file's path first. A copy and `push.sh` are also in sprint
+  20's scratchpad, which may be gone by the restart:
+  `C:\Users\CLEANR~1\AppData\Local\Temp\claude\c1cf0170b4415f4d\10f8a8f2-6ae6-462b-8831-6395a53150aa\scratchpad\`.
+  If it is, write `push.sh` again in the new scratchpad: `set -e`, `cd` to
+  the repo, then in order `cargo clippy -p gateway --release --all-features
+  -- -D warnings`, `git push origin main`, `cargo build --release --locked
+  -p gateway --bin runvil-gateway`, each announced with an
+  `=== <step> (<time>)` line, and a last `=== ALL-DONE`. Also keep doing:
+  run `npm run test:unit` after any route change
+  (`web/tests/try-it-guard.test.ts` lists every route's Try it verdict);
+  keyless routes go in `tests/access.rs`'s `keyless` list; any loading or
+  `llama/` change runs the whole `llama` and `models` conformance files; a
   builder that changes what an existing route answers names the browser
   test files that read it.
 - push.sh runs the pre-push hook (every check in CLAUDE.md), the release
@@ -141,6 +191,15 @@ Recorded in the plans' rulings and Done sections; the main ones:
 
 ## Waiting for the owner
 
-Nothing waiting for the owner. Open for the spec side (no answer needed):
-SPEC-QUESTIONS rows 57 to 69. To pass on: REPORT-TO-OTHERS.md row 5 (a
-misleading comment in the Harness client).
+1. **The sketch of speech models in Profiles**
+   (`sketches/profiles-speech.html`): the owner's OK, and its four
+   questions, each with the recommendation: (1) the card's tag says plain
+   "speech"; (2) the roles read "Fast: types while you speak" and
+   "Accurate: corrects afterwards", with the file's words `interim` and
+   `final` small beside; (3) ticking an accurate model with no fast one
+   ticks nothing and shows a hint; (4) ticking a second fast (or accurate)
+   model takes the other one's place, with a line saying so.
+
+Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 71. To
+pass on: REPORT-TO-OTHERS.md row 5 (a misleading comment in the Harness
+client).

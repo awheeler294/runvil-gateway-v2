@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch: speech models in Profiles (feature 32, dictation)</title>
+<style>
+  /* Copied from the approved sketch profiles.html (decision 538), which took its colours, sizes and pieces from the
+     owner's mock (promptforge_gateway_ui.html: its Profiles view, .profile-card, .active-badge, .pm chips, .dl small
+     "Activate", .back "Edit", .add-model "＋ New profile"). Only the block marked "new for speech models" is added. */
+  :root{
+    --bg:#0d0e12; --panel:#131520; --panel-2:#171a26; --panel-3:#1c2030;
+    --line:#262b3a; --line-soft:#20242f;
+    --text:#eceef4; --dim:#9aa2b4; --faint2:#697082;
+    --accent:#ff8a1e; --accent-dim:#8a4f16;
+    --good:#4bbf73; --blue:#4d8dfe; --warn:#e8b06a; --bad:#e06a6a;
+    --r-sm:9px; --mono:ui-monospace,Menlo,Consolas,monospace; font-size:14.5px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;color:var(--text);padding-bottom:40px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1000px 500px at 80% -12%,rgba(232,161,58,.08),transparent 60%),var(--bg);}
+  button,input{font-family:inherit;}
+  code{font-family:var(--mono);font-size:.92em;}
+
+  /* ---------- sketch notes and controls (not part of the page) ---------- */
+  .sketch{font-size:12.5px;color:var(--dim);border:1px dashed #4a5270;border-radius:var(--r-sm);padding:10px 14px;margin:14px 12px 10px;line-height:1.55;background:#10121b;}
+  .sketch h2{font-size:15px;color:var(--text);margin:0 0 6px;}
+  .sketch b{color:var(--text);}
+  .sketch ol,.sketch ul{margin:4px 0 6px 20px;padding:0;}
+  .sketch .mine{color:#e8b06a;}
+  .sketch-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;}
+  .sketch-controls .lbl{color:var(--faint2);}
+  .sketch-controls label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text);}
+  .sketch-controls input{accent-color:var(--accent);}
+  .sbtn{font-size:12px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;}
+  .sbtn:hover{background:var(--panel-3);color:var(--text);}
+  .legend-new{outline:2px dashed rgba(232,176,106,.7);outline-offset:2px;border-radius:4px;padding:0 4px;color:#e8b06a;}
+  .new{outline:2px dashed rgba(232,176,106,.55);outline-offset:3px;border-radius:10px;}
+  .snote{display:inline-flex;gap:6px;align-items:baseline;font-size:11px;line-height:1.4;color:#e8b06a;background:rgba(232,161,58,.07);border:1px dashed rgba(232,176,106,.5);border-radius:7px;padding:3px 8px;margin:6px 0;max-width:640px;}
+  .snote b{background:#e8b06a;color:#1a1308;border-radius:10px;padding:0 6px;font-size:10.5px;flex:none;}
+  .hide-notes .snote{display:none;}
+  .hide-notes .new{outline:none;}
+
+  /* ---------- the window ---------- */
+  .stage{display:flex;gap:14px;margin:0 12px;align-items:flex-start;flex-wrap:wrap;}
+  .win{position:relative;height:860px;flex:1;min-width:640px;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;}
+  .titlebar{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f1017;border-bottom:1px solid var(--line);}
+  .titlebar-section{position:absolute;left:50%;transform:translateX(-50%);font-size:18px;font-weight:650;white-space:nowrap;}
+  .pmark{margin-left:6px;width:38px;height:38px;border-radius:9px 9px 7px 7px;background:radial-gradient(circle at 50% 38%,#2a2622,#141210);
+    border:1.5px solid #3a3d42;box-shadow:0 0 12px rgba(255,122,26,.4),inset 0 0 7px rgba(0,0,0,.6);color:#ff8a1e;font-weight:800;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;text-shadow:0 0 9px rgba(255,138,30,.9);}
+  .title{font-size:17px;font-weight:600;}
+  .body{display:flex;flex:1;min-height:0;}
+  .rail{width:150px;flex:none;background:#0f1118;border-right:1px solid var(--line);padding:12px 8px;}
+  .rail a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r-sm);color:var(--dim);font-size:13px;cursor:pointer;}
+  .rail a:hover{background:var(--panel-2);color:var(--text);}
+  .rail a.active{background:var(--panel-3);color:var(--text);}
+  .ri-icon{width:18px;text-align:center;flex:none;font-family:var(--mono);font-size:12px;}
+  .content{flex:1;min-width:0;overflow-y:auto;}
+  .topbar{padding:16px 20px 0;}
+  .top-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .htitle h1{margin:0 0 10px;font-size:21px;font-weight:650;}
+  .page-note{color:var(--faint2);font-size:13px;padding:0 20px 16px;margin:0;max-width:640px;line-height:1.6;}
+  .ghost{margin:0 20px 10px;height:46px;border:1px solid var(--line-soft);border-radius:12px;background:var(--panel-2);opacity:.55;max-width:720px;}
+
+  /* mock pieces */
+  .add-model{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:8px 15px;border-radius:9px;cursor:pointer;border:1px solid #3a4152;background:#2a3040;color:#e7e9ee;}
+  .dl{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;padding:6px 13px;border-radius:9px;cursor:pointer;border:1px solid var(--accent-dim);background:linear-gradient(180deg,rgba(255,138,30,.18),rgba(255,138,30,.06));color:var(--accent);font-weight:600;}
+  .dl[disabled]{opacity:.45;cursor:not-allowed;}
+  .back{font-size:13px;color:var(--dim);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer;}
+  .back:hover{background:var(--panel-3);color:var(--text);}
+  .back[disabled]{opacity:.5;cursor:not-allowed;}
+  .danger-btn{font-size:13px;color:#e06a6a;background:rgba(224,106,106,.07);border:1px solid rgba(224,106,106,.3);border-radius:9px;padding:7px 13px;cursor:pointer;}
+  .profiles-list{padding:0 20px 20px;}
+  .profile-card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:16px;margin-bottom:12px;max-width:720px;}
+  .profile-card.active{border-color:rgba(255,138,30,.4);box-shadow:0 0 0 1px rgba(255,138,30,.15);}
+  .profile-card.staged{border-style:dashed;}
+  .profile-card.removed{opacity:.55;}
+  .profile-card.removed .profile-name span.nm{text-decoration:line-through;}
+  .profile-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .profile-name{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .active-badge{font-size:11px;font-weight:600;color:var(--accent);border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.08);border-radius:20px;padding:2px 9px;}
+  .next-badge{font-size:11px;font-weight:600;color:#8fb4ff;border:1px solid rgba(77,141,254,.4);background:rgba(77,141,254,.08);border-radius:20px;padding:2px 9px;}
+  .wait-badge{font-size:11px;font-weight:500;color:#e8b06a;border:1px dashed rgba(232,176,106,.5);border-radius:20px;padding:2px 9px;}
+  .profile-actions{display:flex;gap:8px;align-items:center;}
+  .profile-hint{font-size:12px;color:var(--faint2);margin-top:8px;}
+  .profile-models{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .pm{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:4px 12px 4px 5px;}
+  .pm-logo{width:26px;height:26px;border-radius:6px;background:#0c0e14;border:1px solid var(--line-soft);display:grid;place-items:center;font-size:10px;font-weight:700;color:#8fb4ff;}
+  .pm-tag{font-size:10.5px;color:var(--faint2);border-left:1px solid var(--line);padding-left:7px;margin-left:2px;}
+  .nomodels{font-size:12.5px;color:var(--faint2);margin-top:12px;}
+
+  /* notices and the changes bar (as approved) */
+  .notices{display:flex;flex-direction:column;gap:8px;padding:12px 20px 0;}
+  .notices:empty{display:none;}
+  .notice{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;border-radius:var(--r-sm);padding:9px 12px;border:1px solid var(--line);background:var(--panel-2);}
+  .notice span{flex:1;}
+  .notice.ok{color:#5fd08a;border-color:rgba(75,191,115,.35);background:rgba(75,191,115,.08);}
+  .notice.err{color:#f0a0a0;border-color:rgba(224,106,106,.35);background:rgba(224,106,106,.08);}
+  .notice.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .nclose{background:none;border:1px solid var(--line);color:var(--faint2);border-radius:6px;width:22px;height:22px;cursor:pointer;line-height:1;font-size:11px;}
+  .cbar-wrap{padding:12px 20px 0;}
+  .cbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid rgba(255,138,30,.4);background:rgba(255,138,30,.07);border-radius:12px;padding:10px 14px;}
+  .cbar-dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(255,138,30,.7);flex:none;}
+  .cbar-text{flex:1;min-width:180px;font-size:13.5px;}
+  .cbar-text span{color:var(--dim);}
+  .cbar-actions{display:flex;gap:8px;align-items:center;}
+  .review{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow:hidden;}
+  .rv-head,.rv-row{display:grid;grid-template-columns:1.2fr 1fr 1.4fr 100px;gap:12px;align-items:center;padding:9px 15px;}
+  .rv-head{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint2);border-bottom:1px solid var(--line);}
+  .rv-row{border-bottom:1px solid var(--line-soft);font-size:12.5px;}
+  .rv-row:last-child{border-bottom:none;}
+  .rv-path{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere;}
+  .rv-now{color:var(--faint2);overflow-wrap:anywhere;}
+  .rv-after{color:var(--text);overflow-wrap:anywhere;}
+  .when{font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);justify-self:start;white-space:nowrap;}
+  .when.restart{color:#e8b06a;border-color:rgba(232,161,58,.35);background:rgba(232,161,58,.08);}
+  .rv-foot{padding:10px 15px;font-size:12.5px;color:#e8b06a;border-top:1px solid var(--line);}
+  .confirm{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px 14px;font-size:13px;line-height:1.5;}
+  .confirm .btns{display:flex;gap:8px;margin-top:8px;}
+  .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-dim);border-top-color:var(--accent);animation:spin .7s linear infinite;display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* the New / Edit panel (as approved) */
+  .editp{border:1px solid rgba(255,138,30,.35);border-radius:12px;background:#10121b;padding:14px 16px;margin-bottom:12px;max-width:720px;}
+  .editp h3{margin:0 0 10px;font-size:15px;}
+  .flabel{font-size:12.5px;color:var(--dim);margin:8px 0 5px;}
+  .finput{width:100%;max-width:340px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font-size:13px;outline:none;}
+  .finput:focus{border-color:rgba(255,138,30,.6);}
+  .ticks{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-soft);border-radius:10px;padding:6px;max-width:620px;}
+  .tick{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px;}
+  .tick:hover{background:var(--panel-2);}
+  .tick input{accent-color:var(--accent);}
+  .tick .ord{margin-left:auto;font-size:11px;color:var(--faint2);font-family:var(--mono);}
+  .tick small{color:var(--faint2);font-size:11.5px;}
+  .ferr{color:#f0a0a0;font-size:12.5px;margin-top:6px;}
+  .fwarn{color:#e8b06a;font-size:12.5px;margin-top:10px;background:rgba(232,176,106,.07);border:1px solid rgba(232,176,106,.3);border-radius:8px;padding:7px 10px;line-height:1.5;max-width:620px;}
+  .ebtns{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap;}
+  .ebtns .grow{flex:1;}
+
+  /* ---------- new for speech models ---------- */
+  .sgroup{display:flex;flex-direction:column;gap:2px;margin-top:8px;}
+  .tgroup{font-size:12px;color:var(--dim);font-weight:600;padding:8px 8px 4px;border-top:1px solid var(--line-soft);}
+  .tgroup span{display:block;font-weight:400;color:var(--faint2);font-size:11.5px;margin-top:2px;line-height:1.5;}
+  .tick.dim .tname,.tick.dim .role{opacity:.55;}
+  .tick.first{outline:1px solid rgba(232,176,106,.75);background:rgba(232,176,106,.08);}
+  .role{margin-left:auto;flex:none;max-width:250px;text-align:right;font-size:11.5px;color:var(--dim);line-height:1.4;}
+  .role b{color:var(--text);font-weight:600;}
+  .role code{display:block;color:var(--faint2);font-size:10.5px;}
+  .finfo{color:var(--dim);font-size:12.5px;margin-top:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;line-height:1.5;max-width:620px;}
+  .ticknote{font-size:11.5px;color:var(--faint2);margin-top:8px;line-height:1.6;}
+</style>
+</head>
+<body>
+
+<div class="sketch">
+  <h2>Speech models in Profiles (feature 32, dictation; spec S-20.22 and S-23.3)</h2>
+  <b>Sketch only: fake data, nothing is saved.</b> This is the Profiles screen you already approved (decision 538). The only new things are what dictation
+  adds, outlined in <span class="legend-new">amber dashes</span>; everything else is as you approved it.
+  <ul>
+    <li><b>On a card:</b> a speech model carries a small <b>"speech"</b> tag where a local model says "local".</li>
+    <li><b>In the Edit / New panel:</b> the tick list now also holds the speech models, under the local ones, each saying what it does:
+      the <b>fast</b> one types while you speak, the <b>accurate</b> one corrects the text afterwards. A profile can have at most one of each, and an
+      accurate one only together with a fast one. Only a fast one is fine: it then does both jobs.</li>
+    <li><b>Under the tick list:</b> new words saying that changes to speech models take effect the next time the Gateway starts.</li>
+  </ul>
+  <b>Try:</b> press <b>Edit</b> on "default", then untick <b>whisper-base-en</b> (the fast one). The tick stays and a hint says which one to untick first.
+  Untick whisper-small-en, then whisper-base-en: now both go. Tick <b>whisper-tiny-en</b> while whisper-base-en is ticked: it takes its place. Or jump straight to a case:
+  <div class="sketch-controls">
+    <span class="lbl">Jump to:</span>
+    <button class="sbtn" data-act="jump" data-a="start">1 The cards, with the "speech" tag</button>
+    <button class="sbtn" data-act="jump" data-a="both">2 Edit: a fast and an accurate one ticked</button>
+    <button class="sbtn" data-act="jump" data-a="untick">3 Trying to untick the fast one (the hint)</button>
+    <button class="sbtn" data-act="jump" data-a="fastonly">4 Only the fast one ticked (allowed)</button>
+    <button class="sbtn" data-act="jump" data-a="acconly">5 Ticking an accurate one with no fast one</button>
+    <button class="sbtn" data-act="jump" data-a="swap">6 Ticking a second fast one</button>
+    <button class="sbtn" data-act="jump" data-a="staged">7 Saved, waiting for Apply</button>
+    <button class="sbtn" data-act="jump" data-a="refused">8 The Gateway refuses a Save anyway</button>
+    <button class="sbtn" data-act="jump" data-a="nospeech">9 No speech models on this computer</button>
+  </div>
+  <div class="sketch-controls">
+    <label><input type="checkbox" id="c-notes" checked data-change="render"> Show the labels</label>
+  </div>
+  <b>Old bug this must not repeat</b> (old Gateway issue #29): removing one speech model from a profile failed with a raw error, and the page gave no hint
+  which one could go first. Here the panel stops the click itself and says in plain words which one to untick first (jump 3).
+  <br><b>Questions for you</b> (my recommendation first):
+  <ol>
+    <li><b>The tag's word on a card.</b> I recommend plain <b>"speech"</b>, as the spec says, with nothing about fast or accurate on the card
+      (the panel shows that). The other way: "speech · fast" and "speech · accurate".</li>
+    <li><b>The words for the two roles.</b> I recommend <b>"Fast: types while you speak"</b> and <b>"Accurate: corrects afterwards"</b>, with the settings
+      file's own word (<code>interim</code>, <code>final</code>) small and grey beside it, because the file and the Gateway's own messages use those two words.
+      The other ways: only the plain words, or only the file's words.</li>
+    <li><b>Ticking an accurate one when no fast one is ticked</b> (jump 5). I recommend that nothing is ticked for you: the tick does not go on, and a hint
+      says to tick a fast one first (the page can't know which fast one you want). The other way: the page ticks the first fast one for you.</li>
+    <li><b>Ticking a second fast one, or a second accurate one</b> (jump 6). I recommend that it <b>takes the other one's place</b>, with a line saying so.
+      The other way, "untick the other one first", would take four clicks to change the fast model while an accurate one is ticked.</li>
+  </ol>
+  <span class="mine">My choices (each easy to change): speech models get no order number (the order only matters for local models); accurate ones are
+  greyed a little until a fast one is ticked; with no speech models on the computer (speech declined at install) the speech part and its sentence are not
+  drawn (jump 9); if the Gateway itself ever refuses a Save, its own sentence shows in a red notice as on every screen (jump 8).</span>
+  <br><b>Not drawn, and nothing asks for it:</b> a screen to add or change the speech models themselves or the speech settings (today that is the
+  settings file). Workshop's profile menu is left out of this page because nothing changes there.
+</div>
+
+<div class="stage">
+<div class="win" id="win">
+  <div class="titlebar"><div class="pmark">R</div><div class="title">Runvil Gateway</div><div class="titlebar-section" id="tsec">Profiles</div></div>
+  <div class="body">
+    <nav class="rail" id="rail"></nav>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function note(label, text){ return `<div class="snote"><b>${esc(label)}</b><span>${esc(text)}</span></div>`; }
+const clone = v => JSON.parse(JSON.stringify(v));
+
+// The local models ([[local_model]] entries), in the settings file's order (as in profiles.html).
+const MODELS = [
+  {n:'Qwen3-4B-Q4_K_M', d:'Qwen/Qwen3-4B-GGUF · 2.5 GB'},
+  {n:'Qwen3-8B-Q4_K_M', d:'Qwen/Qwen3-8B-GGUF · 5.0 GB'},
+  {n:'gemma-3-12b-it-Q4_K_M', d:'D:\\Models · 7.3 GB'},
+  {n:'Qwen3-Coder-30B-A3B-Q4_K_M', d:'unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF · 18.6 GB'},
+];
+// The speech models ([[stt_model]] entries, S-23.3): role "interim" is the fast one, "final" the accurate one.
+// The first and third are the spec's recommended pair; the other two are made up to show the rule.
+const SPEECH = [
+  {n:'whisper-base-en', role:'interim', d:'ggerganov/whisper.cpp · 148 MB'},
+  {n:'whisper-tiny-en', role:'interim', d:'ggerganov/whisper.cpp · 78 MB'},
+  {n:'whisper-small-en', role:'final', d:'ggerganov/whisper.cpp · 488 MB'},
+  {n:'whisper-medium-en', role:'final', d:'D:\\Models\\ggml-medium.en.bin · 1.5 GB'},
+];
+// Profiles in effect (GET /admin/profiles and GET /admin/config): {name, models}
+const START = [
+  {name:'default', models:['Qwen3-8B-Q4_K_M','Qwen3-4B-Q4_K_M','whisper-base-en','whisper-small-en']},
+  {name:'coding', models:['Qwen3-Coder-30B-A3B-Q4_K_M']},
+  {name:'light', models:['Qwen3-4B-Q4_K_M','whisper-base-en']},
+];
+
+// G: the pretend Gateway. running: the running profile; saved: the saved selection; noSpeech: the settings file has no [[stt_model]].
+const G = { live:clone(START), staged:null, running:'default', saved:'default', restart:null, notices:[], noSpeech:false };
+// P: the page. edit: the open panel {orig, name, models, err, asking, hint, hintKind ('stop' or 'info'), first (the row to untick first)}
+const P = { view:'profiles', edit:null, review:false, phase:'idle', refused:false };
+
+const shown = () => G.staged || G.live;
+const inEffect = name => G.live.some(p=>p.name===name);
+const short = n => n.replace(/-Q4_K_M$/,'');
+const logo = n => n.startsWith('Qwen') ? 'Qw' : n.startsWith('gemma') ? 'Ge' : n.startsWith('whisper') ? 'Wh' : n.slice(0,2);
+const speechList = () => G.noSpeech ? [] : SPEECH;
+const roleOf = n => { const s=SPEECH.find(x=>x.n===n); return s ? s.role : null; };
+const isSpeech = n => roleOf(n)!==null;
+const tickedOf = (models, role) => models.filter(m=>roleOf(m)===role);
+const newEdit = (orig, name, models) => ({orig, name, models, err:null, asking:false, hint:null, hintKind:null, first:null});
+
+// One row per change, as GET /admin/config-pending gives them (as in profiles.html).
+function changes(){
+  if(!G.staged) return [];
+  const out=[], live=G.live, st=G.staged;
+  live.forEach(p=>{
+    const q=st.find(x=>x.id===p.id) || st.find(x=>x.name===p.name && !x.id);
+    if(!q){ out.push({path:`profile.${p.name}`, now:p.models.map(short).join(', ')||'(no models)', after:'removed', when:p.name===G.running?'next_start':'apply'}); return; }
+    if(q.name!==p.name){
+      out.push({path:`profile.${p.name}`, now:p.models.map(short).join(', ')||'(no models)', after:'removed', when:p.name===G.running?'next_start':'apply'});
+      out.push({path:`profile.${q.name}`, now:'—', after:'added: '+(q.models.map(short).join(', ')||'(no models)'), when:'apply'});
+    } else if(q.models.join()!==p.models.join()){
+      out.push({path:`profile.${p.name}.models`, now:p.models.map(short).join(', ')||'(none)', after:q.models.map(short).join(', ')||'(none)', when:p.name===G.running?'next_start':'apply'});
+    }
+  });
+  st.forEach(q=>{ if(!live.some(p=>p.id===q.id)) out.push({path:`profile.${q.name}`, now:'—', after:'added: '+(q.models.map(short).join(', ')||'(no models)'), when:'apply'}); });
+  return out;
+}
+function withIds(list){ return list.map((p,i)=>Object.assign({id:p.id||('p'+i+'-'+p.name)}, p)); }
+function ensureIds(){ G.live=withIds(G.live); if(G.staged) G.staged=withIds(G.staged); }
+
+// ---------- what a card says about itself (as approved; only the "speech" tag is new) ----------
+function cardState(p){
+  const live = G.live.find(x=>x.id===p.id);
+  if(!live) return {kind:'new', label:'New, not applied yet'};
+  if(p.removed) return {kind:'removed', label:'Removed when you apply'};
+  if(live.name!==p.name) return {kind:'renamed', label:'Renamed, not applied yet', was:live.name};
+  if(live.models.join()!==p.models.join()) return {kind:'changed', label:'Changed, not applied yet'};
+  return {kind:'live'};
+}
+function cardsList(){
+  const st=shown().map(p=>Object.assign({},p));
+  if(G.staged) G.live.forEach(p=>{ if(!G.staged.some(q=>q.id===p.id)) st.push(Object.assign({},p,{removed:true})); });
+  return st;
+}
+function chipHTML(m){
+  const speech=isSpeech(m);
+  return `<span class="pm ${speech?'new':''}"><span class="pm-logo">${esc(logo(m))}</span>${esc(m)}<span class="pm-tag">${speech?'speech':'local'}</span></span>`;
+}
+function cardHTML(p){
+  const cs=cardState(p);
+  const liveName = cs.was || p.name;
+  const isRunning = cs.kind!=='new' && liveName===G.running;
+  const isNext = cs.kind!=='new' && liveName===G.saved && G.saved!==G.running;
+  const canActivate = cs.kind==='live' && !(isRunning && G.saved===G.running) && !isNext;
+  const waiting = cs.kind!=='live';
+  let hint='';
+  if(cs.kind==='new' || cs.kind==='renamed') hint='Apply first: the Gateway and Workshop don\'t know this profile yet, so it can\'t be activated.';
+  if(cs.kind==='changed' && isRunning) hint='The new list is used from the next start after you apply.';
+  const btnActivate = (isRunning && G.saved===G.running) || isNext ? '' :
+    `<button class="dl" data-act="activate" data-a="${esc(liveName)}" ${canActivate?'':'disabled'}>Activate</button>`;
+  const editBtn = cs.kind==='removed' ? '' : `<button class="back" data-act="edit" data-a="${esc(p.id)}">Edit</button>`;
+  return `<div class="profile-card ${isRunning?'active':''} ${waiting?'staged':''} ${cs.kind==='removed'?'removed':''}">
+    <div class="profile-head">
+      <div class="profile-name"><span class="nm">${esc(p.name)}</span>
+        ${isRunning?'<span class="active-badge">Active</span>':''}
+        ${isNext?'<span class="next-badge">Starts next time</span>':''}
+        ${waiting?`<span class="wait-badge">${esc(cs.label)}</span>`:''}
+        ${cs.was?`<span style="font-size:12px;color:var(--faint2);font-weight:400">was ${esc(cs.was)}</span>`:''}</div>
+      <div class="profile-actions">${btnActivate}${editBtn}</div>
+    </div>
+    ${hint?`<div class="profile-hint">${esc(hint)}</div>`:''}
+    ${p.models.length ? `<div class="profile-models">${p.models.map(chipHTML).join('')}</div>`
+      : `<div class="nomodels">No models: nothing loads when the Gateway starts with this profile.</div>`}
+  </div>`;
+}
+
+// ---------- the New / Edit panel ----------
+function problems(name, orig){
+  const n=name;
+  if(n==='') return 'Give the profile a name.';
+  if(n!==n.trim()) return 'The name can\'t start or end with a space.';
+  if(n==='.'||n==='..') return 'The name can\'t be "." or "..".';
+  if(/[\\/]/.test(n)) return 'The name can\'t hold / or \\.';
+  if(shown().some(p=>p.name===n && p.id!==orig)) return `There is already a profile called "${n}".`;
+  return null;
+}
+
+// New: a tick on a speech model. The panel never holds a list the Gateway would refuse (S-23.3: at most one interim
+// and one final; a final needs an interim), so the owner gets a plain hint here and not the Gateway's 422 (old bug #29).
+function tickSpeech(e, name, on){
+  const m=e.models, role=roleOf(name);
+  const fasts=tickedOf(m,'interim'), accs=tickedOf(m,'final');
+  e.hint=null; e.hintKind=null; e.first=null;
+  if(on){
+    if(role==='final' && !fasts.length){
+      e.hintKind='stop';
+      e.hint=`Tick a fast speech model first. ${name} is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.`;
+      return;
+    }
+    const same = role==='interim' ? fasts : accs;
+    if(same.length){
+      m[m.indexOf(same[0])]=name;
+      e.hintKind='info';
+      e.hint=`A profile has only one ${role==='interim'?'fast':'accurate'} speech model, so ${name} takes the place of ${same[0]}.`;
+      return;
+    }
+    m.push(name);
+    return;
+  }
+  if(role==='interim' && accs.length){
+    const other=speechList().some(s=>s.role==='interim' && s.n!==name);
+    e.hintKind='stop'; e.first=accs[0];
+    e.hint=`Untick ${accs[0]} first. It is the accurate one, and a profile can't have an accurate speech model without a fast one.`
+      + (other ? ' To change the fast one instead, just tick the other fast one.' : '');
+    return;
+  }
+  const i=m.indexOf(name); if(i>=0) m.splice(i,1);
+}
+
+function ticksHTML(e){
+  const localTicked=e.models.filter(m=>!isSpeech(m));
+  const rows=MODELS.map(m=>{ const i=localTicked.indexOf(m.n); return `<label class="tick"><input type="checkbox" data-tick="${esc(m.n)}" ${i>=0?'checked':''}>
+      <span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span class="ord">${i>=0?(i+1)+'.':''}</span></label>`; }).join('');
+  const list=speechList();
+  if(!list.length) return rows;
+  const hasFast=tickedOf(e.models,'interim').length>0, hasAcc=tickedOf(e.models,'final').length>0;
+  const srows=list.map(s=>{
+    const on=e.models.includes(s.n), fast=s.role==='interim';
+    const does = fast ? (on && !hasAcc ? 'types while you speak, and corrects afterwards too' : 'types while you speak') : 'corrects afterwards';
+    return `<label class="tick ${!fast && !hasFast?'dim':''} ${e.first===s.n?'first':''}"><input type="checkbox" data-tick="${esc(s.n)}" ${on?'checked':''}>
+      <span class="tname">${esc(s.n)}<br><small>${esc(s.d)}</small></span>
+      <span class="role"><b>${fast?'Fast:':'Accurate:'}</b> ${does}<code>${esc(s.role)}</code></span></label>`;
+  }).join('');
+  return rows + `<div class="sgroup new">
+      <div class="tgroup">Speech models, for dictation
+        <span>At most one fast and one accurate one. An accurate one needs a fast one; a fast one alone does both jobs.
+        The small grey word is the role's name in the settings file.</span></div>
+      ${srows}</div>`;
+}
+
+function editHTML(){
+  const e=P.edit; if(!e) return '';
+  const origP = e.orig ? shown().find(p=>p.id===e.orig) : null;
+  const liveP = e.orig ? G.live.find(p=>p.id===e.orig) : null;
+  const startsWith = liveP && (liveP.name===G.saved);
+  const renaming = liveP && e.name!==liveP.name;
+  const warn = startsWith && renaming ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${liveP.name}" and starts with no profile, unless you activate "${e.name.trim()||'…'}" after applying.` : '';
+  const ask = e.asking ? `<div class="confirm">Remove the profile "${esc(origP.name)}"? It waits in the orange bar until you apply.
+      ${startsWith?`<br><span style="color:#e8b06a">It is the profile the Gateway starts with: after you apply, the next start loads no profile unless you activate another one.</span>`:''}
+      <div class="btns"><button class="danger-btn" data-act="removeYes">Remove</button><button class="back" data-act="removeNo">Cancel</button></div></div>` : '';
+  const hasSpeech = speechList().length>0;
+  const hint = e.hint ? `<div class="${e.hintKind==='stop'?'fwarn':'finfo'} new" role="status">${esc(e.hint)}</div>
+      ${note('New', e.hintKind==='stop' ? (e.first ? 'The click is not taken: the fast one stays ticked, the row to untick first is outlined, and nothing is sent to the Gateway (old bug #29).' : 'The click is not taken: the tick does not go on, and nothing is ticked for you (question 3).') : 'The tick moved from one model to the other (question 4).')}` : '';
+  return `<div class="editp">
+    <h3>${e.orig?`Edit "${esc(origP.name)}"`:'New profile'}</h3>
+    <div class="flabel">Name</div>
+    <input class="finput" id="ename" value="${esc(e.name)}" data-input="ename" placeholder="for example writing">
+    ${e.err?`<div class="ferr">${esc(e.err)}</div>`:''}
+    <div class="flabel" style="margin-top:12px">Models loaded when the Gateway starts with this profile (in this order)</div>
+    <div class="ticks">${ticksHTML(e)}</div>
+    ${hint}
+    <div class="ticknote">Online models can't be in a profile: they need no loading.${hasSpeech?' <span class="new">Changes to speech models take effect the next time the Gateway starts.</span>':''}</div>
+    ${hasSpeech?note('New','These words replace "Speech models come with dictation (feature 32)". The roles are question 2.'):note('New','No speech models in the settings file: the speech part of the list and its sentence are not drawn.')}
+    ${P.refused?note('Rare','Jump 8: the panel stops every broken choice itself, so this needs the settings file to be changed by hand while the panel is open (here whisper-base-en was turned into a final model). The Gateway then refuses the Save, its own sentence shows in the red notice above, and the panel stays as it was.'):''}
+    ${warn?`<div class="fwarn">${esc(warn)}</div>`:''}
+    ${ask}
+    <div class="ebtns"><button class="dl" data-act="save">Save</button><button class="back" data-act="cancelEdit">Cancel</button><span class="grow"></span>
+      ${e.orig?'<button class="danger-btn" data-act="removeAsk">Remove profile</button>':''}</div>
+  </div>`;
+}
+
+// ---------- the bar (as approved in changes-not-applied-bar.html) ----------
+const WHEN = {apply:'at once', next_start:'next start'};
+function topHTML(){
+  let out='<div class="notices">';
+  if(G.restart) out+=`<div class="notice restart"><span>${esc(G.restart)}</span></div>`;
+  G.notices.forEach((x,i)=>{ out+=`<div class="notice ${x.kind}"><span>${esc(x.text)}</span><button class="nclose" data-act="dismiss" data-a="${i}">✕</button></div>`; });
+  out+='</div>';
+  const c=changes(); if(!c.length) return out;
+  const busy=P.phase==='applying';
+  out+=`<div class="cbar-wrap"><div class="cbar"><span class="cbar-dot"></span>
+      <div class="cbar-text"><b>Changes not applied yet</b> <span>· ${c.length} change${c.length===1?'':'s'}</span></div>
+      <div class="cbar-actions">${busy?'<span class="spin"></span><span style="font-size:13px;color:var(--accent)">Applying…</span>':''}
+        <button class="back" ${busy?'disabled':''} data-act="toggleReview">${P.review?'Hide review':'Review'}</button>
+        <button class="dl" ${busy?'disabled':''} data-act="apply">Apply</button>
+        <button class="back" ${busy?'disabled':''} data-act="askRevert">Revert</button></div></div>`;
+  if(P.phase==='asking') out+=`<div class="confirm">Revert ${c.length===1?'this change':'all '+c.length+' changes'}? ${c.length===1?'It is':'They are'} thrown away, and the settings in use stay as they are.
+      <div class="btns"><button class="danger-btn" data-act="revert">Revert</button><button class="back" data-act="cancelRevert">Cancel</button></div></div>`;
+  if(P.review) out+=`<div class="review"><div class="rv-head"><span>Setting</span><span>Now</span><span>After</span><span>Takes effect</span></div>
+      ${c.map(r=>`<div class="rv-row"><span class="rv-path">${esc(r.path)}</span><span class="rv-now">${esc(r.now)}</span><span class="rv-after">${esc(r.after)}</span><span class="when ${r.when==='next_start'?'restart':''}">${WHEN[r.when]}</span></div>`).join('')}
+      ${c.some(r=>r.when==='next_start')?'<div class="rv-foot">Some of these take effect when the Gateway restarts.</div>':''}</div>`;
+  return out+'</div>';
+}
+
+function railHTML(){
+  const R=[['local','▦','Local'],['remote','☁','Remote'],['profiles','☺','Profiles'],['logs','☰','Logs'],['api','{}','API'],['settings','⚙','Settings']];
+  return R.map(([k,i,t])=>`<a class="${k===P.view?'active':''}" data-act="go" data-a="${k}"><span class="ri-icon">${i}</span><span>${t}</span></a>`).join('');
+}
+
+function render(){
+  ensureIds();
+  const content=$('content'), top=content.scrollTop;
+  $('win').classList.toggle('hide-notes', !$('c-notes').checked);
+  document.body.classList.toggle('hide-notes', !$('c-notes').checked);
+  $('rail').innerHTML=railHTML();
+  const names={local:'Local',remote:'Remote',profiles:'Profiles',logs:'Logs',api:'API',settings:'Settings'};
+  $('tsec').textContent=names[P.view];
+  let screen;
+  if(P.view==='profiles'){
+    const anySpeech = cardsList().some(p=>p.models.some(isSpeech));
+    screen=`<div class="topbar"><div class="top-row"><div class="htitle"><h1>Profiles</h1></div>
+        <button class="add-model" data-act="newp" ${P.edit?'disabled':''}>＋ New profile</button></div></div>
+      <p class="page-note">A profile is the set of models loaded when the Gateway starts. Models can still be loaded and unloaded while it runs.</p>
+      <div class="profiles-list">${editHTML()}${anySpeech?note('New','On the cards: a speech model has the tag "speech" where a local model says "local" (S-20.22; question 1).'):''}${cardsList().map(cardHTML).join('')}</div>`;
+  } else {
+    screen=`<div class="topbar"><div class="htitle"><h1>${names[P.view]}</h1></div></div><p class="page-note">(Not part of this sketch. The orange bar stays on every screen.)</p><div class="ghost"></div><div class="ghost"></div>`;
+  }
+  content.innerHTML=topHTML()+screen;
+  content.scrollTop=top;
+  if(P.focusName){ const i=$('ename'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} P.focusName=false; }
+}
+
+const ACT = {
+  go(v){ P.view=v; render(); },
+  newp(){ P.refused=false; P.edit=newEdit(null,'',[]); P.focusName=true; render(); },
+  edit(id){ const p=shown().find(x=>x.id===id); P.refused=false; P.edit=newEdit(id,p.name,p.models.slice()); render(); },
+  cancelEdit(){ P.edit=null; P.refused=false; render(); },
+  save(){
+    const e=P.edit; const err=problems(e.name, e.orig);
+    if(err){ e.err=err; render(); return; }
+    // The real page stages the whole settings document (S-20.21); a refusal (422) would show the Gateway's sentence as a red notice.
+    const st=clone(shown());
+    if(e.orig){ const p=st.find(x=>x.id===e.orig); p.name=e.name; p.models=e.models.slice(); }
+    else st.push({id:'n'+Date.now(), name:e.name, models:e.models.slice()});
+    G.staged=st; P.edit=null; P.refused=false; G.notices=G.notices.filter(x=>x.kind!=='err'); render();
+  },
+  removeAsk(){ P.edit.asking=true; render(); },
+  removeNo(){ P.edit.asking=false; render(); },
+  removeYes(){ const st=clone(shown()).filter(x=>x.id!==P.edit.orig); G.staged=st; P.edit=null; render(); },
+  activate(name){
+    G.saved=name;
+    G.restart = name!==G.running ? `Restart the Gateway to start profile ${name}.` : null;
+    render();
+  },
+  toggleReview(){ P.review=!P.review; render(); },
+  askRevert(){ P.phase='asking'; render(); },
+  cancelRevert(){ P.phase='idle'; render(); },
+  revert(){ G.staged=null; P.phase='idle'; P.review=false; G.notices=[{kind:'ok',text:'Changes reverted.'}]; render(); },
+  apply(){
+    P.phase='applying'; G.notices=[]; render();
+    setTimeout(()=>{
+      const restart=changes().some(r=>r.when==='next_start');
+      G.live=G.staged; G.staged=null; P.phase='idle'; P.review=false;
+      G.notices=[{kind:'ok',text:'Settings applied'}];
+      if(restart) G.restart='Restart the Gateway for these changes: Quit it from the tray and start it again.';
+      if(!inEffect(G.saved)) G.notices.push({kind:'err',text:`The Gateway will start with no profile next time: there is no profile called "${G.saved}" any more. Activate one to choose.`});
+      render();
+    }, 1100);
+  },
+  dismiss(i){ G.notices.splice(+i,1); render(); },
+  jump(a){
+    G.noSpeech = a==='nospeech';
+    G.live = G.noSpeech ? clone(START).map(p=>({name:p.name, models:p.models.filter(m=>!isSpeech(m))})) : clone(START);
+    G.staged=null; G.running='default'; G.saved='default'; G.restart=null; G.notices=[];
+    P.view='profiles'; P.edit=null; P.review=false; P.phase='idle'; P.refused=false; ensureIds();
+    const open = i => { const p=G.live[i]; P.edit=newEdit(p.id,p.name,p.models.slice()); return P.edit; };
+    if(a==='both') open(0);
+    if(a==='untick') tickSpeech(open(0),'whisper-base-en',false);
+    if(a==='fastonly') open(2);
+    if(a==='acconly'){ P.edit=newEdit(null,'voice',['Qwen3-4B-Q4_K_M']); tickSpeech(P.edit,'whisper-small-en',true); }
+    if(a==='swap') tickSpeech(open(0),'whisper-tiny-en',true);
+    if(a==='staged'){ G.staged=clone(G.live); G.staged[0].models=G.staged[0].models.filter(m=>m!=='whisper-small-en'); P.review=true; }
+    if(a==='refused'){ open(0); P.refused=true;
+      G.notices=[{kind:'err',text:'profile "default" names more than one final speech model: whisper-base-en and whisper-small-en'}]; }
+    if(a==='nospeech') open(0);
+    render();
+    $('content').scrollTop=0;
+  },
+};
+document.addEventListener('click', e=>{
+  const el=e.target.closest('[data-act]'); if(!el || el.disabled) return;
+  const f=ACT[el.dataset.act]; if(f){ e.preventDefault(); f(el.dataset.a); }
+});
+document.addEventListener('change', e=>{
+  if(e.target.dataset.change==='render'){ render(); return; }
+  const t=e.target.dataset.tick;
+  if(t && P.edit){
+    const ed=P.edit, on=e.target.checked;
+    if(isSpeech(t)) tickSpeech(ed,t,on);
+    else { const m=ed.models, i=m.indexOf(t); if(on){ if(i<0) m.push(t); } else if(i>=0) m.splice(i,1); ed.hint=null; ed.hintKind=null; ed.first=null; }
+    render();
+  }
+});
+document.addEventListener('input', e=>{ if(e.target.dataset.input==='ename' && P.edit){ P.edit.name=e.target.value; P.edit.err=null; P.focusName=true; render(); } });
+render();
+</script>
+</body>
+</html>
