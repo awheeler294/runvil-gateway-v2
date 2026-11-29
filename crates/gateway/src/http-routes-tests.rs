@@ -52,6 +52,7 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("POST", "/models/load", Access::KeyOrCookie),
         ("POST", "/models/unload", Access::KeyOrCookie),
         ("POST", "/v1/tools/web_search", Access::KeyOrLoopbackTrust),
+        ("GET", "/v1/realtime", Access::KeyOrCookie),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
         ("POST", "/admin/switch-profile", Access::KeyOrCookie),
         ("GET", "/admin/status", Access::KeyOrCookie),

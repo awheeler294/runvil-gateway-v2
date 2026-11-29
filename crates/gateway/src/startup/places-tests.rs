@@ -50,12 +50,12 @@ fn c1_1_c12_1_c12_4_c12_5_s2_16_the_contracts_layout_under_the_home_folder() {
 fn every_place_is_listed() {
     let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
     let all = found.all();
-    // The program's 22 (the two staged files of S-2.7 with the record of the
+    // The program's 23 (the two staged files of S-2.7 with the record of the
     // settings file they were made from, the saved keys kept while
     // applying, S-2.9, the change log, E-1.19, the named API keys file,
-    // S-3.16, and the cloudflared folder, S-3.21, included), LM Studio's 3,
-    // Ollama's 1 and Hermes' 2.
-    assert_eq!(all.len(), 28);
+    // S-3.16, the cloudflared folder, S-3.21, and the speech runtime
+    // folder, S-23.4, included), LM Studio's 3, Ollama's 1 and Hermes' 2.
+    assert_eq!(all.len(), 29);
     let paths: Vec<PathBuf> = all.into_iter().map(|place| place.path).collect();
     for path in [
         &found.home,
@@ -70,6 +70,7 @@ fn every_place_is_listed() {
         &found.config_log(),
         &found.api_keys_file(),
         &found.cloudflared_dir(),
+        &found.whisper_dir(),
         &found.others.lm_studio_settings,
         &found.others.hermes_root,
     ]
@@ -394,5 +395,25 @@ fn s3_21_r41_3_the_cloudflared_folder_is_a_place_the_safeguard_checks() {
             .all()
             .iter()
             .any(|place| place.name == "cloudflared folder" && place.path == folder)
+    );
+}
+
+#[test]
+fn s2_16_r41_3_the_speech_runtime_folder_is_a_place_the_safeguard_checks() {
+    // `<cache_dir>/whisper.cpp` (S-2.16, S-23.4), beside llama.cpp.
+    let found = places(&[(HOME_VARIABLE, "home")]).unwrap();
+    assert_eq!(found.whisper_dir(), found.state_dir.join("whisper.cpp"));
+    let cache = PathBuf::from("cache");
+    let moved = found.with_folders(&Placed {
+        cache_dir: Some(cache.clone()),
+        ..Placed::default()
+    });
+    let folder = cache.join("whisper.cpp");
+    assert_eq!(moved.whisper_dir(), folder);
+    assert!(
+        moved
+            .all()
+            .iter()
+            .any(|place| place.name == "speech runtime folder" && place.path == folder)
     );
 }

@@ -75,6 +75,7 @@ pub(crate) fn gate(check_host: bool) -> Gate {
             std::path::PathBuf::new(),
             Some("http://127.0.0.1:9".to_owned()),
         )),
+        speech: Arc::new(crate::speech::Speech::default()),
     }
 }
 

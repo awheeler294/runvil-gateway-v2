@@ -106,6 +106,12 @@ impl Places {
         self.state_dir.join("cloudflared")
     }
 
+    /// `<cache_dir>/whisper.cpp`, the speech runtime's folder (S-2.16,
+    /// S-23.4), beside the llama.cpp folder.
+    pub(crate) fn whisper_dir(&self) -> PathBuf {
+        self.llama_dir.with_file_name("whisper.cpp")
+    }
+
     /// `<home>/.runvil/config-log.jsonl`, the change log (E-1.19), in the
     /// state folder whatever settings file is used.
     pub(crate) fn config_log(&self) -> PathBuf {

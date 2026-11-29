@@ -67,7 +67,8 @@ export interface Routes {
     | "/slots/"
     | "/v1/models"
     | "/v1/models/"
-    | `/v1/models/${string}`;
+    | `/v1/models/${string}`
+    | "/v1/realtime";
   POST:
     | "/admin/aliases"
     | "/admin/api-keys"

@@ -3,8 +3,9 @@
 //! (S-9.9), in the library's order (the `[[local_model]]` entries in the
 //! file's order, then the other local models, S-9.7), with its entry's own
 //! fields and what its file said ([`super::fields`]); then the online
-//! models in `[[model]]` order (S-9.3, S-16.3); then one entry per alias
-//! whose model is listed, a copy of its model's with `alias_for` (S-9.4).
+//! models in `[[model]]` order (S-9.3, S-16.3); then the ready speech
+//! models (S-9.3); then one entry per alias whose model is listed, a copy
+//! of its model's with `alias_for` (S-9.4).
 //! A Hugging Face repo's preferred quant (S-9.14) is also listed under the
 //! repo's plain name `org/repo`, right after its own entry (S-9.22).
 //! No two entries share an `id`: only the model a request naming it
@@ -105,7 +106,20 @@ pub(crate) struct OnlineEntry<'a> {
     alias_for: Option<&'a str>,
 }
 
-/// One entry of the list: a local model's or an online model's.
+/// A live-transcription model's entry (S-9.3, C-5.1): exactly these three
+/// fields, with no `context`, so the Harness client skips it (C-5.2).
+#[derive(JsonSchema)]
+#[schemars(rename = "SpeechModelListEntry")]
+#[derive(Serialize)]
+pub(crate) struct SpeechEntry<'a> {
+    id: &'a str,
+    object: &'static str,
+    /// Always `transcription`.
+    kind: &'static str,
+}
+
+/// One entry of the list: a local model's, an online model's or a
+/// live-transcription model's.
 #[derive(JsonSchema)]
 #[schemars(rename = "AnyModelListEntry")]
 #[derive(Serialize)]
@@ -115,6 +129,8 @@ pub(crate) enum Entry<'a> {
     Local(ListEntry<'a>),
     /// An online model.
     Online(OnlineEntry<'a>),
+    /// A live-transcription model.
+    Speech(SpeechEntry<'a>),
 }
 
 /// The model list (C-5.1).
@@ -264,22 +280,33 @@ impl Models {
         (local, online_names)
     }
 
-    /// The `id`s `GET /v1/models` lists now for the local models, in its
-    /// order (`models`, S-10.24), with the library's order `order` and the
-    /// online models `online`: each model's own entry, not a repo's
-    /// plain-name entry (S-9.22) nor an alias's.
-    pub(crate) fn listed_ids(
+    /// What `GET /v1/models` lists now, as `/admin/status` needs it
+    /// (S-10.24), with the library's order `order`, the online models
+    /// `online`, the aliases `aliases` and the ready speech models
+    /// `speech`: the `id`s of the local models' own entries (not a repo's
+    /// plain-name entry, S-9.22, nor an alias's) and of the speech models,
+    /// in its order (`models`); and the kind of each model it lists
+    /// (`endpoints`).
+    pub(crate) fn listed_now(
         &self,
         order: &[String],
         online: &[OnlineModel],
         aliases: &[Alias],
-    ) -> Vec<String> {
-        self.shown(order, online, aliases)
-            .0
-            .into_iter()
+        speech: &[String],
+    ) -> (Vec<String>, Vec<String>) {
+        let (rows, copies) = self.shown(order, online, aliases);
+        let speech = speech_shown(speech, &rows, online, &copies);
+        let kinds = (rows.iter())
+            .map(|(_, (_, _, listing))| listing.fields.kind.name().to_owned())
+            .chain(online.iter().map(|model| model.kind.clone()))
+            .chain(speech.iter().map(|_| "transcription".to_owned()))
+            .collect();
+        let ids = (rows.into_iter())
             .filter(|(name, (id, _, _))| *id == public_name(name))
             .map(|(_, (id, _, _))| id)
-            .collect()
+            .chain(speech.into_iter().cloned())
+            .collect();
+        (ids, kinds)
     }
 
     /// Every local model a request could name (S-4.1, S-9.10): the
@@ -304,21 +331,25 @@ impl Models {
     /// own order, for unit tests.
     #[cfg(test)]
     pub(crate) fn list_body(&self) -> Vec<u8> {
-        self.list_with(&[], &self.names(), &[]).unwrap_or_default()
+        self.list_with(&[], &self.names(), &[], &[])
+            .unwrap_or_default()
     }
 
     /// The body of `GET /v1/models` (C-5.1, S-9.1 to S-9.4): the local
     /// models in the library's order `order`, then the online models
-    /// `online`; the extra fields left out when it would be over 48 KiB,
-    /// and a warning, once per start, when it is still over 64 KiB (S-9.5);
-    /// or why it could not be built.
+    /// `online`, then the ready speech models `speech` whose `id` no other
+    /// entry has (S-9.3, S-9.4); the extra fields left out when it would be
+    /// over 48 KiB, and a warning, once per start, when it is still over
+    /// 64 KiB (S-9.5); or why it could not be built.
     pub(crate) fn list_with(
         &self,
         online: &[OnlineModel],
         order: &[String],
         aliases: &[Alias],
+        speech: &[String],
     ) -> Result<Vec<u8>, String> {
         let (listed, copies) = self.shown(order, online, aliases);
+        let speech = speech_shown(speech, &listed, online, &copies);
         let body = |extras: bool| {
             let local = listed.iter().map(|(_, (id, context, listing))| {
                 self.local_entry(id, (*context, listing), extras, None)
@@ -337,7 +368,18 @@ impl Models {
                     }
                 })
             });
-            let data = local.chain(online_entries).chain(aliases).collect();
+            let speech = speech.iter().map(|id| {
+                Entry::Speech(SpeechEntry {
+                    id: id.as_str(),
+                    object: "model",
+                    kind: "transcription",
+                })
+            });
+            let data = local
+                .chain(online_entries)
+                .chain(speech)
+                .chain(aliases)
+                .collect();
             serde_json::to_vec(&List {
                 object: "list",
                 data,
@@ -420,6 +462,28 @@ impl Models {
         );
         true
     }
+}
+
+/// The ready speech models of `speech` the list shows (S-9.3): each once,
+/// and none whose `id` a local, online or alias entry already has (S-9.4,
+/// C-5.2).
+fn speech_shown<'s>(
+    speech: &'s [String],
+    rows: &[Row],
+    online: &[OnlineModel],
+    copies: &[Aliased],
+) -> Vec<&'s String> {
+    let mut shown: Vec<&String> = Vec::new();
+    for id in speech {
+        let taken = rows.iter().any(|(_, (other, _, _))| other == id)
+            || online.iter().any(|model| model.name == *id)
+            || copies.iter().any(|copy| copy.name == *id)
+            || shown.contains(&id);
+        if !taken {
+            shown.push(id);
+        }
+    }
+    shown
 }
 
 /// `name`'s place in the library's order `order`; past every place when

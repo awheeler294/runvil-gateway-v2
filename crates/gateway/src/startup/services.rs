@@ -319,6 +319,18 @@ pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
     Arc::new(crate::tunnel::Tunnel::new(places.cloudflared_dir(), api))
 }
 
+/// Live transcription for the speech models the profile chosen at start
+/// names (S-23.1, S-23.3); speech loads once per start, from that profile
+/// (S-23.5).
+pub(super) fn speech(
+    settings: &settings::Settings,
+    profiles: &settings::profiles::Selection,
+) -> Arc<crate::speech::Speech> {
+    let speech_models = settings.speech_models(profiles.running());
+    let names = speech_models.into_iter().map(|model| model.name).collect();
+    Arc::new(crate::speech::Speech::new(names))
+}
+
 /// What starts once serving: the cloud model sheet's refresh (E-1.23)
 /// and, when on in the file, the public address (S-3.21).
 pub(super) fn serving_started(gate: &Arc<crate::http::Gate>, settings: &settings::Settings) {

@@ -2,8 +2,18 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
-import type { Operation, Queue, Reset, ShownLayers, Source2, Status, Thinking } from "./api-3.ts";
+import type { AnyModelListEntry, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
+import type { Operation, Queue, Reset, SecretStatus, ShownLayers, Source, Source2, Status } from "./api-3.ts";
+import type { Thinking } from "./api-4.ts";
+
+/** `GET /admin/hf/token`'s answer (S-17.8). */
+export interface HfToken {
+  revision: string;
+  status: SecretStatus;
+  hint: string | null;
+  source: Source | null;
+  stored: SecretStatus;
+}
 
 /** `POST /admin/hf/token/validate`'s answer (S-17.9). */
 export interface HfTokenCheck {
@@ -428,16 +438,4 @@ export interface ModelVersions {
 /** One entry as the settings show it, with how it differs from what runs. */
 export interface NamedEntry {
   pending: EntryPending | null;
-}
-
-/** One key as the list shows it: never the key or its hash. */
-export interface NamedKey {
-  id: string;
-  name: string;
-  hint: string;
-  created_at: string;
-  expires_at: string | null;
-  expired: boolean;
-  scope: ApiKeyScope;
-  last_used_at: string | null;
 }

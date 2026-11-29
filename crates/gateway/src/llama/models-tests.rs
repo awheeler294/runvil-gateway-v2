@@ -36,7 +36,7 @@ fn s9_1_s9_2_only_ready_models_are_listed_with_the_contracts_fields_in_order() {
         body.starts_with(r#"{"object":"list","data":[{"id":"b","object":"model","created":1700000000,"owned_by":"runvil-gateway","kind":"chat","description":"","context":8192,"thinking":"switchable","images":false,"parallel_tool_calls":true},{"id":"c""#),
         "{body}"
     );
-    assert_eq!(models.listed_ids(&[], &[], &[]), ["b", "c"]);
+    assert_eq!(models.listed_now(&[], &[], &[], &[]).0, ["b", "c"]);
     assert_eq!(models.loading_names(), ["a"]);
 }
 
@@ -65,9 +65,12 @@ fn s1_3_s1_18_s10_1_failed_and_dead_models_are_not_listed() {
     models.loading("a");
     assert_eq!(models.state("a"), Some((State::Loading, None)));
     models.ready("a", listing(Some(4096)), upstream());
-    assert_eq!(models.listed_ids(&[], &[], &[]), ["a"]);
+    assert_eq!(models.listed_now(&[], &[], &[], &[]).0, ["a"]);
     models.failed("a", DIED);
-    assert_eq!(models.listed_ids(&[], &[], &[]), Vec::<String>::new());
+    assert_eq!(
+        models.listed_now(&[], &[], &[], &[]).0,
+        Vec::<String>::new()
+    );
     assert_eq!(models.state("a").unwrap().1.as_deref(), Some(DIED));
 }
 

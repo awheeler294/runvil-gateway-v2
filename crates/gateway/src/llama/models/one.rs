@@ -26,14 +26,16 @@ pub(crate) enum One {
 
 impl Models {
     /// The answer for `given`, with the online models `online`, the
-    /// library's order `order` and the aliases `aliases` (S-9.6); or why
-    /// the list could not be built.
+    /// library's order `order`, the aliases `aliases` and the ready speech
+    /// models `speech`, a speech model named by its exact name (S-9.6); or
+    /// why the list could not be built.
     pub(crate) fn one(
         &self,
         given: &str,
         online: &[OnlineModel],
         order: &[String],
         aliases: &[Alias],
+        speech: &[String],
     ) -> Result<One, String> {
         let (rows, copies) = self.shown(order, online, aliases);
         let (local, online_names) = self.names_in(order, online, &self.ready_in(order));
@@ -50,6 +52,7 @@ impl Models {
         let exact = local.iter().chain(&online_names).any(|name| name == given);
         let alias = matcher.alias(given).filter(|_| !exact);
         let id = match &reached {
+            Reached::Nothing if speech.iter().any(|id| id == given) => Some(given.to_owned()),
             Reached::Dangling(_) | Reached::Nothing | Reached::QuantMissing(_) => {
                 return Ok(One::Unknown(missing(given, &reached)));
             }
@@ -77,7 +80,7 @@ impl Models {
         let Some(id) = id else {
             return Ok(not_ready());
         };
-        let list: Value = serde_json::from_slice(&self.list_with(online, order, aliases)?)
+        let list: Value = serde_json::from_slice(&self.list_with(online, order, aliases, speech)?)
             .map_err(|error| error.to_string())?;
         let entry = list["data"]
             .as_array()

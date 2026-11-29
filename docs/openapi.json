@@ -8822,7 +8822,7 @@
     "/admin/status": {
       "get": {
         "operationId": "get_status",
-        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, and the Gateway's version. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
+        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, and the Gateway's version. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
         "tags": [
           "Profiles, status and progress"
         ],
@@ -8857,9 +8857,42 @@
                     "text": ""
                   },
                   "models": [
-                    "Qwen3-8B-Q4_K_M"
+                    "Qwen3-8B-Q4_K_M",
+                    "whisper-base-en",
+                    "whisper-small-en"
                   ],
                   "loading_models": [],
+                  "endpoints": [
+                    {
+                      "path": "/v1/chat/completions",
+                      "name": "Chat completions",
+                      "ready": true,
+                      "provisioning": false
+                    },
+                    {
+                      "path": "/v1/embeddings",
+                      "name": "Embeddings",
+                      "ready": false,
+                      "provisioning": false
+                    },
+                    {
+                      "path": "/v1/rerank",
+                      "name": "Rerank",
+                      "ready": false,
+                      "provisioning": false
+                    },
+                    {
+                      "path": "/v1/realtime",
+                      "name": "Live transcription",
+                      "ready": true,
+                      "provisioning": false
+                    }
+                  ],
+                  "speech": {
+                    "configured": true,
+                    "ready": true,
+                    "gpu": false
+                  },
                   "version": "0.4.0"
                 }
               }
@@ -10980,6 +11013,58 @@
         }
       }
     },
+    "/v1/realtime": {
+      "get": {
+        "operationId": "open_live_transcription",
+        "description": "Opens Workshop's live transcription connection (a WebSocket, OpenAI's Realtime transcription events): the caller streams microphone audio and gets back the words. The query must be exactly `intent=transcription`; anything else answers a bare 400. While speech is not set up (the running profile names no speech model) or not loaded yet, it answers a bare 503. Speech loads once per start, in the background.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "intent",
+            "in": "query",
+            "description": "Always `transcription`, the only parameter.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "transcription"
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "The live connection, switched to the WebSocket protocol."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/responses": {
       "post": {
         "operationId": "create_response",
@@ -11307,9 +11392,13 @@
           {
             "$ref": "#/components/schemas/OnlineModelListEntry",
             "description": "An online model."
+          },
+          {
+            "$ref": "#/components/schemas/SpeechModelListEntry",
+            "description": "A live-transcription model."
           }
         ],
-        "description": "One entry of the list: a local model's or an online model's."
+        "description": "One entry of the list: a local model's, an online model's or a\nlive-transcription model's."
       },
       "ApiKeyCreated": {
         "type": "object",
@@ -12504,6 +12593,34 @@
           "aliases"
         ],
         "description": "What a disconnect removes."
+      },
+      "EndpointRow": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The route."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether it can answer now."
+          },
+          "provisioning": {
+            "type": "boolean",
+            "description": "Whether a model it needs is downloading or loading."
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "ready",
+          "provisioning"
+        ],
+        "description": "One row of `endpoints`."
       },
       "EndpointStaged": {
         "type": "object",
@@ -16692,6 +16809,50 @@
         ],
         "description": "One log source (S-21.5)."
       },
+      "SpeechModelListEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Always `transcription`."
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "kind"
+        ],
+        "description": "A live-transcription model's entry (S-9.3, C-5.1): exactly these three\nfields, with no `context`, so the Harness client skips it (C-5.2)."
+      },
+      "SpeechStatus": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "Whether the profile chosen at start names a speech model."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether the speech load has finished."
+          },
+          "gpu": {
+            "type": "boolean",
+            "description": "Whether the speech runtime in use runs on a graphics card."
+          }
+        },
+        "required": [
+          "configured",
+          "ready",
+          "gpu"
+        ],
+        "description": "`speech` in `/admin/status`, in the existing Gateway's shape (S-23.6)."
+      },
       "StageAnswer": {
         "type": "object",
         "properties": {
@@ -16979,6 +17140,17 @@
               "type": "string"
             }
           },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EndpointRow"
+            },
+            "description": "One row per capability route (S-10.24, S-23.6)."
+          },
+          "speech": {
+            "$ref": "#/components/schemas/SpeechStatus",
+            "description": "Live transcription's state (S-23.6)."
+          },
           "version": {
             "type": "string",
             "description": "The Gateway's version, as `--version` gives it (S-4.14)."
@@ -16989,9 +17161,11 @@
           "progress",
           "models",
           "loading_models",
+          "endpoints",
+          "speech",
           "version"
         ],
-        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models` and `loading_models` (S-10.24), and `version` (S-4.14)."
+        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6)\nand `version` (S-4.14)."
       },
       "SwitchAnswer": {
         "type": "object",

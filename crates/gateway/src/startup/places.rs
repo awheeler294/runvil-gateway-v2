@@ -383,6 +383,7 @@ impl Places {
             place("cloudflared folder", &self.cloudflared_dir()),
             place("runtime folder", &self.runtime_dir),
             place("llama.cpp folder", &self.llama_dir),
+            place("speech runtime folder", &self.whisper_dir()),
             place("models folder", &self.models_dir),
             place("Hugging Face cache", &self.hf_cache),
         ];

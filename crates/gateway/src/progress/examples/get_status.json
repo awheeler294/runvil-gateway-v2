@@ -1,7 +1,14 @@
 {
   "profile": "default",
   "progress": {"busy": false, "text": ""},
-  "models": ["Qwen3-8B-Q4_K_M"],
+  "models": ["Qwen3-8B-Q4_K_M", "whisper-base-en", "whisper-small-en"],
   "loading_models": [],
+  "endpoints": [
+    {"path": "/v1/chat/completions", "name": "Chat completions", "ready": true, "provisioning": false},
+    {"path": "/v1/embeddings", "name": "Embeddings", "ready": false, "provisioning": false},
+    {"path": "/v1/rerank", "name": "Rerank", "ready": false, "provisioning": false},
+    {"path": "/v1/realtime", "name": "Live transcription", "ready": true, "provisioning": false}
+  ],
+  "speech": {"configured": true, "ready": true, "gpu": false},
   "version": "0.4.0"
 }

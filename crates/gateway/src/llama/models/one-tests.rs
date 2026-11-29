@@ -79,14 +79,18 @@ const ALIASES: [(&str, &str); 3] = [("talk", "entry"), ("sleepy", "cold"), ("gho
 fn one(given: &str) -> One {
     let (models, order) = models();
     let aliases: Vec<Alias> = ALIASES.iter().map(|(n, m)| alias(n, m)).collect();
-    models.one(given, &[online()], &order, &aliases).unwrap()
+    models
+        .one(given, &[online()], &order, &aliases, &[])
+        .unwrap()
 }
 
 /// The list's entry whose `id` is `id`.
 fn listed(id: &str) -> Value {
     let (models, order) = models();
     let aliases: Vec<Alias> = ALIASES.iter().map(|(n, m)| alias(n, m)).collect();
-    let body = models.list_with(&[online()], &order, &aliases).unwrap();
+    let body = models
+        .list_with(&[online()], &order, &aliases, &[])
+        .unwrap();
     let list: Value = serde_json::from_slice(&body).unwrap();
     list["data"]
         .as_array()

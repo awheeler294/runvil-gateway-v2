@@ -462,3 +462,20 @@ fn s2_9_s2_13_s23_8_the_search_and_its_saved_key_are_in_the_applied_settings() {
     assert!(!home.text().contains("BSA-applied-key-0001"));
     drop(home.scratch);
 }
+
+#[test]
+fn s2_9_a_changed_stt_or_speech_model_answers_restart_required() {
+    let model = json!({"name": "ears", "role": "interim", "source": "https://h/ears.bin"});
+    for (test, section, value) in [
+        ("stt", "stt", json!({"window_seconds": 9})),
+        ("stt-model", "stt_model", json!([model])),
+    ] {
+        let home = Home::new(test, BASE);
+        let mut config = base(1);
+        config[section] = value;
+        home.stage(&config);
+        let applied = home.apply().unwrap();
+        assert!(applied.applied && applied.restart_required, "{section}");
+        drop(home.scratch);
+    }
+}

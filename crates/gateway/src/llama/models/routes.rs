@@ -212,7 +212,11 @@ fn models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         let online = gate.chat.providers.get();
         let order = gate.library.order();
         let aliases = gate.library.aliases();
-        answer(gate.models.list_with(&online.models, &order, &aliases))
+        let speech = gate.speech.listed();
+        answer(
+            gate.models
+                .list_with(&online.models, &order, &aliases, &speech),
+        )
     })
 }
 
@@ -250,7 +254,8 @@ fn one_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> 
             )
             .into_response()
         };
-        match gate.models.one(&given, &online.models, &order, &aliases) {
+        let speech = gate.speech.listed();
+        match (gate.models).one(&given, &online.models, &order, &aliases, &speech) {
             Ok(One::Entry(body)) => json(StatusCode::OK, body),
             Ok(One::Unknown(name)) => not_found(format!("The model `{name}` does not exist.")),
             Ok(One::NotReady(name)) => {

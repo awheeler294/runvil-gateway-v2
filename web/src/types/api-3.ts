@@ -2,8 +2,20 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
+import type { ApiKeyScope, Applies, DryRunAnswer, EndpointRow, EntryPending, Family } from "./api.ts";
 import type { NamedEntry } from "./api-2.ts";
+
+/** One key as the list shows it: never the key or its hash. */
+export interface NamedKey {
+  id: string;
+  name: string;
+  hint: string;
+  created_at: string;
+  expires_at: string | null;
+  expired: boolean;
+  scope: ApiKeyScope;
+  last_used_at: string | null;
+}
 
 /** One entry (E-1.9). */
 export interface OnlineModel {
@@ -355,6 +367,20 @@ export interface Source2 {
   is_current: boolean;
 }
 
+/** A live-transcription model's entry (S-9.3, C-5.1): exactly these three fields, with no `context`, so the Harness client skips it (C-5.2). */
+export interface SpeechModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+}
+
+/** `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6). */
+export interface SpeechStatus {
+  configured: boolean;
+  ready: boolean;
+  gpu: boolean;
+}
+
 /** `PUT /admin/config`'s answer (S-2.7). */
 export interface StageAnswer {
   staged: string[];
@@ -406,37 +432,13 @@ export type Status = "ok" | "empty" | "unreadable";
 /** Where a row stands (S-21.19). */
 export type Status2 = "running" | "completed" | "error" | "cancelled";
 
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2), `models` and `loading_models` (S-10.24), and `version` (S-4.14). */
+/** `GET /admin/status`'s body: the contract's minimum (C-7.2), `models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6) and `version` (S-4.14). */
 export interface StatusReport {
   profile: string | null;
   progress: ProgressSummary;
   models: string[];
   loading_models: string[];
+  endpoints: EndpointRow[];
+  speech: SpeechStatus;
   version: string;
 }
-
-/** `POST /admin/switch-profile`'s answer (C-7.3). */
-export interface SwitchAnswer {
-  profile: string | null;
-  restart_required: boolean;
-}
-
-/** The profile to start with next time (C-7.3). */
-export interface SwitchRequest {
-  name?: string | null;
-}
-
-/** `GET /admin/system`'s body (S-12.10). */
-export interface SystemReport {
-  cpu: Cpu;
-  ram: Ram | null;
-  disk: Disk;
-  gpu_backend: string;
-  gpu_source: string;
-  gpu_note: string | null;
-  gpus: Card[];
-  hub: string;
-}
-
-/** `thinking` in the model list (S-6.21, C-5.1). */
-export type Thinking = "never" | "always" | "switchable";

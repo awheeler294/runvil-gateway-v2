@@ -22,6 +22,7 @@ mod llama;
 mod log;
 mod progress;
 mod settings;
+mod speech;
 mod startup;
 mod system;
 mod tunnel;

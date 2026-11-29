@@ -38,7 +38,8 @@
 //! `keepalive_seconds` (S-8.1), `first_token_seconds` (S-8.5) and
 //! `stream_stall_seconds` (S-8.6), and every `[[profile]]`, of which the
 //! one chosen at start loads its models ([`profiles`]), and the web search's
-//! section with its key ([`web_search`], S-23.8). The other keys are read
+//! section with its key ([`web_search`], S-23.8), and `[stt]` with the
+//! speech models ([`speech`], S-23.2, S-23.3). The other keys are read
 //! and checked, and used as their features are built.
 
 use std::fmt;
@@ -81,6 +82,7 @@ pub(crate) mod safe_write;
 pub(crate) mod scan_dirs;
 pub(crate) mod schema;
 mod server;
+pub(crate) mod speech;
 pub(crate) mod stage;
 pub(crate) mod store;
 mod timeouts;
@@ -229,6 +231,10 @@ pub(crate) struct Settings {
     /// `[local] pin_in_memory` and `reserve_ram`: how model files are held
     /// in memory (S-2.23, S-11.10).
     pub(crate) hold: Hold,
+    /// `[stt]` (S-23.2).
+    pub(crate) stt: speech::Stt,
+    /// The `[[stt_model]]` entries, in the file's order (S-23.3).
+    pub(crate) stt_models: Vec<speech::SpeechModel>,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -238,7 +244,7 @@ pub(crate) type OwnKey<'a> = &'a mut dyn FnMut() -> Result<ApiKey, SettingsError
 impl Settings {
     /// The `[[local_model]]` entries the profile `profile` names, in order
     /// (S-1.2); empty with no profile or no such profile. The speech models
-    /// it names (S-23.3) are left out: loading them (S-23.5) is not built.
+    /// it names (S-23.3) are left out: speech loads on its own (S-23.5).
     pub(crate) fn start_up_models(&self, profile: Option<&str>) -> Vec<String> {
         self.profiles
             .iter()
@@ -272,6 +278,9 @@ struct Document {
     #[serde(default)]
     model: Vec<toml::Table>,
     tools: Option<toml::Table>,
+    stt: Option<toml::Table>,
+    #[serde(default)]
+    stt_model: Vec<toml::Table>,
 }
 
 /// `[hf]` as written.
@@ -459,6 +468,8 @@ pub(crate) fn parse_against(
                 pin_in_memory: document.local.pin_in_memory.unwrap_or(false),
                 reserve_ram: document.local.reserve_ram.unwrap_or(true),
             },
+            stt: speech::Stt::of(document.stt.as_ref()),
+            stt_models: speech::models(&document.stt_model),
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

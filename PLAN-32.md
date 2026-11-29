@@ -768,3 +768,44 @@ Apply; the Gateway's own refusal; no speech models. **The owner approved it as d
 lists them), so 20.12 builds the Profiles part. `sketches/MISSING-FROM-MOCK.md` has
 the three page parts. No Gateway code changed. Sprint 20 was then paused by
 the owner (weekly usage); 20.1 is next.
+
+## Done: settings in effect, status, model list, the route's refusals (milestone 20.1)
+
+Built 2026-11-29, test-first; nothing from later milestones. What the
+Gateway now does:
+- Reads `[stt]` (window, interval, vocabulary, which runtime build) and every
+  `[[stt_model]]` (name, role, source, pin) into the settings in effect, and
+  knows the speech models of the profile chosen at start; the start-up local
+  loads still leave speech models out (`settings/speech.rs`).
+- Has the new `speech` area's beginning: `Speech` in the Gateway's shared
+  state (set up, ready, on a graphics card, loading). Nothing loads speech
+  yet, so it is never ready.
+- `/admin/status` now has `speech` (S-23.6) and the whole `endpoints` list:
+  chat completions, embeddings, rerank and live transcription (S-10.24,
+  ruling 8). `/v1/models` and the status `models` list the speech models once
+  ready, each with exactly `id`, `object` and `kind: "transcription"` (none
+  yet), leaving out a speech name another entry already has (S-9.4), and
+  `GET /v1/models/{id}` finds a ready one by its exact name (S-9.6).
+- `GET /v1/realtime` is signed up (key or the page's sign-in, ruling 3; another
+  website refused, S-3.18), with its document: a query other than exactly
+  `intent=transcription` gets a bare 400 (check ported from Vinnie's
+  `query.rs`), anything else a bare 503 (S-23.1).
+- `<cache_dir>/whisper.cpp` is a place the test safeguard checks.
+- An applied change to `[stt]` or `[[stt_model]]` answers `restart_required`
+  and loads nothing (S-2.9, S-23.5).
+
+Files: new `speech.rs`, `speech/routes.rs`, `speech/realtime.rs`,
+`speech/realtime/query.rs`, `settings/speech.rs` (with their tests), and
+`gateway-conformance/tests/speech.rs`; changed `settings.rs`, `http/gate.rs`,
+`progress/routes.rs` (and its example), `llama/models/list.rs`,
+`llama/models/routes.rs`, `llama/models/one.rs`, `startup.rs`,
+`startup/services.rs`, `startup/places.rs`, `startup/places/files.rs`, the
+route and place lists in tests, `config/apply.rs` (outside), the Try it guard,
+`docs/openapi.json`, `web/src/types`, `not-yet-built.txt` (S-23.1 and S-23.6
+now "partly built"; `endpoints` and `speech` gone from S-10.24's line).
+
+Left: everything that needs files or an engine (20.3 on). `GET
+/v1/models/{id}` calls a speech model not ready yet unknown (404 "does not
+exist") rather than "not ready"; a loading local model
+counts for its row by its entry's `kind` only (S-9.16's file rules are read
+by the load).

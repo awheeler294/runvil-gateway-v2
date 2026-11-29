@@ -2,6 +2,35 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
+import type { Card, Cpu, Disk } from "./api.ts";
+import type { Ram } from "./api-3.ts";
+
+/** `POST /admin/switch-profile`'s answer (C-7.3). */
+export interface SwitchAnswer {
+  profile: string | null;
+  restart_required: boolean;
+}
+
+/** The profile to start with next time (C-7.3). */
+export interface SwitchRequest {
+  name?: string | null;
+}
+
+/** `GET /admin/system`'s body (S-12.10). */
+export interface SystemReport {
+  cpu: Cpu;
+  ram: Ram | null;
+  disk: Disk;
+  gpu_backend: string;
+  gpu_source: string;
+  gpu_note: string | null;
+  gpus: Card[];
+  hub: string;
+}
+
+/** `thinking` in the model list (S-6.21, C-5.1). */
+export type Thinking = "never" | "always" | "switchable";
+
 /** The model to unload (S-10.8). */
 export interface UnloadRequest {
   model: string;

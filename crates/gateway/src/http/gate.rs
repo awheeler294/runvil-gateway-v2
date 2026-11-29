@@ -75,4 +75,6 @@ pub(crate) struct Gate {
     pub(crate) speed: crate::llama::speed::Speed,
     /// The public address through Cloudflare (S-3.21, S-3.22).
     pub(crate) tunnel: Arc<crate::tunnel::Tunnel>,
+    /// Live transcription (S-23.1, S-23.6).
+    pub(crate) speech: Arc<crate::speech::Speech>,
 }

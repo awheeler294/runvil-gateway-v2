@@ -360,8 +360,7 @@ async fn serving(
     (launch, profile): (Launch, Option<&str>),
     (shown, lock): (&mut Option<tray::Tray>, &mut Option<File>),
 ) -> Result<(), StartError> {
-    let pid = std::process::id();
-    let registry = registry::for_this_run();
+    let (pid, registry) = (std::process::id(), registry::for_this_run());
     let (settings, places) = &config_file::read_settings(places, secrets, registry.as_ref(), pid)?;
     // S-1.1 step 4: the profile is chosen (C-12.2).
     let (profiles, start_up_models) = config_file::selection(settings, places, profile)?;
@@ -411,6 +410,7 @@ async fn serving(
         monitor: services::monitor(settings, secrets),
         speed: services::speed(settings, &models, &stop),
         tunnel: services::tunnel(places),
+        speech: services::speech(settings, &profiles),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

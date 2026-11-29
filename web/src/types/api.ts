@@ -2,8 +2,8 @@
 // The Gateway's answers and request bodies (E-2.1), as TypeScript types;
 // each operation's answer and body are in operations.ts, exported from here too.
 
-import type { ModelListEntry, NamedEntry, NamedKey } from "./api-2.ts";
-import type { OnlineModelListEntry, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Status2 } from "./api-3.ts";
+import type { ModelListEntry, NamedEntry } from "./api-2.ts";
+import type { NamedKey, OnlineModelListEntry, SecretStatus, SettingEntry, SpeechModelListEntry, StagedChange, StagedVia, Status2 } from "./api-3.ts";
 import type { Variable } from "./api-4.ts";
 
 /** One alias (E-1.11). */
@@ -47,8 +47,8 @@ export interface Aliases {
   aliases: NamedEntry[];
 }
 
-/** One entry of the list: a local model's or an online model's. */
-export type AnyModelListEntry = ModelListEntry | OnlineModelListEntry;
+/** One entry of the list: a local model's, an online model's or a live-transcription model's. */
+export type AnyModelListEntry = ModelListEntry | OnlineModelListEntry | SpeechModelListEntry;
 
 /** The create answer: the row and the key, shown only here. */
 export interface ApiKeyCreated {
@@ -317,6 +317,14 @@ export interface EndpointRemovedItems {
   aliases: string[];
 }
 
+/** One row of `endpoints`. */
+export interface EndpointRow {
+  path: string;
+  name: string;
+  ready: boolean;
+  provisioning: boolean;
+}
+
 /** A connect's answer (S-16.27). */
 export interface EndpointStaged {
   staged: string[];
@@ -430,15 +438,6 @@ export interface Health {
 export interface HealthModel {
   id: string;
   state: string;
-}
-
-/** `GET /admin/hf/token`'s answer (S-17.8). */
-export interface HfToken {
-  revision: string;
-  status: SecretStatus;
-  hint: string | null;
-  source: Source | null;
-  stored: SecretStatus;
 }
 
 export * from "./api-2.ts";

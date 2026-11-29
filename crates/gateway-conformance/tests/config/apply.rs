@@ -360,3 +360,29 @@ fn s2_13_c11_2_a_damaged_key_file_or_unreadable_store_is_500_config_write_error(
     assert!(dirty(&found));
     finish(home, gateway);
 }
+
+#[test]
+fn s2_9_a_speech_change_answers_restart_required_and_loads_nothing() {
+    let text = file("\n[[profile]]\nname = \"p\"\nmodels = []\n");
+    let home = super::staging::home_with("s2_9_a_speech_change_restart", &text);
+    gateway_conformance::select_profile(&settings_path(&home), "p").unwrap();
+    let (gateway, found) = start_live(&home, GatewayCommand::new(&home)).unwrap();
+    let mut edited = config(&found);
+    edited["stt"] = json!({"window_seconds": 9});
+    edited["stt_model"] = json!([
+        {"name": "ears", "role": "interim", "source": "https://h.example/ears.bin",
+         "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"}
+    ]);
+    edited["profile"] = json!([{"name": "p", "models": ["ears"]}]);
+    assert_eq!(stage(&found, &edited).status, 200);
+    let (status, answer) = apply(&found);
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["applied"], true, "{answer}");
+    assert_eq!(answer["restart_required"], true, "{answer}");
+    // Speech loads once per start, from the profile chosen then (S-23.5).
+    assert_eq!(
+        get(&found, "/admin/status")["speech"],
+        json!({"configured": false, "ready": false, "gpu": false})
+    );
+    finish(home, gateway);
+}
