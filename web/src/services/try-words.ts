@@ -80,6 +80,7 @@ function lightWords(route: SureRoute, sent: Sent): string {
   switch (route.key) {
     case "POST /v1/chat/completions":
     case "POST /v1/completions":
+    case "POST /v1/messages":
     case "POST /v1/responses": {
       const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
       const named = typeof model === "string" ? model : "named in the body";

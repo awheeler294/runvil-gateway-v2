@@ -175,3 +175,27 @@ fn s8_2_s8_5_an_online_response_s_early_stream_fails_as_response_failed() {
     assert!(text.ends_with("data: [DONE]\n\n"), "{text}");
     setup.finish();
 }
+
+#[test]
+fn s16_4_s4_8_anthropic_messages_are_refused_on_an_openai_connection() {
+    let setup = Setup::new(
+        "s16_4_messages_on_an_openai_connection",
+        &ProviderConfig::default(),
+        &key_line(),
+        "",
+    );
+    let bearer = setup.found.bearer();
+    for path in ["/v1/messages", "/v1/messages/count_tokens"] {
+        let body = json!({"model": "fake/chat", "max_tokens": 5, "messages": []});
+        let answer = send(&setup, path, &[&bearer], &body);
+        assert_eq!(answer.status, 400, "{path}");
+        assert_eq!(
+            answer.json().unwrap(),
+            json!({"type": "error", "request_id": null, "error": {"type": "invalid_request_error",
+                "message": format!("`{path}` is not available for the online model `fake/chat`")}}),
+            "{path}"
+        );
+    }
+    assert!(setup.sent().is_empty(), "nothing is sent");
+    setup.finish();
+}

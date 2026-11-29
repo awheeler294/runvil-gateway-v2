@@ -12,7 +12,8 @@
 //! translated answers), `failures.rs` (S-16.21's errors), `redirects.rs` (S-16.12), `limits.rs`
 //! (the time limits, the bug report runvil#70, and the key kept out of the
 //! log) and `connect.rs` (Anthropic connected as the page connects it,
-//! milestone 16.13).
+//! milestone 16.13), and `native.rs` (Anthropic's own format passed on,
+//! `/v1/messages` and its count, milestone 19.13).
 
 #[cfg(test)]
 #[path = "online_anthropic/setup.rs"]
@@ -41,3 +42,7 @@ mod redirects;
 #[cfg(test)]
 #[path = "online_anthropic/connect.rs"]
 mod connect;
+
+#[cfg(test)]
+#[path = "online_anthropic/native.rs"]
+mod native;

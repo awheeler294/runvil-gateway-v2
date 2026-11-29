@@ -9,7 +9,10 @@
 //! `count.rs` (counting a chat's tokens, S-4.5), `router.rs`
 //! (llama-server's router routes and `/health`'s models, S-4.13, S-4.15),
 //! `completions.rs` (old-style completions, S-4.4) and `responses.rs`
-//! (OpenAI Responses, S-4.9, S-5.5).
+//! (OpenAI Responses, S-4.9, S-5.5), `messages.rs` (Anthropic Messages
+//! and their count, S-4.6 to S-4.8) and `errors.rs` (every serving
+//! route's errors and what reaches the model server, S-4.2, S-4.18,
+//! S-4.19).
 
 #[cfg(test)]
 #[path = "serving/setup.rs"]
@@ -34,3 +37,11 @@ mod completions;
 #[cfg(test)]
 #[path = "serving/responses.rs"]
 mod responses;
+
+#[cfg(test)]
+#[path = "serving/messages.rs"]
+mod messages;
+
+#[cfg(test)]
+#[path = "serving/errors.rs"]
+mod errors;

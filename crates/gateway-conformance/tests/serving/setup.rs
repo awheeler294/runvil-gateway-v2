@@ -127,6 +127,11 @@ impl Setup {
     pub(super) fn post_whole(&self, path: &str, body: &str, key: bool) -> RawResponse {
         let bearer = self.found.bearer();
         let headers: &[&str] = if key { &[&bearer] } else { &[] };
+        self.post_whole_with(path, body, headers)
+    }
+
+    /// [`Self::post_whole`] with `headers`.
+    pub(super) fn post_whole_with(&self, path: &str, body: &str, headers: &[&str]) -> RawResponse {
         let mut connection = send_post(self.found.port, path, headers, body).unwrap();
         connection.set_read_timeout(BACKGROUND).unwrap();
         let mut answer = connection.read_head().unwrap();

@@ -122,6 +122,10 @@ pub struct Start {
     /// Answer `POST /apply-template` with this error (a model server that
     /// cannot count a chat's tokens, S-4.5).
     pub count_error: Option<BackendError>,
+    /// Answer every request on a path (such as `/tokenize` or
+    /// `/v1/messages/count_tokens`) with its error, before anything else
+    /// once ready (the model server's own errors on every route, S-4.18).
+    pub errors: BTreeMap<String, BackendError>,
 }
 
 impl Default for Start {
@@ -141,6 +145,7 @@ impl Default for Start {
             chat_template: THINKING_TEMPLATE.to_owned(),
             reply: Reply::default(),
             count_error: None,
+            errors: BTreeMap::new(),
         }
     }
 }

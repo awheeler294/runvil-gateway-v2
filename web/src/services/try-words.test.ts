@@ -94,8 +94,8 @@ test("e2_4_try_it_posts_that_change_no_settings_get_the_lighter_warning", () => 
   assert.equal(chat.request, `POST /v1/chat/completions\nContent-Type: application/json\nCookie: (this page's sign-in, not shown)\n\n${chatBody}`);
   const words = (key: string, body: string | null = "{}") => sureOf(light(key), { address: key.split(" ")[1] ?? "", headers: {}, body }, {}, false).words;
   assert.equal(words("POST /v1/chat/completions", "{}"), "This changes no settings, but it runs the model named in the body to write a reply. For an online model, the provider may charge for it.");
-  // Old-style completions and Responses run a model as a chat does (19.12).
-  for (const key of ["POST /v1/completions", "POST /v1/responses"]) {
+  // Old-style completions, Responses (19.12) and Anthropic Messages (19.13) run a model as a chat does.
+  for (const key of ["POST /v1/completions", "POST /v1/responses", "POST /v1/messages"]) {
     assert.equal(
       words(key, '{"model": "tiny", "input": "Hi"}'),
       "This changes no settings, but it runs the model tiny to write a reply. For an online model, the provider may charge for it.",

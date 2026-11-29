@@ -46,9 +46,12 @@ pub(crate) struct ApiError {
     param: Option<&'static str>,
     /// The configuration's current revision, on a refusal for a stale one
     /// (E-1.2).
-    revision: Option<String>,
+    revision: Option<Box<str>>,
     /// Every problem found, on an admin route's refusal (E-1.5).
-    errors: Option<Vec<ErrorItem>>,
+    errors: Option<Box<[ErrorItem]>>,
+    /// A provider's own error body, kept so the Anthropic routes can pass
+    /// it on as it came (S-4.8, S-16.14).
+    passed: Option<Box<[u8]>>,
 }
 
 /// One problem of an admin route's refusal (E-1.5).
@@ -130,6 +133,7 @@ impl ApiError {
             param: None,
             revision: None,
             errors: None,
+            passed: None,
         }
     }
 
@@ -142,13 +146,13 @@ impl ApiError {
     /// The same failure, naming the configuration's current `revision`
     /// (E-1.2).
     pub(crate) fn with_revision(mut self, revision: String) -> Self {
-        self.revision = Some(revision);
+        self.revision = Some(revision.into_boxed_str());
         self
     }
 
     /// The same failure, listing `errors` (E-1.5).
     pub(crate) fn with_errors(mut self, errors: Vec<ErrorItem>) -> Self {
-        self.errors = Some(errors);
+        self.errors = Some(errors.into_boxed_slice());
         self
     }
 
@@ -157,11 +161,11 @@ impl ApiError {
     /// message.
     pub(crate) fn structured(mut self) -> Self {
         if self.errors.is_none() {
-            self.errors = Some(vec![ErrorItem::new(
+            self.errors = Some(Box::new([ErrorItem::new(
                 String::new(),
                 self.message.clone(),
                 None,
-            )]);
+            )]));
         }
         self
     }
@@ -193,9 +197,25 @@ impl ApiError {
     }
 
     /// Its status.
-    #[cfg(test)]
     pub(crate) fn status(&self) -> StatusCode {
         self.status
+    }
+
+    /// Its message.
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// The same failure, keeping `body`, the provider's own error body
+    /// (S-16.14).
+    pub(crate) fn with_passed_body(mut self, body: Vec<u8>) -> Self {
+        self.passed = Some(body.into_boxed_slice());
+        self
+    }
+
+    /// The provider's own error body, when kept.
+    pub(crate) fn passed_body(&self) -> Option<&[u8]> {
+        self.passed.as_deref()
     }
 
     /// Its code.
@@ -215,7 +235,7 @@ impl ApiError {
                 fields.insert("param".to_owned(), param.into());
             }
             if let Some(revision) = &self.revision {
-                fields.insert("revision".to_owned(), revision.as_str().into());
+                fields.insert("revision".to_owned(), (**revision).into());
             }
             if let Some(errors) = &self.errors {
                 fields.insert(
@@ -384,6 +404,12 @@ impl ApiError {
             },
         };
         let body = serde_json::to_vec(&envelope).unwrap_or_default();
+        self.into_response_with(body)
+    }
+
+    /// The answer with `body` (JSON) in place of the envelope, with the
+    /// same status and headers (an Anthropic route's shape, S-4.8).
+    pub(crate) fn into_response_with(self, body: Vec<u8>) -> Response {
         let mut response = json(self.status, body);
         if self.status == StatusCode::UNAUTHORIZED && self.challenge {
             response

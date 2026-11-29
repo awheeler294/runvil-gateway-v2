@@ -80,7 +80,7 @@ pub(super) async fn tokenizer(gate: &Gate, request: Request, path: &'static str)
         let name = local_model(gate, credential, &body, (Forms::Plain, forgiving))?;
         // In progress while it runs (S-4.2, S-10.10).
         let in_progress = gate.models.request(&name);
-        let response = relayed(gate, &name, Ask::Post(path, &body)).await?;
+        let response = relayed(gate, &name, Ask::Post(path, &body, None)).await?;
         Ok::<_, ApiError>(held(response, in_progress))
     };
     answer.await.unwrap_or_else(ApiError::into_response)

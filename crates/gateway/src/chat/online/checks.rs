@@ -84,21 +84,22 @@ pub(super) fn check(
     chat_kind(model)
 }
 
-/// The checks on an old-style completion or a Responses request (`path`)
-/// to `model` on a connection of `protocol`, in order: the key (S-3.7), the
-/// route (S-16.4, only `openai` connections pass them on) and the model's
-/// kind (S-16.5). The key comes first, so a keyless caller learns nothing
-/// more about online models.
+/// The checks on a request passed on as it is (`path`: old-style
+/// completions and Responses to `openai` connections, Anthropic Messages
+/// and their count to `anthropic` ones, the protocol `wanted`) to `model`
+/// on a connection of `protocol`, in order: the key (S-3.7), the route
+/// (S-16.4) and the model's kind (S-16.5). The key comes first, so a
+/// keyless caller learns nothing more about online models.
 pub(super) fn check_passed(
     path: &str,
     model: &OnlineModel,
-    protocol: Protocol,
+    (protocol, wanted): (Protocol, Protocol),
     keyless: bool,
 ) -> Result<(), ApiError> {
     if keyless {
         return Err(needs_the_key());
     }
-    if protocol != Protocol::OpenAi {
+    if protocol != wanted {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,

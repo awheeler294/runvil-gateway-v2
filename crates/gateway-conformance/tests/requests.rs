@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn s21_14_s21_15_completions_and_responses_are_recorded() {
+    fn s21_14_s21_15_completions_responses_and_messages_are_recorded() {
         let (home, gateway, found) = start("s21_14_completions_and_responses_recorded");
         let bearer = format!("Authorization: Bearer {}", found.api_key);
         let asked = [
@@ -161,6 +161,11 @@ mod tests {
             (
                 "/v1/responses",
                 json!({"model": "no-such-model", "input": "Hello there"}),
+            ),
+            (
+                "/v1/messages",
+                json!({"model": "no-such-model", "max_tokens": 5,
+                    "messages": [{"role": "user", "content": "Good day"}]}),
             ),
         ];
         let mut ids = Vec::new();
@@ -174,7 +179,7 @@ mod tests {
             .json()
             .unwrap();
         let entries = listed["entries"].as_array().unwrap();
-        assert_eq!(entries.len(), 2, "{listed}");
+        assert_eq!(entries.len(), 3, "{listed}");
         for ((route, _), id) in asked.iter().zip(&ids) {
             let row = entries.iter().find(|row| row["id"] == id.as_str()).unwrap();
             assert_eq!(row["route"], *route);
@@ -187,6 +192,10 @@ mod tests {
             .collect();
         assert!(previews.contains(&"Once upon"), "{previews:?}");
         assert!(previews.contains(&"user: Hello there"), "{previews:?}");
+        assert!(
+            previews.iter().any(|preview| preview.contains("Good day")),
+            "{previews:?}"
+        );
         finish(home, gateway);
     }
 }

@@ -29,6 +29,14 @@
 //! (S-16.6), its reply as it comes (S-16.7). A Responses stream ends well at
 //! its own ending event, and an early stream's error is `response.failed`
 //! (S-8.2; [`super::stream::Shape`]).
+//!
+//! Anthropic Messages and their count ([`Route::Native`]) pass the same
+//! checks, wanting an `anthropic` connection, and go to `<base_url>/messages`
+//! or `<base_url>/messages/count_tokens` in Anthropic's own format with
+//! `x-api-key` and `anthropic-version` (S-16.14). The reply comes back as
+//! it came, the count never as an early stream; the provider's own error
+//! body is kept, so one already in Anthropic's shape passes as it came
+//! (S-4.8).
 
 mod anthropic;
 mod checks;
@@ -145,6 +153,9 @@ pub(super) enum Route {
     /// (`/v1/completions` or `/v1/responses`, S-16.4), its reply relayed
     /// with the route's shape.
     Passed(&'static str, Shape),
+    /// `/v1/messages` or `/v1/messages/count_tokens` (the path), passed on
+    /// to an `anthropic` connection in its own format (S-16.14).
+    Native(&'static str),
 }
 
 /// Answers a request on `route` naming the online model `name`, `keyless`
@@ -169,11 +180,22 @@ pub(super) async fn answer(
             ("chat/completions", Shape::Chat)
         }
         Route::Passed(path, shape) => {
-            checks::check_passed(path, model, endpoint.protocol, keyless)?;
+            let protocols = (endpoint.protocol, Protocol::OpenAi);
+            checks::check_passed(path, model, protocols, keyless)?;
             (path.splitn(3, '/').nth(2).unwrap_or_default(), shape)
         }
+        Route::Native(path) => {
+            let protocols = (endpoint.protocol, Protocol::Anthropic);
+            checks::check_passed(path, model, protocols, keyless)?;
+            (
+                path.splitn(3, '/').nth(2).unwrap_or_default(),
+                Shape::Messages,
+            )
+        }
     };
-    let streamed = request.get("stream") == Some(&Value::Bool(true));
+    // The count is never streamed (S-16.14).
+    let streamed = request.get("stream") == Some(&Value::Bool(true))
+        && !matches!(route, Route::Native(path) if path.ends_with("count_tokens"));
     let clock = Clock::start(relay.limits(), started);
     let reach = format!("the provider for model {name}");
     let job = |address, body: &Map<String, Value>| Job {
@@ -182,8 +204,14 @@ pub(super) async fn answer(
         name: name.to_owned(),
         address,
         bytes: serde_json::to_vec(body).unwrap_or_default(),
+        keep_error: matches!(route, Route::Native(_)),
     };
     let base = &endpoint.base_url;
+    if matches!(route, Route::Native(_)) {
+        let job = job(format!("{base}/{tail}"), &outgoing(request, model));
+        let fetching = upstream::within(fetch(job), clock.clone());
+        return upstream::relay_reply(fetching, (streamed, shape), clock, reach).await;
+    }
     match endpoint.protocol {
         Protocol::OpenAi => {
             let job = job(format!("{base}/{tail}"), &outgoing(request, model));
@@ -234,6 +262,8 @@ struct Job {
     /// Where it goes: `base_url` and the path, such as `/messages`.
     address: String,
     bytes: Vec<u8>,
+    /// Whether the provider's own error body is kept (S-4.8, S-16.14).
+    keep_error: bool,
 }
 
 /// Sends `job`, following redirects: the 2xx reply, or the error answer.
@@ -244,6 +274,7 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
         name,
         address,
         bytes,
+        keep_error,
     } = job;
     let base = Url::parse(&endpoint.base_url).ok();
     let mut url = Url::parse(&address).map_err(|error| unreachable(&name, &error.to_string()))?;
@@ -273,7 +304,7 @@ async fn fetch(job: Job) -> Result<Fetched, ApiError> {
             url = next;
             continue;
         }
-        return checked(reply, &name).await;
+        return checked(reply, &name, keep_error).await;
     }
     Err(unreachable(
         &name,
@@ -343,8 +374,9 @@ pub(crate) fn allowed(base: Option<&Url>, next: &Url) -> bool {
         })
 }
 
-/// `reply`, when 2xx; else the provider's error answer (S-16.21, S-8.31).
-async fn checked(reply: reqwest::Response, name: &str) -> Result<Fetched, ApiError> {
+/// `reply`, when 2xx; else the provider's error answer (S-16.21, S-8.31),
+/// its body kept when `keep`.
+async fn checked(reply: reqwest::Response, name: &str, keep: bool) -> Result<Fetched, ApiError> {
     let status = reply.status();
     if !status.is_success() {
         let wait = reply
@@ -356,6 +388,11 @@ async fn checked(reply: reqwest::Response, name: &str) -> Result<Fetched, ApiErr
             .await
             .map_err(|error| failed(name, &error))?;
         let error = upstream::own_error(status, &text);
+        let error = if keep {
+            error.with_passed_body(text)
+        } else {
+            error
+        };
         return Err(match wait {
             Some(wait) => error.with_retry_after(wait),
             None => error,

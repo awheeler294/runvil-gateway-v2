@@ -10,6 +10,8 @@
 //! - `POST /tokenize` gives one token per character of `content` (the
 //!   character's code), after token 1 when `add_special` is true.
 //! - `POST /detokenize` turns each token back into its character.
+//! - `POST /v1/messages/count_tokens` answers `{"input_tokens": <n>}`, one
+//!   token per four characters of `messages` written as JSON.
 
 use std::fmt::Write as _;
 
@@ -84,4 +86,11 @@ pub(super) fn detokenize(received: &Received) -> Response {
         .filter_map(char::from_u32)
         .collect();
     json(200, &json!({"content": content}))
+}
+
+/// `POST /v1/messages/count_tokens`.
+pub(super) fn count_messages(received: &Received) -> Response {
+    let body = body_of(received);
+    let tokens = body["messages"].to_string().len() / 4;
+    json(200, &json!({"input_tokens": tokens}))
 }

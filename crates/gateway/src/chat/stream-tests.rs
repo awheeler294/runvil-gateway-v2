@@ -7,7 +7,8 @@ use tokio::time::Instant;
 
 use super::super::limits::{Clock, Limits};
 use super::errors::contract_error;
-use super::{Events, Piece, Splitter, data, error_event};
+use super::errors::error_event;
+use super::{Events, Piece, Splitter, data};
 
 #[test]
 fn s8_1_events_split_at_blank_lines_of_either_kind() {

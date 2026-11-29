@@ -52,6 +52,11 @@ pub(super) async fn answer(
     }
     checks::check(&request)?;
     let in_progress = gate.models.request(&name);
-    let response = relayed(gate, &name, Ask::Responses(&request)).await?;
+    let response = relayed(
+        gate,
+        &name,
+        Ask::Post(PATH, &request, Some(Shape::Responses)),
+    )
+    .await?;
     Ok(held(response, in_progress))
 }

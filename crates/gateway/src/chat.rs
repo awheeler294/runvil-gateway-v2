@@ -1,7 +1,8 @@
 //! `POST /v1/chat/completions` for the local models (C-4.1 to C-4.5,
 //! S-4.2, S-4.3), and the other model-round routes that share its relay:
-//! old-style completions ([`mod@completions`], S-4.4) and Responses
-//! ([`responses`], S-4.9).
+//! old-style completions ([`mod@completions`], S-4.4), Responses
+//! ([`responses`], S-4.9) and Anthropic Messages ([`messages`], S-4.6 to
+//! S-4.8).
 //!
 //! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
 //! The model is chosen by its exact name, an alias, a model file's public
@@ -33,6 +34,7 @@ mod completions;
 mod count;
 mod limits;
 mod llama_routes;
+mod messages;
 pub(crate) mod online;
 mod read;
 mod responses;
@@ -137,6 +139,8 @@ enum Round {
     Completions,
     /// `POST /v1/responses`.
     Responses,
+    /// `POST /v1/messages`, its errors in Anthropic's shape (S-4.8).
+    Messages,
 }
 
 /// Answers a request on the model-round route `round`. A body that is a
@@ -147,9 +151,13 @@ async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
     let arrived = std::time::Instant::now();
     let credential = request.extensions().get::<Credential>().copied();
     let route = request.uri().path().to_owned();
+    let refusal = |error: ApiError| match round {
+        Round::Messages => messages::response(error),
+        _ => error.into_response(),
+    };
     let body = match read_object(request).await {
         Ok(body) => body,
-        Err(error) => return error.into_response(),
+        Err(error) => return refusal(error),
     };
     let with_key = matches!(
         credential,
@@ -165,8 +173,11 @@ async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
         Round::Responses => {
             responses::answer(gate, (keyless, with_key), body, recording.as_ref()).await
         }
+        Round::Messages => {
+            messages::answer(gate, (keyless, with_key), body, recording.as_ref()).await
+        }
     };
-    let response = answered.unwrap_or_else(ApiError::into_response);
+    let response = answered.unwrap_or_else(refusal);
     match recording {
         Some(recording) => recording.reply(response),
         None => response,
@@ -231,11 +242,9 @@ enum Ask<'a> {
     Chat(&'a Map<String, Value>),
     /// An old-style completion, its body as S-4.4 says.
     Completions(&'a Map<String, Value>),
-    /// A Responses request, its body as S-4.2 says.
-    Responses(&'a Map<String, Value>),
     /// `POST` to the path with the body as S-4.2 says
-    /// ([`llama_routes::passed`]).
-    Post(&'static str, &'a Map<String, Value>),
+    /// ([`llama_routes::passed`]); a route that streams gives its shape.
+    Post(&'static str, &'a Map<String, Value>, Option<Shape>),
     /// `GET` the path, without the caller's query.
     Get(&'static str),
 }
@@ -351,15 +360,10 @@ async fn send(
             let asked = (completions::PATH, &body, Some(shape));
             upstream::send(&gate.chat, &shown, &upstream, asked, started).await
         }
-        Ask::Responses(request) => {
+        Ask::Post(path, request, shape) => {
             let body = llama_routes::passed(request, &started_as);
-            let asked = (responses::PATH, &body, Some(Shape::Responses));
-            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
-        }
-        Ask::Post(path, request) => {
-            let body = llama_routes::passed(request, &started_as);
-            // The tokenizer routes always answer plain (S-4.10).
-            let asked = (path, &body, None);
+            // Routes without a shape always answer plain (S-4.10).
+            let asked = (path, &body, shape);
             upstream::send(&gate.chat, &shown, &upstream, asked, started).await
         }
         Ask::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,

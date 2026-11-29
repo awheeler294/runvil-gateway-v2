@@ -203,6 +203,9 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
     if !shared.ready() {
         return error(503, "unavailable_error", "Loading model");
     }
+    if let Some(told) = shared.setup.start.errors.get(&path) {
+        return json(told.status, &json!({"error": told.error}));
+    }
     match (received.method.as_str(), path.as_str()) {
         ("GET", "/props") if shared.setup.start.props_error => {
             error(500, "server_error", "props failed, as told")
@@ -223,6 +226,8 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         ("POST", "/v1/responses" | "/responses") => {
             chat::answer_chat(&shared, &received, Format::Responses).await
         }
+        ("POST", "/v1/messages") => chat::answer_chat(&shared, &received, Format::Messages).await,
+        ("POST", "/v1/messages/count_tokens") => routes::count_messages(&received),
         _ => error(404, "not_found_error", "File Not Found"),
     }
 }

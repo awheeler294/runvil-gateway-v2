@@ -36,7 +36,6 @@ use std::fmt;
 use std::io;
 
 use axum::body::{Body, Bytes};
-use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
@@ -49,7 +48,6 @@ mod errors;
 mod shape;
 
 pub(super) use early::early;
-use errors::error_event;
 use shape::Ids;
 pub(super) use shape::Shape;
 
@@ -338,7 +336,7 @@ impl Events {
                 self.send(Bytes::from(event));
             }
             Some(data) => {
-                if let Some(replaced) = error_event(&event, data) {
+                if let Some(replaced) = self.shape.error_event(&event, data) {
                     self.send(Bytes::from(replaced));
                     self.ended_well = true;
                     self.finished = true;
@@ -416,12 +414,8 @@ impl Events {
                 b"\n\n"
             }));
         }
-        let error = json!({"error": {
-            "message": message,
-            "type": "server_error",
-            "code": code,
-        }});
-        self.send(Bytes::from(format!("data: {error}\n\n")));
+        let event = self.shape.own_error(message, code);
+        self.send(Bytes::from(event));
     }
 }
 

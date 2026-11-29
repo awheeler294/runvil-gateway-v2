@@ -10607,6 +10607,167 @@
         }
       }
     },
+    "/v1/messages": {
+      "post": {
+        "operationId": "create_message",
+        "description": "Sends a request to a model in Anthropic's Messages shape (the one Claude Code uses) and gives its message, whole or, with `stream` true, as server-sent events. A local model named in `model` must be loaded and ready; this call never loads one. Errors come in Anthropic's shape. The request and reply are Anthropic's shapes, so only their main fields are described here.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "qwen3-8b",
+                "max_tokens": 256,
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Hello"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model's message, whole. The message as server-sent events, when `stream` is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "id": "msg_1",
+                  "type": "message",
+                  "role": "assistant",
+                  "model": "qwen3-8b",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Hello."
+                    }
+                  ],
+                  "stop_reason": "end_turn"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello.\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/count_tokens": {
+      "post": {
+        "operationId": "count_message_tokens",
+        "description": "Counts the input tokens an Anthropic Messages request would use, with the model's own counting. A local model named in `model` must be loaded and ready; this call never loads one, and picture links are never fetched. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "qwen3-8b",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Hello"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The number of input tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "input_tokens": 9
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/models": {
       "get": {
         "operationId": "list_models",

@@ -27,3 +27,5 @@ on what's new. Newest last.
   Apps such as Open WebUI can list, load and unload local models with llama.cpp's own router routes (`/models`, `/models/load`, `/models/unload`); `/health` now lists the models and their states, and `/admin/status` and `/health` give the Gateway's version to a caller it lets in.
 - **19.12, feature 14 (more chat routes): old-style completions and the Responses route.**
   Programs that use OpenAI's older `/v1/completions` or its newer `/v1/responses` can now talk to local models, and to online OpenAI-style connections, through the Gateway; both show in the request monitor.
+- **19.13, feature 14 (more chat routes): Anthropic-style Messages.**
+  Programs that speak Anthropic's format (such as Claude Code) can now use local models and Anthropic connections through `/v1/messages`, with token counts and every error in Anthropic's own shape; a picture link in a token count never reaches the model server.

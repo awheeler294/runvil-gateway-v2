@@ -1,6 +1,8 @@
 //! What a relayed reply's route changes in it ([`Shape`]): the error event
 //! of an early stream (S-8.2), the events that end a stream well (S-8.7;
-//! on `/v1/responses` also its own ending events, the conductor's ruling),
+//! on `/v1/responses` also its own ending events, and on `/v1/messages`
+//! `message_stop`, the conductor's rulings), the error events in
+//! Anthropic's shape on `/v1/messages` (S-4.8),
 //! and, for a local model's old-style completions, the `cmpl-` ids and the
 //! usage left out of streams (S-4.4).
 
@@ -24,6 +26,8 @@ pub(in crate::chat) enum Shape {
     },
     /// OpenAI Responses (S-4.9).
     Responses,
+    /// Anthropic Messages (S-4.6): errors as `event: error` (S-4.8).
+    Messages,
 }
 
 /// The Responses events that end its stream (the conductor's ruling on
@@ -33,6 +37,10 @@ const RESPONSES_ENDINGS: [&str; 3] = [
     "response.incomplete",
     "response.failed",
 ];
+
+/// The Anthropic event that ends its stream (the conductor's ruling for
+/// 19.13).
+const MESSAGES_ENDING: &str = "message_stop";
 
 /// An id the model server writes, and the old-style id it becomes (S-4.4).
 const CHAT_IDS: [&[u8]; 2] = [b"\"id\":\"chatcmpl-", b"\"id\": \"chatcmpl-"];
@@ -51,6 +59,7 @@ impl Shape {
                     Bytes::from_static(b"data: [DONE]\n\n"),
                 ]
             }
+            Self::Messages => vec![super::super::messages::early_event(error)],
             Self::Responses => {
                 let code = match object.get("code") {
                     Some(code) if !code.is_null() => code.clone(),
@@ -70,18 +79,48 @@ impl Shape {
 
     /// Whether `event` ends the stream well, as `data: [DONE]` does.
     pub(in crate::chat) fn ends(self, event: &[u8]) -> bool {
-        if self != Self::Responses {
-            return false;
-        }
+        let endings: &[&str] = match self {
+            Self::Responses => &RESPONSES_ENDINGS,
+            Self::Messages => &[MESSAGES_ENDING],
+            Self::Chat | Self::Completions { .. } => return false,
+        };
         let text = String::from_utf8_lossy(event);
         let named = text.lines().find_map(|line| line.strip_prefix("event:"));
-        if named.is_some_and(|name| RESPONSES_ENDINGS.contains(&name.trim())) {
+        if named.is_some_and(|name| endings.contains(&name.trim())) {
             return true;
         }
         data(event)
             .and_then(|data| serde_json::from_str::<Value>(&data).ok())
             .and_then(|value| value.get("type")?.as_str().map(str::to_owned))
-            .is_some_and(|kind| RESPONSES_ENDINGS.contains(&kind.as_str()))
+            .is_some_and(|kind| endings.contains(&kind.as_str()))
+    }
+
+    /// `event` (its data `data`) as sent on when it is an error event:
+    /// in the contract's shape (S-8.8), or on `/v1/messages` Anthropic's
+    /// (S-4.8); `None` for any other event.
+    pub(in crate::chat) fn error_event(self, event: &[u8], data: &str) -> Option<Vec<u8>> {
+        match self {
+            Self::Messages => super::super::messages::stream_event(event, data),
+            _ => super::errors::error_event(event, data),
+        }
+    }
+
+    /// The Gateway's own error event with `message` and `code` (S-8.7), in
+    /// the route's shape, with its blank line.
+    pub(in crate::chat) fn own_error(self, message: &str, code: &str) -> String {
+        if self == Self::Messages {
+            return super::super::messages::own_event(message);
+        }
+        let error = json!({"error": {
+            "message": message,
+            "type": "server_error",
+            "code": code,
+        }});
+        format!(
+            "data: {error}
+
+"
+        )
     }
 
     /// `event` as sent on; `None` drops it (S-4.4).

@@ -16,7 +16,9 @@
 //! old-style completions and Responses shapes (`provider/openai.rs`).
 //!
 //! `POST <any>/messages` answers as Anthropic does ([`AnthropicConfig`],
-//! chosen by `anthropic` in the settings file).
+//! chosen by `anthropic` in the settings file), and
+//! `POST <any>/messages/count_tokens` with `{"input_tokens": <its
+//! input_tokens>}`.
 //!
 //! `GET <any>/web/search` answers as Brave Search does, with the results
 //! chosen by `search` ([`SearchConfig`]), and refuses a `count` above 20.
@@ -138,6 +140,9 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
     }
     if search::asked(&received) {
         return search::answer(&config.search, &received);
+    }
+    if received.method == "POST" && received.path.ends_with("/messages/count_tokens") {
+        return json_answer(200, &json!({"input_tokens": config.anthropic.input_tokens}));
     }
     if received.method == "POST" && received.path.ends_with("/messages") {
         let body: Value = serde_json::from_slice(&received.body).unwrap_or(Value::Null);

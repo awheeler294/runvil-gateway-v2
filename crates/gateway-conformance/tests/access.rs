@@ -208,6 +208,10 @@ mod tests {
             // still need the key, S-3.7).
             "/v1/completions",
             "/v1/responses",
+            // Anthropic Messages and their count (S-3.2; online models
+            // still need the key, S-3.7).
+            "/v1/messages",
+            "/v1/messages/count_tokens",
             // The model server's own routes and the token count (S-3.2).
             "/v1/chat/completions/count_tokens",
             "/tokenize",

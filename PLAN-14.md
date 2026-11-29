@@ -303,3 +303,70 @@ now public, to read a chunked or sized body whole.
 tool repair and pictures on these routes (features 16, 17, 19), S-5.32's
 clean-up (feature 15), `: queued`, `: admitted` and the request id
 (feature 18).
+
+## Done: Anthropic Messages and their errors (milestone 19.13)
+
+**What the Gateway now does.** `POST /v1/messages` and
+`POST /v1/messages/count_tokens` answer, keyless from this computer too
+(S-3.2), and the key may come as `x-api-key` (S-3.1); `/v1/messages` is
+recorded in the request monitor (S-21.14), the count is not. First of all,
+`system` turns inside `messages` are moved, as S-5.7 says, for local and
+online models alike (reminder notes at a user turn's end or inside its last
+tool result, notes after an assistant turn held for the next user turn,
+the rest added to `system` in its place; Claude Code's repeated
+output-style reminder dropped). For a local model, S-5.4's checks come
+next, before anything is loaded (the count needs no `max_tokens`); the
+count then swaps every `https` picture link (image blocks and
+OpenAI-style `image_url` blocks, in every turn and every nested block
+list; the review's fix) for a 1×1 PNG and refuses other schemes, so no link reaches the model server (S-14.12, ruling 3;
+`/v1/messages` passes pictures through until feature 19). The body goes to
+the model server's own route as S-4.2 says: the Gateway's own fields
+removed, `model` set, key order kept (S-5.16), `thinking` as sent
+(S-6.13). The count takes no request slot and is never streamed. Every
+answer that is not 2xx on both routes, the Gateway's own or the model
+server's, is in Anthropic's shape with its status and `Retry-After`
+(S-4.8, S-4.18); in a stream, the model server's error events (S-8.8), the
+Gateway's own (S-8.7) and an early stream's (S-8.2) are `event: error` with
+that body. For an online model: a keyless caller gets 401 first (S-3.7),
+then a connection that is not `anthropic` gets `route_unsupported`
+(S-16.4), then a model that is not a chat model `kind_mismatch` (S-16.5);
+otherwise the request goes to `<base_url>/messages` or
+`<base_url>/messages/count_tokens` with `model` replaced, S-8.17's fields
+removed, `x-api-key`, `anthropic-version` and the endpoint's headers only
+(S-16.14, S-16.11); the reply comes back as it came, and the provider's own
+error body, already Anthropic's, passes as it came (S-4.8).
+
+**The conductor's ruling (19.13).** A Messages stream ends well at
+`message_stop`, as ruling 1 of 19.12 does for Responses; a stream that ends
+before it gets S-8.7's `upstream_transport` error, as `event: error`.
+
+**Choices taken (easy to change).** The count to an online model keeps the
+time limits (S-8.5, S-8.6) though S-16.14 gives it no S-16.10 handling
+(CLAUDE.md's rule on time limits). A block or source `type` that is not a
+string is named `(none)` in S-5.4's messages. A stream error's type is
+`rate_limit_error` only for the type `rate_limit_error` (S-4.8's words).
+
+**Files.** New `chat/messages.rs` with `messages/routes.rs`,
+`messages/system.rs` (S-5.7), `messages/checks.rs` (S-5.4),
+`messages/errors.rs` (S-4.8) and `messages/swap.rs` (S-14.12);
+`chat.rs` (the Messages round; `Ask::Responses` folded into
+`Ask::Post(path, body, shape)`), `chat/responses.rs`, `chat/llama_routes.rs`,
+`chat/online.rs` (`Route::Native`, the provider's error body kept),
+`chat/online/checks.rs` (the route check takes the protocol wanted),
+`chat/stream.rs` and `chat/stream/shape.rs` (`Shape::Messages`),
+`http/error.rs` (a kept provider body, the answer with another body; two
+fields boxed so the error stays small). The fake llama-server's
+`/v1/messages` and `/v1/messages/count_tokens` and its per-path `errors`;
+the fake provider's `/messages/count_tokens`. Docs and the page's generated
+types; Try it verdicts (125 routes) and the chat route's wording for
+`/v1/messages`. Tests: inside `chat/messages-tests.rs` and the four module
+test files, the route lists in `http-keyless-tests.rs` and
+`http-routes-tests.rs`; outside new `tests/serving/messages.rs`,
+`tests/serving/errors.rs` (the table across every serving route, S-4.2,
+S-4.18, S-4.19), `tests/online_anthropic/native.rs`, and additions to
+`tests/online/routes.rs`, `tests/requests.rs` and `tests/access.rs`.
+
+**What's left.** S-5.32's clean-up on `/v1/messages` (feature 15), pictures
+on `/v1/messages` and S-14.12's checks before a load (feature 19), sampling
+and thinking fill-in and tool repair in Anthropic's shapes (features 16,
+17), the request id (S-8.17, feature 18).

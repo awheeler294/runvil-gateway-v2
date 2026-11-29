@@ -51,12 +51,12 @@ S-2.27  partly built: the sections are read and checked, and connections, online
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.32  partly built: the keys with an effect have it only as their sections are built
-S-3.2  partly built: the routes it lists that are not built yet (`/v1/completions`, `/v1/messages` and its token count, `/v1/responses`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test
 S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, the embedding model, the replies routes and the settings routes come with those
-S-3.7  partly built: `/v1/messages` (milestone 19.13) and embeddings (feature 21); chats, old-style completions and Responses are built
+S-3.7  partly built: embeddings (feature 21); chats, old-style completions, Responses and Anthropic Messages are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
 S-3.11  partly built: codes are made and shown in the library and taken back by the load, unload and load-progress routes and by `POST /models/load` and `POST /models/unload`; codes taken back by `GET /admin/status?model=` (S-10.24) come with that route
@@ -65,20 +65,12 @@ S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner 
 S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.21  partly built: Linux (stage 6, untried) and macOS (Cloudflare's macOS release is a .tgz, which the Gateway cannot unpack yet)
 S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize` and `GET /props` choose a model (the chat count, `/metrics` and `/slots` use loaded models, S-4.5, S-4.12); a chosen model not loaded loaded for the request (S-10)
-S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
-S-4.6
-S-4.7
-S-4.8
 S-4.10  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
 S-4.11  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
-S-4.18  partly built: only `POST /v1/chat/completions` and web search pass the errors on in full (the other model routes are not built); the Anthropic routes' shape (S-4.8)
-S-4.19
 S-5.1
 S-5.3
-S-5.4
 S-5.6  partly built: its use in S-5.3's checks on chats (feature 15); S-5.2's `n` and S-5.5's Responses checks are built
-S-5.7
 S-5.8  partly built: local chats (feature 15, decision 430); built for online chats and `/v1/chat/completions/count_tokens`
 S-5.9
 S-5.10  partly built: local chats (feature 15, decision 430); built for online chats
@@ -87,7 +79,7 @@ S-5.12
 S-5.13  partly built: the fields go as sent where the list names other entries: `messages` (S-5.21 to S-5.24), `tools` and `tool_choice` (S-5.17, S-5.18, S-5.25, section 7), `response_format` (S-5.19), `max_tokens` (S-5.14), `seed` and `cache_prompt` (S-5.15), `continue_final_message` and `add_generation_prompt` (S-5.22, never sent), several answers (S-5.27) and section 6's sampling fields
 S-5.14
 S-5.15
-S-5.16  partly built: only chats exist; old-style completions, Anthropic Messages, Responses and embeddings are not built
+S-5.16  partly built: embeddings are not built (feature 21)
 S-5.17
 S-5.18
 S-5.19
@@ -102,7 +94,7 @@ S-5.27
 S-5.28
 S-5.29
 S-5.30
-S-5.31
+S-5.31  partly built: S-5.32's clean-up on `/v1/messages` and `/v1/responses` (feature 15) and section 14's picture handling on `/v1/messages` (feature 19); the other steps it lists are built
 S-5.32
 S-5.33
 S-6.1
@@ -117,7 +109,6 @@ S-6.9  partly built: only the checks at start-up; the defaults filling requests 
 S-6.10
 S-6.11
 S-6.12
-S-6.13  partly built: `POST /v1/messages` (S-5.31) is not built
 S-6.16
 S-6.17
 S-6.18  partly built: only the check at start-up; `--reasoning-budget` is not passed to the model server yet
@@ -152,13 +143,12 @@ S-7.24
 S-7.25
 S-7.26
 S-8.1  partly built: online providers' streams (section 16)
-S-8.2  partly built: `/v1/messages` (Anthropic's `event: error`, milestone 19.13); `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17)
+S-8.2  partly built: `: queued` and `: admitted` (S-8.12); `X-Runvil-Request-Id` (S-8.17)
 S-8.3
 S-8.4
-S-8.5  partly built: the relayed route not built yet (`/v1/messages`); time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
-S-8.6  partly built: the relayed route not built yet (`/v1/messages`)
-S-8.7  partly built: only the `upstream_transport`, first-word and stall rows; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24) and the Anthropic routes' `event: error` (S-4.8)
-S-8.8  partly built: the Anthropic routes' `event: error` (S-4.8); the out-of-room explanation of S-8.25
+S-8.5  partly built: time spent loading a model on request (S-10.2) and in line (S-8.12) once those are built
+S-8.7  partly built: only the `upstream_transport`, first-word and stall rows; the cancel, forced-unload and stopping rows (S-8.21, S-10, S-1.24)
+S-8.8  partly built: the out-of-room explanation of S-8.25
 S-8.9  partly built: Gemini's translated streams (29a-3); the thinking split (S-6.17) and tool-call repair (S-7.11 to S-7.16)
 S-8.10
 S-8.11
@@ -220,7 +210,7 @@ S-10.21
 S-10.22  partly built: the resident memory on Linux and macOS (S-1.11); an abandoned load resetting the numbers (S-1.19)
 S-10.24  partly built: only `profile`, `progress`, `models` and `loading_models` are answered; `?model=`, `config_generation`, `supervised`, `model_allowlist`, `local_children`, `vram_gb`, `queue`, `endpoints`, `speech`, `local_models`, `loaded`, `max_loaded_models`, `co_residency` and the Settings page's fields
 S-10.25
-S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14); loads by a request (S-10.2) and the Anthropic shape (S-4.8)
+S-10.28  partly built: the refusals of cards, `co_residency` and engines (S-12, S-10.12, S-22.14); loads by a request (S-10.2)
 S-10.29  partly built: from an entry or the load route it gives `--fit on` with no layer count, the same options as `"auto"` (OVERNIGHT-DECISIONS.md 332); the difference from `"auto"` (never a plan, never a shortened context, no card chosen) shows once section 12's fitting exists
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
@@ -308,7 +298,7 @@ S-14.8
 S-14.9
 S-14.10
 S-14.11
-S-14.12
+S-14.12  partly built: S-14.5's checks before a load, and S-14.8 and S-14.9 once the model runs (feature 19); the swap of picture links is built
 S-14.13
 S-14.14
 S-14.15
@@ -383,19 +373,18 @@ S-15.42
 S-15.43
 S-15.44
 S-15.45
-S-16.4  partly built: `/v1/messages` and `/v1/messages/count_tokens` (milestone 19.13), embeddings and rerank (feature 21)
-S-16.5  partly built: embeddings and rerank (feature 21) and Anthropic messages (milestone 19.13); chats, old-style completions and Responses check it
+S-16.4  partly built: embeddings and rerank (feature 21)
+S-16.5  partly built: embeddings and rerank (feature 21); chats, old-style completions, Responses and Anthropic Messages check it
 S-16.6  partly built: the `gemini` key style (29a-3), embeddings and rerank (feature 21)
 S-16.7  partly built: the request id (S-8.17, feature 18)
-S-16.8  partly built: the Anthropic `system` turns of `/v1/messages` and Gemini's translation (S-5.7, S-16.18: features 14 and 29a-3)
-S-16.9  partly built: chats to `gemini` connections are refused after the checks until 29a-3; `/v1/messages`'s `system` turns (feature 14)
+S-16.8  partly built: Gemini's translation (S-16.18: 29a-3)
+S-16.9  partly built: chats to `gemini` connections are refused after the checks until 29a-3
 S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
-S-16.14  partly built: the route (feature 14); only its header rule is built, used by S-16.15
 S-16.17  partly built: the request id (S-8.17, feature 18)
 S-16.18
 S-16.19
 S-16.20
-S-16.21  partly built: Gemini's translated replies (29a-3); `/v1/messages` (S-16.14, feature 14)
+S-16.21  partly built: Gemini's translated replies (29a-3)
 S-16.22  partly built: Gemini's error events (29a-3)
 S-16.23  partly built: Gemini's streams (29a-3)
 S-16.32  partly built: a new connection's key as `${NAME}` from the sheet's `env_vars` (the page offers a typed key only, decision 477, question 6); the page's browser tests written, not yet run
@@ -534,7 +523,6 @@ S-20.40
 S-20.42
 S-20.43
 S-20.44
-S-21.14  partly built: `/v1/messages` is recorded when that route is built (its prompts and replies are already read)
 S-21.21  partly built: `queue` counts each loaded model's `parallel` (else 1) as its slots and none waiting until the waiting lines exist (S-8.11 to S-8.13)
 S-21.27
 S-22.1
