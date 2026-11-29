@@ -45,6 +45,12 @@ with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
   otherwise as approved; the routes (`/admin/secrets`) keep their names.
   Build it with the next milestone that touches the page. SPEC-QUESTIONS
   row 71.
+- **The owner's decision 625 (2026-11-29):** yes to all seven
+  recommendations of PLAN-32.md's questions 1 to 7 (they are written out in
+  its "conductor's rulings"); for the real-speech check (20.13) the speech
+  files and whisper.cpp's `jfk.wav` may be fetched once into a temporary
+  folder that is deleted afterwards (CLAUDE.md's reading list has the
+  recording, for tests only).
 - Milestones done: none yet (see SPRINT-20-BUILDS.md once it exists).
 
 ## Done in sprint 19 (build notes in SPRINT-19-BUILDS.md)

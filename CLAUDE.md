@@ -30,6 +30,10 @@ developer: report briefly and in plain language. The current plan is
   documentation (the owner's OK, 2026-11-27, decision 617), only for the
   download's file names, its published checksum and the line that reports
   the public address.
+- whisper.cpp's public sample recording `samples/jfk.wav` (the owner's OK,
+  2026-11-29, decision 625), from github.com/ggml-org/whisper.cpp at
+  release b4938, for tests only: the real-speech check fetches it into a
+  temporary folder that is deleted afterwards. Nothing else of that repo.
 - In the public repo github.com/cppalliance/tools-public, folder
   exhibits/what-to-steal, only these three reports (the owner's OK,
   2026-11-19): the UI-stack report, the single-crate SPA servers report and

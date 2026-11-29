@@ -8,9 +8,9 @@ else. Old paths below are relative to that folder's `crates/gateway/`.
 
 ## The conductor's rulings (2026-11-29)
 
-The owner said never to wait, so each question of section 7 has a working
-choice, all on the "Waiting for you" list and each easy to change. Builders
-follow these and never choose again:
+**The owner answered questions 1 to 7 on 2026-11-29: yes to every
+recommendation (decision 625).** Builders follow these and never choose
+again:
 - **Question 1:** the spec: an interim-only profile works, the interim
   model's file loaded a second time for the accurate pass.
 - **Question 2:** the spec: only the profile's speech models are listed; no
@@ -24,8 +24,10 @@ follow these and never choose again:
 - **Question 6:** `audio_too_short` for a commit with nothing recorded (the
   spec's row); Vinnie's answers where the spec is silent (`invalid_frame`,
   `invalid_field`, `"event_id": null`, the 1011 close).
-- **Question 7:** nothing is fetched for the real check until the owner says
-  yes (20.13 is last).
+- **Question 7:** yes: for 20.13 the conductor fetches the speech files
+  (about 0.65 GB) and whisper.cpp's `jfk.wav` once, into a temporary folder
+  that is deleted afterwards; the recording is on CLAUDE.md's reading list,
+  for tests only.
 - **Question 8 (the conductor's call):** `endpoints` in `/admin/status` is
   built whole now, as S-10.24 lists it.
 - **Question 9 (the conductor's call):** the test-only stand-in switch
