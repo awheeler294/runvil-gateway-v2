@@ -370,3 +370,37 @@ S-4.18, S-4.19), `tests/online_anthropic/native.rs`, and additions to
 on `/v1/messages` and S-14.12's checks before a load (feature 19), sampling
 and thinking fill-in and tool repair in Anthropic's shapes (features 16,
 17), the request id (S-8.17, feature 18).
+
+## Done: real-model check (milestone 19.14)
+
+Feature 14. Run 2026-11-29 (sprint 19) by a build helper, alone (no quick
+tests at the same time); not yet reviewed.
+
+- **The files.** llama.cpp `b12503`, `llama-b12503-bin-win-vulkan-x64.zip`
+  from the official ggml-org release (38,603,975 bytes; matched the
+  published digest `sha256:6c83027548f9…d118`; `--version`: build 12503,
+  commit 4577932fa), and `ggml-org/Qwen3-1.7B-GGUF`
+  `Qwen3-1.7B-Q4_K_M.gguf` (1,282,439,264 bytes; matched Hugging Face's
+  SHA-256 `d2387ca2…c7b5`), in one new folder under `%TEMP%` (162 GB free
+  first), deleted afterwards and checked gone; no `rgw-*` folder and no
+  model server or Gateway left.
+- **New tests** (`gateway-conformance/tests/models/real_routes.rs`,
+  registered in `real.rs`; 7 tests, shapes only): `/v1/completions` plain
+  and streamed (`cmpl-` ids, no `chatcmpl-`, no usage unless asked,
+  `[DONE]`); `/v1/responses` plain and streamed (`response.created` first,
+  ends at `response.completed`, no error event); `/v1/messages` plain and
+  streamed (`message_start` to `message_stop`, every event's name matching
+  its `type`, no `[DONE]`); both counts positive; `/tokenize` then
+  `/detokenize` round trip; `/props` (the model's name, no file path,
+  `build_info` `runvil-gateway/...`), `/metrics` and `/slots` with the key
+  (401 without); `GET /models`, `/models/unload`, `/models/load` with
+  `/health`'s `models` and `version`; a prompt longer than the context
+  refused by the real model server on `/v1/messages`, plain and streamed,
+  as 400 in Anthropic's shape.
+- **Results.** The whole real suite, one test at a time: 21 passed in
+  172 s (the network test skips itself without its switch). No bug found
+  in 19.10 to 19.13. Seen on this build: `/props` gives `total_slots` 4 and
+  `n_ctx` 8192; the real `/v1/messages` gives ids `chatcmpl-...`, not
+  `msg_...` (passed as it came; the Gateway does not change them);
+  `/v1/responses` streams end at `response.completed` with no `[DONE]`;
+  the too-long prompt is refused before any stream, also when streamed.

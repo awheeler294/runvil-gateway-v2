@@ -2,7 +2,8 @@
 //! Gateway with a real llama-server and a real GGUF file behind it. This
 //! file starts the model and checks it is listed with its context,
 //! thinking and the options its build's help lists; the chats are in
-//! `real_chat.rs`, the Harness client's round in `real_harness.rs`, and a
+//! `real_chat.rs`, feature 14's serving routes in `real_routes.rs`, the
+//! Harness client's round in `real_harness.rs`, and a
 //! first run on the real network in `real_downloads.rs` (its own switch).
 //!
 //! The tests run only in the real suite (`cargo nextest run --profile
@@ -39,6 +40,9 @@ mod load_settings;
 
 #[path = "real_downloads.rs"]
 mod downloads;
+
+#[path = "real_routes.rs"]
+mod routes;
 
 /// How long a real model may take to load.
 const LOAD_LIMIT: Duration = Duration::from_secs(600);

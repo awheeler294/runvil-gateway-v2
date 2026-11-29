@@ -29,3 +29,5 @@ on what's new. Newest last.
   Programs that use OpenAI's older `/v1/completions` or its newer `/v1/responses` can now talk to local models, and to online OpenAI-style connections, through the Gateway; both show in the request monitor.
 - **19.13, feature 14 (more chat routes): Anthropic-style Messages.**
   Programs that speak Anthropic's format (such as Claude Code) can now use local models and Anthropic connections through `/v1/messages`, with token counts and every error in Anthropic's own shape; a picture link in a token count never reaches the model server.
+- **19.14, feature 14 (more chat routes): checked with a real model.**
+  With the real llama.cpp and a small Qwen3 model, every new chat route answered in its own format, plain and streamed, with token counts, model details, the router routes and an error in Anthropic's shape (all 21 real-model tests passed).
