@@ -235,7 +235,9 @@ impl Loader {
                 Outcome::Failed(reason)
             }
         };
-        self.progress.set(Summary::default());
+        // Only its own text: the speech load may be showing (S-1.2).
+        let starting = format!("Starting {name}");
+        self.progress.clear_if(|summary| summary.text == starting);
         outcome
     }
 

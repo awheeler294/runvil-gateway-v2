@@ -5,7 +5,7 @@ use reqwest::{StatusCode, Url};
 use super::hub::{Hub, encode_part, encode_path};
 use super::list::{Advice, RepoFile, next_link, status_text};
 use super::record::{self, Record, has_counted_copy, record_path};
-use super::{fetch, is_path_or_link, progress_text};
+use super::{fetch, is_path_or_link, own_text, progress_text};
 use crate::llama::scratch::Scratch;
 use crate::llama::server::CANCELLED;
 
@@ -39,6 +39,25 @@ fn s18_35_the_progress_text_names_the_model_and_its_whole_percent() {
         progress_text(name, 3, Some(3)),
         format!("Downloading {name}")
     );
+}
+
+#[test]
+fn s1_2_c7_4_a_load_s_download_clears_only_its_own_text() {
+    let own = own_text("Qwen/Qwen3-4B-GGUF:Q4_K_M");
+    let summary = |text: &str| crate::progress::Summary {
+        busy: true,
+        text: text.to_owned(),
+    };
+    assert!(own(&summary("Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M")));
+    assert!(own(&summary("Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M 10%")));
+    for other in [
+        "Getting the speech runtime",
+        "Downloading the fast speech model 10%",
+        "Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M-big 10%",
+        "Starting Qwen/Qwen3-4B-GGUF:Q4_K_M",
+    ] {
+        assert!(!own(&summary(other)), "{other}");
+    }
 }
 
 #[test]

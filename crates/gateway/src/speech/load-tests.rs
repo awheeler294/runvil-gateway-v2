@@ -1,0 +1,122 @@
+use std::fs;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::{Step, cuda_message, failure_line, ours};
+use crate::llama::scratch::Scratch;
+use crate::progress::Summary;
+use crate::settings::speech::Backend;
+use crate::speech::Speech;
+use crate::speech::engine::EnginePolicy;
+use crate::speech::runtime::{Silero, SpeechRuntime};
+use crate::speech::stand_in::{Loudness, StandInFactory};
+
+#[test]
+fn s23_5_a_failure_line_names_the_step_that_failed() {
+    let lines = [
+        (Step::Opening, "opening the program's files"),
+        (Step::Runtime, "getting the speech runtime"),
+        (
+            Step::Model("fast-ears".to_owned()),
+            "getting the speech model \"fast-ears\"",
+        ),
+        (Step::Engine, "loading the speech engine"),
+    ];
+    for (step, words) in lines {
+        assert_eq!(
+            failure_line(&step, "the reason"),
+            format!("speech failed to load while {words}: the reason")
+        );
+    }
+}
+
+#[test]
+fn s23_4_d121_an_explicit_cuda_that_cannot_start_says_what_to_set() {
+    assert_eq!(
+        cuda_message(Backend::Cuda, "no CUDA device".to_owned()),
+        "The CUDA build of the speech runtime could not start on this computer (no CUDA device). Set [stt] whisper_backend to \"auto\" or \"cpu\"."
+    );
+    for backend in [Backend::Auto, Backend::Cpu] {
+        assert_eq!(cuda_message(backend, "why".to_owned()), "why");
+    }
+}
+
+#[test]
+fn s23_5_c7_4_the_load_clears_only_its_own_progress_text() {
+    for text in [
+        "Getting the speech runtime",
+        "Downloading the speech runtime 42%",
+        "Getting the voice-activity model",
+        "Downloading the voice-activity model",
+        "Getting the fast speech model",
+        "Downloading the accurate speech model 3%",
+        "Reading the fast speech model",
+        "Reading the accurate speech model (42%)",
+        "Starting the speech engine",
+    ] {
+        let summary = Summary {
+            busy: true,
+            text: text.to_owned(),
+        };
+        assert!(ours(&summary), "{text}");
+    }
+    // Local models' texts, even for models named like speech.
+    for text in [
+        "Downloading Qwen/Qwen3-4B-GGUF:Q4_K_M 10%",
+        "Starting speech",
+        "Downloading my speech model 10%",
+        "Starting the fast speech model",
+    ] {
+        let other = Summary {
+            busy: true,
+            text: text.to_owned(),
+        };
+        assert!(!ours(&other), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn s1_24_s23_5_the_stop_ends_speech_within_its_limit_with_nothing_loaded() {
+    let speech = Arc::new(Speech::new(vec!["fast-ears".to_owned()]));
+    let started = Instant::now();
+    speech.stop(Duration::from_secs(5)).await;
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(*speech.stopping.watch().borrow());
+    assert!(!speech.ready());
+}
+
+/// A stand-in runtime from scripts in `scratch`.
+fn stand_in_runtime(scratch: &Scratch) -> SpeechRuntime {
+    let (script, vad) = (scratch.join("fast.json"), scratch.join("vad.bin"));
+    fs::write(&script, br#"{"words": ["ask"]}"#).unwrap();
+    fs::write(&vad, b"stand-in").unwrap();
+    SpeechRuntime::build(
+        StandInFactory::new(script, None),
+        EnginePolicy::new(15, 500, false).unwrap(),
+        Vec::new(),
+        Silero::new(vad, Arc::new(Loudness)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn s23_5_s23_6_a_finished_load_makes_speech_ready() {
+    let scratch = Scratch::new("speech_publish_ready");
+    let speech = Speech::new(vec!["fast-ears".to_owned()]);
+    speech.publish(stand_in_runtime(&scratch));
+    assert!(speech.ready());
+    assert_eq!(speech.listed(), ["fast-ears"]);
+    speech.runtime.shutdown();
+}
+
+#[test]
+fn s1_24_s23_5_a_load_ending_after_the_stop_never_makes_speech_ready() {
+    let scratch = Scratch::new("speech_publish_after_stop");
+    let speech = Speech::new(vec!["fast-ears".to_owned()]);
+    speech.stopping.request();
+    speech.publish(stand_in_runtime(&scratch));
+    assert!(!speech.ready());
+    assert!(speech.listed().is_empty());
+    // Its workers were ended, not left published.
+    assert!(speech.runtime.active().is_none());
+}

@@ -3,14 +3,13 @@
 //! `RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN=<runtime zip's sha256>,<voice-activity file's sha256>`
 //! checks those two files against these pins instead of the fixed ones,
 //! and runs a scripted decoder and a loudness detector instead of opening
-//! the runtime (milestone 20.6 wires it). A release build never reads the
+//! the runtime (the speech load, [`super::load`]). A release build never reads the
 //! switch, and the scripted parts are not in it.
 
 #[cfg(debug_assertions)]
 mod scripted;
 
 #[cfg(debug_assertions)]
-#[cfg_attr(not(test), expect(unused_imports, reason = "used from milestone 20.6"))]
 pub(crate) use scripted::{Loudness, StandInFactory};
 
 /// The test-only switch (R-49).

@@ -105,7 +105,13 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         return hf_error(401, None, "Invalid credentials in Authorization header");
     }
     let parts = path_parts(&received);
-    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let mut parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    // A release file is served as the repo's file of that path.
+    if let [org, repo, "releases", "download", tag, name] = parts.as_slice() {
+        parts = vec![
+            org, repo, "resolve", "main", "releases", "download", tag, name,
+        ];
+    }
     let read = matches!(received.method.as_str(), "GET" | "HEAD");
     if let [org, repo, "resolve", _, rest @ ..] = parts.as_slice()
         && received.method == "GET"

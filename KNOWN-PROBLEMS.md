@@ -949,3 +949,20 @@ rerun-and-ignored.
   `api-keys.toml` whole (the safe writer, S-2.33). New inside test, written
   before the code: `e1_17_a_background_save_of_the_last_use_can_be_waited_for`.
   Afterwards the named-key tests passed 30 times in a row.
+
+## 2026-11-29 (sprint 20, 20.6's build): a speech start-up timing test failed once
+
+- **Test:** `c2_3_..._speech_loads_after_publication` (gateway-conformance,
+  `tests/speech/load.rs`), new in 20.6.
+- **What it printed:** the discovery file came after `2.8352803s`, against
+  the test's 2-second limit.
+- **What else was running:** the other 12 speech outside tests, each
+  starting its own Gateway at the same moment (the builder's filtered run);
+  nothing else.
+- **Cause:** the 2 seconds was C-2.3's "test idea", not the contract; with
+  13 Gateways starting at once on this laptop, start-up alone can take
+  longer. The contract is Workshop's 30 seconds, and the test holds the
+  speech runtime's download open the whole time, so a Gateway that waited
+  for speech before publishing would still fail it.
+- **Fix:** the limit is Workshop's 30 seconds (the reviewer agreed it does
+  not weaken the test). Afterwards it passed three full runs.

@@ -16,6 +16,9 @@
 //!   `X-Linked-Etag` and `X-Repo-Commit`, and no `X-Xet-Hash` (so the
 //!   Gateway uses plain HTTP, S-18.9). `Range: bytes=<n>-` gets 206 with
 //!   `Content-Range`.
+//! - `GET` and `HEAD /<org>/<repo>/releases/download/<tag>/<name>`: the
+//!   repo's file `releases/download/<tag>/<name>`, served as above (a
+//!   release file, such as the speech runtime's zip, S-23.4).
 //! - `GET /api/models?search=&filter=&sort=&direction=&limit=&full=&pipeline_tag=`:
 //!   the search (S-17.13): every repo whose `<org>/<repo>` holds `search`
 //!   (letter case ignored), with the tag `gguf` for `filter=gguf` and the

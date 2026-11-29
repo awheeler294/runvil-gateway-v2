@@ -14,3 +14,5 @@ tried in Workshop after 20.10.
   The Gateway now contains the code that opens whisper.cpp and runs the fast and accurate passes on their own threads; nothing uses it yet, so there is nothing new to try.
 - **20.5, feature 32 (dictation): Vinnie's whisper back end and the holder for the running speech program are in.**
   The fast and accurate passes, the vocabulary hint (cut to fit, with one warning in the log), and the guard against made-up words are ported; nothing uses them yet, so there is nothing new to try.
+- **20.6, feature 32 (dictation): a profile with speech models now downloads and starts them.**
+  When the Gateway starts with such a profile it fetches the speech program and models (checked against their checksums, resumed after a stop) and shows "speech ready" in its status; a failure is logged and the Gateway keeps working. Dictation itself still answers "not ready" until 20.10.

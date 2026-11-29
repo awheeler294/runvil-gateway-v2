@@ -6,27 +6,27 @@
 //! live-transcription row of its `endpoints` list, and the speech models'
 //! entries in `GET /v1/models` once ready (S-9.3).
 //!
-//! The live connection `GET /v1/realtime` signs up in [`routes`]. Getting
-//! the speech files, loading them and the sessions are not built yet, so
-//! speech is never ready and the route answers its bare refusals. The
-//! binding to whisper.cpp ([`whisper`]) and the two speech workers
-//! ([`engine`]) are in place; nothing calls them yet.
+//! The live connection `GET /v1/realtime` signs up in [`routes`]. Once
+//! serving, the speech load ([`load`]) gets the speech files ([`files`])
+//! and starts the two speech workers ([`engine`]) on the binding to
+//! whisper.cpp ([`whisper`]) through the whisper back end ([`backend`]),
+//! and publishes the runtime ([`runtime`]). The sessions are not built
+//! yet, so the route answers its bare refusals.
 
-#[expect(dead_code, reason = "used from milestone 20.6")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
 mod admission;
-#[expect(dead_code, reason = "used from milestone 20.6")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
 mod backend;
-#[expect(dead_code, reason = "used from milestone 20.6")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
 mod engine;
-#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.6"))]
 mod files;
+pub(crate) mod load;
 mod realtime;
 mod routes;
-#[expect(dead_code, reason = "used from milestone 20.6")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
 mod runtime;
-#[expect(dead_code, reason = "used from milestone 20.6")]
 mod stand_in;
-#[expect(dead_code, reason = "used from milestone 20.6")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
 mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,6 +45,12 @@ pub(crate) struct Speech {
     gpu: AtomicBool,
     /// Whether the speech load is running.
     loading: AtomicBool,
+    /// Asked when the Gateway stops (S-1.24).
+    stopping: crate::startup::stop::Stop,
+    /// What the speech load needs; none when not set up.
+    setup: Option<load::Setup>,
+    /// The runtime the speech load publishes.
+    runtime: runtime::Runtime,
 }
 
 /// `speech` in `/admin/status`, in the existing Gateway's shape (S-23.6).
@@ -60,11 +66,26 @@ pub(crate) struct Report {
 }
 
 impl Speech {
-    /// Speech for the speech models `models` the profile chosen at start
-    /// names (none: not set up), not loaded.
+    /// Speech for the speech models `models` (none: not set up), with
+    /// nothing to load.
+    #[cfg(test)]
     pub(crate) fn new(models: Vec<String>) -> Self {
         Self {
             models,
+            ..Self::default()
+        }
+    }
+
+    /// Speech for the speech models `setup` names, to load once serving
+    /// ([`Self::start`]).
+    pub(crate) fn with_setup(setup: load::Setup) -> Self {
+        Self {
+            models: setup
+                .models
+                .iter()
+                .map(|model| model.name.clone())
+                .collect(),
+            setup: (!setup.models.is_empty()).then_some(setup),
             ..Self::default()
         }
     }
@@ -100,10 +121,6 @@ impl Speech {
 
     /// The speech load has finished, its runtime on a graphics card when
     /// `gpu`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the speech load calls it from milestone 20.6")
-    )]
     pub(crate) fn finished(&self, gpu: bool) {
         self.gpu.store(gpu, Ordering::Release);
         self.loading.store(false, Ordering::Release);

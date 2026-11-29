@@ -69,7 +69,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use crate::progress::{Progress, Summary};
+use crate::progress::Progress;
 use crate::startup::places::Places;
 use crate::system::hardware;
 use find::{Found, Lookup, Source};
@@ -194,7 +194,9 @@ fn in_background(
     }
     tracing::info!("installing llama.cpp automatically: no llama-server found");
     let installed = automatic::automatic_install(folders, environment, progress, manage);
-    progress.set(Summary::default());
+    // Only its own text: the speech load may be showing meanwhile
+    // (OVERNIGHT-DECISIONS.md 195).
+    progress.clear_if(|summary| install::is_install_text(&summary.text));
     match installed {
         Ok(_) => {
             let found = look(folders, setting, environment);

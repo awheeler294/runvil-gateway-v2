@@ -83,7 +83,8 @@ async fn window_closed() {
 /// download starts, no new connections (open ones get up to `grace`, 10
 /// seconds, when the server still runs, and are then dropped), running
 /// downloads are cancelled and get up to 5 seconds to write their marks
-/// (S-1.25), and every model server is stopped, ones still loading
+/// (S-1.25), the speech load is cancelled and the speech engine ends
+/// within `grace` (S-23.5), and every model server is stopped, ones still loading
 /// included, each waited for up to 5 seconds (S-1.20), which also ends the
 /// start-up loads, and the saves of when named keys were last used get up
 /// to `grace` (E-1.17). Every wait has its limit, so the stop always goes
@@ -109,7 +110,18 @@ pub(super) async fn stop_work(
         server.abort();
     }
     downloads.stop_all().await;
-    models.stop_all();
+    // The speech load's downloads and the speech engine (S-23.5), at the
+    // same time as the model servers.
+    let servers = async {
+        drop(
+            tokio::task::spawn_blocking({
+                let models = models.clone();
+                move || models.stop_all()
+            })
+            .await,
+        );
+    };
+    tokio::join!(gate.speech.stop(grace), servers);
     // The saves of when keys were last used get to end (E-1.17).
     let keys = Arc::clone(&gate.named_keys);
     drop(tokio::task::spawn_blocking(move || keys.wait_for_saves(grace)).await);

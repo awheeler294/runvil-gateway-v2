@@ -410,7 +410,7 @@ async fn serving(
         monitor: services::monitor(settings, secrets),
         speed: services::speed(settings, &models, &stop),
         tunnel: services::tunnel(places),
-        speech: services::speech(settings, &profiles),
+        speech: services::speech((settings, places), &profiles, &token),
     });
     let app = http::router(Arc::clone(&gate), http::Listener::Main)?;
     // S-2.28: home-network access, when it is on.

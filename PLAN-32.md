@@ -935,3 +935,74 @@ the prompt tests that need a real model (20.13), the admission's "is open"
 question, the lease's "has a final pass", and the factory's own graphics-card
 flag (20.6 asks the library). Left for 20.6: building
 and publishing the runtime at start, with the stand-in in test builds.
+
+## Done: getting the files and loading at start (milestone 20.6)
+
+Built 2026-11-29, test-first. What the Gateway now does:
+- Once it is answering, when the profile chosen at start names speech
+  models, a speech load runs beside the start-up local models (S-1.2,
+  C-2.3, S-23.5). It fetches the speech runtime's zip only from its
+  build's own address, checks it against the zip's pin, and unpacks it
+  into `<cache_dir>/whisper.cpp/b4938-<build>`. Then it gets the
+  voice-activity model and each speech model, and starts the speech engine
+  (S-23.4).
+- The runtime folder is checked first. When it has the mark naming the
+  build's pin (written last, after a whole unpack) and the library at its
+  root, it is used and nothing is fetched. Otherwise the zip is fetched
+  through the existing pinned-link download into
+  `<cache_dir>/whisper.cpp/.runvil-links/<16 hex>/`: resumed, retried and
+  checked against its pin. It is then unpacked into the emptied folder,
+  the mark is written, and the zip is deleted (review ruling).
+- A Hugging Face link with no pin is checked against Hugging Face's own
+  SHA-256. Any other unpinned link is refused with
+  `stt_model "<name>": an https source needs a sha256 pin`. A file on this
+  computer is used where it is, checked against its pin. Nothing goes into
+  the Hugging Face cache.
+- A failure is logged at error level as `speech failed to load while
+  <step>: <reason>`, and it is never retried. The four steps are opening
+  the program's files, getting the speech runtime, getting the speech model
+  "<name>", and loading the speech engine. An explicit `cuda` engine
+  failure gives D-121's message. The Gateway keeps serving.
+- While it runs, the progress summary shows "Getting / Downloading the
+  speech runtime", "the voice-activity model", "the fast/accurate speech
+  model", then "Starting the speech engine". At the end it clears only its
+  own text, matched by its own prefixes. A local model's download (when
+  it fails or is cancelled) and its load now clear only their own texts
+  too, so speech's text survives them (S-1.2, review ruling).
+- `speech.ready` and `gpu`, the live-transcription row, and the speech
+  models in `/v1/models` and the status `models` now follow the load.
+- A stop cancels the downloads at their next chunk; the `.part` file
+  stays, so the next start resumes. The stop ends the published engine,
+  waiting up to the stop's 10 seconds, at the same time as the model
+  servers stop (S-1.24). A load that ends after a stop never makes speech
+  ready; its engine is ended.
+- The job runs on a named thread of its own, its downloads on that
+  thread's own runtime, not in `spawn_blocking`. So the one runtime thread
+  never waits, and an engine stuck while starting cannot hold up the exit
+  (the conductor agreed).
+- Test builds with the stand-in switch check the stand-in pins and run the
+  stand-in engine. Its `gpu` is true when the chosen build is a CUDA or
+  Metal one.
+- Also fixed: llama.cpp's automatic install now clears only its own
+  progress text (decision 195). It used to wipe the speech load's text.
+
+Files: new `speech/load.rs`, `speech/load-tests.rs` and
+`speech/files-tests.rs`. Changed `speech/files.rs` (the fetching and
+unpacking), `speech.rs` (the setup, the runtime, the stop; dead-code marks
+only where the sessions still need the code), `speech/stand_in.rs`,
+`startup.rs`, `startup/services.rs`, `startup/stop.rs`, `llama.rs`,
+`llama/load.rs` and `download.rs` (with `download-tests.rs`).
+Fake Hugging Face: serves `<org>/<repo>/releases/download/<tag>/<name>`
+(`gateway-fakes/src/hf/server.rs`, `hf.rs`, new `tests/hf_release.rs`).
+Outside: new `gateway-conformance/tests/speech/{kit,load,failures}.rs`;
+in `tests/speech.rs`, the status test waits for the quick failed load.
+`not-yet-built.txt`: S-9.3, S-23.3, S-23.6 and C-2.3 are gone. S-1.2,
+S-23.2, S-23.4, S-23.5, C-5.1 and C-5.2 are shortened.
+
+Left: the sessions (20.7 to 20.10); S-23.5's command queue (S-18.36).
+The library is expected at the zip's root (each build's library name);
+only 20.13's real run checks that. On C-2.3: the plan's "2 s" was the
+spec's test idea. The contract is Workshop's 30 s, and the test checks
+that limit. The runtime's download is held throughout, which proves
+publication waits for nothing of speech. A 2 s check failed once (2.8 s,
+with the other 12 speech tests starting Gateways at once).

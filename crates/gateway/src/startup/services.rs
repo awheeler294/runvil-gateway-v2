@@ -323,18 +323,28 @@ pub(super) fn tunnel(places: &Places) -> Arc<crate::tunnel::Tunnel> {
 /// names (S-23.1, S-23.3); speech loads once per start, from that profile
 /// (S-23.5).
 pub(super) fn speech(
-    settings: &settings::Settings,
+    (settings, places): (&settings::Settings, &Places),
     profiles: &settings::profiles::Selection,
+    token: &crate::hf::OwnToken,
 ) -> Arc<crate::speech::Speech> {
-    let speech_models = settings.speech_models(profiles.running());
-    let names = speech_models.into_iter().map(|model| model.name).collect();
-    Arc::new(crate::speech::Speech::new(names))
+    Arc::new(crate::speech::Speech::with_setup(
+        crate::speech::load::Setup {
+            models: settings.speech_models(profiles.running()),
+            stt: settings.stt.clone(),
+            whisper_dir: places.whisper_dir(),
+            models_dir: places.models_dir.clone(),
+            hf_base_url: settings.hf_base_url.clone(),
+            token: token.clone(),
+        },
+    ))
 }
 
-/// What starts once serving: the cloud model sheet's refresh (E-1.23)
-/// and, when on in the file, the public address (S-3.21).
+/// What starts once serving: the cloud model sheet's refresh (E-1.23),
+/// the speech load (S-23.5, C-2.3) and, when on in the file, the public
+/// address (S-3.21).
 pub(super) fn serving_started(gate: &Arc<crate::http::Gate>, settings: &settings::Settings) {
     gate.sheets.start();
+    gate.speech.start(&gate.progress);
     gate.tunnel.launch(gate, settings.public_tunnel);
 }
 

@@ -2,8 +2,8 @@
 //! refusals before any speech is loaded (S-23.1: the query, the 503; the
 //! key, S-3.2; another website, S-3.18), `speech` and the `endpoints` list
 //! in `/admin/status` (S-23.6, S-10.24), and no speech model in the model
-//! list before speech is ready (S-9.3, S-23.5). Nothing here downloads or
-//! loads speech: the speech load is not built yet.
+//! list before speech is ready (S-9.3, S-23.5). The speech load itself is in
+//! [`load`] and [`failures`], with the stand-in kit of [`kit`].
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -152,7 +152,13 @@ mod tests {
             ("s23_6_status_with_speech", "speech", true),
         ] {
             let (home, gateway, found) = start(test, profile);
-            let status = read(&found, "/admin/status");
+            // With speech models, the speech load fails at once here: no
+            // link stand-in (S-23.5).
+            let mut status = read(&found, "/admin/status");
+            while status["endpoints"][3]["provisioning"] == true {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+                status = read(&found, "/admin/status");
+            }
             assert_eq!(
                 status["speech"],
                 json!({"configured": configured, "ready": false, "gpu": false}),
@@ -174,3 +180,15 @@ mod tests {
         finish(home, gateway);
     }
 }
+
+#[cfg(test)]
+#[path = "speech/kit.rs"]
+mod kit;
+
+#[cfg(test)]
+#[path = "speech/load.rs"]
+mod load;
+
+#[cfg(test)]
+#[path = "speech/failures.rs"]
+mod failures;

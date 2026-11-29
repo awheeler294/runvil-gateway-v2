@@ -114,6 +114,27 @@ pub(crate) fn progress_text(name: &str, done: u64, total: Option<u64>) -> String
     }
 }
 
+/// Whether a progress summary is the text [`progress_text`] gives while
+/// `name` downloads, so a load clears only its own (S-1.2: speech loads
+/// beside it).
+pub(crate) fn own_text(name: &str) -> impl Fn(&Summary) -> bool + '_ {
+    move |summary| {
+        summary
+            .text
+            .strip_prefix("Downloading ")
+            .and_then(|rest| rest.strip_prefix(name))
+            .is_some_and(|tail| {
+                tail.is_empty()
+                    || tail
+                        .strip_prefix(' ')
+                        .and_then(|percent| percent.strip_suffix('%'))
+                        .is_some_and(|digits| {
+                            !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+                        })
+            })
+    }
+}
+
 /// Whether `source` names a file on this computer or a link rather than a
 /// Hugging Face model: a link, a location (S-9.8) or a `.gguf` file.
 pub(crate) fn is_path_or_link(source: &str) -> bool {
@@ -294,11 +315,11 @@ pub(crate) fn for_load(
         }
         Err(reason) if reason == CANCELLED => {
             loader.models.cancelled(name, false);
-            progress.set(Summary::default());
+            progress.clear_if(own_text(&what.shown(name)));
         }
         Err(reason) => {
             loader.fail(name, &format!("model \"{name}\": {reason}"));
-            progress.set(Summary::default());
+            progress.clear_if(own_text(&what.shown(name)));
         }
     }
     fetched
