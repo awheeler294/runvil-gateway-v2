@@ -56,12 +56,11 @@
   border-radius: 9px; padding: 8px 10px; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px;
 }
 .rv-secu-addr span { flex: 1; overflow-wrap: anywhere; }
-.rv-secu-warn, .rv-secu-errbox, .rv-secu-locked {
+.rv-secu-warn, .rv-secu-errbox {
   font-size: 12.5px; margin-top: 10px; border-radius: 8px; padding: 8px 10px; line-height: 1.55;
 }
 .rv-secu-warn { color: #e8b06a; background: rgba(232, 176, 106, 0.07); border: 1px solid rgba(232, 176, 106, 0.3); }
 .rv-secu-errbox { color: #f0a0a0; background: rgba(224, 106, 106, 0.07); border: 1px solid rgba(224, 106, 106, 0.3); }
-.rv-secu-locked { color: var(--dim); border: 1px dashed #4a5270; }
 .rv-secu-panel { color: var(--dim); font-size: 12.5px; margin-top: 10px; border: 1px dashed #4a5270; border-radius: 8px; padding: 8px 10px; }
 
 .rv-secu-form { border: 1px solid rgba(255, 138, 30, 0.35); border-radius: 10px; background: #10121b; padding: 10px 12px; margin-top: 10px; }

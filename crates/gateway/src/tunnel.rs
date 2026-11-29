@@ -9,17 +9,18 @@
 //! as a quick tunnel to it ([`run`]) and takes the
 //! `https://<name>.trycloudflare.com` address it reports ([`address`]).
 //! Requests through that listener count as from another computer and
-//! always need the key (`http::Listener::Public`). The tunnel stops when it
+//! always need the key (`http::Listener::Public`), and a caller that sends
+//! too many wrong keys is refused for a while ([`tries`], the owner's
+//! decision 620). The tunnel stops when it
 //! is turned off at apply, and when the Gateway stops (S-1.24); if
 //! `cloudflared` ends by itself, the state is `failed` with the reason and
-//! a log line says so, until the next apply or start. Until the wrong-key
-//! slow-down is built it is [`locked`] (decision 621): nothing starts it.
+//! a log line says so, until the next apply or start.
 
 pub(crate) mod address;
 pub(crate) mod download;
 mod listener;
-pub(crate) mod locked;
 pub(crate) mod run;
+pub(crate) mod tries;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -55,8 +56,7 @@ pub(crate) struct Report {
     pub(crate) state: State,
     /// The public address while running, else null.
     pub(crate) address: Option<String>,
-    /// Why it failed, while failed; why it was not started, while it is
-    /// on in the file but locked (decision 621); else null.
+    /// Why it failed, while failed, else null.
     pub(crate) error: Option<String>,
 }
 
@@ -90,8 +90,9 @@ pub(crate) struct Tunnel {
     github_api: Option<String>,
     /// How long the program gets to report its address.
     limit: Duration,
-    /// Whether it may not be turned on yet (decision 621, [`locked`]).
-    locked: bool,
+    /// The wrong-key tries through it (decision 620), emptied whenever it
+    /// stops or fails.
+    tries: tries::Tries,
 }
 
 impl Tunnel {
@@ -117,7 +118,7 @@ impl Tunnel {
             folder,
             github_api,
             limit,
-            locked: locked::is_locked(&|name| std::env::var_os(name)),
+            tries: tries::Tries::default(),
         }
     }
 
@@ -130,10 +131,9 @@ impl Tunnel {
         self.lock().report.clone()
     }
 
-    /// Whether it may not be turned on yet (decision 621): nothing starts
-    /// it, and an edit that turns it on is refused.
-    pub(crate) fn locked(&self) -> bool {
-        self.locked
+    /// The wrong-key tries through it (decision 620).
+    pub(crate) fn tries(&self) -> &tries::Tries {
+        &self.tries
     }
 
     /// Whether it is running or starting.
@@ -173,14 +173,8 @@ impl Tunnel {
         self.start_counted(gate).await.0
     }
 
-    /// [`Tunnel::start`], with the start's generation. While it is locked
-    /// (decision 621) nothing starts, whoever asks: it stays `off`, with
-    /// why as its `error`.
+    /// [`Tunnel::start`], with the start's generation.
     async fn start_counted(self: &Arc<Self>, gate: &Arc<Gate>) -> (Result<String, String>, u64) {
-        if self.locked {
-            self.lock().report.error = Some(locked::MESSAGE.to_owned());
-            return (Err(locked::MESSAGE.to_owned()), 0);
-        }
         let generation = match self.begin() {
             Ok(generation) => generation,
             Err(address) => return (Ok(address), 0),
@@ -313,18 +307,8 @@ impl Tunnel {
     /// At start-up: when `on` in the file (S-3.21), starts it off the
     /// runtime's thread (the download writes to disk); a failure leaves it
     /// `failed` with the reason and a log line, and the Gateway serves on.
-    /// While it is locked (decision 621) nothing starts: it stays `off`,
-    /// with why as its `error` and a log line.
     pub(crate) fn launch(self: &Arc<Self>, gate: &Arc<Gate>, on: bool) {
         if !on {
-            return;
-        }
-        if self.locked {
-            tracing::warn!(
-                "gateway.toml turns the public address on, but it was not started: {}",
-                locked::MESSAGE
-            );
-            self.lock().report.error = Some(locked::MESSAGE.to_owned());
             return;
         }
         let (tunnel, gate) = (Arc::clone(self), Arc::clone(gate));
@@ -371,6 +355,7 @@ impl Tunnel {
         if let Some(up) = inner.up.take() {
             let _ = up.close.send(true);
         }
+        self.tries.clear();
         inner.report = Report {
             state: State::Failed,
             address: None,
@@ -379,7 +364,8 @@ impl Tunnel {
     }
 
     /// Stops the tunnel: `cloudflared` is ended, also while it starts, and
-    /// its listener closed, never waiting. Nothing when it is off.
+    /// its listener closed, never waiting; the wrong-key tries are
+    /// forgotten. Nothing else when it is off.
     pub(crate) fn stop(&self) {
         let mut inner = self.lock();
         inner.generation += 1;
@@ -391,6 +377,7 @@ impl Tunnel {
             error: None,
         };
         drop(inner);
+        self.tries.clear();
         // One still starting is ended now, not after its wait for the address.
         if let Some(process) = starting {
             process.end();

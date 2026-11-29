@@ -189,12 +189,24 @@ trust, and there is no preflight; with the key, routes for this computer
 give a bare 403, and only the public name is admitted in `Host`. Its origin
 passes S-3.18 while it runs. It stops when turned off and at the stop
 (S-1.24), and ends with the Gateway however it ends (its own job object).
-Until the wrong-key slow-down is built it is locked (decision 621,
-`tunnel/locked.rs`): turning it on is refused for everyone with 422
-`config_write_rejected` at `server.public_tunnel`, a file that says
-`true` does not start it (`off`, with why as its `error`, and a log line),
-and nothing is downloaded; turning it off still works. Only a test build
-unlocks it, with `RUNVIL_TEST_UNLOCK_PUBLIC_ADDRESS=1`.
+Repeated wrong keys through it are slowed down (the owner's decisions 620
+and 621; `tunnel/tries.rs`, `http/public.rs`). The caller is the address
+in Cloudflare's `CF-Connecting-IP` (exactly one, holding an address; IPv6
+counted by its /64, IPv4 written as IPv6 as IPv4); a request without a
+readable one shares one bucket with all such requests. A failure is the
+401 (no key, a wrong, revoked or expired key); a valid key forgets the
+caller's failures, so a scope refusal never counts. 5 failures within 10
+minutes lock the caller: every request from it, even with the right key,
+gets 429 `rate_limit_error` `too_many_wrong_keys` ("Too many wrong API keys
+from your address: try again in N seconds.", N also in `Retry-After`)
+before its key is looked at, after the `Host` check. The lock lasts 1
+minute, doubling each further time up to 60; the doubling is forgotten
+after 60 minutes with no failure (counted from the last failure or the
+end of the last lock, whichever is later). The table is in memory only,
+at most 10,000 callers (the one touched longest ago goes first), and is
+emptied when the public address stops or fails. Each lock writes one
+warning to gateway.log with the address and the lock's length, never a
+key. The main and home-network listeners are unchanged.
 Routes for this computer only (S-3.4) give
 another computer a bare 403 before the key is looked at. With `[server]
 lan_access = true` a second listener takes every IPv4 address at

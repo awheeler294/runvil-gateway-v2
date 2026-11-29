@@ -326,6 +326,20 @@ impl ApiError {
         )
     }
 
+    /// 429 for a caller locked for too many wrong keys through the public
+    /// address, for `left` more (the owner's decision 620): the seconds
+    /// left, rounded up and at least 1, in the message and `Retry-After`.
+    pub(crate) fn too_many_wrong_keys(left: std::time::Duration) -> Self {
+        let seconds = (left.as_secs() + u64::from(left.subsec_nanos() > 0)).max(1);
+        Self::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            ErrorType::RateLimit,
+            "too_many_wrong_keys",
+            format!("Too many wrong API keys from your address: try again in {seconds} seconds."),
+        )
+        .with_retry_after(HeaderValue::from(seconds))
+    }
+
     /// 404 for a path no route serves (S-4.16, S-4.17).
     pub(crate) fn route_not_found() -> Self {
         Self::new(

@@ -17,7 +17,9 @@
 //! is served but earns nothing: no origin is the Gateway's own and nothing
 //! comes in without a key (D-137, [`host`]). A request through the public
 //! address's listener (S-3.22) must name the public address in `Host`,
-//! never counts as from this computer and comes in with the key only.
+//! never counts as from this computer and comes in with the key only; a
+//! caller that sent too many wrong keys through it is refused first
+//! ([`public`], the owner's decision 620).
 //! Every answer carries
 //! `Content-Length` (C-2.2), except event streams (the progress stream,
 //! which never ends by itself, C-7.4, and streamed chat replies, which the
@@ -33,6 +35,7 @@ pub(crate) mod error;
 mod gate;
 pub(crate) mod host;
 pub(crate) mod key;
+mod public;
 pub(crate) mod registry;
 mod routes;
 mod scope;
@@ -168,14 +171,15 @@ fn checked(
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     let public = served.listener == Listener::Public;
-    if public && !public_host(request, gate) {
+    if public && !public::host(request, gate) {
         return Err(Box::new(bare(StatusCode::FORBIDDEN)));
     }
     // Through the public address the key comes first, before any route is
     // looked for: without it every path and method is the 401, and there
-    // is no preflight (S-3.22; the owner's rule for 18.5).
+    // is no preflight (S-3.22; the owner's rule for 18.5). A caller locked
+    // for too many wrong keys gets the 429 before that (decision 620).
     let keyed = if public {
-        Some(key_only(gate, request).map_err(|error| Box::new(error.into_response()))?)
+        Some(public::key_only(gate, request)?)
     } else {
         None
     };
@@ -385,39 +389,6 @@ fn judge_key(gate: &Gate, headers: &axum::http::HeaderMap) -> Result<Credential,
     key::check(headers, gate.key.as_str(), |presented| {
         gate.named_keys.judge(presented)
     })
-}
-
-/// Admits a request through the public address's listener with the key
-/// only, the Gateway's or a named key (S-3.1, S-3.16): never the sign-in
-/// cookie or loopback trust (S-3.22).
-fn key_only(gate: &Gate, request: &Request) -> Result<Credential, ApiError> {
-    match judge_key(gate, request.headers()) {
-        Ok(credential) => Ok(credential),
-        Err(key::Refusal::Wrong) => Err(ApiError::wrong_key()),
-        Err(key::Refusal::Expired) => Err(ApiError::expired_key()),
-        Err(key::Refusal::Missing) => Err(ApiError::missing_key()),
-    }
-}
-
-/// Whether a request through the public address's listener names the
-/// public address while it runs: every `Host` header, and the authority of
-/// an absolute request target, must, and there must be at least one (S-3.5,
-/// S-3.22).
-fn public_host(request: &Request, gate: &Gate) -> bool {
-    let authority = request.uri().authority().map(|at| at.as_str().as_bytes());
-    let hosts = request
-        .headers()
-        .get_all(HOST)
-        .iter()
-        .map(axum::http::HeaderValue::as_bytes);
-    let mut named = false;
-    for name in authority.into_iter().chain(hosts) {
-        named = true;
-        if !gate.tunnel.admits_host(name) {
-            return false;
-        }
-    }
-    named
 }
 
 /// Whether `headers` carry the sign-in cookie, as the page sends it (S-3.3);

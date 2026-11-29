@@ -72,11 +72,11 @@ test("demo_17_9_the_demo_opens_from_disk_shows_every_screen_and_sends_nothing", 
   await sections.filter({ hasText: "Secrets" }).click();
   await expect(screen.locator(".rv-sec-name")).toHaveText(["openai", "mistral", "anthropic", "gemini", "groq", "deepseek", "openrouter", "Hugging Face token", "Web search key"]);
   await expect(screen).toContainText("From the environment variable HF_TOKEN_FOR_RUNVIL");
-  // Security (milestone 18.10): the made-up websites and keys; the public address locked.
+  // Security (milestone 18.10): the made-up websites and keys; the public address off, its switch live (19.1).
   await sections.filter({ hasText: "Security" }).click();
   await expect(screen.locator(".rv-secu-o")).toHaveText(["https://notes.example.com"]);
   await expect(screen.locator(".rv-secu-kname")).toHaveText(["Harness on the laptop", "Home dashboard"]);
-  await expect(screen.locator(".rv-secu-switch")).toBeDisabled();
+  await expect(screen.locator(".rv-secu-switch")).toBeEnabled();
 
   // Model folders, opened from Local.
   await visit("Local", "#/local", "Qwen3-8B-GGUF");

@@ -55,3 +55,32 @@ async fn e1_5_structured_adds_the_request_as_a_whole_and_keeps_a_list() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn d620_a_locked_caller_is_told_the_seconds_left_rounded_up() {
+    use std::time::Duration;
+    for (left, seconds) in [
+        (Duration::from_secs(60), "60"),
+        (Duration::from_millis(59_001), "60"),
+        (Duration::from_millis(1), "1"),
+        (Duration::ZERO, "1"),
+        (Duration::from_secs(3600), "3600"),
+    ] {
+        let response = ApiError::too_many_wrong_keys(left).into_response();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers()["retry-after"], seconds);
+        assert!(!response.headers().contains_key("www-authenticate"));
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({"error": {
+                "message": format!("Too many wrong API keys from your address: try again in {seconds} seconds."),
+                "type": "rate_limit_error",
+                "code": "too_many_wrong_keys"
+            }})
+        );
+    }
+}

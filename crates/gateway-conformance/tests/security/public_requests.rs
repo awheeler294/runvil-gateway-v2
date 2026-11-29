@@ -48,7 +48,9 @@ fn s3_22_without_the_key_every_path_and_method_is_the_401() {
     let preflight = format!(
         "Origin: {APP}\r\nAccess-Control-Request-Method: POST\r\nAccess-Control-Request-Headers: authorization"
     );
-    for (line, extra) in [
+    // Each try comes from an address of its own, so none is locked for too
+    // many wrong keys (decision 620, `public_tries.rs`).
+    for (n, (line, extra)) in [
         ("GET /no/such/path HTTP/1.1", ""),
         ("DELETE /v1/models HTTP/1.1", ""),
         ("OPTIONS /v1/chat/completions HTTP/1.1", preflight.as_str()),
@@ -56,12 +58,15 @@ fn s3_22_without_the_key_every_path_and_method_is_the_401() {
         ("POST /admin/identity HTTP/1.1", "Content-Length: 0"),
         ("GET /admin/config HTTP/1.1", ""),
         ("GET /health HTTP/1.1", ""),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let mut head = format!("{line}\r\nHost: {NAME}");
         if !extra.is_empty() {
             head = format!("{head}\r\n{extra}");
         }
-        let answer = raw(port, &head);
+        let answer = raw(port, &format!("{head}\r\nCF-Connecting-IP: 198.51.100.{n}"));
         assert_eq!(answer.status, 401, "{line}: {}", answer.text());
         assert_eq!(answer.json().unwrap()["error"]["code"], "unauthorized");
         assert_eq!(answer.header("access-control-allow-origin"), None);
@@ -69,7 +74,9 @@ fn s3_22_without_the_key_every_path_and_method_is_the_401() {
         // A wrong key is refused the same way.
         let wrong = raw(
             port,
-            &format!("{head}\r\nAuthorization: Bearer not-the-key"),
+            &format!(
+                "{head}\r\nAuthorization: Bearer not-the-key\r\nCF-Connecting-IP: 203.0.113.{n}"
+            ),
         );
         assert_eq!(wrong.status, 401, "{line}: {}", wrong.text());
     }

@@ -544,7 +544,7 @@ S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
 S-20.22  partly built: speech models in the cards and the tick list wait for feature 32 (decision 538); browser tests written, not yet run
 S-20.24
-S-20.25  partly built: only the public address part, on Settings > Security (decision 615; shown locked, decision 621); the General (was Gateway, decision 622), Workshop, Dominions and Tools sections are not built
+S-20.25  partly built: only the public address part, on Settings > Security (decision 615; its browser tests written, not yet run); the General (was Gateway, decision 622), Workshop, Dominions and Tools sections are not built
 S-20.26  partly built: now on the Remote page (decision 479); "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
 S-20.27
 S-20.28

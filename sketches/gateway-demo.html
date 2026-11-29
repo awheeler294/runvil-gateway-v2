@@ -1065,8 +1065,7 @@
   overflow-wrap: anywhere;
 }
 .rv-secu-warn,
-.rv-secu-errbox,
-.rv-secu-locked {
+.rv-secu-errbox {
   font-size: 12.5px;
   margin-top: 10px;
   border-radius: 8px;
@@ -1082,10 +1081,6 @@
   color: #f0a0a0;
   background: rgba(224, 106, 106, 0.07);
   border: 1px solid rgba(224, 106, 106, 0.3);
-}
-.rv-secu-locked {
-  color: var(--dim);
-  border: 1px dashed #4a5270;
 }
 .rv-secu-panel {
   color: var(--dim);
@@ -7331,7 +7326,7 @@ body.rv-demo .rv-frame {
       "/admin/config": {
         get: {
           operationId: "get_config",
-          description: `Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as "***" (a \${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key, and that of server.public_tunnel gives the public address's state (off, starting, running or failed), its address while running and the reason while failed, or why it was not started while it cannot be turned on yet. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.`,
+          description: `Answers the settings file as it is on disk now, as JSON in TOML's shape, and every setting's entry: its value in effect, its default, where the value comes from, when a change takes effect and whether it can be changed through the Gateway. A key written in the file shows as "***" (a \${NAME} reference as written), and so does a key saved from the Settings page; a secret's entry has no value, only its status and a short hint. The values in effect can differ from the file when it was changed by hand after the start. The entry of local.scan_dirs also lists each scan folder in effect (the settings file's, then those of --scan-dir): the folder as written, whether its subfolders are searched, where it comes from, its status looked at now (ok, missing, permission_denied, unreadable, partial, or slow when it could not be looked at in time) and the models found in it, named by their location codes for a program holding the key, and that of server.public_tunnel gives the public address's state (off, starting, running or failed), its address while running and the reason while failed. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.`,
           tags: [
             "Settings"
           ],
@@ -20221,7 +20216,7 @@ body.rv-demo .rv-frame {
                 "string",
                 "null"
               ],
-              description: "Why it failed, while failed; why it was not started, while it is\non in the file but locked (decision 621); else null."
+              description: "Why it failed, while failed, else null."
             },
             staged: {
               type: [
@@ -20360,7 +20355,7 @@ body.rv-demo .rv-frame {
                 "string",
                 "null"
               ],
-              description: "Why it failed, while failed; why it was not started, while it is\non in the file but locked (decision 621); else null."
+              description: "Why it failed, while failed, else null."
             }
           },
           required: [
@@ -26981,8 +26976,6 @@ body.rv-demo .rv-frame {
     return Array.isArray(keys) ? keys.map(keyRow).filter((row2) => row2 !== void 0) : void 0;
   }
   var TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
-  var PUBLIC_ADDRESS_LOCKED = true;
-  var LOCKED_REASON = "The public address is not available yet: it waits for the wrong-key slow-down.";
   function securityService(deps) {
     function refused(answer2) {
       const refusal = readRefusal(answer2);
@@ -27015,9 +27008,6 @@ body.rv-demo .rv-frame {
         });
       },
       setPublicAddress(on) {
-        if (on && deps.locked()) {
-          return Promise.resolve({ kind: "locked", message: LOCKED_REASON });
-        }
         if (on && deps.mode() !== "browser") {
           return Promise.resolve({ kind: "panel", message: TURN_ON_IN_BROWSER });
         }
@@ -27058,8 +27048,7 @@ body.rv-demo .rv-frame {
     send,
     report,
     stageSetting: (path, change2) => settings.stage(path, change2),
-    mode: pageMode,
-    locked: () => PUBLIC_ADDRESS_LOCKED
+    mode: pageMode
   });
 
   // web/src/parts/security/words.ts
@@ -27097,21 +27086,19 @@ body.rv-demo .rv-frame {
         return "Off";
     }
   }
-  function tunnelView(address2, locked) {
+  function tunnelView(address2) {
     const on = address2.staged ?? address2.on;
-    const cannot = locked || !address2.canTurnOn;
-    const disabled = !on && cannot;
-    const title = !disabled ? "" : locked ? LOCKED_REASON : TURN_ON_IN_BROWSER;
+    const disabled = !on && !address2.canTurnOn;
+    const title = disabled ? TURN_ON_IN_BROWSER : "";
     return {
       on,
       disabled,
       title,
       waiting: address2.staged !== null && address2.staged !== address2.on ? `Waiting for Apply: ${address2.staged ? "turn on" : "turn off"}.` : null,
-      locked: locked && address2.error !== LOCKED_REASON ? LOCKED_REASON : null,
       error: address2.error,
       address: address2.address,
-      warning: !locked && (on || address2.state !== "off") ? TUNNEL_WARNING : null,
-      panel: !locked && !address2.canTurnOn ? TURN_ON_IN_BROWSER : null
+      warning: on || address2.state !== "off" ? TUNNEL_WARNING : null,
+      panel: address2.canTurnOn ? null : TURN_ON_IN_BROWSER
     };
   }
   var KEYS_NOTE = "Give each program its own key, with a power level and an expiry date. Revoking one leaves the others working. The Gateway's own key (the one Workshop uses) is not listed here and can't be revoked.";
@@ -27179,7 +27166,6 @@ body.rv-demo .rv-frame {
         return null;
       case "stale":
       case "invalid":
-      case "locked":
       case "panel":
         return outcome2.message;
       case "refused":
@@ -27341,7 +27327,7 @@ body.rv-demo .rv-frame {
       return made;
     };
     const tunnelCard = (read2) => {
-      const shownCard = tunnelView(read2.publicAddress, PUBLIC_ADDRESS_LOCKED);
+      const shownCard = tunnelView(read2.publicAddress);
       const state2 = read2.publicAddress.state;
       const toggle2 = element("button", `rv-secu-switch${shownCard.on ? " rv-secu-on" : ""}`);
       toggle2.type = "button";
@@ -27357,9 +27343,6 @@ body.rv-demo .rv-frame {
       made.dataset["card"] = "tunnel";
       if (shownCard.waiting !== null) {
         made.append(element("p", "rv-secu-waiting", shownCard.waiting));
-      }
-      if (shownCard.locked !== null) {
-        made.append(element("div", "rv-secu-locked", shownCard.locked));
       }
       if (shownCard.address !== null) {
         const address2 = shownCard.address;

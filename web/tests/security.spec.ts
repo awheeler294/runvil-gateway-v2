@@ -1,10 +1,11 @@
 // Settings > Security (milestone 18.10, features 27 and 35; S-3.19, S-3.21,
-// S-3.16, E-1.17, S-20.25, S-20.29; decisions 615, 616, 620 and 621; the
-// owner's approved sketch sketches/settings-secrets-security.html), in a
-// browser and in Workshop's panel: the allowed websites with their staged
-// marks, a bad one refused with the Gateway's words and nothing sent; the
-// public address locked (the switch can't turn it on, the Gateway's reason
-// shown; turning it off still works when the file has it on); the named
+// S-3.16, E-1.17, S-20.25, S-20.29; decisions 615, 616 and 620; the lock of
+// decision 621 lifted in 19.1; the owner's approved sketch
+// sketches/settings-secrets-security.html), in a browser and in Workshop's
+// panel: the allowed websites with their staged marks, a bad one refused
+// with the Gateway's words and nothing sent; the public address turned on
+// from a browser (staged, with the sketch's warning), never from the panel
+// (S-20.25's line, nothing sent), and a running one turned off; the named
 // keys' table, Revoke asking first. The last test makes a key in the real
 // Gateway: shown once, gone after Done and after leaving the screen, and
 // never in the browser's storage, the console, the request monitor or the
@@ -17,8 +18,6 @@ import { filesHolding } from "./harness/gateway.ts";
 import { type Opened, type Root, inBrowser, inPanel } from "./harness/open.ts";
 
 type Json = Record<string, unknown>;
-
-const LOCKED = "The public address is not available yet: it waits for the wrong-key slow-down.";
 
 /** One call the page made. */
 interface Call {
@@ -109,7 +108,7 @@ const origin = (root: Root, text: string) => root.locator(".rv-secu-origin").fil
 const tunnelCard = (root: Root) => root.locator('.rv-secu-card[data-card="tunnel"]');
 const keyRow = (root: Root, name: string) => root.locator(".rv-secu-keyrow").filter({ has: root.locator(".rv-secu-kname", { hasText: name }) });
 
-async function securityScreen(page: Page, open: Open): Promise<void> {
+async function securityScreen(page: Page, open: Open, panel: boolean): Promise<void> {
   const fake = await fakeGateway(page, { value: false, state: "off" });
   const opened = await open("#/settings/security");
   const { root } = opened;
@@ -138,15 +137,30 @@ async function securityScreen(page: Page, open: Open): Promise<void> {
   await origin(root, "https://app.example.com").locator("button", { hasText: "Remove" }).click();
   await expect(origin(root, "https://app.example.com").locator(".rv-secu-chip")).toHaveText("Removed, waiting for Apply");
 
-  // The public address is locked: the switch can't turn it on; the Gateway's reason is shown.
+  // The public address: off, with no warning.
   const card = tunnelCard(root);
+  const toggle = card.locator(".rv-secu-switch");
   await expect(card.locator(".rv-secu-state")).toHaveText("Off");
-  await expect(card.locator(".rv-secu-switch")).toBeDisabled();
-  await expect(card.locator(".rv-secu-switch")).toHaveAttribute("title", LOCKED);
-  await expect(card.locator(".rv-secu-locked")).toHaveText(LOCKED);
   await expect(card.locator(".rv-secu-warn")).toHaveCount(0);
-  // In Workshop's panel the "from the tray" line waits for the lock to be lifted.
-  await expect(card.locator(".rv-secu-panel")).toHaveCount(0);
+  const puts = fake.sent().filter((call) => call.method === "PUT").length;
+  if (panel) {
+    // In Workshop's panel it is never turned on: S-20.25's line, nothing sent.
+    await expect(toggle).toBeDisabled();
+    await expect(toggle).toHaveAttribute("title", "Turn this on from Settings opened from the tray.");
+    await expect(card.locator(".rv-secu-panel")).toHaveText("Turn this on from Settings opened from the tray.");
+    expect(fake.sent().filter((call) => call.method === "PUT")).toHaveLength(puts);
+  } else {
+    // In a browser the switch turns it on, staged, with the sketch's warning.
+    await expect(card.locator(".rv-secu-panel")).toHaveCount(0);
+    await expect(toggle).toBeEnabled();
+    await toggle.click();
+    await expect(card.locator(".rv-secu-waiting")).toHaveText("Waiting for Apply: turn on.");
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(card.locator(".rv-secu-warn")).toContainText("Anyone who has this address and one of your keys can use your models");
+    const sent = fake.sent().filter((call) => call.method === "PUT");
+    expect(sent).toHaveLength(puts + 1);
+    expect((((JSON.parse(sent.at(-1)?.body ?? "{}") as Json)["config"] as Json)["server"] as Json)["public_tunnel"]).toBe(true);
+  }
 
   // Named keys: name, hint, the scope's words with its code name, created, expires with Expired, last used.
   await expect(root.locator(".rv-secu-kname")).toHaveText(["Harness on the laptop", "Home Assistant"]);
@@ -178,21 +192,23 @@ async function securityScreen(page: Page, open: Open): Promise<void> {
   expect(opened.errors.filter((error) => !error.includes("Failed to load resource"))).toEqual([]);
 }
 
-test("s3_19_d621_s3_16_settings_security_in_a_browser", async ({ page, gateway }) => {
-  await securityScreen(page, (hash) => inBrowser(page, gateway, hash));
+test("s3_19_s3_21_s3_16_settings_security_in_a_browser", async ({ page, gateway }) => {
+  await securityScreen(page, (hash) => inBrowser(page, gateway, hash), false);
 });
 
-test("s20_25_d621_s3_16_settings_security_in_workshops_panel", async ({ page, standIn }) => {
-  await securityScreen(page, panelOpen(page, standIn));
+test("s20_25_s3_16_settings_security_in_workshops_panel", async ({ page, standIn }) => {
+  await securityScreen(page, panelOpen(page, standIn), true);
 });
 
-test("d621_s3_21_a_public_address_the_file_turns_on_shows_why_and_can_be_turned_off", async ({ page, gateway }) => {
-  const fake = await fakeGateway(page, { value: true, state: "off", error: LOCKED });
+test("s3_21_a_running_public_address_shows_its_address_and_can_be_turned_off", async ({ page, gateway }) => {
+  const address = "https://calm-river.trycloudflare.com";
+  const fake = await fakeGateway(page, { value: true, state: "running", address });
   const { root } = await inBrowser(page, gateway, "#/settings/security");
   const card = tunnelCard(root);
-  await expect(card.locator(".rv-secu-errbox")).toHaveText(LOCKED);
-  await expect(card.locator(".rv-secu-locked")).toHaveCount(0);
-  await expect(card.locator(".rv-secu-warn")).toHaveCount(0);
+  await expect(card.locator(".rv-secu-state")).toHaveText("Running");
+  await expect(card.locator(".rv-secu-addr span")).toHaveText(address);
+  await expect(card.locator(".rv-secu-errbox")).toHaveCount(0);
+  await expect(card.locator(".rv-secu-warn")).toContainText("Anyone who has this address and one of your keys can use your models");
   const toggle = card.locator(".rv-secu-switch");
   await expect(toggle).toBeEnabled();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -200,8 +216,8 @@ test("d621_s3_21_a_public_address_the_file_turns_on_shows_why_and_can_be_turned_
   await expect(card.locator(".rv-secu-waiting")).toHaveText("Waiting for Apply: turn off.");
   const put = fake.sent().filter((call) => call.method === "PUT");
   expect(((JSON.parse(put[0]?.body ?? "{}") as Json)["config"] as Json)["server"]).toEqual({ cors_origins: ["https://app.example.com"], public_tunnel: false });
-  // Now off as staged: it can't be turned on again.
-  await expect(toggle).toBeDisabled();
+  // Off as staged: in a browser it can be turned on again.
+  await expect(toggle).toBeEnabled();
 });
 
 /** Every place in the page a key could show: the text, every attribute and every form value. */

@@ -975,3 +975,53 @@ Fixes after the 18.10 browser run and review:
   (browser and panel alike); turning it off is unchanged.
 - The demo's planned "Gateway" Settings item is now "General" (decision
   622), at `#/settings/general`.
+
+## Done: the wrong-key slow-down and the lock lifted (milestone 19.1)
+
+What the Gateway now does (feature 27; the owner's decisions 620 and 621,
+built as "Plan kept for sprint 19" says, with its proposed decision 1):
+- Through the public address only, a caller (the address in
+  `CF-Connecting-IP`; IPv6 by its /64, IPv4 written as IPv6 as IPv4; no
+  readable header: one shared bucket) that gets 5 refusals for its key
+  (the 401) within 10 minutes is locked: every request from it, even with
+  the right key, gets 429 `rate_limit_error` `too_many_wrong_keys`, "Too
+  many wrong API keys from your address: try again in N seconds.", with N
+  in `Retry-After`, no `WWW-Authenticate`, and the security headers. Order:
+  the `Host` check, the lock, the key, then routes as before. A valid key
+  forgets the caller's failures (so a scope refusal never counts) but not
+  its doubling. Locks last 1, 2, 4, 8, 16, 32, then 60 minutes; the doubling
+  is forgotten after 60 quiet minutes (from the last failure or the end of
+  the last lock, whichever is later). In memory only, at most 10,000
+  callers (the one touched longest ago goes), emptied when the public
+  address stops or fails. One warning line per lock in gateway.log with
+  the address and the lock's length, never a key. The main and
+  home-network listeners are unchanged.
+- The 18.8 lock is gone: the public address is turned on again exactly as
+  18.5 and 18.6 built it (only the Settings page with its sign-in cookie,
+  or a hand edit of gateway.toml; a key turns it off). `tunnel/locked.rs`,
+  its callers and `RUNVIL_TEST_UNLOCK_PUBLIC_ADDRESS` are removed.
+- The page: `PUBLIC_ADDRESS_LOCKED`, `LOCKED_REASON` and the service's
+  "locked" refusal are removed. In a browser the Security card's switch
+  turns the public address on (staged, with the sketch's warning); in
+  Workshop's panel it can't, and S-20.25's line "Turn this on from
+  Settings opened from the tray." is shown again.
+
+Files: new `tunnel/tries.rs` (+ `tries-tests.rs`) and `http/public.rs`
+(`public_host` and `key_only` moved out of `http.rs`, a split inside the
+area); `tunnel.rs` (+ tests), `http.rs`, `http/error.rs` (+ tests),
+`http-public-tests.rs`, `settings/stage.rs`, `settings/stage/refusals.rs`,
+`settings/stage/tunnel_on-tests.rs`, `settings/apply/routes.rs`,
+`settings/apply/test_home.rs`, `settings/view/routes.rs` (`docs/openapi.json`
+regenerated), `crates/gateway/README.md`; deleted `tunnel/locked.rs`.
+Outside: new `security/public_tries.rs` and `security/public_turn_on.rs`
+(replacing the deleted `security/public_locked.rs`), `security.rs`,
+`public_address.rs`, `public_download.rs`, `public_requests.rs` (a
+different `CF-Connecting-IP` per refused try). Page: `services/security.ts`
+(+ test), `parts/security/` (`words.ts`, `words.test.ts`, `draw.ts`,
+`register.ts`, `security.css`), `web/dist` rebuilt; browser tests
+`web/tests/security.spec.ts` and `demo.spec.ts` updated (not run).
+`not-yet-built.txt`: S-20.25's note no longer says "shown locked". Tests
+named `d620_...` (no spec ID).
+
+Left: running the browser tests; rebuilding the demo for Vinnie
+(`sketches/demo`, whose public address card now has a live switch).

@@ -285,10 +285,9 @@ fn ready(
     if let Some(refused) = hand_edited(&refusals::hand_edits(&sent, &disk, &staged)) {
         return Err(Refusal::Rejected(refused));
     }
-    // Nobody while it is locked (decision 621), then only the owner, turns
-    // the public address on (S-3.21).
-    if refusals::turns_tunnel_on(current, &staged) {
-        refusals::may_turn_tunnel_on(caller, place)?;
+    // Only the owner turns the public address on (S-3.21).
+    if caller.kind != by::Kind::Page && refusals::turns_tunnel_on(current, &staged) {
+        return Err(Refusal::SignInRequired);
     }
     if let Some(refused) = refusals::set_by_environment(&sent, &disk, place) {
         return Err(refused);

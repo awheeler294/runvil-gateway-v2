@@ -4,10 +4,9 @@
 // - Allowed websites (S-3.19): the list in effect with the staged marks,
 //   "Add" (checked first with the Gateway's own words, so a bad one is
 //   never sent) and "Remove", each staged into the changes bar (S-2.7).
-// - The public address (S-3.21): its state, switch, error and address.
-//   Locked until the wrong-key slow-down (decision 621): the switch can't
-//   turn it on, and the Gateway's reason is shown; turning it off still
-//   works when the file has it on.
+// - The public address (S-3.21): its state, switch, error, address and
+//   the sketch's warning; in Workshop's panel the switch can't turn it on
+//   and S-20.25's line says where to (turning it off still works there).
 // - Named keys (S-3.16, E-1.17): the list, "＋ New key" and Revoke (asked
 //   first, in red), at once, not staged. A new key is shown once: it lives
 //   only in this closure's `shown` and the one element showing it, never
@@ -30,7 +29,6 @@ import {
   NO_ORIGINS,
   ORIGINS_NOTE,
   ORIGIN_PLACEHOLDER,
-  PUBLIC_ADDRESS_LOCKED,
   SCOPE_CHOICES,
   SHOWN_ONCE,
   TUNNEL_NOTE,
@@ -60,8 +58,8 @@ interface View {
   busy: boolean;
 }
 
-/** A staging's outcome, or a website refused here, or turning on refused here (locked, or in the panel; nothing sent). */
-type Staging = SettingsOutcome | { readonly kind: "invalid" | "locked" | "panel"; readonly message: string };
+/** A staging's outcome, or a website refused here, or turning on refused here (in the panel; nothing sent). */
+type Staging = SettingsOutcome | { readonly kind: "invalid" | "panel"; readonly message: string };
 
 /** The words for a staging that did not stage, or `null`. */
 function stagingMessage(outcome: Staging): string | null {
@@ -71,7 +69,6 @@ function stagingMessage(outcome: Staging): string | null {
       return null;
     case "stale":
     case "invalid":
-    case "locked":
     case "panel":
       return outcome.message;
     case "refused":
@@ -248,7 +245,7 @@ export function draw(host: HTMLElement): Stop {
   };
 
   const tunnelCard = (read: Security): HTMLElement => {
-    const shownCard = tunnelView(read.publicAddress, PUBLIC_ADDRESS_LOCKED);
+    const shownCard = tunnelView(read.publicAddress);
     const state = read.publicAddress.state;
     const toggle = element("button", `rv-secu-switch${shownCard.on ? " rv-secu-on" : ""}`);
     toggle.type = "button";
@@ -264,9 +261,6 @@ export function draw(host: HTMLElement): Stop {
     made.dataset["card"] = "tunnel";
     if (shownCard.waiting !== null) {
       made.append(element("p", "rv-secu-waiting", shownCard.waiting));
-    }
-    if (shownCard.locked !== null) {
-      made.append(element("div", "rv-secu-locked", shownCard.locked));
     }
     if (shownCard.address !== null) {
       const address = shownCard.address;

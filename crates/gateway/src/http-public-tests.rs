@@ -3,9 +3,13 @@
 //! `cloudflared` on this one. Always the key (a named key by its scope),
 //! never keyless trust or the sign-in cookie, the routes for this computer
 //! only refuse them, and only the public name is admitted in `Host`.
+//! Repeated wrong keys from one caller lock it (the owner's decision 620,
+//! `tunnel::tries`): the tests that send many refused requests give each a
+//! caller of its own (`CF-Connecting-IP`).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request};
@@ -95,7 +99,7 @@ async fn s3_22_s3_2_every_request_needs_the_key_never_trust_or_the_cookie() {
     let (main, public) = listeners(true);
     let cookie = cookie(&main).await;
     let origin = format!("https://{NAME}");
-    for (path, headers) in [
+    for (n, (path, headers)) in [
         ("/health", vec![]),
         ("/v1/models", vec![]),
         ("/v1/models", vec![("sec-fetch-site", "same-origin")]),
@@ -114,7 +118,13 @@ async fn s3_22_s3_2_every_request_needs_the_key_never_trust_or_the_cookie() {
                 ("origin", origin.as_str()),
             ],
         ),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // Each from a caller of its own, so none is locked (decision 620).
+        let caller = format!("198.51.100.{n}");
+        let headers = [headers.as_slice(), &[("cf-connecting-ip", caller.as_str())]].concat();
         let response = respond(&public, request("GET", path, NAME, &headers)).await;
         assert_eq!(
             response.status(),
@@ -211,7 +221,7 @@ async fn s3_22_without_the_key_every_path_and_method_is_refused_first() {
     ];
     // No key: 401 whatever the path, method or route, before the route is
     // looked for (the owner's rule: every request needs the key).
-    for (method, path, headers) in [
+    for (n, (method, path, headers)) in [
         ("GET", "/no/such/path", vec![]),
         ("DELETE", "/v1/models", vec![]),
         ("OPTIONS", "/v1/chat/completions", preflight.to_vec()),
@@ -219,7 +229,13 @@ async fn s3_22_without_the_key_every_path_and_method_is_refused_first() {
         ("POST", "/admin/identity", vec![]),
         ("GET", "/auth?key=the-key", vec![]),
         ("GET", "/admin/config", vec![]),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // Each from a caller of its own, so none is locked (decision 620).
+        let caller = format!("198.51.100.{n}");
+        let headers = [headers.as_slice(), &[("cf-connecting-ip", caller.as_str())]].concat();
         let response = respond(&public, request(method, path, NAME, &headers)).await;
         assert_eq!(
             response.status(),
@@ -252,4 +268,145 @@ async fn s3_22_without_the_key_every_path_and_method_is_refused_first() {
         let response = respond(&public, request(method, path, NAME, &headers)).await;
         assert_eq!(response.status(), status, "{method} {path}");
     }
+}
+
+/// `GET /v1/models` through `public` from `caller` with `key` (none when
+/// empty).
+async fn models_from(public: &Served, caller: &str, key: &str) -> axum::response::Response {
+    let mut headers = vec![("cf-connecting-ip", caller)];
+    let bearer = format!("Bearer {key}");
+    if !key.is_empty() {
+        headers.push(("authorization", bearer.as_str()));
+    }
+    respond(public, request("GET", "/v1/models", NAME, &headers)).await
+}
+
+#[tokio::test]
+async fn d620_five_wrong_keys_lock_the_address_before_its_key_is_looked_at() {
+    let (main, public) = listeners(true);
+    for key in ["", "wrong", "", "wrong", "also-wrong"] {
+        let response = models_from(&public, "203.0.113.7", key).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{key}");
+    }
+    for key in ["the-key", "wrong", ""] {
+        let response = models_from(&public, "203.0.113.7", key).await;
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS, "{key}");
+        let seconds: u64 = response.headers()["retry-after"]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!((59..=60).contains(&seconds), "{seconds}");
+        assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+        assert!(!response.headers().contains_key("www-authenticate"));
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["type"], "rate_limit_error");
+        assert_eq!(body["error"]["code"], "too_many_wrong_keys");
+        assert_eq!(
+            body["error"]["message"],
+            format!("Too many wrong API keys from your address: try again in {seconds} seconds.")
+        );
+    }
+    // Another address, and the main listener, are unchanged.
+    let response = models_from(&public, "198.51.100.4", "the-key").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    for _ in 0..6 {
+        let headers = [
+            ("authorization", "Bearer wrong"),
+            ("cf-connecting-ip", "198.51.100.9"),
+        ];
+        let response = respond(
+            &main,
+            request("GET", "/v1/models", "127.0.0.1:8081", &headers),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+    let response = models_from(&public, "198.51.100.9", "the-key").await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn d620_a_valid_key_resets_the_count_and_a_scope_refusal_is_not_a_failure() {
+    use crate::auth::named_keys::{KeyScope, NamedKeys};
+    let scratch = crate::llama::scratch::Scratch::new("d620_scope_refusal_not_a_failure");
+    let keys = NamedKeys::load(scratch.join("api-keys.toml"));
+    let reader = keys.create("reader", KeyScope::Read, None).unwrap();
+    let reader = format!("Bearer {}", reader.key.as_str());
+    let mut gate = super::tests::gate(true);
+    gate.named_keys = Arc::new(keys);
+    let gate = Arc::new(gate);
+    gate.tunnel.running_for_tests(ADDRESS);
+    let public = Served {
+        gate: Arc::clone(&gate),
+        table: real_table(),
+        listener: Listener::Public,
+    };
+    let caller = ("cf-connecting-ip", "203.0.113.9");
+    for _ in 0..3 {
+        for _ in 0..4 {
+            let response = models_from(&public, "203.0.113.9", "wrong").await;
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        }
+        let headers = [caller, ("authorization", reader.as_str())];
+        let response = respond(
+            &public,
+            request("POST", "/admin/unload-model", NAME, &headers),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+    for _ in 0..4 {
+        let response = models_from(&public, "203.0.113.9", "wrong").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+    let response = models_from(&public, "203.0.113.9", "the-key").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // Five wrong keys in a row still lock it.
+    for _ in 0..5 {
+        let response = models_from(&public, "203.0.113.9", "wrong").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+    let response = models_from(&public, "203.0.113.9", "the-key").await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    // The reader's last use is saved in the background: wait for it before
+    // the folder goes.
+    assert!(gate.named_keys.wait_for_saves(Duration::from_secs(10)));
+}
+
+#[tokio::test]
+async fn d620_requests_naming_no_address_share_one_bucket() {
+    let (_, public) = listeners(true);
+    for headers in [
+        vec![],
+        vec![("cf-connecting-ip", "not an address")],
+        vec![("authorization", "Bearer wrong")],
+        vec![("cf-connecting-ip", "")],
+        vec![("authorization", "Bearer wrong")],
+    ] {
+        let response = respond(&public, request("GET", "/v1/models", NAME, &headers)).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+    let key = [("authorization", "Bearer the-key")];
+    let response = respond(&public, request("GET", "/v1/models", NAME, &key)).await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    let response = models_from(&public, "198.51.100.4", "the-key").await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn d620_stopping_the_public_address_forgets_every_lock() {
+    let (_, public) = listeners(true);
+    for _ in 0..5 {
+        models_from(&public, "203.0.113.7", "wrong").await;
+    }
+    let response = models_from(&public, "203.0.113.7", "the-key").await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    public.gate.tunnel.stop();
+    public.gate.tunnel.running_for_tests(ADDRESS);
+    let response = models_from(&public, "203.0.113.7", "the-key").await;
+    assert_eq!(response.status(), StatusCode::OK);
 }

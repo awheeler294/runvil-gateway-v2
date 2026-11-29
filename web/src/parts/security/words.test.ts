@@ -1,5 +1,5 @@
-// The Security section's words (words.ts; decisions 615, 616, 620 and
-// 621), as the owner's approved sketch
+// The Security section's words (words.ts; decisions 615, 616 and 620),
+// as the owner's approved sketch
 // (sketches/settings-secrets-security.html) has them. Node's own test
 // runner.
 
@@ -10,9 +10,7 @@ import { test } from "node:test";
 import {
   DEFAULT_EXPIRY,
   EXPIRY_CHOICES,
-  LOCKED_REASON,
   type NamedKeyRow,
-  PUBLIC_ADDRESS_LOCKED,
   type PublicAddress,
   TUNNEL_WARNING,
   TURN_ON_IN_BROWSER,
@@ -47,48 +45,48 @@ test("s3_19_settings_security_lists_websites_in_effect_and_marks_the_staged_ones
   assert.equal(originChip(null), null);
 });
 
-test("d621_settings_security_the_public_address_is_locked_with_the_gateways_reason", () => {
-  assert.equal(PUBLIC_ADDRESS_LOCKED, true);
-  assert.equal(LOCKED_REASON, "The public address is not available yet: it waits for the wrong-key slow-down.");
-  // Off: the switch can't be turned on; the reason shows; no warning, no panel line.
-  const off = tunnelView(address({}), true);
-  assert.deepEqual(off, {
+test("s3_21_s20_25_settings_security_the_public_address_can_be_turned_on", async () => {
+  // The lock of decision 621 is lifted with the wrong-key slow-down (19.1).
+  const words = await import("./words.ts");
+  assert.equal("PUBLIC_ADDRESS_LOCKED" in words, false);
+  assert.equal("LOCKED_REASON" in words, false);
+  // Off, in a browser: the switch turns it on; no warning, no panel line.
+  assert.deepEqual(tunnelView(address({})), {
     on: false,
-    disabled: true,
-    title: LOCKED_REASON,
+    disabled: false,
+    title: "",
     waiting: null,
-    locked: LOCKED_REASON,
     error: null,
     address: null,
     warning: null,
     panel: null,
   });
-  assert.equal(tunnelView(address({ canTurnOn: false }), true).panel, null);
-  // The file says on, so the Gateway says why it was not started: shown once, as the error.
-  const filed = tunnelView(address({ on: true, error: LOCKED_REASON }), true);
-  assert.equal(filed.on, true);
-  assert.equal(filed.disabled, false, "turning off still works");
-  assert.equal(filed.locked, null);
-  assert.equal(filed.error, LOCKED_REASON);
-  assert.equal(filed.warning, null);
-  // Turning off staged.
-  assert.equal(tunnelView(address({ on: true, staged: false }), true).waiting, "Waiting for Apply: turn off.");
-  assert.equal(tunnelView(address({ on: true, staged: false }), true).disabled, true);
-});
-
-test("s3_21_s20_25_settings_security_the_public_address_once_unlocked", () => {
-  const off = tunnelView(address({}), false);
-  assert.equal(off.disabled, false);
-  assert.equal(off.locked, null);
-  assert.equal(off.warning, null);
-  const panel = tunnelView(address({ canTurnOn: false }), false);
-  assert.equal(panel.disabled, true);
-  assert.equal(panel.title, TURN_ON_IN_BROWSER);
-  assert.equal(panel.panel, "Turn this on from Settings opened from the tray.");
-  const running = tunnelView(address({ on: true, state: "running", address: "https://x.trycloudflare.com" }), false);
+  // In Workshop's panel: S-20.25's words, and the switch can't turn it on.
+  assert.deepEqual(tunnelView(address({ canTurnOn: false })), {
+    on: false,
+    disabled: true,
+    title: TURN_ON_IN_BROWSER,
+    waiting: null,
+    error: null,
+    address: null,
+    warning: null,
+    panel: "Turn this on from Settings opened from the tray.",
+  });
+  // Staged on: waiting for Apply, with the sketch's warning.
+  const staged = tunnelView(address({ staged: true }));
+  assert.equal(staged.on, true);
+  assert.equal(staged.waiting, "Waiting for Apply: turn on.");
+  assert.equal(staged.warning, TUNNEL_WARNING);
+  // Running: its address and the warning; turning off staged.
+  const running = tunnelView(address({ on: true, state: "running", address: "https://x.trycloudflare.com" }));
   assert.equal(running.warning, TUNNEL_WARNING);
   assert.equal(running.address, "https://x.trycloudflare.com");
-  assert.equal(tunnelView(address({ staged: true }), false).waiting, "Waiting for Apply: turn on.");
+  assert.equal(running.disabled, false);
+  const off = tunnelView(address({ on: true, staged: false }));
+  assert.equal(off.waiting, "Waiting for Apply: turn off.");
+  assert.equal(off.disabled, false, "turning it on again works in a browser");
+  // Failed: the error.
+  assert.equal(tunnelView(address({ on: true, state: "failed", error: "cloudflared exited" })).error, "cloudflared exited");
   assert.deepEqual(["off", "starting", "running", "failed"].map((state) => stateWord(state as PublicAddress["state"])), ["Off", "Starting…", "Running", "Failed"]);
 });
 

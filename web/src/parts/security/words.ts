@@ -1,14 +1,13 @@
 // The Security section's words and what it shows (decisions 615, 616 and
 // 620; the owner's approved sketch sketches/settings-secrets-security.html):
 // the allowed websites with their staged marks, the public address's card
-// (locked until the wrong-key slow-down, decision 621) and the named keys'
-// columns. Pure, so the unit tests read them without a page.
+// and the named keys' columns. Pure, so the unit tests read them without a page.
 
 import type { NamedKeyRow, PublicAddress, Scope, Security, TunnelState } from "../../services/security.ts";
-import { LOCKED_REASON, PUBLIC_ADDRESS_LOCKED, TURN_ON_IN_BROWSER } from "../../services/security.ts";
+import { TURN_ON_IN_BROWSER } from "../../services/security.ts";
 
 export type { NamedKeyRow, PublicAddress, Scope, Security };
-export { LOCKED_REASON, PUBLIC_ADDRESS_LOCKED, TURN_ON_IN_BROWSER };
+export { TURN_ON_IN_BROWSER };
 
 /** The note under the title. */
 export const NOTE =
@@ -55,7 +54,7 @@ export function originChip(mark: OriginRow["mark"]): string | null {
 export const TUNNEL_NOTE =
   "A temporary address on the internet (through Cloudflare's free tunnel), so your models can be reached from anywhere. Off unless you turn it on. Every request through it needs an API key; this computer's sign-in never applies there.";
 
-/** The sketch's warning, kept for when the lock is lifted (not shown while locked). */
+/** The sketch's warning, while it is on, staged on or not off. */
 export const TUNNEL_WARNING =
   "Anyone who has this address and one of your keys can use your models and change your settings. The address changes each time the tunnel starts. The first time, the Gateway downloads Cloudflare's program (about 30 MB).";
 
@@ -83,8 +82,6 @@ export interface TunnelView {
   readonly title: string;
   /** "Waiting for Apply: ..." while a change is staged. */
   readonly waiting: string | null;
-  /** The reason it can't be turned on (locked), shown in the card. */
-  readonly locked: string | null;
   /** The error while failed. */
   readonly error: string | null;
   /** The address while running. */
@@ -95,22 +92,20 @@ export interface TunnelView {
   readonly panel: string | null;
 }
 
-/** The card for `address`, with the public address `locked` or not. */
-export function tunnelView(address: PublicAddress, locked: boolean): TunnelView {
+/** The card for `address`. */
+export function tunnelView(address: PublicAddress): TunnelView {
   const on = address.staged ?? address.on;
-  const cannot = locked || !address.canTurnOn;
-  const disabled = !on && cannot;
-  const title = !disabled ? "" : locked ? LOCKED_REASON : TURN_ON_IN_BROWSER;
+  const disabled = !on && !address.canTurnOn;
+  const title = disabled ? TURN_ON_IN_BROWSER : "";
   return {
     on,
     disabled,
     title,
     waiting: address.staged !== null && address.staged !== address.on ? `Waiting for Apply: ${address.staged ? "turn on" : "turn off"}.` : null,
-    locked: locked && address.error !== LOCKED_REASON ? LOCKED_REASON : null,
     error: address.error,
     address: address.address,
-    warning: !locked && (on || address.state !== "off") ? TUNNEL_WARNING : null,
-    panel: !locked && !address.canTurnOn ? TURN_ON_IN_BROWSER : null,
+    warning: on || address.state !== "off" ? TUNNEL_WARNING : null,
+    panel: address.canTurnOn ? null : TURN_ON_IN_BROWSER,
   };
 }
 

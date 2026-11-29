@@ -3694,8 +3694,6 @@
     return Array.isArray(keys) ? keys.map(keyRow).filter((row2) => row2 !== void 0) : void 0;
   }
   var TURN_ON_IN_BROWSER = "Turn this on from Settings opened from the tray.";
-  var PUBLIC_ADDRESS_LOCKED = true;
-  var LOCKED_REASON = "The public address is not available yet: it waits for the wrong-key slow-down.";
   function securityService(deps) {
     function refused(answer) {
       const refusal = readRefusal(answer);
@@ -3728,9 +3726,6 @@
         });
       },
       setPublicAddress(on) {
-        if (on && deps.locked()) {
-          return Promise.resolve({ kind: "locked", message: LOCKED_REASON });
-        }
         if (on && deps.mode() !== "browser") {
           return Promise.resolve({ kind: "panel", message: TURN_ON_IN_BROWSER });
         }
@@ -3771,8 +3766,7 @@
     send,
     report,
     stageSetting: (path, change2) => settings.stage(path, change2),
-    mode: pageMode,
-    locked: () => PUBLIC_ADDRESS_LOCKED
+    mode: pageMode
   });
 
   // src/parts/security/words.ts
@@ -3810,21 +3804,19 @@
         return "Off";
     }
   }
-  function tunnelView(address2, locked) {
+  function tunnelView(address2) {
     const on = address2.staged ?? address2.on;
-    const cannot = locked || !address2.canTurnOn;
-    const disabled = !on && cannot;
-    const title = !disabled ? "" : locked ? LOCKED_REASON : TURN_ON_IN_BROWSER;
+    const disabled = !on && !address2.canTurnOn;
+    const title = disabled ? TURN_ON_IN_BROWSER : "";
     return {
       on,
       disabled,
       title,
       waiting: address2.staged !== null && address2.staged !== address2.on ? `Waiting for Apply: ${address2.staged ? "turn on" : "turn off"}.` : null,
-      locked: locked && address2.error !== LOCKED_REASON ? LOCKED_REASON : null,
       error: address2.error,
       address: address2.address,
-      warning: !locked && (on || address2.state !== "off") ? TUNNEL_WARNING : null,
-      panel: !locked && !address2.canTurnOn ? TURN_ON_IN_BROWSER : null
+      warning: on || address2.state !== "off" ? TUNNEL_WARNING : null,
+      panel: address2.canTurnOn ? null : TURN_ON_IN_BROWSER
     };
   }
   var KEYS_NOTE = "Give each program its own key, with a power level and an expiry date. Revoking one leaves the others working. The Gateway's own key (the one Workshop uses) is not listed here and can't be revoked.";
@@ -3892,7 +3884,6 @@
         return null;
       case "stale":
       case "invalid":
-      case "locked":
       case "panel":
         return outcome2.message;
       case "refused":
@@ -4054,7 +4045,7 @@
       return made;
     };
     const tunnelCard = (read2) => {
-      const shownCard = tunnelView(read2.publicAddress, PUBLIC_ADDRESS_LOCKED);
+      const shownCard = tunnelView(read2.publicAddress);
       const state2 = read2.publicAddress.state;
       const toggle2 = element("button", `rv-secu-switch${shownCard.on ? " rv-secu-on" : ""}`);
       toggle2.type = "button";
@@ -4070,9 +4061,6 @@
       made.dataset["card"] = "tunnel";
       if (shownCard.waiting !== null) {
         made.append(element("p", "rv-secu-waiting", shownCard.waiting));
-      }
-      if (shownCard.locked !== null) {
-        made.append(element("div", "rv-secu-locked", shownCard.locked));
       }
       if (shownCard.address !== null) {
         const address2 = shownCard.address;

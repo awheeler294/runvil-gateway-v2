@@ -126,31 +126,6 @@ impl Home {
         self.with_place(|place| stage::stage_as(place, &body, caller))
     }
 
-    /// Stages `config` for `caller` with the environment `vars`.
-    pub(crate) fn stage_by_with(
-        &self,
-        config: &Value,
-        caller: &By,
-        vars: &[(&str, &str)],
-    ) -> Result<Vec<PathBuf>, stage::Refusal> {
-        let var = |name: &str| {
-            vars.iter()
-                .find(|(found, _)| *found == name)
-                .map(|(_, value)| (*value).to_owned())
-        };
-        let var_os = |name: &str| var(name).map(OsString::from);
-        let body = serde_json::to_vec(&json!({"config": config})).unwrap();
-        let place = Place {
-            settings_file: &self.settings_file,
-            store: &self.store,
-            places: &self.places,
-            var: &var,
-            var_os: &var_os,
-            deadline: None,
-        };
-        stage::stage_as(&place, &body, caller)
-    }
-
     /// Runs `work` with a review of this home, [`BASE`] running with no
     /// profile.
     pub(crate) fn with_review<T>(&self, work: impl FnOnce(&Review<'_>) -> T) -> T {
