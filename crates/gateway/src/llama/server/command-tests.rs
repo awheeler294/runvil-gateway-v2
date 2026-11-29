@@ -11,7 +11,7 @@ fn s1_7_s11_6_the_key_and_the_loads_environment_are_set() {
         Path::new("llama-server"),
         &args,
         "k".repeat(64).as_str(),
-        &env,
+        (&[], &env),
     );
     let set: Vec<(&OsStr, Option<&OsStr>)> = built.get_envs().collect();
     let key = "k".repeat(64);
@@ -27,7 +27,7 @@ fn s1_7_s11_6_the_key_and_the_loads_environment_are_set() {
     let given: Vec<&OsStr> = built.get_args().collect();
     assert_eq!(given, [OsStr::new("--metrics")]);
     // Without a load environment, only the key.
-    let built = command(Path::new("llama-server"), &args, "k", &[]);
+    let built = command(Path::new("llama-server"), &args, "k", (&[], &[]));
     assert_eq!(built.get_envs().count(), 1);
 }
 
@@ -59,7 +59,7 @@ fn s1_7_s11_23_the_models_env_comes_after_the_key_and_may_replace_it() {
         (OsString::from("LLAMA_API_KEY"), OsString::from("own")),
         (OsString::from("RGW_A"), OsString::from("one")),
     ];
-    let built = command(Path::new("llama-server"), &[], "k", &env);
+    let built = command(Path::new("llama-server"), &[], "k", (&[], &env));
     let set: Vec<(&OsStr, Option<&OsStr>)> = built.get_envs().collect();
     assert!(
         set.contains(&(OsStr::new("LLAMA_API_KEY"), Some(OsStr::new("own")))),
@@ -70,4 +70,24 @@ fn s1_7_s11_23_the_models_env_comes_after_the_key_and_may_replace_it() {
         "{set:?}"
     );
     assert_eq!(set.len(), 2, "{set:?}");
+}
+
+#[test]
+fn s11_10_s11_23_inherited_memory_variables_are_removed_and_env_may_set_them_again() {
+    let removed = [
+        OsString::from("LLAMA_ARG_MLOCK"),
+        OsString::from("LLAMA_ARG_MMAP"),
+    ];
+    let env = [(OsString::from("LLAMA_ARG_MMAP"), OsString::from("1"))];
+    let built = command(Path::new("llama-server"), &[], "k", (&removed, &env));
+    let set: Vec<(&OsStr, Option<&OsStr>)> = built.get_envs().collect();
+    assert!(
+        set.contains(&(OsStr::new("LLAMA_ARG_MLOCK"), None)),
+        "{set:?}"
+    );
+    assert!(
+        set.contains(&(OsStr::new("LLAMA_ARG_MMAP"), Some(OsStr::new("1")))),
+        "{set:?}"
+    );
+    assert_eq!(set.len(), 3, "{set:?}");
 }

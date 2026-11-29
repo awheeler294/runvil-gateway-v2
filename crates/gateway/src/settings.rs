@@ -94,7 +94,7 @@ pub(crate) use first_run::Speech;
 pub(crate) use first_run::first_run_text;
 pub(crate) use first_run::{first_run_state_text, new_key};
 pub(crate) use folders::Folders;
-pub(crate) use model::{GpuLayers, LocalModel, Written, same_variable};
+pub(crate) use model::{GpuLayers, Hold, LocalModel, Written, same_variable};
 pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now, template_path};
 pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};
 pub(crate) use own_key::{own_key, unsaved_key};
@@ -226,6 +226,9 @@ pub(crate) struct Settings {
     /// `[local] stats_interval_seconds`: the speed lines' interval; 0 = off
     /// (S-2.23, S-21.25).
     pub(crate) stats_interval_seconds: u64,
+    /// `[local] pin_in_memory` and `reserve_ram`: how model files are held
+    /// in memory (S-2.23, S-11.10).
+    pub(crate) hold: Hold,
 }
 
 /// Gives the Gateway's own key when the settings file has none (S-2.15);
@@ -288,6 +291,8 @@ struct Local {
     scan_dirs: Option<toml::Value>,
     embedding_model: Option<String>,
     stats_interval_seconds: Option<i64>,
+    pin_in_memory: Option<bool>,
+    reserve_ram: Option<bool>,
 }
 
 /// Reads the settings file at `path`. When there is none and `may_create`
@@ -450,6 +455,10 @@ pub(crate) fn parse_against(
                 .map_or(DEFAULT_STATS_INTERVAL_SECONDS, |seconds| {
                     u64::try_from(seconds).unwrap_or(DEFAULT_STATS_INTERVAL_SECONDS)
                 }),
+            hold: Hold {
+                pin_in_memory: document.local.pin_in_memory.unwrap_or(false),
+                reserve_ram: document.local.reserve_ram.unwrap_or(true),
+            },
         }),
         _ => Err(SettingsError::Invalid {
             path: path.to_path_buf(),

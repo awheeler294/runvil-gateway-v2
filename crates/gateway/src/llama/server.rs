@@ -1,15 +1,16 @@
 //! One model server: starting it (S-1.7), waiting until it is ready
-//! (S-1.10, S-1.11), reading what it reports (S-6.6, S-9.2) and stopping
+//! (S-1.10, S-1.11; a refusal of an option explained, S-11.17), reading what it reports (S-6.6, S-9.2) and stopping
 //! it (S-1.20).
 //!
 //! The command line is the fixed start of S-1.7, then the load's own
 //! options from the model's entry and the build's help
 //! ([`super::options`]: context, request slots, layers, flash attention,
-//! memory formats, longest reply, the start-up defaults and, last, the
-//! model's `extra_args`), built in [`command`]. The model server gets a
-//! new random key in `LLAMA_API_KEY` only, then the load's environment
-//! (`CUDA_VISIBLE_DEVICES` for 0 layers, S-11.6, then the model's `env`,
-//! S-11.23); its standard input is closed, both output streams
+//! memory formats, batch sizes, memory options, longest reply, the
+//! start-up defaults and, last, the model's `extra_args`), built in
+//! [`command`]. The model server gets a new random key in `LLAMA_API_KEY`
+//! only, then the load's environment (the memory variables S-11.10
+//! removes, `CUDA_VISIBLE_DEVICES` for 0 layers, S-11.6, then the model's
+//! `env`, S-11.23); its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime
 //! ([`super::job`]). It is in the record of running model servers
@@ -276,7 +277,12 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         command_line.push(' ');
         command_line.push_str(&arg.to_string_lossy());
     }
-    let mut command = command::command(launch.program, &args, &key, &launch.options.env);
+    let mut command = command::command(
+        launch.program,
+        &args,
+        &key,
+        (&launch.options.removed_env, &launch.options.env),
+    );
     // Until `models` knows of it, the stop sequence waits for this start;
     // once the stop has begun, none starts (S-1.24).
     let Some(under_way) = models.start_under_way() else {
@@ -373,9 +379,11 @@ async fn wait_until_ready(
         if let Some(status) = server.exited() {
             let _ = launch.card.map(|exit| exit.set(status));
             tokio::time::sleep(COLLECT).await;
-            return Err(server.output().quoted(&format!(
-                "model \"{name}\": llama-server exited during load ({status})."
-            )));
+            // The model server refusing an option is explained (S-11.17).
+            let message = server.output().refusal().unwrap_or_else(|| {
+                format!("model \"{name}\": llama-server exited during load ({status}).")
+            });
+            return Err(server.output().quoted(&message));
         }
         let asked = client.get(&url).bearer_auth(key).send().await;
         if asked.is_ok_and(|answer| answer.status().is_success()) {

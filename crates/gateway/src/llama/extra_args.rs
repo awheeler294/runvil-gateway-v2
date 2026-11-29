@@ -106,6 +106,12 @@ fn option(item: &str) -> Option<Flag<'_>> {
     })
 }
 
+/// `item`'s option name as S-11.15 reads it ([`Flag::name`]) and its
+/// attached value, if any; `None` when `item` is a value.
+pub(crate) fn read_option(item: &str) -> Option<(String, Option<&str>)> {
+    option(item).map(|flag| (flag.name, flag.attached))
+}
+
 /// The name of the option written `written`.
 fn name_of(written: &str) -> String {
     if let Some(rest) = written.strip_prefix("--") {

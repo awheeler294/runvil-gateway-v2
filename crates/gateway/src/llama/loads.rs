@@ -186,6 +186,7 @@ impl Loads {
             record: super::children::Record::default(),
             fallback: super::fallback::Fallback::default(),
             home: PathBuf::new(),
+            hold: std::sync::Mutex::default(),
         };
         let hub = Hub {
             models_dir: PathBuf::new(),

@@ -14,13 +14,18 @@
 //!   `flash_attention = false`, as the build takes it;
 //! - the memory formats (S-11.8), a quantized value format given as `f16`
 //!   when flash attention is off;
+//! - the batch sizes, checkpoints and prompt cache (S-11.9, [`batch`]);
+//! - how the model file is held in memory (S-11.10, [`memory`]), from
+//!   `memory_mapping` and `[local] pin_in_memory` and `reserve_ram`
+//!   ([`Hold`]);
 //! - `--n-predict <n>` when `n_predict` is set and not -1 (S-11.25);
 //! - `--chat-template-file <the path as written>` when `chat_template_file`
 //!   names a file, a leading `~` read as the home folder (S-11.19, D-143;
 //!   blank and `builtin:` names pass nothing; `chat_template` is not read
 //!   yet);
 //! - the start-up defaults (S-11.11);
-//! - last, the model's `extra_args` as written, so they win (S-11.3).
+//! - last, the model's `extra_args` as written, so they win (S-11.3),
+//!   except the memory options S-11.10 takes out of them.
 //!
 //! Each of the Gateway's own options above is left out when `extra_args`
 //! already set it ([`given`]): `-c` (S-11.4); every layer and `--fit`
@@ -28,9 +33,11 @@
 //! (S-11.6; ruling 1 of PLAN-12.md); flash attention, and each memory
 //! format (S-11.8, S-11.25), flash attention then being as `extra_args`
 //! set it; `--metrics` and `--no-context-shift` (S-11.11); the template
-//! file (S-11.19). `--kv-unified` is never given (S-11.26).
+//! file (S-11.19); S-11.9's options and S-11.10's memory options, each
+//! the same way. `--kv-unified` is never given (S-11.26).
 //!
-//! The environment (S-11.23), after the model server's key (S-1.7):
+//! The environment (S-11.23), after the model server's key (S-1.7): the
+//! memory variables S-11.10 removes from the inherited environment;
 //! `CUDA_VISIBLE_DEVICES=-1` for an entry's 0 layers, so no NVIDIA card is
 //! used, unless the model's `env` sets that variable (S-11.6; also when
 //! `extra_args` set layers); then each entry of the model's `env`, which
@@ -38,14 +45,16 @@
 //! Gateway puts no key of its own there and nothing of `env` on the
 //! command line; the environment's values never show in debug output.
 
+mod batch;
 mod given;
+mod memory;
 
 use std::ffi::OsString;
 use std::fmt;
 use std::path::Path;
 
 use super::help::{self, Help, Listed};
-use crate::settings::{GpuLayers, LocalModel, TemplateFile, template_path};
+use crate::settings::{GpuLayers, Hold, LocalModel, TemplateFile, template_path};
 use given::Given;
 
 /// A load's options and environment. Its debug output names the
@@ -58,8 +67,11 @@ pub(crate) struct LoadOptions {
     /// Variables set in the model server's environment after its key
     /// (S-1.7).
     pub(crate) env: Vec<(OsString, OsString)>,
-    /// The model's `extra_args`, also the last of [`LoadOptions::args`]
-    /// (S-11.3), for S-13.35's rule.
+    /// Variables of the Gateway's own environment the model server does
+    /// not inherit (S-11.10), removed before [`LoadOptions::env`] is set.
+    pub(crate) removed_env: Vec<OsString>,
+    /// The model's `extra_args` as given, also the last of
+    /// [`LoadOptions::args`] (S-11.3), for S-13.35's rule.
     pub(crate) extra_args: Vec<String>,
 }
 
@@ -70,6 +82,7 @@ impl fmt::Debug for LoadOptions {
             .debug_struct("LoadOptions")
             .field("args", &self.args)
             .field("env", &env)
+            .field("removed_env", &self.removed_env)
             .field("extra_args", &self.extra_args)
             .finish()
     }
@@ -83,17 +96,19 @@ impl LoadOptions {
     }
 }
 
-/// The options and environment a load of `model` gives a model server
-/// whose help is `help`, with the saved-conversations folder `slots`
-/// (S-11.11, see [`help::slots_folder`]) and the home folder `home`
-/// (S-11.19).
+/// The options and environment a load of `model`, its file held in memory
+/// as `hold` says, gives a model server whose help is `help`, with the
+/// saved-conversations folder `slots` (S-11.11, see
+/// [`help::slots_folder`]) and the home folder `home` (S-11.19).
 pub(crate) fn of(
     model: &LocalModel,
+    hold: Hold,
     help: &Help,
     slots: Option<&Path>,
     home: &Path,
 ) -> LoadOptions {
-    let given = Given(&model.extra_args);
+    let in_memory = memory::held(&model.extra_args, hold, model.memory_mapping(), help);
+    let given = Given(&in_memory.extra_args);
     let mut options = LoadOptions::default();
     if let Some(context) = model.context
         && !given.sets(given::CONTEXT)
@@ -133,6 +148,8 @@ pub(crate) fn of(
             .value_format()
             .filter(|_| !given.sets(given::VALUE_FORMAT)),
     ));
+    batch::add(&mut options, model, help, given);
+    options.args.extend(in_memory.args);
     if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
         options.pair("--n-predict", &longest);
     }
@@ -151,8 +168,9 @@ pub(crate) fn of(
     );
     options
         .args
-        .extend(model.extra_args.iter().map(OsString::from));
-    options.extra_args.clone_from(&model.extra_args);
+        .extend(in_memory.extra_args.iter().map(OsString::from));
+    options.extra_args = in_memory.extra_args;
+    options.removed_env = in_memory.removed_env;
     options.env.extend(
         model
             .env
@@ -189,3 +207,15 @@ mod tests;
 #[cfg(test)]
 #[path = "options/extra-tests.rs"]
 mod extra_tests;
+
+#[cfg(test)]
+#[path = "options/common-tests.rs"]
+mod common_tests;
+
+#[cfg(test)]
+#[path = "options/batch-tests.rs"]
+mod batch_tests;
+
+#[cfg(test)]
+#[path = "options/memory-tests.rs"]
+mod memory_tests;

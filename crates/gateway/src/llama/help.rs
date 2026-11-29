@@ -248,6 +248,17 @@ pub(crate) fn memory_formats(
     args
 }
 
+/// The model server's own number of request slots when `parallel` is not
+/// set (S-11.14): 4, or 1 when the help was read and does not list
+/// `--kv-unified`.
+pub(crate) fn default_parallel_slots(help: &Help) -> u32 {
+    if matches!(help.option("--kv-unified"), Listed::No) {
+        1
+    } else {
+        4
+    }
+}
+
 /// S-11.11's defaults: `--metrics` always; `--no-context-shift` when the
 /// help was read and lists it; `--slot-save-path <slots>` when `slots` is
 /// given (see [`slots_folder`]).

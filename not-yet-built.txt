@@ -20,7 +20,7 @@
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
-S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.9, S-11.10, S-11.12 and S-11.18 (`chat_template`), and those of sections 6, 12, 14 and 15
+S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own and of S-11.18 (`chat_template`), and those of sections 6, 12, 14 and 15
 S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
 S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
@@ -44,7 +44,7 @@ S-2.18  partly built: only `[local] cache_dir`, `model_storage_dir`, `llama_serv
 S-2.19  partly built: the resolved-path half — 8.3 short names (UNSLOT~1) and links are not followed yet (with S-2.20); a path inside another app's private folder is refused from its text only for `[local] cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` (also where a folder a staged edit adds resolves), `--scan-dir` (also where it resolves), `[hf] cache_dir`, `chat_template_file` (its links judged before each load), the file options of `extra_args` (S-11.15 step 6) and the settings file's own path, not yet where S-2.18's line above still lists paths; the system list is used with S-2.17 and S-18.22 (and with S-19.16 step 9 for `--scan-dir` folders and folders a staged edit adds), the credential list with S-2.17 and S-18.22 (scan folders use it)
 S-2.20  partly built: the folders are compared from their text only (links are not followed yet, as with S-2.19)
 S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet (S-8.12)
-S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs` and `stats_interval_seconds` are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
+S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
 S-2.27  partly built: the sections are read and checked, and connections, online models and web search take effect at apply; speech (S-23.2, S-23.3) is not built
@@ -236,20 +236,18 @@ S-10.29  partly built: only from a `[[local_model]]` entry (`--fit on` with no l
 S-10.30  partly built: `POST /models/load` (S-4.13, not built yet)
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
-S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_predict`, `chat_template_file`, `extra_args` and `env` reach the model server; the others (`n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `chat_template` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
+S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `n_predict`, `chat_template_file`, `extra_args` and `env` reach the model server; the others (`chat_template` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
 S-11.2  partly built: the load route's 400 `invalid_load_settings` (S-10.5); staged edits and apply already check every value (S-2.4, S-2.7)
-S-11.3  partly built: the options of sections 6, 12, 14 and 15; S-11.10 taking options out of `extra_args`; two sets of load settings with the same command line and environment counting as the same (S-10.7; today the settings are compared)
+S-11.3  partly built: the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line and environment counting as the same (S-10.7; today the settings are compared)
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). The not-fitting messages of S-12.36 and S-12.38 come with fitting
 S-11.5  partly built: the model taking that many requests at once and the number the model server reports being used (S-8's queue)
 S-11.6  partly built: `"auto"` gives `--fit on`, as section 12's fitting makes no plan yet
 S-11.7
 S-11.8  partly built: section 12's out-of-memory retries turning flash attention off, and so giving a quantized value format as `f16` then; section 12's estimates counting the formats; the Settings page setting both formats
-S-11.9
-S-11.10
+S-11.10  partly built: the branches for a model wholly on a card of its own (S-11.12; `--load-mode dio` on Windows without `reserve_ram`), which need section 12's plan (feature 13)
 S-11.12
-S-11.13  partly built: the fallback for the options of S-11.9, S-11.10 and S-11.12 (no such settings in the MVP); feeding `GET /admin/llama/options` (S-11.14)
+S-11.13  partly built: the fallback for S-11.12's defaults (feature 13); feeding `GET /admin/llama/options` (S-11.14)
 S-11.14
-S-11.17
 S-11.18  partly built: only the checks (blank is not set; not text; the size limit); writing the template file at launch, `reload_required` and deleting the file when the model stops (feature 12)
 S-11.19  partly built: giving way to `chat_template` (S-11.18, not read at launch yet); taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
 S-11.20  partly built: the check runs on staged templates (part 26d); the check route (S-11.22) and the check before each load (S-11.21, feature 12)

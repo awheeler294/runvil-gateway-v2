@@ -84,6 +84,10 @@ pub struct Start {
     /// Exit with this code at once, before listening (after printing a
     /// line to standard error).
     pub crash_at_start: Option<u8>,
+    /// Print this line to standard error and exit with code 1 at once,
+    /// before listening: a model server refusing an option, such as
+    /// `error: invalid argument: --frobnicate` (S-11.17).
+    pub refuse_at_start: Option<String>,
     /// Exit at once with this full 32-bit code, before listening: on
     /// Windows a crash code such as `0xC0000005` (an access violation).
     pub crash_code: Option<u32>,
@@ -121,6 +125,7 @@ impl Default for Start {
     fn default() -> Self {
         Self {
             crash_at_start: None,
+            refuse_at_start: None,
             crash_code: None,
             crash_unless_device_none: false,
             load_ms: 0,

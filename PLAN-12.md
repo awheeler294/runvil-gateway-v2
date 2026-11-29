@@ -28,8 +28,8 @@ is built, `extra_args/managed.rs`); S-11.11 (the folder is
    load-settings parts are built here; their status and progress parts stay
    with feature 11.
 3. Retrying a failed `--help` read is not built: the spec reads the help once
-   per program file. It stays on LATER.md and is asked of the owner
-   ("Waiting for you").
+   per program file. It stays on LATER.md (the owner's answer, 2026-11-28:
+   keep the spec as it is, the retry on the later list).
 4. Proposed decision, accepted: S-11.9's batch size uses the model's request
    slots; with `parallel` left out, S-11.14's `default_parallel_slots`.
 
@@ -159,3 +159,47 @@ reviewed.
 - **Left:** S-11.10 taking options out of `extra_args` and removing the
   memory variables (19.4); `chat_template` at launch (19.5); comparing
   loads by command line and environment (19.8).
+
+## Done: batch sizes, memory mapping and start refusals (milestone 19.4)
+
+Feature 12. Built 2026-11-28 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** A model's `n_batch` gives `--batch-size`
+  of the largest of `n_batch`, 2 and the request slots the model server
+  takes (`-np`/`--parallel`/`--n-parallel` in `extra_args`, else
+  `parallel`, else its own number: 4, or 1 when the help lacks
+  `--kv-unified`, ruling 4); `n_ubatch` gives `--ubatch-size`;
+  `ctx_checkpoints` gives `--ctx-checkpoints`, or `--swa-checkpoints` on
+  an older build, else an information line; `cache_ram` gives
+  `--cache-ram` or an information line (S-11.9). `memory_mapping`,
+  `[local] pin_in_memory` and `reserve_ram` give S-11.10's memory options
+  (`--load-mode`, else `--no-mmap`/`--mlock` on a build without it), take
+  the memory options out of `extra_args` where S-11.10 says so in words
+  (cited in `llama/options/memory.rs`), and remove the six `LLAMA_ARG_*`
+  memory variables from the inherited environment (the model's `env`
+  still sets them). An unread help counts as having S-11.9's options and
+  `--load-mode`, but gives no locking for `pin_in_memory` (S-11.13). Each
+  of these Gateway options is left out when `extra_args` set it (19.3's
+  rule; only the names the spec gives). `[local] pin_in_memory` and
+  `reserve_ram` are read at start-up and replaced by an apply, from the
+  next load. A model server that exits while starting with `error:
+  invalid argument: <arg>` or `error while handling argument "<arg>":
+  <why>` fails the load with S-11.17's message, then `Last output:`.
+- **Files:** `settings/model.rs` (the five keys, `Hold`), `settings.rs`;
+  new `llama/options/batch.rs` and `llama/options/memory.rs` (with
+  `batch-tests.rs`, `memory-tests.rs`, `common-tests.rs`: a split inside
+  the area), `llama/options.rs`, `llama/options/given.rs`,
+  `llama/extra_args.rs` (`read_option`), `llama/help.rs`
+  (`default_parallel_slots`), `llama/output.rs` (`refusal`),
+  `llama/server.rs`, `llama/server/command.rs`, `llama/load.rs`,
+  `llama/loads/removed.rs`, `settings/apply/effects.rs`,
+  `startup/services.rs`; the fake's `Start.refuse_at_start`
+  (`gateway-fakes/src/llama/control.rs`, `run.rs`). Outside tests: new
+  `gateway-conformance/tests/models/load_settings.rs`.
+- **not-yet-built.txt:** closed S-11.9 and S-11.17; rewritten S-1.7,
+  S-2.23, S-11.1, S-11.3, S-11.10 (only the card branches left) and
+  S-11.13 (only S-11.12's fallback and the route left).
+- **Left:** for feature 13, S-11.12 and S-11.10's branches for a model
+  wholly on a card of its own; `pin_in_memory`'s never unloading for
+  idleness is S-10.17's.

@@ -3,7 +3,8 @@
 //! soon as it has no request in progress, as an unload without `force`, so
 //! replies in progress finish; a load in progress is cancelled (S-10.9).
 //! Then the name is forgotten. A later apply that adds the entry back
-//! stops the wait. Also the load time limits an apply changes (S-2.9).
+//! stops the wait. Also the load time limits and how model files are held
+//! in memory, which an apply changes (S-2.9, S-11.10).
 
 use std::time::Duration;
 
@@ -19,6 +20,16 @@ impl Loads {
             .limits
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Limits { stall, max };
+    }
+
+    /// Takes `[local] pin_in_memory` and `reserve_ram` from the next load
+    /// on (an apply, S-2.23, S-11.10).
+    pub(crate) fn set_hold(&self, hold: crate::settings::Hold) {
+        *self
+            .loader
+            .hold
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = hold;
     }
 
     /// Unloads `name`, removed by an apply, once it answers nothing

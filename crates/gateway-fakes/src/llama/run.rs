@@ -42,6 +42,24 @@ fn crash_code(start: &super::control::Start, args: &Args) -> Option<u32> {
     start.crash_code
 }
 
+/// How a start told by `start` ends at once when started with `args`, if
+/// it does: refusing an option, or crashing.
+fn ends_at_start(start: &super::control::Start, args: &Args) -> Option<Ending> {
+    if let Some(line) = &start.refuse_at_start {
+        say_err(line);
+        return Some(ExitCode::FAILURE.into());
+    }
+    if let Some(code) = start.crash_at_start {
+        say_err("fake-llama-server: crashing at start, as told");
+        return Some(ExitCode::from(code).into());
+    }
+    let code = crash_code(start, args)?;
+    say_err(&format!(
+        "fake-llama-server: crashing with code {code:#x}, as told"
+    ));
+    Some(Ending::Raw(code))
+}
+
 /// Of the variables `names`, those set, with their values: only these are
 /// ever recorded, never the whole environment, which may hold keys.
 fn named_variables(names: &[String]) -> std::collections::BTreeMap<String, String> {
@@ -115,15 +133,8 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
                 "fake-llama-server: start {run}: {}",
                 args.argv.join(" ")
             ));
-            if let Some(code) = behaviour.crash_at_start {
-                say_err("fake-llama-server: crashing at start, as told");
-                return ExitCode::from(code).into();
-            }
-            if let Some(code) = crash_code(&behaviour, &args) {
-                say_err(&format!(
-                    "fake-llama-server: crashing with code {code:#x}, as told"
-                ));
-                return Ending::Raw(code);
+            if let Some(ending) = ends_at_start(&behaviour, &args) {
+                return ending;
             }
             if let Some(model) = &args.model
                 && !Path::new(model).is_file()

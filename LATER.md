@@ -170,7 +170,8 @@ the code).
   - a help read that failed (say a slow first `--help` while the antivirus
     scans a new program) is not tried again until the program file changes
     or the Gateway restarts, since S-11.13 reads it "once per program
-    file"; the owner may want a retry later;
+    file"; a retry stays here for later (the owner, 2026-11-28: keep the
+    spec as it is now);
   - the Harness client suite sends no `tools` through the real client:
     its tool list (`ToolSchema`) has no public constructor in the client's
     API (only in the internal `runvil-model-client` crate, or through a

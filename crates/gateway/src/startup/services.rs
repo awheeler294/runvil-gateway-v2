@@ -246,6 +246,7 @@ fn loader(
         record: llama::children::Record::in_folder(&places.run_dir),
         fallback,
         home: places.home.clone(),
+        hold: std::sync::Mutex::new(settings.hold),
     })
 }
 

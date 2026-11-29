@@ -77,6 +77,24 @@ pub(crate) struct LocalModel {
     /// `n_predict`, the longest reply (S-11.25); `None` when left out.
     #[serde(default)]
     pub(crate) n_predict: Option<i64>,
+    /// `n_batch`, the batch size (S-11.9); `None` when left out.
+    #[serde(default)]
+    pub(crate) n_batch: Option<u32>,
+    /// `n_ubatch`, the micro-batch size (S-11.9); `None` when left out.
+    #[serde(default)]
+    pub(crate) n_ubatch: Option<u32>,
+    /// `ctx_checkpoints`, the conversation checkpoints (S-11.9); `None`
+    /// when left out.
+    #[serde(default)]
+    pub(crate) ctx_checkpoints: Option<u32>,
+    /// `cache_ram`, the prompt cache size in MiB (S-11.9); `None` when left
+    /// out.
+    #[serde(default)]
+    pub(crate) cache_ram: Option<i64>,
+    /// `memory_mapping` (S-11.10); `None` when left out. Read it with
+    /// [`LocalModel::memory_mapping`].
+    #[serde(default)]
+    pub(crate) memory_mapping: Option<Written>,
     /// `chat_template_file`, a chat template file for the model server
     /// (S-11.19); `None` when left out. Read it with
     /// [`LocalModel::template_file`].
@@ -280,6 +298,41 @@ impl LocalModel {
     /// `flash_attention = false` (S-11.25).
     pub(crate) fn flash_attention(&self) -> bool {
         self.flash_attention != Some(false)
+    }
+
+    /// `memory_mapping` as S-11.10 reads it: `none`, `mmap`, `mlock`,
+    /// `mmap-mlock` or `direct-io`, surrounding spaces removed and in lower
+    /// case; `None` for `auto` and when left out (or not one of them, a
+    /// problem of S-11.2 already).
+    pub(crate) fn memory_mapping(&self) -> Option<&'static str> {
+        const MAPPINGS: [&str; 5] = ["none", "mmap", "mlock", "mmap-mlock", "direct-io"];
+        let Some(Written::Text(text)) = &self.memory_mapping else {
+            return None;
+        };
+        let text = text.trim().to_ascii_lowercase();
+        MAPPINGS
+            .into_iter()
+            .find(|mapping| *mapping == text.as_str())
+    }
+}
+
+/// How `[local]` says model files are held in memory (S-2.23, S-11.10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Hold {
+    /// `[local] pin_in_memory`: keep models in memory.
+    pub(crate) pin_in_memory: bool,
+    /// `[local] reserve_ram`: whether a model file may be locked into the
+    /// computer's memory.
+    pub(crate) reserve_ram: bool,
+}
+
+impl Default for Hold {
+    /// Both left out: not pinned, and memory may be reserved.
+    fn default() -> Self {
+        Self {
+            pin_in_memory: false,
+            reserve_ram: true,
+        }
     }
 }
 

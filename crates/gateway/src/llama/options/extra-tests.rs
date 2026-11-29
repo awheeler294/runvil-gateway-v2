@@ -7,7 +7,7 @@ use std::path::Path;
 use super::{LoadOptions, of};
 use crate::llama::help::Help;
 use crate::llama::server::command::arguments;
-use crate::settings::LocalModel;
+use crate::settings::{Hold, LocalModel};
 
 /// A help in llama-server's layout listing the options the load uses,
 /// `--kv-unified` among them.
@@ -40,6 +40,7 @@ fn entry(lines: &str) -> LocalModel {
 fn options(lines: &str) -> LoadOptions {
     of(
         &entry(lines),
+        Hold::default(),
         &Help::parse(HELP),
         Some(Path::new(SLOTS)),
         Path::new(r"C:\Users\someone"),
@@ -83,6 +84,7 @@ fn s11_3_s1_7_extra_args_come_last_after_the_start_up_defaults() {
     );
     let options = of(
         &model,
+        Hold::default(),
         &Help::parse(HELP),
         Some(Path::new(SLOTS)),
         Path::new("C:/home"),

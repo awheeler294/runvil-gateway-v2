@@ -479,3 +479,7 @@ mod chat_template;
 #[cfg(test)]
 #[path = "models/short_alias.rs"]
 mod short_alias;
+
+#[cfg(test)]
+#[path = "models/load_settings.rs"]
+mod load_settings;

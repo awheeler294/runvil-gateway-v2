@@ -6,8 +6,9 @@
 //!   a changed one loads with its new settings next time, and meanwhile a
 //!   running model whose load settings changed shows `reload_required`
 //!   (S-10.7); a running model's `default_temperature` is listed at once;
-//! - the load time limits (next load) and the chat limits and largest
-//!   request body (next request);
+//! - the load time limits and `[local] pin_in_memory` and `reserve_ram`
+//!   (next load, S-11.10), and the chat limits and largest request body
+//!   (next request);
 //! - the log level, unless `RUST_LOG` decides (E-1.23);
 //! - whether the request monitor records, from the next request (S-2.21);
 //! - the speed lines' interval, at once (S-2.23, S-21.25);
@@ -114,6 +115,7 @@ pub(crate) fn take_effect(
         Duration::from_secs(after.load_stall_seconds),
         Duration::from_secs(after.load_max_seconds),
     );
+    gate.loads.set_hold(after.hold);
     gate.chat.set_limits(crate::chat::Limits::from_seconds(
         after.keepalive_seconds,
         after.first_token_seconds,

@@ -63,6 +63,9 @@ pub(crate) struct Loader {
     /// The home folder, which a leading `~` in `chat_template_file`
     /// names (S-11.19).
     pub(crate) home: PathBuf,
+    /// `[local] pin_in_memory` and `reserve_ram` (S-11.10), replaced at
+    /// apply and read at each load (S-2.23).
+    pub(crate) hold: std::sync::Mutex<crate::settings::Hold>,
 }
 
 /// How a load ended.
@@ -154,7 +157,7 @@ impl Loader {
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         let slots = help::slots_folder(&help, &self.slots_dir);
-        let options = options::of(model, &help, slots.as_deref(), &self.home);
+        let options = options::of(model, self.hold(), &help, slots.as_deref(), &self.home);
         let launch = Launch {
             program,
             name,
@@ -230,6 +233,14 @@ impl Loader {
         };
         self.progress.set(Summary::default());
         outcome
+    }
+
+    /// `[local] pin_in_memory` and `reserve_ram` now (S-11.10).
+    fn hold(&self) -> crate::settings::Hold {
+        *self
+            .hold
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Logs `reason` at error level and leaves `name` `failed` with it

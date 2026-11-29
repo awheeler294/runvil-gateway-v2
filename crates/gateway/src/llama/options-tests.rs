@@ -5,7 +5,7 @@ use super::{LoadOptions, of as of_at};
 use crate::llama::fallback::processor_options;
 use crate::llama::help::Help;
 use crate::llama::server::command::arguments;
-use crate::settings::LocalModel;
+use crate::settings::{Hold, LocalModel};
 
 /// A help in llama-server's layout listing the options the load uses.
 const HELP: &str = "\
@@ -30,7 +30,7 @@ const HOME: &str = r"C:\Users\someone";
 
 /// [`super::of`] with the home folder [`HOME`].
 fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadOptions {
-    of_at(model, help, slots, Path::new(HOME))
+    of_at(model, Hold::default(), help, slots, Path::new(HOME))
 }
 
 /// The `[[local_model]]` entry written `lines` (after its name and

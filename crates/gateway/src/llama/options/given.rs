@@ -31,6 +31,21 @@ pub(super) const CONTEXT_SHIFT: &[&str] = &["--context-shift", "--no-context-shi
 /// A chat template (S-11.18, S-11.19).
 pub(super) const TEMPLATE: &[&str] = &["--chat-template", "--chat-template-file"];
 
+/// The request slots (S-11.5, S-11.15's names).
+pub(super) const SLOTS: &[&str] = &["-np", "--parallel", "--n-parallel"];
+
+/// The batch size (S-11.9): only the name the spec gives.
+pub(super) const BATCH: &[&str] = &["--batch-size"];
+
+/// The micro-batch size (S-11.9; S-12's estimate names `-ub` too).
+pub(super) const MICRO_BATCH: &[&str] = &["-ub", "--ubatch-size"];
+
+/// The conversation checkpoints, under either name (S-11.9).
+pub(super) const CHECKPOINTS: &[&str] = &["--ctx-checkpoints", "--swa-checkpoints"];
+
+/// The prompt cache (S-11.9).
+pub(super) const CACHE_RAM: &[&str] = &["--cache-ram"];
+
 /// A model's `extra_args`, as far as the Gateway's own options look at
 /// them.
 #[derive(Clone, Copy)]
@@ -54,5 +69,20 @@ impl Given<'_> {
             matches!(value.as_str(), "off" | "disabled" | "false" | "0")
         });
         Some(!off)
+    }
+
+    /// The request slots they set, by the last `-np`, `--parallel` or
+    /// `--n-parallel`: its value when a whole number from 1, else (`-1`,
+    /// for one) the model server's own number `own`; `None` when they set
+    /// none.
+    pub(super) fn slots(self, own: u32) -> Option<u32> {
+        let values = last_use(self.0, SLOTS)?;
+        Some(
+            values
+                .first()
+                .and_then(|value| value.trim().parse::<u32>().ok())
+                .filter(|slots| *slots >= 1)
+                .unwrap_or(own),
+        )
     }
 }

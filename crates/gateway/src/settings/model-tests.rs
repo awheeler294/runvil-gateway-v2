@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{GpuLayers, LocalModel};
+use super::{GpuLayers, Hold, LocalModel};
 use crate::settings::parse;
 
 /// The one `[[local_model]]` entry of a settings file, written `lines`
@@ -85,4 +85,63 @@ fn s11_23_env_values_never_show_in_debug_output() {
     let shown = format!("{told:?} {:?}", told.env);
     assert!(shown.contains("RGW_SECRET"), "{shown}");
     assert!(!shown.contains("sk-do-not-print-1234"), "{shown}");
+}
+
+#[test]
+fn s11_9_s11_10_batch_cache_and_memory_settings_are_read() {
+    let plain = entry("");
+    assert_eq!(
+        (
+            plain.n_batch,
+            plain.n_ubatch,
+            plain.ctx_checkpoints,
+            plain.cache_ram
+        ),
+        (None, None, None, None)
+    );
+    assert_eq!(plain.memory_mapping(), None);
+    let told = entry(
+        "n_batch = 4096\nn_ubatch = 512\nctx_checkpoints = 0\ncache_ram = -1\n\
+         memory_mapping = \" Mmap-Mlock \"\n",
+    );
+    assert_eq!(
+        (
+            told.n_batch,
+            told.n_ubatch,
+            told.ctx_checkpoints,
+            told.cache_ram
+        ),
+        (Some(4096), Some(512), Some(0), Some(-1))
+    );
+    // Spaces and letter case aside (S-11.2); `auto` gives nothing.
+    assert_eq!(told.memory_mapping(), Some("mmap-mlock"));
+    assert_eq!(entry("memory_mapping = \"AUTO\"\n").memory_mapping(), None);
+    for value in ["none", "mmap", "mlock", "direct-io"] {
+        let mapped = entry(&format!("memory_mapping = \"{value}\"\n"));
+        assert_eq!(mapped.memory_mapping(), Some(value));
+    }
+}
+
+#[test]
+fn s2_23_s11_10_pin_in_memory_and_reserve_ram_are_read() {
+    let read = |local: &str| {
+        let text = format!("config-version = 0\n[server]\napi_key = \"k\"\n[local]\n{local}");
+        parse(Path::new("s.toml"), &text).unwrap().hold
+    };
+    // Left out: not pinned, and memory may be reserved.
+    assert_eq!(
+        read(""),
+        Hold {
+            pin_in_memory: false,
+            reserve_ram: true
+        }
+    );
+    assert_eq!(read(""), Hold::default());
+    assert_eq!(
+        read("pin_in_memory = true\nreserve_ram = false\n"),
+        Hold {
+            pin_in_memory: true,
+            reserve_ram: false
+        }
+    );
 }

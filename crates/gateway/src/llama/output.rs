@@ -1,6 +1,6 @@
 //! A model server's output (S-1.12): its log file, the last lines kept in
-//! memory for error messages, and a count of lines for load progress
-//! (S-1.11).
+//! memory for error messages (and S-11.17's refusals found in them), and a
+//! count of lines for load progress (S-1.11).
 //!
 //! The log file is `llama-<safe name>-<port>.log` in the logs folder,
 //! `<home>/.runvil/logs`, beside `gateway.log` (S-1.12). Its first line is
@@ -41,6 +41,46 @@ pub(crate) fn safe_name(name: &str) -> String {
             }
         })
         .collect()
+}
+
+/// The names in a `<why>` that mean the value is not a number (S-11.17).
+const NOT_A_NUMBER: [&str; 7] = [
+    "stoi",
+    "stof",
+    "stod",
+    "stol",
+    "stoul",
+    "stoull",
+    "invalid_argument",
+];
+
+/// S-11.17's message for the output line `line`, when it is a refusal:
+/// `error: invalid argument: <arg>`, or `error while handling argument
+/// "<arg>": <why>`, a `<why>` naming one of [`NOT_A_NUMBER`] (as a whole
+/// word) said as `the value is not a number`.
+fn refusal(line: &str) -> Option<String> {
+    const UNKNOWN: &str = "error: invalid argument: ";
+    const REJECTED: &str = "error while handling argument \"";
+    if let Some((_, arg)) = line.split_once(UNKNOWN) {
+        let arg = arg.trim();
+        return Some(format!(
+            "llama-server does not recognise the argument '{arg}'. Check it in this model's extra arguments, or reinstall llama.cpp if you did not set it."
+        ));
+    }
+    let (_, rest) = line.split_once(REJECTED)?;
+    let (arg, why) = rest.split_once("\": ")?;
+    let why = why.trim();
+    let named = why
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|word| NOT_A_NUMBER.contains(&word));
+    let why = if named {
+        "the value is not a number"
+    } else {
+        why
+    };
+    Some(format!(
+        "llama-server rejected the value for '{arg}': {why}. Fix it in the extra arguments for this model."
+    ))
 }
 
 /// The log file of a model server for `name` on `port` in `folder`.
@@ -157,6 +197,14 @@ impl Output {
         inner.lines.iter().skip(skip).cloned().collect()
     }
 
+    /// S-11.17's message when the kept lines hold the model server's
+    /// refusal of an option, the latest such line counting; `Last output:`
+    /// and the lines are added by [`Output::quoted`].
+    pub(crate) fn refusal(&self) -> Option<String> {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.lines.iter().rev().find_map(|line| refusal(line))
+    }
+
     /// `message`, then `Last output:` and the last [`QUOTED`] lines, one per
     /// line (S-1.10, S-1.11).
     pub(crate) fn quoted(&self, message: &str) -> String {
@@ -258,5 +306,74 @@ mod tests {
             ]
         );
         assert_eq!(output.path(), Some(path));
+    }
+
+    /// The refusal message of an output made of `text`'s lines.
+    fn refusal(text: &str) -> Option<String> {
+        let output = Output::default();
+        for line in text.lines() {
+            output.add(line);
+        }
+        output.refusal()
+    }
+
+    #[test]
+    fn s11_17_an_unknown_argument_is_explained() {
+        assert_eq!(
+            refusal("build: 1\nerror: invalid argument: --frobnicate \r\nusage: ...").as_deref(),
+            Some(
+                "llama-server does not recognise the argument '--frobnicate'. Check it in this model's extra arguments, or reinstall llama.cpp if you did not set it."
+            )
+        );
+    }
+
+    #[test]
+    fn s11_17_a_rejected_value_is_explained_and_a_number_error_said_plainly() {
+        assert_eq!(
+            refusal("error while handling argument \"--fit\": unknown value for --fit: 'maybe'")
+                .as_deref(),
+            Some(
+                "llama-server rejected the value for '--fit': unknown value for --fit: 'maybe'. Fix it in the extra arguments for this model."
+            )
+        );
+        for why in [
+            "stoi",
+            "stof",
+            "stod",
+            "stol",
+            "stoul",
+            "stoull",
+            "invalid_argument",
+            "std::invalid_argument: stoi",
+        ] {
+            assert_eq!(
+                refusal(&format!("error while handling argument \"-b\": {why}")).as_deref(),
+                Some(
+                    "llama-server rejected the value for '-b': the value is not a number. Fix it in the extra arguments for this model."
+                ),
+                "{why}"
+            );
+        }
+        // A word only containing one of those names is said as it is.
+        assert_eq!(
+            refusal("error while handling argument \"-x\": stoic value").as_deref(),
+            Some(
+                "llama-server rejected the value for '-x': stoic value. Fix it in the extra arguments for this model."
+            )
+        );
+    }
+
+    #[test]
+    fn s11_17_other_output_is_no_refusal_and_the_latest_refusal_counts() {
+        assert_eq!(
+            refusal("error: failed to open GGUF file 'm.gguf'\nout of memory"),
+            None
+        );
+        assert_eq!(refusal(""), None);
+        let both = refusal(
+            "error: invalid argument: --first\nerror while handling argument \"--second\": bad",
+        )
+        .unwrap();
+        assert!(both.contains("'--second': bad."), "{both}");
     }
 }
