@@ -6,7 +6,7 @@
 use crate::speech::whisper::WhisperContext;
 
 /// The most characters a prompt may hold.
-const MAX_PROMPT_CHARS: usize = 800;
+pub(crate) const MAX_PROMPT_CHARS: usize = 800;
 /// The most tokens whisper takes as a prompt.
 const MAX_PROMPT_TOKENS: usize = 224;
 /// A final pass's room for the glossary: half, the text so far taking the

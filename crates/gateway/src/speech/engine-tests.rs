@@ -46,6 +46,10 @@ fn s23_7_quiet_audio_counts_as_silence() {
     assert!(EnginePolicy::is_silence(&[0.0; 1600]));
     assert!(EnginePolicy::is_silence(&[0.0005; 1600]));
     assert!(!EnginePolicy::is_silence(&[0.05; 1600]));
+    // -60 dBFS is an RMS of 0.001: just under it is silence, just over it
+    // is not.
+    assert!(EnginePolicy::is_silence(&[0.000_99; 1600]));
+    assert!(!EnginePolicy::is_silence(&[0.001_01; 1600]));
     let mut detector = EnergyDetector;
     assert!(!detector.classify(&[0.0005; 512]).unwrap());
     assert!(detector.classify(&[0.05; 512]).unwrap());

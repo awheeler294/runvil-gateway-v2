@@ -1006,3 +1006,53 @@ spec's test idea. The contract is Workshop's 30 s, and the test checks
 that limit. The runtime's download is held throughout, which proves
 publication waits for nothing of speech. A 2 s check failed once (2.8 s,
 with the other 12 speech tests starting Gateways at once).
+
+## Done: audio, splitting and the text logic (milestone 20.7)
+
+Built 2026-11-29, test-first (the ported tests failed to build before their
+code came in). Nothing calls it yet (marked unused until 20.8; the audio and
+the prompt terms until 20.10). Ported from Vinnie's code, the Gateway now has:
+- `speech/audio.rs`: base64 PCM16 at 24 kHz, the odd byte kept for the next
+  append, turned into 16 kHz, the 15 MiB append limit, the 30-second limit
+  (with the retained and requested milliseconds), the 100 ms commit minimum.
+- `speech/guidance.rs`: the session prompt's terms, up to the glossary's
+  room (it reuses the back end's 800-character limit, now shared).
+- `speech/segment.rs`, `segment/{boundary,endpoint}.rs`: splitting at
+  silences: 2 seconds of silence (0.2 s after a finished sentence or a burst
+  under 1 s, D8), clicks under 250 ms dropped, a short stretch reaching the
+  half-second final window, a boundary every 10.016 s whose next pass
+  repeats the 8 seconds before it. The -60 dBFS silence was already ported
+  (`EnginePolicy::is_silence`); its test now checks both sides of it.
+- `speech/take.rs` and `take/{pcm,text,interim,live_prefix,window,agreement}`,
+  `take/agreement/{final_overlap,projection}.rs`, `take/window/{echo,evidence}.rs`:
+  the take's kept audio and its 30-second limit, the interim text in
+  finalized, agreed and tentative parts (agreed text never shrinks), the
+  echo cut and the alignment of overlapping passes.
+
+Panics replaced (reachable paths unchanged): the resampler's phase `match`
+with an `unreachable!` arm is an `if` on phases 0 and 2 (phase 1 emits
+nothing, as before); `RollingPcm::end` saturates instead of an
+`unreachable!` on a length that always fits; `copy_range` refuses a range
+outside the kept audio with the 30-second error instead of `panic!` (callers
+never ask for one); a forced boundary's overlap start saturates instead of
+an `unreachable!` (a stride is always longer than its overlap); the seven
+`debug_assert!`s are gone (they checked only for debug builds).
+
+Left out as unneeded: the resampler's position helpers and their test, the
+segmenter's speech record and its test, `snapshot_from`, the budget probe,
+`retained_samples`, `retained_hypothesis_count`, `set_consumed_for_test`
+(all for Vinnie's hour run and fixtures). Moved to 20.8 (they need the take):
+`Take::interim_window` with `InterimAudioWindow` and its five tests, and the
+window test that needs the final outcomes. The agreement's re-exports for
+20.8 are marked unused. 142 tests ported, all named `s23_7_`.
+
+Files: new `speech/{audio,guidance,segment,take}.rs` with
+`audio-tests.rs`, `guidance-tests.rs`, `segment-tests.rs`,
+`segment/{boundary,endpoint,endpoint-tests,pause-tests}.rs`, and under
+`speech/take/`: `pcm.rs`, `pcm-tests.rs`, `text.rs`, `interim.rs`,
+`live_prefix.rs`, `window.rs`, `window-tests.rs`,
+`window/{echo,evidence,commit-tests,live_prefix-tests}.rs`, `agreement.rs`,
+`agreement/{final_overlap,final_overlap-tests,projection}.rs`. Changed:
+`speech.rs` (the modules; the other unused marks now say 20.10),
+`backend.rs` and `backend/prompt.rs` (the shared prompt limit),
+`engine-tests.rs`, `not-yet-built.txt` (S-23.7's line).

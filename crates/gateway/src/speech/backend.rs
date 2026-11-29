@@ -25,6 +25,7 @@ use std::sync::{Arc, Weak};
 
 use guard::{TokenStats, guard_interim};
 use profile::{RoleProfile, available_cores};
+pub(crate) use prompt::MAX_PROMPT_CHARS;
 use prompt::{GLOSSARY_TOKEN_BUDGET, final_prompt, fit_glossary, interim_prompt, sanitize_prompt};
 use words::pass_word_ends;
 

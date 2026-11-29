@@ -13,20 +13,28 @@
 //! and publishes the runtime ([`runtime`]). The sessions are not built
 //! yet, so the route answers its bare refusals.
 
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod admission;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
+#[expect(dead_code, reason = "used from milestone 20.10")]
+mod audio;
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod backend;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod engine;
 mod files;
+#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.10"))]
+mod guidance;
 pub(crate) mod load;
 mod realtime;
 mod routes;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod runtime;
+#[expect(dead_code, reason = "used from milestone 20.8")]
+mod segment;
 mod stand_in;
-#[expect(dead_code, reason = "the sessions use the rest from milestone 20.7")]
+#[expect(dead_code, reason = "used from milestone 20.8")]
+mod take;
+#[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};
