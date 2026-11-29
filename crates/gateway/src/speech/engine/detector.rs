@@ -15,13 +15,14 @@ pub(crate) trait SpeechDetector: fmt::Debug + Send {
     fn classify(&mut self, chunk: &[f32]) -> Result<bool, DetectorError>;
 }
 
-/// A test detector: speech wherever
-/// [`EnginePolicy::is_silence`](super::EnginePolicy::is_silence) finds none.
-#[cfg(test)]
+/// A test detector (debug builds only; the stand-in uses it): speech
+/// wherever [`EnginePolicy::is_silence`](super::EnginePolicy::is_silence)
+/// finds none.
+#[cfg(debug_assertions)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct EnergyDetector;
 
-#[cfg(test)]
+#[cfg(debug_assertions)]
 impl SpeechDetector for EnergyDetector {
     fn classify(&mut self, chunk: &[f32]) -> Result<bool, DetectorError> {
         Ok(!super::EnginePolicy::is_silence(chunk))

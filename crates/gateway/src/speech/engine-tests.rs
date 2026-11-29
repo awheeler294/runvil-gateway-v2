@@ -81,9 +81,9 @@ fn s23_5_an_unrepresentable_start_up_limit_is_refused() {
 struct FailingModel(mpsc::Sender<ThreadId>);
 
 impl ModelFactory for FailingModel {
-    fn create(&self, mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError> {
+    fn create(&self, mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError> {
         if mode == DecodeMode::Final {
-            return Ok(None);
+            return ScriptedModelFactory::default().create(mode);
         }
         self.0.send(std::thread::current().id()).unwrap();
         Err(TranscribeError::load_model(
@@ -158,11 +158,11 @@ fn s23_5_a_panic_while_loading_is_reported() {
 struct SlowModel(Arc<std::sync::Mutex<mpsc::Receiver<()>>>);
 
 impl ModelFactory for SlowModel {
-    fn create(&self, mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError> {
+    fn create(&self, mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError> {
         if mode == DecodeMode::Interim {
             let _released = self.0.lock().unwrap().recv();
         }
-        Ok(None)
+        ScriptedModelFactory::default().create(mode)
     }
 }
 
@@ -202,7 +202,6 @@ async fn s23_7_each_pass_runs_on_its_own_worker_and_answers_its_text() {
     accurate.push_text("Ask not what");
     let factory = ScriptedModelFactory::new(interim.clone()).with_final(accurate.clone());
     let engine = SttEngine::new(factory, policy()).unwrap();
-    assert!(engine.has_final_pass());
     assert!(!engine.gpu_transcription_available());
     let fast = engine.decode(request(DecodeMode::Interim)).await.unwrap();
     let slow = engine.decode(request(DecodeMode::Final)).await.unwrap();
@@ -217,18 +216,15 @@ async fn s23_7_each_pass_runs_on_its_own_worker_and_answers_its_text() {
 }
 
 #[tokio::test]
-async fn s23_7_without_a_final_decoder_a_final_pass_is_refused() {
-    let engine = SttEngine::new(
-        ScriptedModelFactory::new(ScriptedDecoder::default()),
-        policy(),
-    )
-    .unwrap();
-    assert!(!engine.has_final_pass());
-    let error = engine.decode(request(DecodeMode::Final)).await.unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "invalid STT configuration: the final decoder is not configured"
-    );
+async fn s23_3_without_a_final_decoder_the_interim_one_also_does_final_passes() {
+    let interim = ScriptedDecoder::default();
+    interim.push_text("fast");
+    interim.push_text("again");
+    let engine = SttEngine::new(ScriptedModelFactory::new(interim.clone()), policy()).unwrap();
+    let text = engine.decode(request(DecodeMode::Final)).await.unwrap();
+    assert_eq!(text.text(), "fast");
+    assert_eq!(interim.requests()[0].mode(), DecodeMode::Final);
+    engine.shutdown().unwrap();
 }
 
 #[tokio::test]
@@ -262,8 +258,8 @@ async fn s23_7_a_failed_or_panicking_decode_reaches_the_caller() {
 struct Timed;
 
 impl ModelFactory for Timed {
-    fn create(&self, mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError> {
-        Ok((mode == DecodeMode::Interim).then(|| Box::new(Timed) as Box<dyn Decoder>))
+    fn create(&self, _mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError> {
+        Ok(Box::new(Timed))
     }
 }
 

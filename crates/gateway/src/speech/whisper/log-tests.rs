@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use super::{bridged_level, render_text, tracing_bridge, tracing_level};
 
 /// What the log gets while `run` runs, as the log writes it.
-fn logged(run: impl FnOnce()) -> String {
+pub(crate) fn logged(run: impl FnOnce()) -> String {
     #[derive(Clone, Default)]
     struct Captured(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {

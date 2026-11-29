@@ -12,8 +12,8 @@ pub(crate) const JOB_CAPACITY: usize = 8;
 
 type DecodeResult = Result<DecodeOutput, TranscribeError>;
 
-/// What a worker reports once its decoder is made: whether it has one.
-pub(crate) type Started = mpsc::Receiver<Result<bool, TranscribeError>>;
+/// What a worker reports once its decoder is made, or failed to be.
+pub(crate) type Started = mpsc::Receiver<Result<(), TranscribeError>>;
 
 struct Job {
     request: DecodeRequest,
@@ -142,19 +142,16 @@ fn worker_loop(
     factory: &dyn ModelFactory,
     mode: DecodeMode,
     job_rx: &mpsc::Receiver<Job>,
-    started_tx: &mpsc::SyncSender<Result<bool, TranscribeError>>,
+    started_tx: &mpsc::SyncSender<Result<(), TranscribeError>>,
     stopping: &AtomicBool,
 ) {
     let created = catch_unwind(AssertUnwindSafe(|| factory.create(mode)))
         .unwrap_or(Err(TranscribeError::WorkerPanicked));
     let mut decoder: Box<dyn Decoder> = match created {
         Ok(decoder) => {
-            if started_tx.send(Ok(decoder.is_some())).is_err() {
+            if started_tx.send(Ok(())).is_err() {
                 return;
             }
-            let Some(decoder) = decoder else {
-                return;
-            };
             decoder
         }
         Err(error) => {

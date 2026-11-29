@@ -37,6 +37,13 @@ again:
 - **Decision 624's address:** `#/settings/api-keys`, as decision 622 moved
   General's. `demo.spec.ts` expecting "General" is the demo's placeholder
   for the screen sprint 22 builds, not a half-done rename.
+- **The conductor's calls during the build (2026-11-29, easy to change):**
+  20.1: `/v1/models` leaves out a speech id an alias already uses (S-9.4);
+  20.3: `CUDA_VISIBLE_DEVICES` stops at the first entry naming no card, as
+  CUDA does (SPEC-QUESTIONS row 72); 20.4: a final worker that cannot
+  start returns that error alone; 20.5: the cut-vocabulary warning comes
+  once per load and role (row 74), and progress texts say "fast" and
+  "accurate", the approved sketch's words.
 - **Order:** the sketch (20.2) is drawn first, so the owner's answer can
   arrive during the port; then 20.1, 20.3 and on in order.
 
@@ -878,3 +885,53 @@ automatic language detection (English only), the start-up timeout
 classifier, the test-only "stuck role" constructor, the separate
 start-up-cleanup and many-shutdown-failures errors, the scripted helpers'
 parking controls. Left for 20.13: every test needing a real runtime.
+
+## Done: the whisper back end, the runtime holder and the stand-in (milestone 20.5)
+
+Built 2026-11-29, test-first. Nothing calls it yet (marked unused until
+20.6). The Gateway now has, ported from Vinnie's code:
+- `speech/backend.rs` and `speech/backend/`: the whisper decoders, one per
+  role. Each reads its model file once, showing "Reading the fast speech
+  model (42%)" in the progress summary ("fast" and "accurate", the
+  Profiles sketch's words) while the load still holds it. It then
+  loads the model and runs one discarded warm-up pass. Also here: each role's
+  settings (`profile`); the prompt (`prompt`), where the `[stt] vocabulary`
+  is cut to the model's prompt room with a warning in the log, once per
+  role for the runtime's life (S-23.2); the
+  guard against invented interim text (`guard`); the Silero detector
+  (`silero`); and word end times (`words`). An interim-only profile loads the
+  interim model's file again for the final pass (question 1), so every
+  runtime has both workers; a factory now always gives a decoder, and the
+  engine's "no final worker" case is gone.
+- `speech/admission.rs`: counts open sessions and running passes. A stop
+  refuses new ones, cancels the open ones and waits for them (S-1.24).
+- `speech/runtime.rs` and `runtime/lease.rs`: the one published runtime
+  (workers, vocabulary, voice-activity model, admission) and a session's
+  borrow of it. A second publication is refused (its workers stopped).
+  The stop waits for sessions and passes, then joins the workers.
+- `speech/stand_in.rs` (fresh, question 9): reads the test-only switch
+  `RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN` (two pins), only in a debug build; a
+  release build ignores it (tested as with the link-origin switch).
+  `stand_in/scripted.rs`, debug builds only, has the scripted decoder. Its
+  model file is a JSON script: words (one more per second heard), an optional
+  delay (ended early when the pass is cancelled) and an optional failure.
+  It also has a loudness detector, reusing `EnergyDetector`, which is now
+  in debug builds only (it was tests only).
+
+Files: new `speech/{backend,admission,runtime,stand_in}.rs`,
+`speech/backend/{guard,profile,prompt,silero,warm_up,words}.rs`,
+`speech/runtime/lease.rs`, `speech/stand_in/scripted.rs`, and their test
+files. Changed: `speech.rs`, `speech/engine.rs`, `engine/{decoder,worker,detector,scripted}.rs`
+and the engine tests (a factory always gives a decoder; `EnergyDetector`
+for debug builds; the scripted helpers shared), and
+`speech/whisper.rs` and `whisper/log.rs` (the log capture shared with the
+speech tests).
+
+Left out as unneeded: the scripted publish variants, lookup of a model by
+name, the runtime's own status and model list (`Speech` has both), the
+"load only once" claim (20.6's start-up runs the load once), the cancelled
+publish clean-up (20.6 has the stop), the "skip warm-up" test switch, and
+the prompt tests that need a real model (20.13), the admission's "is open"
+question, the lease's "has a final pass", and the factory's own graphics-card
+flag (20.6 asks the library). Left for 20.6: building
+and publishing the runtime at start, with the stand-in in test builds.

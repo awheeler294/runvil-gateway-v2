@@ -57,8 +57,8 @@ impl Hold {
 struct HoldFactory(Hold);
 
 impl ModelFactory for HoldFactory {
-    fn create(&self, _mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError> {
-        Ok(Some(Box::new(HoldDecoder(self.0.clone()))))
+    fn create(&self, _mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError> {
+        Ok(Box::new(HoldDecoder(self.0.clone())))
     }
 }
 
@@ -98,7 +98,7 @@ fn held_worker(mode: DecodeMode) -> (Transcriber, Hold) {
     let hold = Hold::default();
     let factory: Arc<dyn ModelFactory> = Arc::new(HoldFactory(hold.clone()));
     let (worker, started) = Transcriber::spawn("speech-test", factory, mode).unwrap();
-    assert!(started.recv().unwrap().unwrap(), "the decoder starts");
+    started.recv().unwrap().unwrap();
     (worker, hold)
 }
 

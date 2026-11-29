@@ -51,16 +51,17 @@ mod params;
 mod raw;
 mod vad;
 
-#[expect(unused_imports, reason = "used from milestone 20.5")]
+#[expect(unused_imports, reason = "used from milestone 20.6")]
 pub(crate) use context::{TokenSpan, WhisperContext, WhisperState};
 pub(crate) use error::WhisperError;
-#[cfg_attr(not(test), expect(unused_imports, reason = "used from milestone 20.5"))]
 pub(crate) use library::WhisperLibrary;
 pub(crate) use params::FullParams;
-#[cfg_attr(not(test), expect(unused_imports, reason = "used from milestone 20.5"))]
 pub(crate) use params::SamplingStrategy;
-#[cfg_attr(not(test), expect(unused_imports, reason = "used from milestone 20.5"))]
 pub(crate) use vad::VadContext;
+
+/// The log capture of the log bridge's tests, shared with the speech tests.
+#[cfg(test)]
+pub(crate) use log::tests::logged;
 
 #[cfg(test)]
 #[path = "whisper-tests.rs"]

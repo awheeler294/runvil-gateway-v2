@@ -199,10 +199,9 @@ pub(crate) trait Decoder {
 
 /// Makes each worker's decoder on that worker's own thread.
 pub(crate) trait ModelFactory: fmt::Debug + Send + Sync + 'static {
-    /// The decoder for `mode`; `None` only for a final worker with no
-    /// final model.
+    /// The decoder for `mode`.
     ///
     /// # Errors
     /// The back end's failure to load, as a [`TranscribeError`].
-    fn create(&self, mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError>;
+    fn create(&self, mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError>;
 }

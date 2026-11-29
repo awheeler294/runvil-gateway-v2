@@ -109,7 +109,8 @@ pub(crate) struct ScriptedModelFactory {
 }
 
 impl ScriptedModelFactory {
-    /// A factory with an interim decoder only.
+    /// A factory with an interim decoder only, which then does the final
+    /// passes too (S-23.3).
     pub(crate) fn new(interim: ScriptedDecoder) -> Self {
         Self {
             interim,
@@ -143,18 +144,21 @@ impl ScriptedModelFactory {
 }
 
 impl ModelFactory for ScriptedModelFactory {
-    fn create(&self, mode: DecodeMode) -> Result<Option<Box<dyn Decoder>>, TranscribeError> {
+    fn create(&self, mode: DecodeMode) -> Result<Box<dyn Decoder>, TranscribeError> {
         let (decoder, failure) = match mode {
             DecodeMode::Interim => {
                 assert!(!self.interim_panic, "scripted factory panic");
-                (Some(&self.interim), &self.interim_failure)
+                (&self.interim, &self.interim_failure)
             }
-            DecodeMode::Final => (self.final_decoder.as_ref(), &self.final_failure),
+            DecodeMode::Final => (
+                self.final_decoder.as_ref().unwrap_or(&self.interim),
+                &self.final_failure,
+            ),
         };
         if let Some(message) = failure {
             return Err(TranscribeError::InvalidConfig(message.clone()));
         }
-        Ok(decoder.map(|decoder| Box::new(WorkerDecoder(decoder.clone())) as Box<dyn Decoder>))
+        Ok(Box::new(WorkerDecoder(decoder.clone())))
     }
 }
 

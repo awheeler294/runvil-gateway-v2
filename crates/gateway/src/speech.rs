@@ -12,13 +12,21 @@
 //! binding to whisper.cpp ([`whisper`]) and the two speech workers
 //! ([`engine`]) are in place; nothing calls them yet.
 
-#[expect(dead_code, reason = "used from milestone 20.5")]
+#[expect(dead_code, reason = "used from milestone 20.6")]
+mod admission;
+#[expect(dead_code, reason = "used from milestone 20.6")]
+mod backend;
+#[expect(dead_code, reason = "used from milestone 20.6")]
 mod engine;
 #[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.6"))]
 mod files;
 mod realtime;
 mod routes;
-#[expect(dead_code, reason = "used from milestone 20.5")]
+#[expect(dead_code, reason = "used from milestone 20.6")]
+mod runtime;
+#[expect(dead_code, reason = "used from milestone 20.6")]
+mod stand_in;
+#[expect(dead_code, reason = "used from milestone 20.6")]
 mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};

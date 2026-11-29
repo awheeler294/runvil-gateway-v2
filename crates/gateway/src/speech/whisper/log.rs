@@ -86,4 +86,4 @@ fn render_text(bytes: &[u8]) -> Cow<'_, str> {
 
 #[cfg(test)]
 #[path = "log-tests.rs"]
-mod tests;
+pub(super) mod tests;

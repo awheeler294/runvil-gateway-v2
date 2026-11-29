@@ -24,27 +24,27 @@ mod detector;
 mod error;
 mod policy;
 #[cfg(test)]
-mod scripted;
+pub(crate) mod scripted;
 mod worker;
 
 use std::sync::Arc;
 use std::time::Instant;
 
 pub(crate) use decoder::{DecodeMode, DecodeOutput, DecodeRequest, Decoder, ModelFactory};
-#[cfg(test)]
+#[cfg(debug_assertions)]
 pub(crate) use detector::EnergyDetector;
-#[cfg_attr(not(test), expect(unused_imports, reason = "used from milestone 20.5"))]
 pub(crate) use detector::SpeechDetector;
 pub(crate) use error::{DetectorError, TranscribeError};
 pub(crate) use policy::EnginePolicy;
 use worker::{Started, Transcriber};
 
-/// The speech workers: the interim one always, the final one when the
-/// back end has a final decoder.
+/// The speech workers: the interim one and the final one (an interim-only
+/// profile gives the final worker its own copy of the interim model,
+/// S-23.3).
 #[derive(Debug)]
 pub(crate) struct SttEngine {
     interim: Transcriber,
-    final_pass: Option<Transcriber>,
+    final_pass: Transcriber,
     policy: EnginePolicy,
 }
 
@@ -80,19 +80,11 @@ impl SttEngine {
         let interim_late = timed_out(&interim_outcome);
         let final_late = timed_out(&final_outcome);
         match pair(interim_outcome, final_outcome) {
-            Ok(has_final) => {
-                let final_pass = if has_final {
-                    Some(accurate)
-                } else {
-                    accurate.shutdown()?;
-                    None
-                };
-                Ok(Self {
-                    interim,
-                    final_pass,
-                    policy,
-                })
-            }
+            Ok(()) => Ok(Self {
+                interim,
+                final_pass: accurate,
+                policy,
+            }),
             Err(error) => {
                 // A worker that started is joined, so its decoder is gone
                 // before this returns; a late one is let go. A panic seen
@@ -105,11 +97,6 @@ impl SttEngine {
                 Err(error)
             }
         }
-    }
-
-    /// Whether there is a final worker.
-    pub(crate) fn has_final_pass(&self) -> bool {
-        self.final_pass.is_some()
     }
 
     /// Whether the runtime runs on a graphics card.
@@ -131,19 +118,14 @@ impl SttEngine {
     ///
     /// # Errors
     /// The decoder's failure, [`TranscribeError::Overloaded`] when 8 passes
-    /// already wait, [`TranscribeError::WorkerGone`], or
-    /// [`TranscribeError::InvalidConfig`] for a final pass with no final
-    /// worker.
+    /// already wait, or [`TranscribeError::WorkerGone`].
     pub(crate) async fn decode(
         &self,
         request: DecodeRequest,
     ) -> Result<DecodeOutput, TranscribeError> {
-        match (request.mode(), &self.final_pass) {
-            (DecodeMode::Interim, _) => self.interim.transcribe(request).await,
-            (DecodeMode::Final, Some(final_pass)) => final_pass.transcribe(request).await,
-            (DecodeMode::Final, None) => Err(TranscribeError::InvalidConfig(
-                "the final decoder is not configured".to_owned(),
-            )),
+        match request.mode() {
+            DecodeMode::Interim => self.interim.transcribe(request).await,
+            DecodeMode::Final => self.final_pass.transcribe(request).await,
         }
     }
 
@@ -157,20 +139,12 @@ impl SttEngine {
     /// both are joined anyway.
     pub(crate) fn shutdown(&self) -> Result<(), TranscribeError> {
         let interim = self.interim.shutdown();
-        let accurate = self
-            .final_pass
-            .as_ref()
-            .map_or(Ok(()), Transcriber::shutdown);
-        interim.and(accurate)
+        interim.and(self.final_pass.shutdown())
     }
 }
 
 /// One worker's start-up outcome, waited for until `deadline`.
-fn outcome(
-    started: &Started,
-    mode: DecodeMode,
-    deadline: Instant,
-) -> Result<bool, TranscribeError> {
+fn outcome(started: &Started, mode: DecodeMode, deadline: Instant) -> Result<(), TranscribeError> {
     match started.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         Ok(result) => result,
         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(TranscribeError::WorkerGone),
@@ -181,32 +155,24 @@ fn outcome(
     }
 }
 
-fn timed_out(outcome: &Result<bool, TranscribeError>) -> bool {
+fn timed_out(outcome: &Result<(), TranscribeError>) -> bool {
     matches!(
         outcome,
         Err(TranscribeError::InterimStartupTimedOut | TranscribeError::FinalStartupTimedOut)
     )
 }
 
-/// Both outcomes as one: whether there is a final decoder, or the failure
-/// (both, when both failed). The interim decoder is required.
+/// Both outcomes as one: the failure, both when both failed.
 fn pair(
-    interim: Result<bool, TranscribeError>,
-    final_outcome: Result<bool, TranscribeError>,
-) -> Result<bool, TranscribeError> {
-    let interim = match interim {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(TranscribeError::InvalidConfig(
-            "the interim decoder is required".to_owned(),
-        )),
-        Err(error) => Err(error),
-    };
+    interim: Result<(), TranscribeError>,
+    final_outcome: Result<(), TranscribeError>,
+) -> Result<(), TranscribeError> {
     match (interim, final_outcome) {
-        (Ok(()), Ok(has_final)) => Ok(has_final),
+        (Ok(()), Ok(())) => Ok(()),
         (Err(interim), Err(final_error)) => Err(TranscribeError::StartupFailures {
             failures: vec![interim, final_error],
         }),
-        (Err(error), Ok(_)) | (Ok(()), Err(error)) => Err(error),
+        (Err(error), Ok(())) | (Ok(()), Err(error)) => Err(error),
     }
 }
 

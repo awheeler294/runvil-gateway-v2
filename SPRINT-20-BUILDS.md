@@ -12,3 +12,5 @@ tried in Workshop after 20.10.
   It picks the NVIDIA build only when the card, its driver and `CUDA_VISIBLE_DEVICES` allow it, otherwise the plain processor build (a computer without an NVIDIA card gets that one). Nothing is downloaded yet, so there is nothing new to try.
 - **20.4, feature 32 (dictation): Vinnie's connection to the speech program and its two workers are in.**
   The Gateway now contains the code that opens whisper.cpp and runs the fast and accurate passes on their own threads; nothing uses it yet, so there is nothing new to try.
+- **20.5, feature 32 (dictation): Vinnie's whisper back end and the holder for the running speech program are in.**
+  The fast and accurate passes, the vocabulary hint (cut to fit, with one warning in the log), and the guard against made-up words are ported; nothing uses them yet, so there is nothing new to try.

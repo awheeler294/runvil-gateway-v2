@@ -78,7 +78,7 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 25 | `crates/gateway/stt/README.md` | `52fd92d` | 2026-11-29 | plan |
 | 26 | `crates/gateway/stt/api/Cargo.toml` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
 | 27 | `crates/gateway/stt/api/build.rs` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
-| 28 | `crates/gateway/stt/api/src/admission.rs` | `52fd92d` | 2026-11-29 | plan |
+| 28 | `crates/gateway/stt/api/src/admission.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
 | 29 | `crates/gateway/stt/api/src/artifacts-silero.rs` | `52fd92d` | 2026-11-29 | plan |
 | 30 | `crates/gateway/stt/api/src/artifacts-tests.rs` | `52fd92d` | 2026-11-29 | plan |
 | 31 | `crates/gateway/stt/api/src/artifacts.rs` | `52fd92d` | 2026-11-29 | plan |
@@ -87,9 +87,9 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 34 | `crates/gateway/stt/api/src/batch-native-tests.rs` | `52fd92d` | 2026-11-29 | plan |
 | 35 | `crates/gateway/stt/api/src/batch-tests.rs` | `52fd92d` | 2026-11-29 | plan |
 | 36 | `crates/gateway/stt/api/src/batch.rs` | `52fd92d` | 2026-11-29 | plan |
-| 37 | `crates/gateway/stt/api/src/generation-lease.rs` | `52fd92d` | 2026-11-29 | plan |
-| 38 | `crates/gateway/stt/api/src/generation-snapshot.rs` | `52fd92d` | 2026-11-29 | plan |
-| 39 | `crates/gateway/stt/api/src/generation.rs` | `52fd92d` | 2026-11-29 | plan |
+| 37 | `crates/gateway/stt/api/src/generation-lease.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
+| 38 | `crates/gateway/stt/api/src/generation-snapshot.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
+| 39 | `crates/gateway/stt/api/src/generation.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
 | 40 | `crates/gateway/stt/api/src/guidance-tests.rs` | `52fd92d` | 2026-11-29 | plan |
 | 41 | `crates/gateway/stt/api/src/guidance.rs` | `52fd92d` | 2026-11-29 | plan |
 | 42 | `crates/gateway/stt/api/src/lib.rs` | `52fd92d` | 2026-11-29 | plan |
@@ -227,15 +227,15 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 174 | `crates/gateway/stt/api/tests/it/service.rs` | `52fd92d` | 2026-11-29 | |
 | 175 | `crates/gateway/stt/backend-whisper/Cargo.toml` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
 | 176 | `crates/gateway/stt/backend-whisper/build.rs` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
-| 177 | `crates/gateway/stt/backend-whisper/src/config.rs` | `52fd92d` | 2026-11-29 | plan |
-| 178 | `crates/gateway/stt/backend-whisper/src/guard.rs` | `52fd92d` | 2026-11-29 | plan |
-| 179 | `crates/gateway/stt/backend-whisper/src/lib.rs` | `52fd92d` | 2026-11-29 | plan |
-| 180 | `crates/gateway/stt/backend-whisper/src/model-warm-up.rs` | `52fd92d` | 2026-11-29 | plan |
-| 181 | `crates/gateway/stt/backend-whisper/src/model.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
-| 182 | `crates/gateway/stt/backend-whisper/src/profile.rs` | `52fd92d` | 2026-11-29 | plan |
-| 183 | `crates/gateway/stt/backend-whisper/src/prompt.rs` | `52fd92d` | 2026-11-29 | plan |
-| 184 | `crates/gateway/stt/backend-whisper/src/silero.rs` | `52fd92d` | 2026-11-29 | plan, 20.4 review |
-| 185 | `crates/gateway/stt/backend-whisper/src/words.rs` | `52fd92d` | 2026-11-29 | plan |
+| 177 | `crates/gateway/stt/backend-whisper/src/config.rs` | `52fd92d` | 2026-11-29 | plan, 20.5 |
+| 178 | `crates/gateway/stt/backend-whisper/src/guard.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
+| 179 | `crates/gateway/stt/backend-whisper/src/lib.rs` | `52fd92d` | 2026-11-29 | plan, 20.5 |
+| 180 | `crates/gateway/stt/backend-whisper/src/model-warm-up.rs` | `52fd92d` | 2026-11-29 | plan, 20.5 |
+| 181 | `crates/gateway/stt/backend-whisper/src/model.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review, 20.5, 20.5 review |
+| 182 | `crates/gateway/stt/backend-whisper/src/profile.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
+| 183 | `crates/gateway/stt/backend-whisper/src/prompt.rs` | `52fd92d` | 2026-11-29 | plan, 20.5, 20.5 review |
+| 184 | `crates/gateway/stt/backend-whisper/src/silero.rs` | `52fd92d` | 2026-11-29 | plan, 20.4 review, 20.5 |
+| 185 | `crates/gateway/stt/backend-whisper/src/words.rs` | `52fd92d` | 2026-11-29 | plan, 20.5 |
 | 186 | `crates/gateway/stt/backend-whisper/tests/common/mod.rs` | `52fd92d` | 2026-11-29 | |
 | 187 | `crates/gateway/stt/backend-whisper/tests/native_interim_timing.rs` | `52fd92d` | 2026-11-29 | |
 | 188 | `crates/gateway/stt/backend-whisper/tests/native_silero.rs` | `52fd92d` | 2026-11-29 | |
