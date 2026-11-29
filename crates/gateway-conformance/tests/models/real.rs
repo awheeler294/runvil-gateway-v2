@@ -34,6 +34,9 @@ mod harness;
 #[path = "real_loads.rs"]
 mod loads;
 
+#[path = "real_load_settings.rs"]
+mod load_settings;
+
 #[path = "real_downloads.rs"]
 mod downloads;
 
@@ -61,7 +64,7 @@ pub(super) struct RealModel {
 
 /// The program and the GGUF file named on the test runner, or `None` (and
 /// a note) when they are not both set.
-fn program_and_model() -> Option<(PathBuf, PathBuf)> {
+pub(super) fn program_and_model() -> Option<(PathBuf, PathBuf)> {
     let program = std::env::var_os("RUNVIL_GATEWAY_TEST_LLAMA_SERVER");
     let gguf = std::env::var_os("RUNVIL_GATEWAY_TEST_GGUF");
     let (Some(program), Some(gguf)) = (program, gguf) else {
@@ -75,12 +78,21 @@ fn program_and_model() -> Option<(PathBuf, PathBuf)> {
     Some((PathBuf::from(program), gguf))
 }
 
+/// A Gateway started on the real model's settings, not yet waited for.
+///
+/// Fields are dropped in order, as [`RealModel`]'s.
+pub(super) struct Launched {
+    pub(super) gateway: RunningGateway,
+    pub(super) found: Discovery,
+    pub(super) home: TestHome,
+}
+
 /// Starts a Gateway in a fresh home for `test` whose profile loads the
 /// real model at `context` with 8-bit conversation memory, as the first-run
 /// settings give it (PLAN.md, the owner's decision of 2026-11-19), with
-/// `extra` added to the settings, and waits until `/v1/models` lists it;
-/// `None` when the suite's variables are not set.
-pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> {
+/// `extra` added to the settings and `entry` to the model's entry, without
+/// waiting for the load; `None` when the suite's variables are not set.
+pub(super) fn launch(test: &str, context: u32, extra: &str, entry: &str) -> Option<Launched> {
     let (program, gguf) = program_and_model()?;
     let home = TestHome::new(test).unwrap();
     let settings = settings_path(&home);
@@ -91,7 +103,7 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
             "config-version = 0\n\n[server]\nbind = \"127.0.0.1:0\"\napi_key = \"real-test-key\"\n\n\
              [hf]\nbase_url = \"{NO_HF}\"\n\n{extra}\n\n\
              [[local_model]]\nname = \"{NAME}\"\nsource = \"{}\"\ncontext = {context}\n\
-             cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n\n\
+             cache_type_k = \"q8_0\"\ncache_type_v = \"q8_0\"\n{entry}\n\n\
              [[profile]]\nname = \"default\"\nmodels = [\"{NAME}\"]\n",
             toml_path(&gguf)
         ),
@@ -100,6 +112,28 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
     gateway_conformance::select_profile(&settings, "default").unwrap();
     let command = GatewayCommand::new(&home).env("RUNVIL_LLAMA_SERVER", &program);
     let (gateway, found) = start_live(&home, command).unwrap();
+    Some(Launched {
+        gateway,
+        found,
+        home,
+    })
+}
+
+/// Starts a Gateway in a fresh home for `test` whose profile loads the
+/// real model at `context`, with `extra` added to the settings, and waits
+/// until `/v1/models` lists it; `None` when the suite's variables are not
+/// set.
+pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> {
+    start_with(test, context, extra, "")
+}
+
+/// As [`start`], with `entry` added to the model's entry.
+pub(super) fn start_with(test: &str, context: u32, extra: &str, entry: &str) -> Option<RealModel> {
+    let Launched {
+        gateway,
+        found,
+        home,
+    } = launch(test, context, extra, entry)?;
     let started = Instant::now();
     let entry = loop {
         let list: Value = request(found.port, "GET", "/v1/models", &[&found.bearer()])
@@ -133,7 +167,7 @@ pub(super) fn start(test: &str, context: u32, extra: &str) -> Option<RealModel> 
 
 /// The model server's log files in `home` (`logs/llama-*.log`),
 /// with their names.
-fn server_log_files(home: &TestHome) -> Vec<(String, String)> {
+pub(super) fn server_log_files(home: &TestHome) -> Vec<(String, String)> {
     let folder = home.home().join(".runvil").join("logs");
     let mut files = Vec::new();
     for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {

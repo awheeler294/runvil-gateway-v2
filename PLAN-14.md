@@ -1,0 +1,169 @@
+# Feature 14: more chat routes (sprint 19)
+
+Planned by a planning helper on 2026-11-29, approved by the conductor. The
+roadmap guessed 3 to 4 sessions; the plan is four build milestones and one
+real-model check. Milestone numbers may shift if a fix needs one of its own.
+
+**What exists today:** only `POST /v1/chat/completions` reaches a model
+server (`chat/upstream.rs` `send` always posts there). Model choice is in
+`chat/choose.rs`, the early stream and limits in `chat/stream.rs` (484
+lines) and `chat/limits.rs`, online pass-on in `chat/online.rs`. `/health`
+returns `{"status":"ok"}` (`http/routes.rs`). The hf relay tag is built
+(`hf/relay.rs`). The request monitor already reads prompts for the other
+routes (`log/monitor/prompt.rs`). S-4.16 and S-4.17 are built. The fake
+llama server already answers `/props`, `/metrics` and `/slots`.
+
+## The conductor's rulings (2026-11-29)
+
+1. **Section 5 parts built here:** the checks S-5.4, S-5.5, S-5.6 and S-5.7
+   (the S-16.9 line already gives `system` turns to feature 14; these checks
+   stop broken requests before any load). Feature 15 keeps S-5.32's schemas,
+   history tidying and control words.
+2. **The Gateway's own fields:** on the new routes only the Gateway's own
+   fields (S-4.3's list and S-8.17's) are removed. S-5.32's field filter
+   waits (question A).
+3. **Pictures:** pictures on `/v1/messages` and `/v1/responses` pass through
+   as on chat today, until feature 19. Exception: S-14.12's swap on
+   `/v1/messages/count_tokens` is built here (an `https` link becomes a 1×1
+   PNG, other schemes are refused), so no link reaches the model server from
+   a count.
+4. **Loading:** `/props` and the model routes for a model that is not loaded
+   answer as chat does today (503). Loading on request is S-10.2 (feature 11).
+5. **`/props` `total_slots`:** when the model server leaves it out, the
+   model's `parallel`, else 1, until S-8.11.
+6. **Router routes:** `POST /models/load` reads only `model` and waits
+   exactly as `/admin/load-model` does. Both router routes answer with the
+   model's public name and give the load and unload routes' own errors.
+7. **`/health` keys:** a wrong key on `/health` only hides `version`; it is
+   not counted toward the wrong-key slow-down (decision 620).
+8. **Early streams:** S-8.2's per-route error event is built for every new
+   route (they reuse the early stream). `: queued`, `: admitted` and the
+   request id stay with feature 18.
+9. **New conformance test file:** `tests/serving.rs` with `tests/serving/`
+   (`tests/models.rs` is at 499 lines). A test file, not a code area. Helpers
+   run `serving` whole along with the other related files.
+
+## 19.10 The model server's own routes and counting a chat's tokens
+
+- **Builds:** S-4.10 `POST /tokenize` and `/detokenize` (`model_not_local`
+  for online models); S-4.11 `GET /props` and `/props/` (field rewrite,
+  `build_info` `runvil-gateway/<version>`); S-4.12 `GET /metrics` and
+  `/slots` (loaded models only, 30 s limit, query passed on without
+  `model`, key or cookie needed before the model is chosen); S-4.1's
+  `model` query parameter; S-4.5 counting a chat's tokens (`/apply-template`
+  then `/tokenize`, 30 s per step, the one retry, S-5.8 checked first);
+  S-9.11's rows for these routes.
+- **Files:** `chat/upstream.rs` (`send` takes the path); new
+  `chat/llama_routes.rs`, `chat/llama_routes/props.rs`, `chat/count.rs`
+  (splits inside `chat`); `chat/choose.rs`; the unknown-part check shared
+  from `chat/online/checks.rs`; the fake's new
+  `gateway-fakes/src/llama/routes.rs`; `cargo xtask docs`; Try it verdicts
+  in `web/tests/try-it-guard.test.ts`.
+- **Tests:** inside `s4_10_`, `s4_11_`, `s4_12_`, `s4_5_`, `s4_1_`,
+  `s9_11_`; outside `tests/serving/info.rs`, `tests/serving/count.rs`,
+  keyless cases in `tests/security`; `s4_16_` still holds (`POST /props` is
+  404, not 405).
+- **Lines:** closes S-4.5, S-4.10, S-4.11, S-4.12; rewrites S-4.1, S-5.8,
+  S-3.2, S-3.6, S-9.10, S-9.11, S-9.12, S-1.17, S-6.13 (its counting part).
+
+## 19.11 Router routes, the version and `/health`
+
+- **Builds:** S-4.13 `GET /models` (local models only, with states),
+  `POST /models/load` and `/models/unload` (key or cookie, scope `admin`),
+  location codes taken back (S-3.11); S-4.14 `version` in `/admin/status`;
+  S-4.15 the full `/health` (`models` in file order then the others not
+  unloaded; `hf_relay` from the existing tag; `version` only to a caller let
+  in; `Content-Length`; under 64 KiB, C-2.2).
+- **Files:** new `llama/loads/router.rs`; `llama/models/routes.rs`;
+  `http/routes.rs` split into `http/health.rs` (judges the caller without
+  refusing); `progress/routes.rs`.
+- **Tests:** inside `s4_13_`, `s4_14_`, `s4_15_`; outside
+  `tests/serving/router.rs`, `tests/routes.rs` for `/health` with and
+  without the key and the raw-probe framing.
+- **Lines:** closes S-4.13, S-4.14, S-4.15; rewrites S-10.5, S-10.8,
+  S-10.24, S-10.28, S-10.30 (their `/models/*` and `version` parts), S-3.11.
+
+## 19.12 Old-style completions and Responses
+
+- **Builds:** S-4.4 (checks before any load, default `max_tokens`, `cmpl-`
+  ids, `usage` removed from streams); S-4.9 Responses passed on; S-5.5 and
+  S-5.6 (Responses checks, reading whole numbers and booleans); online
+  models on both routes (S-16.4 `route_unsupported`, S-16.5's kind check,
+  S-16.6 pass-on to `openai` endpoints, S-3.7 refusing keyless callers);
+  S-8.2's per-route events (`response.failed` on Responses); S-8.5 and S-8.6
+  limits; S-21.14 the monitor records both routes.
+- **Files:** new `chat/completions.rs`, `chat/completions/stream.rs` (a
+  `Translation`), `chat/responses.rs`, `chat/responses/checks.rs`; number
+  and boolean reading moved from `chat/online/checks.rs` to new
+  `chat/read.rs`; `chat/stream.rs` split (early stream to
+  `chat/stream/early.rs`); `chat/online.rs` takes the route's path; the
+  fake's `/v1/completions` and `/v1/responses`, the fake provider's
+  `/completions` and `/responses`; Try it words
+  (`web/src/services/try-words.ts`, the chat route's wording); docs.
+- **Tests:** inside `s4_4_`, `s4_9_`, `s5_5_`, `s5_6_`, `s16_4_`, `s16_5_`,
+  `s16_6_`, `s8_2_`, `s21_14_`; outside `tests/serving/completions.rs`,
+  `tests/serving/responses.rs`, `tests/online.rs`, `tests/requests.rs`.
+- **Lines:** closes S-4.4, S-4.9, S-5.5; rewrites S-5.6 (S-5.3's use is
+  feature 15), S-16.5, S-16.6, S-3.7, S-21.14, S-8.2, S-8.5, S-8.6.
+
+## 19.13 Anthropic Messages and their errors
+
+- **Builds:** S-4.6 and S-4.7 Messages and their token count (no request
+  slot); S-4.8 every non-2xx answer in Anthropic's shape, keeping
+  `Retry-After`, stream errors as `event: error` (S-8.7, S-8.8 Anthropic
+  parts; S-8.2's `event: error`); S-5.7 `system` turns moved (local and
+  online); S-5.4's checks; S-16.14 the route to `anthropic` endpoints;
+  S-16.9 its `system` turns; S-16.4 and S-16.5 in Anthropic's shape;
+  S-14.12's swap (ruling 3); S-6.13 `thinking` passed as sent; a table test
+  across every serving route closing S-4.2, S-4.18 and S-4.19.
+- **Files:** new `chat/messages.rs`, `chat/messages/system.rs`,
+  `chat/messages/checks.rs`, `chat/messages/errors.rs`; `chat/online.rs`;
+  the fake's `/v1/messages` and `/v1/messages/count_tokens`; the Anthropic
+  fake provider's `/messages/count_tokens`.
+- **Tests:** inside `s4_6_`, `s4_7_`, `s4_8_`, `s5_4_`, `s5_7_`,
+  `s16_14_`, `s16_9_`, `s4_19_`, `s5_16_`; outside
+  `tests/serving/messages.rs`, `tests/serving/errors.rs`,
+  `tests/online_anthropic`.
+- **Lines:** closes S-4.2, S-4.6, S-4.7, S-4.8, S-4.18, S-4.19, S-5.4,
+  S-5.7, S-6.13, S-16.14; rewrites S-16.9, S-16.4, S-8.7, S-8.8, S-5.16
+  (embeddings only), S-5.31, S-5.32, S-14.12, S-10.28.
+
+## 19.14 Real-model check (alone; never with quick tests)
+
+A real llama-server with a small model (under 3 GB, temporary folder). Each
+route plain and streamed; `/props`, `/metrics`, `/slots` and the count read
+for real; an error from the model server checked on `/v1/messages`. No real
+online provider: providers are tested with the fakes only; a check with a
+real Anthropic or OpenAI key is for the owner by hand.
+
+## Questions
+
+- **A (owner).** S-5.32 leaves out fields that neither Anthropic's Messages
+  format, OpenAI's Responses format nor llama-server define. Writing those
+  lists needs those public API pages, which CLAUDE.md does not allow.
+  Recommendation: leave the filter to feature 15, and let the owner OK
+  reading only the two reference pages, for field names only (as for Brave,
+  decision 512).
+- **B (spec side).** For errors the Gateway itself sends mid-stream on
+  `/v1/responses`: S-8.7 says the contract's `data: {"error"}` event, while
+  S-4.9 mentions `response.failed`. Until answered: S-8.7 as written;
+  `response.failed` only for S-8.2's early stream.
+- **C (owner, to note).** Under ruling 3, picture links in Claude Code and
+  Codex requests reach llama-server as on chat today, until feature 19. Easy
+  to change later.
+
+No conflict with COMPATIBILITY.md was found (C-11.2's 502 for a model
+server's 5xx is already replaced by the owner's answer 8; `/health` stays
+within C-2.1 and C-2.2).
+
+## Left partly built after feature 14
+
+15: S-5.31, S-5.32 (schemas, history, control words, field filter), S-5.6,
+S-5.8. 16: sampling on these routes. 17: tool repair. 18: S-8.2's queue
+lines and request id, S-8.7's other rows. 19: pictures, S-14.12's checks
+before a load. 11: S-4.1 and S-4.11 loading on request. 21: embeddings rows
+of S-5.16 and S-16.4 to S-16.6. S-17.30: `hf_base_url`. S-4.3: sections 5
+to 8 and 14.
+
+No new screen is needed (sketches/MISSING-FROM-MOCK.md, feature 14); only
+Try it verdicts and wording change, inside the approved Try it design.

@@ -19,3 +19,5 @@ on what's new. Newest last.
   `POST /admin/load-model` now accepts a model's load settings (GPU layers, memory formats, batch sizes, memory mapping, chat template), refuses bad ones with every problem listed, and keeps good ones for that model's later loads until the Gateway stops; Workshop's plain load request works as before.
 - **19.8, feature 12 (load settings): "reload needed" only when the model would really start differently.**
   A model now shows "reload required" only when it would start with a different command line or environment; a load request with new settings restarts a running model (never one answering a chat), and the model's details show the load settings it would use.
+- **19.9, feature 12 (load settings): checked with a real model.**
+  With the real llama.cpp and a small Qwen3 model, all of 19.3 to 19.8 worked as built: extra options and environment, batch and memory settings, a chat template, clear start refusals, the options list and restarts on new settings (14 real-model tests passed).

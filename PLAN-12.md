@@ -395,3 +395,40 @@ reviewed.
   14, 15), S-11.7 (`n_cpu_moe`), S-11.19 (Gemma 4 only).
 - **Left:** `reload_required` in `/admin/status` (S-10.25); cards in the
   comparison and in `load_settings` (feature 13).
+
+## Done: real-model check (milestone 19.9)
+
+Feature 12. Run 2026-11-29 (sprint 19) by a build helper, alone (no
+quick tests at the same time); not yet reviewed.
+
+- **The files.** llama.cpp `b12503`, `llama-b12503-bin-win-vulkan-x64.zip`
+  from the official ggml-org release (38,603,975 bytes; matched the
+  published digest `sha256:6c83027548f9…d118`; `--version`: build 12503,
+  commit 4577932fa), and `ggml-org/Qwen3-1.7B-GGUF`
+  `Qwen3-1.7B-Q4_K_M.gguf` (1,282,439,264 bytes; matched Hugging Face's
+  SHA-256 `d2387ca2…c7b5`), both in one new folder under `%TEMP%`
+  (166 GB free first), deleted afterwards and checked gone; no `rgw-*`
+  folder and no model server or Gateway left.
+- **New tests** (`gateway-conformance/tests/models/real_load_settings.rs`,
+  registered in `real.rs`, which gained `launch` and `start_with` for
+  lines added to the model's entry): a model's batch and memory settings,
+  `extra_args` and `env` reach the real model server and it starts with
+  them (`--batch-size 256 --ubatch-size 128 --ctx-checkpoints 4
+  --cache-ram 512 --load-mode mmap`, `extra_args` last, the Gateway's own
+  `-c` left out, no `--kv-unified`; the `env`'s `LLAMA_ARG_N_PARALLEL=2`
+  gave two slots, so the listed context is 2,048, the model server's own
+  per slot of `extra_args`' 4,096); a `chat_template` written at launch,
+  passed as `--chat-template-file`, reported back by the model server
+  (thinking `never`, the model's own template is switchable), a chat
+  answered, the file gone after unload; an unknown option and a value that
+  is not a number give S-11.17's two messages (log and 502); `GET
+  /admin/llama/options` reads the real help (`probe_ok` true, `-c` and
+  `--ctx-size` with the same description, `--metrics` a switch, 4 default
+  slots); a load route call starts the real model again only when its
+  start differs or with `reload: true`, the old model server's port then
+  closed, `reload_required` false, and `load_settings` as S-9.17 says.
+- **Results.** The whole real suite, one test at a time: 14 passed in
+  118 s (the network test skips itself without its switch). No bug found
+  in 19.3 to 19.8. Seen on this build: Vulkan sets flash attention off by
+  itself for the 8-bit memory ("not supported, set to disabled"), as
+  before; not the Gateway's.
