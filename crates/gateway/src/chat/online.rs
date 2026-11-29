@@ -20,6 +20,15 @@
 //! the version names the format, so it goes on every hop, while a value from
 //! the endpoint's own `headers` stays inside its place (decision 461).
 //! Gemini connections are 29a-3's: their chats are refused for now.
+//!
+//! Old-style completions and Responses ([`Route::Passed`]) are refused to a
+//! keyless caller first (S-3.7), then on a connection that is not `openai`
+//! (`route_unsupported`, S-16.4) and for a model that is not a chat model
+//! (S-16.5), before anything is sent; otherwise they are passed on to
+//! `<base_url>` plus the route's path without `/v1` exactly as a chat is
+//! (S-16.6), its reply as it comes (S-16.7). A Responses stream ends well at
+//! its own ending event, and an early stream's error is `response.failed`
+//! (S-8.2; [`super::stream::Shape`]).
 
 mod anthropic;
 mod checks;
@@ -40,6 +49,7 @@ use tokio::time::Instant;
 
 use super::Relay;
 use super::limits::Clock;
+use super::stream::Shape;
 use super::upstream::{self, Fetched};
 use crate::download::hub::{MAX_REDIRECTS, redirect, same_place};
 use crate::http::error::{ApiError, ErrorType};
@@ -126,21 +136,43 @@ pub(crate) fn not_local(name: &str, nothing: bool) -> ApiError {
     )
 }
 
-/// Answers a chat naming the online model `name`, `keyless` when the caller
-/// came in by loopback trust alone; its first-word clock started at
-/// `started`.
+/// The model-round route of a request to an online model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Route {
+    /// `POST /v1/chat/completions`.
+    Chat,
+    /// A route an `openai` connection passes on as it is, by its path
+    /// (`/v1/completions` or `/v1/responses`, S-16.4), its reply relayed
+    /// with the route's shape.
+    Passed(&'static str, Shape),
+}
+
+/// Answers a request on `route` naming the online model `name`, `keyless`
+/// when the caller came in by loopback trust alone; its first-word clock
+/// started at `started`.
 pub(super) async fn answer(
     relay: &Relay,
     name: &str,
     request: Map<String, Value>,
     keyless: bool,
     started: Instant,
+    route: Route,
 ) -> Result<Response, ApiError> {
     let online = relay.providers.get();
     let Some((model, endpoint)) = online.find(name) else {
         return Err(checks::not_found(name));
     };
-    checks::check(&request, model, keyless)?;
+    // The path after `base_url`: the route's own without its `/v1` (S-16.6).
+    let (tail, shape) = match route {
+        Route::Chat => {
+            checks::check(&request, model, keyless)?;
+            ("chat/completions", Shape::Chat)
+        }
+        Route::Passed(path, shape) => {
+            checks::check_passed(path, model, endpoint.protocol, keyless)?;
+            (path.splitn(3, '/').nth(2).unwrap_or_default(), shape)
+        }
+    };
     let streamed = request.get("stream") == Some(&Value::Bool(true));
     let clock = Clock::start(relay.limits(), started);
     let reach = format!("the provider for model {name}");
@@ -154,12 +186,9 @@ pub(super) async fn answer(
     let base = &endpoint.base_url;
     match endpoint.protocol {
         Protocol::OpenAi => {
-            let job = job(
-                format!("{base}/chat/completions"),
-                &outgoing(request, model),
-            );
+            let job = job(format!("{base}/{tail}"), &outgoing(request, model));
             let fetching = upstream::within(fetch(job), clock.clone());
-            upstream::relay_reply(fetching, streamed, clock, reach).await
+            upstream::relay_reply(fetching, (streamed, shape), clock, reach).await
         }
         Protocol::Anthropic => {
             let job = job(
@@ -172,7 +201,7 @@ pub(super) async fn answer(
                 name.to_owned(),
                 anthropic::wants_usage(&request),
             );
-            upstream::relay_reply(fetching, streamed, clock, reach).await
+            upstream::relay_reply(fetching, (streamed, shape), clock, reach).await
         }
         Protocol::Gemini => Err(ApiError::new(
             StatusCode::BAD_REQUEST,

@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 
 use super::args::Args;
 use super::control::Start;
+use super::formats::Format;
 use super::{LOAD_RELEASE_FILE, RELEASE_FILE};
 use super::{chat, routes};
 use crate::http::{Received, json, say, say_err};
@@ -214,7 +215,13 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         ("GET", "/slots") => slots(&shared),
         ("GET", "/v1/models" | "/models") => models(&shared),
         ("POST", "/v1/chat/completions" | "/chat/completions") => {
-            chat::answer_chat(&shared, &received).await
+            chat::answer_chat(&shared, &received, Format::Chat).await
+        }
+        ("POST", "/v1/completions" | "/completions") => {
+            chat::answer_chat(&shared, &received, Format::Completion).await
+        }
+        ("POST", "/v1/responses" | "/responses") => {
+            chat::answer_chat(&shared, &received, Format::Responses).await
         }
         _ => error(404, "not_found_error", "File Not Found"),
     }

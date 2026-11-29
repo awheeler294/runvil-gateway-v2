@@ -33,7 +33,8 @@
 //!
 //! It serves what the MVP's Gateway asks of llama-server: `GET /health`
 //! (503 while loading, then 200; no key needed), `GET /props`,
-//! `GET /v1/models`, `POST /v1/chat/completions`, plain and streamed, and
+//! `GET /v1/models`, `POST /v1/chat/completions`, `/v1/completions` and
+//! `/v1/responses` (`llama/formats.rs`), plain and streamed, and
 //! `POST /apply-template`, `/tokenize` and `/detokenize` (`llama/routes.rs`). Every
 //! other route needs `Authorization: Bearer <LLAMA_API_KEY>` when that
 //! variable is set, as the real program does. `--help` prints an option list
@@ -44,6 +45,7 @@
 mod args;
 mod chat;
 mod control;
+mod formats;
 mod routes;
 mod run;
 mod server;

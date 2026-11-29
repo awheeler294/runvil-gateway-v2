@@ -49,7 +49,7 @@ async fn timed(
     let (receiver, watch) = feed(pieces);
     let started = Instant::now();
     let clock = Clock::start(limits, started.checked_sub(before).unwrap());
-    let mut events = Events::new(receiver, clock, "m");
+    let mut events = Events::new(receiver, clock, "m", super::Shape::Chat);
     let mut out = Vec::new();
     while let Some(bytes) = events.next().await {
         out.extend_from_slice(&bytes);
@@ -312,10 +312,11 @@ async fn s8_6_nothing_is_added_after_done_when_the_model_server_then_stalls() {
 /// server's reply.
 async fn plain(pieces: Vec<(Duration, Piece)>, limits: Limits) -> (String, Option<String>, bool) {
     let (receiver, watch) = feed(pieces);
-    let mut body = Plain {
-        pieces: receiver,
-        clock: Clock::start(limits, Instant::now()),
-    };
+    let mut body = Plain::new(
+        receiver,
+        Clock::start(limits, Instant::now()),
+        super::Shape::Chat,
+    );
     let mut out = Vec::new();
     let mut cut = None;
     while let Some(next) = body.next().await {

@@ -98,9 +98,12 @@ fn path_of(pattern: &str) -> String {
 /// `/docs` page, admitted like the page (E-2.4, decision 520,
 /// SPEC-QUESTIONS.md row 54): its data still needs the key or the cookie;
 /// and the identity proof (S-3.17).
-const KEYLESS: [&str; 18] = [
+const KEYLESS: [&str; 20] = [
     "/v1/chat/completions",
     "/v1/chat/completions/count_tokens",
+    // Old-style completions and Responses (S-3.2, S-4.4, S-4.9).
+    "/v1/completions",
+    "/v1/responses",
     "/tokenize",
     "/detokenize",
     "/props",

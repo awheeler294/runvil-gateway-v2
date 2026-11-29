@@ -237,8 +237,13 @@ impl RawConnection {
             })
     }
 
-    /// Takes `length` bytes, reading more as needed.
-    pub(crate) fn take(&mut self, length: usize) -> Result<Vec<u8>, HarnessError> {
+    /// Takes `length` bytes, reading more as needed (a body framed by
+    /// `Content-Length`, after [`RawConnection::read_head`]).
+    ///
+    /// # Errors
+    ///
+    /// When the connection ends first.
+    pub fn take(&mut self, length: usize) -> Result<Vec<u8>, HarnessError> {
         while self.pending.len() < length {
             if !self.fill()? {
                 return Err(protocol("the connection ended inside the body"));

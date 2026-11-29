@@ -21,7 +21,7 @@ function short(verdict: Verdict): string {
   return Object.entries(NO_TRY).find(([, words]) => words === verdict.reason)?.[0] ?? `unknown reason: ${verdict.reason}`;
 }
 
-/** Every route of the committed description and its verdict, written out (121 routes). */
+/** Every route of the committed description and its verdict, written out (123 routes). */
 const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/aliases": "reading",
   // Its answer holds a new key, shown only once (S-3.16; PLAN-27.md, 18.2).
@@ -148,6 +148,8 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "POST /tokenize": "light",
   "POST /v1/chat/completions": "light",
   "POST /v1/chat/completions/count_tokens": "light",
+  "POST /v1/completions": "light",
+  "POST /v1/responses": "light",
   "GET /v1/models": "reading",
   "GET /v1/models/": "reading",
   "GET /v1/models/{id}": "reading",
@@ -159,7 +161,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 121);
+  assert.equal(Object.keys(VERDICTS).length, 123);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 

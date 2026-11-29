@@ -249,3 +249,57 @@ refuses first).
 
 **What's left.** `hf_base_url` (S-17.30); `GET /admin/status?model=` and
 its location codes (S-10.24, S-3.11).
+
+## Done: old-style completions and Responses (milestone 19.12)
+
+**What the Gateway now does.** `POST /v1/completions` and `POST /v1/responses`
+answer, keyless from this computer too (S-3.2), and both are recorded in the
+request monitor (S-21.14). For a local model: old-style completions are
+checked after the model is chosen and before anything is loaded (`prompt`,
+then `echo`, `suffix`, `best_of`, then `max_tokens`, S-4.4); a missing or
+`null` `max_tokens` becomes the context the model runs with, else 32,768;
+`chatcmpl-` ids come back as `cmpl-`, and a stream loses its `usage` unless
+`stream_options.include_usage` asked for it; only a 200 reply is changed, any
+other passes as it came, with its length (the review's fix). Responses requests get S-5.5's
+checks first (whole numbers and booleans read as S-5.6 says, now shared in
+`chat/read.rs` with `n`) and are then passed to the model server's own
+`/v1/responses`. Both use the chat route's relay: the Gateway's own fields
+removed, `model` set, the time limits (S-8.5, S-8.6), the early stream
+(S-8.2), S-8.7's error events, a not-loaded model's 503 (ruling 4) and the
+restart of a dead model server. An early stream's error on `/v1/responses`
+is `event: response.failed`; the Gateway's own errors once a Responses stream
+has started stay S-8.7's `data: {"error": ...}` (question B). For an online
+model: a keyless caller gets 401 first (S-3.7), then a connection that is
+not `openai` gets `route_unsupported` (S-16.4), then a model that is not a
+chat model `kind_mismatch` (S-16.5); otherwise the request goes to
+`<base_url>/completions` or `<base_url>/responses` exactly as a chat goes
+(S-16.6, S-16.8, S-16.11) and comes back as it came.
+
+**The conductor's rulings (19.12).** (1) On `/v1/responses` a stream also
+ends well at `response.completed`, `response.incomplete` or
+`response.failed`: no missing-`[DONE]` error is added then. (2) The `cmpl-`
+ids and the usage are changed by a per-event step inside the existing relay
+(`chat/stream/shape.rs`), so S-8.7 and S-8.8 keep working. (3) S-5.5's
+forced tool accepts its name at `name` or at `function.name`.
+
+**Files.** New `chat/completions.rs` (with `completions/routes.rs`),
+`chat/responses.rs` (with `responses/checks.rs`, `responses/routes.rs`),
+`chat/read.rs`, `chat/stream/early.rs` (split out of `chat/stream.rs`) and
+`chat/stream/shape.rs`; `chat.rs`, `chat/upstream.rs`, `chat/online.rs`,
+`chat/online/checks.rs`, `chat/routes.rs`. The fake llama-server's
+`/v1/completions` and `/v1/responses` (`llama/formats.rs`; its Responses
+stream ends at `response.completed` with no `[DONE]`), the fake provider's
+`/completions` and `/responses` (`provider/openai.rs`). Docs and the page's
+generated types; Try it verdicts (123 routes) and the chat route's wording
+for both routes. Tests: inside `chat/completions-tests.rs`,
+`chat/read-tests.rs`, `chat/responses/checks-tests.rs`,
+`chat/stream/shape-tests.rs`; outside new `tests/serving/completions.rs`,
+`tests/serving/responses.rs`, `tests/online/routes.rs` (the online Setup
+shared from `tests/online.rs`, which was at 490 lines), `tests/requests.rs`,
+and `tests/access.rs`'s keyless list. The harness's `RawConnection::take` is
+now public, to read a chunked or sized body whole.
+
+**What's left.** `/v1/messages` (19.13). Sampling and thinking fill-in,
+tool repair and pictures on these routes (features 16, 17, 19), S-5.32's
+clean-up (feature 15), `: queued`, `: admitted` and the request id
+(feature 18).

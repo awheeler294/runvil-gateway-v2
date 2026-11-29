@@ -73,8 +73,13 @@ async fn translated(pieces: Vec<(Duration, Piece)>, first_word: u64, stall: u64)
         stall: Duration::from_millis(stall),
     };
     let clock = Clock::start(limits, Instant::now());
-    let mut events = Events::new(receiver, clock, "the provider for model m")
-        .translating(Box::<Upper>::default());
+    let mut events = Events::new(
+        receiver,
+        clock,
+        "the provider for model m",
+        super::Shape::Chat,
+    )
+    .translating(Box::<Upper>::default());
     let mut out = Vec::new();
     while let Some(bytes) = events.next().await {
         out.extend_from_slice(&bytes);

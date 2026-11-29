@@ -204,6 +204,10 @@ mod tests {
             "/v1/models/",
             "/v1/models/{id}",
             "/v1/chat/completions",
+            // Old-style completions and Responses (S-3.2; online models
+            // still need the key, S-3.7).
+            "/v1/completions",
+            "/v1/responses",
             // The model server's own routes and the token count (S-3.2).
             "/v1/chat/completions/count_tokens",
             "/tokenize",

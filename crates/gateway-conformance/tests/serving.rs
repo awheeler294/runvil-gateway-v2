@@ -6,8 +6,10 @@
 //!
 //! One module per part: `setup.rs` (the Gateway and fake each test
 //! starts), `info.rs` (the model server's own routes, S-4.10 to S-4.12),
-//! `count.rs` (counting a chat's tokens, S-4.5) and `router.rs`
-//! (llama-server's router routes and `/health`'s models, S-4.13, S-4.15).
+//! `count.rs` (counting a chat's tokens, S-4.5), `router.rs`
+//! (llama-server's router routes and `/health`'s models, S-4.13, S-4.15),
+//! `completions.rs` (old-style completions, S-4.4) and `responses.rs`
+//! (OpenAI Responses, S-4.9, S-5.5).
 
 #[cfg(test)]
 #[path = "serving/setup.rs"]
@@ -24,3 +26,11 @@ mod count;
 #[cfg(test)]
 #[path = "serving/router.rs"]
 mod router;
+
+#[cfg(test)]
+#[path = "serving/completions.rs"]
+mod completions;
+
+#[cfg(test)]
+#[path = "serving/responses.rs"]
+mod responses;

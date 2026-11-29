@@ -99,6 +99,8 @@ export interface Routes {
     | "/tokenize"
     | "/v1/chat/completions"
     | "/v1/chat/completions/count_tokens"
+    | "/v1/completions"
+    | "/v1/responses"
     | "/v1/tools/web_search";
   PUT:
     | `/admin/aliases/${string}`

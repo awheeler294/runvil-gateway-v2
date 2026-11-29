@@ -26,7 +26,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use super::limits::Clock;
-use super::stream::Translation;
+use super::stream::{Shape, Translation};
 use super::{Relay, stream};
 use crate::http::error::{ApiError, ErrorType};
 use crate::llama::models::Upstream;
@@ -86,13 +86,14 @@ impl Drop for Pending {
 
 /// Sends `body` to `path` on the model server of the model `name` at
 /// `upstream` and answers with its reply, its first-word clock started at
-/// `started`; only a route that streams (`streams`) honours the body's
-/// `"stream": true` with an early stream (S-8.2).
+/// `started`; only a route that streams (its `shape` given) honours the
+/// body's `"stream": true` with an early stream (S-8.2), and its reply is
+/// changed as the shape says.
 pub(super) async fn send(
     relay: &Relay,
     name: &str,
     upstream: &Upstream,
-    (path, body, streams): (&str, &Map<String, Value>, bool),
+    (path, body, shape): (&str, &Map<String, Value>, Option<Shape>),
     started: Instant,
 ) -> Result<Response, ApiError> {
     let url = format!("http://127.0.0.1:{}{path}", upstream.port);
@@ -102,8 +103,9 @@ pub(super) async fn send(
         .post(url)
         .header(CONTENT_TYPE, "application/json")
         .body(bytes);
-    let streamed = streams && body.get("stream") == Some(&Value::Bool(true));
-    relay_from(relay, name, upstream, request, streamed, started).await
+    let streamed = shape.is_some() && body.get("stream") == Some(&Value::Bool(true));
+    let shape = shape.unwrap_or(Shape::Chat);
+    relay_from(relay, name, upstream, request, (streamed, shape), started).await
 }
 
 /// Asks `GET path` (no query) of the model server of the model `name` at
@@ -117,7 +119,15 @@ pub(super) async fn get(
 ) -> Result<Response, ApiError> {
     let url = format!("http://127.0.0.1:{}{path}", upstream.port);
     let request = relay.client.get(url);
-    relay_from(relay, name, upstream, request, false, started).await
+    relay_from(
+        relay,
+        name,
+        upstream,
+        request,
+        (false, Shape::Chat),
+        started,
+    )
+    .await
 }
 
 /// Sends `request` with the model server's key and nothing else of the
@@ -127,28 +137,24 @@ async fn relay_from(
     name: &str,
     upstream: &Upstream,
     request: reqwest::RequestBuilder,
-    streamed: bool,
+    (streamed, shape): (bool, Shape),
     started: Instant,
 ) -> Result<Response, ApiError> {
     let request = request.bearer_auth(&upstream.key);
     let clock = Clock::start(relay.limits(), started);
     let fetching = within(fetch_now(request, name.to_owned()), clock.clone());
-    relay_reply(
-        fetching,
-        streamed,
-        clock,
-        format!("llama-server for model {name}"),
-    )
-    .await
+    let reach = format!("llama-server for model {name}");
+    relay_reply(fetching, (streamed, shape), clock, reach).await
 }
 
 /// The answer passing on the reply `fetching` gives (S-4.2, S-16.7): at
 /// once for a plain request; for a streamed one (`streamed`), an early
 /// stream (S-8.2) when it has not come within the keep-alive interval.
-/// `reach` names what is reached, for the error event of a broken stream.
+/// `reach` names what is reached, for the error event of a broken stream;
+/// `shape` is the route's ([`Shape`]).
 pub(super) async fn relay_reply<F>(
     fetching: F,
-    streamed: bool,
+    (streamed, shape): (bool, Shape),
     clock: Clock,
     reach: String,
 ) -> Result<Response, ApiError>
@@ -156,16 +162,16 @@ where
     F: Future<Output = Result<Fetched, ApiError>> + Send + 'static,
 {
     if !streamed {
-        return Ok(respond(fetching.await?, clock, &reach));
+        return Ok(respond(fetching.await?, clock, &reach, shape));
     }
     let mut pending = Pending {
         task: tokio::spawn(fetching),
         name: reach.clone(),
     };
     if let Some(fetched) = pending.wait(clock.keepalive()).await {
-        return Ok(respond(fetched?, clock, &reach));
+        return Ok(respond(fetched?, clock, &reach, shape));
     }
-    let mut response = Response::new(stream::early(pending, clock, &reach));
+    let mut response = Response::new(stream::early(pending, clock, &reach, shape));
     set_stream_headers(
         response.headers_mut(),
         HeaderValue::from_static("text/event-stream"),
@@ -210,12 +216,13 @@ async fn fetch_now(request: reqwest::RequestBuilder, name: String) -> Result<Fet
 }
 
 /// The answer passing `fetched` on with its own status and headers, its
-/// body within `clock`'s limits.
-fn respond(fetched: Fetched, clock: Clock, name: &str) -> Response {
+/// body within `clock`'s limits and changed as `shape` says (a changed
+/// plain body loses its length).
+fn respond(fetched: Fetched, clock: Clock, name: &str, shape: Shape) -> Response {
     let (reply, streamed) = match fetched {
         Fetched::Passed { reply, streamed } => (reply, streamed),
         Fetched::Translated { reply, translation } => {
-            let body = stream::events(reply, clock, name, Some(translation));
+            let body = stream::events(reply, clock, name, Some(translation), shape);
             let mut response = Response::new(body);
             set_stream_headers(
                 response.headers_mut(),
@@ -232,12 +239,13 @@ fn respond(fetched: Fetched, clock: Clock, name: &str) -> Response {
         }
     };
     let status = reply.status();
+    let shape = shape.for_status(status.as_u16());
     let content_type = reply.headers().get(CONTENT_TYPE).cloned();
     let length = reply.headers().get(CONTENT_LENGTH).cloned();
     let mut response = if streamed {
-        Response::new(stream::events(reply, clock, name, None))
+        Response::new(stream::events(reply, clock, name, None, shape))
     } else {
-        Response::new(stream::plain(reply, clock))
+        Response::new(stream::plain(reply, clock, shape))
     };
     *response.status_mut() = status;
     let headers = response.headers_mut();
@@ -249,7 +257,7 @@ fn respond(fetched: Fetched, clock: Clock, name: &str) -> Response {
         if let Some(content_type) = content_type {
             headers.insert(CONTENT_TYPE, content_type);
         }
-        if let Some(length) = length {
+        if let Some(length) = length.filter(|_| !shape.changes_plain()) {
             headers.insert(CONTENT_LENGTH, length);
         }
     }

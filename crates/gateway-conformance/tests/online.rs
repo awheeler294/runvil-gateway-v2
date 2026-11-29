@@ -4,7 +4,8 @@
 //! answering `POST /v1/chat/completions` through the fake provider
 //! (S-16.6 to S-16.13, S-16.21, S-8.5, S-8.31), with the checks of S-16.9
 //! and the load routes' `model_not_local` (S-10.5, S-10.8, S-10.22,
-//! S-9.17).
+//! S-9.17). Old-style completions and Responses to online models are in
+//! `online/routes.rs` (milestone 19.12).
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -23,13 +24,13 @@ mod tests {
     use gateway_fakes::rule::Rule;
     use serde_json::{Value, json};
 
-    const PROVIDER_KEY: &str = "sk-provider-secret";
+    pub(crate) const PROVIDER_KEY: &str = "sk-provider-secret";
 
     /// A test's Gateway and fake provider, dropped provider first.
-    struct Setup {
+    pub(crate) struct Setup {
         provider: Option<FakeServer>,
         gateway: RunningGateway,
-        found: Discovery,
+        pub(crate) found: Discovery,
         home: TestHome,
     }
 
@@ -37,7 +38,12 @@ mod tests {
         /// A Gateway with endpoint `fake` at the fake provider (with `key_line`
         /// in its entry) and the models `models` (TOML), the provider set up by
         /// `config`, and `extra` settings.
-        fn new(test: &str, config: &ProviderConfig, key_line: &str, extra: &str) -> Self {
+        pub(crate) fn new(
+            test: &str,
+            config: &ProviderConfig,
+            key_line: &str,
+            extra: &str,
+        ) -> Self {
             let home = TestHome::new(test).unwrap();
             let root = home.root().join("provider");
             fs::create_dir_all(&root).unwrap();
@@ -80,7 +86,7 @@ mod tests {
         }
 
         /// The requests the fake provider received.
-        fn sent(&self) -> Vec<RequestRecord> {
+        pub(crate) fn sent(&self) -> Vec<RequestRecord> {
             record::requests(&self.home.root().join("provider")).unwrap()
         }
 
@@ -94,7 +100,7 @@ mod tests {
             .unwrap()
         }
 
-        fn finish(self) {
+        pub(crate) fn finish(self) {
             let Self {
                 provider,
                 gateway,
@@ -109,12 +115,12 @@ mod tests {
         }
     }
 
-    fn key_line() -> String {
+    pub(crate) fn key_line() -> String {
         format!("api_key = \"{PROVIDER_KEY}\"")
     }
 
     /// An error answer's status, type, code and message.
-    fn refusal(answer: &RawResponse) -> (u16, String, String, String) {
+    pub(crate) fn refusal(answer: &RawResponse) -> (u16, String, String, String) {
         let body = answer.json().unwrap();
         let text = |key: &str| body["error"][key].as_str().unwrap_or_default().to_owned();
         (answer.status, text("type"), text("code"), text("message"))
@@ -488,3 +494,7 @@ mod tests {
         setup.finish();
     }
 }
+
+#[cfg(test)]
+#[path = "online/routes.rs"]
+mod routes;

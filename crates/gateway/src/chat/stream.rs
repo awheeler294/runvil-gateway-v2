@@ -20,7 +20,7 @@
 //!
 //! A plain reply is passed on as it arrives; one that breaks, or runs out
 //! of time the same way, is cut off. A streamed request whose reply is slow
-//! gets an early stream first ([`early`], S-8.2).
+//! gets an early stream first ([`early()`], S-8.2).
 //!
 //! A provider's stream in another format goes through a [`Translation`]
 //! instead of being split and passed on (S-16.17, S-16.23): its chunks get
@@ -42,12 +42,16 @@ use tokio::time::Instant;
 
 use super::limits::{Clock, Expired, sleep_until};
 use super::sse::{Splitter, data};
-use super::upstream::{Fetched, Pending};
 use crate::startup::causes;
 
+mod early;
 mod errors;
+mod shape;
 
+pub(super) use early::early;
 use errors::error_event;
+use shape::Ids;
+pub(super) use shape::Shape;
 
 /// A provider's stream translated into OpenAI chunks as it arrives.
 pub(super) trait Translation: Send + fmt::Debug {
@@ -100,14 +104,11 @@ fn read(mut reply: reqwest::Response) -> mpsc::Receiver<Piece> {
     receiver
 }
 
-/// A plain reply's body, passed on as it arrives within `clock`'s limits;
-/// one that breaks or runs out of time is cut off (the connection is
-/// closed mid-body).
-pub(super) fn plain(reply: reqwest::Response, clock: Clock) -> Body {
-    let state = Plain {
-        pieces: read(reply),
-        clock,
-    };
+/// A plain reply's body, passed on as it arrives within `clock`'s limits,
+/// changed as `shape` says; one that breaks or runs out of time is cut off
+/// (the connection is closed mid-body).
+pub(super) fn plain(reply: reqwest::Response, clock: Clock, shape: Shape) -> Body {
+    let state = Plain::new(read(reply), clock, shape);
     let stream = futures_util::stream::unfold(Some(state), |state| async move {
         let mut state = state?;
         match state.next().await? {
@@ -123,9 +124,19 @@ pub(super) fn plain(reply: reqwest::Response, clock: Clock) -> Body {
 struct Plain {
     pieces: mpsc::Receiver<Piece>,
     clock: Clock,
+    /// The ids changed as it passes, for old-style completions (S-4.4).
+    ids: Option<Ids>,
 }
 
 impl Plain {
+    fn new(pieces: mpsc::Receiver<Piece>, clock: Clock, shape: Shape) -> Self {
+        Self {
+            pieces,
+            clock,
+            ids: shape.changes_plain().then(Ids::default),
+        }
+    }
+
     /// The next bytes; an error to cut the body off; `None` at its end.
     async fn next(&mut self) -> Option<Result<Bytes, io::Error>> {
         loop {
@@ -138,10 +149,22 @@ impl Plain {
                         // A plain reply's bytes are all words: the first
                         // stops the first-word limit, each holds off a stall.
                         self.clock.first_word(Instant::now());
-                        Some(Ok(bytes))
+                        let Some(ids) = self.ids.as_mut() else {
+                            return Some(Ok(bytes));
+                        };
+                        let changed = ids.push(&bytes);
+                        if changed.is_empty() {
+                            continue;
+                        }
+                        Some(Ok(Bytes::from(changed)))
                     }
                     Piece::Broke(reason) => Some(Err(io::Error::other(reason))),
-                    Piece::End => None,
+                    Piece::End => self
+                        .ids
+                        .as_mut()
+                        .map(Ids::end)
+                        .filter(|rest| !rest.is_empty())
+                        .map(|rest| Ok(Bytes::from(rest))),
                 },
                 () = sleep_until(limit.map(|(at, _)| at)) => {
                     self.pieces.close();
@@ -153,95 +176,17 @@ impl Plain {
     }
 }
 
-/// Where an early stream is (S-8.2).
-#[derive(Debug)]
-enum Early {
-    /// Just started: a keep-alive goes out at once, with the headers.
-    Start(Pending, Clock, String),
-    /// Waiting for the model server's reply or error.
-    Waiting(Pending, Clock, String),
-    /// Relaying its event stream.
-    Events(Events),
-    /// Relaying a reply that is not a stream, as its bytes.
-    Plain(Plain),
-    /// Sending what is left.
-    Ending(VecDeque<Bytes>),
-}
-
-/// The body of an early stream (S-8.2), `model` naming what is reached
-/// (`llama-server for model <name>`, or the provider): a
-/// keep-alive at once and after each keep-alive interval while `pending`
-/// is on its way; then the reply's stream, relayed as [`events`] relays
-/// it, or a reply that is not a stream as its bytes, within `clock`'s
-/// limits; or the error (a late first word's 504 included, S-8.5) as one
-/// event (`data: {"error": <the envelope's error object>}`), then
-/// `data: [DONE]`.
-pub(super) fn early(pending: Pending, clock: Clock, model: &str) -> Body {
-    let state = Early::Start(pending, clock, model.to_owned());
-    let stream = futures_util::stream::unfold(Some(state), |state| async move {
-        let mut state = state?;
-        loop {
-            state = match state {
-                Early::Start(pending, clock, model) => {
-                    let next = Early::Waiting(pending, clock, model);
-                    return Some((Ok(Bytes::from_static(KEEP_ALIVE)), Some(next)));
-                }
-                Early::Waiting(mut pending, clock, model) => {
-                    match pending.wait(clock.keepalive()).await {
-                        None => {
-                            let next = Early::Waiting(pending, clock, model);
-                            return Some((Ok(Bytes::from_static(KEEP_ALIVE)), Some(next)));
-                        }
-                        Some(Ok(Fetched::Passed {
-                            reply,
-                            streamed: true,
-                        })) => Early::Events(Events::new(read(reply), clock, &model)),
-                        Some(Ok(Fetched::Passed { reply, .. })) => Early::Plain(Plain {
-                            pieces: read(reply),
-                            clock,
-                        }),
-                        Some(Ok(Fetched::Translated { reply, translation })) => Early::Events(
-                            Events::new(read(reply), clock, &model).translating(translation),
-                        ),
-                        Some(Ok(Fetched::Whole(bytes))) => Early::Ending(VecDeque::from([bytes])),
-                        Some(Err(error)) => {
-                            let event = json!({"error": error.object()});
-                            Early::Ending(VecDeque::from([
-                                Bytes::from(format!("data: {event}\n\n")),
-                                Bytes::from_static(b"data: [DONE]\n\n"),
-                            ]))
-                        }
-                    }
-                }
-                Early::Events(mut events) => {
-                    let bytes = events.next().await?;
-                    return Some((Ok(bytes), Some(Early::Events(events))));
-                }
-                Early::Plain(mut plain) => {
-                    return match plain.next().await? {
-                        Ok(bytes) => Some((Ok(bytes), Some(Early::Plain(plain)))),
-                        Err(error) => Some((Err(error), None)),
-                    };
-                }
-                Early::Ending(mut left) => {
-                    let bytes = left.pop_front()?;
-                    return Some((Ok(bytes), Some(Early::Ending(left))));
-                }
-            };
-        }
-    });
-    Body::from_stream(stream)
-}
-
 /// An event-stream reply's body for the model `model`, within `clock`'s
-/// limits (S-8.1, S-8.5 to S-8.8), through `translation` when given.
+/// limits (S-8.1, S-8.5 to S-8.8), through `translation` when given, else
+/// changed as `shape` says.
 pub(super) fn events(
     reply: reqwest::Response,
     clock: Clock,
     model: &str,
     translation: Option<Box<dyn Translation>>,
+    shape: Shape,
 ) -> Body {
-    let mut state = Events::new(read(reply), clock, model);
+    let mut state = Events::new(read(reply), clock, model, shape);
     state.translation = translation;
     let stream = futures_util::stream::unfold(state, |mut state| async move {
         let bytes = state.next().await?;
@@ -268,10 +213,12 @@ struct Events {
     finished: bool,
     /// The translation the provider's stream goes through, if any.
     translation: Option<Box<dyn Translation>>,
+    /// What the route changes in each event, and which end it well.
+    shape: Shape,
 }
 
 impl Events {
-    fn new(pieces: mpsc::Receiver<Piece>, clock: Clock, model: &str) -> Self {
+    fn new(pieces: mpsc::Receiver<Piece>, clock: Clock, model: &str, shape: Shape) -> Self {
         Self {
             pieces,
             clock,
@@ -283,6 +230,7 @@ impl Events {
             ended_well: false,
             finished: false,
             translation: None,
+            shape,
         }
     }
 
@@ -378,7 +326,9 @@ impl Events {
         }
     }
 
-    /// Passes on one event from the model server, come at `now`.
+    /// Passes on one event from the model server, come at `now`, changed
+    /// as the route's shape says; an ending event of the route's own counts
+    /// as `data: [DONE]` does (the conductor's ruling on S-8.7).
     fn event(&mut self, event: Vec<u8>, now: Instant) {
         let data = data(&event);
         self.clock.event(&event, now);
@@ -387,14 +337,18 @@ impl Events {
                 self.ended_well = true;
                 self.send(Bytes::from(event));
             }
-            Some(data) => match error_event(&event, data) {
-                Some(replaced) => {
+            Some(data) => {
+                if let Some(replaced) = error_event(&event, data) {
                     self.send(Bytes::from(replaced));
                     self.ended_well = true;
                     self.finished = true;
+                    return;
                 }
-                None => self.send(Bytes::from(event)),
-            },
+                self.ended_well |= self.shape.ends(&event);
+                if let Some(event) = self.shape.event(event) {
+                    self.send(Bytes::from(event));
+                }
+            }
             None => self.send(Bytes::from(event)),
         }
     }

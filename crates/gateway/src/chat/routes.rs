@@ -1,5 +1,7 @@
 //! The routes the chat area signs up: `POST /v1/chat/completions`, its
 //! token count, and the model server's own routes (S-4.5, S-4.10 to S-4.12).
+//! Old-style completions and Responses sign up in `completions/routes.rs`
+//! and `responses/routes.rs`.
 
 use std::sync::Arc;
 
@@ -65,7 +67,7 @@ static COMPLETIONS: Route = Route {
 };
 
 /// `POST /v1/chat/completions`: reads the body and relays it to a model
-/// server ([`super::completions`]).
+/// server ([`super::completions()`]).
 fn completions(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response> {
     Box::pin(async move { super::completions(&gate, request).await })
 }

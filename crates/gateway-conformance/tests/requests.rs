@@ -1,6 +1,7 @@
 //! The request monitor from outside (milestone 17.5, feature 28): a chat's
 //! reply names its row (S-21.24), the row is recorded with its error when
-//! the route refuses it (S-21.14, S-21.15), and the three monitor routes
+//! the route refuses it (S-21.14, S-21.15; old-style completions and
+//! Responses too, milestone 19.12), and the three monitor routes
 //! answer the Settings page's sign-in cookie only, never the key alone, not
 //! without a credential and not from another website (S-21.2, S-21.21 to
 //! S-21.23, S-3.18). The Gateway's key typed in a prompt is shown
@@ -145,6 +146,47 @@ mod tests {
             .json()
             .unwrap();
         assert_eq!(after["entries"], json!([]));
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s21_14_s21_15_completions_and_responses_are_recorded() {
+        let (home, gateway, found) = start("s21_14_completions_and_responses_recorded");
+        let bearer = format!("Authorization: Bearer {}", found.api_key);
+        let asked = [
+            (
+                "/v1/completions",
+                json!({"model": "no-such-model", "prompt": "Once upon"}),
+            ),
+            (
+                "/v1/responses",
+                json!({"model": "no-such-model", "input": "Hello there"}),
+            ),
+        ];
+        let mut ids = Vec::new();
+        for (route, body) in &asked {
+            let answer = post(found.port, route, &[bearer.as_str()], &body.to_string()).unwrap();
+            assert_eq!(answer.status, 404, "{route}: {}", answer.text());
+            ids.push(answer.header("x-runvil-monitor-id").unwrap().to_owned());
+        }
+        let cookie = cookie(&found);
+        let listed: Value = as_page(&found, &cookie, "GET", "/admin/requests")
+            .json()
+            .unwrap();
+        let entries = listed["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 2, "{listed}");
+        for ((route, _), id) in asked.iter().zip(&ids) {
+            let row = entries.iter().find(|row| row["id"] == id.as_str()).unwrap();
+            assert_eq!(row["route"], *route);
+            assert_eq!(row["status"], "error");
+            assert_eq!(row["model"], "no-such-model");
+        }
+        let previews: Vec<&str> = entries
+            .iter()
+            .map(|row| row["prompt_preview"].as_str().unwrap())
+            .collect();
+        assert!(previews.contains(&"Once upon"), "{previews:?}");
+        assert!(previews.contains(&"user: Hello there"), "{previews:?}");
         finish(home, gateway);
     }
 }

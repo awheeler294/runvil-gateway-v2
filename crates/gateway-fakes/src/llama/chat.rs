@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::CRASH_CODE;
 use super::control::{Hold, Reply, StreamError, ToolCallReply};
+use super::formats::{self, Format};
 use super::server::Shared;
 use crate::http::{Received, answer, json};
 
@@ -25,20 +26,24 @@ struct Plan {
     stream_error: Option<StreamError>,
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs())
 }
 
-/// A new reply id.
-fn reply_id() -> String {
+/// A new reply id: `chatcmpl-` on every route, as llama-server writes it.
+pub(super) fn reply_id() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     format!("chatcmpl-fake-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
-/// Answers `POST /v1/chat/completions`.
-pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Response {
+/// Answers `POST /v1/chat/completions`, or the route of `format`.
+pub(super) async fn answer_chat(
+    shared: &Arc<Shared>,
+    received: &Received,
+    format: Format,
+) -> Response {
     let Ok(request) = serde_json::from_slice::<Value>(&received.body) else {
         return json(
             400,
@@ -63,7 +68,8 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
         != Some(false);
     let reasoning = reply.reasoning.as_deref().filter(|_| thinking);
     let model = shared.setup.args.model_name();
-    let prompt_tokens = u64::try_from(request["messages"].to_string().len() / 4).unwrap_or(0);
+    let prompt = request[format.prompt_field()].to_string();
+    let prompt_tokens = u64::try_from(prompt.len() / 4).unwrap_or(0);
     let completion_tokens = u64::try_from(reply.content.split_whitespace().count()).unwrap_or(0);
     shared.counts.add(prompt_tokens, completion_tokens);
     let usage = json!({
@@ -72,43 +78,26 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
         "total_tokens": prompt_tokens + completion_tokens,
     });
     if !stream {
-        let mut message = json!({"role": "assistant", "content": reply.content});
-        if let Some(reasoning) = reasoning {
-            message["reasoning_content"] = json!(reasoning);
-        }
-        if !reply.tool_calls.is_empty() {
-            let calls: Vec<Value> = reply
-                .tool_calls
-                .iter()
-                .map(|call| {
-                    json!({"id": call.id, "type": "function",
-                        "function": {"name": call.name, "arguments": call.arguments}})
-                })
-                .collect();
-            message["tool_calls"] = json!(calls);
-        }
-        let completion = json!({
-            "id": reply_id(),
-            "object": "chat.completion",
-            "created": now(),
-            "model": model,
-            "system_fingerprint": "b1-fake",
-            "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(&reply.tool_calls)}],
-            "usage": usage,
-        });
+        let completion = match format {
+            Format::Chat => plain_chat(reply, reasoning, &model, &usage),
+            _ => formats::plain(format, &model, &reply.content, &usage),
+        };
         return plain_answer(shared, &completion);
     }
     let include_usage = request
         .pointer("/stream_options/include_usage")
         .and_then(Value::as_bool)
         == Some(true);
-    let mut events = stream_events(
-        &model,
-        reasoning,
-        &reply.content,
-        &reply.tool_calls,
-        include_usage.then_some(&usage),
-    );
+    let mut events = match format {
+        Format::Chat => stream_events(
+            &model,
+            reasoning,
+            &reply.content,
+            &reply.tool_calls,
+            include_usage.then_some(&usage),
+        ),
+        _ => formats::events(format, &model, &reply.content, &usage),
+    };
     if reply.end_without_done {
         events.pop();
     }
@@ -131,7 +120,35 @@ pub(super) async fn answer_chat(shared: &Arc<Shared>, received: &Received) -> Re
     )
 }
 
-/// The data of each event of a streamed reply, in order.
+/// A plain chat completion of `reply`, with `reasoning` when given.
+fn plain_chat(reply: &Reply, reasoning: Option<&str>, model: &str, usage: &Value) -> Value {
+    let mut message = json!({"role": "assistant", "content": reply.content});
+    if let Some(reasoning) = reasoning {
+        message["reasoning_content"] = json!(reasoning);
+    }
+    if !reply.tool_calls.is_empty() {
+        let calls: Vec<Value> = reply
+            .tool_calls
+            .iter()
+            .map(|call| {
+                json!({"id": call.id, "type": "function",
+                    "function": {"name": call.name, "arguments": call.arguments}})
+            })
+            .collect();
+        message["tool_calls"] = json!(calls);
+    }
+    json!({
+        "id": reply_id(),
+        "object": "chat.completion",
+        "created": now(),
+        "model": model,
+        "system_fingerprint": "b1-fake",
+        "choices": [{"index": 0, "message": message, "finish_reason": finish_reason(&reply.tool_calls)}],
+        "usage": usage,
+    })
+}
+
+/// Each event of a streamed chat, in order, without its blank line.
 fn stream_events(
     model: &str,
     reasoning: Option<&str>,
@@ -152,6 +169,7 @@ fn stream_events(
         })
         .to_string()
     };
+    let chunk = |delta: Value, finish: Value| format!("data: {}", chunk(delta, finish));
     let mut events = vec![chunk(
         json!({"role": "assistant", "content": null}),
         Value::Null,
@@ -182,20 +200,20 @@ fn stream_events(
     }
     events.push(chunk(json!({}), json!(finish_reason(tool_calls))));
     if let Some(usage) = usage {
-        events.push(
+        events.push(format!(
+            "data: {}",
             json!({
                 "id": id, "object": "chat.completion.chunk", "created": created,
                 "model": model, "choices": [], "usage": usage,
             })
-            .to_string(),
-        );
+        ));
     }
-    events.push("[DONE]".to_owned());
+    events.push("data: [DONE]".to_owned());
     events
 }
 
 /// Each event to send, with the pause before it: `reply`'s lead-in events,
-/// then the events whose data is `events`.
+/// then `events` (each without its blank line).
 fn planned(reply: &Reply, events: Vec<String>) -> Vec<(Duration, String)> {
     let lead_pause = Duration::from_millis(reply.lead_in_delay_ms);
     let chunk_pause = Duration::from_millis(reply.chunk_delay_ms);
@@ -204,13 +222,13 @@ fn planned(reply: &Reply, events: Vec<String>) -> Vec<(Duration, String)> {
         .iter()
         .map(|event| (lead_pause, format!("{event}\n\n")))
         .collect();
-    for (index, data) in events.into_iter().enumerate() {
+    for (index, event) in events.into_iter().enumerate() {
         let pause = match index {
             0 if planned.is_empty() => Duration::ZERO,
             0 => lead_pause,
             _ => chunk_pause,
         };
-        planned.push((pause, format!("data: {data}\n\n")));
+        planned.push((pause, format!("{event}\n\n")));
     }
     planned
 }

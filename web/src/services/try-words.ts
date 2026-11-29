@@ -78,7 +78,9 @@ function item([name, value]: [string, unknown]): string {
 /** What a POST that changes no settings still does when `sent` (the owner's decision 537, rule 6). */
 function lightWords(route: SureRoute, sent: Sent): string {
   switch (route.key) {
-    case "POST /v1/chat/completions": {
+    case "POST /v1/chat/completions":
+    case "POST /v1/completions":
+    case "POST /v1/responses": {
       const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
       const named = typeof model === "string" ? model : "named in the body";
       return `This changes no settings, but it runs the model ${named} to write a reply. For an online model, the provider may charge for it.`;

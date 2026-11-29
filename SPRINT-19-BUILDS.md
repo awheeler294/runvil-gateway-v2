@@ -25,3 +25,5 @@ on what's new. Newest last.
   Programs can now ask a local model through the Gateway for its details (`/props`), its counters (`/metrics`, `/slots`), to turn text into tokens and back (`/tokenize`, `/detokenize`), and how many tokens a chat would use (`/v1/chat/completions/count_tokens`).
 - **19.11, feature 14 (more chat routes): the model router's routes, the version, and a fuller /health.**
   Apps such as Open WebUI can list, load and unload local models with llama.cpp's own router routes (`/models`, `/models/load`, `/models/unload`); `/health` now lists the models and their states, and `/admin/status` and `/health` give the Gateway's version to a caller it lets in.
+- **19.12, feature 14 (more chat routes): old-style completions and the Responses route.**
+  Programs that use OpenAI's older `/v1/completions` or its newer `/v1/responses` can now talk to local models, and to online OpenAI-style connections, through the Gateway; both show in the request monitor.

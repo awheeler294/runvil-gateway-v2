@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use gateway_conformance::discovery::{Discovery, settings_path, start_live};
-use gateway_conformance::http::{RawResponse, post, request};
+use gateway_conformance::http::{RawResponse, post, request, send_post};
 use gateway_conformance::{GatewayCommand, NO_HF, RunningGateway, TestHome, fake_exe};
 use gateway_fakes::llama::{self, Control};
 use gateway_fakes::record::RequestRecord;
@@ -119,6 +119,31 @@ impl Setup {
         let bearer = self.found.bearer();
         let headers: &[&str] = if key { &[&bearer] } else { &[] };
         post(self.found.port, path, headers, body).unwrap()
+    }
+
+    /// `POST path` with `body`, with the key when `key`, its body read
+    /// whole whether framed by `Content-Length` or chunked (a stream, or a
+    /// plain reply the Gateway changed as it passed).
+    pub(super) fn post_whole(&self, path: &str, body: &str, key: bool) -> RawResponse {
+        let bearer = self.found.bearer();
+        let headers: &[&str] = if key { &[&bearer] } else { &[] };
+        let mut connection = send_post(self.found.port, path, headers, body).unwrap();
+        connection.set_read_timeout(BACKGROUND).unwrap();
+        let mut answer = connection.read_head().unwrap();
+        let chunked = answer
+            .header("transfer-encoding")
+            .is_some_and(|value| value.eq_ignore_ascii_case("chunked"));
+        if chunked {
+            while let Some(chunk) = connection.read_chunk().unwrap() {
+                answer.body.extend(chunk);
+            }
+        } else {
+            let length = answer
+                .header("content-length")
+                .map_or(0, |length| length.parse().unwrap());
+            answer.body = connection.take(length).unwrap();
+        }
+        answer
     }
 
     /// The requests the fake received on `path`.

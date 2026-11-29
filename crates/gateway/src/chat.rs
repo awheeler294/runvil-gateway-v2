@@ -1,5 +1,7 @@
 //! `POST /v1/chat/completions` for the local models (C-4.1 to C-4.5,
-//! S-4.2, S-4.3).
+//! S-4.2, S-4.3), and the other model-round routes that share its relay:
+//! old-style completions ([`mod@completions`], S-4.4) and Responses
+//! ([`responses`], S-4.9).
 //!
 //! The body must be a JSON object (S-4.2); its key order is kept (S-5.16).
 //! The model is chosen by its exact name, an alias, a model file's public
@@ -27,10 +29,13 @@
 
 mod body;
 mod choose;
+mod completions;
 mod count;
 mod limits;
 mod llama_routes;
 pub(crate) mod online;
+mod read;
+mod responses;
 mod routes;
 mod sse;
 mod stream;
@@ -57,6 +62,7 @@ use crate::library::names::Forms;
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 use choose::Chosen;
+use stream::Shape;
 
 pub(crate) use limits::Limits;
 
@@ -117,11 +123,27 @@ impl Relay {
     }
 }
 
-/// Answers `POST /v1/chat/completions`. A body that is a JSON object is
-/// recorded in the request monitor while it is on, refused or not, and
-/// its reply carries the row's id (S-21.14, S-21.24); recording never
-/// changes the answer.
+/// Answers `POST /v1/chat/completions` ([`monitored`]).
 async fn completions(gate: &Gate, request: Request) -> Response {
+    monitored(gate, request, Round::Chat).await
+}
+
+/// A model-round route the request monitor records (S-21.14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Round {
+    /// `POST /v1/chat/completions`.
+    Chat,
+    /// `POST /v1/completions`.
+    Completions,
+    /// `POST /v1/responses`.
+    Responses,
+}
+
+/// Answers a request on the model-round route `round`. A body that is a
+/// JSON object is recorded in the request monitor while it is on, refused
+/// or not, and its reply carries the row's id (S-21.14, S-21.24);
+/// recording never changes the answer.
+async fn monitored(gate: &Gate, request: Request, round: Round) -> Response {
     let arrived = std::time::Instant::now();
     let credential = request.extensions().get::<Credential>().copied();
     let route = request.uri().path().to_owned();
@@ -134,9 +156,17 @@ async fn completions(gate: &Gate, request: Request) -> Response {
         Some(Credential::Key | Credential::NamedKey(..) | Credential::Cookie)
     );
     let recording = gate.monitor.start(&route, &body, with_key, arrived);
-    let response = answer(gate, credential, body, recording.as_ref())
-        .await
-        .unwrap_or_else(ApiError::into_response);
+    let keyless = credential == Some(Credential::Nothing);
+    let answered = match round {
+        Round::Chat => answer(gate, credential, body, recording.as_ref()).await,
+        Round::Completions => {
+            completions::answer(gate, (keyless, with_key), body, recording.as_ref()).await
+        }
+        Round::Responses => {
+            responses::answer(gate, (keyless, with_key), body, recording.as_ref()).await
+        }
+    };
+    let response = answered.unwrap_or_else(ApiError::into_response);
     match recording {
         Some(recording) => recording.reply(response),
         None => response,
@@ -174,7 +204,15 @@ async fn answer(
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
-            return online::answer(&gate.chat, &name, request, keyless, started).await;
+            return online::answer(
+                &gate.chat,
+                &name,
+                request,
+                keyless,
+                started,
+                online::Route::Chat,
+            )
+            .await;
         }
     };
     if let Some(recording) = recording {
@@ -191,6 +229,10 @@ async fn answer(
 enum Ask<'a> {
     /// A chat, its body built as S-5.13 says.
     Chat(&'a Map<String, Value>),
+    /// An old-style completion, its body as S-4.4 says.
+    Completions(&'a Map<String, Value>),
+    /// A Responses request, its body as S-4.2 says.
+    Responses(&'a Map<String, Value>),
     /// `POST` to the path with the body as S-4.2 says
     /// ([`llama_routes::passed`]).
     Post(&'static str, &'a Map<String, Value>),
@@ -292,13 +334,32 @@ async fn send(
                 (&started_as, own_parallel),
                 upstream.template.as_ref(),
             );
-            let asked = ("/v1/chat/completions", &body, true);
+            let asked = ("/v1/chat/completions", &body, Some(Shape::Chat));
+            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
+        }
+        Ask::Completions(request) => {
+            let context = gate
+                .models
+                .serving()
+                .into_iter()
+                .find(|(serving, ..)| serving == name)
+                .and_then(|(_, context, _)| context);
+            let body = completions::body(request, &started_as, context);
+            let shape = Shape::Completions {
+                usage: completions::wants_usage(request),
+            };
+            let asked = (completions::PATH, &body, Some(shape));
+            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
+        }
+        Ask::Responses(request) => {
+            let body = llama_routes::passed(request, &started_as);
+            let asked = (responses::PATH, &body, Some(Shape::Responses));
             upstream::send(&gate.chat, &shown, &upstream, asked, started).await
         }
         Ask::Post(path, request) => {
             let body = llama_routes::passed(request, &started_as);
             // The tokenizer routes always answer plain (S-4.10).
-            let asked = (path, &body, false);
+            let asked = (path, &body, None);
             upstream::send(&gate.chat, &shown, &upstream, asked, started).await
         }
         Ask::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,

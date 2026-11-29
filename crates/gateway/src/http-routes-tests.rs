@@ -30,6 +30,8 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/v1/chat/completions/count_tokens",
             Access::KeyOrLoopbackTrust,
         ),
+        ("POST", "/v1/completions", Access::KeyOrLoopbackTrust),
+        ("POST", "/v1/responses", Access::KeyOrLoopbackTrust),
         ("POST", "/tokenize", Access::KeyOrLoopbackTrust),
         ("POST", "/detokenize", Access::KeyOrLoopbackTrust),
         ("GET", "/props", Access::KeyOrLoopbackTrust),

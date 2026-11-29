@@ -12,6 +12,9 @@
 //! limit with `Retry-After`. Every request is recorded in
 //! `<folder>/requests.jsonl`, with its port, before it is answered.
 //!
+//! `POST <any>/completions` and `POST <any>/responses` answer in OpenAI's
+//! old-style completions and Responses shapes (`provider/openai.rs`).
+//!
 //! `POST <any>/messages` answers as Anthropic does ([`AnthropicConfig`],
 //! chosen by `anthropic` in the settings file).
 //!
@@ -19,6 +22,7 @@
 //! chosen by `search` ([`SearchConfig`]), and refuses a `count` above 20.
 
 mod anthropic;
+mod openai;
 mod search;
 
 pub use anthropic::{AnthropicConfig, FakeToolUse};
@@ -139,16 +143,19 @@ async fn route(shared: Arc<Shared>, request: Request, first: bool) -> Response {
         let body: Value = serde_json::from_slice(&received.body).unwrap_or(Value::Null);
         return anthropic::answer_messages(&config.anthropic, &body);
     }
-    if received.method != "POST" || !received.path.ends_with("/chat/completions") {
-        return answer(404, &[], "not found");
-    }
     let body: Value = serde_json::from_slice(&received.body).unwrap_or(Value::Null);
-    let model = body.get("model").cloned().unwrap_or(Value::Null);
     let reply = if config.reply.is_empty() {
         "Hello.".to_owned()
     } else {
         config.reply
     };
+    if let Some(route) = openai::Route::of(&received.path).filter(|_| received.method == "POST") {
+        return openai::answer_route(route, &body, &reply);
+    }
+    if received.method != "POST" || !received.path.ends_with("/chat/completions") {
+        return answer(404, &[], "not found");
+    }
+    let model = body.get("model").cloned().unwrap_or(Value::Null);
     if body.get("stream") == Some(&Value::Bool(true)) {
         let chunk = json!({"id": "fake-1", "object": "chat.completion.chunk", "model": model,
             "choices": [{"index": 0, "delta": {"content": reply}, "finish_reason": "stop"}]});

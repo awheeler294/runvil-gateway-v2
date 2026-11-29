@@ -1,5 +1,5 @@
 //! The number of answers, `n`, read on every chat right after its body
-//! (S-5.2, S-5.6; [`answers`]), and S-16.9's checks on a chat to an online
+//! (S-5.2, S-5.6; [`answers`], read by [`super::super::read`]), and S-16.9's checks on a chat to an online
 //! model once it is chosen, in order: `logprobs` and `top_logprobs`
 //! (S-5.10), the key (S-3.7), `n` above 1, content parts the Gateway does
 //! not know (S-5.8), and the model's kind (S-16.5). The first problem is
@@ -10,8 +10,9 @@
 use axum::http::StatusCode;
 use serde_json::{Map, Number, Value};
 
+use super::super::read::whole;
 use crate::http::error::{ApiError, ErrorType};
-use crate::settings::online::OnlineModel;
+use crate::settings::online::{OnlineModel, Protocol};
 
 /// The most answers `n` may ask for (S-5.2).
 const MOST_ANSWERS: i64 = 128;
@@ -80,55 +81,63 @@ pub(super) fn check(
         ));
     }
     unknown_parts(request)?;
-    if model.kind != "chat" {
+    chat_kind(model)
+}
+
+/// The checks on an old-style completion or a Responses request (`path`)
+/// to `model` on a connection of `protocol`, in order: the key (S-3.7), the
+/// route (S-16.4, only `openai` connections pass them on) and the model's
+/// kind (S-16.5). The key comes first, so a keyless caller learns nothing
+/// more about online models.
+pub(super) fn check_passed(
+    path: &str,
+    model: &OnlineModel,
+    protocol: Protocol,
+    keyless: bool,
+) -> Result<(), ApiError> {
+    if keyless {
+        return Err(needs_the_key());
+    }
+    if protocol != Protocol::OpenAi {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             ErrorType::InvalidRequest,
-            "kind_mismatch",
+            "route_unsupported",
             format!(
-                "The model `{}` is a {} model; this route needs a chat model.",
-                model.name, model.kind
+                "`{path}` is not available for the online model `{}`",
+                model.name
             ),
         ));
     }
-    Ok(())
+    chat_kind(model)
+}
+
+/// The refusal of a model that is not a chat model (S-16.5).
+fn chat_kind(model: &OnlineModel) -> Result<(), ApiError> {
+    if model.kind == "chat" {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        StatusCode::BAD_REQUEST,
+        ErrorType::InvalidRequest,
+        "kind_mismatch",
+        format!(
+            "The model `{}` is a {} model; this route needs a chat model.",
+            model.name, model.kind
+        ),
+    ))
 }
 
 /// The number of answers `n` asks for, `None` when missing or `null`
-/// (S-5.2), read as a whole number as S-5.6 says.
+/// (S-5.2), read as a whole number as S-5.6 says ([`whole`]).
 fn answers(value: Option<&Value>) -> Result<Option<i64>, ApiError> {
     let refused = |reason: &str| Err(ApiError::malformed(format!("n: {reason}")).with_param("n"));
     let n = match value {
         None | Some(Value::Null) => return Ok(None),
-        Some(Value::Bool(flag)) => i64::from(*flag),
-        Some(Value::Number(number)) => match number.as_i64() {
-            Some(n) => n,
-            // Too large for i64: far above the limit.
-            None if number.as_u64().is_some() => i64::MAX,
-            None => match number.as_f64() {
-                Some(float) if float.fract() != 0.0 => {
-                    return refused("must be a whole number, not a fraction");
-                }
-                // A whole number written as a float; only its side of the
-                // limits matters beyond them.
-                Some(float) if float.abs() < 1e15 => {
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        reason = "a whole number well inside i64's range"
-                    )]
-                    let n = float as i64;
-                    n
-                }
-                Some(float) if float > 0.0 => i64::MAX,
-                Some(_) => i64::MIN,
-                None => return refused("must be a whole number"),
-            },
+        Some(value) => match whole(value) {
+            Ok(n) => n,
+            Err(reason) => return refused(reason),
         },
-        Some(Value::String(text)) => match whole_text(text.trim()) {
-            Some(n) => n,
-            None => return refused("must be a whole number"),
-        },
-        Some(_) => return refused("must be a whole number"),
     };
     if n < 1 {
         return refused("must be at least 1");
@@ -137,20 +146,6 @@ fn answers(value: Option<&Value>) -> Result<Option<i64>, ApiError> {
         return refused("must be at most 128");
     }
     Ok(Some(n))
-}
-
-/// Text holding only digits with an optional sign, as a number (S-5.6);
-/// too large to hold counts as far above the limit.
-fn whole_text(text: &str) -> Option<i64> {
-    let (negative, digits) = match text.strip_prefix(['-', '+']) {
-        Some(digits) => (text.starts_with('-'), digits),
-        None => (false, text),
-    };
-    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    let n = digits.parse::<i64>().unwrap_or(i64::MAX);
-    Some(if negative { -n } else { n })
 }
 
 /// S-3.7's refusal of a keyless request naming an online model.

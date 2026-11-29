@@ -113,6 +113,7 @@ async fn relay(pieces: Vec<(Duration, Piece)>, keepalive: Duration) -> String {
         receiver,
         Clock::start(limits, Instant::now()),
         "llama-server for model m",
+        super::Shape::Chat,
     );
     let mut out = Vec::new();
     while let Some(bytes) = events.next().await {
