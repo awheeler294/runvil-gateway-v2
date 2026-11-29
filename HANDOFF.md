@@ -1,12 +1,31 @@
-# Handoff: sprint 19 is done; sprint 20 starts fresh (written 2026-11-29, about 8:30 AM)
+# Handoff: sprint 20 (dictation) is under way (started 2026-11-29, about 9 AM)
 
 Read CLAUDE.md first. Sprint 19 (models and requests) is finished: milestones
-19.1 to 19.15, all pushed with every check passing and a release built. The
-owner starts **sprint 20** (Vinnie's extras: 39 Agent tools, plus the Gateway
-screen under Settings, renamed "General" by decision 622, with the Stop
-button; ROADMAP-ORDER.md "Today's sprints") in a new session. Number its
-milestones 20.1, 20.2, …, each naming its feature, with build notes in a new
-SPRINT-20-BUILDS.md.
+19.1 to 19.15, all pushed with every check passing and a release built.
+
+**The owner's order change (2026-11-29):** sprint 20 is **dictation
+(feature 32), ported from Vinnie's voice code** (spec D-153, R-95). Then:
+sprint 21 Gemini (29a-3), sprint 22 Vinnie's extras (39 Agent tools, plus
+the General screen under Settings, decision 622, with the Stop button),
+sprint 23 the quality check, sprint 24 the installer (ROADMAP-ORDER.md
+"Today's sprints"). Milestones are 20.1, 20.2, …, each naming its feature,
+with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
+
+## Sprint 20 so far
+
+- **Vinnie's files:** exactly R-95's 226 files, at commit 52fd92d, are in
+  `C:\Users\cleanroom\Documents\old-gateway-r95\` (outside the repo, never
+  committed). Helpers read the old code only there and never fetch anything
+  from the old Gateway. OLD-GATEWAY-READS.md lists every file, and the
+  other old-Gateway code those files lean on, which is NOT read (the owner
+  is asked; the recommendation is to read none).
+- **This sprint's extra rules (the owner, 2026-11-29):** keep the code as
+  small and simple as the spec allows, and each reviewer checks specifically
+  for unnecessary code; never wait for the owner (questions go to "Waiting
+  for you"); page parts not in the mock are sketched first and built behind
+  the scenes meanwhile; hand over at 80% of the context; check the weekly
+  usage before each milestone and stop safely at 95%.
+- Milestones done: none yet (see SPRINT-20-BUILDS.md once it exists).
 
 ## Done in sprint 19 (build notes in SPRINT-19-BUILDS.md)
 
@@ -65,11 +84,13 @@ Recorded in the plans' rulings and Done sections; the main ones:
 
 ## How the conductor works (keep doing this)
 
-- Helper rules and the push script are in this session's scratchpad:
+- Helper rules and the push script are in sprint 20's scratchpad:
+  `C:\Users\CLEANR~1\AppData\Local\Temp\claude\c1cf0170b4415f4d\10f8a8f2-6ae6-462b-8831-6395a53150aa\scratchpad\`
+  (`helper-rules.md`, which says sprint 20 and holds the R-95 rules, and
+  `push.sh`). Copy both into the new scratchpad and change the sprint
+  number. If that folder is gone, sprint 19's copies are in
   `C:\Users\CLEANR~1\AppData\Local\Temp\claude\48ab2436f134f3cc\9587626b-57ff-4dce-8862-dc00a3995764\scratchpad\`
-  (`helper-rules.md`, which says sprint 19, and `push.sh`). Copy both into
-  the new scratchpad and change "sprint 19"/"19.N" to 20. If that folder is
-  gone, older copies are in
+  and older ones in
   `C:\Users\cleanroom\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_8bbc303f-167f-4c1d-9d5a-28af70de52e8\`;
   then add this sprint's rules by hand: run `npm run test:unit` after any
   route change (`web/tests/try-it-guard.test.ts` lists every route's Try it

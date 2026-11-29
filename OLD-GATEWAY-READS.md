@@ -5,11 +5,268 @@ The one exception to the start-fresh rule (CLAUDE.md; the owner,
 paths listed in R-95 may be read and ported, from `cppalliance/runvil-gateway`
 at commit `52fd92dbf53d3f5f513ceb8cb05ddfd51de1688d`, and nothing else.
 Every file read is listed here, by path, with the commit it was read at.
-Before reading anything when dictation starts, the files outside those paths
-that the R-95 code names or depends on are listed for the owner, and none of
-them is read without the owner's OK.
 
-Nothing has been read yet.
+## How they were fetched (sprint 20, 2026-11-29)
 
-| # | Path | Commit | Read on | Why |
+Only R-95's paths were fetched, without signing in, at that commit (a git
+"sparse" fetch that downloads the contents of the listed paths only): 226
+files, the number R-95 gives (202 in `crates/gateway/stt/`, 15 in
+`realtime_stt/`, 9 single files). No other file's contents were
+downloaded, and the old Gateway's file list was never shown or read. The
+copy is in `C:\Users\cleanroom\Documents\old-gateway-r95\`, outside this
+repo and never committed; helpers read the old code only there.
+
+## Named by those files, but NOT read (asked of the owner, 2026-11-29)
+
+The R-95 files use or mention these other parts of the old Gateway. R-95
+says they are not read; the owner is asked before any of them is. Until
+then, and by default for good, what they did is written fresh from the spec
+and this repo's own code.
+
+| # | What the R-95 files lean on | Named as | Read? |
+|---|---|---|---|
+| 1 | The old settings code around `stt.rs` (the whole settings file's reader, profile names) | `gateway-config`: `Config`, `Config::from_toml_str`, `ProfileName`; the file that includes `stt.rs` | No |
+| 2 | The old download and cache code, and the module `whisper_rows.rs` and `whisper_auto.rs` sit in | `gateway-local`: `LocalError`, `artifacts::ArtifactStore`, `resolve_cache_root`; the `assets` module's `ArchiveKind`, `ArchiveRef`, `WhisperAsset`, `WHISPER_ASSETS`, `CudaMachine`, `NvidiaProbe`, `cuda_visible_devices_hides_every_gpu`, `libstdcxx_defines` | No |
+| 3 | The old progress reporting | `gateway-progress`: `Activity`, `ProgressHub` | No |
+| 4 | The old error shape for answers | `gateway-protocol`: `wire::ErrorEnvelope` | No |
+| 5 | The old build tool that limits file sizes | `build-ceiling` (each of the four `build.rs` files calls it) | No |
+| 6 | The old Gateway's main program, which the start-up and whole-Gateway tests drive | `gateway`: `Gateway`, `ProfilesContext`, `commands::Command`, `error::GatewayError`, `error::error_chain`, `test_support` (`AdminPaths`, `GatedConstructionFactory`, `arm_boot_speech`, `boot_state_with_paths`, `fake_chat_backend`, `serve_state`, `wait_until`), the `boot` and `runner` modules that include the tests, `tests/it/main.rs`, `tests/it/support` (`TestServer`, `PHASE_TIMEOUT`, `send_within`) | No |
+| 7 | The old workspace file that sets library versions and lint rules for the four voice crates | the root `Cargo.toml` (the `workspace = true` lines) | No |
+| 8 | A recording file mentioned in a comment | `crates/gateway/capture.json` | No |
+
+The two workflow files name only public GitHub actions and whisper.cpp's own
+public source (MIT), nothing else of the old Gateway.
+
+## Files read
+
+All 226 were fetched on 2026-11-29 at commit `52fd92d`. "Read by" is filled
+when a session first opens the file (the milestone that read it).
+
+| # | Path | Commit | Fetched | Read by |
 |---|---|---|---|---|
+| 1 | `.github/workflows/stt-miri.yml` | `52fd92d` | 2026-11-29 | |
+| 2 | `.github/workflows/whisper-lib.yml` | `52fd92d` | 2026-11-29 | |
+| 3 | `crates/gateway/app/src/boot/boot_speech_tests-persistence.rs` | `52fd92d` | 2026-11-29 | |
+| 4 | `crates/gateway/app/src/boot/boot_speech_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 5 | `crates/gateway/app/src/runner/stt_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 6 | `crates/gateway/app/tests/it/realtime_stt.rs` | `52fd92d` | 2026-11-29 | |
+| 7 | `crates/gateway/app/tests/it/realtime_stt/authentication.rs` | `52fd92d` | 2026-11-29 | |
+| 8 | `crates/gateway/app/tests/it/realtime_stt/canonical_sequence.rs` | `52fd92d` | 2026-11-29 | |
+| 9 | `crates/gateway/app/tests/it/realtime_stt/capacity.rs` | `52fd92d` | 2026-11-29 | |
+| 10 | `crates/gateway/app/tests/it/realtime_stt/capture.rs` | `52fd92d` | 2026-11-29 | |
+| 11 | `crates/gateway/app/tests/it/realtime_stt/estimated_overlap.rs` | `52fd92d` | 2026-11-29 | |
+| 12 | `crates/gateway/app/tests/it/realtime_stt/hour.rs` | `52fd92d` | 2026-11-29 | |
+| 13 | `crates/gateway/app/tests/it/realtime_stt/lifecycle.rs` | `52fd92d` | 2026-11-29 | |
+| 14 | `crates/gateway/app/tests/it/realtime_stt/live_prefix.rs` | `52fd92d` | 2026-11-29 | |
+| 15 | `crates/gateway/app/tests/it/realtime_stt/native.rs` | `52fd92d` | 2026-11-29 | |
+| 16 | `crates/gateway/app/tests/it/realtime_stt/noise.rs` | `52fd92d` | 2026-11-29 | |
+| 17 | `crates/gateway/app/tests/it/realtime_stt/overload.rs` | `52fd92d` | 2026-11-29 | |
+| 18 | `crates/gateway/app/tests/it/realtime_stt/protocol.rs` | `52fd92d` | 2026-11-29 | |
+| 19 | `crates/gateway/app/tests/it/realtime_stt/recovery.rs` | `52fd92d` | 2026-11-29 | |
+| 20 | `crates/gateway/app/tests/it/realtime_stt/scheduling.rs` | `52fd92d` | 2026-11-29 | |
+| 21 | `crates/gateway/app/tests/it/realtime_stt/window_revision.rs` | `52fd92d` | 2026-11-29 | |
+| 22 | `crates/gateway/config/src/config/stt.rs` | `52fd92d` | 2026-11-29 | |
+| 23 | `crates/gateway/local/src/artifacts/assets/whisper_auto.rs` | `52fd92d` | 2026-11-29 | |
+| 24 | `crates/gateway/local/src/artifacts/assets/whisper_rows.rs` | `52fd92d` | 2026-11-29 | |
+| 25 | `crates/gateway/stt/README.md` | `52fd92d` | 2026-11-29 | |
+| 26 | `crates/gateway/stt/api/Cargo.toml` | `52fd92d` | 2026-11-29 | |
+| 27 | `crates/gateway/stt/api/build.rs` | `52fd92d` | 2026-11-29 | |
+| 28 | `crates/gateway/stt/api/src/admission.rs` | `52fd92d` | 2026-11-29 | |
+| 29 | `crates/gateway/stt/api/src/artifacts-silero.rs` | `52fd92d` | 2026-11-29 | |
+| 30 | `crates/gateway/stt/api/src/artifacts-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 31 | `crates/gateway/stt/api/src/artifacts.rs` | `52fd92d` | 2026-11-29 | |
+| 32 | `crates/gateway/stt/api/src/audio-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 33 | `crates/gateway/stt/api/src/audio.rs` | `52fd92d` | 2026-11-29 | |
+| 34 | `crates/gateway/stt/api/src/batch-native-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 35 | `crates/gateway/stt/api/src/batch-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 36 | `crates/gateway/stt/api/src/batch.rs` | `52fd92d` | 2026-11-29 | |
+| 37 | `crates/gateway/stt/api/src/generation-lease.rs` | `52fd92d` | 2026-11-29 | |
+| 38 | `crates/gateway/stt/api/src/generation-snapshot.rs` | `52fd92d` | 2026-11-29 | |
+| 39 | `crates/gateway/stt/api/src/generation.rs` | `52fd92d` | 2026-11-29 | |
+| 40 | `crates/gateway/stt/api/src/guidance-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 41 | `crates/gateway/stt/api/src/guidance.rs` | `52fd92d` | 2026-11-29 | |
+| 42 | `crates/gateway/stt/api/src/lib.rs` | `52fd92d` | 2026-11-29 | |
+| 43 | `crates/gateway/stt/api/src/model.rs` | `52fd92d` | 2026-11-29 | |
+| 44 | `crates/gateway/stt/api/src/realtime.rs` | `52fd92d` | 2026-11-29 | |
+| 45 | `crates/gateway/stt/api/src/realtime/input.rs` | `52fd92d` | 2026-11-29 | |
+| 46 | `crates/gateway/stt/api/src/realtime/item.rs` | `52fd92d` | 2026-11-29 | |
+| 47 | `crates/gateway/stt/api/src/realtime/query.rs` | `52fd92d` | 2026-11-29 | |
+| 48 | `crates/gateway/stt/api/src/realtime/registry.rs` | `52fd92d` | 2026-11-29 | |
+| 49 | `crates/gateway/stt/api/src/realtime/result_mailbox.rs` | `52fd92d` | 2026-11-29 | |
+| 50 | `crates/gateway/stt/api/src/realtime/route-errors.rs` | `52fd92d` | 2026-11-29 | |
+| 51 | `crates/gateway/stt/api/src/realtime/route-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 52 | `crates/gateway/stt/api/src/realtime/route.rs` | `52fd92d` | 2026-11-29 | |
+| 53 | `crates/gateway/stt/api/src/realtime/session.rs` | `52fd92d` | 2026-11-29 | |
+| 54 | `crates/gateway/stt/api/src/realtime/session/items-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 55 | `crates/gateway/stt/api/src/realtime/session/items.rs` | `52fd92d` | 2026-11-29 | |
+| 56 | `crates/gateway/stt/api/src/realtime/session/route-tests-interim.rs` | `52fd92d` | 2026-11-29 | |
+| 57 | `crates/gateway/stt/api/src/realtime/session/route-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 58 | `crates/gateway/stt/api/src/realtime/session/route.rs` | `52fd92d` | 2026-11-29 | |
+| 59 | `crates/gateway/stt/api/src/realtime/session/state.rs` | `52fd92d` | 2026-11-29 | |
+| 60 | `crates/gateway/stt/api/src/realtime/session/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 61 | `crates/gateway/stt/api/src/realtime/wire.rs` | `52fd92d` | 2026-11-29 | |
+| 62 | `crates/gateway/stt/api/src/realtime/wire/client.rs` | `52fd92d` | 2026-11-29 | |
+| 63 | `crates/gateway/stt/api/src/realtime/wire/server-events.rs` | `52fd92d` | 2026-11-29 | |
+| 64 | `crates/gateway/stt/api/src/realtime/wire/server.rs` | `52fd92d` | 2026-11-29 | |
+| 65 | `crates/gateway/stt/api/src/realtime/wire/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 66 | `crates/gateway/stt/api/src/realtime/wire/vocabulary.rs` | `52fd92d` | 2026-11-29 | |
+| 67 | `crates/gateway/stt/api/src/segment.rs` | `52fd92d` | 2026-11-29 | |
+| 68 | `crates/gateway/stt/api/src/segment/boundary.rs` | `52fd92d` | 2026-11-29 | |
+| 69 | `crates/gateway/stt/api/src/segment/endpoint-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 70 | `crates/gateway/stt/api/src/segment/endpoint.rs` | `52fd92d` | 2026-11-29 | |
+| 71 | `crates/gateway/stt/api/src/segment/tests-pause.rs` | `52fd92d` | 2026-11-29 | |
+| 72 | `crates/gateway/stt/api/src/segment/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 73 | `crates/gateway/stt/api/src/service.rs` | `52fd92d` | 2026-11-29 | |
+| 74 | `crates/gateway/stt/api/src/status.rs` | `52fd92d` | 2026-11-29 | |
+| 75 | `crates/gateway/stt/api/src/take.rs` | `52fd92d` | 2026-11-29 | |
+| 76 | `crates/gateway/stt/api/src/take/agreement-final-overlap-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 77 | `crates/gateway/stt/api/src/take/agreement-final-overlap.rs` | `52fd92d` | 2026-11-29 | |
+| 78 | `crates/gateway/stt/api/src/take/agreement-projection.rs` | `52fd92d` | 2026-11-29 | |
+| 79 | `crates/gateway/stt/api/src/take/agreement.rs` | `52fd92d` | 2026-11-29 | |
+| 80 | `crates/gateway/stt/api/src/take/detector_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 81 | `crates/gateway/stt/api/src/take/final_decode.rs` | `52fd92d` | 2026-11-29 | |
+| 82 | `crates/gateway/stt/api/src/take/final_outcome.rs` | `52fd92d` | 2026-11-29 | |
+| 83 | `crates/gateway/stt/api/src/take/finalization.rs` | `52fd92d` | 2026-11-29 | |
+| 84 | `crates/gateway/stt/api/src/take/finalization/release_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 85 | `crates/gateway/stt/api/src/take/finalization/retry.rs` | `52fd92d` | 2026-11-29 | |
+| 86 | `crates/gateway/stt/api/src/take/finalization/short_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 87 | `crates/gateway/stt/api/src/take/finalization/speech_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 88 | `crates/gateway/stt/api/src/take/finalization/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 89 | `crates/gateway/stt/api/src/take/interim-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 90 | `crates/gateway/stt/api/src/take/interim.rs` | `52fd92d` | 2026-11-29 | |
+| 91 | `crates/gateway/stt/api/src/take/live_prefix.rs` | `52fd92d` | 2026-11-29 | |
+| 92 | `crates/gateway/stt/api/src/take/pcm-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 93 | `crates/gateway/stt/api/src/take/pcm.rs` | `52fd92d` | 2026-11-29 | |
+| 94 | `crates/gateway/stt/api/src/take/state.rs` | `52fd92d` | 2026-11-29 | |
+| 95 | `crates/gateway/stt/api/src/take/state/alignment_tests-adversaries.rs` | `52fd92d` | 2026-11-29 | |
+| 96 | `crates/gateway/stt/api/src/take/state/alignment_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 97 | `crates/gateway/stt/api/src/take/state/reconcile.rs` | `52fd92d` | 2026-11-29 | |
+| 98 | `crates/gateway/stt/api/src/take/state/tests-live-prefix.rs` | `52fd92d` | 2026-11-29 | |
+| 99 | `crates/gateway/stt/api/src/take/state/tests-rewrite.rs` | `52fd92d` | 2026-11-29 | |
+| 100 | `crates/gateway/stt/api/src/take/state/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 101 | `crates/gateway/stt/api/src/take/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 102 | `crates/gateway/stt/api/src/take/text.rs` | `52fd92d` | 2026-11-29 | |
+| 103 | `crates/gateway/stt/api/src/take/window.rs` | `52fd92d` | 2026-11-29 | |
+| 104 | `crates/gateway/stt/api/src/take/window/commit_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 105 | `crates/gateway/stt/api/src/take/window/echo.rs` | `52fd92d` | 2026-11-29 | |
+| 106 | `crates/gateway/stt/api/src/take/window/evidence.rs` | `52fd92d` | 2026-11-29 | |
+| 107 | `crates/gateway/stt/api/src/take/window/live_prefix_tests.rs` | `52fd92d` | 2026-11-29 | |
+| 108 | `crates/gateway/stt/api/src/take/window/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 109 | `crates/gateway/stt/api/src/test_fixtures.rs` | `52fd92d` | 2026-11-29 | |
+| 110 | `crates/gateway/stt/api/src/test_fixtures/generation.rs` | `52fd92d` | 2026-11-29 | |
+| 111 | `crates/gateway/stt/api/src/test_fixtures/hour.rs` | `52fd92d` | 2026-11-29 | |
+| 112 | `crates/gateway/stt/api/src/test_fixtures/native.rs` | `52fd92d` | 2026-11-29 | |
+| 113 | `crates/gateway/stt/api/src/test_fixtures/replay-script.rs` | `52fd92d` | 2026-11-29 | |
+| 114 | `crates/gateway/stt/api/src/test_fixtures/replay.rs` | `52fd92d` | 2026-11-29 | |
+| 115 | `crates/gateway/stt/api/src/test_fixtures/segment.rs` | `52fd92d` | 2026-11-29 | |
+| 116 | `crates/gateway/stt/api/src/test_fixtures/session.rs` | `52fd92d` | 2026-11-29 | |
+| 117 | `crates/gateway/stt/api/src/test_fixtures/silero.rs` | `52fd92d` | 2026-11-29 | |
+| 118 | `crates/gateway/stt/api/src/test_fixtures/warnings.rs` | `52fd92d` | 2026-11-29 | |
+| 119 | `crates/gateway/stt/api/tests/common/mod.rs` | `52fd92d` | 2026-11-29 | |
+| 120 | `crates/gateway/stt/api/tests/common/native_runtime.rs` | `52fd92d` | 2026-11-29 | |
+| 121 | `crates/gateway/stt/api/tests/fixtures/audio/pcm16le-24khz.json` | `52fd92d` | 2026-11-29 | |
+| 122 | `crates/gateway/stt/api/tests/fixtures/realtime/client-events.json` | `52fd92d` | 2026-11-29 | |
+| 123 | `crates/gateway/stt/api/tests/fixtures/realtime/effective-sessions.json` | `52fd92d` | 2026-11-29 | |
+| 124 | `crates/gateway/stt/api/tests/fixtures/realtime/invalid-sequences.json` | `52fd92d` | 2026-11-29 | |
+| 125 | `crates/gateway/stt/api/tests/fixtures/realtime/server-events.json` | `52fd92d` | 2026-11-29 | |
+| 126 | `crates/gateway/stt/api/tests/fixtures/realtime/valid-sequences.json` | `52fd92d` | 2026-11-29 | |
+| 127 | `crates/gateway/stt/api/tests/fixtures/replay/baseline.json` | `52fd92d` | 2026-11-29 | |
+| 128 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native-recaptured.json` | `52fd92d` | 2026-11-29 | |
+| 129 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native-recaptured.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 130 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native.json` | `52fd92d` | 2026-11-29 | |
+| 131 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 132 | `crates/gateway/stt/api/tests/fixtures/replay/metrics.json` | `52fd92d` | 2026-11-29 | |
+| 133 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-agreed-shrink.json` | `52fd92d` | 2026-11-29 | |
+| 134 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-agreed-shrink.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 135 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-final-word.json` | `52fd92d` | 2026-11-29 | |
+| 136 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-final-word.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 137 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-punctuation-case.json` | `52fd92d` | 2026-11-29 | |
+| 138 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-punctuation-case.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 139 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-short-word-final.json` | `52fd92d` | 2026-11-29 | |
+| 140 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-short-word-final.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 141 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-silence-short-word.json` | `52fd92d` | 2026-11-29 | |
+| 142 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-silence-short-word.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 143 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-skipped-word-then-speech.json` | `52fd92d` | 2026-11-29 | |
+| 144 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-skipped-word-then-speech.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 145 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-sliding-window.json` | `52fd92d` | 2026-11-29 | |
+| 146 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-sliding-window.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 147 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-trailing-echo-same-pass.json` | `52fd92d` | 2026-11-29 | |
+| 148 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-trailing-echo-same-pass.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 149 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-trailing-echo.json` | `52fd92d` | 2026-11-29 | |
+| 150 | `crates/gateway/stt/api/tests/fixtures/replay/scripted-trailing-echo.snapshots.json` | `52fd92d` | 2026-11-29 | |
+| 151 | `crates/gateway/stt/api/tests/it/batch.rs` | `52fd92d` | 2026-11-29 | |
+| 152 | `crates/gateway/stt/api/tests/it/generation.rs` | `52fd92d` | 2026-11-29 | |
+| 153 | `crates/gateway/stt/api/tests/it/initial_load.rs` | `52fd92d` | 2026-11-29 | |
+| 154 | `crates/gateway/stt/api/tests/it/long_speech.rs` | `52fd92d` | 2026-11-29 | |
+| 155 | `crates/gateway/stt/api/tests/it/main.rs` | `52fd92d` | 2026-11-29 | |
+| 156 | `crates/gateway/stt/api/tests/it/native_session.rs` | `52fd92d` | 2026-11-29 | |
+| 157 | `crates/gateway/stt/api/tests/it/native_session/audio.rs` | `52fd92d` | 2026-11-29 | |
+| 158 | `crates/gateway/stt/api/tests/it/realtime_fixtures.rs` | `52fd92d` | 2026-11-29 | |
+| 159 | `crates/gateway/stt/api/tests/it/realtime_fixtures/events.rs` | `52fd92d` | 2026-11-29 | |
+| 160 | `crates/gateway/stt/api/tests/it/realtime_fixtures/sequences.rs` | `52fd92d` | 2026-11-29 | |
+| 161 | `crates/gateway/stt/api/tests/it/realtime_forced_windows.rs` | `52fd92d` | 2026-11-29 | |
+| 162 | `crates/gateway/stt/api/tests/it/realtime_forced_windows/hour.rs` | `52fd92d` | 2026-11-29 | |
+| 163 | `crates/gateway/stt/api/tests/it/realtime_session.rs` | `52fd92d` | 2026-11-29 | |
+| 164 | `crates/gateway/stt/api/tests/it/realtime_session/commit.rs` | `52fd92d` | 2026-11-29 | |
+| 165 | `crates/gateway/stt/api/tests/it/realtime_session/end_session.rs` | `52fd92d` | 2026-11-29 | |
+| 166 | `crates/gateway/stt/api/tests/it/realtime_session/finalization.rs` | `52fd92d` | 2026-11-29 | |
+| 167 | `crates/gateway/stt/api/tests/it/realtime_session/interim.rs` | `52fd92d` | 2026-11-29 | |
+| 168 | `crates/gateway/stt/api/tests/it/realtime_session/lifecycle.rs` | `52fd92d` | 2026-11-29 | |
+| 169 | `crates/gateway/stt/api/tests/it/replay.rs` | `52fd92d` | 2026-11-29 | |
+| 170 | `crates/gateway/stt/api/tests/it/replay/metrics.rs` | `52fd92d` | 2026-11-29 | |
+| 171 | `crates/gateway/stt/api/tests/it/replay/native_capture.rs` | `52fd92d` | 2026-11-29 | |
+| 172 | `crates/gateway/stt/api/tests/it/replay/native_capture/recording.rs` | `52fd92d` | 2026-11-29 | |
+| 173 | `crates/gateway/stt/api/tests/it/replay/repeats.rs` | `52fd92d` | 2026-11-29 | |
+| 174 | `crates/gateway/stt/api/tests/it/service.rs` | `52fd92d` | 2026-11-29 | |
+| 175 | `crates/gateway/stt/backend-whisper/Cargo.toml` | `52fd92d` | 2026-11-29 | |
+| 176 | `crates/gateway/stt/backend-whisper/build.rs` | `52fd92d` | 2026-11-29 | |
+| 177 | `crates/gateway/stt/backend-whisper/src/config.rs` | `52fd92d` | 2026-11-29 | |
+| 178 | `crates/gateway/stt/backend-whisper/src/guard.rs` | `52fd92d` | 2026-11-29 | |
+| 179 | `crates/gateway/stt/backend-whisper/src/lib.rs` | `52fd92d` | 2026-11-29 | |
+| 180 | `crates/gateway/stt/backend-whisper/src/model-warm-up.rs` | `52fd92d` | 2026-11-29 | |
+| 181 | `crates/gateway/stt/backend-whisper/src/model.rs` | `52fd92d` | 2026-11-29 | |
+| 182 | `crates/gateway/stt/backend-whisper/src/profile.rs` | `52fd92d` | 2026-11-29 | |
+| 183 | `crates/gateway/stt/backend-whisper/src/prompt.rs` | `52fd92d` | 2026-11-29 | |
+| 184 | `crates/gateway/stt/backend-whisper/src/silero.rs` | `52fd92d` | 2026-11-29 | |
+| 185 | `crates/gateway/stt/backend-whisper/src/words.rs` | `52fd92d` | 2026-11-29 | |
+| 186 | `crates/gateway/stt/backend-whisper/tests/common/mod.rs` | `52fd92d` | 2026-11-29 | |
+| 187 | `crates/gateway/stt/backend-whisper/tests/native_interim_timing.rs` | `52fd92d` | 2026-11-29 | |
+| 188 | `crates/gateway/stt/backend-whisper/tests/native_silero.rs` | `52fd92d` | 2026-11-29 | |
+| 189 | `crates/gateway/stt/backend-whisper/tests/native_warm_up.rs` | `52fd92d` | 2026-11-29 | |
+| 190 | `crates/gateway/stt/backend-whisper/tests/native_whisper.rs` | `52fd92d` | 2026-11-29 | |
+| 191 | `crates/gateway/stt/engine/AGENTS.md` | `52fd92d` | 2026-11-29 | |
+| 192 | `crates/gateway/stt/engine/Cargo.toml` | `52fd92d` | 2026-11-29 | |
+| 193 | `crates/gateway/stt/engine/build.rs` | `52fd92d` | 2026-11-29 | |
+| 194 | `crates/gateway/stt/engine/src/decoder.rs` | `52fd92d` | 2026-11-29 | |
+| 195 | `crates/gateway/stt/engine/src/detector.rs` | `52fd92d` | 2026-11-29 | |
+| 196 | `crates/gateway/stt/engine/src/engine.rs` | `52fd92d` | 2026-11-29 | |
+| 197 | `crates/gateway/stt/engine/src/error.rs` | `52fd92d` | 2026-11-29 | |
+| 198 | `crates/gateway/stt/engine/src/lib.rs` | `52fd92d` | 2026-11-29 | |
+| 199 | `crates/gateway/stt/engine/src/policy.rs` | `52fd92d` | 2026-11-29 | |
+| 200 | `crates/gateway/stt/engine/src/startup.rs` | `52fd92d` | 2026-11-29 | |
+| 201 | `crates/gateway/stt/engine/src/test_fixtures.rs` | `52fd92d` | 2026-11-29 | |
+| 202 | `crates/gateway/stt/engine/src/test_fixtures/detector.rs` | `52fd92d` | 2026-11-29 | |
+| 203 | `crates/gateway/stt/engine/src/test_fixtures/native.rs` | `52fd92d` | 2026-11-29 | |
+| 204 | `crates/gateway/stt/engine/src/test_fixtures/scenarios.rs` | `52fd92d` | 2026-11-29 | |
+| 205 | `crates/gateway/stt/engine/src/test_fixtures/tests-scenario-cleanup-construction.rs` | `52fd92d` | 2026-11-29 | |
+| 206 | `crates/gateway/stt/engine/src/test_fixtures/tests-scenario-cleanup-decode.rs` | `52fd92d` | 2026-11-29 | |
+| 207 | `crates/gateway/stt/engine/src/test_fixtures/tests-scenario-cleanup.rs` | `52fd92d` | 2026-11-29 | |
+| 208 | `crates/gateway/stt/engine/src/test_fixtures/tests.rs` | `52fd92d` | 2026-11-29 | |
+| 209 | `crates/gateway/stt/engine/src/translation.rs` | `52fd92d` | 2026-11-29 | |
+| 210 | `crates/gateway/stt/engine/src/worker-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 211 | `crates/gateway/stt/engine/src/worker.rs` | `52fd92d` | 2026-11-29 | |
+| 212 | `crates/gateway/stt/engine/tests/engine_contract.rs` | `52fd92d` | 2026-11-29 | |
+| 213 | `crates/gateway/stt/engine/tests/feature_boundary.rs` | `52fd92d` | 2026-11-29 | |
+| 214 | `crates/gateway/stt/engine/tests/startup_cleanup.rs` | `52fd92d` | 2026-11-29 | |
+| 215 | `crates/gateway/stt/whisper-ffi/AGENTS.md` | `52fd92d` | 2026-11-29 | |
+| 216 | `crates/gateway/stt/whisper-ffi/Cargo.toml` | `52fd92d` | 2026-11-29 | |
+| 217 | `crates/gateway/stt/whisper-ffi/build.rs` | `52fd92d` | 2026-11-29 | |
+| 218 | `crates/gateway/stt/whisper-ffi/src/context.rs` | `52fd92d` | 2026-11-29 | |
+| 219 | `crates/gateway/stt/whisper-ffi/src/error.rs` | `52fd92d` | 2026-11-29 | |
+| 220 | `crates/gateway/stt/whisper-ffi/src/lib.rs` | `52fd92d` | 2026-11-29 | |
+| 221 | `crates/gateway/stt/whisper-ffi/src/library.rs` | `52fd92d` | 2026-11-29 | |
+| 222 | `crates/gateway/stt/whisper-ffi/src/log.rs` | `52fd92d` | 2026-11-29 | |
+| 223 | `crates/gateway/stt/whisper-ffi/src/params.rs` | `52fd92d` | 2026-11-29 | |
+| 224 | `crates/gateway/stt/whisper-ffi/src/raw.rs` | `52fd92d` | 2026-11-29 | |
+| 225 | `crates/gateway/stt/whisper-ffi/src/vad-tests.rs` | `52fd92d` | 2026-11-29 | |
+| 226 | `crates/gateway/stt/whisper-ffi/src/vad.rs` | `52fd92d` | 2026-11-29 | |

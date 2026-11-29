@@ -40,11 +40,21 @@ updated. It follows the items of "A. Opus work" below.
   feature 12 in 19.3 to 19.9 (PLAN-12.md, with a real-model check); feature
   14 in 19.10 to 19.14 (PLAN-14.md, with a real-model check); the two web
   search leftovers in 19.15 (PLAN-31.md).
-- **Sprint 20, Vinnie's extras:** 39 Agent tools (12), plus the Gateway
-  screen under Settings with the Stop button (part of 35).
-- **Sprint 21, quality check:** 42 the spec's "later" checks (13) and the
+- **Order change (the owner, 2026-11-29):** dictation comes next, with
+  Vinnie's voice code (spec D-153, R-95; CLAUDE.md's one exception to start
+  fresh), then Gemini; the three sprints that were 20 to 22 follow as 22 to
+  24. Dictation (B.14 below) and Gemini (B.1) leave the Fable list's order.
+- **Sprint 20, dictation:** 32 Dictation (live transcription), ported from
+  Vinnie's voice code (PLAN-32.md), with 37's speech-model entries
+  (E-1.13).
+- **Sprint 21, Gemini:** 29a-3 Online providers, Gemini, with its
+  translation.
+- **Sprint 22, Vinnie's extras:** 39 Agent tools (12), plus the General
+  screen under Settings (the Gateway screen, renamed by decision 622) with
+  the Stop button (part of 35).
+- **Sprint 23, quality check:** 42 the spec's "later" checks (13) and the
   old bugs' third check (15).
-- **Sprint 22, installer:** the swap installer's last part (14).
+- **Sprint 24, installer:** the swap installer's last part (14).
 
 ## The order from 2026-11-26: Opus work first, then Fable work
 
@@ -107,7 +117,8 @@ page first. Logs and Profiles are sketched early, while 7a and 7b are built.
 **B. Fable work** (in this order; the Opus-suited items marked † are here
 only because they need Fable work first)
 1. 29a-3 Online providers, Gemini, with its translation (Gemini works
-   meanwhile through its OpenAI-style connection).
+   meanwhile through its OpenAI-style connection). Moved up to sprint 21
+   (the owner, 2026-11-29).
 2. 11 Loading and unloading, the rest (several models, idle unload).
 3. 21 Embeddings and rerank † (needs 11 and 12).
 4. 23 Downloads, the rest † (needs 11 and 22; with S-19.19).
@@ -121,7 +132,8 @@ only because they need Fable work first)
     14's routes and use 18's request ids).
 12. 19 Pictures, audio and video.
 13. 20 Adapters and helper models (needs 23).
-14. 32 Dictation (needs 23).
+14. 32 Dictation (needs 23). Moved up to sprint 20 (the owner,
+    2026-11-29); what it needs of 23 is checked in PLAN-32.md.
 15. 33 Other engines: SGLang, vLLM, AMD NPU (needs 23 and 28).
 16. 36 Local and Discover extras † (needs 21).
 17. 40 Linux and macOS † (needs most of the other features).
