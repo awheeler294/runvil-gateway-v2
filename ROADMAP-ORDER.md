@@ -36,8 +36,10 @@ updated. It follows the items of "A. Opus work" below.
   built), then 19.2 the llama.cpp download tightened like cloudflared's.
 - **Sprint 19, models and requests:** 12 per-model load settings (9),
   14 more chat routes (10), and the two web search leftovers (7e).
-  Done by the day session of 2026-11-28: 19.1, 19.2 and 19.3 (the first of
-  feature 12's six, PLAN-12.md); the rest continues at 19.4 (HANDOFF.md).
+  **Done 2026-11-29 (milestones 19.1 to 19.15):** 19.1 and 19.2 as above;
+  feature 12 in 19.3 to 19.9 (PLAN-12.md, with a real-model check); feature
+  14 in 19.10 to 19.14 (PLAN-14.md, with a real-model check); the two web
+  search leftovers in 19.15 (PLAN-31.md).
 - **Sprint 20, Vinnie's extras:** 39 Agent tools (12), plus the Gateway
   screen under Settings with the Stop button (part of 35).
 - **Sprint 21, quality check:** 42 the spec's "later" checks (13) and the

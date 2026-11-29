@@ -112,17 +112,17 @@ async fn s23_9_c6_1_a_search_gives_the_cleaned_reply() {
     let heads = heads.lock().unwrap();
     assert_eq!(heads.len(), 1);
     assert!(
-        heads[0].starts_with("GET /web/search?q=rust+news&count=15 "),
+        heads[0].starts_with("GET /web/search?q=rust+news&count=15&extra_snippets=true "),
         "{}",
         heads[0]
     );
 }
 
 #[tokio::test]
-async fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
-    // Milestone 16.38: Brave's `title`, `description` and `extra_snippets`,
-    // cleaned by step 4 (markup, spaces, references, lengths). Age and
-    // Brave's own site name are not read (the page names neither).
+async fn s23_9_c6_1_titles_descriptions_snippets_age_and_site_name_come_back_cleaned() {
+    // Milestones 16.38 and 19.15: Brave's `title`, `description`,
+    // `extra_snippets`, `age` and `profile.name`, cleaned by step 4
+    // (markup, spaces, references, lengths).
     let long_title = "T".repeat(600);
     let snippets: Vec<String> = (0..10).map(|n| format!("<i>s{n}</i>")).collect();
     let body = json!({"web": {"results": [
@@ -131,8 +131,8 @@ async fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
             "url": "https://a.example/1",
             "description": "The <strong>Rust</strong> language &#39;24&hellip;",
             "extra_snippets": snippets,
-            "age": "2 days ago",
-            "profile": {"name": "A Example"},
+            "age": " 2 <i>days</i>  ago ",
+            "profile": {"name": "A &amp; Example"},
         },
         {"title": long_title, "url": "https://b.example/2", "description": "d".repeat(5000),
          "extra_snippets": ["x".repeat(2000)]},
@@ -145,8 +145,8 @@ async fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
     assert_eq!(
         reply["results"][0],
         json!({"title": "Rust & you", "url": "https://a.example/1",
-               "description": "The Rust language '24\u{2026}", "site_name": "a.example",
-               "extra_snippets": first})
+               "description": "The Rust language '24\u{2026}", "age": "2 days ago",
+               "site_name": "A & Example", "extra_snippets": first})
     );
     let second = &reply["results"][1];
     assert_eq!(second["title"], "T".repeat(512));

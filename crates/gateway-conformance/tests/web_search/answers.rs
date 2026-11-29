@@ -114,7 +114,7 @@ fn s23_9_c6_1_s3_15_a_search_is_answered_through_the_provider_with_its_key() {
     assert_eq!(sent[0].method, "GET");
     assert_eq!(
         sent[0].target,
-        "/res/v1/web/search?q=rust+news&count=9&freshness=pw&safesearch=moderate&country=DE&search_lang=de"
+        "/res/v1/web/search?q=rust+news&count=9&freshness=pw&safesearch=moderate&country=DE&search_lang=de&extra_snippets=true"
     );
     assert_eq!(sent[0].header("x-subscription-token"), Some(SEARCH_KEY));
     // The Gateway's own key and the caller's headers are not passed on.
@@ -144,7 +144,7 @@ fn s23_9_the_provider_is_never_asked_for_more_than_20_results() {
         30
     );
     assert!(
-        setup.sent()[0].target.ends_with("&count=20"),
+        setup.sent()[0].target.contains("&count=20&"),
         "{}",
         setup.sent()[0].target
     );
@@ -238,11 +238,12 @@ fn s23_8_s2_9_s2_13_s3_15_a_section_and_key_staged_take_effect_at_apply_and_the_
 }
 
 #[test]
-fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
-    // Milestone 16.38: Brave's `title`, `description` and `extra_snippets`
-    // (the names on the page S-23.9 links), cleaned by step 4. The age and
-    // Brave's own site name are not read (the page names neither): a
-    // result's `age` is left out and `site_name` is its link's host.
+fn s23_9_c6_1_titles_descriptions_snippets_age_and_site_name_come_back_cleaned() {
+    // Milestones 16.38 and 19.15: Brave's `title`, `description`,
+    // `extra_snippets`, `age` and `profile.name`, cleaned by step 4. The
+    // fake, like Brave, sends snippets only when asked with
+    // `extra_snippets=true` (decision 531). With no `profile.name`,
+    // `site_name` is the link's host (decision 495).
     let snippets: Vec<String> = (0..10).map(|n| format!("<i>s{n}</i>")).collect();
     let mut first = brave_result(
         "https://news.example/a",
@@ -251,14 +252,16 @@ fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
         &[],
     );
     first["extra_snippets"] = json!(snippets);
-    first["age"] = json!("2 days ago");
-    first["profile"] = json!({"name": "News"});
-    let long = brave_result(
+    first["age"] = json!(" 2 <b>days</b>\n ago ");
+    first["profile"] = json!({"name": "<b>News</b> &amp; Co", "long_name": "News and Company"});
+    let mut long = brave_result(
         "https://b.example/",
         &"T".repeat(600),
         &"d".repeat(5000),
         &[&"x".repeat(2000)],
     );
+    long["age"] = json!("a".repeat(100));
+    long["profile"] = json!({"long_name": "B"});
     let setup = Setup::new("s23_9_c6_1_cleaned_text", vec![first, long], &section(""));
     let answer = setup.search_keyed(&json!({"query": "rust"}));
     assert_eq!(answer.status, 200, "{}", answer.text());
@@ -267,10 +270,10 @@ fn s23_9_c6_1_titles_descriptions_and_snippets_come_back_cleaned() {
         answer.json().unwrap(),
         json!({"query": "rust", "results": [
             {"title": "Rust & you", "url": "https://news.example/a",
-             "description": "The Rust language '24\u{2026}", "site_name": "news.example",
-             "extra_snippets": kept},
+             "description": "The Rust language '24\u{2026}", "age": "2 days ago",
+             "site_name": "News & Co", "extra_snippets": kept},
             {"title": "T".repeat(512), "url": "https://b.example/",
-             "description": "d".repeat(4096), "site_name": "b.example",
+             "description": "d".repeat(4096), "age": "a".repeat(64), "site_name": "b.example",
              "extra_snippets": ["x".repeat(1024)]},
         ]})
     );

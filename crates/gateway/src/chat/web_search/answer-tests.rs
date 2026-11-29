@@ -113,17 +113,35 @@ fn s23_9_the_title_description_and_extra_snippets_are_read_by_brave_s_names() {
 }
 
 #[test]
-fn s23_9_age_and_brave_s_site_name_are_not_read_yet() {
-    // The page S-23.9 links names no age field and no site name of
-    // Brave's own (16.38); they are not guessed, so whatever the answer
-    // holds they read as nothing and `site_name` becomes the link's host.
+fn s23_9_age_and_brave_s_site_name_are_read_from_age_and_profile_name() {
+    // Milestone 19.15 (decision 531): Brave's web search API reference
+    // names a result's age `age` and its site's name `profile.name`. The
+    // text is read as given; step 4 cleans it. `page_age`,
+    // `profile.long_name`, `meta_url` and a top-level `site_name` are not
+    // read.
     let answer = json!({"web": {"results": [{
         "url": "https://a.com/",
-        "age": "2 days ago",
+        "age": " <b>2</b> days ago ",
         "page_age": "2026-11-24",
-        "profile": {"name": "A"},
+        "profile": {"name": "A &amp; Co", "long_name": "A and Company"},
         "meta_url": {"hostname": "a.com"},
-        "site_name": "A",
+        "site_name": "Not this",
+    }]}});
+    let found = read(answer.to_string().as_bytes()).unwrap();
+    assert_eq!(
+        found,
+        [Found {
+            age: Some(" <b>2</b> days ago ".to_owned()),
+            site_name: Some("A &amp; Co".to_owned()),
+            ..Found::at("https://a.com/")
+        }]
+    );
+    // Only `page_age`, `long_name` or a top-level `site_name`: none read.
+    let answer = json!({"web": {"results": [{
+        "url": "https://a.com/",
+        "page_age": "2026-11-24",
+        "profile": {"long_name": "A and Company"},
+        "site_name": "Not this",
     }]}});
     let found = read(answer.to_string().as_bytes()).unwrap();
     assert_eq!(found, [Found::at("https://a.com/")]);
@@ -148,9 +166,16 @@ fn s23_9_a_result_with_fields_that_are_not_text_is_kept_with_them_empty() {
     assert_eq!(found[0].title, None);
     assert_eq!(found[0].description, None);
     assert_eq!(found[0].age, None);
+    assert_eq!(found[0].site_name, None);
     // Only the snippet items that are text are kept, in order.
     assert_eq!(found[0].extra_snippets, ["s"]);
-    let answer = json!({"web": {"results": [{"url": "https://a.com/", "extra_snippets": "s"}]}});
-    let found = read(answer.to_string().as_bytes()).unwrap();
-    assert_eq!(found, [Found::at("https://a.com/")]);
+    for answer in [
+        json!({"web": {"results": [{"url": "https://a.com/", "extra_snippets": "s"}]}}),
+        json!({"web": {"results": [{"url": "https://a.com/", "profile": {"name": 5}}]}}),
+        json!({"web": {"results": [{"url": "https://a.com/", "profile": ["A"]}]}}),
+        json!({"web": {"results": [{"url": "https://a.com/", "profile": null, "age": 2}]}}),
+    ] {
+        let found = read(answer.to_string().as_bytes()).unwrap();
+        assert_eq!(found, [Found::at("https://a.com/")], "{answer}");
+    }
 }

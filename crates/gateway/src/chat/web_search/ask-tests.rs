@@ -123,7 +123,7 @@ fn s23_9_s3_15_the_key_goes_only_in_x_subscription_token_with_brave_s_parameters
     assert_eq!(built.method(), "GET");
     assert_eq!(
         built.url().as_str(),
-        "https://search.example/res/v1/web/search?q=rust+news&count=12"
+        "https://search.example/res/v1/web/search?q=rust+news&count=12&extra_snippets=true"
     );
     let token = built.headers().get("x-subscription-token").unwrap();
     assert_eq!(token, KEY);
@@ -149,7 +149,9 @@ fn s23_9_s3_15_the_key_goes_only_in_x_subscription_token_with_brave_s_parameters
     let built = request(&client(), &search, KEY, &every).unwrap();
     assert_eq!(
         built.url().query(),
-        Some("q=rust+news&count=20&freshness=pw&safesearch=strict&country=DE&search_lang=de")
+        Some(
+            "q=rust+news&count=20&freshness=pw&safesearch=strict&country=DE&search_lang=de&extra_snippets=true"
+        )
     );
 }
 
@@ -171,7 +173,8 @@ async fn s23_9_one_call_to_the_provider_gives_its_results() {
     let heads = heads.lock().unwrap();
     assert_eq!(heads.len(), 1, "asked once");
     assert!(
-        heads[0].starts_with("GET /web/search?q=rust+news&count=6 HTTP/1.1\r\n"),
+        heads[0]
+            .starts_with("GET /web/search?q=rust+news&count=6&extra_snippets=true HTTP/1.1\r\n"),
         "{}",
         heads[0]
     );

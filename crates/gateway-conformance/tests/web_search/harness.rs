@@ -135,7 +135,7 @@ fn c17_1_c6_1_r31_gatewaysearch_with_every_option_gets_the_cleaned_results() {
     assert_eq!(
         sent[0].target,
         format!(
-            "{SEARCH_PATH}?q=rust+news&count=9&freshness=pw&safesearch=strict&country=DE&search_lang=de"
+            "{SEARCH_PATH}?q=rust+news&count=9&freshness=pw&safesearch=strict&country=DE&search_lang=de&extra_snippets=true"
         )
     );
     // The provider's key goes only to the provider; the Gateway's key,
@@ -173,24 +173,27 @@ fn c17_1_c6_1_r31_gatewaysearch_with_no_options_gets_the_gateway_s_defaults() {
     let sent = setup.sent();
     assert_eq!(
         sent[0].target,
-        format!("{SEARCH_PATH}?q=hi&count=20&freshness=pm&safesearch=off")
+        format!("{SEARCH_PATH}?q=hi&count=20&freshness=pm&safesearch=off&extra_snippets=true")
     );
     setup.finish();
 }
 
 #[test]
-fn c17_1_c6_1_s23_9_gatewaysearch_gets_titles_descriptions_and_snippets_cleaned() {
-    // Milestone 16.38: the fake sends Brave's named fields with markup,
-    // references and extra spaces; the client gets them cleaned. Age and
-    // Brave's own site name are not read (Brave's linked page names
-    // neither), so `site_name` is the link's host.
+fn c17_1_c6_1_s23_9_gatewaysearch_gets_titles_descriptions_snippets_age_and_site_name_cleaned() {
+    // Milestones 16.38 and 19.15: the fake sends Brave's named fields with
+    // markup, references and extra spaces; the client gets them cleaned.
+    // Brave's `age` and `profile.name` come through; with no
+    // `profile.name`, `site_name` is the link's host (decision 495).
+    let mut first = brave_result(
+        "https://news.example/a",
+        "  <b>Rust</b> &amp;\n you ",
+        "The <strong>Rust</strong> language &#39;24&hellip;",
+        &["<i>first</i>", "second &lt;3"],
+    );
+    first["age"] = json!(" 3 <i>hours</i> ago ");
+    first["profile"] = json!({"name": "News &amp; Co"});
     let results = vec![
-        brave_result(
-            "https://news.example/a",
-            "  <b>Rust</b> &amp;\n you ",
-            "The <strong>Rust</strong> language &#39;24&hellip;",
-            &["<i>first</i>", "second &lt;3"],
-        ),
+        first,
         brave_result("https://b.example/", &"T".repeat(600), "", &[]),
     ];
     let setup = Setup::new("c17_1_c6_1_cleaned_text", results, &section(""));
@@ -201,8 +204,9 @@ fn c17_1_c6_1_s23_9_gatewaysearch_gets_titles_descriptions_and_snippets_cleaned(
             SearchResult {
                 title: "Rust & you".to_owned(),
                 description: "The Rust language '24\u{2026}".to_owned(),
+                age: Some("3 hours ago".to_owned()),
                 extra_snippets: vec!["first".to_owned(), "second <3".to_owned()],
-                ..row("https://news.example/a", "news.example")
+                ..row("https://news.example/a", "News & Co")
             },
             SearchResult {
                 title: "T".repeat(512),

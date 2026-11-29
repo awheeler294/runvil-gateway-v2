@@ -31,3 +31,5 @@ on what's new. Newest last.
   Programs that speak Anthropic's format (such as Claude Code) can now use local models and Anthropic connections through `/v1/messages`, with token counts and every error in Anthropic's own shape; a picture link in a token count never reaches the model server.
 - **19.14, feature 14 (more chat routes): checked with a real model.**
   With the real llama.cpp and a small Qwen3 model, every new chat route answered in its own format, plain and streamed, with token counts, model details, the router routes and an error in Anthropic's shape (all 21 real-model tests passed).
+- **19.15, feature 31 (web search): each result's age and site name, and extra snippets.**
+  Web search answers now give each result's age ("2 days ago") and the site's own name from Brave, and Brave is asked for its extra snippets so they arrive.

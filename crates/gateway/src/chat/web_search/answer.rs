@@ -5,8 +5,9 @@
 //!
 //! Each result's `title`, `description` and `extra_snippets` are read by
 //! the names on Brave's web search documentation page (the one S-23.9
-//! links; decision 512). Its age and Brave's own site name are not read:
-//! that page does not name them ([`result`]).
+//! links; decision 512); its age and Brave's own site name by the names in
+//! Brave's web search API reference, `age` and `profile.name` (decision
+//! 531, milestone 19.15).
 
 use axum::http::StatusCode;
 use serde_json::{Map, Value};
@@ -59,16 +60,17 @@ pub(crate) fn read(body: &[u8]) -> Result<Vec<Found>, ApiError> {
 }
 
 /// One result of `web.results`, unless it has no `url` text: its `title`,
-/// `description` and `extra_snippets` (the text items), by the names of
-/// Brave's web search documentation page that S-23.9 links. A field that is
-/// not text reads as none.
-///
-/// NOT READ: the age and Brave's own site name. That page names neither,
-/// and they are not guessed (milestone 16.38; a question for the owner),
-/// so they stay none and `site_name` becomes the link's host.
+/// `description`, `extra_snippets` (the text items), `age` and Brave's own
+/// site name `profile.name`. A field that is not text reads as none; with
+/// no site name, step 4 gives the link's host (decision 495).
 fn result(result: &Map<String, Value>) -> Option<Found> {
     let url = result.get("url")?.as_str()?;
     let text = |name: &str| result.get(name).and_then(Value::as_str).map(str::to_owned);
+    let site_name = result
+        .get("profile")
+        .and_then(|profile| profile.get("name"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     let extra_snippets = result
         .get("extra_snippets")
         .and_then(Value::as_array)
@@ -80,6 +82,8 @@ fn result(result: &Map<String, Value>) -> Option<Found> {
     Some(Found {
         title: text("title"),
         description: text("description"),
+        age: text("age"),
+        site_name,
         extra_snippets,
         ..Found::at(url)
     })

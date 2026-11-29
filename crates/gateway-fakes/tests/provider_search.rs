@@ -1,6 +1,7 @@
 //! Tests of the fake online provider's web search: `GET <any>/web/search`
 //! answers the chosen results in `web.results`, records each request with
-//! its headers and query, and refuses a `count` above 20.
+//! its headers and query, refuses a `count` above 20 and, like Brave, sends
+//! `extra_snippets` only when asked with `extra_snippets=true`.
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -100,7 +101,44 @@ mod tests {
             ..ProviderConfig::default()
         };
         let (dir, server) = serving("provider-search-brave-shape", &config);
-        let (status, body) = search(&format!("{}/web/search?q=x", server.url())).await;
+        let (status, body) = search(&format!(
+            "{}/web/search?q=x&extra_snippets=true",
+            server.url()
+        ))
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(body, json!({"web": {"results": [result]}}));
+        finish(dir, server);
+    }
+
+    #[tokio::test]
+    async fn sends_extra_snippets_only_when_asked_with_extra_snippets_true() {
+        // As Brave does (milestone 16.38, decision 531): without
+        // `extra_snippets=true` a result's `extra_snippets` is left out;
+        // its other fields are sent as chosen.
+        let mut result = provider::brave_result("https://a.example/1", "T", "D", &["one"]);
+        result["age"] = json!("2 days ago");
+        result["profile"] = json!({"name": "A"});
+        let config = ProviderConfig {
+            search: SearchConfig {
+                results: vec![result.clone()],
+                ..SearchConfig::default()
+            },
+            ..ProviderConfig::default()
+        };
+        let (dir, server) = serving("provider-search-extra-snippets", &config);
+        let mut without = result.clone();
+        without.as_object_mut().unwrap().remove("extra_snippets");
+        for query in ["q=x", "q=x&extra_snippets=false", "q=x&extra_snippets=1"] {
+            let (status, body) = search(&format!("{}/web/search?{query}", server.url())).await;
+            assert_eq!(status, 200);
+            assert_eq!(body, json!({"web": {"results": [without]}}), "{query}");
+        }
+        let (status, body) = search(&format!(
+            "{}/web/search?q=x&count=3&extra_snippets=true",
+            server.url()
+        ))
+        .await;
         assert_eq!(status, 200);
         assert_eq!(body, json!({"web": {"results": [result]}}));
         finish(dir, server);

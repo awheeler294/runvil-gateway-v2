@@ -557,7 +557,6 @@ S-23.4
 S-23.5
 S-23.6
 S-23.7
-S-23.9  partly built: reading each result's age and Brave's own site name from Brave's answer (the Brave page the spec links names neither, so they are not read: milestone 16.38, a question for the owner); extra snippets are read but Brave sends them only when asked with extra_snippets=true, which the spec does not list (a question for the owner)
 S-23.10
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
@@ -570,7 +569,6 @@ C-3.10  partly built: the Linux and macOS login entries (stage 6, other platform
 C-3.11  partly built: the Linux installer's desktop entry and its `runvil-gateway.png` beside the Gateway (stage 6, other platforms)
 C-5.1  partly built: local models' `images` (always `false` until pictures work, feature 19); speech-to-text entries
 C-5.2  partly built: the body kept at or under 64 KiB for the discovery proof (a longer list is still sent, with a warning, S-9.5); speech-to-text entries are not built (C-5.1)
-C-6.1  partly built: the results' age and Brave's own site name read from Brave's answer (not named by the Brave page the spec links; milestone 16.38)
 C-7.4  partly built: the stream merges changes that come faster than a reader takes them into the newest one
 C-8.1  partly built: the 403 for a caller on another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 C-8.4

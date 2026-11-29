@@ -592,3 +592,37 @@ was read.
 reading Brave's response-objects page); whether to ask Brave for
 `extra_snippets=true`; the release build for the owner to try; the
 Workshop steps of "How you try it" are not confirmed.
+
+## Done: the two web search leftovers (milestone 19.15)
+
+**Brave pages opened (decision 531; only field names taken, nothing else
+used):**
+- https://api-dashboard.search.brave.com/app/documentation/web-search/query
+  (the page S-23.9 links), only to look for a link to the result fields;
+  it has none.
+- https://api-dashboard.search.brave.com/app/documentation/web-search/responses,
+  which shows only an example with `title`, `url`, `description` and
+  `extra_snippets`, no age or site name.
+- https://api-dashboard.search.brave.com/api-reference/web/search/get,
+  Brave's web search API reference, the page describing each web result's
+  fields: a result's age is `age` (text, "2 days ago") and its site name is
+  `profile.name` ("The name of the profile").
+
+**What the Gateway now does:**
+- Reads each result's `age` and Brave's own site name `profile.name` (text
+  only; anything else reads as none). Step 4 cleans them as before: `age`
+  cut to 64 characters and left out when empty; `site_name` is Brave's when
+  given, else the link's host (decision 495). `page_age`,
+  `profile.long_name` and `meta_url` are not read (proposed and accepted).
+- Asks Brave with `extra_snippets=true` on every search (decision 531 (3),
+  SPEC-QUESTIONS.md row 55), so real Brave now sends extra snippets.
+- The fake Brave, like Brave, sends `extra_snippets` only when asked with
+  `extra_snippets=true`.
+
+**Files:** `chat/web_search/answer.rs`, `ask.rs` (+ `answer-tests.rs`,
+`ask-tests.rs`, `route-tests.rs`); fake: `gateway-fakes/src/provider/search.rs`,
+`tests/provider_search.rs`; outside: `web_search/answers.rs`, `harness.rs`;
+`not-yet-built.txt` (S-23.9 and C-6.1 gone).
+
+**Left for feature 31:** the release build for the owner to try; the
+Workshop steps of "How you try it" are not confirmed.

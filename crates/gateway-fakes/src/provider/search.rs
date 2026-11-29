@@ -3,7 +3,9 @@
 //!
 //! It answers `{"web": {"results": [...]}}` with the results the test
 //! chose ([`SearchConfig`]), each any JSON the test likes; [`brave_result`]
-//! builds one with the field names Brave documents. A `count` above 20 is refused, as
+//! builds one with the field names Brave documents. As Brave does, a
+//! result's `extra_snippets` is sent only when the search asks with
+//! `extra_snippets=true` (decision 531). A `count` above 20 is refused, as
 //! Brave refuses it, with 422; the refusal's body is the fake's own shape.
 
 use std::convert::Infallible;
@@ -35,8 +37,9 @@ pub struct SearchConfig {
 
 /// One web result in Brave's shape, with the field names Brave's web search
 /// documentation page gives (the page S-23.9 links; milestone 16.38):
-/// `title`, `url`, `description` and `extra_snippets`. That page names no
-/// age or site name field, so none is sent.
+/// `title`, `url`, `description` and `extra_snippets`. A test adds
+/// Brave's `age` and `profile` (`{"name": ...}`) itself when it wants them
+/// (milestone 19.15).
 #[must_use]
 pub fn brave_result(url: &str, title: &str, description: &str, extra_snippets: &[&str]) -> Value {
     json!({
@@ -89,5 +92,17 @@ pub(super) fn answer(config: &SearchConfig, received: &Received) -> Response {
             &json!({"error": {"message": format!("fake-provider: count must be at most {MOST}")}}),
         );
     }
-    json_answer(200, &json!({"web": {"results": config.results}}))
+    let snippets = received.query_value("extra_snippets") == Some("true");
+    let results: Vec<Value> = config
+        .results
+        .iter()
+        .cloned()
+        .map(|mut result| {
+            if !snippets && let Some(fields) = result.as_object_mut() {
+                fields.remove("extra_snippets");
+            }
+            result
+        })
+        .collect();
+    json_answer(200, &json!({"web": {"results": results}}))
 }

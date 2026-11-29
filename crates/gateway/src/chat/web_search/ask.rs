@@ -3,7 +3,9 @@
 //! `GET <base_url>/web/search` with the key only in the header
 //! `X-Subscription-Token` (marked sensitive, so it is never shown) and
 //! Brave's query parameters `q`, `count`, and `freshness`, `safesearch`,
-//! `country` and `search_lang` when they have a value. `count` is three
+//! `country` and `search_lang` when they have a value, and always
+//! `extra_snippets=true`, without which Brave sends no extra snippets
+//! (decision 531). `count` is three
 //! times the results wanted, at most `max_count` and at most
 //! [`PROVIDER_MOST`] (owner question 1). The whole call, connecting,
 //! sending and reading the answer, is given up after [`SEARCH_LIMIT`];
@@ -96,6 +98,9 @@ pub(super) fn request(
                 query.append_pair(name, value);
             }
         }
+        // Brave sends a result's extra snippets only when asked (decision
+        // 531, SPEC-QUESTIONS.md row 55).
+        query.append_pair("extra_snippets", "true");
     }
     let mut token = HeaderValue::from_str(key).map_err(|_| {
         ApiError::new(
