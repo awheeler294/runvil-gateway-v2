@@ -96,9 +96,10 @@ test("e2_4_s2_12_the_key_guard_reads_only_real_keys_in_the_gateways_own_bodies",
   assert.deepEqual(writeOnly.sort(), ["api_key", "token", "value"]);
   // Read as keys by name alone: exactly the real ones.
   const byName = [...names.keys()].filter((name) => namesAKey(name, [])).sort();
-  assert.deepEqual(byName, ["api_key", "token"], "a field read as a key needs writing down here");
+  // `tokens` is `POST /detokenize`'s list of token numbers (milestone 19.10), read as a key all the same.
+  assert.deepEqual(byName, ["api_key", "token", "tokens"], "a field read as a key needs writing down here");
   // With the description's writeOnly marks: those too, and nothing else.
-  assert.deepEqual([...names.keys()].filter((name) => namesAKey(name, writeOnly)).sort(), ["api_key", "token", "value"]);
+  assert.deepEqual([...names.keys()].filter((name) => namesAKey(name, writeOnly)).sort(), ["api_key", "token", "tokens", "value"]);
   // Every value hidden: only under headers and env.
   assert.deepEqual([...names.keys()].filter(hidesValues).sort(), ["env", "headers"]);
   // The spellings the rule must refuse, whatever a body calls them.

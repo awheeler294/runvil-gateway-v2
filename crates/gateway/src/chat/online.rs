@@ -26,7 +26,7 @@ mod checks;
 mod events;
 mod translate;
 
-pub(super) use checks::count;
+pub(super) use checks::{count, needs_the_key, unknown_parts};
 
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;

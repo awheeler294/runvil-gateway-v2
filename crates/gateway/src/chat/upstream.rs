@@ -84,26 +84,55 @@ impl Drop for Pending {
     }
 }
 
-/// Sends `body` to the model server of the model `name` at `upstream` and
-/// answers with its reply, its first-word clock started at `started`.
+/// Sends `body` to `path` on the model server of the model `name` at
+/// `upstream` and answers with its reply, its first-word clock started at
+/// `started`; only a route that streams (`streams`) honours the body's
+/// `"stream": true` with an early stream (S-8.2).
 pub(super) async fn send(
     relay: &Relay,
     name: &str,
     upstream: &Upstream,
-    body: &Map<String, Value>,
+    (path, body, streams): (&str, &Map<String, Value>, bool),
     started: Instant,
 ) -> Result<Response, ApiError> {
-    let url = format!("http://127.0.0.1:{}/v1/chat/completions", upstream.port);
+    let url = format!("http://127.0.0.1:{}{path}", upstream.port);
     let bytes = serde_json::to_vec(body).unwrap_or_default();
     let request = relay
         .client
         .post(url)
-        .bearer_auth(&upstream.key)
         .header(CONTENT_TYPE, "application/json")
         .body(bytes);
+    let streamed = streams && body.get("stream") == Some(&Value::Bool(true));
+    relay_from(relay, name, upstream, request, streamed, started).await
+}
+
+/// Asks `GET path` (no query) of the model server of the model `name` at
+/// `upstream` and answers with its reply, as [`send`] does.
+pub(super) async fn get(
+    relay: &Relay,
+    name: &str,
+    upstream: &Upstream,
+    path: &str,
+    started: Instant,
+) -> Result<Response, ApiError> {
+    let url = format!("http://127.0.0.1:{}{path}", upstream.port);
+    let request = relay.client.get(url);
+    relay_from(relay, name, upstream, request, false, started).await
+}
+
+/// Sends `request` with the model server's key and nothing else of the
+/// caller's (S-4.2), and relays its reply within the limits.
+async fn relay_from(
+    relay: &Relay,
+    name: &str,
+    upstream: &Upstream,
+    request: reqwest::RequestBuilder,
+    streamed: bool,
+    started: Instant,
+) -> Result<Response, ApiError> {
+    let request = request.bearer_auth(&upstream.key);
     let clock = Clock::start(relay.limits(), started);
     let fetching = within(fetch_now(request, name.to_owned()), clock.clone());
-    let streamed = body.get("stream") == Some(&Value::Bool(true));
     relay_reply(
         fetching,
         streamed,
@@ -236,7 +265,7 @@ fn set_stream_headers(headers: &mut HeaderMap, content_type: HeaderValue) {
 
 /// The 502 `upstream_transport` with `detail`, `reach` naming what
 /// could not be reached.
-fn transport(reach: &str, detail: &str) -> ApiError {
+pub(super) fn transport(reach: &str, detail: &str) -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         ErrorType::Server,

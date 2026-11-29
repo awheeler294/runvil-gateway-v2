@@ -167,3 +167,39 @@ to 8 and 14.
 
 No new screen is needed (sketches/MISSING-FROM-MOCK.md, feature 14); only
 Try it verdicts and wording change, inside the approved Try it design.
+
+## Done: the model server's own routes and counting tokens (milestone 19.10)
+
+**What the Gateway now does.** `POST /tokenize` and `POST /detokenize` pass
+llama-server's bodies to the chosen local model's server, its own fields
+removed and `model` set to its server's name (S-4.10). `GET /props` (and
+`/props/`) choose the model from `?model=` and change the answer: the
+model's name in place of its file, no page fields, `endpoint_*` as served,
+`n_ctx`, `total_slots` and `chat_template` filled in, `build_info`
+`runvil-gateway/<version>` (S-4.11). `GET /metrics` and `GET /slots` (also
+with `/`) need the key or the cookie, use only a loaded model (by name,
+alias or public name), pass the query on without `model` and give the
+model server's answer unchanged, within 30 seconds (S-4.12).
+`POST /v1/chat/completions/count_tokens` counts a chat with
+`/apply-template` then `/tokenize` on the loaded model, 30 seconds per
+step, with the one retry; unknown content parts are refused first (S-4.5,
+S-5.8). An online model on the model server's routes gets 400
+`model_not_local`, or 401 for a keyless caller (S-3.7, the conductor's
+change to decision 1). A model that is not loaded answers 503 as chat does
+(ruling 4).
+
+**Files.** `chat.rs` (one shared send for chat and these routes),
+`chat/upstream.rs` (the path, and a GET), `chat/choose.rs` (the route's
+name forms), `library/names.rs` (`Forms::Plain`), `chat/online/checks.rs`
+(the S-3.7 and S-5.8 refusals shared), new `chat/llama_routes.rs`,
+`chat/llama_routes/props.rs`, `chat/count.rs`, routes in `chat/routes.rs`;
+the fake's new `llama/routes.rs` (`/apply-template`, `/tokenize`,
+`/detokenize`), its `/props` fields and `count_error`; docs and the page's
+generated types; Try it verdicts. Tests: inside `chat/serving-tests.rs`,
+`chat/count-tests.rs`, `library/names-tests.rs`; outside new
+`tests/serving.rs` (`serving/setup.rs`, `info.rs`, `count.rs`) and
+`tests/security/serving_keys.rs`.
+
+**What's left.** S-4.10 and S-4.11 loading on request (feature 11). Detokenize's Try
+it: the page's key guard reads its `tokens` field as a key, so a typed
+body is refused (written down in `web/tests/typed-keys-guard.test.ts`).

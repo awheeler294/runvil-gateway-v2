@@ -2,6 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Chosen, choose};
 use crate::http::error::ApiError;
+use crate::library::names::Forms;
 use crate::llama::models::{Fields, FileFacts, Listing, Models, Upstream};
 use crate::llama::template::Thinking;
 use crate::settings::alias::Alias;
@@ -73,7 +74,12 @@ fn pick(
     } else {
         object(json!({ "model": model }))
     };
-    choose(models, (&local, &online, aliases, None), &request)
+    choose(
+        models,
+        (&local, &online, aliases, None),
+        &request,
+        Forms::Aliases,
+    )
 }
 
 #[test]
@@ -97,7 +103,7 @@ fn s9_13_s9_11_s4_1_a_chat_with_the_key_takes_forgiving_names_a_keyless_one_does
     let ask = |model: &str, forgiving: bool| {
         let request = object(json!({ "model": model }));
         let keys = forgiving.then_some(keyed.as_slice());
-        choose(&models, (&known, &[], &[], keys), &request)
+        choose(&models, (&known, &[], &[], keys), &request, Forms::Aliases)
     };
     // Chosen even while not loaded: the 503 comes later (S-10.3).
     assert_eq!(ask("qwen3-gguf", true).unwrap(), local("q4"));

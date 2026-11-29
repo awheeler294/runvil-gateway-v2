@@ -25,6 +25,8 @@ pub(crate) enum Forms {
     Aliases,
     /// Location codes (S-3.11): the load, unload and load-progress routes.
     Codes,
+    /// Neither: `POST /tokenize`, `POST /detokenize` and `GET /props`.
+    Plain,
 }
 
 /// What a model name in a request reaches (S-9.10).

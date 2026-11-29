@@ -1,0 +1,21 @@
+//! The serving routes beyond chat (feature 14), checked from outside: the
+//! built Gateway, the fake llama-server named by `RUNVIL_LLAMA_SERVER`
+//! (installed in the test folder with its state folder), and the routes
+//! and the requests the fake records (the conductor's ruling 9 of feature
+//! 14; `tests/models.rs` is full).
+//!
+//! One module per part: `setup.rs` (the Gateway and fake each test
+//! starts), `info.rs` (the model server's own routes, S-4.10 to S-4.12)
+//! and `count.rs` (counting a chat's tokens, S-4.5).
+
+#[cfg(test)]
+#[path = "serving/setup.rs"]
+mod setup;
+
+#[cfg(test)]
+#[path = "serving/info.rs"]
+mod info;
+
+#[cfg(test)]
+#[path = "serving/count.rs"]
+mod count;

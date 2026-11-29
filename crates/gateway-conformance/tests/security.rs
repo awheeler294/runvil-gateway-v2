@@ -489,3 +489,7 @@ mod public_turn_on;
 #[cfg(test)]
 #[path = "security/public_tries.rs"]
 mod public_tries;
+
+#[cfg(test)]
+#[path = "security/serving_keys.rs"]
+mod serving_keys;

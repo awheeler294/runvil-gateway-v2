@@ -1,7 +1,7 @@
-//! The model a chat request chooses (S-4.1): its `model` matched as
-//! section 9 says ([`Matcher`], the forms S-9.11 gives the model-round
-//! routes: exact names, aliases and public names, then forgiving names for
-//! requests with the key or the sign-in cookie), against the models the
+//! The model a request chooses (S-4.1): its `model` matched as section 9
+//! says ([`Matcher`], with the forms S-9.11 gives the route: exact names,
+//! aliases where the route takes them and public names, then forgiving
+//! names where the route and the caller take them), against the models the
 //! Gateway already knows, reading nothing from disk (decision 505); with
 //! no `model`, the only model a request could name, else the only one
 //! running.
@@ -30,52 +30,18 @@ pub(crate) enum Chosen {
 /// forgiving names when the caller may use them (S-9.11).
 pub(crate) type Known<'a> = (&'a [String], &'a [String], &'a [Alias], Option<&'a [Keyed]>);
 
-/// The model `request` names among `known` (S-4.1, S-9.10), the states
-/// `models` saying which are loaded and running; the log says which model
-/// another name matched.
+/// The model `request` names among `known` (S-4.1, S-9.10) on a route
+/// taking `forms` (S-9.11), the states `models` saying which are loaded
+/// and running; the log says which model another name matched.
 pub(crate) fn choose(
     models: &Models,
-    (local, online, aliases, forgiving): Known<'_>,
+    known: Known<'_>,
     request: &Map<String, Value>,
+    forms: Forms,
 ) -> Result<Chosen, ApiError> {
-    let loaded = |name: &str| models.is_ready(name);
-    let matcher = Matcher {
-        local,
-        online,
-        aliases,
-        loaded: &loaded,
-        code: &|_| None,
-        forgiving,
-    };
+    let (local, online, _, _) = known;
     match request.get("model") {
-        Some(Value::String(name)) => {
-            let reached = matcher.reach(name, Forms::Aliases);
-            let chosen = match &reached {
-                Reached::Local(found) => Chosen::Local(found.clone()),
-                Reached::Online(found) => Chosen::Online(found.clone()),
-                Reached::QuantMissing(quant) => {
-                    return Err(ApiError::new(
-                        StatusCode::NOT_FOUND,
-                        ErrorType::InvalidRequest,
-                        "model_not_found",
-                        quant.message(),
-                    ));
-                }
-                Reached::Dangling(_) | Reached::Nothing => {
-                    return Err(ApiError::new(
-                        StatusCode::NOT_FOUND,
-                        ErrorType::InvalidRequest,
-                        "model_not_found",
-                        format!("The model `{}` does not exist.", missing(name, &reached)),
-                    ));
-                }
-            };
-            let (Chosen::Local(found) | Chosen::Online(found)) = &chosen;
-            if found != name {
-                tracing::info!("model \"{name}\" matched model \"{found}\"");
-            }
-            Ok(chosen)
-        }
+        Some(Value::String(name)) => reached(models, known, name, forms),
         None | Some(Value::Null) => {
             if local.len() + online.len() == 1 {
                 if let Some(only) = local.first() {
@@ -98,6 +64,51 @@ pub(crate) fn choose(
         }
         Some(_) => Err(ApiError::malformed("`model` must be a string")),
     }
+}
+
+/// The model the name `name` reaches among `known` on a route taking
+/// `forms` (S-9.10, S-9.11), or the 404 when it reaches none.
+pub(crate) fn reached(
+    models: &Models,
+    (local, online, aliases, forgiving): Known<'_>,
+    name: &str,
+    forms: Forms,
+) -> Result<Chosen, ApiError> {
+    let loaded = |name: &str| models.is_ready(name);
+    let matcher = Matcher {
+        local,
+        online,
+        aliases,
+        loaded: &loaded,
+        code: &|_| None,
+        forgiving,
+    };
+    let reached = matcher.reach(name, forms);
+    let chosen = match &reached {
+        Reached::Local(found) => Chosen::Local(found.clone()),
+        Reached::Online(found) => Chosen::Online(found.clone()),
+        Reached::QuantMissing(quant) => {
+            return Err(ApiError::new(
+                StatusCode::NOT_FOUND,
+                ErrorType::InvalidRequest,
+                "model_not_found",
+                quant.message(),
+            ));
+        }
+        Reached::Dangling(_) | Reached::Nothing => {
+            return Err(ApiError::new(
+                StatusCode::NOT_FOUND,
+                ErrorType::InvalidRequest,
+                "model_not_found",
+                format!("The model `{}` does not exist.", missing(name, &reached)),
+            ));
+        }
+    };
+    let (Chosen::Local(found) | Chosen::Online(found)) = &chosen;
+    if found != name {
+        tracing::info!("model \"{name}\" matched model \"{found}\"");
+    }
+    Ok(chosen)
 }
 
 #[cfg(test)]

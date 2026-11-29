@@ -4,7 +4,8 @@
 //! (S-5.10), the key (S-3.7), `n` above 1, content parts the Gateway does
 //! not know (S-5.8), and the model's kind (S-16.5). The first problem is
 //! the answer, and nothing is sent before all pass. Local chats get the
-//! checks after `n` with feature 15 (decision 430, as changed by 439).
+//! checks after `n` with feature 15 (decision 430, as changed by 439); a
+//! chat's token count checks content parts first of all (S-4.5).
 
 use axum::http::StatusCode;
 use serde_json::{Map, Number, Value};
@@ -70,12 +71,7 @@ pub(super) fn check(
         ));
     }
     if keyless {
-        return Err(ApiError::new(
-            StatusCode::UNAUTHORIZED,
-            ErrorType::Authentication,
-            "unauthorized",
-            "Online models need the Gateway's API key: send Authorization: Bearer <key>.",
-        ));
+        return Err(needs_the_key());
     }
     if n.is_some_and(|n| n > 1) {
         return Err(unsupported(
@@ -83,12 +79,7 @@ pub(super) fn check(
             Some("n"),
         ));
     }
-    if let Some(kind) = unknown_part(request) {
-        return Err(unsupported(
-            &format!("Message content parts of type '{kind}' are not supported."),
-            Some("messages"),
-        ));
-    }
+    unknown_parts(request)?;
     if model.kind != "chat" {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
@@ -160,6 +151,29 @@ fn whole_text(text: &str) -> Option<i64> {
     }
     let n = digits.parse::<i64>().unwrap_or(i64::MAX);
     Some(if negative { -n } else { n })
+}
+
+/// S-3.7's refusal of a keyless request naming an online model.
+pub(crate) fn needs_the_key() -> ApiError {
+    ApiError::new(
+        StatusCode::UNAUTHORIZED,
+        ErrorType::Authentication,
+        "unauthorized",
+        "Online models need the Gateway's API key: send Authorization: Bearer <key>.",
+    )
+}
+
+/// The refusal of the first content part, in message order, whose `type`
+/// is a string the Gateway does not know (S-5.8): on an online chat and on
+/// a chat's token count.
+pub(crate) fn unknown_parts(request: &Map<String, Value>) -> Result<(), ApiError> {
+    match unknown_part(request) {
+        Some(kind) => Err(unsupported(
+            &format!("Message content parts of type '{kind}' are not supported."),
+            Some("messages"),
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The first content part, in message order, whose `type` is a string the

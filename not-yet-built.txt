@@ -26,7 +26,7 @@ S-1.13  partly built: sending a request once more when it could not connect at a
 S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
 S-1.15  partly built: Linux and macOS (with start times unknown, no leftover is ever stopped there)
 S-1.16  partly built: Linux and macOS (nothing removed there yet)
-S-1.17  partly built: the restart count shown in `/admin/status` (`local_models`, S-10.25; it is counted); `POST /models/load` (S-4.13); the other routes that use a model (only chat is built)
+S-1.17  partly built: the restart count shown in `/admin/status` (`local_models`, S-10.25; it is counted); `POST /models/load` (S-4.13); the other routes that use a model (chat, `/tokenize`, `/detokenize` and `/props` are built)
 S-1.18  partly built: the `failed` state and its error shown in `/admin/status` (`local_models`, S-10.25) and on the Settings page
 S-1.19  partly built: only the load a chat request starts to restart a dead model server (S-1.17) is abandoned; loads by a request (`load_on_request`, S-10.2); other requests do not wait on a load (they are answered `model_loading`), so none starts a fresh one
 S-1.20  partly built: the warning when one does not exit within 5 seconds is built but has no test
@@ -51,11 +51,11 @@ S-2.27  partly built: the sections are read and checked, and connections, online
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.32  partly built: the keys with an effect have it only as their sections are built
-S-3.2  partly built: the routes it lists that are not built yet (the other model-round routes, `GET /models`, `GET /props`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
+S-3.2  partly built: the routes it lists that are not built yet (`/v1/completions`, `/v1/messages` and its token count, `/v1/responses`, `GET /models`) join as they are built; the message for a peer that is not loopback has only an inside test (an outside test needs an address other computers reach)
 S-3.3  partly built: the 403 for `/auth` from another computer has only an inside test (an outside test needs a non-loopback bind, stage 2)
 S-3.4  partly built: the routes it lists that are not built yet join as they are built; the 403 for another computer has only inside tests (an outside test needs an address other computers reach)
 S-3.5  partly built: the home-network listener, where the check does not apply (S-2.28), has only an inside test
-S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, `/slots`, `/metrics`, the embedding model, the replies routes and the settings routes come with those
+S-3.6  partly built: keyless requests never reach the routes built so far that need the key (every built route is tried, inside and outside); embeddings, the embedding model, the replies routes and the settings routes come with those
 S-3.7  partly built: the other model-round routes (`/v1/completions`, `/v1/messages`, `/v1/responses`, embeddings: features 14 and 21); only chats are built
 S-3.8  partly built: `GET /admin/download-progress` (S-18.26)
 S-3.9  partly built: `GET /admin/library`, `GET /admin/system`, `GET /admin/load-progress` and the load and unload answers hide paths; `GET /admin/status` and the download routes come with those routes
@@ -64,18 +64,16 @@ S-3.15  partly built: hiding the sign-in cookie, provider keys and the `.env` va
 S-3.16  partly built: on Linux and macOS, `api-keys.toml` readable by its owner only is in the code (the shared safe writer) but untested on this Windows laptop (stage 6, other platforms); the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.17  partly built: the 403 for another computer has only an inside test (an outside test needs an address other computers reach)
 S-3.21  partly built: Linux (stage 6, untried) and macOS (Cloudflare's macOS release is a .tgz, which the Gateway cannot unpack yet)
-S-4.1  partly built: only `POST /v1/chat/completions` chooses a model; a chosen model not loaded loaded for the request (S-10); the `model` query parameter of `GET /props`, `/metrics` and `/slots`
+S-4.1  partly built: only `POST /v1/chat/completions`, `/tokenize`, `/detokenize` and `GET /props` choose a model (the chat count, `/metrics` and `/slots` use loaded models, S-4.5, S-4.12); a chosen model not loaded loaded for the request (S-10)
 S-4.2
 S-4.3  partly built: the request checks and clean-up of section 5 beyond S-5.13, the sampling fill-in of section 6, tool-call repair (section 7), pictures, audio and video (S-14), and section 8's waiting, time limits and cancelling
 S-4.4
-S-4.5
 S-4.6
 S-4.7
 S-4.8
 S-4.9
-S-4.10
-S-4.11
-S-4.12
+S-4.10  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
+S-4.11  partly built: a model that is not loaded is not loaded for the request (S-10.2, feature 11); it answers `model_not_loaded` as chat does
 S-4.13
 S-4.14
 S-4.15  partly built: only the relay's tag (S-17.11); `/health`'s full body (`models`, `hf_relay`, `version`) waits for feature 14 (D-107)
@@ -87,7 +85,7 @@ S-5.4
 S-5.5
 S-5.6
 S-5.7
-S-5.8  partly built: local chats and `/v1/chat/completions/count_tokens` (features 15 and 14, decision 430); built for online chats
+S-5.8  partly built: local chats (feature 15, decision 430); built for online chats and `/v1/chat/completions/count_tokens`
 S-5.9
 S-5.10  partly built: local chats (feature 15, decision 430); built for online chats
 S-5.11
@@ -125,7 +123,7 @@ S-6.9  partly built: only the checks at start-up; the defaults filling requests 
 S-6.10
 S-6.11
 S-6.12
-S-6.13  partly built: `POST /v1/messages` (S-5.31) and counting tokens (S-4.5) are not built
+S-6.13  partly built: `POST /v1/messages` (S-5.31) is not built
 S-6.16
 S-6.17
 S-6.18  partly built: only the check at start-up; `--reasoning-budget` is not passed to the model server yet
@@ -195,8 +193,8 @@ S-9.3  partly built: live-transcription models' entries (S-23); online models' a
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
 S-9.9  partly built: `GET /models`, `/health`'s `models`, `/props` and `POST /models/load` and `/models/unload` use public names as they are built
-S-9.10  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes and chat match names (exact names, location codes on the load routes, aliases on chat, one model and the model detail routes, then public names with the loaded model first and repos' plain names, then forgiving names with the key or the cookie on chat and the load routes); the other routes
-S-9.11  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes and chat take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
+S-9.10  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes, chat, the chat count, `/tokenize`, `/detokenize`, `/props`, `/metrics` and `/slots` match names (exact names, location codes on the load routes, aliases on chat, the chat count, `/metrics` and `/slots`, one model and the model detail routes, then public names with the loaded model first and repos' plain names, then forgiving names with the key or the cookie on chat, `/tokenize`, `/detokenize` and the load routes); the other routes
+S-9.11  partly built: only `GET /admin/model-info`, `GET /admin/model-chat-template`, `GET /v1/models/{id}`, the load, unload and load-progress routes, chat, the chat count, `/tokenize`, `/detokenize`, `/props`, `/metrics` and `/slots` take names (exact names, aliases, public names, location codes and forgiving names as the table says); the other routes of the table
 S-9.12  partly built: requests by alias on the routes not built yet (the other rows of S-9.11)
 S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
 S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23

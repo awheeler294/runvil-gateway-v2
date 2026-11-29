@@ -340,3 +340,10 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   blank means not set), so it can't clear a template an earlier call left
   behind; removing the model's entry (S-10.27) or restarting the Gateway
   does. A blank value that clears it could be added later.
+
+## The model server's own routes (milestone 19.10)
+
+- **Try it on `/detokenize`:** the API page's key guard takes its `tokens`
+  field for a key, so Try it there refuses any real body (recorded in
+  `web/tests/typed-keys-guard.test.ts`). Later: let the guard accept
+  `tokens` on that route, or give `/detokenize` no Try it button.

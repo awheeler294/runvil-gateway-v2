@@ -13,9 +13,9 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use super::args::Args;
-use super::chat;
 use super::control::Start;
 use super::{LOAD_RELEASE_FILE, RELEASE_FILE};
+use super::{chat, routes};
 use crate::http::{Received, json, say, say_err};
 
 /// What one serving start was given.
@@ -208,6 +208,9 @@ async fn route(State(shared): State<Arc<Shared>>, request: Request) -> Response 
         }
         ("GET", "/props") => props(&shared),
         ("GET", "/metrics") => metrics(&shared),
+        ("POST", "/apply-template") => routes::apply_template(&shared, &received),
+        ("POST", "/tokenize") => routes::tokenize(&received),
+        ("POST", "/detokenize") => routes::detokenize(&received),
         ("GET", "/slots") => slots(&shared),
         ("GET", "/v1/models" | "/models") => models(&shared),
         ("POST", "/v1/chat/completions" | "/chat/completions") => {
@@ -244,6 +247,11 @@ fn props(shared: &Shared) -> Response {
             "chat_template": shared.setup.start.chat_template,
             "modalities": {"vision": false, "audio": false},
             "build_info": "b1-fake",
+            "ui": {"theme": "fake"},
+            "cors_proxy_enabled": false,
+            "endpoint_props": true,
+            "endpoint_slots": true,
+            "endpoint_metrics": true,
         }),
     )
 }

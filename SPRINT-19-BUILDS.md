@@ -21,3 +21,5 @@ on what's new. Newest last.
   A model now shows "reload required" only when it would start with a different command line or environment; a load request with new settings restarts a running model (never one answering a chat), and the model's details show the load settings it would use.
 - **19.9, feature 12 (load settings): checked with a real model.**
   With the real llama.cpp and a small Qwen3 model, all of 19.3 to 19.8 worked as built: extra options and environment, batch and memory settings, a chat template, clear start refusals, the options list and restarts on new settings (14 real-model tests passed).
+- **19.10, feature 14 (more chat routes): the model server's own routes, and counting a chat's tokens.**
+  Programs can now ask a local model through the Gateway for its details (`/props`), its counters (`/metrics`, `/slots`), to turn text into tokens and back (`/tokenize`, `/detokenize`), and how many tokens a chat would use (`/v1/chat/completions/count_tokens`).

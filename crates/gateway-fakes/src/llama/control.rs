@@ -119,6 +119,9 @@ pub struct Start {
     pub chat_template: String,
     /// How chat requests are answered.
     pub reply: Reply,
+    /// Answer `POST /apply-template` with this error (a model server that
+    /// cannot count a chat's tokens, S-4.5).
+    pub count_error: Option<BackendError>,
 }
 
 impl Default for Start {
@@ -137,6 +140,7 @@ impl Default for Start {
             context: 4096,
             chat_template: THINKING_TEMPLATE.to_owned(),
             reply: Reply::default(),
+            count_error: None,
         }
     }
 }

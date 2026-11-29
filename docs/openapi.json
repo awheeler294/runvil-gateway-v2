@@ -9344,6 +9344,75 @@
         }
       }
     },
+    "/detokenize": {
+      "post": {
+        "operationId": "detokenize",
+        "description": "Turns a local model's tokens back into text with its model server's own tokenizer, in llama-server's shapes. The model is chosen as for tokenize. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "qwen3-8b",
+                "tokens": [
+                  14990
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The text, as the model server gives it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "content": "hello"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/docs": {
       "get": {
         "operationId": "get_docs_page",
@@ -9433,6 +9502,126 @@
         }
       }
     },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "description": "Gives a loaded local model's statistics from its model server, in Prometheus text, as it gives them. The model is the loaded one named in `model` (also by alias), else the only one loaded; none is ever loaded for it. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's statistics, as it gives them.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "llamacpp:prompt_tokens_total 120\nllamacpp:tokens_predicted_total 48\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/": {
+      "get": {
+        "operationId": "get_metrics_with_slash",
+        "description": "The same as get_metrics, for callers that add a trailing slash. It changes nothing. Prefer get_metrics.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's statistics, as it gives them.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "llamacpp:prompt_tokens_total 120\nllamacpp:tokens_predicted_total 48\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/openapi.json": {
       "get": {
         "operationId": "get_openapi_document",
@@ -9495,6 +9684,152 @@
         }
       }
     },
+    "/props": {
+      "get": {
+        "operationId": "get_props",
+        "description": "Gives a local model's details from its model server, in llama-server's shape, changed for the Gateway: no file path, nothing of the model server's own page. The model must be loaded. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's details, changed for the Gateway: the model's name in place of its file, the Gateway's version as `build_info`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "default_generation_settings": {
+                    "n_ctx": 32768
+                  },
+                  "total_slots": 1,
+                  "model_path": "qwen3-8b",
+                  "chat_template": "",
+                  "endpoint_props": false,
+                  "endpoint_slots": true,
+                  "endpoint_metrics": true,
+                  "build_info": "runvil-gateway/0.1.0"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/props/": {
+      "get": {
+        "operationId": "get_props_with_slash",
+        "description": "The same as get_props, for callers that add a trailing slash. It changes nothing. Prefer get_props.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's details, changed for the Gateway: the model's name in place of its file, the Gateway's version as `build_info`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "default_generation_settings": {
+                    "n_ctx": 32768
+                  },
+                  "total_slots": 1,
+                  "model_path": "qwen3-8b",
+                  "chat_template": "",
+                  "endpoint_props": false,
+                  "endpoint_slots": true,
+                  "endpoint_metrics": true,
+                  "build_info": "runvil-gateway/0.1.0"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/shutdown": {
       "post": {
         "operationId": "shut_down_gateway",
@@ -9521,6 +9856,201 @@
         "responses": {
           "202": {
             "description": "The stop has begun."
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/slots": {
+      "get": {
+        "operationId": "get_slots",
+        "description": "Gives a loaded local model's request slots from its model server, in llama-server's shape, as it gives them. The model is chosen as for get_metrics; none is ever loaded for it. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's request slots, as it gives them.",
+            "content": {
+              "application/json": {
+                "schema": true,
+                "example": [
+                  {
+                    "id": 0,
+                    "is_processing": false
+                  }
+                ]
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/slots/": {
+      "get": {
+        "operationId": "get_slots_with_slash",
+        "description": "The same as get_slots, for callers that add a trailing slash. It changes nothing. Prefer get_slots.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "description": "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "qwen3-8b"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model server's request slots, as it gives them.",
+            "content": {
+              "application/json": {
+                "schema": true,
+                "example": [
+                  {
+                    "id": 0,
+                    "is_processing": false
+                  }
+                ]
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tokenize": {
+      "post": {
+        "operationId": "tokenize",
+        "description": "Turns text into a local model's tokens with its model server's own tokenizer, in llama-server's shapes. The model is the one named in `model`, else the only one a request could name; it must be loaded. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "qwen3-8b",
+                "content": "hello"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tokens, as the model server gives them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "tokens": [
+                    14990
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "A refusal or failure: the error envelope (C-11.1).",
@@ -9616,6 +10146,79 @@
                   "type": "string"
                 },
                 "example": "data: {\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello.\"}}]}\n\ndata: [DONE]\n\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/completions/count_tokens": {
+      "post": {
+        "operationId": "count_chat_tokens",
+        "description": "Counts the prompt tokens an OpenAI-style chat would use on a loaded local model, with that model's own chat template and tokenizer. It loads, switches and queues nothing: the model named in `model` when it is loaded, else the only one loaded. Chats holding pictures, sound or video cannot be counted. It changes nothing.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "model": "qwen3-8b",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Hello"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The number of prompt tokens, and the model that counted them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "example": {
+                  "input_tokens": 9,
+                  "model": "qwen3-8b"
+                }
               }
             }
           },

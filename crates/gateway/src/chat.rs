@@ -27,7 +27,9 @@
 
 mod body;
 mod choose;
+mod count;
 mod limits;
+mod llama_routes;
 pub(crate) mod online;
 mod routes;
 mod sse;
@@ -51,6 +53,7 @@ use crate::http::body::read_json;
 use crate::http::error::{ApiError, ErrorType};
 use crate::http::registry::Credential;
 use crate::library::hide::{hide_paths, is_location, public_name};
+use crate::library::names::Forms;
 use crate::llama::install::percent;
 use crate::llama::models::{InProgress, Models, State, Upstream};
 use choose::Chosen;
@@ -167,7 +170,7 @@ async fn answer(
     );
     // `n` comes right after the body, before the model (S-5.2).
     online::count(&mut request)?;
-    let name = match chosen(gate, &request, forgiving)? {
+    let name = match chosen(gate, &request, forgiving, Forms::Aliases)? {
         Chosen::Local(name) => name,
         Chosen::Online(name) => {
             let started = tokio::time::Instant::now();
@@ -179,17 +182,35 @@ async fn answer(
     }
     // In progress from the moment its model is chosen (S-10.10).
     let in_progress = gate.models.request(&name);
+    let response = relayed(gate, &name, Ask::Chat(&request)).await?;
+    Ok(held(response, in_progress))
+}
+
+/// What a request asks of its model's server.
+#[derive(Debug, Clone, Copy)]
+enum Ask<'a> {
+    /// A chat, its body built as S-5.13 says.
+    Chat(&'a Map<String, Value>),
+    /// `POST` to the path with the body as S-4.2 says
+    /// ([`llama_routes::passed`]).
+    Post(&'static str, &'a Map<String, Value>),
+    /// `GET` the path, without the caller's query.
+    Get(&'static str),
+}
+
+/// The answer of `name`'s model server to `ask`, its errors naming the
+/// model as a caller sees it. A request that certainly never left is sent
+/// once more, to a model server started again if this one died (S-1.13,
+/// S-1.17).
+async fn relayed(gate: &Gate, name: &str, ask: Ask<'_>) -> Result<Response, ApiError> {
     // The first-word clock starts here (S-8.5).
     let started = tokio::time::Instant::now();
-    let sent = send(gate, &name, &request, started).await;
-    let response = match sent {
-        // The request certainly never left: sent once more, to a model
-        // server started again if this one died (S-1.13, S-1.17).
-        Err(error) if error.code() == CONNECT_FAILED => send(gate, &name, &request, started).await,
+    let sent = send(gate, name, ask, started).await;
+    match sent {
+        Err(error) if error.code() == CONNECT_FAILED => send(gate, name, ask, started).await,
         sent => sent,
     }
-    .map_err(|error| named_as(error, &name))?;
-    Ok(held(response, in_progress))
+    .map_err(|error| named_as(error, name))
 }
 
 /// The model `request` names (S-4.1, [`choose::choose`]), matched against
@@ -197,7 +218,21 @@ async fn answer(
 /// aliases in effect and, with `forgiving` (the key or the cookie), the
 /// library's keys for forgiving names (S-9.11), all read from memory
 /// (decision 505).
-fn chosen(gate: &Gate, request: &Map<String, Value>, forgiving: bool) -> Result<Chosen, ApiError> {
+fn chosen(
+    gate: &Gate,
+    request: &Map<String, Value>,
+    forgiving: bool,
+    forms: Forms,
+) -> Result<Chosen, ApiError> {
+    with_known(gate, forgiving, |known| {
+        choose::choose(&gate.models, known, request, forms)
+    })
+}
+
+/// `then` given what a name is matched against (S-9.10): the local models
+/// in the library's order, the online models, the aliases and, with
+/// `forgiving`, the library's keys for forgiving names.
+fn with_known<T>(gate: &Gate, forgiving: bool, then: impl FnOnce(choose::Known<'_>) -> T) -> T {
     let local = gate.models.known_in(&gate.library.order());
     let online: Vec<String> = gate
         .chat
@@ -209,11 +244,7 @@ fn chosen(gate: &Gate, request: &Map<String, Value>, forgiving: bool) -> Result<
         .collect();
     let aliases = gate.library.aliases();
     let keyed = forgiving.then(|| gate.library.keyed());
-    choose::choose(
-        &gate.models,
-        (&local, &online, &aliases, keyed.as_deref()),
-        request,
-    )
+    then((&local, &online, &aliases, keyed.as_deref()))
 }
 
 /// `error` about the model `name` as a caller sees it (S-3.9, S-3.10): a
@@ -230,12 +261,12 @@ fn named_as(error: ApiError, name: &str) -> ApiError {
 /// The code of a request that could not connect to its model server.
 const CONNECT_FAILED: &str = "upstream_connect";
 
-/// Sends `request` to the model server of `name`, started again first if
-/// it died (S-1.17), its first-word clock started at `started` (S-8.5).
+/// Sends `ask` to the model server of `name`, started again first if it
+/// died (S-1.17), its first-word clock started at `started` (S-8.5).
 async fn send(
     gate: &Gate,
     name: &str,
-    request: &Map<String, Value>,
+    ask: Ask<'_>,
     started: tokio::time::Instant,
 ) -> Result<Response, ApiError> {
     start_again_if_dead(gate, name).await?;
@@ -252,13 +283,26 @@ async fn send(
     let (upstream, own_parallel) = ready(&gate.models, name)?;
     // The name its model server was started with (S-4.2, decision 512).
     let started_as = crate::llama::server::command::server_name(name);
-    let body = body::build(
-        request,
-        (&started_as, own_parallel),
-        upstream.template.as_ref(),
-    );
     // Its errors, mid-stream ones included, name it by its public name.
-    upstream::send(&gate.chat, &public_name(name), &upstream, &body, started).await
+    let shown = public_name(name);
+    match ask {
+        Ask::Chat(request) => {
+            let body = body::build(
+                request,
+                (&started_as, own_parallel),
+                upstream.template.as_ref(),
+            );
+            let asked = ("/v1/chat/completions", &body, true);
+            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
+        }
+        Ask::Post(path, request) => {
+            let body = llama_routes::passed(request, &started_as);
+            // The tokenizer routes always answer plain (S-4.10).
+            let asked = (path, &body, false);
+            upstream::send(&gate.chat, &shown, &upstream, asked, started).await
+        }
+        Ask::Get(path) => upstream::get(&gate.chat, &shown, &upstream, path, started).await,
+    }
 }
 
 /// Before a model is used: a model server found exited is noticed, and a
@@ -345,3 +389,15 @@ mod tests;
 #[cfg(test)]
 #[path = "chat/monitor-tests.rs"]
 mod monitor_tests;
+
+#[cfg(test)]
+#[path = "chat/fake-server-tests.rs"]
+mod fake_server;
+
+#[cfg(test)]
+#[path = "chat/serving-tests.rs"]
+mod serving_tests;
+
+#[cfg(test)]
+#[path = "chat/count-tests.rs"]
+mod count_tests;

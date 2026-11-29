@@ -207,6 +207,23 @@ mod matcher {
     }
 
     #[test]
+    fn s9_11_tokenize_and_props_take_no_alias_and_no_location_code() {
+        let aliases = [alias("fast", "entry")];
+        let set = (&["entry", FILE_A][..], &[][..], &aliases[..]);
+        assert_eq!(reach(set, &[], "fast", Forms::Aliases), local("entry"));
+        assert_eq!(reach(set, &[], "fast", Forms::Plain), Reached::Nothing);
+        assert_eq!(reach(set, &[], "entry", Forms::Plain), local("entry"));
+        assert_eq!(
+            reach(set, &[], "Qwen3-8B-Q4_K_M", Forms::Plain),
+            local(FILE_A)
+        );
+        assert_eq!(
+            reach(set, &[], "loc:qwen3-8b-q4_k_m", Forms::Plain),
+            Reached::Nothing
+        );
+    }
+
+    #[test]
     fn s9_10_s9_12_an_alias_reaches_its_model_by_exact_or_public_name() {
         let aliases = [
             alias("talk", "entry"),

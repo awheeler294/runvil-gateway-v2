@@ -56,7 +56,13 @@ export interface Routes {
     | `/config/${string}`
     | "/docs"
     | "/health"
+    | "/metrics"
+    | "/metrics/"
     | "/openapi.json"
+    | "/props"
+    | "/props/"
+    | "/slots"
+    | "/slots/"
     | "/v1/models"
     | "/v1/models/"
     | `/v1/models/${string}`;
@@ -84,8 +90,11 @@ export interface Routes {
     | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/admin/validate-chat-template"
+    | "/detokenize"
     | "/shutdown"
+    | "/tokenize"
     | "/v1/chat/completions"
+    | "/v1/chat/completions/count_tokens"
     | "/v1/tools/web_search";
   PUT:
     | `/admin/aliases/${string}`
