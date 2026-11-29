@@ -147,8 +147,8 @@ developer: report briefly and in plain language. The current plan is
   list (the owner, 2026-11-22): every question waiting on the owner, each
   in one plain line with the recommendation. If there are none, say
   "Nothing waiting for you."
-- When a session passes 70% of its context (the owner, 2026-11-26; was
-  50%), finish the current step, commit
+- When a session passes 80% of its context (the owner, 2026-11-29; was
+  70%), finish the current step, commit
   and push, and stop.
 
 ## Building

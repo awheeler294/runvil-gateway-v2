@@ -16,12 +16,16 @@ downloaded, and the old Gateway's file list was never shown or read. The
 copy is in `C:\Users\cleanroom\Documents\old-gateway-r95\`, outside this
 repo and never committed; helpers read the old code only there.
 
-## Named by those files, but NOT read (asked of the owner, 2026-11-29)
+## Named by those files, but NOT read (the owner's answer, 2026-11-29: read none)
 
 The R-95 files use or mention these other parts of the old Gateway. R-95
-says they are not read; the owner is asked before any of them is. Until
-then, and by default for good, what they did is written fresh from the spec
-and this repo's own code.
+says they are not read, and the owner, asked on 2026-11-29, answered: read
+none of them. What they did is written fresh from the spec and this repo's
+own code.
+
+When dictation is finished, the copy in
+`C:\Users\cleanroom\Documents\old-gateway-r95\` is deleted (the owner,
+2026-11-29); this file keeps the record.
 
 | # | What the R-95 files lean on | Named as | Read? |
 |---|---|---|---|

@@ -17,14 +17,19 @@ with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
   `C:\Users\cleanroom\Documents\old-gateway-r95\` (outside the repo, never
   committed). Helpers read the old code only there and never fetch anything
   from the old Gateway. OLD-GATEWAY-READS.md lists every file, and the
-  other old-Gateway code those files lean on, which is NOT read (the owner
-  is asked; the recommendation is to read none).
+  other old-Gateway code those files lean on, which is NOT read (the
+  owner's answer, 2026-11-29: read none). **When dictation is finished,
+  delete that folder** (the owner, 2026-11-29); OLD-GATEWAY-READS.md keeps
+  the record.
+- **The owner's other answers (2026-11-29):** one new code area, `speech`,
+  inside the Gateway program is approved for the voice code; the handover
+  point is 80% of the context for good (CLAUDE.md changed).
 - **This sprint's extra rules (the owner, 2026-11-29):** keep the code as
   small and simple as the spec allows, and each reviewer checks specifically
   for unnecessary code; never wait for the owner (questions go to "Waiting
   for you"); page parts not in the mock are sketched first and built behind
-  the scenes meanwhile; hand over at 80% of the context; check the weekly
-  usage before each milestone and stop safely at 95%.
+  the scenes meanwhile; check the weekly usage before each milestone and
+  stop safely at 95%.
 - **The owner's decision 623 (2026-11-29), a small page addition, no sketch
   needed:** Settings > Engines gets, below llama.cpp, a short note listing
   the engines planned for later (SGLang, vLLM, AMD's NPU engine), "coming in
