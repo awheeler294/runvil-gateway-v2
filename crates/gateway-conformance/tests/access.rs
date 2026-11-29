@@ -204,6 +204,12 @@ mod tests {
             "/v1/models/",
             "/v1/models/{id}",
             "/v1/chat/completions",
+            // The model server's own routes and the token count (S-3.2).
+            "/v1/chat/completions/count_tokens",
+            "/tokenize",
+            "/detokenize",
+            "/props",
+            "/props/",
             "/v1/tools/web_search",
             "/health",
             "/config",
