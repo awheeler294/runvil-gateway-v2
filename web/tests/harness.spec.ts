@@ -52,7 +52,8 @@ test("harness_starts_chrome_and_a_gateway_in_a_temporary_home", async ({ chromeP
 
   const answer = await page.goto(`${gateway.origin}/health`);
   expect(answer?.status()).toBe(200);
-  expect(await answer?.json()).toEqual({ status: "ok" });
+  // S-4.15 (milestone 19.11): `models`, `hf_relay` and `version` sit beside `status`.
+  expect(await answer?.json()).toMatchObject({ status: "ok", models: [] });
 
   // The page has the settings Chrome was started with, although this test
   // reaches Chrome through its worker's connection (fixtures.ts, 2026-11-21).
