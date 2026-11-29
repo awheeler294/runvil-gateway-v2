@@ -1,0 +1,754 @@
+# Plan for feature 32: Dictation (live transcription)
+
+Sprint 20, milestones 20.1 to 20.13 (written by the plan helper, 2026-11-29;
+accepted by the conductor with the rulings below). Vinnie's voice code is ported from the old Gateway under
+the one exception (spec D-153, R-95): only the 226 files in
+`C:\Users\cleanroom\Documents\old-gateway-r95\` (commit `52fd92d`), nothing
+else. Old paths below are relative to that folder's `crates/gateway/`.
+
+## The conductor's rulings (2026-11-29)
+
+The owner said never to wait, so each question of section 7 has a working
+choice, all on the "Waiting for you" list and each easy to change. Builders
+follow these and never choose again:
+- **Question 1:** the spec: an interim-only profile works, the interim
+  model's file loaded a second time for the accurate pass.
+- **Question 2:** the spec: only the profile's speech models are listed; no
+  `realtime-transcribe` entry, no reserved name.
+- **Question 3:** the spec: the key or the page's sign-in is needed
+  (`Access::KeyOrCookie`).
+- **Question 4:** this Gateway's cross-site rule (S-3.18) as built,
+  unchanged.
+- **Question 5:** Vinnie's `audio_queue_lag` behaviour is kept; no 2-second
+  measure is built; the mismatch goes to SPEC-QUESTIONS.md.
+- **Question 6:** `audio_too_short` for a commit with nothing recorded (the
+  spec's row); Vinnie's answers where the spec is silent (`invalid_frame`,
+  `invalid_field`, `"event_id": null`, the 1011 close).
+- **Question 7:** nothing is fetched for the real check until the owner says
+  yes (20.13 is last).
+- **Question 8 (the conductor's call):** `endpoints` in `/admin/status` is
+  built whole now, as S-10.24 lists it.
+- **Question 9 (the conductor's call):** the test-only stand-in switch
+  `RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN`, debug builds only.
+- The smaller points at the end of section 7 stand as recommended (D8, D9,
+  D10, D12).
+- **Decision 624's address:** `#/settings/api-keys`, as decision 622 moved
+  General's. `demo.spec.ts` expecting "General" is the demo's placeholder
+  for the screen sprint 22 builds, not a half-done rename.
+- **Order:** the sketch (20.2) is drawn first, so the owner's answer can
+  arrive during the port; then 20.1, 20.3 and on in order.
+
+## In short (for the owner)
+
+Workshop's microphone button sends sound to the Gateway over a live
+connection, and the Gateway sends back the words, with whisper.cpp. Vinnie's
+code that does this is copied in and fitted to this repo's rules; everything
+around it (settings, downloads, progress, status, access checks) uses what
+this repo already has. Nothing for speech is downloaded until a profile that
+names speech models starts. The first time, the Gateway fetches the speech
+program (a few MB, or NVIDIA's larger build when the card can run it), a
+small "is this speech or silence" file (under 1 MB) and the two speech models
+(about 0.15 GB and 0.47 GB). About 12,500 lines of Vinnie's code are ported
+and about 15,000 lines of the old folder are left out (section 2).
+
+Nine questions need you (section 7). The first build you can try comes
+after milestone 20.10.
+
+## 1. What feature 32 must do
+
+- **C-9.1** The live connection `GET /v1/realtime?intent=transcription`
+  (a WebSocket), with the key; first event `session.created`.
+- **C-9.2** The four client events Workshop sends (`session.update`,
+  `input_audio_buffer.append`, `.commit`, `.clear`).
+- **C-9.3** The server events, each with exactly its keys (Workshop drops
+  any event with a missing or extra key).
+- **S-23.1** Always built in; English only; query must be exactly
+  `intent=transcription` (else bare 400); not set up or not ready, bare 503;
+  8 sessions open, bare 429; the hypothesis event only when asked for.
+- **S-23.2** `[stt]` in use: `window_seconds`, `interval_ms`, `vocabulary`
+  (cut to fit, with a warning), `whisper_backend`.
+- **S-23.3** `[[stt_model]]` in use: the running profile's interim and final
+  model; an interim-only profile works (question 1).
+- **S-23.4** Getting the files: the speech runtime (whisper.cpp b4938, seven
+  builds, the `auto` choice), the voice-activity model, the speech models;
+  checksums; nothing into the Hugging Face cache.
+- **S-23.5** Loading at start, after the Gateway answers; once per start;
+  failure never stops the Gateway and is logged naming the step; a stop
+  cancels downloads; the next start resumes.
+- **S-23.6** `speech` in `/admin/status`, and the live-transcription row in
+  `endpoints`.
+- **S-23.7** How a take is transcribed (24 kHz to 16 kHz, split at silences,
+  interim passes, accurate passes, 10-second boundaries) and the limits (30 s
+  unfinalized, 15 MiB per append, 100 ms minimum, 4 items, 8 sessions).
+- **S-23.10** Every refused client event: type, code, `param`, message.
+- **S-9.3, C-5.1, C-5.2, S-9.1** Speech models in `GET /v1/models` once
+  ready: exactly `id`, `object`, `kind: "transcription"`.
+- **C-2.3, S-1.2** Speech loads after publication, beside the start-up
+  local models.
+- **S-1.24** The stop ends sessions and the speech load within its limits.
+- **S-2.9, S-2.27** Speech changes take effect at the next start
+  (`restart_required`); believed built (`settings/stage/review/rows.rs`),
+  20.1 confirms with a test.
+- **S-10.24** Its `speech` field, and `endpoints` (question 8).
+- **S-20.22** Profiles page: speech models on the cards and in the tick list
+  (sketch first, 20.2).
+- **E-1.13** (feature 37) `/admin/stt-models`, with E-1.1, E-1.2, E-1.4,
+  E-1.5, E-1.6 for it.
+- **Required in every feature (R-7, D-108):** the cross-site check on the
+  new routes (S-3.18; WHAT-TO-STEAL item 1: another website cannot open the
+  live connection); settings writes only through the staging code (S-2.33);
+  limits: the request-head limit on the upgrade, S-23.7's own limits, the
+  download limits of S-18.1, a bounded wait for the speech load and the stop.
+- **Old bugs (R-93):** `runvil-gateway#21`, `runvil-workshop#16`,
+  `runvil-gateway#29`.
+
+**Not in 32.** C-15.4 (`POST /v1/audio/transcriptions`, whole-file
+transcription) belongs to feature 42 (ROADMAP-MENU.md: C-15.3 to C-15.7 →
+42, "no known caller", on the later list); its line stays. The command queue
+(S-18.36, feature 23) is not built, so "shows in the command queue" of
+S-23.5 waits for it. Linux and macOS parts are written but cannot be run
+here.
+
+**Lines of not-yet-built.txt.** Cleared when fully built: S-23.1, S-23.2,
+S-23.3, S-23.7, S-23.10, C-9.1, C-9.2, C-9.3, S-9.1, S-9.3, S-2.27, C-2.3,
+C-12.3, E-1.13, E-1.6. Shortened: S-1.2 (links remain), S-10.24 (`speech`,
+and `endpoints` if question 8 is yes), C-5.1 (`images` remains), C-5.2 (the
+64 KiB part remains), E-1.1, E-1.2, E-1.4, E-1.5 (their E-1.13 part),
+S-20.22 (browser tests not yet run). Turned into "partly built": S-23.5
+(the command queue, S-18.36), S-23.4 (Linux's GCC 12 check and the Linux and
+macOS builds never run here), S-23.6 if `endpoints` waits. C-15.4 stays.
+
+## 2. The old code in brief
+
+41,137 lines in 196 text files plus 30 JSON fixtures. All `unsafe` (60
+places) is in `stt/whisper-ffi/src/` (`raw.rs`, `context.rs`, `vad.rs`,
+`library.rs`, `params.rs`, `log.rs`); none anywhere else. The old code
+already follows nearly the same rules as this repo (500-line files,
+`-tests.rs` files, `#[expect]`, no unwrap outside tests), so most of the port
+is copying with small edits: `pub` to `pub(crate)`, test names given their
+spec ID, old crates' types (`gateway-config`, `gateway-local`,
+`gateway-progress`, `gateway-protocol`, `utoipa`, `tokio-util`'s
+cancellation token) replaced by this repo's.
+
+The owner's order is to keep the code as small as the spec allows. The
+transcript logic itself (`take/`, `segment/`: how interim and accurate text
+are merged into finalized, agreed and tentative parts) is what C-9.3's
+hypothesis event and S-23.7 need; it cannot be made smaller without
+redesigning Vinnie's work, so it is ported whole. The cuts are at the edges.
+
+| Old module | Lines (source / tests) | What it does | Needed by | Verdict |
+|---|---|---|---|---|
+| `stt/whisper-ffi/src/` raw, library, context, params, vad, error | 1,680 / 560 | Loads the whisper.cpp library and calls it safely | S-23.1, S-23.5 | Port. Its "needs a real runtime" tests move, trimmed, to the real check (20.13) |
+| `stt/whisper-ffi/src/log.rs` | 100 / 92 | Sends whisper's own log lines into the Gateway's log, quietening four lines per 32 ms | S-23.5 (the log; S-3.15 masking) | Port |
+| `stt/engine/src/` decoder, detector, engine, error, policy, startup, translation, worker | 1,050 / 650 | Two worker threads (interim, final), bounded queues, cancel, shutdown | S-23.5, S-23.7 | Port |
+| `stt/engine/src/test_fixtures*` | 1,402 | Scripted decoders with "parking" controls and their own tests | tests only | Port trimmed: the scripted decoder, factory and detector only (about 350); leave out parking scenarios and their tests |
+| `stt/engine/tests/` | 732 | Engine contract, feature boundary, start-up clean-up | S-23.5 | Port `engine_contract.rs` (280); leave out `feature_boundary.rs` (checks the old crates' feature flags) and `startup_cleanup.rs` (parking fixtures) |
+| `stt/backend-whisper/src/` config, model, warm-up, profile, prompt, guard, silero, words | 950 / 850 | The whisper decoders, per-role settings, vocabulary prompt, the guard against invented text, Silero detection, word times | S-23.2, S-23.7 | Port |
+| `stt/backend-whisper/tests/` | 986 | Tests needing the real runtime | none in the quick suite | Leave out; one short real test in 20.13 |
+| `stt/api/src/audio.rs`, `guidance.rs` | 440 / 540 | Base64 PCM16, the odd byte, 24 kHz to 16 kHz, commit checks; prompt terms | S-23.7 | Port |
+| `stt/api/src/segment*` | 614 / 983 | Splitting a take at silences; 10-second boundaries with 8-second overlap | S-23.7 | Port |
+| `stt/api/src/take*` | 4,538 / 3,662 | Kept audio (30 s), interim windows, agreement, accurate passes, merging | S-23.7, C-9.3 | Port |
+| `stt/api/src/realtime/wire*` | 1,225 / 328 | Reading client events, writing server events | C-9.2, C-9.3, S-23.10 | Port; drop the `utoipa` types |
+| `stt/api/src/realtime/` session, input, item, registry, result_mailbox, route-errors | 1,920 / 1,370 | One session: appends, clear, commit, 4 items, 8 sessions | S-23.1, S-23.7, S-23.10 | Port; drop every `test-fixtures` branch not used here |
+| `stt/api/src/realtime/route.rs`, `query.rs` | 538 / 35 | The upgrade and the socket loop | C-9.1, S-23.1 | Port trimmed (about 330): no `RoutePolicy` test hooks, no `utoipa`; registered through this repo's route registry |
+| `stt/api/src/` generation, generation-lease, generation-snapshot, admission | 940 / 50 | Publishing the one runtime, counting work in hand so a stop can wait | S-23.5, S-1.24 | Port trimmed (about 600): no scripted publish variants, no model lookup by name |
+| `stt/api/src/` service, status, model | 350 | The facade, the status, the model names | S-23.6, S-9.3 | Written fresh, smaller (about 150), in this repo's shapes |
+| `stt/api/src/artifacts.rs`, `artifacts-silero.rs` | 400 / 315 | Getting files through the old download crate | S-23.4 | Leave out: written fresh on this repo's downloads (the old download crate may not be read) |
+| `stt/api/src/batch.rs` and its tests | 429 / 470 | Whole-file transcription, C-15.4 | feature 42 | Leave out (also drops the WAV library `hound` and multipart) |
+| `stt/api/src/test_fixtures*` | 2,095 | Scripted sessions, hour-long runs, replays | tests only | Port trimmed (about 650: session and replay helpers); leave out `hour.rs`, `native.rs`, `warnings.rs`, `generation.rs` |
+| `stt/api/tests/it/realtime_fixtures*`, `tests/common` | 992 | Replays Workshop's fixture files | C-9.2, C-9.3, S-23.10 | Port |
+| `stt/api/tests/it/realtime_session*`, `realtime_forced_windows.rs` | 1,799 | Session behaviour with scripted decoders | S-23.7 | Port |
+| `stt/api/tests/it/replay.rs`, `replay/repeats.rs`, 11 scripted fixtures with snapshots | 538 + JSON | Replays scripted takes against saved results | S-23.7 (proof the port behaves as before) | Port |
+| `stt/api/tests/it/replay/metrics.rs`, `native_capture*`, 2 JFK captures, `metrics.json`, `baseline.json` | 962 + JSON | Quality scores and recording from a real runtime | none | Leave out |
+| `stt/api/tests/it/` hour, long_speech, native_session, generation, initial_load, service, batch | 1,268 | Hour run, LibriSpeech run, old loading | none | Leave out |
+| `app/src/boot/boot_speech_tests*.rs`, `app/src/runner/stt_tests.rs`, `app/tests/it/realtime_stt*` | 3,611 | Whole-old-Gateway tests | S-23.1, S-23.5 | Not portable (they drive the old main program, which may not be read). Used as a checklist; the cases tied to a spec ID are written fresh as outside tests (about 900 lines) |
+| `config/src/config/stt.rs` | 498 | `[stt]`, `[[stt_model]]`, recommended models, the Silero pin | S-23.2, S-23.3 | Leave out: already built here (`settings/keys`, `rules.rs`, `first_run.rs`). Only the Silero pin is taken, and S-23.4 gives it too |
+| `local/src/artifacts/assets/whisper_rows.rs` | 130 | The seven builds with their checksums | S-23.4 | Port as a small table (about 90) |
+| `local/src/artifacts/assets/whisper_auto.rs` | 87 | The `auto` choice | S-23.4 | Written fresh from S-23.4: its helpers are outside R-95, and it differs from the spec (section 5, D9) |
+| `.github/workflows/whisper-lib.yml`, `stt-miri.yml` | 748 | Building the runtime; Miri and real-runtime runs | none (no CI for the MVP) | Leave out. Read only for the zip's layout (DLLs at its root) and for where the test recording comes from |
+| The four `Cargo.toml`, `build.rs`, `README.md`, `AGENTS.md` | 260 | Old crate set-up | none | Leave out; the binding's rules from `whisper-ffi/AGENTS.md` go into the area's notes |
+
+**Totals.** Ported into the shipped Gateway: about 12,500 lines. Ported
+tests and test helpers: about 13,500. Written fresh: about 1,700 shipped,
+about 2,500 tests. Left out: about 15,000 lines (whole-file transcription,
+most fixture machinery, quality metrics, real-runtime and Miri tests,
+workflows, the old settings and download glue, the old main program's tests).
+
+## 3. Where it goes
+
+**Verdict: the conductor's working choice works as it stands, and the owner
+has approved the `speech` area (2026-11-29).** The owner also answered that
+none of the other old-Gateway files the R-95 code names is read, which this
+plan already assumes. One new
+top-level area `speech` in the gateway crate. The xtask checks need no
+change: crate `gateway` is already on the unsafe allowlist
+(`crates/xtask/src/checks.rs`), and every route file already carries an
+`#[expect(unsafe_code)]` for the registry. The binding sits in
+`speech/whisper/`, the only place in `speech` with real `unsafe`, under one
+`#![expect(unsafe_code, reason = "...")]` at the top of `speech/whisper.rs`;
+every block keeps its `// SAFETY:` note (clippy's
+`undocumented_unsafe_blocks` is already denied). A separate small crate for
+the binding was weighed and is not recommended: it adds a crate, a README,
+an allowlist edit and public types across crates, for no gain the checks ask
+for. It is the fallback if a reviewer wants `unsafe` fenced by crate.
+
+Settings stay in `settings`; downloads reuse `download`; the program-file
+unpacking reuses `llama::unpack`. `main.rs` gains `mod speech;`,
+`http::Gate` gains `speech`, `startup::places` gains the speech folder.
+
+```
+crates/gateway/src/speech.rs            the area: Speech (state, ready, gpu), start, stop
+crates/gateway/src/speech/
+  routes.rs            GET /v1/realtime (registry entry and its document)
+  status.rs            the `speech` object, the endpoints row, model list ids
+  files.rs             getting runtime, voice-activity model, speech models (S-23.4)
+  files/builds.rs      the seven builds and pins (from whisper_rows.rs)
+  files/choice.rs      `auto`, CUDA_VISIBLE_DEVICES, processor features (fresh)
+  load.rs              the start-up job, progress texts, failure lines (S-23.5)
+  runtime.rs, runtime/lease.rs, admission.rs   (from generation*, admission)
+  stand_in.rs          debug builds only: the scripted stand-in (question 9)
+  whisper.rs + whisper/{raw,library,context,params,vad,log,error}.rs
+  engine.rs + engine/{decoder,detector,engine,error,policy,startup,translation,worker}.rs
+  backend.rs + backend/{config,model,warm_up,profile,prompt,guard,silero,words}.rs
+  audio.rs, guidance.rs
+  segment.rs + segment/{boundary,endpoint}.rs
+  take.rs + take/...   as the old `take/` folder, same file split
+  realtime.rs + realtime/{query,socket,errors,input,item,registry,result_mailbox}.rs
+  realtime/session.rs + session/{items,events,state}.rs
+  realtime/wire.rs + wire/{client,server,server_events,vocabulary}.rs
+crates/gateway/src/settings/speech.rs              `[stt]` and the profile's speech models in effect
+crates/gateway/src/settings/resources/stt_models.rs   E-1.13
+crates/gateway-conformance/tests/speech.rs + speech/   outside tests
+crates/gateway-conformance/tests/speech/fixtures/realtime/*.json   the five fixture files (one copy)
+```
+
+Every ported file is already under 500 lines. Files near the limit that this
+work touches and may need a split inside their area (no approval needed;
+say so): `settings.rs` 476, `startup.rs` 473, `http.rs` 467,
+`startup/services.rs` 435, `startup/places.rs` 414,
+`settings/resources/routes.rs` 376, `llama/models/list.rs`.
+
+**What already exists and is reused, not ported a second time.**
+- Settings: `[stt]` and `[[stt_model]]` reading and every S-23.2/S-23.3
+  check and message (`settings/keys/sections.rs`, `keys/entries.rs`,
+  `values.rs`, `rules.rs`); the first-run speech models and the installer's
+  choice (`first_run.rs`, `startup/registry.rs`); `/admin/settings/stt`
+  (E-1.7); "next start" words (`view/entries.rs`).
+- Pinned links with resume, retries, progress, cancel (S-18.37):
+  `download::link::ensure`, `link::check_path` for a file on this computer,
+  `download::fetch::fetch_job` for a chosen target, `download::hub` for
+  Hugging Face's published checksums. Test builds already fetch links only
+  from the stand-in in `RUNVIL_GATEWAY_TEST_LINK_ORIGIN`.
+- Unpacking a zip safely: `llama::unpack::unpack`.
+- `nvidia-smi`: `system::nvidia` (`program`, `ask`, `generations`); tests
+  use `fake-gpu-tool` through `RUNVIL_NVIDIA_SMI`.
+- Progress summary: `progress::Progress` (`set`, `clear_if`). There is no
+  command queue yet (S-18.36).
+- `/admin/status`: `progress/routes.rs` (`Status`); `/v1/models`:
+  `llama/models/list.rs` (`list_with`, `listed_ids`).
+- Access: the route registry (`http/registry.rs`: `Access::KeyOrCookie`,
+  `Scope`), the cross-site check (S-3.18, `http/sites.rs`, `trust.rs`),
+  the Host check, error envelopes (`http/error.rs`).
+- Stop: `startup::stop::Stop` (watch), the 10-second connection limit.
+- Places: `startup/places.rs` `Places::all()`; the speech folder
+  `<cache_dir>/whisper.cpp` must be added there (the test safeguard).
+  `library/caches/rows.rs` already counts it.
+- E-1.8/E-1.9 pattern: `settings/resources/named.rs` (the shared engine) and
+  `online_models.rs` (the shortest example to copy).
+- Test-only hooks in debug builds: `startup/services.rs` `test_opener` is
+  the pattern for `stand_in.rs`.
+
+**WebSocket support.** axum 0.8.9 is in use with only `http1` and `tokio`;
+the `ws` feature is off. Connections are already served "with upgrades"
+(`startup/connections.rs` line 110, written for this), and routes get the
+raw request, so the handler can take the upgrade itself. Needed: axum's `ws`
+feature on the gateway crate; the upgrade's message limit set just above the
+largest legal append (section 5, D12); sessions ended by the speech stop,
+since an upgraded connection is no longer counted by the connection drain.
+The Gateway runs on one runtime thread: loading the engine and joining its
+workers must run in `spawn_blocking` (the old `SttEngine::new` waits up to
+120 s on a channel, and `wait_until_idle` waits on a condition variable).
+
+**Stand-in speech runtime for quick tests (question 9).** Outside tests
+start the built Gateway through `GatewayCommand` with a `TestHome`; fakes
+are separate programs. Simplest that keeps C- tests outside-only: one
+test-only setting (R-49), read only in debug builds like
+`RUNVIL_GATEWAY_TEST_LINK_ORIGIN`:
+`RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN=<sha256 of the stand-in runtime zip>,<sha256 of the stand-in voice-activity file>`.
+With it, a test build (a) checks the runtime zip and the voice-activity file
+against these two pins instead of the fixed ones, still fetched from the
+link stand-in, unpacked, reused and removed on a mismatch exactly as in the
+real path; (b) does not open the unpacked library: it builds the engine from
+`speech/stand_in.rs`, a scripted decoder whose "model file" is its script (a
+small JSON: the words to give back, one more word per second of audio heard;
+an optional delay per pass; an optional failure) and a loudness detector.
+Tests then steer everything through files a fake serves: no microphone, no
+sound, no real download. Without the variable a test build keeps the real
+pins and the real binding, which is what the real check (20.13) uses. The
+alternative, a fake `whisper.dll` built by the tests, keeps the Gateway free
+of the scripted branch but needs about 500 lines of `unsafe` test code, a
+second copy of the C layout, a new crate and an allowlist edit.
+
+**Workshop's fixtures.** The old code's copy of Workshop's five files is at
+`stt/api/tests/fixtures/realtime/` (`client-events.json`,
+`server-events.json`, `effective-sessions.json`, `valid-sequences.json`,
+`invalid-sequences.json`). They suffice: they hold every code of S-23.10 and
+every event of C-9.3. Whether Workshop's own files have changed since
+cannot be confirmed from here; add that to SPEC-QUESTIONS.md unless the
+conductor can read Workshop's copies anonymously.
+
+## 4. New libraries
+
+| Library | Version | License | Reason |
+|---|---|---|---|
+| `libloading` | 0.8.9 (already in Cargo.lock, through the Harness client's tests) | ISC | Opens the downloaded whisper.cpp library at run time (the binding). Becomes a direct library of the gateway crate |
+| axum's `ws` feature | axum 0.8.9 | MIT | The WebSocket upgrade (spec R-7 names `axum` "with `ws`"). It brings in the next four |
+| `tokio-tungstenite` | 0.29 | MIT | WebSocket framing under axum. Also a test-only library of `gateway-conformance`, as the outside tests' WebSocket client (R-7 names it) |
+| `tungstenite` | the version 0.29 asks for | MIT OR Apache-2.0 | With it |
+| `sha1` | 0.10 | MIT OR Apache-2.0 | The WebSocket handshake's answer |
+| `base64` | 0.22.1, a second copy beside 0.23.1 | MIT OR Apache-2.0 | axum's `ws` asks for 0.22 (`cargo deny` only warns on two versions) |
+| `data-encoding`, and `digest`/`block-buffer` 0.10 if `sha1` brings them | as resolved | MIT; MIT OR Apache-2.0 | Indirect, with the above |
+
+No license problem found; all are on CLAUDE.md's list. Versions marked "as
+resolved" are from reading axum's own `Cargo.toml`; no build was run, so
+20.10 confirms them with `cargo deny check` and names each in its summary.
+**Not added:** `hound` (only whole-file transcription and old tests used
+it), `utoipa`, `anyhow`, `tempfile`, `tower`, `tokio-util` (already in the
+tree indirectly, but its cancellation token is replaced by this repo's stop
+watch and "cancelled" closures). Already here and used: `base64` 0.23,
+`futures-util`, `thiserror`, `sha2`, `serde`, `serde_json`, `tokio`,
+`tracing`, `zip`.
+
+**Not Rust libraries, for LEGAL-LIST.md:** whisper.cpp (MIT), the Silero
+voice-activity model (MIT) and the whisper models are fetched at run time.
+The CUDA runtime zips also carry NVIDIA's own library files (NVIDIA's
+license), as llama.cpp's CUDA builds already do (S-13.17).
+
+## 5. Differences between the old code and the spec
+
+The documents win; none of these is chosen by a builder. Each is a question
+in section 7 or a note for SPEC-QUESTIONS.md.
+
+- **D1 A profile with only an interim model.** Old: the live connection
+  answers 503 for good, because a session needs a final model
+  (`stt/api/src/realtime/route.rs` lines 185 to 191;
+  `stt/backend-whisper/src/model.rs` lines 100 to 103). S-23.3: allowed, and
+  the interim model then also does the final pass.
+- **D2 The model list.** Old: lists the interim model, the final model and a
+  third name, `realtime-transcribe`, and fails the load when a speech model
+  is itself named that (`stt/api/src/model.rs` lines 79 to 88;
+  `artifacts.rs` lines 84 to 92). S-9.3, S-23.3: the speech models' entries;
+  no third name, no reserved name.
+- **D3 Without a key.** Old: a program on this computer may open the live
+  connection with no key under loopback trust (`route.rs` line 167;
+  `app/tests/it/realtime_stt/authentication.rs` lines 82 to 90). S-3.2's
+  list of keyless routes does not have it, so here it needs the key or the
+  sign-in cookie.
+- **D4 Which websites.** Old: any `localhost` page may open it, on any port,
+  and a refusal is a bare 403 (`authentication.rs` lines 28 to 55). S-23.1
+  names three forms on this computer; S-3.18 as built lets through only the
+  Gateway's own address (plus the allow-list and the public address) and
+  answers 403 `origin_not_allowed` with a message.
+- **D5 `audio_queue_lag`.** Old: sent when 8 cancelled interim passes are
+  still unfinished at a `clear` or `commit`; never on an append, and nothing
+  measures 2 seconds (`realtime/session.rs` lines 88 to 91,
+  `session/items.rs` lines 24 to 27, `route-errors.rs` lines 55 to 60).
+  S-23.10: on an append when the waiting audio is more than 2 seconds behind.
+- **D6 Refusals S-23.10 does not list, or lists differently.** Old sends
+  `input_audio_buffer_empty` for a commit with nothing appended
+  (`route-errors.rs` lines 61 to 66), where S-23.10's row gives
+  `audio_too_short`; `invalid_frame` for a binary frame (`route.rs` lines
+  309 to 321); `invalid_field` for a field of the wrong kind
+  (`wire/client.rs` lines 65 and 107); and, when the Gateway itself cannot
+  go on, an `internal_error` event followed by closing the connection with
+  code 1011 (`route.rs` lines 284 to 299).
+- **D7 `event_id` in an error.** Old (and Workshop's own fixture,
+  `invalid-sequences.json` line 58): `"event_id": null` when the refused
+  event's id was not a string. S-23.10: the id is carried "when that was a
+  string".
+- **D8 Splitting, finer than S-23.7 says.** Old also closes a stretch after
+  0.2 seconds of silence when the text so far ends a sentence or the speech
+  ran under 1 second, and its boundary is every 10.016 seconds
+  (`segment/endpoint.rs` lines 24 to 59). S-23.7 says only "after 2 seconds
+  of silence" and "every 10 seconds".
+- **D9 The `auto` choice.** Old: on Windows a `CUDA_VISIBLE_DEVICES` that
+  starts with a `GPU-` or `MIG-` name counts as hiding every card, and every
+  card must be of a listed kind
+  (`local/src/artifacts/assets/whisper_auto.rs` lines 10 to 40). S-23.4
+  (D-121): names count on every system; it does not say whether one
+  unsuitable card among several rules CUDA out.
+- **D10 The runtime's checksum.** Old: each zip's SHA-256 is written in the
+  code (`whisper_rows.rs`). S-23.4, R-52: "checked against the SHA-256
+  GitHub publishes"; R-53: "fetched by their addresses only".
+- **D12 Message size.** Old uses the WebSocket library's default (16 MiB
+  per frame), so an append over the 15 MiB limit (about 20 MiB as text) drops
+  the connection instead of getting S-23.10's `audio_append_too_large`.
+- **Kept as they are, spec silent (proposed decisions, easy to change):** a
+  client that does not read for 500 ms is dropped (`route.rs` line 36); the
+  speech engine gets 120 seconds to start (`engine/src/policy.rs` line 8);
+  whisper's log lines go to the Gateway's log; the load's progress texts are
+  reworded in this repo's style.
+
+## 6. Milestones, in build order
+
+Each is built test-first, tests named by spec ID, inside tests plus outside
+tests (`gateway-conformance`, stand-ins only) where the ID is visible from
+outside, ends with every finishing check passing and a "Done" section here,
+and is reviewed by a fresh helper (also for unnecessary code). A ported part
+not yet called by anything carries one
+`#[expect(dead_code, reason = "used from milestone 20.N")]` on its module,
+which the milestone that uses it removes. Every old file opened is reported
+for OLD-GATEWAY-READS.md. No test uses the microphone, plays sound or
+downloads real speech files, except 20.13.
+
+### 20.1, feature 32: settings in effect, status, model list, the route's refusals
+Needs no speech runtime. All fresh.
+- `settings/speech.rs`: `[stt]` values and the running profile's speech
+  models (name, role, source, pin), in `Settings`; `start_up_models` keeps
+  leaving speech models out of the local loads.
+- The `speech` area's skeleton: `Speech` in `Gate` with `configured`,
+  `ready`, `gpu`, "loading"; `speech` in `/admin/status` (S-23.6), the
+  `endpoints` list per question 8; `/v1/models` and status `models` take
+  ready speech ids from it (none yet; S-9.3, C-5.1, C-5.2).
+- `GET /v1/realtime` registered (`Access::KeyOrCookie`, question 3), with its
+  document: query check ported from `stt/api/src/realtime/query.rs`; bare 400
+  for a wrong query, bare 503 otherwise (S-23.1). `<cache_dir>/whisper.cpp`
+  added to `Places::all()`.
+- Tests: s23_1 query table (missing, repeated, malformed, extra, wrong
+  value); s23_1 503 with no speech model and before ready; s3_18 another
+  website's `Origin` is refused before the route (WHAT-TO-STEAL item 1); 401
+  without the key; s23_6 the `speech` object for a profile with and without
+  speech models; s9_3 no speech model listed before ready; s2_9 a changed
+  `[stt]` answers `restart_required`. Route lists: `try-it-guard.test.ts`,
+  `tests/access.rs`, `cargo xtask docs`.
+- Leaves: everything that needs files or an engine.
+
+### 20.2, feature 32 (page): the sketch of speech models in Profiles
+A sketch helper; touches only `sketches/`. Done early so your answer can
+arrive during the port. Not in your mock and left out of the approved
+Profiles sketch on purpose (decision 538; `sketches/profiles.html` says
+"speech models wait for feature 32"):
+- the "speech" tag beside a speech model on a profile card (S-20.22);
+- speech models in the Edit and New panel's tick list, each with its role
+  (interim or final), and how the rule shows (at most one of each; a final
+  needs an interim), including the hint for `runvil-gateway#29` (which one
+  can be unticked first) and the staged refusal's plain message;
+- the new words under the tick list (today's say "Speech models come with
+  dictation (feature 32)").
+No screen exists or is asked for to add or edit `[[stt_model]]` entries or
+`[stt]` (routes only). Add the three items to
+`sketches/MISSING-FROM-MOCK.md`, whose line for 32 says "nothing new".
+
+### 20.3, feature 32: which runtime build (S-23.4, second point)
+Needs no speech runtime.
+- `speech/files/builds.rs`: the seven builds (name, address, SHA-256 pin,
+  library file name), ported from `whisper_rows.rs`; only 64-bit.
+- `speech/files/choice.rs`, fresh from S-23.4: `cpu` and `cuda` taken as
+  asked; `auto` with `nvidia-smi` (reusing `system::nvidia`; new questions
+  for the driver version and card identifiers), driver 580 (Windows) or 570
+  (Linux), Windows card kinds 8.6, 8.9, 12.0, 12.1, Linux's GCC 12 check,
+  `CUDA_VISIBLE_DEVICES` by number, `GPU-` name or its unique start, `MIG-`
+  slice, empty, `-1`, a name no card has; one build elsewhere; the six
+  processor features with the failure message naming the build and what is
+  missing.
+- Tests (inside, table per R-37; outside with `fake-gpu-tool` once 20.6
+  exists): s23_4 each rule; **`runvil-gateway#21`**:
+  `s23_4_a_computer_without_an_nvidia_card_gets_the_cpu_build` (the issue's
+  address in a comment).
+- Leaves: downloading. Linux and macOS rows are tested as data only.
+
+### 20.4, feature 32: port the binding and the engine
+- From `stt/whisper-ffi/src/*` to `speech/whisper/`; from
+  `stt/engine/src/*` to `speech/engine/`, with the trimmed scripted decoder,
+  factory and detector as test helpers; `stt/engine/tests/engine_contract.rs`
+  as inside tests. Add `libloading`.
+- Tests: the C layout checks (sizes and offsets, compile-time), the log
+  bridge, parameters, error texts, worker queues (8 jobs, overload, cancel,
+  shutdown), start-up deadline; named s23_5 / s23_7.
+- Left out here: tests that need a real runtime (20.13); parking scenarios.
+- Leaves: nothing calls it yet (`expect(dead_code)`).
+
+### 20.5, feature 32: port the whisper back end and the runtime holder; the stand-in
+- From `stt/backend-whisper/src/*` to `speech/backend/` (decoders, profiles,
+  prompt and vocabulary fitting with its warning, S-23.2; the guard; Silero;
+  word times). From `stt/api/src/generation*.rs` and `admission.rs` to
+  `speech/runtime*.rs`, `admission.rs`, trimmed. Progress goes to this
+  repo's `Progress`.
+- Fresh: `speech/stand_in.rs` (debug builds only; question 9); the
+  interim-only rule per question 1.
+- Tests: guard, profile, prompt, words (pure parts); admission counts and
+  shutdown; the stand-in's script; s23_2 a too-long vocabulary is cut with a
+  warning (as far as it can be shown without a real model: the cut itself
+  needs whisper's word counts, so the real check covers the rest).
+- Leaves: wiring.
+
+### 20.6, feature 32: getting the files and loading at start
+Fresh, on this repo's downloads. After this, a Gateway with the stand-in
+reports speech ready.
+- `speech/files.rs` (S-23.4): the runtime zip by its address (through
+  `link::fetch_address`, so tests use the stand-in), checked against its pin,
+  unpacked with `llama::unpack` into `<cache_dir>/whisper.cpp/b4938-<build>`,
+  reused when already there and checked, removed on a mismatch; the
+  voice-activity model and the speech models through `link::ensure`; a link
+  with no pin checked against Hugging Face's published SHA-256 when it is a
+  Hugging Face address, else refused with
+  `stt_model "<name>": an https source needs a sha256 pin`; a file on this
+  computer used in place, checked against its pin; nothing into the Hugging
+  Face cache.
+- `speech/load.rs` (S-23.5, C-2.3, S-1.2): started once serving, beside the
+  local models, in `spawn_blocking` where it waits; busy in the progress
+  summary; never retried; a failure logged at error level naming the step
+  (opening the program's files, getting the speech runtime, getting the named
+  speech model, loading the speech engine); explicit `cuda` that cannot
+  start gives S-23.4's message; a stop cancels downloads at the next chunk
+  and the next start resumes; the stop ends the engine within S-1.24's
+  limits.
+- Now true: `speech.ready` and `gpu`, the endpoints row's `ready` and
+  `provisioning`, speech models in `/v1/models` and status `models`.
+- Tests, outside with the stand-in, fake Hugging Face and `fake-gpu-tool`:
+  c2_3 discovery file within 2 s while speech files are held back; s23_4
+  each file fetched, checked, reused on the next start, a wrong checksum
+  removed and speech unavailable; which zip `auto` asks for; s23_5 failure
+  per step in the log and the Gateway stays up; a stop during the download
+  and the resume; s23_5 switching profile or applying `[stt]` loads nothing;
+  s9_3_c5_1 the entries' exact keys, c5_2 the list still passes the Harness
+  client; s23_6 before, during and after; s1_2 speech beside a local model's
+  download (first half of **`runvil-workshop#16`**). The fake that serves
+  links may need the release path
+  (`/cppalliance/runvil-gateway/releases/download/...`); add only that.
+- Leaves: S-23.5's command queue part (S-18.36).
+
+### 20.7, feature 32: port audio, splitting and the text logic
+- From `stt/api/src/audio.rs`, `guidance.rs`, `segment*`, and the parts of
+  `take/` that need no engine: `pcm.rs`, `text.rs`, `agreement*.rs`,
+  `interim.rs`, `live_prefix.rs`, `window.rs`, `window/*`.
+- Tests ported with them, named s23_7: base64 and the odd byte, 24 to 16 kHz,
+  15 MiB, 100 ms, 30 s kept audio with the retained and requested numbers,
+  2 s silence, 250 ms clicks, -60 dBFS, half-second pieces, 10 s boundaries
+  with 8 s overlap, agreement never shrinking.
+- Leaves: nothing calls it yet (`expect(dead_code)`).
+
+### 20.8, feature 32: port a take's state and the accurate passes
+- From `take.rs`, `take/state.rs`, `state/reconcile.rs`, `final_decode.rs`,
+  `final_outcome.rs`, `finalization.rs`, `finalization/retry.rs`, with their
+  tests; the trimmed session and replay helpers from
+  `stt/api/src/test_fixtures/`; `stt/api/tests/it/replay.rs`,
+  `replay/repeats.rs`, `realtime_forced_windows.rs` and the 11 scripted
+  replay fixtures with their saved results (the proof that the ported logic
+  gives the same text as Vinnie's).
+- Left out: `hour.rs`, metrics, real-runtime captures and their JSON.
+- Leaves: the session.
+
+### 20.9, feature 32: port the live connection's events
+- From `stt/api/src/realtime/wire*` to `speech/realtime/wire/`; the five
+  fixture files copied once;
+  `stt/api/tests/it/realtime_fixtures*` and `wire/tests.rs` as inside tests.
+- Tests: c9_2 every client event of `client-events.json` is read; c9_3 every
+  server event has exactly its keys (compared with `server-events.json` and
+  `effective-sessions.json`); s23_10 one test per table row that is decided
+  by reading the event alone (R-37), from `invalid-sequences.json`, with
+  type, code, `param`, message and `event_id`.
+- Leaves: rows that need a session's state.
+
+### 20.10, feature 32: the session, the route and the outside tests
+The first build you can try with Workshop.
+- From `stt/api/src/realtime/` session, input, item, registry,
+  result_mailbox, `route-errors.rs` and the socket loop of `route.rs`, with
+  their tests and `stt/api/tests/it/realtime_session*`. axum's `ws` turned
+  on; the message limit of D12; the upgrade served through the registry's
+  handler; the speech stop ends open sessions (S-1.24).
+- Fresh: the answers to questions 3 to 6 as decided.
+- Tests, outside, with `tokio-tungstenite` as the client and the stand-in:
+  c9_1 `session.created` first, with the key and with the cookie;
+  s3_18_s23_1 another website cannot open it, and this computer's own
+  address can; c9_2_c9_3 every sequence of `valid-sequences.json` replayed
+  and every event the Gateway sends checked for exact keys; s23_10 the
+  remaining rows (lag, 30 s, 100 ms, odd byte, 4 items, failed accurate
+  pass) and the two failures of the Gateway's own; s23_7 a ninth session
+  gets bare 429 and a place frees when one closes; s23_1 the hypothesis
+  event only when asked; s1_24 a stop ends a session within 10 s;
+  **`runvil-workshop#16`** `s23_5_dictation_works_while_a_model_downloads`.
+- Checks: `cargo deny check` (new libraries), `cargo xtask docs`, the route
+  lists.
+
+### 20.11, feature 37 (for 32): `/admin/stt-models` (E-1.13)
+Behind the scenes. Copy `settings/resources/online_models.rs` on the shared
+engine `named.rs`.
+- `GET`, `POST /admin/stt-models`; `GET`, `PUT`, `PATCH`,
+  `DELETE /admin/stt-models?name=`; 409 `stt_model_exists`, 404
+  `stt_model_not_found`; `pending` and `running`; revision, dry run, the
+  problem list; a delete also takes the entry out of every profile and
+  answers the profiles changed; secrets: none; takes effect at the next
+  start.
+- Tests e1_13 (and e1_1, e1_2, e1_4, e1_5, e1_6 for these routes), inside
+  and outside; **`runvil-gateway#29`**:
+  `e1_13_s23_3_removing_the_interim_model_a_final_needs_is_refused_in_plain_words`
+  (a 422 with S-23.3's message, never a raw error), and removing the final
+  one first works.
+
+### 20.12, features 32 and 35 (page): the Engines note; Secrets renamed "API Keys"; speech models in Profiles
+The first sprint-20 milestone that changes the page.
+- **Engines note (your decision 623, no sketch needed):** on Settings >
+  Engines, below llama.cpp, a short note listing the engines planned for
+  later (SGLang, vLLM, AMD's NPU engine) with a line saying they are coming
+  in a later version, in the current look (`web/src/parts/llama-cpp`,
+  `web/src/screens/settings`). A unit test for its words and a browser test
+  title (`s22_25_...` or the ID the conductor picks, in a browser and in
+  Workshop's panel), written, not run by the helper.
+- **Settings > Secrets becomes "API Keys" (your decision 624, 2026-11-29;
+  no sketch needed).** Only the name changes; the screen is otherwise as it
+  is, Security's named keys keep their name, and the routes
+  (`/admin/secrets`, E-1.14) and code names (`parts/secrets`,
+  `services/secrets.ts`, CSS classes) stay.
+  - *Visible words to change (all there are today):* the Settings side-list
+    item, `label: "Secrets"` in `web/src/parts/secrets/register.ts` line 13;
+    the screen's heading, `"Secrets"` in `web/src/parts/secrets/draw.ts`
+    line 242. Checked and found with nothing to change: Security's words
+    (`web/src/parts/security/words.ts`) never say "Secrets"; Remote's
+    "＋ Add API key" link is not built yet (only comments in
+    `web/src/screens/remote/view.ts` and `draw-panel.ts` name Secrets), and
+    when it is built it leads to the new address; no message the Gateway
+    itself sends names the screen.
+  - *The address: recommended `#/settings/api-keys`* (the part's `key` in
+    `register.ts` is the address's last piece), as decision 622 moved
+    General to `#/settings/general`. Nothing outside the page links to
+    `#/settings/secrets` (no Rust code, no other screen), so nothing else
+    needs changing; whether the old address still opens the screen follows
+    what was done for decision 622. One thing for builders to keep apart:
+    `/admin/api-keys` and `api-keys.toml` are Security's named keys, not
+    this screen; say so in a comment at the part's `key`.
+  - *The demo:* `sketches/gateway-demo.html` is built from the page, so it
+    is rebuilt and then says "API Keys"; `sketches/demo/README.md` line 10
+    lists the sections by name and is updated. The older approved sketches
+    (`settings-secrets-security.html` and the others that say "Secrets") are
+    records of what you approved and are left as they are.
+  - *Browser tests that read the old word or address* (changed with it; the
+    conductor runs them): `web/tests/secrets.spec.ts` (lines 147, 151, 152,
+    226, 242), `security.spec.ts` (261, 263), `demo.spec.ts` (54, 59, 72),
+    `caches.spec.ts` (153), `llama-cpp.spec.ts` (221). No unit test reads
+    the word; one is added for the label and heading, with a browser test
+    title for the side-list item, the heading and the address.
+  - The spec still calls the screen "Secrets" (S-20.7, S-20.23): the
+    conductor records decision 624 and adds a line to SPEC-QUESTIONS.md.
+- **Profiles (S-20.22), only the parts you approved in 20.2:** the "speech"
+  tag, speech models in the tick list from `GET /admin/stt-models` or
+  `/admin/config`, the rule's hint (`runvil-gateway#29`'s page half), the
+  new words. `web/src/screens/profiles` (`view.ts`, `edits.ts`,
+  `draw-panel.ts`, `controller.ts`), unit tests beside them, browser test
+  titles in `web/tests/profiles.spec.ts`. If the sketch is not approved yet,
+  this milestone builds the Engines note and the "API Keys" rename, and
+  Profiles waits.
+- Checks: `npm run typecheck`, `npm run test:unit`, `npm run build`,
+  `cargo xtask web-check`. The conductor runs the browser tests.
+
+### 20.13, feature 32: the real-speech check, and wrap-up
+Run alone, never beside the quick suite; only when the conductor says.
+- **Files (about 0.63 GB plus the runtime zip; far under 3 GB; needs 5 GB
+  free; a temporary folder, deleted and checked gone):**
+  `whisper-b4938-windows-x86_64.zip` (the CPU build; its size is read from
+  the server before fetching), `ggml-base.en.bin` (about 148 MB),
+  `ggml-small.en.bin` (about 488 MB), `ggml-silero-v6.2.0.bin` (885,098
+  bytes), each from the address S-23.3/S-23.4 gives and checked against its
+  pin. The conductor fetches them by hand (question 7), as the real
+  llama-server and model are provided today (R-47).
+- **Sound without a microphone.** The R-95 folder holds no recording: only a
+  7-sample PCM list (`fixtures/audio/pcm16le-24khz.json`) and scripted
+  text. The old workflow names the recording Vinnie's tests use:
+  whisper.cpp's own sample `jfk.wav` (11 seconds, 16 kHz, public domain
+  speech), `https://raw.githubusercontent.com/ggml-org/whisper.cpp/b4938/samples/jfk.wav`,
+  SHA-256 `59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e`
+  (question 7). The test reads the WAV itself (no library), turns it into
+  24 kHz and sends it as 100 ms appends.
+- **The test** (`gateway-conformance`, a `real` module, skipped unless
+  `RUNVIL_GATEWAY_TEST_SPEECH_FILES` names the folder): the debug-built
+  Gateway with the real pins and the real binding (no stand-in variable),
+  `whisper_backend = "cpu"`, the runtime zip and voice-activity file served
+  from a loopback stand-in, the two models given as files on this computer
+  with their pins; speech becomes ready; `speech.gpu` false; a session with
+  the hypothesis event gets growing text and a `completed` transcript
+  holding "ask not what your country can do for you"; `usage.seconds` about
+  11; a long `[stt] vocabulary` is cut with the warning; a 30-second single
+  append does not stall `/health` for long (the one-thread risk, section 7).
+  A second short real test loads the binding alone (system information,
+  layout).
+- **Wrap-up:** not-yet-built.txt lines (section 1), ISSUES-SURVEY.md rows
+  for the three bugs, HANDOFF.md, the "later" list (the left-out old parts
+  worth keeping in mind), LEGAL-LIST.md note, the summary with "Waiting for
+  you".
+
+## 7. Risks, and what needs the owner
+
+**Risks.**
+- Size: about 26,000 lines move in (half of them tests). Each port
+  milestone is mostly copying, but 20.7, 20.8 and 20.10 are the largest and
+  may each need a second builder turn.
+- One runtime thread: Vinnie's code runs speech detection and resampling
+  inside the session's own task. On this Gateway's single thread a very
+  large append could hold up other requests for up to about a second.
+  Measured in 20.13; if it shows, appends are processed on a blocking thread
+  (a later, small change).
+- The Windows CUDA build is known to crash at a clean stop after falling
+  back to the processor (a comment in `whisper_auto.rs`, whisper.cpp issue
+  2373). `auto` avoids the case; an explicit `cuda` may meet it.
+- Linux and macOS: the build table, the GCC 12 check and the library names
+  are written but never run here.
+- Test builds never fetch links from the internet (by design), so the real
+  check serves real files from a stand-in; the real download from GitHub and
+  Hugging Face is first exercised by the release build in your hands.
+- Workshop's own fixture files may have moved on since the old copy.
+- Several files this work touches are near 500 lines and will be split.
+- The old code's Miri runs are not carried over; the binding's safety rests
+  on the ported layout checks, the review and the real check.
+
+**Waiting for you** (each with the recommendation):
+1. A profile with only an interim speech model: the old code refuses
+   dictation for good; the spec says it works, the interim model doing both
+   jobs. Recommended: follow the spec the simple way, loading that model's
+   file a second time for the accurate pass (it uses its memory twice).
+2. The old Gateway lists a third speech name, `realtime-transcribe`, in the
+   model list and refuses a speech model with that name; the spec lists only
+   the profile's speech models. Recommended: follow the spec, unless
+   Workshop's code is seen to look for that name (the conductor checks
+   Workshop's code first).
+3. Dictation without a key from a program on this computer: the old Gateway
+   allows it; the spec's list of keyless routes does not. Recommended: the
+   key (or the page's sign-in) is needed; Workshop always sends it.
+4. Which web pages may open the live connection: the old Gateway lets any
+   page on `localhost`, any port; this Gateway's cross-site rule lets only
+   its own address (and sites you allow). Recommended: this Gateway's rule,
+   unchanged, for this route too; Workshop is unaffected (its server sends
+   no page address).
+5. "Audio queue lag": the old code sends this error in a different
+   situation (too many cancelled passes still unfinished, at a clear or a
+   commit) and never measures the spec's 2 seconds. Recommended: keep
+   Vinnie's behaviour now, record the mismatch in SPEC-QUESTIONS.md for the
+   spec side, and build no new 2-second measure.
+6. Refusals the spec's table lacks or names differently: a commit with
+   nothing recorded (`input_audio_buffer_empty` in the old code,
+   `audio_too_short` in the spec); a non-text frame; a field of the wrong
+   kind; `"event_id": null` where the spec leaves the id out; the Gateway
+   closing a session it cannot continue. Recommended: the spec's
+   `audio_too_short` for the empty commit; Vinnie's answers for the cases
+   the spec does not cover, since Workshop's own test files expect the
+   `null`; all noted in SPEC-QUESTIONS.md.
+7. The real-speech check: may the conductor fetch, once, into a temporary
+   folder, the CPU speech program, the two recommended speech models, the
+   voice-activity file (about 0.65 GB in all) and whisper.cpp's public
+   sample recording `jfk.wav` (352 KB) from the whisper.cpp project?
+   Recommended: yes; the recording is the one Vinnie's own tests use.
+8. `/admin/status` has no `endpoints` list yet (it belongs to an earlier
+   feature's leftovers), and dictation must add a row to it. Recommended:
+   build the short list whole now (four rows), about 40 lines.
+9. A test-only switch, ignored by the release build, that lets the quick
+   tests use a scripted stand-in instead of real whisper
+   (`RUNVIL_GATEWAY_TEST_SPEECH_STAND_IN`). Recommended: yes; the other way
+   needs a fake speech library with about 500 lines of low-level test code.
+
+Smaller points settled by recommendation unless you say otherwise: the
+runtime's checksums are the ones written in the code, as in the old Gateway
+(they are the values GitHub publishes; no call to GitHub about the old
+Gateway's repo), confirmed once in 20.13 (D10); the `auto` choice follows
+the spec's wording on every system, and with several cards all visible ones
+must be suitable (D9); Vinnie's finer splitting rules are kept (D8); the
+WebSocket message limit is raised to 24 MiB so an over-size append gets its
+error instead of a dropped connection (D12).
