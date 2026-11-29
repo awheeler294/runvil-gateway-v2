@@ -128,6 +128,71 @@ pub(crate) fn cuda_version(output: &str) -> Option<(u32, u32)> {
     })
 }
 
+/// The question for each card's identifier, driver version and generation,
+/// which the speech runtime's `auto` choice asks (S-23.4).
+pub(crate) const CARDS: [&str; 2] = [
+    "--query-gpu=uuid,driver_version,compute_cap",
+    "--format=csv,noheader",
+];
+
+/// The question for the card list with each card's MIG slices (S-23.4).
+pub(crate) const SLICES: [&str; 1] = ["-L"];
+
+/// One card from the answer to [`CARDS`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Card {
+    /// Its `GPU-` identifier.
+    pub(crate) uuid: String,
+    /// The driver version's first number, such as 580 for `580.97`.
+    pub(crate) driver: Option<u32>,
+    /// Its generation (`compute_cap`), such as `8.6`.
+    pub(crate) kind: String,
+}
+
+/// The cards in the answer to [`CARDS`], in its order: every line of three
+/// fields separated by commas.
+pub(crate) fn cards(output: &str) -> Vec<Card> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split(',').map(str::trim).collect();
+            let [uuid, driver, kind] = fields.as_slice() else {
+                return None;
+            };
+            Some(Card {
+                uuid: (*uuid).to_owned(),
+                driver: driver
+                    .split('.')
+                    .next()
+                    .and_then(|major| major.parse().ok()),
+                kind: (*kind).to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// Each MIG slice's `MIG-` identifier with its card's `GPU-` identifier,
+/// from the answer to [`SLICES`]: a slice's line follows its card's.
+pub(crate) fn slices(output: &str) -> Vec<(String, String)> {
+    let mut card: Option<&str> = None;
+    let mut found = Vec::new();
+    for line in output.lines() {
+        let Some(id) = line
+            .split_once("(UUID: ")
+            .and_then(|(_, after)| after.split_once(')'))
+            .map(|(id, _)| id.trim())
+        else {
+            continue;
+        };
+        if id.starts_with("GPU-") {
+            card = Some(id);
+        } else if let (true, Some(card)) = (id.starts_with("MIG-"), card) {
+            found.push((id.to_owned(), card.to_owned()));
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 #[path = "nvidia-tests.rs"]
 mod tests;

@@ -73,3 +73,49 @@ fn s13_5_s12_3_a_missing_nvidia_smi_answers_nothing() {
         None
     );
 }
+
+#[test]
+fn s23_4_nvidia_smi_gives_each_cards_identifier_driver_and_generation() {
+    let output = "GPU-1111aaaa-0000, 580.97, 8.6\r\n\
+                  No devices were found\n\
+                  GPU-2222bbbb-0000, [N/A], 12.0\n";
+    assert_eq!(
+        super::cards(output),
+        [
+            super::Card {
+                uuid: "GPU-1111aaaa-0000".to_owned(),
+                driver: Some(580),
+                kind: "8.6".to_owned(),
+            },
+            super::Card {
+                uuid: "GPU-2222bbbb-0000".to_owned(),
+                driver: None,
+                kind: "12.0".to_owned(),
+            },
+        ]
+    );
+    assert_eq!(super::cards(""), []);
+}
+
+#[test]
+fn s23_4_nvidia_smi_gives_each_mig_slice_with_its_card() {
+    let output = "\
+GPU 0: NVIDIA A100-SXM4-40GB (UUID: GPU-1111aaaa-0000)
+  MIG 1g.5gb      Device  0: (UUID: MIG-aaaa-0001)
+  MIG 1g.5gb      Device  1: (UUID: MIG-aaaa-0002)
+GPU 1: NVIDIA RTX 4090 (UUID: GPU-2222bbbb-0000)
+GPU 2: NVIDIA A100-SXM4-40GB (UUID: GPU-3333cccc-0000)
+  MIG 3g.20gb     Device  0: (UUID: MIG-cccc-0001)
+";
+    let pair = |slice: &str, card: &str| (slice.to_owned(), card.to_owned());
+    assert_eq!(
+        super::slices(output),
+        [
+            pair("MIG-aaaa-0001", "GPU-1111aaaa-0000"),
+            pair("MIG-aaaa-0002", "GPU-1111aaaa-0000"),
+            pair("MIG-cccc-0001", "GPU-3333cccc-0000"),
+        ]
+    );
+    // A slice before any card belongs to none.
+    assert_eq!(super::slices("  MIG 1g.5gb Device 0: (UUID: MIG-x)\n"), []);
+}

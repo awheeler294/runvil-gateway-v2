@@ -74,7 +74,7 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 21 | `crates/gateway/app/tests/it/realtime_stt/window_revision.rs` | `52fd92d` | 2026-11-29 | |
 | 22 | `crates/gateway/config/src/config/stt.rs` | `52fd92d` | 2026-11-29 | plan |
 | 23 | `crates/gateway/local/src/artifacts/assets/whisper_auto.rs` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
-| 24 | `crates/gateway/local/src/artifacts/assets/whisper_rows.rs` | `52fd92d` | 2026-11-29 | plan |
+| 24 | `crates/gateway/local/src/artifacts/assets/whisper_rows.rs` | `52fd92d` | 2026-11-29 | plan, 20.3 |
 | 25 | `crates/gateway/stt/README.md` | `52fd92d` | 2026-11-29 | plan |
 | 26 | `crates/gateway/stt/api/Cargo.toml` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
 | 27 | `crates/gateway/stt/api/build.rs` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |

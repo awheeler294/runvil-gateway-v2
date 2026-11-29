@@ -553,7 +553,7 @@ S-22.25
 S-23.1  partly built: the query check (bare 400) and the bare 503 are built; the live connection itself (C-9.1 to C-9.3, S-23.7) and the bare 429 for 8 open sessions
 S-23.2  partly built: the section is read and checked; live transcription is not built (S-23.5, S-23.7)
 S-23.3  partly built: the entries and the profile rules are checked at start-up, and the first-run file holds the recommended speech models (C-12.1, C-3.11); loading them (S-23.5) is not built
-S-23.4
+S-23.4  partly built: which build of the speech runtime is chosen; getting the runtime, the voice-activity model and the speech models (S-23.5) is not built
 S-23.5
 S-23.6  partly built: `ready`, `gpu` and the row's `provisioning` follow the speech load (S-23.5), which is not built, so they stay false
 S-23.7

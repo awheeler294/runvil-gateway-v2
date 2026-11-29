@@ -10,6 +10,8 @@
 //! the speech files, loading them and the sessions are not built yet, so
 //! speech is never ready and the route answers its bare refusals.
 
+#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.6"))]
+mod files;
 mod realtime;
 mod routes;
 

@@ -6,3 +6,7 @@ on what's new. Newest last. The plan is PLAN-32.md; dictation can first be
 tried in Workshop after 20.10.
 - **20.2, feature 32 (dictation, page): the sketch of speech models in Profiles.**
   Open sketches/profiles-speech.html: the "speech" tag on a profile card, speech models in the tick list with what each does (fast, accurate), and a plain hint instead of an error when you untick them in the wrong order. Nothing of the Gateway itself changed, so there is no new build to try. You approved the sketch as drawn (decision 626).
+- **20.1, feature 32 (dictation): the Gateway knows about speech settings, and reports them.**
+  `/admin/status` now shows a `speech` part and the list of what the Gateway can serve; the dictation address answers (with "not ready yet" for now) and needs the key, and other websites can't open it. Nothing for dictation is downloaded yet.
+- **20.3, feature 32 (dictation): the Gateway can tell which speech program suits this computer.**
+  It picks the NVIDIA build only when the card, its driver and `CUDA_VISIBLE_DEVICES` allow it, otherwise the plain processor build (a computer without an NVIDIA card gets that one). Nothing is downloaded yet, so there is nothing new to try.

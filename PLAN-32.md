@@ -809,3 +809,34 @@ Left: everything that needs files or an engine (20.3 on). `GET
 exist") rather than "not ready"; a loading local model
 counts for its row by its entry's `kind` only (S-9.16's file rules are read
 by the load).
+
+## Done: which runtime build (milestone 20.3)
+
+Built 2026-11-29, test-first. Nothing downloads yet. The Gateway now has:
+- The seven speech runtime builds (`speech/files/builds.rs`): each with its
+  name, address, SHA-256 pin and library file name. The pins are copied
+  from Vinnie's `whisper_rows.rs` (D10). Only 64-bit builds.
+- The choice of build (`speech/files/choice.rs`, written fresh from S-23.4).
+  `cpu` and `cuda` are taken as asked. `auto` takes the CUDA build only when
+  `nvidia-smi` lists a card that `CUDA_VISIBLE_DEVICES` leaves visible and
+  every visible card suits it (D9). Suiting means a driver of 580 or newer
+  (Windows) or 570 or newer (Linux); on Windows, card kind 8.6, 8.9, 12.0 or
+  12.1; on Linux, GCC 12's C++ runtime. `CUDA_VISIBLE_DEVICES` can name cards
+  by number, `GPU-` name, unique start or `MIG-` slice. The list ends at the
+  first entry that names no card, as CUDA reads it (the conductor's ruling).
+  So an empty value, `-1` or a name no card has hides every card. macOS and Linux ARM have one build
+  each. Any other system gets a refusal. A processor missing any of the six
+  features gets a refusal naming the build and the features.
+- Two new `nvidia-smi` questions in `system/nvidia.rs`: each card's id, its
+  driver and its kind (`--query-gpu=uuid,driver_version,compute_cap`), and
+  the MIG slices (`-L`, asked only when `CUDA_VISIBLE_DEVICES` names one).
+
+Files: new `speech/files.rs`, `speech/files/builds.rs`,
+`speech/files/choice.rs` and their tests. Changed: `speech.rs` (`mod files`,
+dead until 20.6), `system/nvidia.rs` and its tests, `not-yet-built.txt`
+(S-23.4 now "partly built").
+
+Left for 20.6: downloading, checking and unpacking into
+`<cache_dir>/whisper.cpp/b4938-<build>`; the D-121 message when an explicit
+`cuda` cannot start; outside tests with `fake-gpu-tool`. The Linux and macOS
+parts are tested only with made-up inputs.
