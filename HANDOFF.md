@@ -37,6 +37,14 @@ with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
   milestone that touches the page. For the engines sprint (33): the list
   then shows every engine, the ones that can't run on this computer greyed
   out with a short reason (ROADMAP-MENU.md feature 33). SPEC-QUESTIONS row 70.
+- **The owner's decision 624 (2026-11-29), a naming change:** Settings >
+  Secrets is renamed **"API Keys"** (as Cursor calls the keys for
+  providers): the menu item, the heading and every place the page says
+  "Secrets" for that screen, links to it included. Security's named keys
+  stay as they are for now (the owner decides later). The screens are
+  otherwise as approved; the routes (`/admin/secrets`) keep their names.
+  Build it with the next milestone that touches the page. SPEC-QUESTIONS
+  row 71.
 - Milestones done: none yet (see SPRINT-20-BUILDS.md once it exists).
 
 ## Done in sprint 19 (build notes in SPRINT-19-BUILDS.md)
