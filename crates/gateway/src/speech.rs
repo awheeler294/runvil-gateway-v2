@@ -8,12 +8,18 @@
 //!
 //! The live connection `GET /v1/realtime` signs up in [`routes`]. Getting
 //! the speech files, loading them and the sessions are not built yet, so
-//! speech is never ready and the route answers its bare refusals.
+//! speech is never ready and the route answers its bare refusals. The
+//! binding to whisper.cpp ([`whisper`]) and the two speech workers
+//! ([`engine`]) are in place; nothing calls them yet.
 
+#[expect(dead_code, reason = "used from milestone 20.5")]
+mod engine;
 #[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 20.6"))]
 mod files;
 mod realtime;
 mod routes;
+#[expect(dead_code, reason = "used from milestone 20.5")]
+mod whisper;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

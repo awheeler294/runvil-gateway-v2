@@ -54,6 +54,11 @@ minijinja = { version = "=3.1.0", default-features = false, features = ["loop_co
 # `clap` 4 with `derive`); no colors or suggestions. `derive` brings its
 # macro crate clap_derive and heck (both MIT OR Apache-2.0).
 clap = { version = "4.6.8", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
+# ISC. Opens the downloaded whisper.cpp library at run time, the speech
+# binding (S-23.5; PLAN-32.md section 4). Already in the tree through the
+# Harness client's tests; its libraries, cfg-if and windows-link (both MIT
+# OR Apache-2.0), are too.
+libloading = "0.8.9"
 # MIT. The Gateway's log (PLAN.md list).
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 # MIT. Formats log lines and reads RUST_LOG (PLAN.md list); no colors.

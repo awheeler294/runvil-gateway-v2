@@ -840,3 +840,41 @@ Left for 20.6: downloading, checking and unpacking into
 `<cache_dir>/whisper.cpp/b4938-<build>`; the D-121 message when an explicit
 `cuda` cannot start; outside tests with `fake-gpu-tool`. The Linux and macOS
 parts are tested only with made-up inputs.
+
+## Done: the binding and the engine (milestone 20.4)
+
+Built 2026-11-29, test-first; nothing calls it yet (`expect(dead_code)`
+until 20.5). The Gateway now has, ported from Vinnie's code:
+- `speech/whisper/` (the binding): opens the downloaded whisper.cpp library
+  with `libloading` (on Windows its own libraries are looked for only beside
+  it and in System32), finds every function it needs or refuses the file,
+  loads a speech model, runs a decoding pass with its settings and abort
+  flag, reads segments, tokens and token times, runs the Silero detector
+  one 32 ms chunk at a time on the processor, and sends whisper's own log
+  lines into the Gateway's log (target `whisper_cpp`; the detector's lines
+  on every chunk drop to trace). All `unsafe` is here, under one
+  `#![expect(unsafe_code)]` in `speech/whisper.rs`, every block with its
+  SAFETY note; the binding's rules (from `whisper-ffi/AGENTS.md`) are in
+  that file's notes; the C layout (sizes and offsets, b4938, 64-bit) is
+  checked at compile time.
+- `speech/engine/` (the engine): two worker threads, interim and final,
+  each owning its decoder, at most 8 waiting passes each (the next is
+  refused), a cancelled pass skipped, 2 minutes for both models to load, a
+  shutdown that waits for a running pass, a drop that does not. `new` and
+  `shutdown` block, so 20.6 calls them in `spawn_blocking`.
+
+Files: new `speech/whisper.rs`, `speech/whisper/{raw,library,context,params,vad,log,error}.rs`,
+`speech/engine.rs`, `speech/engine/{decoder,detector,error,policy,worker}.rs`,
+`speech/engine/scripted.rs` (test helpers) and their tests; changed
+`speech.rs`, `Cargo.toml` and `crates/gateway/Cargo.toml` (`libloading`
+0.8.9, ISC), `Cargo.lock`, `not-yet-built.txt` (S-23.5 and S-23.7 now
+"partly built"). The old `engine.rs` and `startup.rs` are merged into
+`speech/engine.rs`, `translation.rs` into `engine/error.rs`.
+
+Left out as unneeded (no later old file calls them): the model's own
+settings (`ContextParams`, flash attention), three threshold setters, the
+detector's many-chunk call and its public reset, the system line as text,
+automatic language detection (English only), the start-up timeout
+classifier, the test-only "stuck role" constructor, the separate
+start-up-cleanup and many-shutdown-failures errors, the scripted helpers'
+parking controls. Left for 20.13: every test needing a real runtime.

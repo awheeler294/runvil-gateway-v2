@@ -10,3 +10,5 @@ tried in Workshop after 20.10.
   `/admin/status` now shows a `speech` part and the list of what the Gateway can serve; the dictation address answers (with "not ready yet" for now) and needs the key, and other websites can't open it. Nothing for dictation is downloaded yet.
 - **20.3, feature 32 (dictation): the Gateway can tell which speech program suits this computer.**
   It picks the NVIDIA build only when the card, its driver and `CUDA_VISIBLE_DEVICES` allow it, otherwise the plain processor build (a computer without an NVIDIA card gets that one). Nothing is downloaded yet, so there is nothing new to try.
+- **20.4, feature 32 (dictation): Vinnie's connection to the speech program and its two workers are in.**
+  The Gateway now contains the code that opens whisper.cpp and runs the fast and accurate passes on their own threads; nothing uses it yet, so there is nothing new to try.
