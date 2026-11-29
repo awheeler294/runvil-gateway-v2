@@ -3,8 +3,14 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { NamedEntry, OnlineModel } from "./api-2.ts";
-import type { WebSearchResult } from "./api-4.ts";
+import type { NamedEntry } from "./api-2.ts";
+
+/** One entry (E-1.9). */
+export interface OnlineModel {
+  revision: string;
+  model: NamedEntry;
+  running: Record<string, unknown> | null;
+}
 
 /** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
 export interface OnlineModelListEntry {
@@ -184,6 +190,35 @@ export interface Revealed {
 export interface RevertAnswer {
   reverted: string[];
   revision: string;
+}
+
+/** The answer of `POST /models/load` and `POST /models/unload` (S-4.13). */
+export interface RouterDone {
+  success: boolean;
+  model: string;
+}
+
+/** The model to load (S-4.13). */
+export interface RouterLoadRequest {
+  model: string;
+}
+
+/** One local model of `GET /models` (S-4.13). */
+export interface RouterModel {
+  id: string;
+  object: string;
+  status: RouterModelStatus;
+}
+
+/** `GET /models`'s answer (S-4.13). */
+export interface RouterModelList {
+  object: string;
+  data: RouterModel[];
+}
+
+/** A model's state as llama-server's router gives it (S-4.13). */
+export interface RouterModelStatus {
+  value: string;
 }
 
 /** One scan folder in the report (S-19.18). */
@@ -371,12 +406,13 @@ export type Status = "ok" | "empty" | "unreadable";
 /** Where a row stands (S-21.19). */
 export type Status2 = "running" | "completed" | "error" | "cancelled";
 
-/** `GET /admin/status`'s body: the contract's minimum (C-7.2) and `models` and `loading_models` (S-10.24). */
+/** `GET /admin/status`'s body: the contract's minimum (C-7.2), `models` and `loading_models` (S-10.24), and `version` (S-4.14). */
 export interface StatusReport {
   profile: string | null;
   progress: ProgressSummary;
   models: string[];
   loading_models: string[];
+  version: string;
 }
 
 /** `POST /admin/switch-profile`'s answer (C-7.3). */
@@ -404,42 +440,3 @@ export interface SystemReport {
 
 /** `thinking` in the model list (S-6.21, C-5.1). */
 export type Thinking = "never" | "always" | "switchable";
-
-/** The model to unload (S-10.8). */
-export interface UnloadRequest {
-  model: string;
-  force?: boolean;
-}
-
-/** `POST /admin/unload-model`'s answer (S-10.8). */
-export interface UnloadedModel {
-  status: string;
-  model: string;
-  was_loaded: boolean;
-}
-
-/** One variable (S-2.3). */
-export interface Variable {
-  name: string;
-  set: boolean;
-  hint: string | null;
-  used_by: string[];
-}
-
-/** C-6.1's answer. */
-export interface WebSearchReply {
-  query: string;
-  results: WebSearchResult[];
-}
-
-/** A web search (C-6.1). */
-export interface WebSearchRequest {
-  query: string;
-  count?: number | null;
-  country?: string | null;
-  exclude_domains?: string[] | null;
-  freshness?: string | null;
-  include_domains?: string[] | null;
-  safesearch?: string | null;
-  search_lang?: string | null;
-}

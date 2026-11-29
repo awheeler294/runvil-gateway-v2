@@ -14,6 +14,7 @@ mod launched;
 pub(crate) mod list;
 mod one;
 mod remembered;
+pub(crate) mod router;
 mod routes;
 mod stopping;
 mod usage;

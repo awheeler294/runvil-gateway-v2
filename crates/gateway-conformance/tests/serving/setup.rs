@@ -29,7 +29,20 @@ impl Setup {
     /// file in the test folder, with `extra` settings; the fake told
     /// `control`. Returns once `/v1/models` lists them all.
     pub(super) fn new(test_name: &str, control: &Control, models: &[&str], extra: &str) -> Self {
+        Self::prepared(test_name, control, models, extra, |_| {})
+    }
+
+    /// [`Self::new`], with `prepare` run on the test home before the
+    /// Gateway starts.
+    pub(super) fn prepared(
+        test_name: &str,
+        control: &Control,
+        models: &[&str],
+        extra: &str,
+        prepare: impl FnOnce(&TestHome),
+    ) -> Self {
         let home = TestHome::new(test_name).unwrap();
+        prepare(&home);
         let bin = home.root().join("llama-bin");
         let state = home.root().join("llama-state");
         fs::create_dir_all(&bin).unwrap();
@@ -115,6 +128,16 @@ impl Setup {
             .into_iter()
             .filter(|request| request.path() == path)
             .collect()
+    }
+
+    /// How many times the fake model server was started to serve (its
+    /// other runs, such as reading its options, left out).
+    pub(super) fn starts(&self) -> usize {
+        llama::runs(&self.state)
+            .unwrap()
+            .into_iter()
+            .filter(|run| run.start.is_some())
+            .count()
     }
 
     /// The key the fake model server was started with.

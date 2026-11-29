@@ -108,18 +108,23 @@ mod tests {
     }
 
     /// Checks the path `item` documents is served, by calling its one
-    /// operation, which must change nothing or refuse the body `{` first.
+    /// operation, which must change nothing or refuse the body `{` first
+    /// (`POST /models/unload` reads its body before it unloads, S-4.13).
     fn served_anyway(found: &Discovery, item: &Value, path: &str) {
         let operations = item.as_object().unwrap();
         assert_eq!(operations.len(), 1, "{path}");
         let (method, operation) = operations.iter().next().unwrap();
-        assert_eq!(operation["x-destructive"], false, "{path}");
         let answer = match method.as_str() {
             "get" => {
+                assert_eq!(operation["x-destructive"], false, "{path}");
                 assert_eq!(operation["x-applies"], "none", "{path}");
                 request(found.port, "GET", path, &[&found.bearer()]).unwrap()
             }
-            "post" => post(found.port, path, &[&found.bearer()], "{").unwrap(),
+            "post" => {
+                let answer = post(found.port, path, &[&found.bearer()], "{").unwrap();
+                assert_eq!(answer.status, 400, "{path}: {}", answer.text());
+                answer
+            }
             other => panic!("{other} {path}"),
         };
         let refused =

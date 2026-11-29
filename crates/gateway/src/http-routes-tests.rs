@@ -38,6 +38,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("GET", "/metrics/", Access::KeyOrCookie),
         ("GET", "/slots", Access::KeyOrCookie),
         ("GET", "/slots/", Access::KeyOrCookie),
+        // llama-server's router routes (S-4.13).
+        ("GET", "/models", Access::KeyOrLoopbackTrust),
+        ("GET", "/models/", Access::KeyOrLoopbackTrust),
+        ("POST", "/models/load", Access::KeyOrCookie),
+        ("POST", "/models/unload", Access::KeyOrCookie),
         ("POST", "/v1/tools/web_search", Access::KeyOrLoopbackTrust),
         ("GET", "/admin/profiles", Access::KeyOrCookie),
         ("POST", "/admin/switch-profile", Access::KeyOrCookie),

@@ -144,6 +144,14 @@ impl Hf {
         self.own_token.clone()
     }
 
+    /// `/health`'s `hf_relay` (S-4.15): `None` while the Hugging Face
+    /// address in use is exactly Hugging Face's own, else the relay's path
+    /// with this start's tag. Downloads from ModelScope are not built
+    /// (S-17.1), so the address in use is always `[hf] base_url`.
+    pub(crate) fn relay_path(&self) -> Option<String> {
+        (self.base_url != crate::settings::DEFAULT_HF_BASE_URL).then(|| self.relay.path())
+    }
+
     /// Hugging Face for a request sending `token`, through the shared
     /// client.
     fn hub(&self, token: Option<&str>) -> hub::Hub {

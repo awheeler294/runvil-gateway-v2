@@ -206,7 +206,7 @@ pub(crate) struct Progress {
 }
 
 /// The request's body, and whether it came with the sign-in cookie.
-async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
+pub(super) async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
     let (parts, body) = request.into_parts();
     Ok((read_json(&parts, body).await?, cookie))
@@ -214,7 +214,7 @@ async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
 
 /// Whose Hugging Face token a load's download uses (S-10.30, S-18.13): the
 /// caller's header, checked before anything starts, else as S-3.8 says.
-fn whose(request: &Request) -> Result<Whose, ApiError> {
+pub(super) fn whose(request: &Request) -> Result<Whose, ApiError> {
     Whose::of(request.headers(), request.extensions().get::<Credential>())
 }
 

@@ -1,1 +1,9 @@
-{"status": "ok"}
+{
+  "status": "ok",
+  "models": [
+    {"id": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "state": "ready"},
+    {"id": "Llama-3.2-3B-Q4_K_M", "state": "unloaded"}
+  ],
+  "hf_relay": null,
+  "version": "0.4.0"
+}

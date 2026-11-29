@@ -1,0 +1,7 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "object": "model", "status": {"value": "loaded"}},
+    {"id": "Llama-3.2-3B-Q4_K_M", "object": "model", "status": {"value": "unloaded"}}
+  ]
+}

@@ -134,6 +134,12 @@ impl Relay {
         Self::with(&key, address, connect, read, limit).unwrap_or_else(|error| panic!("{error}"))
     }
 
+    /// The relay's path with this start's tag, as `/health` gives it
+    /// (S-4.15).
+    pub(crate) fn path(&self) -> String {
+        format!("/admin/hf/relay/{}", self.tag)
+    }
+
     /// Whether `tag` is this start's tag, exactly.
     fn is_current(&self, tag: &str) -> bool {
         bool::from(tag.as_bytes().ct_eq(self.tag.as_bytes()))

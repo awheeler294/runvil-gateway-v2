@@ -3,7 +3,8 @@
 // each operation's answer and body are in operations.ts, exported from here too.
 
 import type { ModelListEntry, NamedEntry, NamedKey } from "./api-2.ts";
-import type { OnlineModelListEntry, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Status2, Variable } from "./api-3.ts";
+import type { OnlineModelListEntry, SecretStatus, SettingEntry, Source, StagedChange, StagedVia, Status2 } from "./api-3.ts";
+import type { Variable } from "./api-4.ts";
 
 /** One alias (E-1.11). */
 export interface Alias {
@@ -417,9 +418,18 @@ export interface Full {
   prompt: string | null;
 }
 
-/** `GET /health`'s body (C-2.1). */
+/** `GET /health`'s body (C-2.1, S-4.15). */
 export interface Health {
   status: string;
+  models: HealthModel[];
+  hf_relay: string | null;
+  version?: string | null;
+}
+
+/** One model of `/health` (S-4.15). */
+export interface HealthModel {
+  id: string;
+  state: string;
 }
 
 /** `GET /admin/hf/token`'s answer (S-17.8). */
@@ -429,20 +439,6 @@ export interface HfToken {
   hint: string | null;
   source: Source | null;
   stored: SecretStatus;
-}
-
-/** `POST /admin/hf/token/validate`'s answer (S-17.9). */
-export interface HfTokenCheck {
-  status: HfTokenCheckStatus;
-  retry_after_seconds: number | null;
-}
-
-/** What the check says (S-17.9). */
-export type HfTokenCheckStatus = "missing" | "valid" | "invalid" | "rate_limited" | "unavailable";
-
-/** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
-export interface HfTokenRequest {
-  token: string;
 }
 
 export * from "./api-2.ts";

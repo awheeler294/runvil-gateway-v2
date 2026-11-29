@@ -98,13 +98,16 @@ fn path_of(pattern: &str) -> String {
 /// `/docs` page, admitted like the page (E-2.4, decision 520,
 /// SPEC-QUESTIONS.md row 54): its data still needs the key or the cookie;
 /// and the identity proof (S-3.17).
-const KEYLESS: [&str; 16] = [
+const KEYLESS: [&str; 18] = [
     "/v1/chat/completions",
     "/v1/chat/completions/count_tokens",
     "/tokenize",
     "/detokenize",
     "/props",
     "/props/",
+    // llama-server's router list (S-4.13); loading through it needs the key.
+    "/models",
+    "/models/",
     "/v1/tools/web_search",
     "/v1/models",
     "/v1/models/",

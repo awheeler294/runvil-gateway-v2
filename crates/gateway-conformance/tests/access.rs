@@ -210,6 +210,10 @@ mod tests {
             "/detokenize",
             "/props",
             "/props/",
+            // llama-server's router list (S-4.13); loading and unloading
+            // through it need the key.
+            "/models",
+            "/models/",
             "/v1/tools/web_search",
             "/health",
             "/config",

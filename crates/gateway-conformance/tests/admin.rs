@@ -96,6 +96,18 @@ mod tests {
         finish(home, gateway);
     }
 
+    #[test]
+    fn s4_14_status_gives_the_gateway_s_version() {
+        let (home, gateway, found) = start("s4_14_status_gives_the_gateway_s_version");
+        let answer = request(found.port, "GET", "/admin/status", &[&found.bearer()]).unwrap();
+        let status = answer.json().unwrap();
+        assert_eq!(status["version"], json!(found.version));
+        // There is no version route of its own (S-4.17).
+        let answer = request(found.port, "GET", "/version", &[&found.bearer()]).unwrap();
+        assert_eq!(answer.status, 404);
+        finish(home, gateway);
+    }
+
     /// The JSON of a `data:` block.
     fn data(block: &str) -> Value {
         let json = block

@@ -44,8 +44,79 @@ mod tests {
         ] {
             let answer = request(found.port, "GET", "/health", headers).unwrap();
             assert_eq!(answer.status, 200, "{headers:?}");
-            assert_eq!(answer.json().unwrap(), json!({"status": "ok"}));
+            assert_eq!(answer.header("content-type"), Some("application/json"));
+            assert_eq!(
+                answer.header("content-length"),
+                Some(answer.body.len().to_string().as_str())
+            );
+            // Callers ignore the body (C-2.1); it says `ok` (S-4.15).
+            assert_eq!(answer.json().unwrap()["status"], "ok", "{headers:?}");
         }
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn s4_14_s4_15_health_gives_the_version_only_to_a_caller_let_in() {
+        let (home, gateway, found) =
+            start("s4_14_s4_15_health_gives_the_version_only_to_a_caller_let_in");
+        let bearer = found.bearer();
+        for (headers, shown) in [
+            // A program here without a key is let in (S-3.2).
+            (&[][..], true),
+            (&[bearer.as_str()][..], true),
+            (&["x-api-key: wrong"][..], false),
+            (&["Authorization: Bearer wrong"][..], false),
+            (&["Sec-Fetch-Site: cross-site"][..], false),
+        ] {
+            let answer = request(found.port, "GET", "/health", headers).unwrap();
+            assert_eq!(answer.status, 200, "{headers:?}");
+            let body = answer.json().unwrap();
+            assert_eq!(body["status"], "ok");
+            assert!(body["models"].is_array(), "{body}");
+            assert!(body.get("hf_relay").is_some(), "{body}");
+            if shown {
+                assert_eq!(body["version"], json!(found.version), "{headers:?}");
+            } else {
+                assert!(body.get("version").is_none(), "{headers:?}");
+            }
+        }
+        // Wrong keys on `/health` lock nothing: the right key still works.
+        let answer = request(found.port, "GET", "/v1/models", &[&bearer]).unwrap();
+        assert_eq!(answer.status, 200);
+        finish(home, gateway);
+    }
+
+    #[test]
+    fn c2_2_s4_15_the_full_health_body_keeps_the_probe_s_framing() {
+        let (home, gateway, found) =
+            start("c2_2_s4_15_the_full_health_body_keeps_the_probe_s_framing");
+        let mut connection = RawConnection::open(found.port).unwrap();
+        connection
+            .send(&format!(
+                "GET /health HTTP/1.0
+Host: 127.0.0.1:{}
+
+",
+                found.port
+            ))
+            .unwrap();
+        let answer = connection.read_response_within(64 * 1024).unwrap();
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.header("transfer-encoding"), None);
+        assert_eq!(
+            answer.header("content-length"),
+            Some(answer.body.len().to_string().as_str())
+        );
+        assert!(answer.body.len() <= 64 * 1024);
+        let head: usize = answer
+            .headers
+            .iter()
+            .map(|(name, value)| name.len() + value.len() + 4)
+            .sum();
+        assert!(head <= 16 * 1024);
+        let body = answer.json().unwrap();
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["version"], json!(found.version));
         finish(home, gateway);
     }
 

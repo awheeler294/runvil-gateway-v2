@@ -9,7 +9,8 @@
 //! Gateway's key ([`key`], S-3.16), the sign-in cookie counts in place of
 //! the key (S-3.3) and, on the routes S-3.2 lists, loopback trust in place
 //! of both (C-10.2); the identity proof needs none of them from this
-//! computer (S-3.17, decision 619); then a named key's scope ([`scope`],
+//! computer (S-3.17, decision 619), and `/health` judges its caller without
+//! refusing it ([`health`], S-4.15); then a named key's scope ([`scope`],
 //! E-1.18). It is then answered by its route's handler.
 //! A request through the home-network listener (S-2.28) never counts as
 //! from this computer, and the `Host` check does not apply to it. Where the
@@ -33,6 +34,7 @@
 pub(crate) mod body;
 pub(crate) mod error;
 mod gate;
+mod health;
 pub(crate) mod host;
 pub(crate) mod key;
 mod public;
@@ -131,7 +133,7 @@ async fn respond(served: &Served, mut request: Request) -> Response {
     };
     let mut response = match checked(served, &request, site) {
         Err(answer) => *answer,
-        Ok((route, params, credential)) => {
+        Ok((route, params, credential, let_in)) => {
             // A named key that is let in was used (E-1.17); its name goes
             // with the request, for who staged a change (E-1.15).
             if let Credential::NamedKey(id, _) = credential
@@ -141,6 +143,7 @@ async fn respond(served: &Served, mut request: Request) -> Response {
             }
             request.extensions_mut().insert(params);
             request.extensions_mut().insert(credential);
+            request.extensions_mut().insert(let_in);
             request.extensions_mut().insert(body::BodyLimit(
                 served
                     .gate
@@ -156,15 +159,16 @@ async fn respond(served: &Served, mut request: Request) -> Response {
     response
 }
 
-/// The route of `request`, with its named pieces and what let it in, once
-/// it has passed the checks, in the order they apply; else the refusal, or
-/// the answer to a listed website's preflight. `site` is the cross-site
-/// check's finding (S-3.18).
+/// The route of `request`, with its named pieces, what let it in and
+/// whether it was let in (an open route lets everyone through, [`health`]),
+/// once it has passed the checks, in the order they apply; else the
+/// refusal, or the answer to a listed website's preflight. `site` is the
+/// cross-site check's finding (S-3.18).
 fn checked(
     served: &Served,
     request: &Request,
     site: Result<Site, ApiError>,
-) -> Result<(&'static Route, Params, Credential), Box<Response>> {
+) -> Result<(&'static Route, Params, Credential, health::LetIn), Box<Response>> {
     let (gate, table) = (served.gate.as_ref(), &served.table);
     let main = served.listener == Listener::Main;
     if main && gate.check_host && !host_admitted(request, gate.port) {
@@ -220,9 +224,16 @@ fn checked(
         own_host,
         listed: matches!(site, Site::Listed(_) | Site::Public),
     };
+    let mut let_in = health::LetIn(true);
     let admitted = match route.access {
         _ if let Some(credential) = keyed => Ok(credential),
-        Access::Open | Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
+        // Judged, never refused (S-4.15).
+        Access::Open => {
+            let judged = health::judge(gate, request, caller);
+            let_in = health::LetIn(judged.is_some());
+            Ok(judged.unwrap_or(Credential::Nothing))
+        }
+        Access::ThisComputerRouteChecks => Ok(Credential::Nothing),
         Access::KeyOrCookie | Access::ThisComputerKeyOrCookie => {
             key_or_cookie(gate, request, caller)
         }
@@ -232,7 +243,7 @@ fn checked(
     };
     let credential = admitted.map_err(refused)?;
     scope::check(route, credential, request.uri().query().unwrap_or_default()).map_err(refused)?;
-    Ok((route, params, credential))
+    Ok((route, params, credential, let_in))
 }
 
 /// Where a request came from, as loopback trust needs it.

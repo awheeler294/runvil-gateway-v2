@@ -1,6 +1,7 @@
 //! The routes the progress area signs up: `GET /admin/status` (C-7.2) and
 //! the event stream `GET /admin/progress` (C-7.4). `/admin/status` has the
-//! contract's minimum and `models` and `loading_models` (S-10.24).
+//! contract's minimum, `models` and `loading_models` (S-10.24), and the
+//! Gateway's `version` (S-4.14).
 
 use std::sync::Arc;
 
@@ -34,7 +35,7 @@ static STATUS: Route = Route {
     lists_problems: false,
     doc: Operation {
         id: "get_status",
-        description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. \
+        description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, and the Gateway's version. \
             It changes nothing. \
             To be told of each change as it happens rather than asking again, use stream_progress instead.",
         tag: Tag::Status,
@@ -88,8 +89,8 @@ static PROGRESS: Route = Route {
     },
 };
 
-/// `GET /admin/status`'s body: the contract's minimum (C-7.2) and
-/// `models` and `loading_models` (S-10.24).
+/// `GET /admin/status`'s body: the contract's minimum (C-7.2),
+/// `models` and `loading_models` (S-10.24), and `version` (S-4.14).
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "StatusReport")]
 pub(crate) struct Status {
@@ -98,6 +99,8 @@ pub(crate) struct Status {
     progress: Summary,
     models: Vec<String>,
     loading_models: Vec<String>,
+    /// The Gateway's version, as `--version` gives it (S-4.14).
+    version: &'static str,
 }
 
 /// `GET /admin/status`: the running profile and the progress summary
@@ -118,6 +121,7 @@ fn status(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
                 .iter()
                 .map(|name| crate::library::hide::public_name(name))
                 .collect(),
+            version: env!("CARGO_PKG_VERSION"),
         };
         json(
             StatusCode::OK,
@@ -138,3 +142,7 @@ fn progress(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
         response
     })
 }
+
+#[cfg(test)]
+#[path = "routes-tests.rs"]
+mod tests;

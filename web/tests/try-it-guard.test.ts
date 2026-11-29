@@ -21,7 +21,7 @@ function short(verdict: Verdict): string {
   return Object.entries(NO_TRY).find(([, words]) => words === verdict.reason)?.[0] ?? `unknown reason: ${verdict.reason}`;
 }
 
-/** Every route of the committed description and its verdict, written out (117 routes). */
+/** Every route of the committed description and its verdict, written out (121 routes). */
 const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/aliases": "reading",
   // Its answer holds a new key, shown only once (S-3.16; PLAN-27.md, 18.2).
@@ -133,6 +133,11 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "GET /health": "reading",
   "GET /metrics": "reading",
   "GET /metrics/": "reading",
+  // llama-server's router routes (milestone 19.11): the list is a read; loading and unloading are the load routes' own.
+  "GET /models": "reading",
+  "GET /models/": "reading",
+  "POST /models/load": "ask",
+  "POST /models/unload": "red",
   "GET /openapi.json": "reading",
   // The model server's own routes and the token count (milestone 19.10): reads that change nothing.
   "GET /props": "reading",
@@ -154,7 +159,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 117);
+  assert.equal(Object.keys(VERDICTS).length, 121);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 

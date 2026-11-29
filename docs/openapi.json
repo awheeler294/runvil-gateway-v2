@@ -8822,7 +8822,7 @@
     "/admin/status": {
       "get": {
         "operationId": "get_status",
-        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
+        "description": "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, and the Gateway's version. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
         "tags": [
           "Profiles, status and progress"
         ],
@@ -8859,7 +8859,8 @@
                   "models": [
                     "Qwen3-8B-Q4_K_M"
                   ],
-                  "loading_models": []
+                  "loading_models": [],
+                  "version": "0.4.0"
                 }
               }
             }
@@ -9465,7 +9466,7 @@
     "/health": {
       "get": {
         "operationId": "check_health",
-        "description": "Says the Gateway is running and answering, with no key needed. It changes nothing and does not say whether any model is loaded. To learn which models can answer, use list_models or get_status instead.",
+        "description": "Says the Gateway is running and answering, with no key needed, and names the configured local models and any other local model not unloaded, each with its state. It also gives the Hugging Face relay's path when a mirror is in use, and the Gateway's version to a caller with the key or the sign-in cookie, or a program on this computer. It changes nothing. To learn which models can answer now, use list_models instead.",
         "tags": [
           "Starting, running and stopping"
         ],
@@ -9484,7 +9485,19 @@
                   "$ref": "#/components/schemas/Health"
                 },
                 "example": {
-                  "status": "ok"
+                  "status": "ok",
+                  "models": [
+                    {
+                      "id": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "state": "ready"
+                    },
+                    {
+                      "id": "Llama-3.2-3B-Q4_K_M",
+                      "state": "unloaded"
+                    }
+                  ],
+                  "hf_relay": null,
+                  "version": "0.4.0"
                 }
               }
             }
@@ -9606,6 +9619,282 @@
                   "type": "string"
                 },
                 "example": "llamacpp:prompt_tokens_total 120\nllamacpp:tokens_predicted_total 48\n"
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models": {
+      "get": {
+        "operationId": "list_router_models",
+        "description": "Lists every local model the Gateway knows, loaded or not, as llama-server's model router does for apps such as Open WebUI: each by its public name with its state (loaded, loading, failed or unloaded). Online models are not listed. It changes nothing, starts no model and reads no file. To list only the models that can answer now, with their details, use list_models instead.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every local model with its state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouterModelList"
+                },
+                "example": {
+                  "object": "list",
+                  "data": [
+                    {
+                      "id": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "object": "model",
+                      "status": {
+                        "value": "loaded"
+                      }
+                    },
+                    {
+                      "id": "Llama-3.2-3B-Q4_K_M",
+                      "object": "model",
+                      "status": {
+                        "value": "unloaded"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models/": {
+      "get": {
+        "operationId": "list_router_models_with_slash",
+        "description": "The same list as list_router_models, for callers that add a trailing slash. It changes nothing and starts no model. Prefer list_router_models.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "none",
+        "x-scope": "none",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {},
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every local model with its state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouterModelList"
+                },
+                "example": {
+                  "object": "list",
+                  "data": [
+                    {
+                      "id": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                      "object": "model",
+                      "status": {
+                        "value": "loaded"
+                      }
+                    },
+                    {
+                      "id": "Llama-3.2-3B-Q4_K_M",
+                      "object": "model",
+                      "status": {
+                        "value": "unloaded"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models/load": {
+      "post": {
+        "operationId": "router_load_model",
+        "description": "Loads a local model as llama-server's model router does for apps such as Open WebUI, and answers once it is ready with `success` and the model's public name. It loads exactly as load_model does with only `model` given: other models may be unloaded to make room, its files are downloaded first if needed (with the token in the `X-Runvil-HF-Token` header, never kept), and this can take minutes; every other field is ignored. To load with settings, use load_model instead; to follow the load, use get_load_progress.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "at_once",
+        "x-scope": "admin",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Runvil-HF-Token",
+            "in": "header",
+            "description": "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "example": "hf_example"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouterLoadRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model is ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouterDone"
+                },
+                "example": {
+                  "success": true,
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models/unload": {
+      "post": {
+        "operationId": "router_unload_model",
+        "description": "Unloads a local model, or cancels its load in progress, as llama-server's model router does, and answers with `success` and the model's public name. It unloads exactly as unload_model does: without `force` it is refused while the model has a chat in progress; with `force` those chats are cut off; a model not loaded is unloaded at once. Prefer unload_model, which also says whether a model server was stopped.",
+        "tags": [
+          "Serving routes for local models"
+        ],
+        "x-applies": "at_once",
+        "x-scope": "admin",
+        "x-restart": false,
+        "x-destructive": true,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnloadRequest"
+              },
+              "example": {
+                "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                "force": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The model is unloaded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouterDone"
+                },
+                "example": {
+                  "success": true,
+                  "model": "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+                }
               }
             }
           },
@@ -12444,12 +12733,53 @@
           "status": {
             "type": "string",
             "description": "Always `ok`."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HealthModel"
+            },
+            "description": "The configured local models in the file's order, then the other\nlocal models not unloaded."
+          },
+          "hf_relay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Hugging Face relay's path while a mirror is in use, else null."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Gateway's version, for a caller let in only."
           }
         },
         "required": [
-          "status"
+          "status",
+          "models",
+          "hf_relay"
         ],
-        "description": "`GET /health`'s body (C-2.1)."
+        "description": "`GET /health`'s body (C-2.1, S-4.15)."
+      },
+      "HealthModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model's public name."
+          },
+          "state": {
+            "type": "string",
+            "description": "Its state: `unloaded`, `downloading`, `loading`, `ready` or\n`failed`."
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "description": "One model of `/health` (S-4.15)."
       },
       "HfToken": {
         "type": "object",
@@ -15259,6 +15589,94 @@
         ],
         "description": "`POST /admin/config-revert`'s answer (S-2.10)."
       },
+      "RouterDone": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Always true."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model's public name."
+          }
+        },
+        "required": [
+          "success",
+          "model"
+        ],
+        "description": "The answer of `POST /models/load` and `POST /models/unload` (S-4.13)."
+      },
+      "RouterLoadRequest": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model's name; any other field is ignored."
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "description": "The model to load (S-4.13)."
+      },
+      "RouterModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The model's public name."
+          },
+          "object": {
+            "type": "string",
+            "description": "Always `model`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/RouterModelStatus",
+            "description": "Its state."
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "status"
+        ],
+        "description": "One local model of `GET /models` (S-4.13)."
+      },
+      "RouterModelList": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "description": "Always `list`."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouterModel"
+            },
+            "description": "Every local model the Gateway knows, loaded or not."
+          }
+        },
+        "required": [
+          "object",
+          "data"
+        ],
+        "description": "`GET /models`'s answer (S-4.13)."
+      },
+      "RouterModelStatus": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "`loaded` (ready), `loading` (loading or downloading), `failed` or\n`unloaded`."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "description": "A model's state as llama-server's router gives it (S-4.13)."
+      },
       "ScanFolder": {
         "type": "object",
         "properties": {
@@ -16227,15 +16645,20 @@
             "items": {
               "type": "string"
             }
+          },
+          "version": {
+            "type": "string",
+            "description": "The Gateway's version, as `--version` gives it (S-4.14)."
           }
         },
         "required": [
           "profile",
           "progress",
           "models",
-          "loading_models"
+          "loading_models",
+          "version"
         ],
-        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2) and\n`models` and `loading_models` (S-10.24)."
+        "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models` and `loading_models` (S-10.24), and `version` (S-4.14)."
       },
       "SwitchAnswer": {
         "type": "object",

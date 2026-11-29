@@ -203,3 +203,49 @@ generated types; Try it verdicts. Tests: inside `chat/serving-tests.rs`,
 **What's left.** S-4.10 and S-4.11 loading on request (feature 11). Detokenize's Try
 it: the page's key guard reads its `tokens` field as a key, so a typed
 body is refused (written down in `web/tests/typed-keys-guard.test.ts`).
+
+## Done: router routes, the version and /health (milestone 19.11)
+
+**What the Gateway now does.** `GET /models` (and `GET /models/`, S-3.2)
+lists every local model the Gateway knows, by its public name, with
+`loaded`, `loading`, `failed` or `unloaded`, without reading the disk; a
+program on this computer needs no key (S-4.13, S-3.2). Each public name is
+listed once, for the model it reaches, as `/v1/models` does (an exact name
+first, then the loaded file, else the first; the conductor's ruling). `POST /models/load` and `POST /models/unload` need the
+key or the cookie (scope `admin`) and load and unload exactly as the
+Gateway's own load and unload routes do, with their errors, taking a
+location code back (S-3.11) and answering `{"success": true, "model":
+"<public name>"}`. The load reads only `model`: it is a plain load route
+call with no load settings, so its layers are fitted (S-4.13 "same rules",
+S-11.7; the conductor's OK). It keeps the `X-Runvil-HF-Token` header
+(S-10.30) and starts a dead model server again (S-1.17); the unload
+cancels a load in progress (S-10.9). `GET /admin/status`
+gives `version` (S-4.14). `GET /health` gives `status`, `models` (the
+`[[local_model]]` entries in the file's order, then the other local models
+not unloaded), `hf_relay` (null for `https://huggingface.co`, else
+`/admin/hf/relay/<tag>`) and `version` only to a caller let in (key,
+named key, sign-in cookie, or loopback trust); a wrong or missing key only
+leaves `version` out and is not counted (ruling 7). Ruling 7 applies on the
+main and home-network listeners only: through the public address `/health`
+still needs the key and a wrong key is 401 and counted (the owner's 18.5
+rule, decision 620; the conductor's ruling). The body keeps
+`Content-Length` and stops adding `models` entries before it would pass
+60 KiB, so it stays under the 64 KiB the discovery probe reads (C-2.2; the
+conductor's ruling).
+
+**Files.** New `llama/loads/router.rs` and `llama/loads/router/routes.rs`
+(sign-ups must sit in a `routes.rs`), `llama/models/router.rs`,
+`http/health.rs`; `http.rs` (an open route's caller judged, never refused),
+`http/routes.rs`, `llama/models/routes.rs`, `llama/loads/routes.rs` (its
+body and token helpers shared), `progress/routes.rs`, `hf.rs` and
+`hf/relay.rs` (the relay's path); examples, docs and the page's generated
+types; Try it verdicts (121 routes). Tests: inside `http/health-tests.rs`,
+`progress/routes-tests.rs`, `llama/models/router-tests.rs`,
+`llama/loads/router-tests.rs` and the route lists; outside new
+`tests/serving/router.rs`, `tests/routes.rs`, `tests/admin.rs`,
+`tests/security/serving_keys.rs`, `tests/access.rs`'s keyless list, and
+`tests/docs.rs` (a llama-server path's write is called with a body it
+refuses first).
+
+**What's left.** `hf_base_url` (S-17.30); `GET /admin/status?model=` and
+its location codes (S-10.24, S-3.11).

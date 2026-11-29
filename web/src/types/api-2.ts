@@ -5,6 +5,20 @@
 import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
 import type { Operation, Queue, Reset, ShownLayers, Source2, Status, Thinking } from "./api-3.ts";
 
+/** `POST /admin/hf/token/validate`'s answer (S-17.9). */
+export interface HfTokenCheck {
+  status: HfTokenCheckStatus;
+  retry_after_seconds: number | null;
+}
+
+/** What the check says (S-17.9). */
+export type HfTokenCheckStatus = "missing" | "valid" | "invalid" | "rate_limited" | "unavailable";
+
+/** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
+export interface HfTokenRequest {
+  token: string;
+}
+
 /** A write's answers, for the OpenAPI document only. */
 export type HfTokenResult = HfTokenStaged | DryRunAnswer;
 
@@ -426,11 +440,4 @@ export interface NamedKey {
   expired: boolean;
   scope: ApiKeyScope;
   last_used_at: string | null;
-}
-
-/** One entry (E-1.9). */
-export interface OnlineModel {
-  revision: string;
-  model: NamedEntry;
-  running: Record<string, unknown> | null;
 }

@@ -1,6 +1,7 @@
 //! Loading and unloading local models while the Gateway runs: the load
 //! route (S-10.5), the unload route (S-10.8) and load progress (S-10.22).
-//! Its routes are in [`routes`].
+//! Its routes are in [`routes`]; llama-server's router routes, which load
+//! and unload the same way, in [`router`] (S-4.13).
 //!
 //! A load route call finds the model ([`crate::library`], S-9.11), waits
 //! for a load of the same model already running (S-10.4), and answers at
@@ -34,6 +35,7 @@ pub(crate) mod provisioning;
 mod removed;
 mod restart;
 mod room;
+mod router;
 mod routes;
 
 use std::fmt;

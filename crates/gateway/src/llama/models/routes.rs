@@ -1,6 +1,7 @@
 //! The routes the local models sign up: `GET /v1/models`, the same list
-//! with a trailing `/` (S-9.1), and one model of it, `GET
-//! /v1/models/{id}` (S-9.6).
+//! with a trailing `/` (S-9.1), one model of it, `GET /v1/models/{id}`
+//! (S-9.6), and llama-server's router list, `GET /models`, also with a
+//! trailing `/` (S-4.13, S-3.2).
 
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use linkme::distributed_slice;
 
 use super::list::{Entry, List};
 use super::one::One;
+use super::router::RouterList;
 use crate::auth::decode;
 use crate::http::Gate;
 use crate::http::error::{ApiError, ErrorType, json};
@@ -126,6 +128,82 @@ static ONE_MODEL: Route = Route {
         }],
     },
 };
+
+/// The router list's answer (S-4.13).
+const ROUTER_LISTED: &[Answer] = &[Answer {
+    status: 200,
+    description: "Every local model with its state.",
+    content: Content::Json {
+        schema: schema::<RouterList>,
+        example: include_str!("examples/list_router_models.json"),
+    },
+}];
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static ROUTER_MODELS: Route = Route {
+    method: "GET",
+    pattern: "/models",
+    access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
+    handler: router_models,
+    lists_problems: false,
+    doc: Operation {
+        id: "list_router_models",
+        description: "Lists every local model the Gateway knows, loaded or not, as llama-server's model router does for apps such as Open WebUI: each by its public name with its state (loaded, loading, failed or unloaded). \
+            Online models are not listed. It changes nothing, starts no model and reads no file. \
+            To list only the models that can answer now, with their details, use list_models instead.",
+        tag: Tag::Serving,
+        marks: Marks::READ,
+        path: &[],
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: ROUTER_LISTED,
+    },
+};
+
+#[distributed_slice(ROUTES)]
+#[expect(
+    unsafe_code,
+    reason = "linkme puts the route in the linker section the registry reads"
+)]
+static ROUTER_MODELS_SLASH: Route = Route {
+    method: "GET",
+    pattern: "/models/",
+    access: Access::KeyOrLoopbackTrust,
+    scope: Scope::None,
+    handler: router_models,
+    lists_problems: false,
+    doc: Operation {
+        id: "list_router_models_with_slash",
+        description: "The same list as list_router_models, for callers that add a trailing slash. \
+            It changes nothing and starts no model. \
+            Prefer list_router_models.",
+        tag: Tag::Serving,
+        marks: Marks::READ,
+        path: &[],
+        query: &[],
+        headers: &[],
+        body: None,
+        answers: ROUTER_LISTED,
+    },
+};
+
+/// `GET /models`: every local model with its state (S-4.13), read
+/// without the disk.
+fn router_models(gate: Arc<Gate>, _: Request) -> BoxFuture<'static, Response> {
+    Box::pin(async move {
+        let list = gate.models.router_list(&gate.library.order());
+        json(
+            StatusCode::OK,
+            serde_json::to_vec(&list).unwrap_or_default(),
+        )
+    })
+}
 
 /// `GET /v1/models`: the models that can answer now (C-5.1, S-9.1), in the
 /// library's order, read without the disk.

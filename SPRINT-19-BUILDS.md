@@ -23,3 +23,5 @@ on what's new. Newest last.
   With the real llama.cpp and a small Qwen3 model, all of 19.3 to 19.8 worked as built: extra options and environment, batch and memory settings, a chat template, clear start refusals, the options list and restarts on new settings (14 real-model tests passed).
 - **19.10, feature 14 (more chat routes): the model server's own routes, and counting a chat's tokens.**
   Programs can now ask a local model through the Gateway for its details (`/props`), its counters (`/metrics`, `/slots`), to turn text into tokens and back (`/tokenize`, `/detokenize`), and how many tokens a chat would use (`/v1/chat/completions/count_tokens`).
+- **19.11, feature 14 (more chat routes): the model router's routes, the version, and a fuller /health.**
+  Apps such as Open WebUI can list, load and unload local models with llama.cpp's own router routes (`/models`, `/models/load`, `/models/unload`); `/health` now lists the models and their states, and `/admin/status` and `/health` give the Gateway's version to a caller it lets in.

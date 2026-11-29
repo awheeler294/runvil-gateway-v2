@@ -2,5 +2,6 @@
   "profile": "default",
   "progress": {"busy": false, "text": ""},
   "models": ["Qwen3-8B-Q4_K_M"],
-  "loading_models": []
+  "loading_models": [],
+  "version": "0.4.0"
 }
