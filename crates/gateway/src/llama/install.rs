@@ -204,6 +204,19 @@ fn published_sha256(asset: &Asset) -> Result<String, String> {
     })
 }
 
+/// S-13.3's refusal (the owner's decision 620) of a file of release `tag`
+/// listed at an address that is not GitHub's.
+fn from_github(plan: &Plan<'_>, tag: &str, file: &Asset) -> Result<(), String> {
+    if plan.github.trusts_file(&file.browser_download_url) {
+        Ok(())
+    } else {
+        Err(format!(
+            "release {tag} lists {} at {}, which is not one of GitHub's addresses",
+            file.name, file.browser_download_url
+        ))
+    }
+}
+
 /// Puts back an interrupted install first (S-13.15); an error when that
 /// fails, since installing now would remove the build waiting there.
 fn repair_first(folders: &Folders) -> Result<(), String> {
@@ -260,6 +273,10 @@ async fn steps(plan: &Plan<'_>, downloading: &mut bool) -> Result<PathBuf, Strin
     // Every checksum is known before anything is downloaded (S-13.11).
     let sha256 = published_sha256(picked.build)?;
     let runtime_sha256 = picked.runtime.map(published_sha256).transpose()?;
+    // And every file is on GitHub's own hosts (S-13.3, decision 620).
+    for file in std::iter::once(picked.build).chain(picked.runtime) {
+        from_github(plan, tag, file)?;
+    }
     announce(plan, tag, &picked);
     // Nothing is downloaded before the size check (S-13.10).
     size::check(

@@ -1,6 +1,7 @@
 //! The install's progress in the stream and status (C-7.4, S-13.41), and a
 //! program named by `RUNVIL_LLAMA_SERVER` or found on `PATH` (S-1.4,
-//! S-13.1).
+//! S-13.1), and the download trusting only GitHub (S-13.3, the owner's
+//! decision 620).
 
 use std::ffi::OsString;
 use std::time::Instant;
@@ -9,10 +10,14 @@ use gateway_conformance::discovery::start_live;
 use gateway_conformance::events::EventStream;
 use gateway_conformance::http::request;
 use gateway_conformance::{GatewayCommand, TestHome, gateway_environment};
+use gateway_fakes::github::{self, GithubConfig};
+use gateway_fakes::rule::Rule;
+use gateway_fakes::sha256_hex;
 use serde_json::{Value, json};
 
 use super::tests::{
-    BACKGROUND, SERVED, TAG, finish, installed_in, launch, own, wait_for_log, with_github,
+    BACKGROUND, DOWNLOADS, LIST_PATH, SERVED, TAG, asset_name, configure, downloads, finish,
+    github_root, installed_in, launch, own, wait_for_log, with_github,
 };
 
 /// The JSON of a `data:` block.
@@ -235,5 +240,102 @@ fn a_test_gateway_never_sends_github_requests_through_a_proxy() {
         proxy.accept().is_err(),
         "a request went to the proxy:\n{log}"
     );
+    finish(home, server, gateway);
+}
+
+/// The fake GitHub's settings as [`with_github`] wrote them.
+fn github_config(home: &TestHome) -> GithubConfig {
+    let file = github_root(home).join(github::CONFIG_FILE);
+    serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap()
+}
+
+/// Waits for the automatic install to fail; its log then. No install and
+/// no working folder is left.
+fn install_failed(home: &TestHome) -> String {
+    let log = wait_for_log(home, "the automatic llama.cpp install failed");
+    for folder in ["llama.cpp", "llama.cpp.download", "llama.cpp.staging"] {
+        assert!(!own(home).join(folder).exists(), "{folder}");
+    }
+    log
+}
+
+/// S-13.3 (the owner's decision 620): a release listing its build files at
+/// an address that is not GitHub's (here a look-alike name) gets nothing
+/// downloaded from there and no install.
+#[test]
+fn s13_3_d620_a_build_file_listed_off_github_is_never_fetched() {
+    let (home, server, zip) = with_github("s13_3_listed_off_github", |_, _| {});
+    let assets: Vec<Value> = SERVED
+        .iter()
+        .map(|backend| {
+            json!({
+                "name": asset_name(backend),
+                "size": zip.len(),
+                "digest": format!("sha256:{}", sha256_hex(&zip)),
+                "browser_download_url": format!("https://github.com.example/{}", asset_name(backend)),
+            })
+        })
+        .collect();
+    let list = json!([{
+        "tag_name": TAG,
+        "draft": false,
+        "prerelease": true,
+        "published_at": "2026-11-01T12:00:00Z",
+        "assets": assets,
+    }]);
+    configure(
+        &home,
+        &GithubConfig {
+            rules: vec![
+                Rule::new(LIST_PATH, 200, &list.to_string())
+                    .header("Content-Type", "application/json"),
+            ],
+            ..GithubConfig::default()
+        },
+    );
+    let (gateway, _) = launch(&home, &server);
+    let log = install_failed(&home);
+    assert!(
+        log.contains("at https://github.com.example/")
+            && log.contains("which is not one of GitHub's addresses"),
+        "{log}"
+    );
+    finish(home, server, gateway);
+}
+
+/// S-13.3 (decision 620): a build file sent on by a redirect to an address
+/// that is not GitHub's is never fetched from there.
+#[test]
+fn s13_3_d620_a_redirect_away_from_github_is_not_followed() {
+    let (home, server, _) = with_github("s13_3_redirect_away", |_, _| {});
+    let mut config = github_config(&home);
+    config.rules =
+        vec![Rule::new(DOWNLOADS, 302, "").header("Location", "http://example.invalid/build.zip")];
+    configure(&home, &config);
+    let (gateway, _) = launch(&home, &server);
+    let log = install_failed(&home);
+    assert!(
+        log.contains(
+            "a redirect to http://example.invalid/build.zip, which is not one of GitHub's addresses"
+        ),
+        "{log}"
+    );
+    finish(home, server, gateway);
+}
+
+/// Decision 620: at most 5 redirects are followed for one request; a
+/// loop of redirects ends the install.
+#[test]
+fn s13_3_d620_at_most_five_redirects_are_followed() {
+    let (home, server, _) = with_github("s13_3_redirect_loop", |_, _| {});
+    let mut config = github_config(&home);
+    let again = format!("{}{DOWNLOADS}{TAG}/again.zip", server.url());
+    config.rules = vec![Rule::new(DOWNLOADS, 302, "").header("Location", &again)];
+    configure(&home, &config);
+    let (gateway, _) = launch(&home, &server);
+    let log = install_failed(&home);
+    assert!(log.contains("too many redirects"), "{log}");
+    // The first request and the 5 redirects followed.
+    assert_eq!(downloads(&home).len(), 6, "{log}");
     finish(home, server, gateway);
 }

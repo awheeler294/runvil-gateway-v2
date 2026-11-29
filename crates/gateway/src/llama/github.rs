@@ -3,12 +3,16 @@
 //! release in [`releases`].
 //!
 //! The API address is `https://api.github.com`, or `RUNVIL_GITHUB_API_URL`
-//! (for tests). A token in `GH_TOKEN` or `GITHUB_TOKEN` goes as a bearer
-//! token only to `api.github.com` itself, over https on port 443, and never
-//! with a file download.
+//! when that is an address on this computer (a stand-in for tests; any
+//! other is refused in test builds and not used in others, [`trust`]).
+//! Release files come only over https from GitHub's own hosts, and
+//! redirects are followed only there, at most 5. A token in `GH_TOKEN` or
+//! `GITHUB_TOKEN` goes as a bearer token only to `api.github.com` itself,
+//! over https on port 443, and never with a file download.
 
 pub(crate) mod proxy;
 pub(crate) mod releases;
+pub(crate) mod trust;
 
 use std::time::{Duration, SystemTime};
 
@@ -79,6 +83,8 @@ impl Asset {
 #[derive(Debug, Clone)]
 pub(crate) struct GitHub {
     api: String,
+    /// Whether the API is a stand-in on this computer ([`trust`]).
+    local_api: bool,
     token: Option<String>,
     client: Client,
     /// The rate-limit hold a refusal starts, for the lookups that keep
@@ -90,12 +96,8 @@ impl GitHub {
     /// GitHub at `api` (`None`: [`DEFAULT_API`]), with `token` sent only
     /// where S-13.8 allows.
     pub(crate) fn new(api: Option<&str>, token: Option<&str>) -> Result<Self, String> {
-        let api = api
-            .map(str::trim)
-            .filter(|api| !api.is_empty())
-            .unwrap_or(DEFAULT_API)
-            .trim_end_matches('/')
-            .to_owned();
+        let api = trust::chosen_api(api, cfg!(debug_assertions))?;
+        let local_api = api != DEFAULT_API;
         let token = token
             .map(str::trim)
             .filter(|token| !token.is_empty() && token_allowed(&api))
@@ -103,10 +105,12 @@ impl GitHub {
         let client = outside_client()
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)
+            .redirect(trust::redirects(local_api))
             .build()
             .map_err(|error| format!("cannot set up the HTTP client ({error})"))?;
         Ok(Self {
             api,
+            local_api,
             token,
             client,
             hold: None,
@@ -148,6 +152,12 @@ impl GitHub {
     /// token).
     pub(crate) fn client(&self) -> &Client {
         &self.client
+    }
+
+    /// Whether a release file may be downloaded from `url`
+    /// ([`trust::trusted_file_address`]).
+    pub(crate) fn trusts_file(&self, url: &str) -> bool {
+        trust::trusted_file_address(url, self.local_api)
     }
 
     /// The request for the release tagged `tag`.

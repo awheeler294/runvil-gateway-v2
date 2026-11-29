@@ -56,7 +56,10 @@ else's, left alone),
 `PATH`), after putting back an interrupted install; when it finds none and
 its own `llama.cpp` folder is missing or empty, it installs the pinned
 official llama.cpp build (`b12503`, Windows x64 Vulkan) from GitHub
-(`RUNVIL_GITHUB_API_URL` in tests; through the computer's proxy settings in a
+(`RUNVIL_GITHUB_API_URL` in tests, used only when it is an address on this
+computer: refused in a test build and ignored, with a warning, in a release
+build otherwise; files only over https from GitHub's own hosts, redirects
+only there and at most 5; through the computer's proxy settings in a
 release build, never a proxy in a test build), checked against GitHub's digest, tried
 with `--version` and put in place safely, showing the download in
 `/admin/progress` and `/admin/status`.

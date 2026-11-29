@@ -1025,3 +1025,35 @@ named `d620_...` (no spec ID).
 
 Left: running the browser tests; rebuilding the demo for Vinnie
 (`sketches/demo`, whose public address card now has a live switch).
+
+## Done: the llama.cpp download tightened (milestone 19.2)
+
+What the Gateway now does (feature 4/23; the owner's decision 620, item 3),
+as the `cloudflared` download already did (18.6):
+- `RUNVIL_GITHUB_API_URL` is used only when it is an address on this
+  computer (`127.0.0.1`, `localhost`, `[::1]`). Any other address stops the
+  llama.cpp side asking GitHub in a test build (an error naming the
+  variable), and in a release build is not used: GitHub itself is, with one
+  warning line in gateway.log. Not set or blank: GitHub itself, as before.
+- Every request to GitHub (the release list, a release, the notes, the
+  build files) follows at most 5 redirects, and only to https on
+  `github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com` or `api.github.com` (an address on
+  this computer only when the API is a stand-in there).
+- A release whose build file (or NVIDIA libraries file) is listed anywhere
+  but https on GitHub's three file hosts is refused before anything is
+  downloaded: "release <tag> lists <file> at <address>, which is not one of
+  GitHub's addresses". The checksum check is unchanged.
+- The code copies `tunnel/download.rs`'s pattern into the llama area
+  (`llama/github/trust.rs`); sharing it would have moved code between areas.
+
+Files: new `crates/gateway/src/llama/github/trust.rs` (+ `trust-tests.rs`);
+`llama/github.rs`, `llama/install.rs`, `crates/gateway/README.md`. Outside:
+three tests in `crates/gateway-conformance/tests/llama/more.rs` (a file
+listed off GitHub, a redirect away, a redirect loop). Tests named
+`s13_3_d620_...` and `s13_8_d620_...`. `not-yet-built.txt` unchanged.
+
+Note: `tunnel/download.rs` stops redirects at `previous().len() >= 5`, and
+reqwest counts the first address in `previous()`, so `cloudflared`'s download
+actually follows at most 4 redirects. Left as it is (the conductor's call);
+the llama.cpp side follows 5.
