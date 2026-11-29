@@ -52,3 +52,22 @@ fn s9_9_s1_7_the_model_server_is_started_with_the_public_name() {
     }
     assert_eq!(super::server_name(file), "Hand-Q4_K_M");
 }
+
+#[test]
+fn s1_7_s11_23_the_models_env_comes_after_the_key_and_may_replace_it() {
+    let env = [
+        (OsString::from("LLAMA_API_KEY"), OsString::from("own")),
+        (OsString::from("RGW_A"), OsString::from("one")),
+    ];
+    let built = command(Path::new("llama-server"), &[], "k", &env);
+    let set: Vec<(&OsStr, Option<&OsStr>)> = built.get_envs().collect();
+    assert!(
+        set.contains(&(OsStr::new("LLAMA_API_KEY"), Some(OsStr::new("own")))),
+        "{set:?}"
+    );
+    assert!(
+        set.contains(&(OsStr::new("RGW_A"), Some(OsStr::new("one")))),
+        "{set:?}"
+    );
+    assert_eq!(set.len(), 2, "{set:?}");
+}

@@ -17,33 +17,67 @@
 //! - `--n-predict <n>` when `n_predict` is set and not -1 (S-11.25);
 //! - `--chat-template-file <the path as written>` when `chat_template_file`
 //!   names a file, a leading `~` read as the home folder (S-11.19, D-143;
-//!   blank and `builtin:` names pass nothing; `chat_template` and
-//!   `extra_args` are not read yet);
-//! - the start-up defaults (S-11.11).
+//!   blank and `builtin:` names pass nothing; `chat_template` is not read
+//!   yet);
+//! - the start-up defaults (S-11.11);
+//! - last, the model's `extra_args` as written, so they win (S-11.3).
 //!
-//! The environment: `CUDA_VISIBLE_DEVICES=-1` for 0 layers, so no NVIDIA
-//! card is used (S-11.6). The model's `extra_args` and `env` are not read
-//! yet.
+//! Each of the Gateway's own options above is left out when `extra_args`
+//! already set it ([`given`]): `-c` (S-11.4); every layer and `--fit`
+//! option when they set layers, which then count as chosen by hand
+//! (S-11.6; ruling 1 of PLAN-12.md); flash attention, and each memory
+//! format (S-11.8, S-11.25), flash attention then being as `extra_args`
+//! set it; `--metrics` and `--no-context-shift` (S-11.11); the template
+//! file (S-11.19). `--kv-unified` is never given (S-11.26).
+//!
+//! The environment (S-11.23), after the model server's key (S-1.7):
+//! `CUDA_VISIBLE_DEVICES=-1` for an entry's 0 layers, so no NVIDIA card is
+//! used, unless the model's `env` sets that variable (S-11.6; also when
+//! `extra_args` set layers); then each entry of the model's `env`, which
+//! replaces a variable of the same name, `LLAMA_API_KEY` included. The
+//! Gateway puts no key of its own there and nothing of `env` on the
+//! command line; the environment's values never show in debug output.
+
+mod given;
 
 use std::ffi::OsString;
+use std::fmt;
 use std::path::Path;
 
 use super::help::{self, Help, Listed};
 use crate::settings::{GpuLayers, LocalModel, TemplateFile, template_path};
+use given::Given;
 
-/// A load's options and environment.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// A load's options and environment. Its debug output names the
+/// environment's variables only, since a value of the model's `env` may be
+/// a key (D-146).
+#[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct LoadOptions {
     /// The options after the fixed start (S-1.7), in order.
     pub(crate) args: Vec<OsString>,
     /// Variables set in the model server's environment after its key
     /// (S-1.7).
     pub(crate) env: Vec<(OsString, OsString)>,
+    /// The model's `extra_args`, also the last of [`LoadOptions::args`]
+    /// (S-11.3), for S-13.35's rule.
+    pub(crate) extra_args: Vec<String>,
+}
+
+impl fmt::Debug for LoadOptions {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let env: Vec<(&OsString, &str)> = self.env.iter().map(|(name, _)| (name, "***")).collect();
+        formatter
+            .debug_struct("LoadOptions")
+            .field("args", &self.args)
+            .field("env", &env)
+            .field("extra_args", &self.extra_args)
+            .finish()
+    }
 }
 
 impl LoadOptions {
     /// Adds the option `name` and its `value`.
-    fn pair(&mut self, name: &str, value: &dyn std::fmt::Display) {
+    fn pair(&mut self, name: &str, value: &dyn fmt::Display) {
         self.args.push(name.into());
         self.args.push(value.to_string().into());
     }
@@ -59,13 +93,77 @@ pub(crate) fn of(
     slots: Option<&Path>,
     home: &Path,
 ) -> LoadOptions {
+    let given = Given(&model.extra_args);
     let mut options = LoadOptions::default();
-    if let Some(context) = model.context {
+    if let Some(context) = model.context
+        && !given.sets(given::CONTEXT)
+    {
         options.pair("-c", &context);
     }
     if let Some(parallel) = model.parallel {
         options.pair("--parallel", &parallel);
     }
+    if !given.sets(given::LAYERS) {
+        layers(&mut options, model, help);
+    }
+    // The processor only (S-11.6): NVIDIA cards hidden, unless the model's
+    // `env` sets the variable, even when `extra_args` set layers.
+    if model.gpu_layers == GpuLayers::Layers(0) && !model.env.sets("CUDA_VISIBLE_DEVICES") {
+        options
+            .env
+            .push(("CUDA_VISIBLE_DEVICES".into(), "-1".into()));
+    }
+    // Flash attention as `extra_args` set it, else the Gateway's own.
+    let on = if let Some(on) = given.flash_attention() {
+        on
+    } else {
+        let wanted = model.flash_attention();
+        let flash_attention = help::flash_attention(help, wanted);
+        let on = wanted && !flash_attention.is_empty();
+        options.args.extend(flash_attention);
+        on
+    };
+    options.args.extend(help::memory_formats(
+        help,
+        on,
+        model
+            .key_format()
+            .filter(|_| !given.sets(given::KEY_FORMAT)),
+        model
+            .value_format()
+            .filter(|_| !given.sets(given::VALUE_FORMAT)),
+    ));
+    if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
+        options.pair("--n-predict", &longest);
+    }
+    if let TemplateFile::Path(path) = model.template_file()
+        && !given.sets(given::TEMPLATE)
+    {
+        options.args.push("--chat-template-file".into());
+        options.args.push(template_path(path, home).into());
+    }
+    let (metrics, context_shift) = (given.sets(given::METRICS), given.sets(given::CONTEXT_SHIFT));
+    options.args.extend(
+        help::start_up_defaults(help, slots)
+            .into_iter()
+            .filter(|arg| !(metrics && arg == "--metrics"))
+            .filter(|arg| !(context_shift && arg == "--no-context-shift")),
+    );
+    options
+        .args
+        .extend(model.extra_args.iter().map(OsString::from));
+    options.extra_args.clone_from(&model.extra_args);
+    options.env.extend(
+        model
+            .env
+            .iter()
+            .map(|(name, value)| (OsString::from(name), OsString::from(value))),
+    );
+    options
+}
+
+/// S-11.6's layer options for `model`.
+fn layers(options: &mut LoadOptions, model: &LocalModel, help: &Help) {
     // `--fit` depends on the build (S-11.3): given when its help lists it
     // or could not be read, as for S-11.8's options (S-11.13).
     let fit = !matches!(help.option("--fit"), Listed::No);
@@ -80,34 +178,14 @@ pub(crate) fn of(
             if fit {
                 options.pair("--fit", &"off");
             }
-            if layers == 0 {
-                options
-                    .env
-                    .push(("CUDA_VISIBLE_DEVICES".into(), "-1".into()));
-            }
         }
     }
-    let wanted = model.flash_attention();
-    let flash_attention = help::flash_attention(help, wanted);
-    let on = wanted && !flash_attention.is_empty();
-    options.args.extend(flash_attention);
-    options.args.extend(help::memory_formats(
-        help,
-        on,
-        model.key_format(),
-        model.value_format(),
-    ));
-    if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
-        options.pair("--n-predict", &longest);
-    }
-    if let TemplateFile::Path(path) = model.template_file() {
-        options.args.push("--chat-template-file".into());
-        options.args.push(template_path(path, home).into());
-    }
-    options.args.extend(help::start_up_defaults(help, slots));
-    options
 }
 
 #[cfg(test)]
 #[path = "options-tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "options/extra-tests.rs"]
+mod extra_tests;

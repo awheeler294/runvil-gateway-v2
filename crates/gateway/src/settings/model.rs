@@ -2,6 +2,8 @@
 //! S-11.1), read once [`super::schema`] has checked its values (S-6.21,
 //! S-11.2).
 
+use std::fmt;
+
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -80,6 +82,109 @@ pub(crate) struct LocalModel {
     /// [`LocalModel::template_file`].
     #[serde(default)]
     pub(crate) chat_template_file: Option<Written>,
+    /// `extra_args`, the extra model server options given last (S-11.3);
+    /// empty when left out. Items that are not text are a problem of
+    /// S-2.4 and are not read.
+    #[serde(default, deserialize_with = "text_list")]
+    pub(crate) extra_args: Vec<String>,
+    /// `env`, the model server's extra environment variables (S-11.23);
+    /// empty when left out.
+    #[serde(default)]
+    pub(crate) env: ModelEnv,
+}
+
+/// A model's `env` (S-11.23): its variables in name order, each with its
+/// text value. Values that are not text are a problem of S-2.4 and are not
+/// read. Its debug output names the variables only, since a value may be a
+/// key (D-146).
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "AnyTable")]
+pub(crate) struct ModelEnv(Vec<(String, String)>);
+
+impl ModelEnv {
+    /// Its variables and values, in name order.
+    pub(crate) fn iter(&self) -> std::slice::Iter<'_, (String, String)> {
+        self.0.iter()
+    }
+
+    /// Whether it sets the variable `name` (in any letter case on
+    /// Windows, where variable names are read so).
+    pub(crate) fn sets(&self, name: &str) -> bool {
+        self.0.iter().any(|(set, _)| same_variable(set, name))
+    }
+}
+
+impl fmt::Debug for ModelEnv {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_map()
+            .entries(self.0.iter().map(|(name, _)| (name, "***")))
+            .finish()
+    }
+}
+
+/// Whether the environment variable names `one` and `other` are the same
+/// variable: in any letter case on Windows, exactly elsewhere.
+pub(crate) fn same_variable(one: &str, other: &str) -> bool {
+    if cfg!(windows) {
+        one.eq_ignore_ascii_case(other)
+    } else {
+        one == other
+    }
+}
+
+/// Any value where a table belongs: its text values, in name order.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AnyTable {
+    /// A table.
+    Table(std::collections::BTreeMap<String, AnyValue>),
+    /// Anything else.
+    Other(IgnoredAny),
+}
+
+impl From<AnyTable> for ModelEnv {
+    fn from(value: AnyTable) -> Self {
+        let AnyTable::Table(table) = value else {
+            return Self::default();
+        };
+        Self(
+            table
+                .into_iter()
+                .filter_map(|(name, value)| match value {
+                    AnyValue::Text(text) => Some((name, text)),
+                    AnyValue::Other(_) => None,
+                })
+                .collect(),
+        )
+    }
+}
+
+/// A list of text, its items that are not text left out; anything else
+/// than a list reads as an empty one.
+fn text_list<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    /// A list, or anything else.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum AnyList {
+        /// A list.
+        List(Vec<AnyValue>),
+        /// Anything else.
+        Other(IgnoredAny),
+    }
+    Ok(match AnyList::deserialize(deserializer)? {
+        AnyList::List(items) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                AnyValue::Text(text) => Some(text),
+                AnyValue::Other(_) => None,
+            })
+            .collect(),
+        AnyList::Other(_) => Vec::new(),
+    })
 }
 
 /// `gpu_layers` as read (S-11.1, S-11.6).

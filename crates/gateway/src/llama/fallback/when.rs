@@ -3,7 +3,9 @@
 
 use std::ffi::OsString;
 
+use crate::llama::options::LoadOptions;
 use crate::llama::record::Record;
+use crate::settings::same_variable;
 
 /// llama.cpp's options that place a model by hand (S-13.35).
 const OPTIONS: [&str; 31] = [
@@ -59,8 +61,8 @@ const VARIABLES: [&str; 14] = [
 ];
 
 /// A load's placement settings (S-11, S-12) and the model server's
-/// environment. Of the settings, only `gpu_layers` exists yet
-/// ([`Placement::of_load`]).
+/// environment. Of the settings, only `gpu_layers`, `extra_args` and
+/// `env` exist yet ([`Placement::of_load`]).
 pub(crate) struct Placement<'a> {
     /// `gpu_layers`, when set.
     pub(crate) gpu_layers: Option<i64>,
@@ -72,29 +74,49 @@ pub(crate) struct Placement<'a> {
     pub(crate) n_cpu_moe: Option<u32>,
     /// `extra_args`.
     pub(crate) extra_args: &'a [String],
-    /// The model server's environment: the model's `env`, else the
-    /// Gateway's.
+    /// The variables the Gateway sets in the model server's environment,
+    /// the model's `env` among them (S-11.23); the last of a name counts.
+    pub(crate) model_env: &'a [(OsString, OsString)],
+    /// The Gateway's own environment, which the model server inherits
+    /// where [`Placement::model_env`] does not set a variable.
     pub(crate) env: &'a dyn Fn(&str) -> Option<OsString>,
 }
 
 /// The Gateway's own environment.
-fn gateway_env(name: &str) -> Option<OsString> {
+pub(crate) fn gateway_env(name: &str) -> Option<OsString> {
     std::env::var_os(name)
 }
 
-impl Placement<'static> {
-    /// A load of this version: its entry's `gpu_layers` (`None` for
-    /// `"auto"`), no other placement settings, and the Gateway's
-    /// environment.
-    pub(crate) fn of_load(gpu_layers: Option<i64>) -> Self {
+impl<'a> Placement<'a> {
+    /// A load with `options` (its `extra_args` and environment, S-11.3,
+    /// S-11.23) and its entry's `gpu_layers` (`None` for `"auto"`), no
+    /// other placement settings yet, and the Gateway's environment `env`
+    /// ([`gateway_env`]).
+    pub(crate) fn of_load(
+        gpu_layers: Option<i64>,
+        options: &'a LoadOptions,
+        env: &'a dyn Fn(&str) -> Option<OsString>,
+    ) -> Self {
         Self {
             gpu_layers,
             gpus: 0,
             tensor_split: false,
             n_cpu_moe: None,
-            extra_args: &[],
-            env: &gateway_env,
+            extra_args: &options.extra_args,
+            model_env: &options.env,
+            env,
         }
+    }
+
+    /// The model server's value of the variable `name`: the one the
+    /// Gateway sets, else its own.
+    fn variable(&self, name: &str) -> Option<OsString> {
+        self.model_env
+            .iter()
+            .rev()
+            .find(|(set, _)| set.to_str().is_some_and(|set| same_variable(set, name)))
+            .map(|(_, value)| value.clone())
+            .or_else(|| (self.env)(name))
     }
 }
 
@@ -118,9 +140,11 @@ pub(crate) fn automatic_placement(placement: &Placement<'_>) -> bool {
         && !placement.tensor_split
         && placement.n_cpu_moe.is_none_or(|n| n == 0)
         && !placement.extra_args.iter().any(|arg| places_by_hand(arg))
-        && !VARIABLES
-            .iter()
-            .any(|name| (placement.env)(name).is_some_and(|value| !value.is_empty()))
+        && !VARIABLES.iter().any(|name| {
+            placement
+                .variable(name)
+                .is_some_and(|value| !value.is_empty())
+        })
 }
 
 /// Whether the word `arg` is one of llama.cpp's placement options.

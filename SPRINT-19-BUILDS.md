@@ -7,3 +7,5 @@ on what's new. Newest last.
   Through the public address, 5 wrong keys from one address within 10 minutes lock it out for 1 minute, then 2, 4… up to 60 (even the right key waits); you can now turn the public address on in Settings > Security opened from the tray.
 - **19.2, features 4 and 23 (llama.cpp downloads): the llama.cpp download tightened like Cloudflare's.**
   The model server program now comes only over https from GitHub's own addresses, with at most 5 redirects, and still checked against its published checksum; the test-only address switch works only on this computer.
+- **19.3, feature 12 (load settings): a model's extra options and environment reach its model server.**
+  A model's `extra_args` now go last on the model server's command line (and win over the Gateway's own options), and its `env` settings are passed to it; their values never show in the log's debug output.

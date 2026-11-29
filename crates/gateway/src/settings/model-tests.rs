@@ -56,3 +56,33 @@ fn s11_1_left_out_keys_take_this_specs_defaults() {
         plain
     );
 }
+
+#[test]
+fn s11_3_s11_23_extra_args_and_env_are_read_as_written() {
+    let plain = entry("");
+    assert!(plain.extra_args.is_empty());
+    assert_eq!(plain.env.iter().count(), 0);
+    let told = entry(
+        "extra_args = [\"--threads\", \"3\", \" -c \"]\n\
+         env = { RGW_B = \"two\", RGW_A = \"\", LLAMA_API_KEY = \"own\" }\n",
+    );
+    assert_eq!(told.extra_args, ["--threads", "3", " -c "]);
+    let names: Vec<(&str, &str)> = told
+        .env
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [("LLAMA_API_KEY", "own"), ("RGW_A", ""), ("RGW_B", "two")]
+    );
+}
+
+#[test]
+fn s11_23_env_values_never_show_in_debug_output() {
+    // A value may be a key (D-146): debug output names the variables only.
+    let told = entry("env = { RGW_SECRET = \"sk-do-not-print-1234\" }\n");
+    let shown = format!("{told:?} {:?}", told.env);
+    assert!(shown.contains("RGW_SECRET"), "{shown}");
+    assert!(!shown.contains("sk-do-not-print-1234"), "{shown}");
+}

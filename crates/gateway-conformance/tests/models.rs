@@ -393,6 +393,10 @@ mod early;
 mod options;
 
 #[cfg(test)]
+#[path = "models/extra_args.rs"]
+mod extra_args;
+
+#[cfg(test)]
 #[path = "models/harness_client.rs"]
 mod harness_client;
 

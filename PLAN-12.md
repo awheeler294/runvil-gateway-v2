@@ -110,3 +110,52 @@ S-11.10, S-11.12, S-10.29. 18: S-11.5's queue. 19/14: S-1.7's projector.
 Settings page part.
 
 No screen is needed: one model's settings screen (S-20.30) is feature 36's.
+
+## Done: `extra_args` and `env` reach the model server (milestone 19.3)
+
+Feature 12. Built 2026-11-28 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** A model's `extra_args` are given to its
+  model server last, exactly as written, so they win (S-11.3, S-1.7). Each
+  option the Gateway adds is left out when `extra_args` already set it:
+  `-c` (S-11.4; the context the model server then reports is listed);
+  every layer and `--fit` option when they set `-ngl`, `--gpu-layers`,
+  `--n-gpu-layers`, `--fit` or `-fit` (S-11.6, ruling 1; the entry's 0
+  layers still hide NVIDIA cards, the conductor's ruling on the review); flash attention, and each memory
+  format (S-11.8, S-11.25; a quantized value format is given as `f16` when
+  `extra_args` turn flash attention off); `--metrics` and
+  `--no-context-shift` (S-11.11); the template file of
+  `chat_template_file` when they name `--chat-template` or
+  `--chat-template-file` (S-11.19). Options are read as S-11.15 reads them
+  (`_` as `-`, the name before any `=`). `--kv-unified` is never given
+  (S-11.26). The model's `env` is added to the model server's environment
+  after its key and after `CUDA_VISIBLE_DEVICES=-1`, which is skipped when
+  `env` sets that variable (S-11.23, S-11.6); an `env` entry may replace
+  `LLAMA_API_KEY`. S-13.35's processor fallback now reads the model's
+  `extra_args` and its model server's environment (the model's `env`, else
+  the Gateway's). `env` and `extra_args` are among the settings compared
+  for `reload_required` (checked inside only). The Gateway adds no key or
+  token of its own to either; environment values never show in debug
+  output (`ModelEnv`, `LoadOptions` and so `Launch`).
+- **Files:** `settings/model.rs` (`extra_args`, `env` as `ModelEnv`),
+  `settings.rs`; `llama/options.rs` with the new `llama/options/given.rs`
+  (what `extra_args` set) and `llama/options/extra-tests.rs` (a split
+  inside the area); `llama/extra_args.rs` (`last_use`);
+  `llama/fallback/when.rs`, `llama/fallback.rs`; doc lines in
+  `llama/server.rs`, `llama/server/command.rs`; the fake
+  (`gateway-fakes/src/llama/control.rs`, `run.rs`) records only the
+  variables a test names in `record_env`. Outside tests: new
+  `gateway-conformance/tests/models/extra_args.rs` (instead of
+  `tests/llama/command_settings.rs`, which is about the install command)
+  and one in `tests/llama/fallback_more.rs`.
+- **not-yet-built.txt:** closed S-11.11, S-11.15, S-11.24, S-11.25,
+  S-11.26; rewritten S-1.7, S-11.1 to S-11.6, S-11.8, S-11.19, S-11.23
+  (only `reload_required` through the Gateway is left), S-13.35 (S-11.5's
+  and S-11.11's refusals were already built; S-11.11's folder is the
+  spec's `<home>/.runvil/runtime/llama-slots`, `startup/places.rs`
+  lines 182 and 194 and `startup/services.rs` line 244; S-11.2's staging
+  and apply checks were built by 26c/26d).
+- **Left:** S-11.10 taking options out of `extra_args` and removing the
+  memory variables (19.4); `chat_template` at launch (19.5); comparing
+  loads by command line and environment (19.8).

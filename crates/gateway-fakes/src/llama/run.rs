@@ -42,6 +42,15 @@ fn crash_code(start: &super::control::Start, args: &Args) -> Option<u32> {
     start.crash_code
 }
 
+/// Of the variables `names`, those set, with their values: only these are
+/// ever recorded, never the whole environment, which may hold keys.
+fn named_variables(names: &[String]) -> std::collections::BTreeMap<String, String> {
+    names
+        .iter()
+        .filter_map(|name| Some((name.clone(), std::env::var(name).ok()?)))
+        .collect()
+}
+
 /// The program's entry point; `args` is its command line without its name.
 pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
     let command_line: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
@@ -81,6 +90,7 @@ pub(super) fn main(args: impl Iterator<Item = OsString>) -> Ending {
             api_key: api_key.clone(),
             args: args.clone(),
             cuda_visible_devices: std::env::var("CUDA_VISIBLE_DEVICES").ok(),
+            env: named_variables(&control.record_env),
         },
     );
     let ending = match (args.mode, start) {

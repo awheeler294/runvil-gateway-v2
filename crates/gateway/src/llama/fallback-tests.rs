@@ -39,6 +39,7 @@ fn automatic() -> Placement<'static> {
         tensor_split: false,
         n_cpu_moe: None,
         extra_args: &[],
+        model_env: &[],
         env: &nothing,
     }
 }

@@ -32,7 +32,8 @@ pub(crate) fn server_name(name: &str) -> String {
 }
 
 /// The command that starts `program` with `args`: its key only in
-/// `LLAMA_API_KEY`, then the load's environment `env` (S-1.7, S-11.6);
+/// `LLAMA_API_KEY`, then the load's environment `env`, which may replace
+/// it (S-1.7, S-11.6, S-11.23);
 /// otherwise the Gateway's environment is inherited. Standard input is
 /// closed and both output streams are piped.
 pub(crate) fn command(

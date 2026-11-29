@@ -136,7 +136,8 @@ impl Fallback {
         models: &Models,
     ) -> Result<Started, String> {
         let name = launch.name;
-        let placement = when::Placement::of_load(launch.gpu_layers);
+        let placement =
+            when::Placement::of_load(launch.gpu_layers, launch.options, &when::gateway_env);
         if !self.may(launch.program, &placement) {
             models.forget_fallback(name);
             return server::start(launch, models).await;

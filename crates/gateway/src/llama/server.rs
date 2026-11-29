@@ -5,10 +5,11 @@
 //! The command line is the fixed start of S-1.7, then the load's own
 //! options from the model's entry and the build's help
 //! ([`super::options`]: context, request slots, layers, flash attention,
-//! memory formats, longest reply and the start-up defaults), built in
-//! [`command`]. The model server gets a new random key in
-//! `LLAMA_API_KEY` only, then the load's environment (`CUDA_VISIBLE_DEVICES`
-//! for 0 layers, S-11.6); its standard input is closed, both output streams
+//! memory formats, longest reply, the start-up defaults and, last, the
+//! model's `extra_args`), built in [`command`]. The model server gets a
+//! new random key in `LLAMA_API_KEY` only, then the load's environment
+//! (`CUDA_VISIBLE_DEVICES` for 0 layers, S-11.6, then the model's `env`,
+//! S-11.23); its standard input is closed, both output streams
 //! are read continuously into its log ([`super::output`]), it has no
 //! console window, and it is tied to the Gateway's lifetime
 //! ([`super::job`]). It is in the record of running model servers

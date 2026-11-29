@@ -129,3 +129,29 @@ fn s13_35_s11_6_s10_29_an_entrys_gpu_layers_are_never_replayed_on_the_processor(
         end(home, gateway);
     }
 }
+
+#[test]
+fn s13_35_layers_in_extra_args_or_env_are_never_replayed_on_the_processor() {
+    // The own automatic Vulkan build crashes hard on the card, but the
+    // model's `extra_args` or `env` place it by hand: not replayed.
+    for lines in [
+        "extra_args = [\"-ngl\", \"5\"]\n",
+        "extra_args = [\"--n_gpu_layers=5\"]\n",
+        "env = { LLAMA_ARG_N_GPU_LAYERS = \"5\" }\n",
+    ] {
+        let control = Control::every_start(card_crash());
+        let home = home_with("s13_35_placed_by_extra_args", &LIBRARIES, &control);
+        let settings = gateway_conformance::discovery::settings_path(&home);
+        let text = fs::read_to_string(&settings).unwrap();
+        // The `tiny` entry is the file's last table.
+        fs::write(&settings, format!("{text}{lines}")).unwrap();
+        let (gateway, found) = launch(&home, GatewayCommand::new(&home));
+        let answer = load(&found, false);
+        assert_eq!(answer.status, 502, "{lines}: {}", answer.text());
+        let runs = starts(&home);
+        assert_eq!(runs.len(), 1, "{lines}: {runs:?}");
+        assert!(!on_processor(&runs[0]), "{runs:?}");
+        assert!(copies(&home).is_empty(), "{:?}", copies(&home));
+        end(home, gateway);
+    }
+}

@@ -1,6 +1,7 @@
 //! What a test tells the fake llama-server to do (its control file) and
 //! what it records about each start.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,10 @@ pub struct Control {
     /// How long `--list-devices` waits before printing, in milliseconds (a
     /// slow or hung graphics driver).
     pub list_devices_delay_ms: u64,
+    /// The environment variables each start records in
+    /// [`RunRecord::env`]: only these, never the whole environment, which
+    /// may hold keys.
+    pub record_env: Vec<String>,
 }
 
 impl Control {
@@ -277,6 +282,10 @@ pub struct RunRecord {
     /// The `CUDA_VISIBLE_DEVICES` it was given; absent when not set (S-11.6).
     #[serde(default)]
     pub cuda_visible_devices: Option<String>,
+    /// Of the variables [`Control::record_env`] names, those it was given,
+    /// with their values; no other variable is ever recorded.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
 }
 
 #[cfg(test)]

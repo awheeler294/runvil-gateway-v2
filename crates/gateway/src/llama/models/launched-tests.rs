@@ -129,3 +129,20 @@ fn s21_21_serving_lists_ready_models_with_their_context_and_slots() {
     ready(&models, &entry(4096));
     assert_eq!(models.serving(), vec![("m".to_owned(), Some(4096), 1)]);
 }
+
+#[test]
+fn s11_23_a_changed_env_or_extra_args_counts_in_the_compared_load_settings() {
+    let models = Models::new(["m".to_owned()], 0);
+    let started = entry(8192);
+    ready(&models, &started);
+    let with_env: LocalModel = toml::from_str(
+        "name = \"m\"\nsource = \"C:/models/m.gguf\"\ncontext = 8192\nenv = { RGW_A = \"1\" }\n",
+    )
+    .unwrap();
+    assert!(models.reload_required("m", Some(&with_env)));
+    let with_args = LocalModel {
+        extra_args: vec!["--threads".to_owned(), "3".to_owned()],
+        ..started.clone()
+    };
+    assert!(models.reload_required("m", Some(&with_args)));
+}

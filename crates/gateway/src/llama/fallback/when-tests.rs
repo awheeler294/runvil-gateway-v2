@@ -17,6 +17,7 @@ fn placement<'a>(
         tensor_split: false,
         n_cpu_moe: None,
         extra_args,
+        model_env: &[],
         env,
     }
 }
@@ -161,4 +162,58 @@ fn s13_35_s11_6_s10_29_an_entrys_gpu_layers_count_as_placement_by_hand() {
         };
         assert_eq!(automatic_placement(&set), automatic, "{layers:?}");
     }
+}
+
+#[test]
+fn s13_35_a_loads_extra_args_and_env_are_read() {
+    use crate::llama::options::LoadOptions;
+    // The Gateway's own environment, as a test sets it.
+    let gateway = |name: &str| (name == "LLAMA_ARG_FIT").then(|| OsString::from("on"));
+    let plain = LoadOptions::default();
+    assert!(automatic_placement(&Placement::of_load(
+        None, &plain, &nothing
+    )));
+    // The Gateway's environment counts when the model's does not set it.
+    assert!(!automatic_placement(&Placement::of_load(
+        None, &plain, &gateway
+    )));
+    // The model server's environment: the model's `env` first, so an empty
+    // value there hides the Gateway's.
+    let emptied = LoadOptions {
+        env: vec![(OsString::from("LLAMA_ARG_FIT"), OsString::new())],
+        ..LoadOptions::default()
+    };
+    assert!(automatic_placement(&Placement::of_load(
+        None, &emptied, &gateway
+    )));
+    let by_env = LoadOptions {
+        env: vec![(
+            OsString::from("LLAMA_ARG_N_GPU_LAYERS"),
+            OsString::from("5"),
+        )],
+        ..LoadOptions::default()
+    };
+    assert!(!automatic_placement(&Placement::of_load(
+        None, &by_env, &nothing
+    )));
+    // The model's `extra_args`, not the Gateway's own options.
+    let by_args = LoadOptions {
+        extra_args: vec!["-ngl".to_owned(), "5".to_owned()],
+        ..LoadOptions::default()
+    };
+    assert!(!automatic_placement(&Placement::of_load(
+        None, &by_args, &nothing
+    )));
+    let own_fit = LoadOptions {
+        args: vec![OsString::from("--fit"), OsString::from("on")],
+        ..LoadOptions::default()
+    };
+    assert!(automatic_placement(&Placement::of_load(
+        None, &own_fit, &nothing
+    )));
+    assert!(!automatic_placement(&Placement::of_load(
+        Some(3),
+        &plain,
+        &nothing
+    )));
 }

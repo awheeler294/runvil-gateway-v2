@@ -120,6 +120,18 @@ fn name_of(written: &str) -> String {
     }
 }
 
+/// The values of the last use in `list` of any of the options `names`
+/// (the one the model server takes), with options read as S-11.15 reads
+/// them (an attached value, or the item after the option when it is not an
+/// option itself); `None` when `list` gives none of them (S-11.3).
+pub(crate) fn last_use<'a>(list: &'a [String], names: &[&str]) -> Option<Vec<&'a str>> {
+    uses_of(list)
+        .into_iter()
+        .rev()
+        .find(|used| names.contains(&used.name.as_str()))
+        .map(|used| used.values)
+}
+
 /// One use of an option in a list, with the values that follow it.
 struct Use<'a> {
     /// The option's name ([`Flag::name`]).
