@@ -151,6 +151,7 @@ section in Settings, "Show in Explorer", and cache sizes with Clear
 - Nothing new on the page of its own (adapters are picked in a model's own settings, 36).
 
 **33, other engines**
+- Your decision 623 (2026-11-29): until 33 is built, Settings > Engines shows a short note below llama.cpp listing the planned engines (SGLang, vLLM, AMD's NPU engine), "coming in a later version" (no sketch needed). When 33 is built, the list shows every engine, with the ones that can't run on this computer greyed out and a short reason.
 - Settings > Engines (`#/settings/engines`): each engine with its state, version and why it can't run here; "Install engine" (asking first for a large download or a WSL install); progress with Cancel; "Roll back"; "Remove engine" and "Remove WSL environment", each asking first (S-22.25).
 - Settings > Engines: the NPU catalog with Download, once the NPU engine is built (S-22.25).
 - A local model's panel: the choice of engine among those installed that can serve it, staged (S-22.25).

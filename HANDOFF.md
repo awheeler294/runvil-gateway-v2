@@ -25,6 +25,13 @@ with build notes in SPRINT-20-BUILDS.md. The plan is PLAN-32.md.
   for you"); page parts not in the mock are sketched first and built behind
   the scenes meanwhile; hand over at 80% of the context; check the weekly
   usage before each milestone and stop safely at 95%.
+- **The owner's decision 623 (2026-11-29), a small page addition, no sketch
+  needed:** Settings > Engines gets, below llama.cpp, a short note listing
+  the engines planned for later (SGLang, vLLM, AMD's NPU engine), "coming in
+  a later version", fitted into the current look. Build it with the next
+  milestone that touches the page. For the engines sprint (33): the list
+  then shows every engine, the ones that can't run on this computer greyed
+  out with a short reason (ROADMAP-MENU.md feature 33). SPEC-QUESTIONS row 70.
 - Milestones done: none yet (see SPRINT-20-BUILDS.md once it exists).
 
 ## Done in sprint 19 (build notes in SPRINT-19-BUILDS.md)

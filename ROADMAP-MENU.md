@@ -423,6 +423,8 @@ answers match Studio's.
 ### 33. Other engines (SGLang, vLLM, AMD NPU)
 
 *Page placement (decision 479, 2026-11-26): each engine gets its place inside Settings > Engines, beside llama.cpp.*
+
+*The owner's decision 623 (2026-11-29), two parts. (a) Now, before this feature: Settings > Engines shows, below llama.cpp, a short note listing the engines planned for later (SGLang, vLLM and AMD's NPU engine) with a line saying they are coming in a later version; no sketch needed, fitted into the current look, built with the next milestone that touches the page (sprint 20). (b) When this feature is built: the Engines list shows every engine; one that can't run on this computer is greyed out with a short reason. The note of (a) then goes.*
 - **What:** one-click install of SGLang and vLLM (through WSL on Windows)
   and AMD's NPU engine, then loading models on them.
 - **From:** spec section 22 (S-22.1 to S-22.25), S-18.43. Vinnie asked for
