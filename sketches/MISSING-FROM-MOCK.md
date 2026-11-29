@@ -86,9 +86,9 @@ section in Settings, "Show in Explorer", and cache sizes with Clear
 ## Everything else
 
 **32, dictation**
-- Profiles: the small "speech" tag beside a speech model on a profile card, where a local model says "local" (S-20.22). (sketch: sketches/profiles-speech.html, waiting for the owner)
-- Profiles, the Edit and New panel: speech models in the tick list, each with its role in plain words (the fast one types while you speak, the accurate one corrects afterwards), and the rule shown as you click: at most one of each, the accurate one needs a fast one, a fast one alone is allowed; a plain hint saying which one to untick first, never a raw error (S-20.22, S-23.3; old bug runvil-gateway#29). (sketch: sketches/profiles-speech.html, waiting for the owner)
-- Profiles, the words under the tick list: "Changes to speech models take effect the next time the Gateway starts", in place of "Speech models come with dictation (feature 32)" (S-23.5). (sketch: sketches/profiles-speech.html, waiting for the owner)
+- Profiles: the small "speech" tag beside a speech model on a profile card, where a local model says "local" (S-20.22). (sketch approved, 2026-11-29, decision 626: sketches/profiles-speech.html)
+- Profiles, the Edit and New panel: speech models in the tick list, each with its role in plain words (the fast one types while you speak, the accurate one corrects afterwards), and the rule shown as you click: at most one of each, the accurate one needs a fast one, a fast one alone is allowed; a plain hint saying which one to untick first, never a raw error (S-20.22, S-23.3; old bug runvil-gateway#29). (sketch approved, 2026-11-29, decision 626: sketches/profiles-speech.html)
+- Profiles, the words under the tick list: "Changes to speech models take effect the next time the Gateway starts", in place of "Speech models come with dictation (feature 32)" (S-23.5). (sketch approved, 2026-11-29, decision 626: sketches/profiles-speech.html)
 - No screen to add or change the speech models themselves or the speech settings: nothing asks for one (the settings file and routes only).
 
 **14, more request routes; 15, request clean-up; 16, thinking and sampling; 17, tool-call repair; 18, streaming, waiting lines and stopping replies**

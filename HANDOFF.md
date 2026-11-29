@@ -1,4 +1,4 @@
-# Handoff: sprint 20 (dictation) is paused after 20.2; restart it at 20.1 (written 2026-11-29, about 11:30 AM)
+# Handoff: sprint 20 (dictation) is paused after 20.2; restart it at 20.1 (written 2026-11-29, about 9:50 AM)
 
 Read CLAUDE.md first. **The owner stopped sprint 20 on 2026-11-29 to save
 weekly usage (it was at 50%) and restarts it after the weekly reset
@@ -37,9 +37,15 @@ unchanged. What exists:
    (the owner, 2026-11-29); OLD-GATEWAY-READS.md keeps the record.
 3. **Milestone 20.2 is done:** the sketch `sketches/profiles-speech.html`
    (speech models in Profiles) and its lines in
-   `sketches/MISSING-FROM-MOCK.md`. It waits for the owner's OK (see
-   "Waiting for the owner"). Until then 20.12 builds only the Engines note
-   and the API Keys rename.
+   `sketches/MISSING-FROM-MOCK.md`. **The owner approved it as drawn (2026-11-29, decision 626)**, its
+   four recommendations with it: the card's tag says plain "speech"; the
+   roles read "Fast: types while you speak" and "Accurate: corrects
+   afterwards", with the file's words `interim` and `final` small beside;
+   ticking an accurate model with no fast one ticks nothing and shows a
+   hint; ticking a second fast (or accurate) model takes the other one's
+   place, with a line saying so. So 20.12 builds the Profiles part too,
+   with the Engines note and the API Keys rename. Pushed with every check
+   passing (3,176 quick tests, 132 browser tests).
 4. **Next: milestone 20.1** (settings in effect, `speech` and `endpoints`
    in `/admin/status`, the model-list hook, the live route's 400/503, the
    cross-site test; all fresh, no old code needed), then 20.3, 20.4 and on
@@ -191,15 +197,6 @@ Recorded in the plans' rulings and Done sections; the main ones:
 
 ## Waiting for the owner
 
-1. **The sketch of speech models in Profiles**
-   (`sketches/profiles-speech.html`): the owner's OK, and its four
-   questions, each with the recommendation: (1) the card's tag says plain
-   "speech"; (2) the roles read "Fast: types while you speak" and
-   "Accurate: corrects afterwards", with the file's words `interim` and
-   `final` small beside; (3) ticking an accurate model with no fast one
-   ticks nothing and shows a hint; (4) ticking a second fast (or accurate)
-   model takes the other one's place, with a line saying so.
-
-Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 71. To
-pass on: REPORT-TO-OTHERS.md row 5 (a misleading comment in the Harness
-client).
+Nothing waiting for the owner. Open for the spec side (no answer needed):
+SPEC-QUESTIONS rows 57 to 71. To pass on: REPORT-TO-OTHERS.md row 5 (a
+misleading comment in the Harness client).
