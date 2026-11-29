@@ -24,6 +24,8 @@ use std::time::{Duration, SystemTime};
 
 use super::place::run_with_limit;
 
+mod flags;
+
 /// How long `--help` may take (S-11.13).
 pub(crate) const HELP_LIMIT: Duration = Duration::from_secs(10);
 
@@ -36,6 +38,9 @@ pub(crate) struct Help {
     /// Each option name the help lists, and whether it takes a value;
     /// `None` when the help could not be read.
     options: Option<BTreeMap<String, bool>>,
+    /// Each option name the help's blocks give, with its description
+    /// (S-11.14); empty when the help could not be read.
+    flags: BTreeMap<String, String>,
 }
 
 /// What the help says of one option.
@@ -55,7 +60,10 @@ pub(crate) enum Listed {
 impl Help {
     /// A help that could not be read.
     pub(crate) fn unread() -> Self {
-        Self { options: None }
+        Self {
+            options: None,
+            flags: BTreeMap::new(),
+        }
     }
 
     /// The options listed in the help text `text`.
@@ -69,7 +77,30 @@ impl Help {
         }
         Self {
             options: Some(options),
+            flags: flags::described(text),
         }
+    }
+
+    /// Whether the help was read (S-11.14's `probe_ok`).
+    pub(crate) fn was_read(&self) -> bool {
+        self.options.is_some()
+    }
+
+    /// Each option name with its description (S-11.14's `flags`),
+    /// leaving out the blocks whose description says "argument has been
+    /// removed".
+    pub(crate) fn flags(&self) -> &BTreeMap<String, String> {
+        &self.flags
+    }
+
+    /// The names in [`Self::flags`] that take no value (S-11.14's
+    /// `switch_flags`), sorted.
+    pub(crate) fn switch_flags(&self) -> Vec<&str> {
+        self.flags
+            .keys()
+            .filter(|name| self.option(name) == Listed::Yes { takes_value: false })
+            .map(String::as_str)
+            .collect()
     }
 
     /// What the help says of the option `name`.
@@ -92,16 +123,24 @@ impl Help {
 /// The option names of `line` and whether a value placeholder follows
 /// them; no names unless the line begins with `-`.
 fn option_column(line: &str) -> (Vec<&str>, bool) {
+    let (names, takes_value, _) = option_head(line);
+    (names, takes_value)
+}
+
+/// [`option_column`], and the rest of `line` from the first word after
+/// the names (the value placeholder when there is one); empty when the
+/// line names nothing.
+fn option_head(line: &str) -> (Vec<&str>, bool, &str) {
     let mut names = Vec::new();
     if !line.starts_with('-') {
-        return (names, false);
+        return (names, false, "");
     }
     let mut rest = line;
     loop {
         let word_end = rest.find([',', ' ']).unwrap_or(rest.len());
         let word = &rest[..word_end];
         if !is_option_name(word) {
-            return (names, false);
+            return (names, false, "");
         }
         names.push(word);
         let after = &rest[word_end..];
@@ -111,11 +150,11 @@ fn option_column(line: &str) -> (Vec<&str>, bool) {
         let gap = &after[..gap_end];
         rest = &after[gap_end..];
         if rest.is_empty() {
-            return (names, false);
+            return (names, false, rest);
         }
         let next_end = rest.find([',', ' ']).unwrap_or(rest.len());
         if !is_option_name(&rest[..next_end]) {
-            return (names, gap == " ");
+            return (names, gap == " ", rest);
         }
     }
 }

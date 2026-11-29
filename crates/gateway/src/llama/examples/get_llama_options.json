@@ -1,0 +1,14 @@
+{
+  "flags": {
+    "--ctx-size": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)",
+    "--metrics": "enable prometheus compatible metrics endpoint (default: disabled)",
+    "-c": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)"
+  },
+  "managed": ["--alias", "--api-key", "--host", "--port", "-m", "-np"],
+  "switch_flags": ["--metrics"],
+  "max_bytes": 24576,
+  "windows_command_budget": 24575,
+  "default_parallel_slots": 4,
+  "parallel_slots_clamped": false,
+  "probe_ok": true
+}

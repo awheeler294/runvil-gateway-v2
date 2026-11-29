@@ -27,6 +27,7 @@ export interface Routes {
     | "/admin/hf/token"
     | "/admin/library"
     | "/admin/llama/backend"
+    | "/admin/llama/options"
     | "/admin/llama/release-notes"
     | "/admin/llama/update"
     | "/admin/load-progress"

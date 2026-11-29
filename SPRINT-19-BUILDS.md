@@ -13,3 +13,5 @@ on what's new. Newest last.
   A model's batch, checkpoint, cache and memory settings (`n_batch`, `memory_mapping`, Settings' pin in memory and reserve memory) now reach its model server; if the model server refuses an option at start, the load fails with a plain message and its last output.
 - **19.5, feature 12 (load settings): a model's own chat template, given as text.**
   A model's `chat_template` setting is now written to a file the model server uses (deleted again when the model stops), and a template that can't be used is refused before anything is unloaded; `POST /admin/validate-chat-template` checks one.
+- **19.6, feature 12 (load settings): the list of options the model server accepts.**
+  `GET /admin/llama/options` now lists every option the installed llama.cpp accepts, with its description, plus the options the Gateway manages itself; it never starts a model and never waits for an install.

@@ -61,6 +61,11 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
             "/admin/llama/release-notes",
             Access::ThisComputerKeyOrCookie,
         ),
+        (
+            "GET",
+            "/admin/llama/options",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("GET", "/admin/library", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-info", Access::ThisComputerKeyOrCookie),
         ("GET", "/admin/model-chat-template", Access::KeyOrCookie),

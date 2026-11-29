@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
-import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
+import type { OnlineModelRemovedStaged, Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
 
 /** A write's answers, for the OpenAPI document only. */
 export type HfTokenResult = HfTokenStaged | DryRunAnswer;
@@ -125,6 +125,18 @@ export interface LlamaJob {
   phase: string | null;
   started_at: string | null;
   finished_at: string | null;
+}
+
+/** The answer of `GET /admin/llama/options` (S-11.14). */
+export interface LlamaOptions {
+  flags: Record<string, string>;
+  managed: string[];
+  switch_flags: string[];
+  max_bytes: number;
+  windows_command_budget: number;
+  default_parallel_slots: number;
+  parallel_slots_clamped: boolean;
+  probe_ok: boolean;
 }
 
 /** One change (S-13.29). */
@@ -431,11 +443,4 @@ export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
 export interface OnlineModelRemoved {
   model: string;
   aliases: string[];
-}
-
-/** A removal's answer (E-1.9). */
-export interface OnlineModelRemovedStaged {
-  staged: string[];
-  revision: string;
-  removed: OnlineModelRemoved;
 }

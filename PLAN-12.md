@@ -248,3 +248,41 @@ reviewed.
   route restarting a model whose template changed (S-10.7, 19.8; when
   loads are compared by command line, a changed text with the same file
   path must still count as a change).
+
+## Done: GET /admin/llama/options (milestone 19.6)
+
+Feature 12. Built 2026-11-28 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** `GET /admin/llama/options` (S-11.14):
+  this computer only, key or sign-in cookie, scope `read`. It lists every
+  option name the model server's `--help` gives (each alias apart) with
+  its description, read as S-11.14 says (the rest of the block's first
+  line after the names and any one-word value placeholder, joined with the
+  block's indented lines by single spaces; blocks saying "argument has been
+  removed" left out; `----- ... -----` lines name nothing); `switch_flags`;
+  `managed` (S-11.15's list, sorted); `max_bytes` and
+  `windows_command_budget`; `default_parallel_slots` and
+  `parallel_slots_clamped`; `probe_ok`. The help is the same reading loads
+  use (S-11.13: once per program file, 10 seconds, no retry, the owner's
+  answer of 2026-11-28), read on a thread that may block. The route never
+  waits for start-up or an install and never fails because of the model
+  server: no program yet, none found, one that cannot start, prints
+  nothing or times out all give `probe_ok` false with empty `flags` and
+  `switch_flags`. `managed_only` takes exactly `true`, `false`, `1`, `0`,
+  `yes`, `no`, `on`, `off` (else 400 `malformed_request`, `param`
+  `managed_only`); `true` does not ask the model server.
+- **Files:** new `llama/help/flags.rs` (with `flags-tests.rs`; S-11.14's
+  block reading), `llama/help.rs` (`option_head`, `Help::flags`,
+  `switch_flags`, `was_read`); `llama/routes.rs` (the route; new
+  `routes-tests.rs`, `examples/get_llama_options.json`);
+  `llama/loads/provisioning.rs` (`Loads::help_now`); the route table
+  test; `docs/openapi.json` and `web/src/types` regenerated;
+  `web/tests/try-it-guard.test.ts` ("reading", 108 routes). Outside tests:
+  new `gateway-conformance/tests/llama/options_route.rs`, registered in
+  `tests/llama.rs`, whose test file registrations lost their blank lines
+  (rustfmt then sorted them) to stay under 500 lines.
+- **not-yet-built.txt:** closed S-11.14; S-11.13 left with only S-11.12's
+  fallback (feature 13).
+- **Left:** the page's editor of extra options using this route is
+  S-20.30's (feature 36); the real help read is checked in 19.9.

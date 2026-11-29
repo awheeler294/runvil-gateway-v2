@@ -3,7 +3,14 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { NamedEntry, OnlineModel } from "./api-2.ts";
+import type { NamedEntry, OnlineModel, OnlineModelRemoved } from "./api-2.ts";
+
+/** A removal's answer (E-1.9). */
+export interface OnlineModelRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: OnlineModelRemoved;
+}
 
 /** A write's answer (E-1.6). */
 export interface OnlineModelStaged {

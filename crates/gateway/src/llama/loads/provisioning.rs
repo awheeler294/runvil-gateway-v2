@@ -2,14 +2,18 @@
 //! waits while start-up still looks for the program (S-1.1 step 6); while
 //! the automatic llama.cpp install runs (step 7) it is answered at once,
 //! 503 `model_provisioning` with `Retry-After: 5`; once the look or the
-//! install has ended, it fails with the reason there is no program.
+//! install has ended, it fails with the reason there is no program. And
+//! the help of the program in use, for `GET /admin/llama/options`
+//! (S-11.14), which never waits for one.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::http::StatusCode;
 
 use super::Loads;
 use crate::http::error::{ApiError, ErrorType};
+use crate::llama::help::{self, Help};
 
 /// S-13.41's words for a load during the automatic install.
 pub(crate) const INSTALLING: &str = "llama.cpp is being installed; try again shortly";
@@ -35,6 +39,24 @@ pub(crate) enum NoProgram {
 }
 
 impl Loads {
+    /// The help of the model server program in use, read as loads read it
+    /// (S-11.13: once per program file, 10-second limit), on a thread that
+    /// may block; unread when start-up has found no program or has not yet
+    /// looked (S-11.14). Never waits for start-up or an install.
+    pub(crate) async fn help_now(&self) -> Arc<Help> {
+        let Some(Ok(program)) = self.program.borrow().clone() else {
+            return Arc::new(Help::unread());
+        };
+        let loader = Arc::clone(&self.loader);
+        tokio::task::spawn_blocking(move || {
+            loader
+                .help
+                .get(&program, |program| help::read(program, help::HELP_LIMIT))
+        })
+        .await
+        .unwrap_or_else(|_| Arc::new(Help::unread()))
+    }
+
     /// Whether the automatic llama.cpp install is running (S-13.41).
     pub(crate) fn installing(&self) -> bool {
         self.job.automatic_install_running()

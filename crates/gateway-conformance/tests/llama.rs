@@ -451,49 +451,41 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "llama/more.rs"]
-mod more;
-
-#[cfg(test)]
 #[path = "llama/chat.rs"]
 mod chat;
-
-#[cfg(test)]
-#[path = "llama/latest.rs"]
-mod latest;
-
 #[cfg(test)]
 #[path = "llama/command.rs"]
 mod command;
-
-#[cfg(test)]
-#[path = "llama/job.rs"]
-mod job;
-
 #[cfg(test)]
 #[path = "llama/command_settings.rs"]
 mod command_settings;
-
-#[cfg(test)]
-#[path = "llama/routes.rs"]
-mod routes;
-
-#[cfg(test)]
-#[path = "llama/update.rs"]
-mod update;
-
-#[cfg(test)]
-#[path = "llama/switch.rs"]
-mod switch;
-
-#[cfg(test)]
-#[path = "llama/notes.rs"]
-mod notes;
-
 #[cfg(test)]
 #[path = "llama/fallback.rs"]
 mod fallback;
-
 #[cfg(test)]
 #[path = "llama/fallback_more.rs"]
 mod fallback_more;
+#[cfg(test)]
+#[path = "llama/job.rs"]
+mod job;
+#[cfg(test)]
+#[path = "llama/latest.rs"]
+mod latest;
+#[cfg(test)]
+#[path = "llama/more.rs"]
+mod more;
+#[cfg(test)]
+#[path = "llama/notes.rs"]
+mod notes;
+#[cfg(test)]
+#[path = "llama/options_route.rs"]
+mod options_route;
+#[cfg(test)]
+#[path = "llama/routes.rs"]
+mod routes;
+#[cfg(test)]
+#[path = "llama/switch.rs"]
+mod switch;
+#[cfg(test)]
+#[path = "llama/update.rs"]
+mod update;

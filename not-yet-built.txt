@@ -246,8 +246,7 @@ S-11.7
 S-11.8  partly built: section 12's out-of-memory retries turning flash attention off, and so giving a quantized value format as `f16` then; section 12's estimates counting the formats; the Settings page setting both formats
 S-11.10  partly built: the branches for a model wholly on a card of its own (S-11.12; `--load-mode dio` on Windows without `reserve_ram`), which need section 12's plan (feature 13)
 S-11.12
-S-11.13  partly built: the fallback for S-11.12's defaults (feature 13); feeding `GET /admin/llama/options` (S-11.14)
-S-11.14
+S-11.13  partly built: the fallback for S-11.12's defaults (feature 13)
 S-11.18  partly built: a load route call giving `chat_template` (load settings on the load route, S-10.5, S-10.6; milestone 19.7); the load route starting the model again when its template changed (S-10.7; milestone 19.8)
 S-11.19  partly built: taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
 S-11.21  partly built: a load route call giving a `chat_template` (load settings on the load route, S-10.5, S-11.2)

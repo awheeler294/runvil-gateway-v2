@@ -5023,6 +5023,88 @@
         }
       }
     },
+    "/admin/llama/options": {
+      "get": {
+        "operationId": "get_llama_options",
+        "description": "Lists the options the model server in use accepts, read from its `--help`, for an editor of a local model's `extra_args`: every option name (each alias apart) with its description, the names that take no value, and the options the Gateway manages, which `extra_args` may not hold. Also the limits on `extra_args` (`max_bytes`, and on Windows the command-line budget) and the model server's own number of request slots when `parallel` is not set. It never fails because of the model server: when its help cannot be read (no model server, a program that prints none, a time-out), `probe_ok` is false and `flags` and `switch_flags` are empty, so the options are unverified, not unknown. The help is read once per program file. With `managed_only=true` the model server is not asked.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "managed_only",
+            "in": "query",
+            "description": "`true` to list only what does not need the model server (`flags` empty, `probe_ok` false). Also `1`/`0`, `yes`/`no`, `on`/`off`; default `false`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The options the model server accepts and the limits on extra options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlamaOptions"
+                },
+                "example": {
+                  "flags": {
+                    "--ctx-size": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)",
+                    "--metrics": "enable prometheus compatible metrics endpoint (default: disabled)",
+                    "-c": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)"
+                  },
+                  "managed": [
+                    "--alias",
+                    "--api-key",
+                    "--host",
+                    "--port",
+                    "-m",
+                    "-np"
+                  ],
+                  "switch_flags": [
+                    "--metrics"
+                  ],
+                  "max_bytes": 24576,
+                  "windows_command_budget": 24575,
+                  "default_parallel_slots": 4,
+                  "parallel_slots_clamped": false,
+                  "probe_ok": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/llama/release-notes": {
       "get": {
         "operationId": "get_llama_release_notes",
@@ -12457,6 +12539,69 @@
           "finished_at"
         ],
         "description": "The job as the routes show it (S-13.26)."
+      },
+      "LlamaOptions": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every option name the help gives (each alias apart) with its\ndescription; empty when the help was not read."
+          },
+          "managed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The options a checked `extra_args` list may not hold, sorted."
+          },
+          "switch_flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names in `flags` that take no value."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "The most bytes of UTF-8 an `extra_args` list may hold: 24576 on\nWindows, else 32768."
+          },
+          "windows_command_budget": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0,
+            "description": "The longest an `extra_args` list may be as one Windows command line,\nin characters after quoting: 24575 on Windows, else 0."
+          },
+          "default_parallel_slots": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0,
+            "description": "The model server's own number of request slots when `parallel` is\nnot set: 4, or 1 when the help does not list `--kv-unified`."
+          },
+          "parallel_slots_clamped": {
+            "type": "boolean",
+            "description": "Whether `default_parallel_slots` is 1 because the help does not list\n`--kv-unified`."
+          },
+          "probe_ok": {
+            "type": "boolean",
+            "description": "Whether the help was read."
+          }
+        },
+        "required": [
+          "flags",
+          "managed",
+          "switch_flags",
+          "max_bytes",
+          "windows_command_budget",
+          "default_parallel_slots",
+          "parallel_slots_clamped",
+          "probe_ok"
+        ],
+        "description": "The answer of `GET /admin/llama/options` (S-11.14)."
       },
       "LlamaReleaseChange": {
         "type": "object",

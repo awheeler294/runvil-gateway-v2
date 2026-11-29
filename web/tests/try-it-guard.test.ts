@@ -76,6 +76,7 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "GET /admin/llama/backend": "reading",
   "POST /admin/llama/backend": "red",
   "POST /admin/llama/install": "red",
+  "GET /admin/llama/options": "reading",
   "GET /admin/llama/release-notes": "reading",
   "GET /admin/llama/update": "reading",
   "POST /admin/llama/update": "red",
@@ -143,7 +144,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 107);
+  assert.equal(Object.keys(VERDICTS).length, 108);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 
