@@ -13,12 +13,15 @@ pub(crate) mod fields;
 mod launched;
 pub(crate) mod list;
 mod one;
+mod remembered;
 mod routes;
 mod stopping;
 mod usage;
 mod writing;
 
 pub(crate) use fields::{Fields, FileFacts, ModelKind};
+pub(crate) use remembered::Given;
+use remembered::Kept;
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
 
 use std::sync::atomic::AtomicBool;
@@ -153,6 +156,8 @@ struct Entry {
     removed: bool,
     /// Whether its load read without a refused token (S-17.7).
     read_without_token: bool,
+    /// What load route calls left behind (S-10.6).
+    remembered: Kept,
 }
 
 impl Entry {
@@ -179,6 +184,7 @@ impl Entry {
             launched: None,
             removed: false,
             read_without_token: false,
+            remembered: Kept::default(),
         }
     }
 }

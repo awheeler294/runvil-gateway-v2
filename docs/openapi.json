@@ -5385,7 +5385,7 @@
     "/admin/load-model": {
       "post": {
         "operationId": "load_model",
-        "description": "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
+        "description": "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true; load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         "tags": [
           "Loading and unloading models"
         ],
@@ -12055,6 +12055,20 @@
         ],
         "description": "The job's state."
       },
+      "Layers": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "A whole number from -1 to 2147483647."
+          },
+          {
+            "type": "string",
+            "description": "\"auto\", or text holding a whole number."
+          }
+        ],
+        "description": "`gpu_layers` on the load route, for the OpenAPI document only."
+      },
       "LibraryList": {
         "type": "object",
         "properties": {
@@ -12982,12 +12996,94 @@
             "type": "boolean",
             "description": "Read and ignored by this version.",
             "default": false
+          },
+          "gpu_layers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Layers on the graphics card for this load, whatever the model's\nsettings say: \"auto\", null or left out to let the Gateway fit them,\n-1 to leave them to llama.cpp, or a whole number from 0 to\n2147483647 (text holding one is read too)."
+          },
+          "cache_type_k": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Memory format of the conversation memory's keys: f16, bf16, q8_0,\nq4_0, q4_1, q5_0, q5_1, iq4_nl or f32 (other text is not passed).",
+            "default": null
+          },
+          "cache_type_v": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Memory format of the conversation memory's values, as cache_type_k.",
+            "default": null
+          },
+          "n_batch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Batch size, 1 to 65536.",
+            "default": null
+          },
+          "n_ubatch": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Micro-batch size, 1 to 65536.",
+            "default": null
+          },
+          "ctx_checkpoints": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0,
+            "description": "Conversation checkpoints, 0 (off) to 256.",
+            "default": null
+          },
+          "cache_ram": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Prompt cache size in MiB: -1 (no limit), 0 (off) or up to 1048576.",
+            "default": null
+          },
+          "memory_mapping": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How the model file is held in memory: auto, none, mmap, mlock,\nmmap-mlock or direct-io.",
+            "default": null
+          },
+          "chat_template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A chat template as text, at most 524,288 bytes, used in place of\nthe model's own; blank means not set.",
+            "default": null
           }
         },
         "required": [
           "model"
         ],
-        "description": "The model to load (S-10.5)."
+        "description": "The model to load (S-10.5), and its load settings for this load."
       },
       "LoadSettings": {
         "type": "object",

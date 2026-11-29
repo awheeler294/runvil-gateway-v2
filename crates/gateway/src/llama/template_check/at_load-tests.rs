@@ -79,7 +79,7 @@ async fn s11_21_s10_28_a_load_is_refused_before_anything_else_and_changes_no_sta
     // No model server program is known yet: a load that went past the
     // check would wait for start-up to look for one.
     let loads = Arc::new(Loads::for_tests(models.clone(), library));
-    let load = loads.load("m", false, crate::hf::Whose::Nobody);
+    let load = loads.load_noting("m", (false, crate::hf::Whose::Nobody), &|| {});
     let refused = tokio::time::timeout(Duration::from_secs(10), load)
         .await
         .expect("the check comes first")

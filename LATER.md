@@ -332,3 +332,11 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 - (Moved up by the owner, 2026-11-28, decision 620: slowing down repeated
   wrong-key tries through the public address is now milestone 18.8, and the
   public address stays unavailable until it is built.)
+
+## Load settings on the load route (milestone 19.7, review)
+
+- **Clearing a remembered chat template with a call:** today a load route
+  call with a blank `chat_template` counts as not giving one (S-11.18:
+  blank means not set), so it can't clear a template an earlier call left
+  behind; removing the model's entry (S-10.27) or restarting the Gateway
+  does. A blank value that clears it could be added later.

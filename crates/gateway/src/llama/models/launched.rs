@@ -44,7 +44,10 @@ impl Models {
     /// `name`'s entry was removed by an apply: no new request finds it,
     /// while those in progress go on (S-10.27).
     pub(crate) fn removing(&self, name: &str) {
-        self.change(name, |entry| entry.removed = true);
+        self.change(name, |entry| {
+            entry.removed = true;
+            entry.remembered = super::Kept::default(); // S-10.27
+        });
     }
 
     /// Whether `name` waits to be removed.
@@ -82,8 +85,8 @@ impl Models {
     }
 
     /// Whether `name` is ready and runs with load settings other than those
-    /// of `now`, its entry now; false for a model not running, or with no
-    /// entry now.
+    /// of `now`, its entry now, with what load route calls left behind
+    /// (S-10.6); false for a model not running, or with no entry now.
     pub(crate) fn reload_required(&self, name: &str, now: Option<&LocalModel>) -> bool {
         let Some(now) = now else {
             return false;
@@ -96,10 +99,10 @@ impl Models {
         entries.iter().any(|entry| {
             entry.name == name
                 && entry.state == State::Ready
-                && entry
-                    .launched
-                    .as_ref()
-                    .is_some_and(|launched| load_settings(launched) != load_settings(now))
+                && entry.launched.as_ref().is_some_and(|launched| {
+                    load_settings(launched)
+                        != load_settings(&entry.remembered.upto(None).on(now.clone()))
+                })
         })
     }
 

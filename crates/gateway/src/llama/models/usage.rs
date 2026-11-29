@@ -124,30 +124,7 @@ impl Models {
     /// once, so two loads of one model never start (S-10.4). Whether it
     /// began; a begun load is not cancelled yet.
     pub(crate) fn try_begin(&self, name: &str, state: State) -> bool {
-        self.change(name, |entry| {
-            if matches!(
-                entry.state,
-                State::Ready | State::Loading | State::Downloading
-            ) {
-                return false;
-            }
-            // Loading a model whose server died is a restart (S-1.17).
-            if entry.state == State::Failed && entry.error.as_deref() == Some(super::DIED) {
-                entry.restarts = entry.restarts.saturating_add(1);
-            }
-            entry.state = state;
-            entry.error = None;
-            entry.read_without_token = false;
-            entry.listing = None;
-            entry.server = None;
-            entry.upstream = None;
-            entry.download = None;
-            entry.waiting = false;
-            entry.cancel = false;
-            entry.cancel_stopped = false;
-            entry.abandoned = false;
-            true
-        })
+        self.change(name, |entry| begin_entry(entry, state))
     }
 
     /// `name`, begun `loading`, must first download its files (S-18).
@@ -343,9 +320,17 @@ impl Models {
 
     /// An unload of `name` (S-10.8): a ready model is taken out of service
     /// unless it is answering requests and `force` is false; a load is
-    /// cancelled (S-10.9); anything else becomes `unloaded`.
+    /// cancelled (S-10.9); anything else becomes `unloaded`. Unless
+    /// refused, it also ends every load route call under way for it (the
+    /// conductor's ruling, 19.7 review).
     pub(crate) fn unload(&self, name: &str, force: bool) -> Unload {
-        self.change(name, |entry| unload_entry(entry, force, false))
+        self.change(name, |entry| {
+            let unloaded = unload_entry(entry, force, false);
+            if !matches!(unloaded, Unload::Busy(_)) {
+                entry.remembered.cancel_calls();
+            }
+            unloaded
+        })
     }
 
     /// An unload of `name` made only while it is idle, in one step under
@@ -450,6 +435,32 @@ impl Models {
         self.woken();
         Some(evicted)
     }
+}
+
+/// [`Models::try_begin`] on `entry`: whether it began.
+pub(super) fn begin_entry(entry: &mut Entry, state: State) -> bool {
+    if matches!(
+        entry.state,
+        State::Ready | State::Loading | State::Downloading
+    ) {
+        return false;
+    }
+    // Loading a model whose server died is a restart (S-1.17).
+    if entry.state == State::Failed && entry.error.as_deref() == Some(super::DIED) {
+        entry.restarts = entry.restarts.saturating_add(1);
+    }
+    entry.state = state;
+    entry.error = None;
+    entry.read_without_token = false;
+    entry.listing = None;
+    entry.server = None;
+    entry.upstream = None;
+    entry.download = None;
+    entry.waiting = false;
+    entry.cancel = false;
+    entry.cancel_stopped = false;
+    entry.abandoned = false;
+    true
 }
 
 #[cfg(test)]

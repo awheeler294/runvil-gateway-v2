@@ -13,10 +13,10 @@ use axum::response::Response;
 use futures_util::future::BoxFuture;
 use linkme::distributed_slice;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Serialize;
 
 use super::Loads;
+use super::body::{LoadRequest, UnloadRequest, parse, read as read_body, settings};
 use crate::auth::query_value;
 use crate::chat::online::not_local;
 use crate::hf::{TOKEN_PARAMETER, Whose};
@@ -46,7 +46,7 @@ static LOAD_MODEL: Route = Route {
         id: "load_model",
         description: "Loads a local model so it can answer chats, and answers once it is ready. \
             Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. \
-            A model already ready is left as it is unless `reload` is true. \
+            A model already ready is left as it is unless `reload` is true; load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. \
             A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. \
             To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         tag: Tag::Loading,
@@ -148,50 +148,6 @@ static LOAD_PROGRESS: Route = Route {
     },
 };
 
-/// A load body (S-10.5), for the OpenAPI document only: [`parse`] reads
-/// the body itself, so its refusals keep the spec's words.
-#[derive(Deserialize, JsonSchema)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "read only by the tests; the route reads the body itself"
-    )
-)]
-#[schemars(description = "The model to load (S-10.5).")]
-pub(crate) struct LoadRequest {
-    /// The model's name, as list_library gives it.
-    pub(crate) model: String,
-    /// Load it afresh even when it is loaded.
-    #[serde(default)]
-    pub(crate) reload: bool,
-    /// Read and ignored by this version.
-    #[serde(default)]
-    pub(crate) keep_loaded: bool,
-    /// Read and ignored by this version.
-    #[serde(default)]
-    pub(crate) allow_partial_fit: bool,
-}
-
-/// An unload body (S-10.8), for the OpenAPI document only, as
-/// [`LoadRequest`].
-#[derive(Deserialize, JsonSchema)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "read only by the tests; the route reads the body itself"
-    )
-)]
-#[schemars(description = "The model to unload (S-10.8).")]
-pub(crate) struct UnloadRequest {
-    /// The model's name.
-    pub(crate) model: String,
-    /// Unload it even while chats are using it.
-    #[serde(default)]
-    pub(crate) force: bool,
-}
-
 /// `POST /admin/load-model`'s answer (S-10.5).
 #[derive(Serialize, JsonSchema)]
 #[schemars(rename = "LoadedModel")]
@@ -249,37 +205,6 @@ pub(crate) struct Progress {
     error: Option<String>,
 }
 
-/// A load or unload body (S-10.5, S-10.8): its `model`, and each of
-/// `flags` (`true` or `false`, `false` when left out). Other fields are
-/// ignored.
-pub(crate) fn parse(bytes: &[u8], flags: &[&str]) -> Result<(String, Vec<bool>), ApiError> {
-    let expected =
-        |detail: &str| ApiError::malformed(format!("expected {{\"model\": \"<name>\"}}: {detail}"));
-    let value: Value =
-        serde_json::from_slice(bytes).map_err(|error| expected(&error.to_string()))?;
-    let Value::Object(object) = value else {
-        return Err(expected("the body is not a JSON object"));
-    };
-    let model = match object.get("model") {
-        Some(Value::String(model)) => model.clone(),
-        Some(_) => return Err(expected("`model` is not a string")),
-        None => return Err(expected("`model` is missing")),
-    };
-    let mut values = Vec::with_capacity(flags.len());
-    for flag in flags {
-        match object.get(*flag) {
-            None => values.push(false),
-            Some(Value::Bool(value)) => values.push(*value),
-            Some(_) => {
-                return Err(ApiError::malformed(format!(
-                    "`{flag}` must be true or false"
-                )));
-            }
-        }
-    }
-    Ok((model, values))
-}
-
 /// The request's body, and whether it came with the sign-in cookie.
 async fn read(request: Request) -> Result<(Vec<u8>, bool), ApiError> {
     let cookie = request.extensions().get::<Credential>() == Some(&Credential::Cookie);
@@ -308,12 +233,14 @@ fn load_model(gate: Arc<Gate>, request: Request) -> BoxFuture<'static, Response>
         let loaded = async {
             let whose = whose(&request)?;
             let (bytes, cookie) = read(request).await?;
-            let (model, flags) = parse(&bytes, &["reload", "keep_loaded", "allow_partial_fit"])?;
+            let (model, flags, object) =
+                read_body(&bytes, &["reload", "keep_loaded", "allow_partial_fit"])?;
             if gate.chat.providers.has(&model) {
                 return Err(not_local(&model, true));
             }
             let reload = flags.first().copied().unwrap_or_default();
-            let loaded = loads.load(&model, reload, whose).await?;
+            let call = settings(&object);
+            let loaded = loads.load_calling(&model, (reload, whose), call).await?;
             Ok::<_, ApiError>(Loaded {
                 status: "loaded",
                 model: loads.shown(&loaded.name, cookie),

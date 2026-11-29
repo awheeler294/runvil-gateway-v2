@@ -3,7 +3,30 @@
 // 500-line limit and exported from there.
 
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
-import type { NamedEntry, OnlineModel, OnlineModelRemoved } from "./api-2.ts";
+import type { NamedEntry, OnlineModel } from "./api-2.ts";
+import type { WebSearchResult } from "./api-4.ts";
+
+/** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
+export interface OnlineModelListEntry {
+  id: string;
+  object: string;
+  kind: string;
+  description: string;
+  thinking: string;
+  alias_for?: string | null;
+  context?: number | null;
+  created?: number | null;
+  owned_by?: string | null;
+}
+
+/** A removal's answers, for the OpenAPI document only. */
+export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.9). */
+export interface OnlineModelRemoved {
+  model: string;
+  aliases: string[];
+}
 
 /** A removal's answer (E-1.9). */
 export interface OnlineModelRemovedStaged {
@@ -416,14 +439,4 @@ export interface WebSearchRequest {
   include_domains?: string[] | null;
   safesearch?: string | null;
   search_lang?: string | null;
-}
-
-/** One cleaned result, its fields in C-6.1's order. */
-export interface WebSearchResult {
-  title: string;
-  url: string;
-  description: string;
-  extra_snippets: string[];
-  age?: string | null;
-  site_name?: string | null;
 }

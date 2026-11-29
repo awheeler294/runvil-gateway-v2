@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
-import type { OnlineModelRemovedStaged, Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
+import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
 
 /** A write's answers, for the OpenAPI document only. */
 export type HfTokenResult = HfTokenStaged | DryRunAnswer;
@@ -28,6 +28,9 @@ export interface IdentityRequest {
 
 /** The job's state. */
 export type JobState = "idle" | "running" | "success" | "error";
+
+/** `gpu_layers` on the load route, for the OpenAPI document only. */
+export type Layers = number | string;
 
 /** `GET /admin/library`'s body. */
 export interface LibraryList {
@@ -218,11 +221,20 @@ export interface LoadProgress {
   error: string | null;
 }
 
-/** The model to load (S-10.5). */
+/** The model to load (S-10.5), and its load settings for this load. */
 export interface LoadRequest {
   model: string;
   allow_partial_fit?: boolean;
+  cache_ram?: number | null;
+  cache_type_k?: string | null;
+  cache_type_v?: string | null;
+  chat_template?: string | null;
+  ctx_checkpoints?: number | null;
+  gpu_layers?: Layers | null;
   keep_loaded?: boolean;
+  memory_mapping?: string | null;
+  n_batch?: number | null;
+  n_ubatch?: number | null;
   reload?: boolean;
 }
 
@@ -421,26 +433,4 @@ export interface OnlineModel {
   revision: string;
   model: NamedEntry;
   running: Record<string, unknown> | null;
-}
-
-/** An online model's entry (S-9.3): its `[[model]]` entry's fields, with the capability fields it sets. */
-export interface OnlineModelListEntry {
-  id: string;
-  object: string;
-  kind: string;
-  description: string;
-  thinking: string;
-  alias_for?: string | null;
-  context?: number | null;
-  created?: number | null;
-  owned_by?: string | null;
-}
-
-/** A removal's answers, for the OpenAPI document only. */
-export type OnlineModelRemoveResult = OnlineModelRemovedStaged | DryRunAnswer;
-
-/** What a removal removed (E-1.9). */
-export interface OnlineModelRemoved {
-  model: string;
-  aliases: string[];
 }

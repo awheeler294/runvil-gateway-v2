@@ -23,6 +23,7 @@
 //! new loads are refused ([`gate`], S-13.27). A `chat_template` that
 //! cannot be used refuses a load first of all (S-11.21).
 
+mod body;
 mod files;
 pub(crate) mod gate;
 mod hold;
@@ -37,7 +38,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use tokio::sync::{Mutex, oneshot, watch};
+use tokio::sync::{Mutex, watch};
 
 use super::load::{Loader, Outcome};
 use super::models::{LoadProgress, State, Unload};
@@ -250,32 +251,37 @@ impl Loads {
         self.library.shown(name, paths)
     }
 
-    /// Loads the model `given` names (S-10.5); `reload` starts a ready one
-    /// again (S-10.7); a download uses `whose` Hugging Face token (S-3.8,
-    /// S-10.30, S-18.13).
-    pub(crate) async fn load(
-        self: &Arc<Self>,
-        given: &str,
-        reload: bool,
-        whose: Whose,
-    ) -> Result<Loaded, ApiError> {
-        self.load_noting(given, (reload, whose), &|| {}).await
-    }
-
-    /// [`Self::load`], calling `began` once this very call has begun the
-    /// load (not when it waits on another caller's, S-1.19).
+    /// Loads the model `given` names (S-10.5) with the settings in effect
+    /// (S-10.6); `reload` starts a ready one again (S-10.7); a download
+    /// uses `whose` Hugging Face token (S-3.8, S-10.30, S-18.13). Calls
+    /// `began` once this very call has begun the load (not when it waits
+    /// on another caller's, S-1.19).
     pub(crate) async fn load_noting(
         self: &Arc<Self>,
         given: &str,
         (reload, whose): (bool, Whose),
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
+        self.load_as(given, (reload, whose), None, began).await
+    }
+
+    /// [`Self::load_noting`] for the load route call numbered `call`, if
+    /// any: the calls that began after it do not count (S-10.6).
+    async fn load_as(
+        self: &Arc<Self>,
+        given: &str,
+        (reload, whose): (bool, Whose),
+        call: Option<u64>,
+        began: &(dyn Fn() + Sync),
+    ) -> Result<Loaded, ApiError> {
+        let models = &self.loader.models;
         let Target { name, model, .. } = self.find(Some(given)).await?;
+        // With what load route calls left behind (S-10.6).
+        let model = models.in_effect_for(&name, model, call);
         // Before anything is stopped, unloaded or started, and before the
         // model's state changes (S-11.21).
         allowed(&model).await?;
         self.refused()?; // S-13.27
-        let models = &self.loader.models;
         super::load::notice_if_exited(models, &name); // S-1.17
         let program = match self.program().await {
             Ok(program) => program,
@@ -293,6 +299,10 @@ impl Loads {
             // Checked under the lock an update or switch waits for before
             // it unloads every model (S-13.27).
             self.refused()?;
+            // A call an unload ended stops here (the conductor's ruling).
+            if call.is_some_and(|number| models.call_cancelled(&name, number)) {
+                return Err(load_cancelled(&name));
+            }
             let state = models.state(&name).map(|(state, _)| state);
             match state {
                 // A load of this model is running: wait for it (S-10.4).
@@ -323,15 +333,19 @@ impl Loads {
             // Its files are looked for under the lock, so a load that
             // waited behind a removal (S-19.24) fetches them again.
             // A load failing here forgets a kept fallback (S-13.39).
-            let target =
+            let mut target =
                 (self.find(Some(given)).await).inspect_err(|_| models.forget_fallback(&name))?;
+            target.model = models.in_effect_for(&name, target.model, call);
             // An apply changed the template meanwhile: checked again.
             if template_used(&target.model) != template_used(&model) {
                 allowed(&target.model).await?;
             }
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
-            if !models.try_begin(&name, State::Loading) {
+            let Some(started) = models.begin_for(&name, State::Loading, call) else {
+                return Err(load_cancelled(&name)); // ended by an unload
+            };
+            if !started {
                 drop(room);
                 self.wait_for_load(&name, &mut changes).await;
                 continue;
@@ -374,73 +388,6 @@ impl Loads {
                 ))),
             };
         }
-    }
-
-    /// The refusal of a load whose files cannot be had: a file on this
-    /// computer that is missing (S-1.7, `failed`).
-    fn check_files(&self, target: &Target) -> Result<(), ApiError> {
-        let name = &target.name;
-        match (&target.source, &target.file) {
-            (Source::File, None) => {
-                let reason = format!("model \"{name}\": file not found: {}", target.model.source);
-                self.loader.fail(name, &reason);
-                Err(error(
-                    StatusCode::BAD_REQUEST,
-                    ErrorType::InvalidRequest,
-                    "model_file_missing",
-                    reason,
-                ))
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// Runs the load of `target` with `program` on a thread of its own,
-    /// downloading its files first when they are missing; how it ended.
-    async fn run(self: &Arc<Self>, target: Target, program: PathBuf, whose: Whose) -> Outcome {
-        let (done, ended) = oneshot::channel();
-        let loads = Arc::clone(self);
-        let name = target.name.clone();
-        let started = std::thread::Builder::new()
-            .name("load".to_owned())
-            .spawn(move || {
-                let outcome = loads.blocking_load(&target, &program, &whose);
-                let _ = done.send(outcome);
-            });
-        if let Err(error) = started {
-            let reason = format!("model \"{name}\": cannot start its load ({error})");
-            self.loader.fail(&name, &reason);
-            return Outcome::Failed(reason);
-        }
-        ended
-            .await
-            .unwrap_or_else(|_| Outcome::Failed(format!("model \"{name}\": its load ended")))
-    }
-
-    /// [`Loads::run`]'s work, on its thread.
-    fn blocking_load(&self, target: &Target, program: &std::path::Path, whose: &Whose) -> Outcome {
-        // A version the download manager writes (S-18.21).
-        if let Source::Hub(source) = &target.source
-            && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
-        {
-            let reason = format!("model \"{}\": {reason}", target.name);
-            self.loader.fail(&target.name, &reason);
-            return Outcome::Failed(reason);
-        }
-        let (file, projector) = match self.files(target, whose) {
-            Ok(files) => files,
-            Err(outcome) => return outcome,
-        };
-        self.loader.load(
-            program,
-            &target.model,
-            &file,
-            (
-                projector.as_deref(),
-                target.own_limit,
-                target.quant.as_deref(),
-            ),
-        )
     }
 
     /// Unloads the model `given` names (S-10.8), cancelling its load

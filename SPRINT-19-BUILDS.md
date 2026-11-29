@@ -15,3 +15,5 @@ on what's new. Newest last.
   A model's `chat_template` setting is now written to a file the model server uses (deleted again when the model stops), and a template that can't be used is refused before anything is unloaded; `POST /admin/validate-chat-template` checks one.
 - **19.6, feature 12 (load settings): the list of options the model server accepts.**
   `GET /admin/llama/options` now lists every option the installed llama.cpp accepts, with its description, plus the options the Gateway manages itself; it never starts a model and never waits for an install.
+- **19.7, feature 12 (load settings): load settings sent with a load request.**
+  `POST /admin/load-model` now accepts a model's load settings (GPU layers, memory formats, batch sizes, memory mapping, chat template), refuses bad ones with every problem listed, and keeps good ones for that model's later loads until the Gateway stops; Workshop's plain load request works as before.

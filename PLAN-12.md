@@ -286,3 +286,65 @@ reviewed.
   fallback (feature 13).
 - **Left:** the page's editor of extra options using this route is
   S-20.30's (feature 36); the real help read is checked in 19.9.
+
+## Done: load settings on the load route (milestone 19.7)
+
+Feature 12. Built 2026-11-28 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** `POST /admin/load-model` takes the load
+  settings S-11.1 marks "yes" that section 11 covers: `gpu_layers`,
+  `cache_type_k`, `cache_type_v`, `n_batch`, `n_ubatch`, `ctx_checkpoints`,
+  `cache_ram`, `memory_mapping` and `chat_template`. In S-10.5's order the
+  model is found, then the settings are checked as S-11.2 says, every
+  problem listed in S-11.1's order and joined by `; ` in a 400
+  `invalid_load_settings`; a `chat_template` the call gives is checked by
+  S-11.20 on a blocking task and one that fails is one of those problems,
+  `Chat template can't be used: Line <n>: ...` (S-11.21, the conductor's
+  ruling). Nothing is then stopped, loaded or remembered, and the model's
+  state is unchanged (S-10.28). Every call decides the layers (S-11.7):
+  left out, `null` or `"auto"` is fitting, `-1` is S-10.29's, and a whole
+  number is read loosely (`7.0`, `" 7 "`, `"7.00"`, `"+7"`, `"1_000"`).
+  What a call gives is kept in memory for the model's later loads, by a
+  call, a request or the start-up profile, from the moment the call
+  begins: the layers always, the other settings when the call sets any
+  (replacing all of the last call's). When the call fails for any reason
+  only its own settings are dropped; the call's load runs on a task of its
+  own, so this happens even when its caller goes away (S-10.6). Calls for
+  one model are numbered and load in the order they began (a later one
+  waits for an earlier one to end, S-10.4); a failed call never undoes a
+  later call's settings (review fix). A call whose load task breaks off
+  ends as failed all the same (a drop guard), so no later call waits on it
+  for ever.
+- **Proposed decision (the conductor's ruling, 19.7 review):** an unload
+  that cancels a model's load (S-10.9), or finds only load route calls
+  waiting for it, also ends every call under way for that model with the
+  same answer, 503 `load_cancelled`, dropping their settings as failed
+  calls (S-10.6); the model stays unloaded, never loaded again by a
+  waiting call. An apply
+  removing the entry forgets them (S-10.27). `reload_required` compares
+  against the settings in effect. Workshop's plain `{"model": ...}` body
+  still loads, with the entry's settings and fitting for the layers.
+- **Files:** new `llama/loads/body.rs` (the body, its settings, the
+  load route's load and roll-back) with `body-tests.rs`, taking `parse`
+  and the request shapes from `llama/loads/routes.rs`; new
+  `llama/models/remembered.rs` with tests; `llama/models.rs`,
+  `llama/models/launched.rs`; `llama/loads.rs` (the settings in effect;
+  `Loads::load` folded into `load_noting`) with `run`, `blocking_load` and
+  `check_files` moved to `llama/loads/files.rs` (a split inside the area);
+  `download.rs` (start-up uses the settings in effect); tests in
+  `loads/gate.rs`, `loads/hold.rs`, `template_check/at_load-tests.rs`;
+  `docs/openapi.json` and `web/src/types` regenerated. Outside tests: new
+  `gateway-conformance/tests/models/load_route_settings.rs`
+  (`applied.rs`'s `config` and `stage_and_apply` now shared).
+- **not-yet-built.txt:** closed S-10.27, S-11.2, S-11.21; rewritten
+  S-10.5, S-10.6 (`load_settings` and the restart parts, 19.8), S-10.7,
+  S-10.28, S-10.29, S-11.1, S-11.7 (`n_cpu_moe`, section 12; a plain
+  call restarting a running model, 19.8), S-11.18. Outside tests also in
+  new `tests/models/load_route_races.rs`.
+- **Left:** the load route starting a ready model again when its
+  settings differ (S-10.7, 19.8; until then a successful call to a ready
+  model is kept and shows `reload_required`); `load_settings` in the
+  model's details (S-9.17, 19.8); the load route's keys of sections 12,
+  14, 15 and 22 (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, ...) are
+  ignored until their features.

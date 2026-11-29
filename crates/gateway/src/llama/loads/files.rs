@@ -3,12 +3,15 @@
 //! S-18.37), a Hugging Face model's files downloaded when missing (S-18),
 //! the file of an `https` link with a pin, used when a copy matches its pin
 //! and downloaded otherwise (S-18.37), or an Ollama tag's links (S-19.12),
-//! its manifest read again first (S-19.46). Split from [`super`] to keep
-//! each file under 500 lines.
+//! its manifest read again first (S-19.46); and the load run on a thread of
+//! its own with them. Split from [`super`] to keep each file under 500
+//! lines.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use axum::http::StatusCode;
+use tokio::sync::oneshot;
 
 use super::Loads;
 use crate::download::link::{Pinned, check_path};
@@ -93,5 +96,79 @@ impl Loads {
             // Refused before the load began (`check_files`).
             (None, _) => Err(Outcome::Failed(format!("model \"{name}\": no file"))),
         }
+    }
+}
+
+impl Loads {
+    /// The refusal of a load whose files cannot be had: a file on this
+    /// computer that is missing (S-1.7, `failed`).
+    pub(super) fn check_files(&self, target: &Target) -> Result<(), ApiError> {
+        let name = &target.name;
+        match (&target.source, &target.file) {
+            (Source::File, None) => {
+                let reason = format!("model \"{name}\": file not found: {}", target.model.source);
+                self.loader.fail(name, &reason);
+                Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    ErrorType::InvalidRequest,
+                    "model_file_missing",
+                    reason,
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Runs the load of `target` with `program` on a thread of its own,
+    /// downloading its files first when they are missing; how it ended.
+    pub(super) async fn run(
+        self: &Arc<Self>,
+        target: Target,
+        program: PathBuf,
+        whose: Whose,
+    ) -> Outcome {
+        let (done, ended) = oneshot::channel();
+        let loads = Arc::clone(self);
+        let name = target.name.clone();
+        let started = std::thread::Builder::new()
+            .name("load".to_owned())
+            .spawn(move || {
+                let outcome = loads.blocking_load(&target, &program, &whose);
+                let _ = done.send(outcome);
+            });
+        if let Err(error) = started {
+            let reason = format!("model \"{name}\": cannot start its load ({error})");
+            self.loader.fail(&name, &reason);
+            return Outcome::Failed(reason);
+        }
+        ended
+            .await
+            .unwrap_or_else(|_| Outcome::Failed(format!("model \"{name}\": its load ended")))
+    }
+
+    /// [`Loads::run`]'s work, on its thread.
+    fn blocking_load(&self, target: &Target, program: &Path, whose: &Whose) -> Outcome {
+        // A version the download manager writes (S-18.21).
+        if let Source::Hub(source) = &target.source
+            && let Some(reason) = self.loader.jobs.refuses_load(&self.hub.models_dir, source)
+        {
+            let reason = format!("model \"{}\": {reason}", target.name);
+            self.loader.fail(&target.name, &reason);
+            return Outcome::Failed(reason);
+        }
+        let (file, projector) = match self.files(target, whose) {
+            Ok(files) => files,
+            Err(outcome) => return outcome,
+        };
+        self.loader.load(
+            program,
+            &target.model,
+            &file,
+            (
+                projector.as_deref(),
+                target.own_limit,
+                target.quant.as_deref(),
+            ),
+        )
     }
 }

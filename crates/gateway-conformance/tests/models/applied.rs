@@ -41,7 +41,7 @@ pub(super) fn revised(found: &Discovery, path: &str) -> String {
 }
 
 /// Stages `config` and applies it; the apply's answer.
-fn stage_and_apply(found: &Discovery, config: &Value) -> Value {
+pub(super) fn stage_and_apply(found: &Discovery, config: &Value) -> Value {
     let body = json!({ "config": config }).to_string();
     let staged = send(found, "PUT", &revised(found, "/admin/config"), &body);
     assert_eq!(staged.status, 200, "{}", staged.text());
@@ -55,7 +55,7 @@ fn stage_and_apply(found: &Discovery, config: &Value) -> Value {
 }
 
 /// The settings file's `config`.
-fn config(found: &Discovery) -> Value {
+pub(super) fn config(found: &Discovery) -> Value {
     get(found, "/admin/config")["config"].clone()
 }
 

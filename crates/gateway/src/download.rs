@@ -152,6 +152,8 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
             tracing::error!("model \"{name}\": the profile names no [[local_model]] of that name");
             continue;
         };
+        // With what a load route call left behind meanwhile (S-10.6).
+        let model = &loader.models.in_effect(name, model.clone());
         let program = match program {
             Ok(program) => program,
             Err(reason) => {

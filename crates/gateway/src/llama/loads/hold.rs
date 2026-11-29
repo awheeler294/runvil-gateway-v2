@@ -251,7 +251,11 @@ mod tests {
         let held = loads.unloaded_and_held("tiny").await.unwrap();
         let load = tokio::spawn({
             let loads = Arc::clone(&loads);
-            async move { loads.load("tiny", false, crate::hf::Whose::Nobody).await }
+            async move {
+                loads
+                    .load_noting("tiny", (false, crate::hf::Whose::Nobody), &|| {})
+                    .await
+            }
         });
         // The load waits behind the removal, which deletes the files.
         tokio::time::sleep(Duration::from_millis(500)).await;

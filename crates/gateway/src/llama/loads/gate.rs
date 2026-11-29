@@ -151,7 +151,9 @@ mod tests {
         let answer = refused.into_response();
         assert_eq!(answer.headers()[RETRY_AFTER], "5");
         // The load route is refused too, before anything is begun.
-        let route = loads.load("tiny", false, crate::hf::Whose::Nobody).await;
+        let route = loads
+            .load_noting("tiny", (false, crate::hf::Whose::Nobody), &|| {})
+            .await;
         assert_eq!(route.unwrap_err().code(), "model_busy");
         assert_eq!(
             models.state("tiny").map(|(state, _)| state),
