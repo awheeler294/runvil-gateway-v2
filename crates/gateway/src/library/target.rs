@@ -93,7 +93,7 @@ pub(crate) fn found_context(native: Option<u64>) -> u64 {
 /// `source` is its file `file` (its name when it has none on disk), its
 /// header giving `native` tokens at most. Its other keys are left out, so
 /// the model list shows the defaults (S-9.2: `chat`, `""`).
-fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> LocalModel {
+pub(super) fn downloaded_entry(name: &str, file: Option<&Path>, native: Option<u64>) -> LocalModel {
     let context = found_context(native);
     let eight_bits = || Some(Written::Text(FIRST_RUN_MEMORY_FORMAT.to_owned()));
     LocalModel {

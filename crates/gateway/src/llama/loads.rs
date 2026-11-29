@@ -4,11 +4,14 @@
 //!
 //! A load route call finds the model ([`crate::library`], S-9.11), waits
 //! for a load of the same model already running (S-10.4), and answers at
-//! once when the model is ready (unless `reload` asks for a fresh start,
-//! S-10.7). Otherwise, one decision at a time across all models, it makes
-//! room (S-10.11): while a model other than this one occupies room, the
-//! least recently used one that is ready and answering nothing is unloaded,
-//! and with none left the call is refused. `[local] max_loaded_models` is
+//! once when the model is ready, unless `reload` asks for a fresh start or
+//! the call's settings would start its model server otherwise (S-10.7,
+//! S-11.3): then it is stopped as an unload without `force` does (refused
+//! with 409 `model_busy` while it answers requests) and loaded again; a
+//! load that then fails leaves it stopped (S-10.6). Otherwise, one
+//! decision at a time across all models, it makes room (S-10.11): while a
+//! model other than this one occupies room, the least recently used one
+//! that is ready and answering nothing is unloaded, and with none left the call is refused. `[local] max_loaded_models` is
 //! not read yet: its default, 1, applies, so loading a model replaces the
 //! one before. The start-up profile's loads are not limited (S-10.32).
 //! Then the model's files are downloaded if needed (S-18) and its model
@@ -266,7 +269,9 @@ impl Loads {
     }
 
     /// [`Self::load_noting`] for the load route call numbered `call`, if
-    /// any: the calls that began after it do not count (S-10.6).
+    /// any: the calls that began after it do not count (S-10.6), and a
+    /// ready model the call's settings would start otherwise is started
+    /// again (S-10.7).
     async fn load_as(
         self: &Arc<Self>,
         given: &str,
@@ -311,7 +316,11 @@ impl Loads {
                     self.wait_for_load(&name, &mut changes).await;
                     continue;
                 }
-                Some(State::Ready) if !reload => {
+                // Left running unless the call would start it otherwise
+                // (S-10.7, S-11.3).
+                Some(State::Ready)
+                    if !reload && (call.is_none() || !models.runs_otherwise(&name, &model)) =>
+                {
                     return Ok(Loaded {
                         context: models.context(&name),
                         memory_warning: models.memory_warning(&name),
@@ -322,7 +331,7 @@ impl Loads {
                         evicted,
                     });
                 }
-                // A reload keeps a processor fallback (S-13.39).
+                // Started again, keeping a processor fallback (S-13.39).
                 Some(State::Ready) => match models.unload_keeping_fallback(&name) {
                     Unload::Busy(count) => return Err(busy(&name, count)),
                     Unload::Stop(server) => stop(server).await,

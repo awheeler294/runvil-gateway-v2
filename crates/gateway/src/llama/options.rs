@@ -52,9 +52,11 @@ mod batch;
 mod given;
 mod memory;
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::help::{self, Help, Listed};
 use super::server::template_file::{Override, path_for};
@@ -104,6 +106,58 @@ impl LoadOptions {
     fn pair(&mut self, name: &str, value: &dyn fmt::Display) {
         self.args.push(name.into());
         self.args.push(value.to_string().into());
+    }
+
+    /// Whether a model server started with these options and one started
+    /// with `other` get the same command line and environment (S-11.3):
+    /// the same options and `chat_template` (its text too, S-11.18), and
+    /// the same variables set or removed, in whatever order.
+    pub(crate) fn same_start(&self, other: &Self) -> bool {
+        self.args == other.args
+            && self.template == other.template
+            && self.environment() == other.environment()
+    }
+
+    /// The variables these options set (`Some`) or remove (`None`).
+    fn environment(&self) -> BTreeMap<&OsString, Option<&OsString>> {
+        let mut variables = BTreeMap::new();
+        for name in &self.removed_env {
+            variables.insert(name, None);
+        }
+        for (name, value) in &self.env {
+            variables.insert(name, Some(value));
+        }
+        variables
+    }
+}
+
+/// What a load's options are worked out from besides the model's settings
+/// ([`of`]), kept with a running model so the settings in effect later can
+/// be compared by what they would give its model server (S-11.3, S-10.7).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Inputs {
+    /// The build's help (S-11.13).
+    pub(crate) help: Arc<Help>,
+    /// `[local] pin_in_memory` and `reserve_ram` (S-11.10).
+    pub(crate) hold: Hold,
+    /// The saved-conversations folder (S-11.11).
+    pub(crate) slots: Option<PathBuf>,
+    /// The home folder (S-11.19).
+    pub(crate) home: PathBuf,
+    /// The chat templates folder (S-11.18).
+    pub(crate) templates: PathBuf,
+}
+
+impl Inputs {
+    /// The options and environment a load of `model` gives.
+    pub(crate) fn options(&self, model: &LocalModel) -> LoadOptions {
+        of(
+            model,
+            self.hold,
+            &self.help,
+            self.slots.as_deref(),
+            (&self.home, &self.templates),
+        )
     }
 }
 

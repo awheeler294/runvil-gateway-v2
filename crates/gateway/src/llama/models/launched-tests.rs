@@ -160,8 +160,42 @@ fn s11_18_s11_19_s10_7_a_changed_chat_template_shows_reload_required() {
     assert!(!models.reload_required("m", Some(&with(Some("{{ a }}"), None))));
     assert!(models.reload_required("m", Some(&with(Some("{{ b }}"), None))));
     assert!(models.reload_required("m", Some(&with(None, None))));
-    assert!(models.reload_required("m", Some(&with(Some("{{ a }}"), Some("t.jinja")))));
     // Blank is not set: no change from none.
     ready(&models, &with(None, None));
     assert!(!models.reload_required("m", Some(&with(Some("  "), None))));
+    assert!(models.reload_required("m", Some(&with(None, Some("t.jinja")))));
+}
+
+#[test]
+fn s11_3_s10_7_settings_that_start_the_model_server_the_same_way_are_the_same() {
+    use crate::settings::{GpuLayers, Written};
+    let models = Models::new(["m".to_owned()], 0);
+    let started = entry(8192);
+    ready(&models, &started);
+    // -1 gives the same options as "auto" today (S-10.29).
+    let llama_cpp = LocalModel {
+        gpu_layers: GpuLayers::LlamaCpp,
+        ..started.clone()
+    };
+    assert!(!models.reload_required("m", Some(&llama_cpp)));
+    // A memory format the model server is not given passes nothing (S-11.2).
+    let unknown = LocalModel {
+        cache_type_k: Some(Written::Text("nonsense".to_owned())),
+        ..started.clone()
+    };
+    assert!(!models.reload_required("m", Some(&unknown)));
+    // A `chat_template` takes the place of `chat_template_file` (S-11.18).
+    let template = |file: Option<&str>| LocalModel {
+        chat_template: Some(Written::Text("{{ a }}".to_owned())),
+        chat_template_file: file.map(|file| Written::Text(file.to_owned())),
+        ..started.clone()
+    };
+    ready(&models, &template(None));
+    assert!(!models.reload_required("m", Some(&template(Some("t.jinja")))));
+    // Layers chosen by hand give other options.
+    let by_hand = LocalModel {
+        gpu_layers: GpuLayers::Layers(3),
+        ..template(None)
+    };
+    assert!(models.reload_required("m", Some(&by_hand)));
 }

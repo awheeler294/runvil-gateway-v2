@@ -20,6 +20,7 @@ mod usage;
 mod writing;
 
 pub(crate) use fields::{Fields, FileFacts, ModelKind};
+pub(crate) use launched::Launched;
 pub(crate) use remembered::Given;
 use remembered::Kept;
 pub(crate) use usage::{InProgress, LoadProgress, Unload};
@@ -150,8 +151,8 @@ struct Entry {
     abandoned: bool,
     /// Why it runs on the processor, kept until unloaded (S-13.39).
     cpu_fallback: Option<super::fallback::Reason>,
-    /// The entry its model server was last started with (S-10.7).
-    launched: Option<crate::settings::LocalModel>,
+    /// How its model server was last started (S-10.7).
+    launched: Option<Launched>,
     /// Removed by an apply, waiting to be unloaded (S-10.27): not found.
     removed: bool,
     /// Whether its load read without a refused token (S-17.7).

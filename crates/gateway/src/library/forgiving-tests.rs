@@ -24,7 +24,6 @@ fn found(name: &str, file: Option<&str>, added_by: &'static str, repo: Option<&s
         removable: false,
         added_by,
         vision: false,
-        context: None,
         ollama: None,
         link_folder: None,
         scan_folder: None,

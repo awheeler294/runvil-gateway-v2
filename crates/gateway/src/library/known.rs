@@ -32,8 +32,6 @@ pub(super) struct Known {
     pub(super) added_by: &'static str,
     /// It has a vision part (S-9.16).
     pub(super) vision: bool,
-    /// The entry's context, for a `[[local_model]]`.
-    pub(super) context: Option<u32>,
     /// The Ollama tag it is (S-19.11), loaded through links (S-19.12).
     pub(super) ollama: Option<Tag>,
     /// For a model given by a pinned link (S-18.37): the Gateway's own
@@ -115,7 +113,6 @@ pub(super) fn entry(
         removable: false,
         added_by: "config",
         vision: false,
-        context: model.context,
         ollama: None,
         link_folder: None,
         scan_folder: None,
@@ -201,7 +198,6 @@ pub(super) fn download(version: &Version) -> Known {
         removable: !version.in_cache,
         added_by: "download",
         vision: version.projector.is_some(),
-        context: None,
         ollama: None,
         link_folder: None,
         scan_folder: None,
@@ -226,7 +222,6 @@ pub(super) fn hand_put(model: &FolderModel) -> Known {
         removable: true,
         added_by: "models_folder",
         vision: model.projector.is_some(),
-        context: None,
         ollama: None,
         link_folder: None,
         scan_folder: None,

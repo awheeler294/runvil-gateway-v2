@@ -39,6 +39,7 @@ pub(crate) mod found;
 mod gguf;
 pub(crate) mod hide;
 mod known;
+mod load_settings;
 pub(crate) mod names;
 pub(crate) mod remove;
 mod repo;
@@ -65,6 +66,7 @@ use crate::settings::alias::Alias;
 use gguf::Header;
 use hide::{Codes, hide_paths, is_location, public_name};
 use known::{Known, file_title};
+use load_settings::LoadSettings;
 use shared::{Outcome, Shared};
 
 /// How long a request waits for the disk, in all.
@@ -100,18 +102,6 @@ pub(crate) struct Row {
     /// on a model's own limit below 32,768 tokens is built; `null`
     /// otherwise.
     memory_warning: Option<String>,
-}
-
-/// What a model would load with now (S-9.17): the MVP's entries set only
-/// the context.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
-struct LoadSettings {
-    context: Option<u64>,
-    gpu_layers: Option<u32>,
-    parallel: Option<u32>,
-    extra_args: Vec<String>,
-    gpus: Option<Vec<u32>>,
-    tensor_split: Option<Vec<f64>>,
 }
 
 /// `GET /admin/model-info`'s answer: a local model's details (S-9.17), or
@@ -428,10 +418,18 @@ impl Library {
             .map(|repo| repo.rsplit_once(':').map_or(repo, |(repo, _)| repo));
         let names: Vec<&str> = repo.into_iter().chain(file_name.as_deref()).collect();
         let native_context = facts::native_context(header);
-        let context = match known.added_by {
-            "config" => known.context.map(u64::from),
-            _ => Some(target::found_context(native_context)),
-        };
+        // What it would load with now: its entry, or the one a model found
+        // on disk loads with, then what load route calls keep (S-10.6).
+        let entries = self.local_models();
+        let entry = entries
+            .iter()
+            .find(|model| model.name == known.name && known.added_by == "config")
+            .cloned()
+            .unwrap_or_else(|| {
+                let file = known.files.as_ref().and_then(|files| files.first());
+                target::downloaded_entry(&known.name, file.map(PathBuf::as_path), native_context)
+            });
+        let settings = self.models.in_effect(&known.name, entry);
         Details {
             model: given,
             name: Some(public_name(&known.name)),
@@ -448,14 +446,7 @@ impl Library {
             size_bytes: known.files.is_some().then_some(known.size),
             downloaded: known.files.is_some(),
             loaded: self.is_loaded(&known.name),
-            load_settings: Some(LoadSettings {
-                context,
-                gpu_layers: None,
-                parallel: None,
-                extra_args: Vec::new(),
-                gpus: None,
-                tensor_split: None,
-            }),
+            load_settings: Some(LoadSettings::of(&settings)),
         }
     }
 }

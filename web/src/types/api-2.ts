@@ -3,7 +3,7 @@
 // 500-line limit and exported from there.
 
 import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
-import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
+import type { Operation, Queue, Reset, ShownLayers, Source2, Status, Thinking } from "./api-3.ts";
 
 /** A write's answers, for the OpenAPI document only. */
 export type HfTokenResult = HfTokenStaged | DryRunAnswer;
@@ -238,10 +238,10 @@ export interface LoadRequest {
   reload?: boolean;
 }
 
-/** What a model would load with now (S-9.17): the MVP's entries set only the context. */
+/** What a model would load with now (S-9.17). */
 export interface LoadSettings {
   context: number | null;
-  gpu_layers: number | null;
+  gpu_layers: ShownLayers;
   parallel: number | null;
   extra_args: string[];
   gpus: number[] | null;

@@ -489,9 +489,11 @@ mod load_settings;
 mod template_at_load;
 
 #[cfg(test)]
-#[path = "models/load_route_settings.rs"]
-mod load_route_settings;
-
-#[cfg(test)]
 #[path = "models/load_route_races.rs"]
 mod load_route_races;
+#[cfg(test)]
+#[path = "models/load_route_restart.rs"]
+mod load_route_restart;
+#[cfg(test)]
+#[path = "models/load_route_settings.rs"]
+mod load_route_settings;

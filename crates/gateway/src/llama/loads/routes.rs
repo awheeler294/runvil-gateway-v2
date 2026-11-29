@@ -46,7 +46,7 @@ static LOAD_MODEL: Route = Route {
         id: "load_model",
         description: "Loads a local model so it can answer chats, and answers once it is ready. \
             Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. \
-            A model already ready is left as it is unless `reload` is true; load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. \
+            A model already ready is left as it is unless `reload` is true or this call's settings would start it differently, when it is started again (409 model_busy while it answers chats); load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. \
             A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. \
             To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
         tag: Tag::Loading,

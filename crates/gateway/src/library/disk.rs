@@ -86,7 +86,6 @@ pub(super) fn cached(version: &CacheVersion) -> Known {
         removable: false,
         added_by: "hf_cache",
         vision: version.projector.is_some(),
-        context: None,
         ollama: None,
         link_folder: None,
         scan_folder: None,

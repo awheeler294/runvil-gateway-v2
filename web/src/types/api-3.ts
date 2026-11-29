@@ -303,6 +303,9 @@ export interface SettingsSectionStaged {
 /** The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null). */
 export type SettingsSectionValues = Record<string, unknown>;
 
+/** `gpu_layers` as the settings write it. */
+export type ShownLayers = number | string;
+
 /** Where a setting's value comes from (S-2.2). */
 export type Source = "command_line" | "file" | "environment" | "stored" | "default";
 

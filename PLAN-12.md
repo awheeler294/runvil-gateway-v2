@@ -348,3 +348,50 @@ reviewed.
   model's details (S-9.17, 19.8); the load route's keys of sections 12,
   14, 15 and 22 (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, ...) are
   ignored until their features.
+
+## Done: reload_required by command line and the model's details (milestone 19.8)
+
+Feature 12. Built 2026-11-29 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** Two loads count as the same when they
+  would start the model server with the same command line and environment
+  (S-11.3). At each start the Gateway keeps what the options were worked
+  out from (the build's help, `[local]`'s memory settings, the folders)
+  and the options and environment that came out; `reload_required` and the
+  load route work the options out again for the settings in effect now
+  with those same inputs and compare, with `source` as written (the
+  conductor's rulings: `[local]` changes take effect at the next load and
+  never set `reload_required`). So `-1` and `"auto"` (both `--fit on`
+  today), a memory format that is not passed, or `chat_template_file`
+  under a `chat_template` change nothing, while a changed template text in
+  the same file does (S-11.18). A load route call to a `ready` model whose
+  start would differ, or with `reload: true`, stops it as an unload without
+  `force` does (409 `model_busy` while it answers a request, nothing kept)
+  and starts it again, keeping a processor fallback (S-10.7, S-11.7,
+  S-13.39); a start that then fails leaves it stopped, and the next load
+  uses the earlier settings (S-10.6). Otherwise the call answers at once.
+  Loads by a request (S-1.17) never restart a ready model. `GET
+  /admin/model-info`'s `load_settings` shows the settings in effect (the
+  entry, or the entry a model found on disk loads with, then what calls
+  keep): `context`, `gpu_layers` as `"auto"`, -1 or a number (proposed
+  decision: as the settings write it), `parallel`, `extra_args` as
+  written, `gpus` and `tensor_split` `null` until feature 13; never `env`.
+- **Files:** `llama/options.rs` (`Inputs`, `LoadOptions::same_start`);
+  `llama/models/launched.rs` (`Launched`, `runs_otherwise`), `llama/models.rs`;
+  `llama/load.rs`; `llama/loads.rs`, `llama/loads/routes.rs` (route words);
+  new `library/load_settings.rs` with tests (a split inside the area,
+  since `library-tests.rs` is at 500 lines); `library.rs`,
+  `library/target.rs`; the library's unused `Known.context` removed
+  (`library/known.rs`, `disk.rs`, `disk/others.rs` and two test files);
+  the model-info example; `docs/openapi.json` and `web/src/types`
+  regenerated. Outside tests: new
+  `gateway-conformance/tests/models/load_route_restart.rs` (registered in
+  `tests/models.rs`, whose last registrations lost their blank lines to
+  stay under 500).
+- **not-yet-built.txt:** closed S-10.6 and S-11.18; rewritten S-9.17
+  (`recommended_sampling`; `gpus`, `tensor_split`), S-10.7 (status, cards),
+  S-10.10, S-11.1 (sections 6, 12, 14, 15, 22), S-11.3 (sections 6, 12,
+  14, 15), S-11.7 (`n_cpu_moe`), S-11.19 (Gemma 4 only).
+- **Left:** `reload_required` in `/admin/status` (S-10.25); cards in the
+  comparison and in `load_settings` (feature 13).

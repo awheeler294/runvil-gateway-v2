@@ -1,36 +1,52 @@
-//! What a running model was started with, for `reload_required` (S-10.7):
-//! true while its model server runs with load settings other than those
-//! its `[[local_model]]` entry gives now, after an apply changed the entry
-//! (S-2.9). A running model keeps its settings until it is loaded again;
-//! the keys S-11.1 does not count as load settings (`kind`,
-//! `description`, `thinking`, `max_output`, `parallel_tool_calls`,
-//! `sha256`) and the sampling defaults take effect at apply, in the list
-//! at once; `source` changes the file, so it counts (the conductor's
-//! decision, 13.6 review)
-//! ([`Models::refresh_listing`]). A removed entry's name is not found
-//! while it waits to be unloaded (S-10.27).
+//! What a running model was started with, for `reload_required` and the
+//! load route's restart (S-10.7): two loads are the same when they would
+//! start the model server with the same command line and environment
+//! (S-11.3). A running model's start is kept ([`Launched`]): the model file
+//! (`source` as written, the conductor's ruling of 19.8), and its options
+//! and environment, worked out again for the settings in effect now with
+//! the same build's help and the same `[local]` memory settings as at its
+//! start (S-10.7: only its entry, changed by an apply, and what load route
+//! calls leave behind count; `[local]` changes take effect at the next
+//! load). So the keys S-11.1 does not count as load settings, the sampling
+//! defaults, and settings that pass nothing (a memory format the model
+//! server would not take, `chat_template_file` under a `chat_template`)
+//! never count, while the text of a `chat_template` does, even with the
+//! same file (S-11.18). The list fields and `thinking` take effect at apply
+//! ([`Models::refresh_listing`]). A removed entry's name is not found while
+//! it waits to be unloaded (S-10.27).
 
 use std::sync::PoisonError;
 
 use super::{Fields, Models, State};
+use crate::llama::options::{Inputs, LoadOptions};
 use crate::llama::template::Thinking;
 use crate::settings::LocalModel;
 
-/// `model` as far as a load uses it: the keys that are not load settings
-/// (S-11.1) left out, and a blank `chat_template` as not set (S-11.18).
-fn load_settings(model: &LocalModel) -> LocalModel {
-    LocalModel {
-        chat_template: model
-            .chat_template()
-            .map(|text| crate::settings::Written::Text(text.to_owned())),
-        sha256: None,
-        kind: None,
-        description: None,
-        thinking: None,
-        max_output: None,
-        parallel_tool_calls: None,
-        default_temperature: None,
-        ..model.clone()
+/// How a running model's model server was started.
+#[derive(Debug, Clone)]
+pub(crate) struct Launched {
+    /// The settings in effect it was started with.
+    model: LocalModel,
+    /// What its options were worked out from, besides them.
+    inputs: Inputs,
+    /// Its options and environment.
+    options: LoadOptions,
+}
+
+impl Launched {
+    /// A start of `model` whose `options` came from `inputs`.
+    pub(crate) fn new(model: &LocalModel, inputs: Inputs, options: LoadOptions) -> Self {
+        Self {
+            model: model.clone(),
+            inputs,
+            options,
+        }
+    }
+
+    /// Whether a load of `now` would start the model server otherwise:
+    /// another file, command line or environment (S-11.3).
+    fn differs(&self, now: &LocalModel) -> bool {
+        now.source != self.model.source || !self.inputs.options(now).same_start(&self.options)
     }
 }
 
@@ -79,31 +95,43 @@ impl Models {
         self.woken();
     }
 
-    /// `name`'s model server is being started with the entry `model`.
-    pub(crate) fn launched(&self, name: &str, model: &LocalModel) {
-        self.change(name, |entry| entry.launched = Some(model.clone()));
+    /// `name`'s model server is being started as `launched` says.
+    pub(crate) fn launched_as(&self, name: &str, launched: Launched) {
+        self.change(name, |entry| entry.launched = Some(launched));
     }
 
-    /// Whether `name` is ready and runs with load settings other than those
-    /// of `now`, its entry now, with what load route calls left behind
-    /// (S-10.6); false for a model not running, or with no entry now.
+    /// [`Models::launched_as`] for the settings `model`, worked out
+    /// with no help read and the default folders, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn launched(&self, name: &str, model: &LocalModel) {
+        let inputs = Inputs::default();
+        let options = inputs.options(model);
+        self.launched_as(name, Launched::new(model, inputs, options));
+    }
+
+    /// Whether `name` is ready and runs other than a load of `now`, its
+    /// entry now, with what load route calls left behind (S-10.6), would
+    /// start it (S-11.3); false for a model not running, or with no entry
+    /// now.
     pub(crate) fn reload_required(&self, name: &str, now: Option<&LocalModel>) -> bool {
-        let Some(now) = now else {
-            return false;
-        };
+        now.is_some_and(|now| self.runs_otherwise(name, &self.in_effect(name, now.clone())))
+    }
+
+    /// Whether `name` is ready and a load of `model`, settings in effect,
+    /// would start its model server otherwise than it runs (S-11.3,
+    /// S-10.7).
+    pub(crate) fn runs_otherwise(&self, name: &str, model: &LocalModel) -> bool {
         let entries = self
             .0
             .entries
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        entries.iter().any(|entry| {
-            entry.name == name
-                && entry.state == State::Ready
-                && entry.launched.as_ref().is_some_and(|launched| {
-                    load_settings(launched)
-                        != load_settings(&entry.remembered.upto(None).on(now.clone()))
-                })
-        })
+        let launched = entries
+            .iter()
+            .find(|entry| entry.name == name && entry.state == State::Ready)
+            .and_then(|entry| entry.launched.clone());
+        drop(entries);
+        launched.is_some_and(|launched| launched.differs(model))
     }
 
     /// A ready `name`'s list fields and `thinking`, which take effect at
@@ -158,7 +186,7 @@ impl Models {
                 let slots = entry
                     .launched
                     .as_ref()
-                    .and_then(|model| model.parallel)
+                    .and_then(|launched| launched.model.parallel)
                     .unwrap_or(1)
                     .max(1);
                 (entry.name.clone(), context, slots)

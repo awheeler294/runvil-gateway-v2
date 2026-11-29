@@ -389,3 +389,55 @@ async fn s10_9_s10_4_an_unload_ends_calls_that_are_only_waiting() {
     );
     assert_eq!(batch(&models), Some(64));
 }
+
+#[tokio::test]
+async fn s10_7_s10_6_a_call_that_would_restart_a_model_answering_is_refused_and_keeps_nothing() {
+    use crate::llama::models::{Fields, FileFacts, Listing, Upstream};
+    let models = Models::new(["m".to_owned()], 0);
+    let loads = loads(&models);
+    loads.program_found(Ok(PathBuf::from("llama-server")));
+    let entry = LocalModel {
+        name: "m".to_owned(),
+        source: "C:/missing/m.gguf".to_owned(),
+        n_batch: Some(64),
+        ..LocalModel::default()
+    };
+    models.launched("m", &entry);
+    let listing = Listing {
+        context: Some(4096),
+        thinking: crate::llama::template::Thinking::Never,
+        own_limit: None,
+        fields: Fields::of(&entry, false),
+        file: FileFacts::default(),
+    };
+    let upstream = Upstream {
+        port: 4321,
+        key: "server-key".to_owned(),
+        template: None,
+    };
+    assert!(models.ready("m", listing, upstream));
+    let answering = models.request("m");
+    // Its start would differ: refused, nothing stopped or kept.
+    let refused = loads
+        .load_calling(
+            "m",
+            (false, Whose::Nobody),
+            call(&json!({ "model": "m", "n_batch": 128 })),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(refused.code(), "model_busy");
+    assert_eq!(batch(&models), Some(64));
+    assert_eq!(
+        models.state("m").map(|(state, _)| state),
+        Some(State::Ready)
+    );
+    // The same start: answered at once, even while it answers.
+    let same = loads
+        .load_calling("m", (false, Whose::Nobody), call(&json!({ "model": "m" })))
+        .await
+        .unwrap();
+    assert_eq!(same.name, "m");
+    drop(answering);
+}

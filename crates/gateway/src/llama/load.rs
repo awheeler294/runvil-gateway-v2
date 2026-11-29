@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use super::models::{Fields, Listing, Models, Upstream};
+use super::models::{Fields, Launched, Listing, Models, Upstream};
 use super::port::Ports;
 use super::server::{Launch, Limits, STOPPING, Server};
 use super::template::{Template, Thinking};
@@ -159,9 +159,8 @@ impl Loader {
         let help = self
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
-        let slots = help::slots_folder(&help, &self.slots_dir);
-        let places = (self.home.as_path(), self.templates_dir.as_path());
-        let options = options::of(model, self.hold(), &help, slots.as_deref(), places);
+        let inputs = self.inputs(help);
+        let options = inputs.options(model);
         let launch = Launch {
             program,
             name,
@@ -214,7 +213,8 @@ impl Loader {
                     key: started.key.clone(),
                     template: started.template.as_deref().map(Template::read),
                 };
-                self.models.launched(name, model);
+                self.models
+                    .launched_as(name, Launched::new(model, inputs, options.clone()));
                 if self.models.ready(name, listing, upstream) {
                     watch(self.models.clone(), name.to_owned(), started.server);
                     Outcome::Ready
@@ -237,6 +237,18 @@ impl Loader {
         };
         self.progress.set(Summary::default());
         outcome
+    }
+
+    /// What a load's options are worked out from with the build's `help`,
+    /// kept with the model to compare later loads with this one (S-11.3).
+    fn inputs(&self, help: std::sync::Arc<help::Help>) -> options::Inputs {
+        options::Inputs {
+            slots: help::slots_folder(&help, &self.slots_dir),
+            help,
+            hold: self.hold(),
+            home: self.home.clone(),
+            templates: self.templates_dir.clone(),
+        }
     }
 
     /// `[local] pin_in_memory` and `reserve_ram` now (S-11.10).

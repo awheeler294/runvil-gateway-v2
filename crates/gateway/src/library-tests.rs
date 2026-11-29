@@ -243,7 +243,7 @@ async fn s9_17_s9_16_details_read_the_header() {
             "native_context": 40_960, "size_bytes": size, "downloaded": true,
             "loaded": false,
             "load_settings": {
-                "context": FOUND_CONTEXT, "gpu_layers": null, "parallel": null,
+                "context": FOUND_CONTEXT, "gpu_layers": "auto", "parallel": null,
                 "extra_args": [], "gpus": null, "tensor_split": null
             }
         })

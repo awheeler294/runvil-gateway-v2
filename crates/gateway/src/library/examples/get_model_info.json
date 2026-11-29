@@ -11,7 +11,7 @@
   "loaded": true,
   "load_settings": {
     "context": 32768,
-    "gpu_layers": null,
+    "gpu_layers": "auto",
     "parallel": null,
     "extra_args": [],
     "gpus": null,

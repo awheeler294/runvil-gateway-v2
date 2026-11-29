@@ -369,7 +369,6 @@ fn s19_24_an_unknown_kind_gets_the_general_refusal() {
         removable: true,
         added_by: "download_folder",
         vision: false,
-        context: None,
         ollama: None,
         link_folder: None,
         scan_folder: None,

@@ -201,7 +201,7 @@ S-9.12  partly built: requests by alias on the routes not built yet (the other r
 S-9.13  partly built: the folder keys of scan folders (scan folders are not built yet, S-19.15 to S-19.17); "quant missing" comes right after the body is read on chat, to move after section 5's checks when they are built (decision 508)
 S-9.15  partly built: a model name that would start a download on request (S-18) still gets 404; downloads on request come with feature 23
 S-9.16  partly built: the entry's `extra_args` and `[local_model.multimodal_projector]` (not read by the MVP; its `kind` is read only for the model list, S-9.2); the keys `general.type`, `block_count`, `leading_dense_block_count`, and `expert_count` (for later features); use by loading (S-10, S-15)
-S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; `load_settings` gives only the context
+S-9.17  partly built: `recommended_sampling` (S-6.11) is left out; in `load_settings`, `gpus` and `tensor_split` are always `null` until section 12's cards (feature 13)
 S-9.18  partly built: `recommended_sampling` for the repo (S-6.3, OVERNIGHT-DECISIONS.md 8) is left out; the file list from ModelScope when it is the source (S-17.1)
 S-9.20
 S-9.21
@@ -211,11 +211,10 @@ S-10.2
 S-10.3  partly built: `[local] load_on_request` (S-10.2) is not built, so an `unloaded` model that the start-up profile is not about to load, or a `failed` one (except one whose model server died, which a request starts again, S-1.17), answers `model_not_loaded` as with the setting off
 S-10.4  partly built: only loads by the load route and the start-up profile (one load of a model at a time; a load route call waits for one running); requests waiting for a load (S-10.2, S-10.10) and their fresh loads after a failure
 S-10.5  partly built: `recommended_sampling` (S-6.11, OVERNIGHT-DECISIONS.md 8) and the load report's fields of sections 11 to 13 and 15 other than S-11.4's note in `memory_warning` (`max_context` is `null`, no plan is made, S-12); `keep_loaded` and `allow_partial_fit` act only with `co_residency` (S-10.12); `POST /models/load` (S-4.13)
-S-10.6  partly built: `load_settings` in the model's details (S-9.17, milestone 19.8); the parts about the running model being stopped to start it again with a call's settings (S-10.7, milestone 19.8)
-S-10.7  partly built: the load route starting a ready model again when the settings for its call differ (milestone 19.8); `reload_required` in `/admin/status` (S-10.25)
+S-10.7  partly built: `reload_required` in `/admin/status` (S-10.25); the cards (S-12) among what is compared, with section 12 (feature 13)
 S-10.8  partly built: with `force`, cut-off replies get S-8.7's `model_unloaded` event and waiting requests S-8.21's answer (the reply is now simply cut); deleting the kept saved conversations (S-10.20; none are kept yet); `POST /models/unload` (S-4.13); the default embedding model's own route (S-15)
 S-10.9  partly built: `POST /models/unload` does not cancel a load yet; requests waiting on the cancelled load starting a fresh one (S-10.4)
-S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14) and `reload_required` restarts (S-10.7)
+S-10.10  partly built: only chat requests are counted; requests waiting for a load (S-10.4), in a line or holding a slot (S-8.11, S-8.12), the routes that take no slot, embeddings and several answers come with those; the count in `/admin/status` (S-10.25); idle unload (S-10.14)
 S-10.11  partly built: `[local] max_loaded_models` is not read (its default, 1, applies); loads by a request (S-10.2); the default embedding model (S-10.13); `POST /admin/validate-model` (S-9.21)
 S-10.12
 S-10.13
@@ -235,18 +234,17 @@ S-10.29  partly built: from an entry or the load route it gives `--fit on` with 
 S-10.30  partly built: `POST /models/load` (S-4.13, not built yet)
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
-S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `n_predict`, `chat_template_file`, `chat_template`, `extra_args` and `env` reach the model server; the others (those of sections 6, 12, 14, 15 and 22) are checked but not used yet; the load route does not yet read the keys of sections 12, 14, 15 and 22 (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, and those S-14 and S-15 allow); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
-S-11.3  partly built: the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line and environment counting as the same (S-10.7; today the settings are compared)
+S-11.1  partly built: the keys of sections 6, 12, 14, 15 and 22 are checked but not used yet, and the load route does not yet read them (`n_cpu_moe`, `gpus`, `tensor_split`, `engine`, and those S-14 and S-15 allow)
+S-11.3  partly built: the options of sections 6, 12, 14 and 15
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). The not-fitting messages of S-12.36 and S-12.38 come with fitting
 S-11.5  partly built: the model taking that many requests at once and the number the model server reports being used (S-8's queue)
 S-11.6  partly built: `"auto"` gives `--fit on`, as section 12's fitting makes no plan yet
-S-11.7  partly built: `n_cpu_moe` on the load route (section 12); a plain call to a running model starting it again (milestone 19.8)
+S-11.7  partly built: `n_cpu_moe` on the load route (section 12)
 S-11.8  partly built: section 12's out-of-memory retries turning flash attention off, and so giving a quantized value format as `f16` then; section 12's estimates counting the formats; the Settings page setting both formats
 S-11.10  partly built: the branches for a model wholly on a card of its own (S-11.12; `--load-mode dio` on Windows without `reserve_ram`), which need section 12's plan (feature 13)
 S-11.12
 S-11.13  partly built: the fallback for S-11.12's defaults (feature 13)
-S-11.18  partly built: the load route starting the model again when its template changed (S-10.7; milestone 19.8)
-S-11.19  partly built: taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
+S-11.19  partly built: taking the place of the corrected Gemma 4 template (S-6.20, not built)
 S-11.23  partly built: a changed `env` showing `reload_required` (S-10.7): `env` is among the settings compared for it, but that is checked only inside, not through the Gateway
 S-12.2
 S-12.3  partly built: only finding the program (used by S-13.5); the card list it gives (`--query-gpu=index,name,memory.total,memory.free`), `CUDA_VISIBLE_DEVICES`, and its failure reasons come with feature 13
