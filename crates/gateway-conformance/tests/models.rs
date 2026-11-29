@@ -483,3 +483,7 @@ mod short_alias;
 #[cfg(test)]
 #[path = "models/load_settings.rs"]
 mod load_settings;
+
+#[cfg(test)]
+#[path = "models/template_at_load.rs"]
+mod template_at_load;

@@ -109,6 +109,17 @@ export interface Card {
   integrated: boolean | null;
 }
 
+/** The check's answer (S-11.22). */
+export interface ChatTemplateCheck {
+  valid: boolean;
+  error: string | null;
+}
+
+/** The chat template to check (S-11.22). */
+export interface CheckRequest {
+  template?: string | null;
+}
+
 /** `DELETE /admin/requests`'s answer (S-21.23). */
 export interface Cleared {
   cleared: boolean;
@@ -432,15 +443,6 @@ export type HfTokenCheckStatus = "missing" | "valid" | "invalid" | "rate_limited
 /** `PUT /admin/hf/token`'s body (S-17.8), for the OpenAPI document only: the route reads the body itself. */
 export interface HfTokenRequest {
   token: string;
-}
-
-/** A write's answers, for the OpenAPI document only. */
-export type HfTokenResult = HfTokenStaged | DryRunAnswer;
-
-/** A write's answer (S-2.7): the staged files and the revision after it. */
-export interface HfTokenStaged {
-  staged: string[];
-  revision: string;
 }
 
 export * from "./api-2.ts";

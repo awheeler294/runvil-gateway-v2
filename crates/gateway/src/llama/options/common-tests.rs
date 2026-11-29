@@ -48,7 +48,16 @@ fn entry(lines: &str) -> LocalModel {
 /// could not be read) and `hold`.
 pub(super) fn options(lines: &str, help: Option<&str>, hold: Hold) -> LoadOptions {
     let help = help.map_or_else(Help::unread, Help::parse);
-    of(&entry(lines), hold, &help, None, Path::new("C:/home"))
+    of(
+        &entry(lines),
+        hold,
+        &help,
+        None,
+        (
+            Path::new("C:/home"),
+            Path::new("C:/home/.runvil/runtime/chat-templates"),
+        ),
+    )
 }
 
 /// The Gateway's own options before S-11.11's `--metrics`, without flash

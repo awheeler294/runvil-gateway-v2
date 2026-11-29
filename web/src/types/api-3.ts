@@ -5,6 +5,19 @@
 import type { Applies, Card, Cpu, Disk, DryRunAnswer, EntryPending, Family } from "./api.ts";
 import type { NamedEntry, OnlineModel } from "./api-2.ts";
 
+/** A write's answer (E-1.6). */
+export interface OnlineModelStaged {
+  staged: string[];
+  revision: string;
+  model: NamedEntry;
+}
+
+/** A [[model]] entry's keys, as get_config's config has them: name, kind, description, context, thinking, upstream, endpoints and the capability fields. */
+export type OnlineModelValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;
+
 /** The list (E-1.9). */
 export interface OnlineModels {
   revision: string;

@@ -27,9 +27,11 @@
 //!
 //! It is a plain function, quick enough for 20,000 tags of the largest
 //! allowed size; callers with requests to answer run it on a blocking task
-//! (S-11.21, S-11.22).
+//! (S-11.21, [`at_load`]; S-11.22, [`routes`]).
 
+pub(crate) mod at_load;
 mod limits;
+mod routes;
 
 use minijinja::{Environment, Error};
 

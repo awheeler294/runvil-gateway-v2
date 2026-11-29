@@ -146,3 +146,22 @@ fn s11_23_a_changed_env_or_extra_args_counts_in_the_compared_load_settings() {
     };
     assert!(models.reload_required("m", Some(&with_args)));
 }
+
+#[test]
+fn s11_18_s11_19_s10_7_a_changed_chat_template_shows_reload_required() {
+    use crate::settings::Written;
+    let models = Models::new(["m".to_owned()], 0);
+    let with = |template: Option<&str>, file: Option<&str>| LocalModel {
+        chat_template: template.map(|text| Written::Text(text.to_owned())),
+        chat_template_file: file.map(|text| Written::Text(text.to_owned())),
+        ..entry(8192)
+    };
+    ready(&models, &with(Some("{{ a }}"), None));
+    assert!(!models.reload_required("m", Some(&with(Some("{{ a }}"), None))));
+    assert!(models.reload_required("m", Some(&with(Some("{{ b }}"), None))));
+    assert!(models.reload_required("m", Some(&with(None, None))));
+    assert!(models.reload_required("m", Some(&with(Some("{{ a }}"), Some("t.jinja")))));
+    // Blank is not set: no change from none.
+    ready(&models, &with(None, None));
+    assert!(!models.reload_required("m", Some(&with(Some("  "), None))));
+}

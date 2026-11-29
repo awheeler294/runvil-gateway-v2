@@ -43,7 +43,7 @@ fn options(lines: &str) -> LoadOptions {
         Hold::default(),
         &Help::parse(HELP),
         Some(Path::new(SLOTS)),
-        Path::new(r"C:\Users\someone"),
+        (Path::new(r"C:\Users\someone"), Path::new("C:/templates")),
     )
 }
 
@@ -87,7 +87,7 @@ fn s11_3_s1_7_extra_args_come_last_after_the_start_up_defaults() {
         Hold::default(),
         &Help::parse(HELP),
         Some(Path::new(SLOTS)),
-        Path::new("C:/home"),
+        (Path::new("C:/home"), Path::new("C:/templates")),
     );
     let file = Path::new("C:/models/m.gguf");
     assert_eq!(

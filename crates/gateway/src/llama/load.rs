@@ -63,6 +63,9 @@ pub(crate) struct Loader {
     /// The home folder, which a leading `~` in `chat_template_file`
     /// names (S-11.19).
     pub(crate) home: PathBuf,
+    /// The folder the models' `chat_template` files are written to:
+    /// `<home>/.runvil/runtime/chat-templates` (S-11.18).
+    pub(crate) templates_dir: PathBuf,
     /// `[local] pin_in_memory` and `reserve_ram` (S-11.10), replaced at
     /// apply and read at each load (S-2.23).
     pub(crate) hold: std::sync::Mutex<crate::settings::Hold>,
@@ -157,7 +160,8 @@ impl Loader {
             .help
             .get(program, |program| help::read(program, help::HELP_LIMIT));
         let slots = help::slots_folder(&help, &self.slots_dir);
-        let options = options::of(model, self.hold(), &help, slots.as_deref(), &self.home);
+        let places = (self.home.as_path(), self.templates_dir.as_path());
+        let options = options::of(model, self.hold(), &help, slots.as_deref(), places);
         let launch = Launch {
             program,
             name,
@@ -281,10 +285,13 @@ fn watch(models: Models, name: String, server: Arc<Server>) {
 }
 
 /// The ready model server `server` of `name` exited with `status` without
-/// being stopped: unless that was noticed already, it is logged with its
-/// last 10 output lines and the model is `failed` (S-1.17, S-1.18). Letting
-/// go of it removes its record entry (S-1.14).
+/// being stopped: its chat template file is deleted at once, before a new
+/// start of the model could write it again (S-11.18); unless that was
+/// noticed already, it is logged with its last 10 output lines and the
+/// model is `failed` (S-1.17, S-1.18). Letting go of it removes its record
+/// entry (S-1.14).
 fn noticed(models: &Models, name: &str, server: &Arc<Server>, status: ExitStatus) {
+    server.remove_template();
     let mut text =
         format!("model \"{name}\": llama-server exited unexpectedly ({status}). Last output:");
     for line in server.output().last(DIED_LINES) {

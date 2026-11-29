@@ -20,7 +20,7 @@
 S-1.1  partly built: a request that would start a model server waiting for step 6
 S-1.2  partly built: local sources that are a link; speech models
 S-1.3  partly built: the `failed` state and its reason shown in `/admin/status` (`local_models`, S-10.25); it is only logged and left out of `/v1/models`; loading it again later (no load route yet, S-10)
-S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own and of S-11.18 (`chat_template`), and those of sections 6, 12, 14 and 15
+S-1.7  partly built: the projector (`--mmproj`, S-14); the load options of S-11.10's and S-11.12's branches for a model wholly on a card of its own, and those of sections 6, 12, 14 and 15
 S-1.11  partly built: the resident memory on Linux and macOS (read on Windows only)
 S-1.13  partly built: sending a request once more when it could not connect at all is built but has no test (no fake model server refuses connections while alive)
 S-1.14  partly built: Linux and macOS (start times are not read there yet, so they are recorded as 0)
@@ -236,7 +236,7 @@ S-10.29  partly built: only from a `[[local_model]]` entry (`--fit on` with no l
 S-10.30  partly built: `POST /models/load` (S-4.13, not built yet)
 S-10.31
 S-10.32  partly built: an applied edit naming more local models than the limit (S-2.9); a staged one is accepted
-S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `n_predict`, `chat_template_file`, `extra_args` and `env` reach the model server; the others (`chat_template` and those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
+S-11.1  partly built: of the keys, only `context`, `parallel`, `gpu_layers`, `flash_attention`, `cache_type_k`, `cache_type_v`, `n_batch`, `n_ubatch`, `ctx_checkpoints`, `cache_ram`, `memory_mapping`, `n_predict`, `chat_template_file`, `chat_template`, `extra_args` and `env` reach the model server; the others (those of sections 6, 12, 14, 15 and 22) are checked but not used yet; load settings given on the load route and kept for later loads (S-10.5, S-10.6); a changed setting showing `reload_required` (S-10.7); `load_settings` in the model's details (S-9.17)
 S-11.2  partly built: the load route's 400 `invalid_load_settings` (S-10.5); staged edits and apply already check every value (S-2.4, S-2.7)
 S-11.3  partly built: the options of sections 6, 12, 14 and 15; two sets of load settings with the same command line and environment counting as the same (S-10.7; today the settings are compared)
 S-11.4  partly built: section 12's fitting picking the context when none is set (no plan in the MVP, so no `-c` and the model server's own); models found on disk outside the models folder (S-19). The Gateway's own downloads load with 32,768 tokens, or their own smaller maximum, and 8-bit conversation memory (the owner's answer to question 1, PLAN-MVP2.md), not 8,192; with the note in `memory_warning` when their own limit is smaller (D-122). The not-fitting messages of S-12.36 and S-12.38 come with fitting
@@ -248,11 +248,9 @@ S-11.10  partly built: the branches for a model wholly on a card of its own (S-1
 S-11.12
 S-11.13  partly built: the fallback for S-11.12's defaults (feature 13); feeding `GET /admin/llama/options` (S-11.14)
 S-11.14
-S-11.18  partly built: only the checks (blank is not set; not text; the size limit); writing the template file at launch, `reload_required` and deleting the file when the model stops (feature 12)
-S-11.19  partly built: giving way to `chat_template` (S-11.18, not read at launch yet); taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
-S-11.20  partly built: the check runs on staged templates (part 26d); the check route (S-11.22) and the check before each load (S-11.21, feature 12)
-S-11.21  partly built: a hand-written template does not stop start-up and a staged one that cannot be used is refused (part 26d); the load route's case and the check before every load (feature 12)
-S-11.22
+S-11.18  partly built: a load route call giving `chat_template` (load settings on the load route, S-10.5, S-10.6; milestone 19.7); the load route starting the model again when its template changed (S-10.7; milestone 19.8)
+S-11.19  partly built: taking the place of the corrected Gemma 4 template (S-6.20, not built); a changed value showing `reload_required` (S-10.7)
+S-11.21  partly built: a load route call giving a `chat_template` (load settings on the load route, S-10.5, S-11.2)
 S-11.23  partly built: a changed `env` showing `reload_required` (S-10.7): `env` is among the settings compared for it, but that is checked only inside, not through the Gateway
 S-12.2
 S-12.3  partly built: only finding the program (used by S-13.5); the card list it gives (`--query-gpu=index,name,memory.total,memory.free`), `CUDA_VISIBLE_DEVICES`, and its failure reasons come with feature 13

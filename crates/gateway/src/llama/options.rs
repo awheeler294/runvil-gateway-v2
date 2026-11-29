@@ -19,10 +19,13 @@
 //!   `memory_mapping` and `[local] pin_in_memory` and `reserve_ram`
 //!   ([`Hold`]);
 //! - `--n-predict <n>` when `n_predict` is set and not -1 (S-11.25);
-//! - `--chat-template-file <the path as written>` when `chat_template_file`
-//!   names a file, a leading `~` read as the home folder (S-11.19, D-143;
-//!   blank and `builtin:` names pass nothing; `chat_template` is not read
-//!   yet);
+//! - the model's `chat_template` (S-11.18), as a file written in the chat
+//!   templates folder when its model server starts and passed as
+//!   `--chat-template-file <that file>` ([`LoadOptions::template`],
+//!   [`super::server::template_file`]); else `--chat-template-file <the
+//!   path as written>` when `chat_template_file` names a file, a leading
+//!   `~` read as the home folder (S-11.19, D-143; blank and `builtin:`
+//!   names pass nothing);
 //! - the start-up defaults (S-11.11);
 //! - last, the model's `extra_args` as written, so they win (S-11.3),
 //!   except the memory options S-11.10 takes out of them.
@@ -32,8 +35,8 @@
 //! option when they set layers, which then count as chosen by hand
 //! (S-11.6; ruling 1 of PLAN-12.md); flash attention, and each memory
 //! format (S-11.8, S-11.25), flash attention then being as `extra_args`
-//! set it; `--metrics` and `--no-context-shift` (S-11.11); the template
-//! file (S-11.19); S-11.9's options and S-11.10's memory options, each
+//! set it; `--metrics` and `--no-context-shift` (S-11.11); either
+//! template (S-11.18, S-11.19); S-11.9's options and S-11.10's memory options, each
 //! the same way. `--kv-unified` is never given (S-11.26).
 //!
 //! The environment (S-11.23), after the model server's key (S-1.7): the
@@ -54,6 +57,7 @@ use std::fmt;
 use std::path::Path;
 
 use super::help::{self, Help, Listed};
+use super::server::template_file::{Override, path_for};
 use crate::settings::{GpuLayers, Hold, LocalModel, TemplateFile, template_path};
 use given::Given;
 
@@ -73,6 +77,9 @@ pub(crate) struct LoadOptions {
     /// The model's `extra_args` as given, also the last of
     /// [`LoadOptions::args`] (S-11.3), for S-13.35's rule.
     pub(crate) extra_args: Vec<String>,
+    /// The model's `chat_template`, written and added to
+    /// [`LoadOptions::args`] when its model server starts (S-11.18).
+    pub(crate) template: Option<Override>,
 }
 
 impl fmt::Debug for LoadOptions {
@@ -84,6 +91,10 @@ impl fmt::Debug for LoadOptions {
             .field("env", &env)
             .field("removed_env", &self.removed_env)
             .field("extra_args", &self.extra_args)
+            .field(
+                "template",
+                &self.template.as_ref().map(|template| &template.path),
+            )
             .finish()
     }
 }
@@ -99,13 +110,14 @@ impl LoadOptions {
 /// The options and environment a load of `model`, its file held in memory
 /// as `hold` says, gives a model server whose help is `help`, with the
 /// saved-conversations folder `slots` (S-11.11, see
-/// [`help::slots_folder`]) and the home folder `home` (S-11.19).
+/// [`help::slots_folder`]), the home folder `home` (S-11.19) and the
+/// chat templates folder `templates` (S-11.18).
 pub(crate) fn of(
     model: &LocalModel,
     hold: Hold,
     help: &Help,
     slots: Option<&Path>,
-    home: &Path,
+    (home, templates): (&Path, &Path),
 ) -> LoadOptions {
     let in_memory = memory::held(&model.extra_args, hold, model.memory_mapping(), help);
     let given = Given(&in_memory.extra_args);
@@ -153,7 +165,13 @@ pub(crate) fn of(
     if let Some(longest) = model.n_predict.filter(|longest| *longest != -1) {
         options.pair("--n-predict", &longest);
     }
-    if let TemplateFile::Path(path) = model.template_file()
+    if let Some(text) = template_used(model) {
+        options.template = Some(Override {
+            path: path_for(templates, &model.name),
+            text: text.to_owned(),
+            at: options.args.len(),
+        });
+    } else if let TemplateFile::Path(path) = model.template_file()
         && !given.sets(given::TEMPLATE)
     {
         options.args.push("--chat-template-file".into());
@@ -178,6 +196,15 @@ pub(crate) fn of(
             .map(|(name, value)| (OsString::from(name), OsString::from(value))),
     );
     options
+}
+
+/// The `chat_template` a load of `model` uses (S-11.18): none when blank,
+/// or when `extra_args` name `--chat-template` or `--chat-template-file`
+/// (those win). Only this one is checked before a load (S-11.21).
+pub(crate) fn template_used(model: &LocalModel) -> Option<&str> {
+    model
+        .chat_template()
+        .filter(|_| !Given(&model.extra_args).sets(given::TEMPLATE))
 }
 
 /// S-11.6's layer options for `model`.

@@ -82,6 +82,7 @@ export interface Routes {
     | "/admin/reveal"
     | "/admin/switch-profile"
     | "/admin/unload-model"
+    | "/admin/validate-chat-template"
     | "/shutdown"
     | "/v1/chat/completions"
     | "/v1/tools/web_search";

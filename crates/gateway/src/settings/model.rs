@@ -100,6 +100,10 @@ pub(crate) struct LocalModel {
     /// [`LocalModel::template_file`].
     #[serde(default)]
     pub(crate) chat_template_file: Option<Written>,
+    /// `chat_template`, a chat template as text (S-11.18); `None` when
+    /// left out. Read it with [`LocalModel::chat_template`].
+    #[serde(default)]
+    pub(crate) chat_template: Option<Written>,
     /// `extra_args`, the extra model server options given last (S-11.3);
     /// empty when left out. Items that are not text are a problem of
     /// S-2.4 and are not read.
@@ -298,6 +302,15 @@ impl LocalModel {
     /// `flash_attention = false` (S-11.25).
     pub(crate) fn flash_attention(&self) -> bool {
         self.flash_attention != Some(false)
+    }
+
+    /// `chat_template` as S-11.18 reads it: the text, unless blank or only
+    /// spaces (not set) or not text (a problem of S-11.2 already).
+    pub(crate) fn chat_template(&self) -> Option<&str> {
+        match &self.chat_template {
+            Some(Written::Text(text)) if !text.trim().is_empty() => Some(text),
+            Some(Written::Text(_) | Written::NotText) | None => None,
+        }
     }
 
     /// `memory_mapping` as S-11.10 reads it: `none`, `mmap`, `mlock`,

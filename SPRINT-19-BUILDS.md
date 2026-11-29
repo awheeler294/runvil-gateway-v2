@@ -9,3 +9,7 @@ on what's new. Newest last.
   The model server program now comes only over https from GitHub's own addresses, with at most 5 redirects, and still checked against its published checksum; the test-only address switch works only on this computer.
 - **19.3, feature 12 (load settings): a model's extra options and environment reach its model server.**
   A model's `extra_args` now go last on the model server's command line (and win over the Gateway's own options), and its `env` settings are passed to it; their values never show in the log's debug output.
+- **19.4, feature 12 (load settings): batch sizes, memory settings, and clear start refusals.**
+  A model's batch, checkpoint, cache and memory settings (`n_batch`, `memory_mapping`, Settings' pin in memory and reserve memory) now reach its model server; if the model server refuses an option at start, the load fails with a plain message and its last output.
+- **19.5, feature 12 (load settings): a model's own chat template, given as text.**
+  A model's `chat_template` setting is now written to a file the model server uses (deleted again when the model stops), and a template that can't be used is refused before anything is unloaded; `POST /admin/validate-chat-template` checks one.

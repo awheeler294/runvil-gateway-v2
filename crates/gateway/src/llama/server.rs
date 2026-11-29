@@ -15,11 +15,13 @@
 //! console window, and it is tied to the Gateway's lifetime
 //! ([`super::job`]). It is in the record of running model servers
 //! ([`super::children`], S-1.14) from its start until it is stopped or let
-//! go of.
+//! go of; a model's `chat_template` is written for it at its start and
+//! deleted when it stops ([`template_file`], S-11.18).
 
 pub(crate) mod command;
 mod props;
 pub(crate) mod stopping;
+pub(crate) mod template_file;
 
 use std::path::Path;
 use std::process::{Child, ExitStatus};
@@ -36,6 +38,7 @@ use crate::llama::install::percent;
 use crate::progress::{Progress, Summary};
 use props::props;
 use stopping::Stopping;
+use template_file::TemplateFile;
 
 /// How often the health check is asked (S-1.10).
 const HEALTH_EVERY: Duration = Duration::from_millis(250);
@@ -135,6 +138,8 @@ pub(crate) struct Server {
     recorded: Option<(Record, Entry)>,
     /// Its processor-only copy, removed with its entry (S-13.38).
     copy: Option<Arc<Copy>>,
+    /// The chat template file written for it (S-11.18).
+    template: TemplateFile,
 }
 
 impl Server {
@@ -149,7 +154,27 @@ impl Server {
             stopping: Stopping::default(),
             recorded: None,
             copy: None,
+            template: TemplateFile::default(),
         }
+    }
+
+    /// [`Self::for_tests`] with the chat template file `template`.
+    #[cfg(test)]
+    pub(crate) fn for_tests_with(name: &str, child: Child, template: TemplateFile) -> Self {
+        Self {
+            name: name.to_owned(),
+            child: Mutex::new(child),
+            output: Output::default(),
+            stopping: Stopping::default(),
+            recorded: None,
+            copy: None,
+            template,
+        }
+    }
+
+    /// Deletes the chat template file written for it, if any (S-11.18).
+    pub(crate) fn remove_template(&self) {
+        self.template.remove();
     }
 
     /// Its output.
@@ -184,6 +209,7 @@ impl Server {
             return;
         }
         let exited = self.end();
+        self.template.remove();
         self.stopped_after(exited);
         self.stopping.end();
     }
@@ -270,7 +296,9 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         .pick()
         .map_err(|reason| format!("model \"{name}\": {reason}"))?;
     let key = crate::settings::new_key().map_err(|error| format!("model \"{name}\": {error}"))?;
-    let args = command::arguments(name, launch.file, port, &launch.options.args);
+    // Written now, for this start (S-11.18); deleted again if it fails.
+    let (own, template) = template_file::put(name, launch.options);
+    let args = command::arguments(name, launch.file, port, &own);
     let args = fallback::processor_options(launch.copy.is_some(), args);
     let mut command_line = launch.program.display().to_string();
     for arg in &args {
@@ -319,6 +347,7 @@ pub(crate) async fn start(launch: &Launch<'_>, models: &Models) -> Result<Starte
         stopping: Stopping::default(),
         recorded: Some((launch.record.clone(), entry)),
         copy: launch.copy.clone(),
+        template,
     });
     models.started(name, &server);
     drop(under_way);

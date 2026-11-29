@@ -27,7 +27,7 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
         Hold::default(),
         &help,
         None,
-        Path::new("C:/home"),
+        (Path::new("C:/home"), Path::new("C:/home/templates")),
     );
     assert_eq!(
         texts(&arguments("m:Q4", file, 8123, &with.args)),
@@ -55,7 +55,7 @@ fn s1_7_s11_4_the_command_line_is_the_fixed_start_then_the_load_options() {
         Hold::default(),
         &help,
         None,
-        Path::new("C:/home"),
+        (Path::new("C:/home"), Path::new("C:/home/templates")),
     );
     let args = texts(&arguments("m", file, 9000, &without.args));
     assert!(!args.contains(&"-c".to_owned()), "{args:?}");
@@ -101,6 +101,7 @@ fn s1_20_a_model_server_let_go_of_without_stopping_is_ended() {
         stopping: Stopping::default(),
         recorded: None,
         copy: None,
+        template: super::template_file::TemplateFile::default(),
     };
     drop(server);
     // Its output ends at once: the process was ended.
@@ -123,6 +124,7 @@ fn server_of(child: std::process::Child) -> super::Server {
         stopping: super::stopping::Stopping::default(),
         recorded: None,
         copy: None,
+        template: super::template_file::TemplateFile::default(),
     }
 }
 

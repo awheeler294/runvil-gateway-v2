@@ -20,7 +20,8 @@
 //! refused while it answers requests unless `force` is given (S-10.10).
 //! The kept saved conversations an unload deletes (S-10.20) do not exist
 //! yet: idle unload is not built. While llama.cpp is updated or switched,
-//! new loads are refused ([`gate`], S-13.27).
+//! new loads are refused ([`gate`], S-13.27). A `chat_template` that
+//! cannot be used refuses a load first of all (S-11.21).
 
 mod files;
 pub(crate) mod gate;
@@ -40,7 +41,9 @@ use tokio::sync::{Mutex, oneshot, watch};
 
 use super::load::{Loader, Outcome};
 use super::models::{LoadProgress, State, Unload};
+use super::options::template_used;
 use super::server::Server;
+use super::template_check::at_load::allowed;
 use crate::hf::Whose;
 use crate::http::error::{ApiError, ErrorType};
 use crate::library::Library;
@@ -186,6 +189,7 @@ impl Loads {
             record: super::children::Record::default(),
             fallback: super::fallback::Fallback::default(),
             home: PathBuf::new(),
+            templates_dir: PathBuf::new(),
             hold: std::sync::Mutex::default(),
         };
         let hub = Hub {
@@ -266,7 +270,10 @@ impl Loads {
         (reload, whose): (bool, Whose),
         began: &(dyn Fn() + Sync),
     ) -> Result<Loaded, ApiError> {
-        let name = self.find(Some(given)).await?.name;
+        let Target { name, model, .. } = self.find(Some(given)).await?;
+        // Before anything is stopped, unloaded or started, and before the
+        // model's state changes (S-11.21).
+        allowed(&model).await?;
         self.refused()?; // S-13.27
         let models = &self.loader.models;
         super::load::notice_if_exited(models, &name); // S-1.17
@@ -318,6 +325,10 @@ impl Loads {
             // A load failing here forgets a kept fallback (S-13.39).
             let target =
                 (self.find(Some(given)).await).inspect_err(|_| models.forget_fallback(&name))?;
+            // An apply changed the template meanwhile: checked again.
+            if template_used(&target.model) != template_used(&model) {
+                allowed(&target.model).await?;
+            }
             // Checked and begun at once: the start-up profile may begin it
             // meanwhile (S-10.4). From here it reads `loading` (S-10.1).
             if !models.try_begin(&name, State::Loading) {

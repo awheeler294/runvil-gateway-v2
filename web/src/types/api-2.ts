@@ -5,6 +5,15 @@
 import type { AnyModelListEntry, ApiKeyScope, ConfigLogEntry, DryRunAnswer, Entry, EntryPending } from "./api.ts";
 import type { Operation, Queue, Reset, Source2, Status, Thinking } from "./api-3.ts";
 
+/** A write's answers, for the OpenAPI document only. */
+export type HfTokenResult = HfTokenStaged | DryRunAnswer;
+
+/** A write's answer (S-2.7): the staged files and the revision after it. */
+export interface HfTokenStaged {
+  staged: string[];
+  revision: string;
+}
+
 /** The proof. */
 export interface IdentityProof {
   proof: string;
@@ -430,16 +439,3 @@ export interface OnlineModelRemovedStaged {
   revision: string;
   removed: OnlineModelRemoved;
 }
-
-/** A write's answer (E-1.6). */
-export interface OnlineModelStaged {
-  staged: string[];
-  revision: string;
-  model: NamedEntry;
-}
-
-/** A [[model]] entry's keys, as get_config's config has them: name, kind, description, context, thinking, upstream, endpoints and the capability fields. */
-export type OnlineModelValues = Record<string, unknown>;
-
-/** A write's answers, for the OpenAPI document only. */
-export type OnlineModelWriteResult = OnlineModelStaged | DryRunAnswer;

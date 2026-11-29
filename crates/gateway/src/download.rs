@@ -159,6 +159,13 @@ pub(crate) fn start_up_models(start: &StartUp, program: &Result<PathBuf, String>
                 continue;
             }
         };
+        // A template that cannot be used refuses only this model's load,
+        // its state unchanged (S-11.21).
+        if let Err(refused) = crate::llama::template_check::at_load::before_load(model) {
+            tracing::error!("{refused}");
+            loader.models.not_waiting(name);
+            continue;
+        }
         let pinned = link::is_link(&model.source).then(|| link::Pinned {
             link: &model.source,
             pin: model.sha256.as_deref().unwrap_or_default(),

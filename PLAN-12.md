@@ -203,3 +203,48 @@ reviewed.
 - **Left:** for feature 13, S-11.12 and S-11.10's branches for a model
   wholly on a card of its own; `pin_in_memory`'s never unloading for
   idleness is S-10.17's.
+
+## Done: chat templates at load (milestone 19.5)
+
+Feature 12. Built 2026-11-28 (sprint 19) by a build helper; not yet
+reviewed.
+
+- **What the Gateway now does.** A model's `chat_template` (blank is not
+  set) is written at each start of its model server to
+  `<home>/.runvil/runtime/chat-templates/override-<name>-<h>.jinja`
+  (`<name>` keeps ASCII letters, digits, `-` and `.`, every other
+  character `_`; `<h>` the first 8 hex digits of the name's SHA-256),
+  rewritten only when its text changed (safe writer), and passed as
+  `--chat-template-file` in place of `chat_template_file` (S-11.18). It
+  is written per start, so a processor replay has it again. If it can't
+  be written, a warning is logged and the model starts with its own
+  template. It is deleted when the model stops: stop (unload, making
+  room, the Gateway stopping), a noticed crash (before any new start),
+  and a model server let go of; never a file the settings name.
+  `extra_args` naming `--chat-template` or `--chat-template-file` still
+  win (nothing written, nothing checked). Before every load the template
+  that load would use is checked (S-11.20, S-11.21): on the load route and
+  a request's restart first of all, before any stop, room or state change
+  (checked again if an apply changed it meanwhile), refusing with 400
+  `invalid_chat_template`; at start-up a refused model gets an error line
+  and stays unloaded, and start-up goes on. `POST
+  /admin/validate-chat-template` (S-11.22): key or cookie, scope `read`,
+  checked on a blocking task. A changed `chat_template` shows
+  `reload_required` (blank read as not set; checked inside only).
+- **Files:** `settings/model.rs` (`chat_template`), `settings.rs`
+  (`TEMPLATE_LIMIT` exported); `llama/options.rs` (`template_used`,
+  `LoadOptions::template`; `of` takes the home and templates folders);
+  new `llama/server/template_file.rs` (a split inside the area: writing,
+  naming, deleting); `llama/server.rs`, `llama/load.rs`
+  (`templates_dir`, crash deletion), `llama/loads.rs`, `download.rs`,
+  `llama/models/launched.rs`, `startup/services.rs`; new
+  `llama/template_check/at_load.rs` and `llama/template_check/routes.rs`
+  with examples; `docs/openapi.json` and `web/src/types` regenerated.
+  Outside tests: new `gateway-conformance/tests/models/template_at_load.rs`.
+- **not-yet-built.txt:** closed S-11.18, S-11.20, S-11.22; S-11.19 left
+  with only the Gemma 4 part (S-6.20); S-11.21 left with only a load
+  route call giving a `chat_template` (19.7); S-1.7 and S-11.1 rewritten.
+- **Left:** a `chat_template` given on the load route (19.7); the load
+  route restarting a model whose template changed (S-10.7, 19.8; when
+  loads are compared by command line, a changed text with the same file
+  path must still count as a change).

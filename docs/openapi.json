@@ -9004,6 +9004,70 @@
         }
       }
     },
+    "/admin/validate-chat-template": {
+      "post": {
+        "operationId": "check_chat_template",
+        "description": "Says whether a chat template, given as text, can be used as a local model's chat_template, without running it, loading anything or saving anything. A blank or missing template passes. Otherwise it must parse as a Jinja template and use only the statements llama-server's template engine knows; the first problem is given as `Line <n>: ...`. Templates above 524,288 bytes are refused.",
+        "tags": [
+          "Loading and unloading models"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              },
+              "example": {
+                "template": "{% for message in messages %}{{ message.content }}{% endfor %}"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the template can be used, and if not, why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTemplateCheck"
+                },
+                "example": {
+                  "valid": true,
+                  "error": null
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth": {
       "get": {
         "operationId": "sign_in_browser",
@@ -10200,6 +10264,41 @@
           "integrated"
         ],
         "description": "One graphics card (S-12.9)."
+      },
+      "ChatTemplateCheck": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "description": "Whether the template can be used."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, as `Line <n>: <message>`; null when it can."
+          }
+        },
+        "required": [
+          "valid",
+          "error"
+        ],
+        "description": "The check's answer (S-11.22)."
+      },
+      "CheckRequest": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The template, as text; missing or null passes.",
+            "default": null
+          }
+        },
+        "description": "The chat template to check (S-11.22)."
       },
       "Cleared": {
         "type": "object",

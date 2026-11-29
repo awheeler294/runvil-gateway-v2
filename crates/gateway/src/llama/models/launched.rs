@@ -17,9 +17,12 @@ use crate::llama::template::Thinking;
 use crate::settings::LocalModel;
 
 /// `model` as far as a load uses it: the keys that are not load settings
-/// (S-11.1) left out.
+/// (S-11.1) left out, and a blank `chat_template` as not set (S-11.18).
 fn load_settings(model: &LocalModel) -> LocalModel {
     LocalModel {
+        chat_template: model
+            .chat_template()
+            .map(|text| crate::settings::Written::Text(text.to_owned())),
         sha256: None,
         kind: None,
         description: None,

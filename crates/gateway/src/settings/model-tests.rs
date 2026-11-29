@@ -145,3 +145,13 @@ fn s2_23_s11_10_pin_in_memory_and_reserve_ram_are_read() {
         }
     );
 }
+
+#[test]
+fn s11_18_chat_template_is_read_and_blank_is_not_set() {
+    assert_eq!(entry("").chat_template(), None);
+    assert_eq!(entry("chat_template = \"  \\n \"\n").chat_template(), None);
+    assert_eq!(
+        entry("chat_template = '''{{ messages }}'''\n").chat_template(),
+        Some("{{ messages }}")
+    );
+}

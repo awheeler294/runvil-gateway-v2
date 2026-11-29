@@ -28,9 +28,18 @@ const BARE_HELP: &str = "\
 /// The home folder the tests' loads are given.
 const HOME: &str = r"C:\Users\someone";
 
-/// [`super::of`] with the home folder [`HOME`].
+/// The chat templates folder the tests' loads are given (S-11.18).
+const TEMPLATES: &str = r"C:\Users\someone\.runvil\runtime\chat-templates";
+
+/// [`super::of`] with the home folder [`HOME`] and [`TEMPLATES`].
 fn of(model: &LocalModel, help: &Help, slots: Option<&Path>) -> LoadOptions {
-    of_at(model, Hold::default(), help, slots, Path::new(HOME))
+    of_at(
+        model,
+        Hold::default(),
+        help,
+        slots,
+        (Path::new(HOME), Path::new(TEMPLATES)),
+    )
 }
 
 /// The `[[local_model]]` entry written `lines` (after its name and
@@ -349,4 +358,65 @@ fn s11_19_a_leading_tilde_is_the_home_folder() {
             .unwrap_or_else(|| panic!("{written}: {words:?}"));
         assert_eq!(words[at + 1], given.display().to_string(), "{written:?}");
     }
+}
+
+#[test]
+fn s11_18_s11_19_a_chat_template_takes_the_place_of_chat_template_file() {
+    let help = Help::parse(&format!("{HELP}--metrics  metrics\n"));
+    let model = entry(
+        "n_predict = 512\nchat_template = '''{{ messages }}'''\n\
+         chat_template_file = \"C:/t/mine.jinja\"\n",
+    );
+    let options = of(&model, &help, None);
+    let words = texts(&options.args);
+    // The file is written when the model server starts; until then no
+    // option, and never `chat_template_file`'s.
+    assert!(
+        !words
+            .iter()
+            .any(|word| word == "--chat-template-file" || word == "C:/t/mine.jinja"),
+        "{words:?}"
+    );
+    let template = options.template.unwrap();
+    assert_eq!(
+        template.path,
+        Path::new(TEMPLATES).join("override-m-62c66a7a.jinja")
+    );
+    assert_eq!(template.text, "{{ messages }}");
+    // Its place: after the longest reply, before the start-up defaults.
+    assert_eq!(words[template.at - 2..template.at], ["--n-predict", "512"]);
+    assert_eq!(words[template.at], "--metrics", "{words:?}");
+    // Blank is not set: `chat_template_file` is passed.
+    let blank = of(
+        &entry("chat_template = \"  \"\nchat_template_file = \"C:/t/mine.jinja\"\n"),
+        &help,
+        None,
+    );
+    assert_eq!(blank.template, None);
+    assert!(texts(&blank.args).contains(&"C:/t/mine.jinja".to_owned()));
+    // A template in `extra_args` wins: nothing of the Gateway's.
+    for extra in [
+        "--chat-template",
+        "--chat-template-file",
+        "--chat_template_file=x",
+    ] {
+        let lines = format!("chat_template = 'x'\nextra_args = [\"{extra}\", \"y\"]\n");
+        assert_eq!(of(&entry(&lines), &help, None).template, None, "{extra}");
+    }
+}
+
+#[test]
+fn s11_18_the_template_file_is_named_from_the_model_name() {
+    use crate::llama::server::template_file::path_for;
+    let folder = Path::new(TEMPLATES);
+    assert_eq!(
+        path_for(folder, "m"),
+        folder.join("override-m-62c66a7a.jinja")
+    );
+    // Letters, digits, `-` and `.` kept; every other character `_`;
+    // the hash is of the name as it is.
+    assert_eq!(
+        path_for(folder, "org/M:Q4 \u{e9}-1.5"),
+        folder.join("override-org_M_Q4__-1.5-15f8c643.jinja")
+    );
 }

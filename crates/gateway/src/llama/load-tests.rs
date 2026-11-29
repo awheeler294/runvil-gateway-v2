@@ -69,6 +69,7 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
             Arc::new(Mutex::new(None)),
         ),
         home: scratch.join("home"),
+        templates_dir: scratch.join("chat-templates"),
         hold: Mutex::default(),
     };
     let model = LocalModel {
@@ -87,4 +88,43 @@ fn s2_18_s11_19_a_load_whose_template_file_has_no_device_starts_no_model_server(
     // No model server was started: none has a log or a record entry.
     assert!(!scratch.join("logs").exists());
     assert!(!scratch.join("run").exists());
+}
+
+#[test]
+#[cfg(windows)]
+fn s11_18_s1_18_a_crashed_model_servers_template_file_is_deleted() {
+    use std::process::{Command, Stdio};
+    use std::sync::Arc;
+
+    use crate::llama::models::Models;
+    use crate::llama::options::LoadOptions;
+    use crate::llama::server::template_file::{Override, put};
+
+    let scratch = Scratch::new("crash-template");
+    let template = scratch.join("override-m-62c66a7a.jinja");
+    let given = LoadOptions {
+        template: Some(Override {
+            path: template.clone(),
+            text: "{{ messages }}".to_owned(),
+            at: 0,
+        }),
+        ..LoadOptions::default()
+    };
+    let (_, written) = put("m", &given);
+    let mut child = Command::new("cmd")
+        .args(["/c", "exit 3"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let status = child.wait().unwrap();
+    let server = Arc::new(crate::llama::server::Server::for_tests_with(
+        "m", child, written,
+    ));
+    assert!(template.exists());
+    // Noticed at once, before any new start of the model could write it
+    // again (S-1.17).
+    super::noticed(&Models::new(["m".to_owned()], 0), "m", &server, status);
+    assert!(!template.exists());
 }

@@ -99,7 +99,7 @@ pub(crate) use model_paths::{TemplateFile, refused_now as template_refused_now, 
 pub(crate) use network::{is_network_path, network_path_problem, settings_file_place, untouchable};
 pub(crate) use own_key::{own_key, unsaved_key};
 pub(crate) use safe_write::create_new;
-pub(crate) use values::budget_problem;
+pub(crate) use values::{TEMPLATE_LIMIT, budget_problem};
 
 /// `[server] max_request_mb` when left out (S-2.29).
 pub(crate) const DEFAULT_MAX_REQUEST_MB: u64 = 64;
