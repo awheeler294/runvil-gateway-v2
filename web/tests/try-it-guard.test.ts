@@ -122,6 +122,7 @@ const VERDICTS: Readonly<Record<string, string>> = {
   "POST /admin/switch-profile": "ask",
   "GET /admin/system": "reading",
   "POST /admin/unload-model": "red",
+  "POST /admin/validate-chat-template": "light",
   "GET /auth": "key",
   "GET /config": "reading",
   "GET /config/": "reading",
@@ -142,7 +143,7 @@ test("e2_4_try_it_every_route_of_the_committed_description_has_its_verdict", () 
   const doc = readApiDoc(committed);
   assert.ok(doc !== undefined);
   const found = Object.fromEntries(doc.groups.flatMap((group) => group.routes).map((route) => [route.key, short(route.tryIt)]));
-  assert.equal(Object.keys(VERDICTS).length, 106);
+  assert.equal(Object.keys(VERDICTS).length, 107);
   assert.deepEqual(found, VERDICTS, "a route added, removed or changed needs its verdict written here");
 });
 
