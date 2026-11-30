@@ -114,6 +114,11 @@ impl Segmenter {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_consumed_for_test(&mut self, consumed: u64) {
+        self.endpoint.consumed = consumed;
+    }
+
     /// Index past which all audio has been segmented; the unprocessed tail
     /// of the take is `buffer[self.consumed()..]`.
     #[must_use]

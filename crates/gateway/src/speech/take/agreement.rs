@@ -4,11 +4,9 @@
 mod final_overlap;
 mod projection;
 
-#[expect(unused_imports, reason = "used from milestone 20.8")]
 pub(super) use final_overlap::{
     anchored_final_end, final_transcript_within_limit, range_guided_suffix_prefix_start,
 };
-#[expect(unused_imports, reason = "used from milestone 20.8")]
 pub(super) use projection::{projected_prefix_end, projected_token_end};
 
 /// Bounded work that one range-guided alignment attempt did.

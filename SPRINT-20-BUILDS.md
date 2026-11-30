@@ -18,3 +18,5 @@ tried in Workshop after 20.10.
   When the Gateway starts with such a profile it fetches the speech program and models (checked against their checksums, resumed after a stop) and shows "speech ready" in its status; a failure is logged and the Gateway keeps working. Dictation itself still answers "not ready" until 20.10.
 - **20.7, feature 32 (dictation): Vinnie's sound handling and text logic are in.**
   Turning Workshop's sound into what whisper hears, splitting speech at pauses, and agreeing the fast text over time are ported with their 143 tests; nothing uses them yet, so there is nothing new to try.
+- **20.8, feature 32 (dictation): Vinnie's take logic and the accurate passes are in.**
+  How a spoken stretch is held, corrected by the accurate model and turned into the final words is ported with its 85 tests; nothing uses it yet, so there is nothing new to try.

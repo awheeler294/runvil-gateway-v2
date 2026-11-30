@@ -1,6 +1,7 @@
 //! Tests for whole-window interim revision and accepted-hypothesis retention.
 
 use super::{MAX_PENDING_ACCEPTED_HYPOTHESES, WholeWindowState};
+use crate::speech::take::final_outcome::{FinalRangeOutcome, SkipReason, assemble_completion};
 
 #[test]
 fn s23_7_whole_window_revision_replaces_an_unpromoted_leading_phrase() {
@@ -263,4 +264,21 @@ fn s23_7_pending_accepted_hypotheses_have_an_exact_bound() {
         }
     }
     assert!(state.pending.len() <= MAX_PENDING_ACCEPTED_HYPOTHESES);
+}
+
+#[test]
+fn s23_7_decoded_then_skipped_completion_uses_only_the_disjoint_candidate() {
+    let mut state = WholeWindowState::default();
+    state.next("", 0, 0, 0, 128_000, "draft first");
+    state.next("", 0, 0, 160_000, 256_000, "accepted tail");
+    let accepted = state.accepted_hypotheses(256_000);
+    let outcomes = [
+        FinalRangeOutcome::decoded(0..160_000, "decoded first".to_owned()),
+        FinalRangeOutcome::skipped(160_000..256_000, SkipReason::Silence),
+    ];
+
+    assert_eq!(
+        assemble_completion(&outcomes, &accepted, 256_000),
+        "decoded first accepted tail"
+    );
 }

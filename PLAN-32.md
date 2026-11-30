@@ -43,7 +43,13 @@ again:
   CUDA does (SPEC-QUESTIONS row 72); 20.4: a final worker that cannot
   start returns that error alone; 20.5: the cut-vocabulary warning comes
   once per load and role (row 74), and progress texts say "fast" and
-  "accurate", the approved sketch's words.
+  "accurate", the approved sketch's words. 20.8: Vinnie's replay tests
+  (replay helpers, `replay.rs`, `repeats.rs`, `realtime_forced_windows.rs`,
+  the 9 `scripted-*` fixtures) need the whole session, so they move to
+  20.10 instead of a test-only stand-in session. For 20.10 (from 20.8's
+  review): re-export `agreement::token_spans` from `take.rs` (the old
+  session route uses it); and `Take::new` opens the voice-activity model
+  (blocking), so the session creates its take in `spawn_blocking`.
 - **Order:** the sketch (20.2) is drawn first, so the owner's answer can
   arrive during the port; then 20.1, 20.3 and on in order.
 
@@ -1056,3 +1062,60 @@ Files: new `speech/{audio,guidance,segment,take}.rs` with
 `speech.rs` (the modules; the other unused marks now say 20.10),
 `backend.rs` and `backend/prompt.rs` (the shared prompt limit),
 `engine-tests.rs`, `not-yet-built.txt` (S-23.7's line).
+
+## Done: a take's state and the accurate passes (milestone 20.8)
+
+Built 2026-11-29, test-first (the ported tests failed to build before
+their code came in). Nothing calls it yet (the take and the splitting are
+marked unused until 20.10). Ported from Vinnie's code, the Gateway now has:
+- `speech/take.rs`: the take itself. It opens its own Silero detector from
+  the runtime (a detector that does not open is logged and the take does
+  not start; one that fails mid-take fails the take and keeps the text
+  finalized before). It hands each closed stretch to the accurate passes,
+  gives the interim window (`interim_window`, moved here from 20.7) and the
+  interim snapshot, and completes the text at commit.
+- `take/state.rs` and `state/reconcile.rs`: the settled text, the first
+  failure, and how accurate results are merged: a forced 10-second window
+  waits for the next one and their 8-second overlap is lined up (or
+  estimated, logged as a warning); a natural stretch rewrites the interim
+  text it replaces and keeps up to 5 shown words after it; skipped ranges
+  take the accepted interim text that covers them.
+- `take/final_decode.rs`, `final_outcome.rs`: the accurate pass over one
+  range (skipped under half a second, with no speech heard, or silent) and
+  the completion's assembly.
+- `take/finalization.rs`, `finalization/retry.rs`: the take's accurate-pass
+  task, at most 4 closed stretches queued; more are held in order, and
+  when the 30-second limit would refuse new audio the oldest held stretch
+  is released, its accepted interim text becoming final.
+
+Panics replaced: the two "ordered range must remain resident" panics (a
+closed range's audio no longer held, which never happens since ranges come
+in audio order) now log an error and end the accurate-pass task, as the
+panic did; the take then reports "final transcription pipeline exited" at
+commit, as before. The `debug_assert!` on the forced flush is gone: that
+flush always succeeded, so its never-used failure (`OutcomeCapacity`) went
+too. The runtime always has a final worker (20.5), so the decode no longer
+returns "no worker" and `WorkerUnavailable` went.
+
+Moved to 20.10 (conductor's ruling: they drive a whole session and its
+hypothesis event): the replay and session helpers from
+`stt/api/src/test_fixtures/` (`replay.rs`, `replay-script.rs`,
+`session.rs`, `segment.rs`, the root's session fixture),
+`tests/it/replay.rs`, `replay/repeats.rs`, `realtime_forced_windows.rs`,
+and the 9 `scripted-*` replay fixtures with their saved results. The 2
+`jfk-native*` captures stay out, with `metrics.json` and `baseline.json`.
+
+Left out as unneeded: the take's metrics, `uncommitted_snapshot`,
+`speech_runs`, the budget probe (all for Vinnie's hour run and fixtures);
+the test that a runtime whose detector does not open is refused (20.5 has
+it). 85 tests, all named `s23_7_`.
+
+Files: new `speech/take-tests.rs`, and under `speech/take/`: `state.rs`,
+`state-tests.rs`, `state/{reconcile,alignment-tests,adversaries-tests,live_prefix-tests,rewrite-tests}.rs`,
+`final_decode.rs`, `final_outcome.rs`, `finalization.rs`,
+`finalization-tests.rs`, `finalization/{retry,release-tests,short-tests,speech-tests}.rs`,
+`detector-tests.rs`, `interim-tests.rs`. Changed: `speech/take.rs`,
+`take/interim.rs`, `take/agreement.rs` (marks removed),
+`take/window-tests.rs` (the moved window test), `speech/segment.rs` (a
+test-only setter), `speech.rs` (marks now say 20.10),
+`not-yet-built.txt` (S-23.7's line).

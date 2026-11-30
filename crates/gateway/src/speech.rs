@@ -29,10 +29,10 @@ mod realtime;
 mod routes;
 #[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod runtime;
-#[expect(dead_code, reason = "used from milestone 20.8")]
+#[expect(dead_code, reason = "used from milestone 20.10")]
 mod segment;
 mod stand_in;
-#[expect(dead_code, reason = "used from milestone 20.8")]
+#[expect(dead_code, reason = "used from milestone 20.10")]
 mod take;
 #[expect(dead_code, reason = "the sessions use the rest from milestone 20.10")]
 mod whisper;
