@@ -3,7 +3,8 @@
 // no call and no page: the sheet's states ("Loading the cloud model
 // sheet…", no sheet with Refresh, "Refreshing…"), "Sheet generated …",
 // the kind chips with the number of providers of each kind, the provider
-// rows (decision 451: Anthropic offered since 16.13, Gemini offered), and
+// rows (decision 451: Anthropic and Google Gemini offered in their own
+// formats, decisions 477 and 627), and
 // the chosen provider's panel: tier, count, "live" or "stale" (decision
 // 457), the stale note, the type and family boxes, "＋ Add selected (<n>
 // of <m>)", "✓ Key set" with Remove, and its models newest first with

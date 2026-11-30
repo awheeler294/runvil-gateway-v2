@@ -5,9 +5,12 @@
 //! answered with [`REPLY`] on `POST <any>/chat/completions`; and
 //! [`ANTHROPIC_ID`] ("Anthropic", no OpenAI-style address: the page connects
 //! it in its own format, decision 477), answered on `POST <any>/messages`
-//! as Anthropic answers, with [`ANTHROPIC_TEXT`]. Both connections'
-//! addresses (the fake's) are written into `gateway.toml` by hand, with no
-//! key and no models (S-16.24).
+//! as Anthropic answers, with [`ANTHROPIC_TEXT`]; and [`GEMINI_ID`]
+//! ("Google Gemini", which the page connects in Google's own format,
+//! decision 627), answered on `POST <any>/models/<model>:streamGenerateContent`
+//! as Google answers, with [`GEMINI_TEXT`]. Every connection's address (the
+//! fake's) is written into `gateway.toml` by hand, with no key and no
+//! models (S-16.24).
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -31,6 +34,12 @@ pub(crate) const ANTHROPIC_ID: &str = "anthropic";
 /// The pieces of the fake Anthropic's answer (`text_delta` when streamed).
 const ANTHROPIC_TEXT: [&str; 2] = ["Hello from ", "the fake Anthropic."];
 
+/// Google Gemini's name in the sheet and in the built-in list (S-16.25).
+pub(crate) const GEMINI_ID: &str = "gemini";
+
+/// The pieces of the fake Gemini's answer (one event each when streamed).
+const GEMINI_TEXT: [&str; 2] = ["Hello from ", "the fake Gemini."];
+
 /// How long the fake provider may take to say where it listens, and to
 /// stop once its input ends.
 const PROVIDER_WAIT: Duration = Duration::from_secs(20);
@@ -52,8 +61,10 @@ fn sheet_model(id: &str, display_name: &str, family: &str, context: u64) -> serd
 }
 
 /// The cloud model sheet the fake provider serves (S-16.29, C-14.1): the
-/// OpenAI-style provider at `base_url` with one chat model of 128K, and
-/// Anthropic with one Claude model of 200K and no OpenAI-style address.
+/// OpenAI-style provider at `base_url` with one chat model of 128K,
+/// Anthropic with one Claude model of 200K and no OpenAI-style address, and
+/// Google Gemini with one model of 1M and Google's OpenAI-style address,
+/// which the page no longer sends.
 pub(crate) fn sheet_text(base_url: &str) -> String {
     let at = "2026-11-26T00:00:00Z";
     serde_json::json!({
@@ -71,6 +82,13 @@ pub(crate) fn sheet_text(base_url: &str) -> String {
                 "fetched_at": at, "openai_base_url": null,
                 "env_vars": [{"name": "ANTHROPIC_API_KEY", "role": "key", "default": null}],
                 "models": [sheet_model("claude-test-1", "Claude Test 1", "claude", 200_000)]
+            },
+            GEMINI_ID: {
+                "display_name": "Google Gemini", "tier": "prime", "status": "ok",
+                "fetched_at": at,
+                "openai_base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+                "env_vars": [{"name": "GEMINI_API_KEY", "role": "key", "default": null}],
+                "models": [sheet_model("gemini-test-1", "Gemini Test 1", "gemini", 1_048_576)]
             }
         }
     })
@@ -141,6 +159,7 @@ impl FakeProvider {
         let settings = serde_json::json!({
             "reply": REPLY,
             "anthropic": {"text": ANTHROPIC_TEXT},
+            "gemini": {"text": GEMINI_TEXT},
             "rules": [{
                 "method": "GET", "path_prefix": "/sheet.json", "status": 200,
                 "headers": {"content-type": "application/json"},
@@ -165,11 +184,11 @@ impl FakeProvider {
         format!("{}/sheet.json", self.url)
     }
 
-    /// Writes both connections' address (the fake's) into `home`'s
+    /// Writes every connection's address (the fake's) into `home`'s
     /// `gateway.toml`, as an owner writes a local server's by hand
     /// (S-16.24), with no key and no models: the page connects them.
-    /// Anthropic's is in its own format, so the page sends no address and
-    /// the Gateway keeps this one (decision 449).
+    /// Anthropic's and Gemini's are in their own formats, so the page sends
+    /// no address and the Gateway keeps these (decision 449).
     pub(crate) fn write_by_hand(&self, home: &TestHome) -> Result<(), HarnessError> {
         let settings = settings_path(home);
         let text = std::fs::read_to_string(&settings)
@@ -177,7 +196,8 @@ impl FakeProvider {
         let base_url = self.base_url();
         let text = format!(
             "{text}\n[[endpoint]]\nid = \"{PROVIDER_ID}\"\nprotocol = \"openai\"\nbase_url = \"{base_url}\"\n\
-             \n[[endpoint]]\nid = \"{ANTHROPIC_ID}\"\nprotocol = \"anthropic\"\nbase_url = \"{base_url}\"\n"
+             \n[[endpoint]]\nid = \"{ANTHROPIC_ID}\"\nprotocol = \"anthropic\"\nbase_url = \"{base_url}\"\n\
+             \n[[endpoint]]\nid = \"{GEMINI_ID}\"\nprotocol = \"gemini\"\nbase_url = \"{base_url}\"\n"
         );
         std::fs::write(&settings, text).map_err(|source| io_error("write", &settings, source))
     }
@@ -212,7 +232,7 @@ impl FakeProvider {
 
 #[cfg(test)]
 mod tests {
-    use super::{ANTHROPIC_ID, PROVIDER_ID, sheet_text};
+    use super::{ANTHROPIC_ID, GEMINI_ID, PROVIDER_ID, sheet_text};
 
     #[test]
     fn the_fake_sheet_names_the_fake_providers_address_and_anthropic() {
@@ -230,5 +250,9 @@ mod tests {
         );
         assert_eq!(anthropic["models"][0]["id"], "claude-test-1");
         assert!(anthropic["models"][0]["context_window"].as_u64().unwrap() >= 32_768);
+        assert_eq!(
+            sheet["providers"][GEMINI_ID]["models"][0]["id"],
+            "gemini-test-1"
+        );
     }
 }

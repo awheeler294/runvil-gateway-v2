@@ -12,8 +12,9 @@
 //! One module per part: `setup.rs` (the Gateway and fake each test
 //! starts), `sending.rs` (what Google receives, the key only inside the
 //! endpoint's place), `replies.rs` (the translated answers), `failures.rs`
-//! (S-16.21's errors) and `limits.rs` (the time limits, and the key kept
-//! out of the log).
+//! (S-16.21's errors), `limits.rs` (the time limits, and the key kept out
+//! of the log) and `connect.rs` (Gemini connected as the page connects it,
+//! milestone 21.3).
 
 #[cfg(test)]
 #[path = "online_gemini/setup.rs"]
@@ -34,3 +35,7 @@ mod failures;
 #[cfg(test)]
 #[path = "online_gemini/limits.rs"]
 mod limits;
+
+#[cfg(test)]
+#[path = "online_gemini/connect.rs"]
+mod connect;

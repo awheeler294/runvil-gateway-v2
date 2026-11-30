@@ -683,31 +683,16 @@
   }
 
   // src/services/providers.ts
-  var OFFER_GEMINI = true;
-  var GEMINI_HOST = "generativelanguage.googleapis.com";
-  function isGemini(provider) {
-    if (provider.name === "gemini") {
-      return true;
-    }
-    try {
-      return provider.openaiBaseUrl !== null && new URL(provider.openaiBaseUrl).hostname === GEMINI_HOST;
-    } catch {
-      return false;
-    }
-  }
+  var OWN_FORMATS = ["anthropic", "gemini"];
   function formatOf(provider, supported) {
     const listed = Object.hasOwn(supported, provider.name) ? supported[provider.name] : void 0;
-    return typeof listed === "string" ? listed : provider.name === "anthropic" ? "anthropic" : "openai";
+    return typeof listed === "string" ? listed : OWN_FORMATS.includes(provider.name) ? provider.name : "openai";
   }
   function ownFormat(provider, supported) {
-    return formatOf(provider, supported) === "anthropic";
+    return OWN_FORMATS.includes(formatOf(provider, supported));
   }
-  function offerOf(provider, supported, choices = { offerGemini: OFFER_GEMINI }) {
-    if (isGemini(provider)) {
-      return choices.offerGemini ? "offered" : "hidden";
-    }
-    const format = formatOf(provider, supported);
-    return format === "openai" || format === "anthropic" || provider.openaiBaseUrl !== null ? "offered" : "hidden";
+  function offerOf(provider, supported) {
+    return formatOf(provider, supported) === "openai" || ownFormat(provider, supported) || provider.openaiBaseUrl !== null ? "offered" : "hidden";
   }
   function dateOf(model) {
     return model.releasedAt !== null && /^\d{4}-\d{2}-\d{2}/.test(model.releasedAt) ? model.releasedAt : null;

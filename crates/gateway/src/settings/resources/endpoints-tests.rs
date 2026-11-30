@@ -80,8 +80,8 @@ fn s16_25_the_built_in_list_has_fifteen_providers_sorted_by_hand() {
         gemini,
         &(
             "gemini",
-            "openai",
-            "https://generativelanguage.googleapis.com/v1beta/openai"
+            "gemini",
+            "https://generativelanguage.googleapis.com/v1beta"
         )
     );
     let anthropic = BUILT_IN
@@ -197,6 +197,30 @@ fn s16_27_s16_32_a_listed_provider_is_connected_with_its_key_and_models() {
     let sent = body(json!({"api_key": "k"}));
     connect(&mut doc, sent, &given("anthropic", &disk, KeyNow::Missing)).unwrap();
     assert_eq!(doc["endpoint"][0]["protocol"], "anthropic");
+    // Google Gemini in its own format, at its own address (decision 627).
+    let mut doc = Map::new();
+    let sent = body(json!({"api_key": "k"}));
+    connect(&mut doc, sent, &given("gemini", &disk, KeyNow::Missing)).unwrap();
+    assert_eq!(
+        doc["endpoint"],
+        json!([{"id": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta",
+            "api_key": "k", "protocol": "gemini"}])
+    );
+}
+
+/// Decisions 449 and 627: a Gemini connection saved the OpenAI way keeps
+/// its address and format when models or a new key are added.
+#[test]
+fn s16_27_d449_a_gemini_connection_saved_the_openai_way_keeps_working() {
+    let address = "https://generativelanguage.googleapis.com/v1beta/openai";
+    let disk = object(json!({"endpoint": [{"id": "gemini", "base_url": address}]}));
+    let mut doc = disk.clone();
+    let sent = body(json!({"api_key": "new-key", "models": [{"upstream": "g", "context": 8192}]}));
+    connect(&mut doc, sent, &given("gemini", &disk, KeyNow::Set)).unwrap();
+    assert_eq!(
+        doc["endpoint"],
+        json!([{"id": "gemini", "base_url": address, "api_key": "new-key"}])
+    );
 }
 
 #[test]

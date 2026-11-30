@@ -9,14 +9,16 @@
 // Then the same for Anthropic (milestone 16.13, feature 29a part 29a-2;
 // decision 477): connected with its key and models only, no address, so
 // the Gateway keeps the connection's own address in Anthropic's format;
-// a streamed chat gets the fake Anthropic's answer, translated.
+// a streamed chat gets the fake Anthropic's answer, translated. Then the
+// same for Google Gemini in Google's own format (milestone 21.3, decision
+// 627): the sheet's OpenAI-style address is not sent.
 //
 // The fake provider is on this computer, and S-16.24 refuses such an
 // address from a route unless that connection's address is already in
 // gateway.toml, written by hand. So the harness writes the connection's
 // address (no key, no models) into gateway.toml once the Gateway is live,
 // as an owner writes a local server's by hand (`browser-gateway
-// --fake-provider`; the conductor's OK, 2026-11-26), for both providers. The Gateway does not
+// --fake-provider`; the conductor's OK, 2026-11-26), for every provider. The Gateway does not
 // read the file again by itself, so the connection is not in effect and
 // the page still asks for its key, as for any provider not yet connected.
 
@@ -25,7 +27,7 @@ import { basename, join } from "node:path";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./harness/fixtures.ts";
-import { FAKE_ANTHROPIC_REPLY, FAKE_REPLY, type FakeProvider, type TestGateway, filesHolding, providerRequests } from "./harness/gateway.ts";
+import { FAKE_ANTHROPIC_REPLY, FAKE_GEMINI_REPLY, FAKE_REPLY, type FakeProvider, type TestGateway, filesHolding, providerRequests } from "./harness/gateway.ts";
 import { type Opened, type Root, inBrowser } from "./harness/open.ts";
 
 /** The typed test key, looked for everywhere it must never be. */
@@ -42,6 +44,12 @@ const ANTHROPIC_KEY = "sk-ant-test-key-end-to-end-9Lp3";
 
 /** Anthropic's model as the Gateway names it once added. */
 const ANTHROPIC_MODEL = "anthropic/claude-test-1";
+
+/** The key typed for Google Gemini. */
+const GEMINI_KEY = "AIza-test-key-end-to-end-5Tn8";
+
+/** Gemini's model as the Gateway names it once added. */
+const GEMINI_MODEL = "gemini/gemini-test-1";
 
 /** How long the cloud model sheet may take to arrive from the fake provider. */
 const SHEET_WAIT_MS = 30_000;
@@ -267,6 +275,62 @@ test("s20_19_s20_20_s16_27_s16_25_anthropic_connected_on_the_page_answers_a_stre
   expect(JSON.parse(sent[0]?.body ?? "null")).toMatchObject({ model: "claude-test-1", stream: true });
   await keyNowhere(page, opened, calls, logged, ANTHROPIC_KEY, "anthropic");
   const scanned = filesHolding(gateway.root, ANTHROPIC_KEY, [join(provider.root, "requests.jsonl")]);
+  expect(scanned.holding, "never in the Gateway's files in plain text").toEqual([]);
+  expect(opened.errors.filter((error) => !error.includes("Failed to load resource"))).toEqual([]);
+});
+
+test("s20_19_s20_20_s16_27_s16_25_google_gemini_connected_on_the_page_answers_a_streamed_chat_in_its_own_format", async ({ page, providerGateway }) => {
+  const gateway = providerGateway;
+  const provider = providerOf(gateway);
+  const logged: string[] = [];
+  page.on("console", (message) => logged.push(message.text()));
+  const calls = recordCalls(page);
+  const opened = await inBrowser(page, gateway);
+  const { root } = opened;
+
+  // Remote, "＋ Add a model", Google Gemini.
+  await root.locator(".rv-rail-item", { hasText: "Remote" }).click();
+  await root.locator(".rv-remote-add").click();
+  const row = rows(root).filter({ hasText: "Google Gemini" });
+  await expect(row).toBeVisible({ timeout: SHEET_WAIT_MS });
+  await row.locator("button").click();
+
+  // Tick the model, "＋ Add selected", the key box, Connect.
+  await models(root).filter({ hasText: "Gemini Test 1" }).locator("input").check();
+  await panel(root).locator(".rv-prov-add").click();
+  await expect(panel(root).locator(".rv-prov-message")).toHaveCount(0);
+  await expect(keyBox(root).locator(".rv-prov-kf-label")).toHaveText("Google Gemini API key");
+  await keyInput(root).fill(GEMINI_KEY);
+  await keyBox(root).locator(".rv-prov-connect").click();
+
+  // Staged with the key and the model only: not the sheet's OpenAI-style address (decision 627).
+  await expect(keyBox(root)).toHaveCount(0);
+  await expect(root.locator(".rv-cbar")).toBeVisible();
+  const connect = calls.find((call) => call.method === "POST" && new URL(call.url).pathname === "/admin/endpoints/gemini");
+  expect(JSON.parse(connect?.body ?? "null")).toEqual({ api_key: GEMINI_KEY, models: ["gemini-test-1"] });
+
+  // Apply: "Settings applied", "✓ Key set", "✓ Added", and the model on the Remote page.
+  await root.locator(".rv-cbar-apply").click();
+  await expect(root.locator(".rv-notice.rv-success .rv-notice-text")).toHaveText("Settings applied");
+  await expect(root.locator(".rv-notice.rv-error")).toHaveCount(0);
+  await expect(panel(root).locator(".rv-prov-keyset")).toHaveText("✓ Key set");
+  await expect(models(root).filter({ hasText: "Gemini Test 1" }).locator(".rv-prov-added")).toHaveText("✓ Added");
+  await root.locator(".rv-back").click();
+  await expect(root.locator(".rv-remote-model", { hasText: GEMINI_MODEL }).locator(".rv-remote-sub")).toHaveText("gemini · key set");
+
+  // From the test: listed, and a streamed chat gets the fake Gemini's answer, translated.
+  const listed = await program(gateway, "GET", "/v1/models");
+  expect((listed.json["data"] as { id: string }[]).map((one) => one.id)).toContain(GEMINI_MODEL);
+  const chat = await streamed(gateway, GEMINI_MODEL);
+  expect(chat).toEqual({ status: 200, text: FAKE_GEMINI_REPLY, done: true });
+
+  // The fake Gemini got Google's own format with the typed key only as `x-goog-api-key`; the key went nowhere else.
+  const sent = providerRequests(provider).filter((one) => one.method === "POST" && one.target.includes("/models/"));
+  expect(sent.map((one) => [one.target, one.headers["x-goog-api-key"], one.headers["authorization"]])).toEqual([
+    ["/v1/models/gemini-test-1:streamGenerateContent?alt=sse", GEMINI_KEY, undefined],
+  ]);
+  await keyNowhere(page, opened, calls, logged, GEMINI_KEY, "gemini");
+  const scanned = filesHolding(gateway.root, GEMINI_KEY, [join(provider.root, "requests.jsonl")]);
   expect(scanned.holding, "never in the Gateway's files in plain text").toEqual([]);
   expect(opened.errors.filter((error) => !error.includes("Failed to load resource"))).toEqual([]);
 });

@@ -34,13 +34,16 @@ use crate::settings::online::{address, is_nearby};
 use crate::settings::view::secrets::{STARS, Status};
 
 /// The built-in list of providers (S-16.25): `id`, `protocol`, `base_url`.
+/// Google Gemini connects in its own format at its own address (the
+/// owner's decision 627); one saved the OpenAI way keeps its own address
+/// and format (decision 449).
 pub(crate) const BUILT_IN: [(&str, &str, &str); 15] = [
     ("openai", "openai", "https://api.openai.com/v1"),
     ("anthropic", "anthropic", "https://api.anthropic.com/v1"),
     (
         "gemini",
-        "openai",
-        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "gemini",
+        "https://generativelanguage.googleapis.com/v1beta",
     ),
     ("openrouter", "openai", "https://openrouter.ai/api/v1"),
     ("groq", "openai", "https://api.groq.com/openai/v1"),

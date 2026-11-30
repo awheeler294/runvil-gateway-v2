@@ -71,7 +71,7 @@ const SHEET: SheetView = {
 };
 
 const EFFECT: Effect = {
-  supported: { anthropic: "anthropic", openai: "openai", gemini: "openai" },
+  supported: { anthropic: "anthropic", openai: "openai", gemini: "gemini" },
   rows: [{ id: "openai", status: "set", models: [{ upstream: "gpt-4.1-nano" }] }],
 };
 
@@ -134,7 +134,7 @@ test("s20_19_nothing_chosen_shows_select_a_provider", () => {
   assert.equal(SELECT_TEXT, "Pick a provider on the left to see its models and add it.");
   assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "anthropic" }).panel?.displayName, "Anthropic", "Anthropic can be chosen (16.13)");
   const own: SheetView = { ...SHEET, sheet: { generatedAt: "2026-11-24T19:03:46Z", providers: [provider("skyai", [model("sky")], { openaiBaseUrl: null })] } };
-  const unreachable = providersView(own, { ...EFFECT, supported: { skyai: "gemini" } }, { ...NONE, selected: "skyai" });
+  const unreachable = providersView(own, { ...EFFECT, supported: { skyai: "skyformat" } }, { ...NONE, selected: "skyai" });
   assert.deepEqual([unreachable.rows, unreachable.panel], [[], null], "a provider the Gateway can't talk to at all is hidden");
   assert.equal(providersView(SHEET, EFFECT, { ...NONE, selected: "gone" }).panel, null);
 });

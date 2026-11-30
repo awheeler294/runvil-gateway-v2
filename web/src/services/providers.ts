@@ -1,6 +1,6 @@
 // The plain rules of Add a model, Remote (S-20.19, S-20.20, S-16.32): which
-// providers the page offers (decision 451; Anthropic, in its own format,
-// since 16.13, decision 477), a
+// providers the page offers (decision 451; Anthropic and Google Gemini in
+// their own formats, decisions 477 and 627), a
 // provider's models newest first, its type and family boxes, snapshot
 // groups, "✓ Added" and "✓ Key set" as in effect, what "connected" means
 // (decision 452), and the connect's body. No call and no page.
@@ -12,68 +12,45 @@ import { KINDS } from "./sheet-words.ts";
 export type Model = SheetModel;
 export type Provider = SheetProvider;
 
-/**
- * Whether Google Gemini is offered now, connected at its OpenAI-style
- * address (S-16.25): offered, the owner's answer to PLAN-34a.md question 3
- * (decision 477).
- */
-export const OFFER_GEMINI = true;
-
-/** The choice above, for the tests to try either answer. */
-export interface OfferChoices {
-  readonly offerGemini: boolean;
-}
-
 /** How a provider is listed: offered, or left out. */
 export type Offer = "offered" | "hidden";
 
-/** Google's OpenAI-style address's host (S-16.25). */
-const GEMINI_HOST = "generativelanguage.googleapis.com";
-
-/** Whether `provider` is Google Gemini: by its name, or its OpenAI-style address. */
-function isGemini(provider: Provider): boolean {
-  if (provider.name === "gemini") {
-    return true;
-  }
-  try {
-    return provider.openaiBaseUrl !== null && new URL(provider.openaiBaseUrl).hostname === GEMINI_HOST;
-  } catch {
-    return false;
-  }
-}
+/**
+ * The formats the Gateway speaks besides OpenAI's, each connected at the
+ * provider's built-in address (Anthropic, decision 477; Google Gemini,
+ * decision 627).
+ */
+const OWN_FORMATS: readonly string[] = ["anthropic", "gemini"];
 
 /**
  * The format of `provider`'s built-in connection (`supported`, S-16.25):
- * Anthropic's also known by name before the connections are read; a
- * provider not in the list connects the OpenAI way. Only the list's own
- * entries count (a provider named `constructor` is not in it).
+ * Anthropic's and Gemini's also known by name before the connections are
+ * read; a provider not in the list connects the OpenAI way. Only the
+ * list's own entries count (a provider named `constructor` is not in it).
  */
 export function formatOf(provider: Provider, supported: Readonly<Record<string, string>>): string {
   const listed = Object.hasOwn(supported, provider.name) ? supported[provider.name] : undefined;
-  return typeof listed === "string" ? listed : provider.name === "anthropic" ? "anthropic" : "openai";
+  return typeof listed === "string" ? listed : OWN_FORMATS.includes(provider.name) ? provider.name : "openai";
 }
 
-/** Whether `provider` connects in Anthropic's own format, at its built-in address (decision 477). */
+/** Whether `provider` connects in a format of its own the Gateway speaks, at its built-in address. */
 function ownFormat(provider: Provider, supported: Readonly<Record<string, string>>): boolean {
-  return formatOf(provider, supported) === "anthropic";
+  return OWN_FORMATS.includes(formatOf(provider, supported));
 }
 
 /**
- * How `provider` is listed (decision 451, 16.13): every provider of the
- * sheet the page can connect. Anthropic is offered in its own format
- * (decision 477, question 1); Gemini at its OpenAI-style address (decision
- * 482). A provider whose built-in format is OpenAI's stays listed with no
- * OpenAI-style address, and is refused when added (S-16.32). One whose
- * built-in format is another of its own is offered the OpenAI way when the
- * sheet gives an OpenAI-style address, else left out: the Gateway can't
- * talk to it at all.
+ * How `provider` is listed (decision 451): every provider of the sheet the
+ * page can connect. Anthropic and Gemini are offered in their own formats
+ * (decisions 477, 627). A provider whose built-in format is OpenAI's stays
+ * listed with no OpenAI-style address, and is refused when added
+ * (S-16.32). One whose built-in format is another the Gateway doesn't
+ * speak is offered the OpenAI way when the sheet gives an OpenAI-style
+ * address, else left out (decision 482).
  */
-export function offerOf(provider: Provider, supported: Readonly<Record<string, string>>, choices: OfferChoices = { offerGemini: OFFER_GEMINI }): Offer {
-  if (isGemini(provider)) {
-    return choices.offerGemini ? "offered" : "hidden";
-  }
-  const format = formatOf(provider, supported);
-  return format === "openai" || format === "anthropic" || provider.openaiBaseUrl !== null ? "offered" : "hidden";
+export function offerOf(provider: Provider, supported: Readonly<Record<string, string>>): Offer {
+  return formatOf(provider, supported) === "openai" || ownFormat(provider, supported) || provider.openaiBaseUrl !== null
+    ? "offered"
+    : "hidden";
 }
 
 /** A release date's text when it is one (`YYYY-MM-DD`), else `null`. */
@@ -238,11 +215,11 @@ export type ConnectStep =
  * S-16.32): a provider already connected (decision 452) gets only the
  * models; otherwise a provider with no OpenAI-style address is refused at
  * once, the key box opens (`key` null), an empty key is refused, and a
- * typed key goes with the address and the models. Anthropic (its built-in
- * format in `supported`) needs no OpenAI-style address and is sent none,
- * so the Gateway connects it at its own address in its own format
- * (decision 477, question 1). Only the provider's own models are sent,
- * each once.
+ * typed key goes with the address and the models. Anthropic and Gemini
+ * (their built-in formats in `supported`) need no OpenAI-style address
+ * and are sent none, so the Gateway connects them at their own addresses
+ * in their own formats (decisions 477, 627). Only the provider's own
+ * models are sent, each once.
  */
 export function connectStep(
   provider: Provider,

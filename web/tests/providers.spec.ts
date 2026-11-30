@@ -48,7 +48,7 @@ const SHEET: Json = {
 
 const ENDPOINTS: Json = {
   revision: "r1",
-  supported: { anthropic: "anthropic", openai: "openai", gemini: "openai" },
+  supported: { anthropic: "anthropic", openai: "openai", gemini: "gemini" },
   endpoints: [
     { id: "openai", protocol: "openai", base_url: "https://api.openai.com/v1", status: "set", hint: "sk-…7f3a", models: [{ name: "openai/gpt-4.1-nano", upstream: "gpt-4.1-nano" }] },
   ],

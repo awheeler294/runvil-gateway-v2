@@ -75,7 +75,7 @@ fn s16_25_s16_26_e1_1_s2_12_the_list_shows_connections_in_effect_without_keys() 
     let supported = body["supported"].as_object().unwrap();
     assert_eq!(supported.len(), 15);
     assert_eq!(supported["anthropic"], "anthropic");
-    assert_eq!(supported["gemini"], "openai");
+    assert_eq!(supported["gemini"], "gemini");
     let ids: Vec<&String> = supported.keys().collect();
     let mut sorted = ids.clone();
     sorted.sort();

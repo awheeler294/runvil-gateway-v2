@@ -11,7 +11,6 @@ import { test } from "node:test";
 import {
   EMPTY_KEY,
   KEY_NOTE,
-  OFFER_GEMINI,
   type Model,
   type Provider,
   canRemove,
@@ -64,24 +63,21 @@ function provider(name: string, extra: Partial<Provider> = {}): Provider {
   };
 }
 
-const SUPPORTED = { anthropic: "anthropic", gemini: "openai", groq: "openai", openai: "openai" };
+const SUPPORTED = { anthropic: "anthropic", gemini: "gemini", groq: "openai", openai: "openai" };
 
 test("s20_19_s16_25_d477_providers_offered_anthropic_included", () => {
-  assert.equal(OFFER_GEMINI, true, "the owner's answer to question 3 (decision 477)");
   assert.equal(offerOf(provider("groq"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("openai"), SUPPORTED), "offered");
   assert.equal(offerOf(provider("examplelabs", { openaiBaseUrl: null }), SUPPORTED), "offered", "listed, refused when added");
   assert.equal(offerOf(provider("anthropic"), SUPPORTED), "offered", "Anthropic, in its own format (16.13)");
   assert.equal(offerOf(provider("anthropic", { openaiBaseUrl: null }), SUPPORTED), "offered", "it needs no OpenAI-style address");
   assert.equal(offerOf(provider("anthropic"), {}), "offered", "known by name before the endpoints are read");
-  assert.equal(offerOf(provider("gemini"), SUPPORTED), "offered");
   const google = provider("google", { openaiBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/" });
   assert.equal(offerOf(google, {}), "offered");
-  assert.equal(offerOf(google, {}, { offerGemini: false }), "hidden");
-  assert.equal(offerOf(provider("gemini"), SUPPORTED, { offerGemini: false }), "hidden");
+  assert.equal(offerOf(provider("gemini", { openaiBaseUrl: null }), SUPPORTED), "offered", "in its own format (decision 627)");
   // A format of its own the page can't connect, with an OpenAI-style address: offered the OpenAI way (decision 482).
-  assert.equal(offerOf(provider("skyai"), { skyai: "gemini" }), "offered");
-  assert.equal(offerOf(provider("skyai", { openaiBaseUrl: null }), { skyai: "gemini" }), "hidden", "the Gateway can't talk to it at all");
+  assert.equal(offerOf(provider("skyai"), { skyai: "skyformat" }), "offered");
+  assert.equal(offerOf(provider("skyai", { openaiBaseUrl: null }), { skyai: "skyformat" }), "hidden", "the Gateway can't talk to it at all");
 });
 
 test("s20_19_models_newest_first_with_undated_ones_last_in_sheet_order", () => {
@@ -232,6 +228,25 @@ test("s20_20_s16_27_s16_25_d477_anthropic_connects_in_its_own_format_with_no_add
   assert.deepEqual(connectStep(anthropic, ["claude-b"], true, null, SUPPORTED), { kind: "send", id: "anthropic", body: { models: ["claude-b"] } });
 });
 
+test("s20_20_s16_27_s16_25_d627_gemini_connects_in_its_own_format_with_no_address", () => {
+  const gemini = provider("gemini", {
+    displayName: "Google Gemini",
+    openaiBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    models: [model("gemini-a"), model("gemini-b")],
+  });
+  assert.deepEqual(connectStep(gemini, ["gemini-a"], false, null, SUPPORTED), { kind: "ask-key" });
+  for (const supported of [SUPPORTED, {}]) {
+    assert.deepEqual(
+      connectStep(gemini, ["gemini-b", "gemini-a"], false, "AIza-1", supported),
+      { kind: "send", id: "gemini", body: { api_key: "AIza-1", models: ["gemini-b", "gemini-a"] } },
+      "the sheet's OpenAI-style address is not sent; known by name with no list",
+    );
+  }
+  assert.equal(formatOf(gemini, {}), "gemini");
+  // A connection saved the OpenAI way keeps its own address and format: only the models are sent (decision 449).
+  assert.deepEqual(connectStep(gemini, ["gemini-b"], true, null, SUPPORTED), { kind: "send", id: "gemini", body: { models: ["gemini-b"] } });
+});
+
 test("s20_19_s16_25_only_real_entries_of_the_built_in_list_count", () => {
   for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
     assert.equal(formatOf(provider(name), {}), "openai", name);
@@ -247,7 +262,7 @@ test("s20_19_s16_25_only_real_entries_of_the_built_in_list_count", () => {
 
 test("s20_20_s16_32_d482_a_provider_with_its_own_format_and_an_openai_style_address_connects_the_openai_way", () => {
   const sky = provider("skyai", { displayName: "Sky AI", openaiBaseUrl: "https://sky.example/v1beta/openai", models: [model("sky-pro")] });
-  const supported = { skyai: "gemini" };
+  const supported = { skyai: "skyformat" };
   assert.equal(offerOf(sky, supported), "offered");
   assert.deepEqual(connectStep(sky, ["sky-pro"], false, "k1", supported), {
     kind: "send",

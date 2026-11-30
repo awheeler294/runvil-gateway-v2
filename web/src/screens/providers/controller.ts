@@ -10,8 +10,9 @@
 // into the call's body, S-20.29); a refusal shows under the key box when it
 // is open, else as a red notice (decision 455); a provider with no
 // OpenAI-style address is refused at once in the panel (S-16.32, as the
-// approved sketch draws it), except Anthropic, connected in its own format
-// with no address sent (16.13, decision 477); Remove asks first. One staging at a time.
+// approved sketch draws it), except Anthropic and Google Gemini, connected
+// in their own formats with no address sent (decisions 477, 627); Remove
+// asks first. One staging at a time.
 // Closing the screen stops every watch, so no timer is left running
 // (OVERNIGHT-DECISIONS.md, entry 3).
 

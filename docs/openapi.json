@@ -2758,7 +2758,7 @@
                     "anthropic": "anthropic",
                     "cohere": "openai",
                     "deepseek": "openai",
-                    "gemini": "openai",
+                    "gemini": "gemini",
                     "groq": "openai",
                     "meta": "openai",
                     "minimax": "openai",

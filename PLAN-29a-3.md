@@ -366,3 +366,31 @@ gone; S-16.6 keeps embeddings and rerank; S-16.20 keeps the request id
 
 Left: 21.3 (Gemini on the Remote page); the Notepad build to try is the
 conductor's.
+
+## Done: 29a-3 (c), Gemini on the Remote page (milestone 21.3)
+
+What the Gateway now does: Google Gemini's built-in connection is Google's
+own format at `https://generativelanguage.googleapis.com/v1beta` (decision
+627), so `GET /admin/endpoints` shows `supported.gemini` as `gemini`. On
+the Remote page, "＋ Add a model", Google Gemini, Connect sends only the
+typed key and the ticked models (as for Anthropic); the Gateway connects it
+at its own address in Google's format. A Gemini connection already saved
+the OpenAI way keeps its own address and format: adding models or a new
+key changes neither (decision 449; tested). `OFFER_GEMINI` and its special
+case are gone. No new screen or control. An outside program that posts a
+`base_url` for `gemini` to the connect route now gets protocol `gemini` at
+that address (S-16.27 step 2 with the new built-in list; SPEC-QUESTIONS
+row 85).
+
+Files: `settings/resources/endpoints.rs` (the built-in list) and its tests,
+`settings/examples/list_endpoints.json`, `docs/openapi.json` (regenerated);
+`web/src/services/providers.ts` and its unit tests,
+`web/src/screens/providers/view.test.ts`, `web/dist` (rebuilt); the browser
+harness's fake (`browser-gateway/fake_provider.rs`: Google Gemini in its
+sheet, its address written by hand) and `web/tests/harness/gateway.ts`; a
+new browser test in `web/tests/connect-end-to-end.spec.ts`, the mock's
+`supported` in `web/tests/providers.spec.ts`; outside tests
+`tests/config/endpoints.rs` and new `tests/online_gemini/connect.rs`.
+
+Left: the release build to try (the conductor's), and the browser tests
+(run by the conductor).
