@@ -153,9 +153,8 @@ rules still apply to it (dictation only).
 
 ## Waiting for the owner
 
-1. Send the share kit to Vinnie (SPRINT-22-BUILDS.md, "The share kit"):
-   the zip plus the SHA-256 line in the message. Trying it yourself first
-   is optional; only you run it on a real install.
+1. (Settled, the owner, 2026-11-30: the share kit is not sent; its code
+   and zip stay as they are.)
 2. Features 13, 16 to 20, 23 and 24 (sprints 24 to 27) also hold about 50
    items the old Gateway didn't have: with their feature, or after sprint
    27? Recommended: with their feature.
