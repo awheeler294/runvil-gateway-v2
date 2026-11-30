@@ -2,8 +2,54 @@
 // More of the Gateway's named shapes (E-2.1), split from api.ts for the
 // 500-line limit and exported from there.
 
-import type { Card, Cpu, Disk } from "./api.ts";
+import type { Card, Cpu, Disk, DryRunAnswer } from "./api.ts";
+import type { NamedEntry } from "./api-2.ts";
 import type { Ram } from "./api-3.ts";
+
+/** One entry (E-1.13). */
+export interface SttModel {
+  revision: string;
+  stt_model: NamedEntry;
+  running: Record<string, unknown> | null;
+}
+
+/** A removal's answers, for the OpenAPI document only. */
+export type SttModelRemoveResult = SttModelRemovedStaged | DryRunAnswer;
+
+/** What a removal removed (E-1.13). */
+export interface SttModelRemoved {
+  stt_model: string;
+  profiles: string[];
+}
+
+/** A removal's answer (E-1.13). */
+export interface SttModelRemovedStaged {
+  staged: string[];
+  revision: string;
+  removed: SttModelRemoved;
+}
+
+/** A write's answer (E-1.6). */
+export interface SttModelStaged {
+  staged: string[];
+  revision: string;
+  stt_model: NamedEntry;
+}
+
+/** A [[stt_model]] entry's keys, as get_config's config has them: name, role (interim or final), source, sha256, and the accepted vram_gb and dominion. */
+export type SttModelValues = Record<string, unknown>;
+
+/** A write's answers, for the OpenAPI document only. */
+export type SttModelWriteResult = SttModelStaged | DryRunAnswer;
+
+/** The list (E-1.13). */
+export interface SttModels {
+  revision: string;
+  stt_models: NamedEntry[];
+}
+
+/** A read's answers. */
+export type SttModelsRead = SttModels | SttModel;
 
 /** `POST /admin/switch-profile`'s answer (C-7.3). */
 export interface SwitchAnswer {

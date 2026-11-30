@@ -231,6 +231,20 @@ fn r25_every_route_is_signed_up_with_its_method_and_access() {
         ("PUT", "/admin/models", Access::ThisComputerKeyOrCookie),
         ("PATCH", "/admin/models", Access::ThisComputerKeyOrCookie),
         ("DELETE", "/admin/models", Access::ThisComputerKeyOrCookie),
+        // E-1.13.
+        ("GET", "/admin/stt-models", Access::ThisComputerKeyOrCookie),
+        ("POST", "/admin/stt-models", Access::ThisComputerKeyOrCookie),
+        ("PUT", "/admin/stt-models", Access::ThisComputerKeyOrCookie),
+        (
+            "PATCH",
+            "/admin/stt-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
+        (
+            "DELETE",
+            "/admin/stt-models",
+            Access::ThisComputerKeyOrCookie,
+        ),
         ("GET", "/admin/config", Access::ThisComputerKeyOrCookie),
         ("PUT", "/admin/config", Access::ThisComputerKeyOrCookie),
         (

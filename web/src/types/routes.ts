@@ -49,6 +49,7 @@ export interface Routes {
     | "/admin/secrets"
     | `/admin/settings/${string}`
     | "/admin/status"
+    | "/admin/stt-models"
     | "/admin/system"
     | "/auth"
     | "/config"
@@ -90,6 +91,7 @@ export interface Routes {
     | "/admin/models"
     | "/admin/profiles"
     | "/admin/reveal"
+    | "/admin/stt-models"
     | "/admin/switch-profile"
     | "/admin/unload-model"
     | "/admin/validate-chat-template"
@@ -113,14 +115,16 @@ export interface Routes {
     | "/admin/models"
     | `/admin/profiles/${string}`
     | `/admin/secrets/${string}`
-    | `/admin/settings/${string}`;
+    | `/admin/settings/${string}`
+    | "/admin/stt-models";
   PATCH:
     | `/admin/aliases/${string}`
     | `/admin/endpoints/${string}`
     | "/admin/local-models"
     | "/admin/models"
     | `/admin/profiles/${string}`
-    | `/admin/settings/${string}`;
+    | `/admin/settings/${string}`
+    | "/admin/stt-models";
   DELETE:
     | `/admin/aliases/${string}`
     | `/admin/api-keys/${string}`
@@ -131,7 +135,8 @@ export interface Routes {
     | "/admin/models"
     | `/admin/profiles/${string}`
     | "/admin/requests"
-    | `/admin/secrets/${string}`;
+    | `/admin/secrets/${string}`
+    | "/admin/stt-models";
 }
 
 /** A method the Gateway documents. */

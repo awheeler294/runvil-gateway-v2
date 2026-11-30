@@ -1276,3 +1276,38 @@ Libraries: `tokio-tungstenite` 0.29 is now also a test-only library of
 tree) and of the gateway crate (the inside 1011 test).
 `not-yet-built.txt`: S-23.1, S-23.2, S-23.7, C-9.1, C-9.2 and C-9.3 are
 gone; S-23.10 keeps only the `audio_queue_lag` measure (question 5).
+
+## Done: `/admin/stt-models` (milestone 20.11, feature 37 for 32)
+
+Built 2026-11-29, test-first, behind the scenes (no page change). What the
+Gateway now does:
+- `GET /admin/stt-models` lists the `[[stt_model]]` entries with the
+  revision (also in `ETag`) and `pending` for each; `?name=` reads one with
+  `running` (E-1.13, E-1.1, E-1.6).
+- `POST`, `PUT`, `PATCH` and `DELETE` (`?name=`) stage changes through the
+  same checks and staging code as every settings write (S-2.33), with the
+  revision checks, the dry run and the problem list (E-1.2, E-1.4, E-1.5).
+  409 `stt_model_exists` for a name any model entry has, 404
+  `stt_model_not_found`; no renaming. No field is a secret. A change takes
+  effect at the next start (S-2.9).
+- `DELETE` also takes the entry out of every profile's `models` and answers
+  `{"staged", "revision", "removed": {"stt_model", "profiles"}}`.
+  Removing the interim model a profile's final one needs is refused with a
+  422 in S-23.3's own words (runvil-gateway#29); removing the final one
+  first works.
+
+Files: new `settings/resources/stt_models.rs`, `stt_models/routes.rs`,
+`stt_models-tests.rs`, nine examples in `settings/examples/`, and
+`gateway-conformance/tests/config/stt_models.rs`; changed
+`settings/resources.rs`, `local_models.rs` (its profile clean-up is now the
+shared `drop_from_profiles`), `http-routes-tests.rs`, the outside security
+lists (`security.rs`'s list of changing routes moved to
+`security/changing.rs` to stay under 500 lines; `security/cross_site.rs`),
+`docs/openapi.json`, `web/src/types`, the Try it guard (131 routes),
+`not-yet-built.txt` (E-1.1, E-1.2, E-1.4, E-1.6 and E-1.13 gone; E-1.5
+keeps only its other routes).
+
+Left: nothing for E-1.13. Seen while testing: a bad `role` also brings the
+schema's "role is missing" as a second problem (the settings check drops
+the bad key, then finds it missing). This happens to every required key
+of any list, not only here, so it was left alone.

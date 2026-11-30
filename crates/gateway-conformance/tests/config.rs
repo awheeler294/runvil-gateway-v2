@@ -125,6 +125,10 @@ mod endpoints;
 mod online_models;
 
 #[cfg(test)]
+#[path = "config/stt_models.rs"]
+mod stt_models;
+
+#[cfg(test)]
 #[path = "config/one_endpoint.rs"]
 mod one_endpoint;
 

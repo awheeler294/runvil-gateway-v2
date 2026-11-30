@@ -289,19 +289,7 @@ pub(crate) fn remove(doc: &mut Map<String, Value>, name: &str) -> Result<Removed
             doc.remove(SECTION);
         }
     }
-    let mut profiles = Vec::new();
-    if let Some(Value::Array(items)) = doc.get_mut("profile") {
-        for profile in items.iter_mut().filter_map(Value::as_object_mut) {
-            let Some(Value::Array(models)) = profile.get_mut("models") else {
-                continue;
-            };
-            let before = models.len();
-            models.retain(|model| model.as_str() != Some(name));
-            if models.len() != before {
-                profiles.push(name_of(profile).unwrap_or_default().to_owned());
-            }
-        }
-    }
+    let profiles = drop_from_profiles(doc, name);
     let mut aliases = Vec::new();
     if let Some(Value::Array(items)) = doc.get_mut("alias") {
         items.retain(|alias| {
@@ -321,6 +309,26 @@ pub(crate) fn remove(doc: &mut Map<String, Value>, name: &str) -> Result<Removed
         profiles,
         aliases,
     })
+}
+
+/// Removes the model `name` (exactly) from every profile's `models` in
+/// `doc`, for local and live transcription models (E-1.8, E-1.13): the
+/// names of the profiles changed.
+pub(crate) fn drop_from_profiles(doc: &mut Map<String, Value>, name: &str) -> Vec<String> {
+    let mut profiles = Vec::new();
+    if let Some(Value::Array(items)) = doc.get_mut("profile") {
+        for profile in items.iter_mut().filter_map(Value::as_object_mut) {
+            let Some(Value::Array(models)) = profile.get_mut("models") else {
+                continue;
+            };
+            let before = models.len();
+            models.retain(|model| model.as_str() != Some(name));
+            if models.len() != before {
+                profiles.push(name_of(profile).unwrap_or_default().to_owned());
+            }
+        }
+    }
+    profiles
 }
 
 /// How the entry `name` of the settings as they will be differs from

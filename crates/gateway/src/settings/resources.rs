@@ -45,6 +45,7 @@ pub(crate) mod profiles;
 pub(crate) mod routes;
 pub(crate) mod secrets;
 pub(crate) mod sections;
+pub(crate) mod stt_models;
 
 /// `patch` merged into `target` as RFC 7396 says: a member set to null is
 /// removed, an object merges into an object, anything else replaces.

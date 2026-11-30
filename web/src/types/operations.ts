@@ -1,7 +1,7 @@
 // Made by `cargo xtask docs` from docs/openapi.json; do not edit by hand.
 // Each operation's answer when it works, and its request body (E-2.1).
 
-import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApiKeyCreated, ApiKeyList, ApiKeyRequest, ApiKeyRevoked, ApplyAnswer, CancelledDownload, ChatTemplateCheck, CheckRequest, Cleared, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Full, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, IdentityProof, IdentityRequest, LibraryList, Listed, Listed2, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaOptions, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, RouterDone, RouterLoadRequest, RouterModelList, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
+import type { Alias, AliasRemoveResult, AliasValues, AliasWriteResult, Aliases, AnyModelListEntry, ApiKeyCreated, ApiKeyList, ApiKeyRequest, ApiKeyRevoked, ApplyAnswer, CancelledDownload, ChatTemplateCheck, CheckRequest, Cleared, ConfigAnswer, ConfigDirty, Download, DownloadList, DownloadRequest, DryRunAnswer, EndpointConnect, EndpointConnectResult, EndpointDisconnectResult, EndpointList, EndpointOne, EndpointPatch, EndpointPatchResult, EnvAnswer, Full, Health, HfToken, HfTokenCheck, HfTokenRequest, HfTokenResult, IdentityProof, IdentityRequest, LibraryList, Listed, Listed2, LlamaBuilds, LlamaInstallRequest, LlamaInstallStarted, LlamaOptions, LlamaReleaseNotes, LlamaSwitch, LlamaSwitchRequest, LlamaUpdate, LlamaUpdateRequest, LlamaUpdateStarted, LoadProgress, LoadRequest, LoadedModel, LocalModelRemoveResult, LocalModelValues, LocalModelWriteResult, LocalModelsRead, LogAnswer, LogRead, ModelChatTemplate, ModelInfo, ModelList, ModelPath, ModelVersions, OnlineModelRemoveResult, OnlineModelValues, OnlineModelWriteResult, OnlineModelsRead, Orphans, PendingConfig, Profile, ProfileRemoveResult, ProfileValues, ProfileWriteResult, Profiles, RemovalPreview, RemovePreviewRequest, RemoveRequest, RemovedModel, RevealRequest, Revealed, RevertAnswer, RouterDone, RouterLoadRequest, RouterModelList, SecretList, SecretRequest, SecretResult, SettingsSection, SettingsSectionResult, SettingsSectionValues, StageRequest, StageResult, StatusReport, SttModelRemoveResult, SttModelValues, SttModelWriteResult, SttModelsRead, SwitchAnswer, SwitchRequest, SystemReport, UnloadRequest, UnloadedModel, WebSearchReply, WebSearchRequest } from "./api.ts";
 
 export type ListAliasesAnswer = Aliases;
 export type AddAliasAnswer = DryRunAnswer;
@@ -119,6 +119,14 @@ export type ReplaceSettingsSectionBody = SettingsSectionValues;
 export type UpdateSettingsSectionAnswer = SettingsSectionResult;
 export type UpdateSettingsSectionBody = SettingsSectionValues;
 export type GetStatusAnswer = StatusReport;
+export type ListSttModelsAnswer = SttModelsRead;
+export type AddSttModelAnswer = DryRunAnswer;
+export type AddSttModelBody = SttModelValues;
+export type ReplaceSttModelAnswer = SttModelWriteResult;
+export type ReplaceSttModelBody = SttModelValues;
+export type UpdateSttModelAnswer = SttModelWriteResult;
+export type UpdateSttModelBody = SttModelValues;
+export type RemoveSttModelAnswer = SttModelRemoveResult;
 export type SwitchProfileAnswer = SwitchAnswer;
 export type SwitchProfileBody = SwitchRequest;
 export type GetSystemReportAnswer = SystemReport;

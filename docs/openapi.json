@@ -8911,6 +8911,549 @@
         }
       }
     },
+    "/admin/stt-models": {
+      "get": {
+        "operationId": "list_stt_models",
+        "description": "Lists the live transcription model entries ([[stt_model]]) in file order, each as it will be once the staged edit is applied, with pending: added, changed or removed against what runs now, or null. An entry the staged edit removes is listed last, as removed. With ?name=, answers that one entry and running, the entry as in effect now (null when it does not run); no such entry is 404 stt_model_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "none",
+        "x-scope": "read",
+        "x-restart": false,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "whisper-base-en"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries, or the one named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SttModelsRead"
+                },
+                "example": {
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "stt_models": [
+                    {
+                      "name": "whisper-base-en",
+                      "role": "interim",
+                      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+                      "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+                      "vram_gb": 1.0,
+                      "pending": null
+                    },
+                    {
+                      "name": "whisper-small-en",
+                      "role": "final",
+                      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin",
+                      "sha256": "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+                      "vram_gb": 2.0,
+                      "pending": "changed"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "add_stt_model",
+        "description": "Stages a new live transcription model entry, its name in the body (not ?name=), at the end of the list, on top of the staged edit when there is one; a name any model entry already has is 409 stt_model_exists. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "staged",
+        "x-scope": "stage",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SttModelValues"
+              },
+              "example": {
+                "name": "my-whisper",
+                "role": "interim",
+                "source": "D:\\speech\\ggml-base.en.bin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The entry is staged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SttModelStaged"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "stt_model": {
+                    "name": "my-whisper",
+                    "role": "interim",
+                    "source": "D:\\speech\\ggml-base.en.bin",
+                    "pending": "added"
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "A dry run: nothing is staged; what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunAnswer"
+                },
+                "example": {
+                  "dry_run": true,
+                  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                  "changes": [
+                    {
+                      "path": "stt_model.my-whisper",
+                      "running": null,
+                      "pending": {
+                        "name": "my-whisper",
+                        "role": "interim",
+                        "source": "D:\\speech\\ggml-base.en.bin"
+                      },
+                      "applies": "next_start",
+                      "staged_by": {
+                        "kind": "page",
+                        "name": null,
+                        "via": "admin_api"
+                      },
+                      "restart_required": true,
+                      "needs_secret": false
+                    }
+                  ],
+                  "restart_required": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replace_stt_model",
+        "description": "Stages the live transcription model entry ?name= names replaced whole, on top of the staged edit when there is one: a key left out returns to its default. A name in the body must be the entry's own (400 otherwise: entries are not renamed); no such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "staged",
+        "x-scope": "stage",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "whisper-base-en"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SttModelValues"
+              },
+              "example": {
+                "role": "final",
+                "source": "D:\\speech\\ggml-small.en.bin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SttModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "stt_model": {
+                    "role": "final",
+                    "source": "D:\\speech\\ggml-small.en.bin",
+                    "name": "whisper-small-en",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_stt_model",
+        "description": "Stages a change to some keys of the live transcription model entry ?name= names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null returns to its default. A name in the patch must be the entry's own (400 otherwise); no such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "staged",
+        "x-scope": "stage",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "whisper-base-en"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SttModelValues"
+              },
+              "example": {
+                "vram_gb": null
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The entry as staged, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SttModelWriteResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "stt_model": {
+                    "name": "whisper-base-en",
+                    "role": "interim",
+                    "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+                    "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+                    "pending": "changed"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_stt_model",
+        "description": "Stages the removal of the live transcription model entry ?name= names, on top of the staged edit when there is one, with its name from every profile's models; a profile left with a final speech model and no interim one is refused (422 config_write_rejected), so remove the final one first. No such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+        "tags": [
+          "Live transcription and web search"
+        ],
+        "x-applies": "staged",
+        "x-scope": "stage",
+        "x-restart": true,
+        "x-destructive": false,
+        "x-this-computer-only": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The entry's name, exactly as written.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "whisper-base-en"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": "true"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What is staged as removed, or, for a dry run, what the review would then show.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SttModelRemoveResult"
+                },
+                "example": {
+                  "staged": [
+                    "C:\\Users\\me\\.runvil\\gateway.toml.next"
+                  ],
+                  "revision": "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                  "removed": {
+                    "stt_model": "whisper-small-en",
+                    "profiles": [
+                      "default"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal or failure: the error envelope (C-11.1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/switch-profile": {
       "post": {
         "operationId": "switch_profile",
@@ -17166,6 +17709,171 @@
           "version"
         ],
         "description": "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6)\nand `version` (S-4.14)."
+      },
+      "SttModel": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "stt_model": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The entry as it will be once applied."
+          },
+          "running": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The entry as in effect now; null when it does not run."
+          }
+        },
+        "required": [
+          "revision",
+          "stt_model",
+          "running"
+        ],
+        "description": "One entry (E-1.13)."
+      },
+      "SttModelRemoveResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SttModelRemovedStaged",
+            "description": "The removal is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A removal's answers, for the OpenAPI document only."
+      },
+      "SttModelRemoved": {
+        "type": "object",
+        "properties": {
+          "stt_model": {
+            "type": "string",
+            "description": "The entry's name, as it was written."
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The profiles whose `models` named it."
+          }
+        },
+        "required": [
+          "stt_model",
+          "profiles"
+        ],
+        "description": "What a removal removed (E-1.13)."
+      },
+      "SttModelRemovedStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "removed": {
+            "$ref": "#/components/schemas/SttModelRemoved",
+            "description": "The entry and the profiles changed."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "removed"
+        ],
+        "description": "A removal's answer (E-1.13)."
+      },
+      "SttModelStaged": {
+        "type": "object",
+        "properties": {
+          "staged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each staged file written."
+          },
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision after the write (E-1.1)."
+          },
+          "stt_model": {
+            "$ref": "#/components/schemas/NamedEntry",
+            "description": "The entry as staged."
+          }
+        },
+        "required": [
+          "staged",
+          "revision",
+          "stt_model"
+        ],
+        "description": "A write's answer (E-1.6)."
+      },
+      "SttModelValues": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "A [[stt_model]] entry's keys, as get_config's config has them: name, role (interim or final), source, sha256, and the accepted vram_gb and dominion."
+      },
+      "SttModelWriteResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SttModelStaged",
+            "description": "The entry is staged."
+          },
+          {
+            "$ref": "#/components/schemas/DryRunAnswer",
+            "description": "A dry run: nothing is staged."
+          }
+        ],
+        "description": "A write's answers, for the OpenAPI document only."
+      },
+      "SttModels": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "The settings' revision (E-1.1), also in `ETag`."
+          },
+          "stt_models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedEntry"
+            },
+            "description": "The entries in file order, then those the staged edit removes."
+          }
+        },
+        "required": [
+          "revision",
+          "stt_models"
+        ],
+        "description": "The list (E-1.13)."
+      },
+      "SttModelsRead": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SttModels",
+            "description": "Every entry."
+          },
+          {
+            "$ref": "#/components/schemas/SttModel",
+            "description": "The one `?name=` names."
+          }
+        ],
+        "description": "A read's answers."
       },
       "SwitchAnswer": {
         "type": "object",

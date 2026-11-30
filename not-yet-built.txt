@@ -582,12 +582,7 @@ C-15.7
 C-16.1
 C-16.2
 C-17.1  partly built: a round that offers `tools` through the real client (the client's tool list, `ToolSchema`, has no public constructor in the client's public API, so the Gateway's handling of `tools` is checked with raw requests); layer 1, the client's own tests (`cargo xtask harness-tests`), runs by hand, not in the checks before a push
-E-1.1  partly built: the revision on the reads of the resource routes E-1.13 (32)
-E-1.2  partly built: the checks on the resource routes E-1.13 (32)
-E-1.4  partly built: the dry run on the staging writes not built yet (the resource routes E-1.13, 32)
-E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview) and on routes not built yet (E-1.13, 32)
-E-1.6  partly built: the routes of E-1.13 (32); the shared rules are built and used by the settings sections (E-1.7), the local model entries (E-1.8), the online model entries (E-1.9), one connection (E-1.10), the aliases (E-1.11) and the profiles (E-1.12), with access by a key's scope (E-1.18)
-E-1.13
+E-1.5  partly built: the list on the built admin routes that do not list problems yet (POST /admin/switch-profile, POST /admin/library/remove and /admin/library/remove-preview)
 E-1.15  partly built: agents as staged_by (E-3, feature 39)
 E-1.19  partly built: via mcp (E-3.1, feature 39)
 E-1.20

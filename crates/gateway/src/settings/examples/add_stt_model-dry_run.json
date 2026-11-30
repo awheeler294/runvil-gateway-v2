@@ -1,0 +1,24 @@
+{
+  "dry_run": true,
+  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+  "changes": [
+    {
+      "path": "stt_model.my-whisper",
+      "running": null,
+      "pending": {
+        "name": "my-whisper",
+        "role": "interim",
+        "source": "D:\\speech\\ggml-base.en.bin"
+      },
+      "applies": "next_start",
+      "staged_by": {
+        "kind": "page",
+        "name": null,
+        "via": "admin_api"
+      },
+      "restart_required": true,
+      "needs_secret": false
+    }
+  ],
+  "restart_required": true
+}

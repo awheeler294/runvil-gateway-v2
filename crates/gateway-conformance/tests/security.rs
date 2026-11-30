@@ -15,6 +15,10 @@
 //! wrong-key slow-down through it (the owner's decision 620) in
 //! `security/public_tries.rs`.
 
+#[cfg(test)]
+#[path = "security/changing.rs"]
+mod changing;
+
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
 #[cfg(test)]
@@ -73,130 +77,7 @@ mod tests {
         exchange(port, &text).unwrap()
     }
 
-    /// Every route the Gateway serves that changes something, with a body
-    /// it would act on.
-    pub(super) const CHANGING: [(&str, &str, Option<&str>); 40] = [
-        (
-            "POST",
-            "/v1/chat/completions",
-            Some(r#"{"model": "m", "messages": [{"role": "user", "content": "hi"}]}"#),
-        ),
-        ("POST", "/admin/load-model", Some(r#"{"model": "m"}"#)),
-        ("POST", "/admin/unload-model", Some(r#"{"model": "m"}"#)),
-        (
-            "POST",
-            "/admin/downloads",
-            Some(r#"{"source": "org/repo:Q4_K_M"}"#),
-        ),
-        ("DELETE", "/admin/downloads/1", None),
-        (
-            "POST",
-            "/admin/library/remove",
-            Some(r#"{"repo": "org/repo", "version": "Q4_K_M"}"#),
-        ),
-        (
-            "POST",
-            "/admin/library/remove-preview",
-            Some(r#"{"repo": "org/repo"}"#),
-        ),
-        (
-            "POST",
-            "/admin/llama/install",
-            Some(r#"{"backend": "cpu"}"#),
-        ),
-        ("POST", "/admin/llama/update", Some(r#"{"force": true}"#)),
-        (
-            "POST",
-            "/admin/llama/backend",
-            Some(r#"{"backend": "cpu"}"#),
-        ),
-        ("POST", "/admin/reveal", Some(r#"{"model": "org/repo"}"#)),
-        (
-            "POST",
-            "/admin/caches/clear",
-            Some(r#"{"keys": ["gateway_runtime"]}"#),
-        ),
-        (
-            "PUT",
-            "/admin/config",
-            Some(r#"{"config": {"config-version": 0, "local": {"max_loaded_models": 3}}}"#),
-        ),
-        (
-            "PUT",
-            "/admin/settings/local",
-            Some(r#"{"max_loaded_models": 3}"#),
-        ),
-        (
-            "PATCH",
-            "/admin/settings/local",
-            Some(r#"{"max_loaded_models": 3}"#),
-        ),
-        (
-            "POST",
-            "/admin/local-models",
-            Some(r#"{"name": "m", "source": "D:/m.gguf"}"#),
-        ),
-        (
-            "PUT",
-            "/admin/local-models?name=m",
-            Some(r#"{"source": "D:/m.gguf"}"#),
-        ),
-        (
-            "PATCH",
-            "/admin/local-models?name=m",
-            Some(r#"{"context": 4096}"#),
-        ),
-        ("DELETE", "/admin/local-models?name=m", None),
-        (
-            "POST",
-            "/admin/models",
-            Some(r#"{"name": "m", "context": 1, "endpoints": ["e"]}"#),
-        ),
-        (
-            "PUT",
-            "/admin/models?name=m",
-            Some(r#"{"context": 1, "endpoints": ["e"]}"#),
-        ),
-        ("PATCH", "/admin/models?name=m", Some(r#"{"context": 1}"#)),
-        ("DELETE", "/admin/models?name=m", None),
-        (
-            "PATCH",
-            "/admin/endpoints/e",
-            Some(r#"{"protocol": "openai"}"#),
-        ),
-        (
-            "POST",
-            "/admin/aliases",
-            Some(r#"{"name": "a", "model": "m"}"#),
-        ),
-        ("PUT", "/admin/aliases/a", Some(r#"{"model": "m"}"#)),
-        ("PATCH", "/admin/aliases/a", Some(r#"{"model": "m"}"#)),
-        ("DELETE", "/admin/aliases/a", None),
-        (
-            "POST",
-            "/admin/profiles",
-            Some(r#"{"name": "p", "models": []}"#),
-        ),
-        ("PUT", "/admin/profiles/p", Some(r#"{"models": []}"#)),
-        ("PATCH", "/admin/profiles/p", Some(r#"{"models": []}"#)),
-        ("DELETE", "/admin/profiles/p", None),
-        (
-            "PUT",
-            "/admin/hf/token",
-            Some(r#"{"token": "hf_cross_site_token"}"#),
-        ),
-        ("DELETE", "/admin/hf/token", None),
-        (
-            "PUT",
-            "/admin/secrets/hf.token",
-            Some(r#"{"value": "hf_cross_site_secret"}"#),
-        ),
-        ("DELETE", "/admin/secrets/hf.token", None),
-        ("POST", "/admin/hf/token/validate", None),
-        ("POST", "/admin/config-revert", None),
-        ("POST", "/admin/config-apply", None),
-        ("POST", "/shutdown", None),
-    ];
+    pub(super) use super::changing::CHANGING;
 
     /// Checks nothing was started or stopped: the Gateway still answers,
     /// has no download and no staged settings edit.

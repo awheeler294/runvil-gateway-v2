@@ -1,0 +1,21 @@
+{
+  "revision": "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+  "stt_models": [
+    {
+      "name": "whisper-base-en",
+      "role": "interim",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+      "sha256": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+      "vram_gb": 1.0,
+      "pending": null
+    },
+    {
+      "name": "whisper-small-en",
+      "role": "final",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin",
+      "sha256": "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+      "vram_gb": 2.0,
+      "pending": "changed"
+    }
+  ]
+}

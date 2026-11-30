@@ -9,6 +9,9 @@ use serde_json::json;
 
 use super::tests::{CHANGING, cookie, finish, nothing_changed, send, start};
 
+/// The model entry routes named by `?name=` (E-1.8, E-1.9, E-1.13).
+const ENTRY_LISTS: [&str; 3] = ["/admin/local-models", "/admin/models", "/admin/stt-models"];
+
 #[test]
 fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
     let (home, gateway, found) = start("s3_18_a_request_from_another_website_is_refused");
@@ -33,6 +36,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
         ("GET", "/admin/settings/server", None),
         ("GET", "/admin/local-models", None),
         ("GET", "/admin/models", None),
+        ("GET", "/admin/stt-models", None),
         ("GET", "/admin/endpoints/e", None),
         ("GET", "/admin/aliases", None),
         ("GET", "/admin/aliases/a", None),
@@ -87,8 +91,7 @@ fn s3_18_a_request_from_another_website_is_refused_on_every_route_kind() {
                 let settings_route = path.split('?').next().is_some_and(|bare| {
                     bare.starts_with("/admin/config")
                         || bare.starts_with("/admin/settings/")
-                        || bare == "/admin/local-models"
-                        || bare == "/admin/models"
+                        || ENTRY_LISTS.contains(&bare)
                         || bare.starts_with("/admin/endpoints/")
                         || bare.starts_with("/admin/aliases")
                         || bare.starts_with("/admin/profiles/")

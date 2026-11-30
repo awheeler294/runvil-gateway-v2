@@ -347,3 +347,11 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   field for a key, so Try it there refuses any real body (recorded in
   `web/tests/typed-keys-guard.test.ts`). Later: let the guard accept
   `tokens` on that route, or give `/detokenize` no Try it button.
+- **A small bug seen in milestone 20.11 (sprint 20): a wrong value for a
+  required key also says the key is missing.** For example an
+  `[[stt_model]]` with an unknown `role` gets the right problem plus a
+  second, misleading "role is missing" (the settings check drops the bad
+  key, then finds it missing). It affects every required key in every list,
+  so the fix belongs in the shared settings check; the outside test
+  `e1_13_...` in `config/stt_models.rs` tolerates the second line today and
+  changes with the fix.
