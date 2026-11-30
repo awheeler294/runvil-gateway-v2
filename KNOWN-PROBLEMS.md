@@ -977,3 +977,22 @@ rerun-and-ignored.
   started, which cancels it outright, so the place was freed at once.
 - **Fix:** the test waits for the task to start before closing the
   session. Afterwards it passed 8 runs out of 8 and 3 full speech runs.
+
+## 2026-11-30 (planning session, decision 632's push): a dictation replay test failed once
+
+- **Test:** `c9_2_c9_3_s23_10_four_items_finishing_and_30_seconds_held_replay_with_their_errors`
+  (gateway-conformance, `tests/speech/sequences.rs:386`).
+- **What it printed:** the "30 seconds held" step got
+  `precommit_transcription_failed` ("Further appends are rejected after
+  accurate precommit failure") instead of the expected
+  `too_much_unfinalized_audio` ("Unfinalized audio exceeds 30 seconds:
+  30000 ms retained, 1 ms requested").
+- **What else was running:** only the full pre-push run (3,756 tests in
+  parallel); nothing else on the laptop from this session. The same test
+  passed in the full run 20 minutes earlier (decision 629's push), and 5
+  runs out of 5 on its own afterwards. The commits in between changed
+  only planning notes.
+- **Cause (not yet checked):** probably timing under load: an accurate
+  pass over the held audio failed before the over-limit append arrived,
+  so the earlier refusal won. Not fixed in this planning session; for the
+  next building session to look at, test-first.
