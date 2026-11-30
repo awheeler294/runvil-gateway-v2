@@ -20,3 +20,5 @@ tried in Workshop after 20.10.
   Turning Workshop's sound into what whisper hears, splitting speech at pauses, and agreeing the fast text over time are ported with their 143 tests; nothing uses them yet, so there is nothing new to try.
 - **20.8, feature 32 (dictation): Vinnie's take logic and the accurate passes are in.**
   How a spoken stretch is held, corrected by the accurate model and turned into the final words is ported with its 85 tests; nothing uses it yet, so there is nothing new to try.
+- **20.9, feature 32 (dictation): the dictation messages are in, word for word as Workshop expects.**
+  Every message Workshop sends is read and every refusal answered as the spec says; every message the Gateway sends matches Workshop's own examples exactly. Nothing uses it yet; 20.10 connects it all.

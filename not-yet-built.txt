@@ -554,7 +554,7 @@ S-23.2  partly built: the section is read and checked, and whisper_backend choos
 S-23.4  partly built: Linux's GCC 12 check and the Linux and macOS builds are written but never run here
 S-23.5  partly built: showing in the command queue (S-18.36, not built)
 S-23.7  partly built: the two speech workers with 8 waiting passes each; the audio (24 to 16 kHz, odd byte, 15 MiB, 30 s, 100 ms), splitting at silences, the interim text logic, the take and its accurate passes, not yet used by a session; the session and its limits (milestone 20.10) are not built
-S-23.10
+S-23.10  partly built: the refusals decided from the event alone are built (inside tests); the rows that need a session (Base64, 15 MiB, lag, 30 s, the precommit failure, the commit rows) and the Gateway's own failures come with the session (milestone 20.10)
 C-1.3  partly built: on Linux and macOS, the file readable and writable by its owner only (0600) is in the code but untested on this Windows laptop (stage 6, other platforms); "a failed write leaves the previous contents" is true by design (temporary file, then rename) but has no test
 C-1.5  partly built: not applying the check while bound to a non-loopback address is in the code but has no test (it needs a non-loopback bind, C-1.6 or S-2.28, stage 2)
 C-1.6  partly built: a Gateway bound to an address other computers reach has no outside test (it could make Windows ask about its firewall); a fixed address on this computer is tested
@@ -570,8 +570,8 @@ C-8.1  partly built: the 403 for a caller on another computer has only an inside
 C-8.4
 C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET /admin/library`, `GET /admin/model-info`, `POST /admin/load-model`, `POST /admin/unload-model`, `GET /admin/load-progress`, `POST /admin/library/remove`, `POST /admin/library/remove-preview`, `GET /admin/hf/search`, `GET /admin/hf/model/{owner}/{name}` with its `/versions` and `/readme`, `POST /admin/downloads`, `GET /admin/downloads`, `DELETE /admin/downloads/{id}`, `GET /admin/config`, `PUT /admin/config`, `GET /admin/config-pending`, `GET /admin/config-dirty`, `POST /admin/config-apply`, `POST /admin/config-revert`, `GET /admin/cloud-models` with its refresh, `GET`, `POST` and `DELETE /admin/endpoints`, `GET /admin/profiles`, `GET /admin/status` and `POST /admin/switch-profile` are built; the routes of the page's later screens come with those screens
 C-9.1
-C-9.2
-C-9.3
+C-9.2  partly built: every client event of Workshop's file is read (inside tests); replaying Workshop's sequences against the running Gateway comes with the session (milestone 20.10)
+C-9.3  partly built: each server event the Gateway builds equals Workshop's example, with exactly the listed keys (inside tests); checking the events of a running session comes with the session (milestone 20.10)
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats check it, S-16.5; local requests do not yet)

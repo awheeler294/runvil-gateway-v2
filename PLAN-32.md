@@ -50,6 +50,16 @@ again:
   review): re-export `agreement::token_spans` from `take.rs` (the old
   session route uses it); and `Take::new` opens the voice-activity model
   (blocking), so the session creates its take in `spawn_blocking`.
+  Workshop's public code, read anonymously at master `15e879c` (20.9):
+  its five realtime fixture files are identical to the copy in Vinnie's
+  code; it sends `"model": "realtime-transcribe"` only inside
+  `session.update` (covered by the fixtures) and its model menus drop
+  `transcription` entries, so question 2's answer (no third name in
+  `/v1/models`) is safe.
+  Ids restart in every session (`evt_1`, `sess_1`, `item_1`; 20.9):
+  Workshop keeps takes by item id per connection (`take-registry.ts`:
+  a new connection starts a new generation and forgets old items), so
+  that is safe.
 - **Order:** the sketch (20.2) is drawn first, so the owner's answer can
   arrive during the port; then 20.1, 20.3 and on in order.
 
@@ -1119,3 +1129,49 @@ Files: new `speech/take-tests.rs`, and under `speech/take/`: `state.rs`,
 `take/window-tests.rs` (the moved window test), `speech/segment.rs` (a
 test-only setter), `speech.rs` (marks now say 20.10),
 `not-yet-built.txt` (S-23.7's line).
+
+## Done: the live connection's events (milestone 20.9)
+
+Built 2026-11-29, test-first (the ported tests failed to build before
+their code came in). Nothing calls it yet (marked unused until 20.10).
+Ported from Vinnie's code, the Gateway now has, in
+`speech/realtime/wire.rs` and `wire/{client,vocabulary,server,server_events}.rs`:
+- Reading a client event (C-9.2), read whole before anything changes, and
+  every refusal S-23.10's table decides from the event alone, with its
+  type, code, `param`, message and the refused event's `event_id`
+  (`null` when it was not a non-empty string; an empty `""` is refused
+  too, the conductor's ruling). A field of the wrong kind is
+  `invalid_field` (decision 625, question 6).
+- The session's settings (`EffectiveSession`: new, apply an update, prompt,
+  hypothesis wanted) and every server event of C-9.3, written with
+  exactly its keys; the `error` event; the session, event and item ids
+  (plain counters per session, each kind apart). A failure not tied to an
+  item, and a session the Gateway ends, send S-23.10's fixed
+  `internal_error` "Transcription failed" (review fix; Vinnie named the
+  cause).
+- A failed item has S-23.10's fixed text with no `: <cause>` (the
+  conductor's ruling; Vinnie added the cause), and a failed accurate pass
+  before the commit is a `failed` event with `precommit_transcription_failed`,
+  as Workshop's own file expects. 20.10 sends these from the result
+  mailbox.
+
+Workshop's five test files are kept once, in
+`crates/gateway-conformance/tests/speech/fixtures/realtime/`; the inside
+tests read them from there.
+
+Left out as unneeded: reading server events back and its checks (only
+Vinnie's tests did), the `error` server event as a type, the null
+wrappers (`()` writes `null`), reading an update a second time (the
+session applies the update it read), the id counter for tests, the
+fixture-folder and Base64-count checks of the fixture tests. The
+hypothesis choice is a yes/no instead of a two-value type. Moved to 20.10
+(they need a session): the Base64, 15 MiB, lag, 30-second, precommit and
+commit rows, and replaying `valid-sequences.json`.
+
+Tests: 36 (24 `s23_10_`, 2 `c9_2_`, 10 `c9_3_`): one per read-alone row
+of S-23.10's table (22), plus `invalid_field` and an update refused whole. Files: new `speech/realtime/wire.rs`, under
+`speech/realtime/wire/`: `client.rs`, `client-tests.rs`, `vocabulary.rs`,
+`server.rs`, `server-tests.rs`, `keys-tests.rs`, `server_events.rs`,
+`fixture-tests.rs`; the five fixture files. Changed: `speech/realtime.rs`,
+`take/interim.rs` (a test-only snapshot helper for the wire's tests),
+`not-yet-built.txt` (S-23.10, C-9.2, C-9.3 partly built).

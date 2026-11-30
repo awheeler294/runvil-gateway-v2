@@ -100,9 +100,9 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 47 | `crates/gateway/stt/api/src/realtime/query.rs` | `52fd92d` | 2026-11-29 | plan, 20.1 |
 | 48 | `crates/gateway/stt/api/src/realtime/registry.rs` | `52fd92d` | 2026-11-29 | plan |
 | 49 | `crates/gateway/stt/api/src/realtime/result_mailbox.rs` | `52fd92d` | 2026-11-29 | plan |
-| 50 | `crates/gateway/stt/api/src/realtime/route-errors.rs` | `52fd92d` | 2026-11-29 | plan |
+| 50 | `crates/gateway/stt/api/src/realtime/route-errors.rs` | `52fd92d` | 2026-11-29 | plan, 20.9 review |
 | 51 | `crates/gateway/stt/api/src/realtime/route-tests.rs` | `52fd92d` | 2026-11-29 | plan |
-| 52 | `crates/gateway/stt/api/src/realtime/route.rs` | `52fd92d` | 2026-11-29 | plan, 20.7 (search lines), 20.8 (search lines) |
+| 52 | `crates/gateway/stt/api/src/realtime/route.rs` | `52fd92d` | 2026-11-29 | plan, 20.7 (search lines), 20.8 (search lines), 20.9 review (search lines) |
 | 53 | `crates/gateway/stt/api/src/realtime/session.rs` | `52fd92d` | 2026-11-29 | plan, 20.8 (search lines) |
 | 54 | `crates/gateway/stt/api/src/realtime/session/items-tests.rs` | `52fd92d` | 2026-11-29 | plan |
 | 55 | `crates/gateway/stt/api/src/realtime/session/items.rs` | `52fd92d` | 2026-11-29 | plan, 20.8 (search lines) |
@@ -111,12 +111,12 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 58 | `crates/gateway/stt/api/src/realtime/session/route.rs` | `52fd92d` | 2026-11-29 | plan, 20.7 (search lines), 20.8 (search lines), 20.8 review |
 | 59 | `crates/gateway/stt/api/src/realtime/session/state.rs` | `52fd92d` | 2026-11-29 | plan |
 | 60 | `crates/gateway/stt/api/src/realtime/session/tests.rs` | `52fd92d` | 2026-11-29 | plan |
-| 61 | `crates/gateway/stt/api/src/realtime/wire.rs` | `52fd92d` | 2026-11-29 | plan |
-| 62 | `crates/gateway/stt/api/src/realtime/wire/client.rs` | `52fd92d` | 2026-11-29 | plan |
-| 63 | `crates/gateway/stt/api/src/realtime/wire/server-events.rs` | `52fd92d` | 2026-11-29 | plan |
-| 64 | `crates/gateway/stt/api/src/realtime/wire/server.rs` | `52fd92d` | 2026-11-29 | plan |
-| 65 | `crates/gateway/stt/api/src/realtime/wire/tests.rs` | `52fd92d` | 2026-11-29 | plan |
-| 66 | `crates/gateway/stt/api/src/realtime/wire/vocabulary.rs` | `52fd92d` | 2026-11-29 | plan |
+| 61 | `crates/gateway/stt/api/src/realtime/wire.rs` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 62 | `crates/gateway/stt/api/src/realtime/wire/client.rs` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 63 | `crates/gateway/stt/api/src/realtime/wire/server-events.rs` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 64 | `crates/gateway/stt/api/src/realtime/wire/server.rs` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 65 | `crates/gateway/stt/api/src/realtime/wire/tests.rs` | `52fd92d` | 2026-11-29 | plan, 20.9 |
+| 66 | `crates/gateway/stt/api/src/realtime/wire/vocabulary.rs` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
 | 67 | `crates/gateway/stt/api/src/segment.rs` | `52fd92d` | 2026-11-29 | plan, 20.7, 20.7 review, 20.8 (search lines) |
 | 68 | `crates/gateway/stt/api/src/segment/boundary.rs` | `52fd92d` | 2026-11-29 | plan, 20.7, 20.7 review |
 | 69 | `crates/gateway/stt/api/src/segment/endpoint-tests.rs` | `52fd92d` | 2026-11-29 | plan, 20.7, 20.7 review |
@@ -172,11 +172,11 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 119 | `crates/gateway/stt/api/tests/common/mod.rs` | `52fd92d` | 2026-11-29 | |
 | 120 | `crates/gateway/stt/api/tests/common/native_runtime.rs` | `52fd92d` | 2026-11-29 | |
 | 121 | `crates/gateway/stt/api/tests/fixtures/audio/pcm16le-24khz.json` | `52fd92d` | 2026-11-29 | plan, 20.7, 20.7 review |
-| 122 | `crates/gateway/stt/api/tests/fixtures/realtime/client-events.json` | `52fd92d` | 2026-11-29 | plan |
-| 123 | `crates/gateway/stt/api/tests/fixtures/realtime/effective-sessions.json` | `52fd92d` | 2026-11-29 | plan |
-| 124 | `crates/gateway/stt/api/tests/fixtures/realtime/invalid-sequences.json` | `52fd92d` | 2026-11-29 | plan |
-| 125 | `crates/gateway/stt/api/tests/fixtures/realtime/server-events.json` | `52fd92d` | 2026-11-29 | plan |
-| 126 | `crates/gateway/stt/api/tests/fixtures/realtime/valid-sequences.json` | `52fd92d` | 2026-11-29 | plan |
+| 122 | `crates/gateway/stt/api/tests/fixtures/realtime/client-events.json` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 123 | `crates/gateway/stt/api/tests/fixtures/realtime/effective-sessions.json` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 124 | `crates/gateway/stt/api/tests/fixtures/realtime/invalid-sequences.json` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 125 | `crates/gateway/stt/api/tests/fixtures/realtime/server-events.json` | `52fd92d` | 2026-11-29 | plan, 20.9, 20.9 review |
+| 126 | `crates/gateway/stt/api/tests/fixtures/realtime/valid-sequences.json` | `52fd92d` | 2026-11-29 | plan, 20.9 (search lines), 20.9, 20.9 review |
 | 127 | `crates/gateway/stt/api/tests/fixtures/replay/baseline.json` | `52fd92d` | 2026-11-29 | |
 | 128 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native-recaptured.json` | `52fd92d` | 2026-11-29 | |
 | 129 | `crates/gateway/stt/api/tests/fixtures/replay/jfk-native-recaptured.snapshots.json` | `52fd92d` | 2026-11-29 | |
@@ -208,9 +208,9 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 155 | `crates/gateway/stt/api/tests/it/main.rs` | `52fd92d` | 2026-11-29 | plan, 20.8 |
 | 156 | `crates/gateway/stt/api/tests/it/native_session.rs` | `52fd92d` | 2026-11-29 | |
 | 157 | `crates/gateway/stt/api/tests/it/native_session/audio.rs` | `52fd92d` | 2026-11-29 | |
-| 158 | `crates/gateway/stt/api/tests/it/realtime_fixtures.rs` | `52fd92d` | 2026-11-29 | |
-| 159 | `crates/gateway/stt/api/tests/it/realtime_fixtures/events.rs` | `52fd92d` | 2026-11-29 | |
-| 160 | `crates/gateway/stt/api/tests/it/realtime_fixtures/sequences.rs` | `52fd92d` | 2026-11-29 | |
+| 158 | `crates/gateway/stt/api/tests/it/realtime_fixtures.rs` | `52fd92d` | 2026-11-29 | 20.9 |
+| 159 | `crates/gateway/stt/api/tests/it/realtime_fixtures/events.rs` | `52fd92d` | 2026-11-29 | 20.9 |
+| 160 | `crates/gateway/stt/api/tests/it/realtime_fixtures/sequences.rs` | `52fd92d` | 2026-11-29 | 20.9 |
 | 161 | `crates/gateway/stt/api/tests/it/realtime_forced_windows.rs` | `52fd92d` | 2026-11-29 | 20.8 |
 | 162 | `crates/gateway/stt/api/tests/it/realtime_forced_windows/hour.rs` | `52fd92d` | 2026-11-29 | |
 | 163 | `crates/gateway/stt/api/tests/it/realtime_session.rs` | `52fd92d` | 2026-11-29 | |

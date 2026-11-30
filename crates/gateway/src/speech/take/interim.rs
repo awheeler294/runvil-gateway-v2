@@ -66,6 +66,12 @@ pub(crate) struct InterimSnapshot {
 }
 
 impl InterimSnapshot {
+    /// A snapshot of the three parts, for the wire's tests.
+    #[cfg(test)]
+    pub(crate) fn from_parts(finalized: String, agreed: String, tentative: String) -> Self {
+        Self::new(finalized, agreed, tentative)
+    }
+
     pub(super) fn new(finalized: String, agreed: String, tentative: String) -> Self {
         let transcript = format!("{finalized}{agreed}{tentative}");
         Self {
