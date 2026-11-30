@@ -53,6 +53,8 @@ developer: report briefly and in plain language. The current plan is
   reading any other file: list every file outside those paths that the
   R-95 code names or depends on, and ask the owner before reading any of
   them. Record every file read, with the commit, in OLD-GATEWAY-READS.md.
+  The local copy of those files, C:\Users\cleanroom\Documents\old-gateway-r95,
+  is kept (the owner, 2026-11-30): never delete it.
 - GitHub issues (the owner's OK, 2026-11-21), to check old bugs against
   the new Gateway: the issues, open and closed, of cppalliance/runvil-gateway
   and of the other public cppalliance repos whose names start with "runvil"

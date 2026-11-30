@@ -23,14 +23,11 @@ says they are not read, and the owner, asked on 2026-11-29, answered: read
 none of them. What they did is written fresh from the spec and this repo's
 own code.
 
-When dictation is finished, the copy in
-`C:\Users\cleanroom\Documents\old-gateway-r95\` is deleted (the owner,
-2026-11-29); this file keeps the record.
-
-**Dictation finished on 2026-11-29 (milestone 20.13).** The conductor's
-delete of the copy was blocked by the session's safety check, so the folder
-is still there, unused; the owner deletes it by hand (HANDOFF.md, "Waiting
-for you"). No session reads it again.
+**Dictation finished on 2026-11-29 (milestone 20.13).** The copy in
+`C:\Users\cleanroom\Documents\old-gateway-r95\` is kept (the owner,
+2026-11-30, decision 631, replacing the plan of 2026-11-29 to delete it):
+never delete it. The R-95 rules still apply: it is read only for
+dictation, and every file opened is listed here.
 
 | # | What the R-95 files lean on | Named as | Read? |
 |---|---|---|---|

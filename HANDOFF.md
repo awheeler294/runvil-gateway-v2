@@ -1,24 +1,32 @@
-# Handoff: sprints 20 (dictation) and 21 (Gemini) are finished (written 2026-11-30, about 12:20 AM)
+# Handoff: new order planned; sprint 22 (matching the old Gateway) is next (written 2026-11-30)
 
 Read CLAUDE.md first. **Dictation (feature 32) and Gemini (29a-3) are
 finished**: milestones 20.1 to 20.13 and 21.1 to 21.3, all pushed with
 every check passing; the latest release build was made on 2026-11-30 at
-12:12 AM (`target\release\runvil-gateway.exe`). **Next: sprint 22,
-Vinnie's extras, only when the owner says** (tonight's plan covered
-sprints 20 and 21). The owner's plan for
-tonight (decision 627, ROADMAP-ORDER.md): after sprint 20's checkpoint,
-carry straight on in the same session with **sprint 21, Gemini (29a-3)**:
-Google's own format, including streaming and tools, then adding it on the
-Remote page; milestones 21.1, 21.2, …; code kept small, reviewers check
-for unnecessary code; stop at 70% weekly usage; work until about 7 AM, no
-new milestone after 6 AM; by morning a release build, a summary of both
-sprints, HANDOFF.md and the "Waiting for you" list.
+12:12 AM (`target\release\runvil-gateway.exe`).
 
-After sprint 21: sprint 22 Vinnie's extras (39 Agent tools, plus the
-General screen under Settings, decision 622, with the Stop button), sprint
-23 the quality check (decision 628: the old bugs' third check is dropped;
-the final check before release stays), sprint 24 the installer
-(ROADMAP-ORDER.md "Today's sprints").
+**New order (the owner, 2026-11-30, decision 629; ROADMAP-ORDER.md, "The
+order from 2026-11-30"). Building starts after Friday's usage reset.**
+- **Sprint 22, matching the old Gateway:** first a sketch of Settings >
+  General with the Stop button (update `sketches/stop-button.html`, never
+  approved) shown to the owner; then 11 Loading and unloading, the rest
+  (several models, needed first by 21); 21 Embeddings and rerank; 15
+  Request clean-up; the command queue's two cancel routes (S-18.36); last
+  the General screen and Stop button, after the sketch's OK.
+- **Sprint 23, installer:** the swap installer's last part (16.32).
+- **Then the rest of the spec in themed sprints (24 to 29):** chat
+  answers (16, 17, 18); downloads (23, 24); graphics cards (13); pictures
+  and helper models (19, 20); online extras and the page's rest (30 with
+  34b, 35's rest, 36); other engines and the spec's "later" items (33,
+  42).
+- **Then Vinnie's extras (sprint 30):** 39 Agent tools with the rest of
+  the admin API; the MCP client once the spec specifies it.
+- **Placed later by the owner, after talking to Andrew:** 40 Linux and
+  macOS, 41 releases and last checks, the old bugs' final check.
+
+**Gemini (the owner, 2026-11-30, decision 630):** keep leaving out a
+message with empty text, and keep reading Google's stream error name from
+its `status` field; the spec side confirms (SPEC-QUESTIONS row 84).
 
 ## Done in sprint 21, Gemini (build notes and try-it steps in SPRINT-21-BUILDS.md)
 
@@ -82,8 +90,8 @@ code left out. KNOWN-PROBLEMS.md: two tests that failed once (both fixed).
 
 **Vinnie's files:** every old file opened is in OLD-GATEWAY-READS.md
 ("Read by"). The copy in `C:\Users\cleanroom\Documents\old-gateway-r95\`
-should now be deleted, but the session's safety check blocked the
-conductor's delete: it waits for the owner (below). No session reads it.
+is kept (the owner, 2026-11-30, decision 631): never delete it. The R-95
+rules still apply to it (dictation only).
 
 ## How the conductor works (keep doing this)
 
@@ -115,17 +123,17 @@ conductor's delete: it waits for the owner (below). No session reads it.
 
 ## Waiting for the owner
 
-1. Delete the folder `C:\Users\cleanroom\Documents\old-gateway-r95` by hand
-   (Vinnie's copy; dictation is finished; the session's safety check
-   blocked my delete). Recommended: delete it; OLD-GATEWAY-READS.md keeps
-   the record.
-2. Gemini question 2 (PLAN-29a-3.md): leave out a message with empty text,
-   as for Anthropic? Built that way. Recommended: yes.
-3. Gemini question 3: read the name of Google's stream error from its
-   `status` field? Built that way. Recommended: yes, and the spec side
-   confirms.
-4. Sprint 22 (Vinnie's extras) starts when you say. Recommended: start it
-   in a fresh session after you've tried dictation and Gemini.
+1. The spec says the old Gateway also had most of features 13, 16 to 20,
+   23 and 24 (graphics-card fitting, thinking and sampling, tool-call
+   repair, waiting lines, pictures, adapters, downloads; about 200 items).
+   Should any join sprint 22? Recommended: no; sprint 22 keeps what
+   Workshop relies on, and these come right after the installer (sprints
+   24 to 27).
+2. The Settings > General sketch with the Stop button, at the start of
+   sprint 22: your OK before the page part is built.
+3. Where Linux and macOS, releases and the last checks go (after you talk
+   to Andrew).
+4. Sprint 22 starts after Friday's usage reset, in a fresh session.
 
 Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
 To pass on: REPORT-TO-OTHERS.md row 5.

@@ -8,7 +8,125 @@ plan only: no code was changed. Feature numbers are the menu's. "a" and "b"
 mark the parts of a split feature. The work is done in six groups, in this
 order.
 
-## Today's sprints (the owner's plan, 2026-11-27)
+## The order from 2026-11-30 (the owner's decision 629)
+
+This replaces the plan for sprints 22 to 24 in "Today's sprints" below
+(Vinnie's extras, quality check, installer). Building starts after
+Friday's usage reset (the owner, 2026-11-30). Sizes are in milestones (one
+milestone is about one helper session with its review and fixes; sprints
+19 and 20 each did 13 to 15). They come from ROADMAP-MENU.md and are
+probably low (its warning still holds).
+
+**Sprint 22, matching the old Gateway** (about 10 to 14 milestones; one
+long sprint, possibly spilling into a second). What Workshop and the old
+Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
+1. A sketch of Settings > General with the Stop button first (S-20.25's
+   General part, S-20.28), updating `sketches/stop-button.html`, which was
+   never approved. Shown to the owner at the start; the page part is built
+   last, only after the OK. Behind-the-scenes work goes on meanwhile.
+2. 11 Loading and unloading, the rest (3 to 4): several models side by
+   side, a request loading the model it names, idle unload with
+   conversations saved, the "would it load?" check, the full
+   `/admin/status`, the progress stream merging fast changes (C-7.4), the
+   model list kept under 64 KiB (C-5.2). Needed first by 21. A real-model
+   check at the end. Card-memory parts (S-10.28's card refusals) stay
+   "partly built" until 13.
+3. 21 Embeddings and rerank (2 to 3): `POST /v1/embeddings`,
+   `POST /v1/rerank` (C-15.1, C-15.2), the default embedding model,
+   `kind_mismatch` for local models (C-11.3). Needs 11 (above) and 12
+   (done). A real-model check at the end (download at most 3 GB).
+4. 15 Request clean-up (3): bad fields refused with clear messages, safe
+   tool and reply schemas, structured replies, history tidying, several
+   answers in one reply, and the old Gateway's error codes it produces
+   (C-11.2's rows). Needs 14 (done). Independent of 11 and 21.
+5. The command queue's two cancel routes (1): `POST /admin/queue/cancel`
+   and `/admin/queue/cancel-pending` (S-18.36; the old page called them,
+   C-8.5). Added because it is old-Gateway contract and small; it acts on
+   what already exists (downloads, apply, the speech load).
+6. The Settings > General screen and the Stop button (1 to 2), from the
+   approved sketch.
+
+Order inside the sprint: 1 (the sketch, then waiting for the OK), 2, 3, 4,
+5, 6. Steps 4 and 5 need nothing from 2 and 3, so they can move earlier if
+a real-model check has to wait.
+
+**Also "old Gateway", checked and left where they are** (the owner asked,
+2026-11-30):
+- The spec's own "Status" lines show the old Gateway also had most of
+  features 13, 16 to 20, 23 and 24 (about 200 items: graphics-card
+  fitting, thinking and sampling, tool-call repair, waiting lines,
+  pictures, adapters, downloads). Workshop doesn't rely on them through
+  the contract, so they are in the themed sprints right after the
+  installer, ordered so they come first. Whether any should move into
+  sprint 22 instead is the owner's question (HANDOFF.md).
+- The old Gateway's routes the owner kept off the first release (decision
+  9, spec S-19.39): speech synthesis and voices, batch transcription, the
+  file cache routes, `/admin/restart`, the `X-Runvil-Client` header
+  (C-15.3 to C-15.7). They stay "later"; feature 42 proves they answer
+  "not found".
+- Feature 17's contract line (C-17.1) is only a test the Harness client's
+  own code can't make yet, and its old bug (runvil-harness#12) waits for
+  the spec side. Nothing to build now.
+- Feature 7's outside tests from another address (C-1.5, C-1.6, C-3.7,
+  C-8.1): built and tested inside; an outside test would make the Gateway
+  listen where other computers reach, which could make Windows ask about
+  its firewall. Placed with the release checks (below).
+
+**Sprint 23, installer** (1 to 2 milestones): the swap installer's last
+part, 16.32 (PLAN-SWAP-INSTALLER.md): making the one file to try, then the
+owner's try on the real install (only the owner runs it there). Needs
+nothing from sprint 22, but coming after it means the file holds sprint
+22's work.
+
+**Then the rest of the spec, in themed sprints** (about 37 to 47
+milestones). Ordered so the parts the old Gateway had come first, and
+never ahead of what they need:
+- **Sprint 24, chat answers** (8 to 10): 16 Thinking and sampling (needs
+  15), 17 Tool-call repair (needs 14 and 15), 18 Streaming, waiting lines
+  and stopping replies (needs 11 and 14).
+- **Sprint 25, downloads** (6 to 7): 23 Downloads, the rest, with the
+  remembered download folders (S-19.19; needs 11 and 22), then 24
+  ModelScope and faster downloads (needs 23).
+- **Sprint 26, graphics cards and memory** (4 to 6): 13 (needs 12). Much
+  of it can only be fully tried on other hardware.
+- **Sprint 27, pictures and helper models** (7 to 8): 19 Pictures, audio
+  and video (needs 12 and 15), 20 Adapters and helper models (needs 12,
+  13 and 23).
+- **Sprint 28, online extras and the page's rest** (7 to 8): 30 Online
+  providers, extras, with 34b (needs 18); 35's remaining Settings sections
+  (Workshop, Dominions, Tools, About); 36 Local and Discover extras (needs
+  9, 12, 21, 22, 25; its pieces also show 13's and 23's work). Sketches
+  first for anything not in the mock.
+- **Sprint 29, other engines and the spec's "later" items** (5 to 7): 33
+  SGLang, vLLM and AMD's NPU engine (needs 11, 12, 23, 28; needs hardware
+  this laptop lacks), then 42 the spec's "later" items (was sprint 23's
+  quality check; the old bugs' third check stays dropped, decision 628).
+
+**Then Vinnie's extras** (about 4 milestones, plus the MCP client):
+- **Sprint 30:** 39 Agent tools (3; needs 37 and 38, done), with the rest
+  of the admin API (1): the problems list on three routes (E-1.5),
+  capabilities (E-1.20) and the agent parts of E-1.15 and E-1.19.
+- **The MCP client:** not in the spec yet; sized and placed once the spec
+  side specifies it.
+
+**Listed separately, to place after the owner talks to Andrew:**
+- 40 Linux and macOS (3 to 4): needs those machines.
+- 41 Releases, CI and last checks (2): release files in the shape
+  Workshop's tools fetch, `--version`, automatic checks, the contract's
+  last rule tests, `npm audit`, other browsers, the CSS limit. Where
+  releases go is the owner's call (C-13.1 names the old Gateway's repo).
+- The old bugs' final check before release (1).
+- Feature 7's outside tests from another address (1; see above).
+- The breaking-change check against the last release (E-2.5), once there
+  is a release.
+
+**Dependencies checked (2026-11-30):** nothing in this order comes before
+something it needs. Sprint 22 unblocks most of what follows (16 and 17
+need 15; 18 and 23 need 11; 36 needs 21). The old plan's sprint 22
+(Vinnie's extras) moves to sprint 30; its quality check (42) moves into
+sprint 29; the installer moves from 24 to 23.
+
+## Today's sprints (the owner's plan, 2026-11-27; replaced from sprint 22 on by decision 629 above)
 
 One themed sprint at a time, in this order, until 6:30 PM; no new
 milestone after 5:45 PM. Each sprint ends with a checkpoint: a release

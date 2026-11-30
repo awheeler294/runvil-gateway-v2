@@ -21,7 +21,8 @@ error event), and add only what is Gemini's own.
   such a connection).
 - **Questions 2 and 3:** builders follow the recommendations (messages with
   empty text left out; the stream error's name read from `status`) until
-  you answer.
+  you answer. **Answered (the owner, 2026-11-30, decision 630):** keep
+  both as built; the spec side confirms (SPEC-QUESTIONS row 84).
 
 ## In short (for the owner)
 
