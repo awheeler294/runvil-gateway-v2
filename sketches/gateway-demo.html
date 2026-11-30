@@ -487,6 +487,16 @@
 .rv-llama-problem {
   color: #e8b06a;
 }
+.rv-llama-later {
+  color: var(--faint2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-width: 640px;
+  margin: 16px 0 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+}
 
 /* web/src/parts/notices/notices.css */
 .rv-notices {
@@ -4342,6 +4352,74 @@
 }
 .rv-profiles-screen [hidden] {
   display: none;
+}
+.rv-profiles-sgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+.rv-profiles-tgroup {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 600;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.rv-profiles-tgroup-note {
+  display: block;
+  font-weight: 400;
+  color: var(--faint2);
+  font-size: 11.5px;
+  margin-top: 2px;
+  line-height: 1.5;
+}
+.rv-profiles-speech-tick.rv-dim .rv-profiles-tick-name,
+.rv-profiles-speech-tick.rv-dim .rv-profiles-role {
+  opacity: 0.55;
+}
+.rv-profiles-speech-tick.rv-first {
+  outline: 1px solid rgba(232, 176, 106, 0.75);
+  background: rgba(232, 176, 106, 0.08);
+}
+.rv-profiles-role {
+  margin-left: auto;
+  flex: none;
+  max-width: 250px;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--dim);
+  line-height: 1.4;
+}
+.rv-profiles-role b {
+  color: var(--text);
+  font-weight: 600;
+}
+.rv-profiles-role-word {
+  display: block;
+  color: var(--faint2);
+  font-family:
+    ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  font-size: 10.5px;
+}
+.rv-profiles-speech-hint {
+  color: var(--dim);
+  font-size: 12.5px;
+  margin-top: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  line-height: 1.5;
+  max-width: 560px;
+}
+.rv-profiles-speech-hint.rv-stop {
+  color: #e8b06a;
+  background: rgba(232, 176, 106, 0.07);
+  border-color: rgba(232, 176, 106, 0.3);
 }
 
 /* web/src/screens/providers/panel.css */
@@ -10561,6 +10639,88 @@ body.rv-demo .rv-frame {
           }
         }
       },
+      "/admin/llama/options": {
+        get: {
+          operationId: "get_llama_options",
+          description: "Lists the options the model server in use accepts, read from its `--help`, for an editor of a local model's `extra_args`: every option name (each alias apart) with its description, the names that take no value, and the options the Gateway manages, which `extra_args` may not hold. Also the limits on `extra_args` (`max_bytes`, and on Windows the command-line budget) and the model server's own number of request slots when `parallel` is not set. It never fails because of the model server: when its help cannot be read (no model server, a program that prints none, a time-out), `probe_ok` is false and `flags` and `switch_flags` are empty, so the options are unverified, not unknown. The help is read once per program file. With `managed_only=true` the model server is not asked.",
+          tags: [
+            "Loading and unloading models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "managed_only",
+              in: "query",
+              description: "`true` to list only what does not need the model server (`flags` empty, `probe_ok` false). Also `1`/`0`, `yes`/`no`, `on`/`off`; default `false`.",
+              required: false,
+              schema: {
+                type: "boolean"
+              },
+              example: "true"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The options the model server accepts and the limits on extra options.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/LlamaOptions"
+                  },
+                  example: {
+                    flags: {
+                      "--ctx-size": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)",
+                      "--metrics": "enable prometheus compatible metrics endpoint (default: disabled)",
+                      "-c": "size of the prompt context (default: 4096, 0 = loaded from model) (env: LLAMA_ARG_CTX_SIZE)"
+                    },
+                    managed: [
+                      "--alias",
+                      "--api-key",
+                      "--host",
+                      "--port",
+                      "-m",
+                      "-np"
+                    ],
+                    switch_flags: [
+                      "--metrics"
+                    ],
+                    max_bytes: 24576,
+                    windows_command_budget: 24575,
+                    default_parallel_slots: 4,
+                    parallel_slots_clamped: false,
+                    probe_ok: true
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/admin/llama/release-notes": {
         get: {
           operationId: "get_llama_release_notes",
@@ -10841,7 +11001,7 @@ body.rv-demo .rv-frame {
       "/admin/load-model": {
         post: {
           operationId: "load_model",
-          description: "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
+          description: "Loads a local model so it can answer chats, and answers once it is ready. Other models may be unloaded to make room, its files are downloaded first if needed, and its model server is started; this can take minutes. A model already ready is left as it is unless `reload` is true or this call's settings would start it differently, when it is started again (409 model_busy while it answers chats); load settings in the body (gpu_layers, cache_type_k, cache_type_v, n_batch, n_ubatch, ctx_checkpoints, cache_ram, memory_mapping, chat_template) replace the model's own and are kept for its later loads until a call gives others or fails, every call deciding gpu_layers (left out is \"auto\"), and a call with any refused is answered 400 invalid_load_settings with nothing stopped or loaded. A download it makes uses the Hugging Face token sent in the `X-Runvil-HF-Token` header, never kept; without it, only the Settings page signed in with its cookie uses the Gateway's saved token. To follow the load while it runs, use get_load_progress; to free its memory later, use unload_model.",
           tags: [
             "Loading and unloading models"
           ],
@@ -11882,7 +12042,7 @@ body.rv-demo .rv-frame {
                     loaded: true,
                     load_settings: {
                       context: 32768,
-                      gpu_layers: null,
+                      gpu_layers: "auto",
                       parallel: null,
                       extra_args: [],
                       gpus: null,
@@ -14278,7 +14438,7 @@ body.rv-demo .rv-frame {
       "/admin/status": {
         get: {
           operationId: "get_status",
-          description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, and the models still loading. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
+          description: "Reports the running profile, what the Gateway is busy with now, the models that can answer, the models still loading, which model routes can answer, live transcription's state, and the Gateway's version. It changes nothing. To be told of each change as it happens rather than asking again, use stream_progress instead.",
           tags: [
             "Profiles, status and progress"
           ],
@@ -14313,9 +14473,586 @@ body.rv-demo .rv-frame {
                       text: ""
                     },
                     models: [
-                      "Qwen3-8B-Q4_K_M"
+                      "Qwen3-8B-Q4_K_M",
+                      "whisper-base-en",
+                      "whisper-small-en"
                     ],
-                    loading_models: []
+                    loading_models: [],
+                    endpoints: [
+                      {
+                        path: "/v1/chat/completions",
+                        name: "Chat completions",
+                        ready: true,
+                        provisioning: false
+                      },
+                      {
+                        path: "/v1/embeddings",
+                        name: "Embeddings",
+                        ready: false,
+                        provisioning: false
+                      },
+                      {
+                        path: "/v1/rerank",
+                        name: "Rerank",
+                        ready: false,
+                        provisioning: false
+                      },
+                      {
+                        path: "/v1/realtime",
+                        name: "Live transcription",
+                        ready: true,
+                        provisioning: false
+                      }
+                    ],
+                    speech: {
+                      configured: true,
+                      ready: true,
+                      gpu: false
+                    },
+                    version: "0.4.0"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/admin/stt-models": {
+        get: {
+          operationId: "list_stt_models",
+          description: "Lists the live transcription model entries ([[stt_model]]) in file order, each as it will be once the staged edit is applied, with pending: added, changed or removed against what runs now, or null. An entry the staged edit removes is listed last, as removed. With ?name=, answers that one entry and running, the entry as in effect now (null when it does not run); no such entry is 404 stt_model_not_found. It also gives the settings' revision (also in ETag), which a write sends back, and changes nothing.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "name",
+              in: "query",
+              description: "One entry's name, exactly as written, to read only it (with how it runs now); left out, every entry is listed.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "whisper-base-en"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The entries, or the one named.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SttModelsRead"
+                  },
+                  example: {
+                    revision: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                    stt_models: [
+                      {
+                        name: "whisper-base-en",
+                        role: "interim",
+                        source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+                        sha256: "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+                        vram_gb: 1,
+                        pending: null
+                      },
+                      {
+                        name: "whisper-small-en",
+                        role: "final",
+                        source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin",
+                        sha256: "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+                        vram_gb: 2,
+                        pending: "changed"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        },
+        post: {
+          operationId: "add_stt_model",
+          description: "Stages a new live transcription model entry, its name in the body (not ?name=), at the end of the list, on top of the staged edit when there is one; a name any model entry already has is 409 stt_model_exists. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "staged",
+          "x-scope": "stage",
+          "x-restart": true,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "revision",
+              in: "query",
+              description: "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+            },
+            {
+              name: "dry_run",
+              in: "query",
+              description: "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+              required: false,
+              schema: {
+                type: "boolean"
+              },
+              example: "true"
+            },
+            {
+              name: "If-Match",
+              in: "header",
+              description: "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: '"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"'
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/SttModelValues"
+                },
+                example: {
+                  name: "my-whisper",
+                  role: "interim",
+                  source: "D:\\speech\\ggml-base.en.bin"
+                }
+              }
+            }
+          },
+          responses: {
+            "201": {
+              description: "The entry is staged.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SttModelStaged"
+                  },
+                  example: {
+                    staged: [
+                      "C:\\Users\\demo\\.runvil\\gateway.toml.next"
+                    ],
+                    revision: "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                    stt_model: {
+                      name: "my-whisper",
+                      role: "interim",
+                      source: "D:\\speech\\ggml-base.en.bin",
+                      pending: "added"
+                    }
+                  }
+                }
+              }
+            },
+            "200": {
+              description: "A dry run: nothing is staged; what the review would then show.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/DryRunAnswer"
+                  },
+                  example: {
+                    dry_run: true,
+                    revision: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d",
+                    changes: [
+                      {
+                        path: "stt_model.my-whisper",
+                        running: null,
+                        pending: {
+                          name: "my-whisper",
+                          role: "interim",
+                          source: "D:\\speech\\ggml-base.en.bin"
+                        },
+                        applies: "next_start",
+                        staged_by: {
+                          kind: "page",
+                          name: null,
+                          via: "admin_api"
+                        },
+                        restart_required: true,
+                        needs_secret: false
+                      }
+                    ],
+                    restart_required: true
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        },
+        put: {
+          operationId: "replace_stt_model",
+          description: "Stages the live transcription model entry ?name= names replaced whole, on top of the staged edit when there is one: a key left out returns to its default. A name in the body must be the entry's own (400 otherwise: entries are not renamed); no such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "staged",
+          "x-scope": "stage",
+          "x-restart": true,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "name",
+              in: "query",
+              description: "The entry's name, exactly as written.",
+              required: true,
+              schema: {
+                type: "string"
+              },
+              example: "whisper-base-en"
+            },
+            {
+              name: "revision",
+              in: "query",
+              description: "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+            },
+            {
+              name: "dry_run",
+              in: "query",
+              description: "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+              required: false,
+              schema: {
+                type: "boolean"
+              },
+              example: "true"
+            },
+            {
+              name: "If-Match",
+              in: "header",
+              description: "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: '"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"'
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/SttModelValues"
+                },
+                example: {
+                  role: "final",
+                  source: "D:\\speech\\ggml-small.en.bin"
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The entry as staged, or, for a dry run, what the review would then show.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SttModelWriteResult"
+                  },
+                  example: {
+                    staged: [
+                      "C:\\Users\\demo\\.runvil\\gateway.toml.next"
+                    ],
+                    revision: "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                    stt_model: {
+                      role: "final",
+                      source: "D:\\speech\\ggml-small.en.bin",
+                      name: "whisper-small-en",
+                      pending: "changed"
+                    }
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        },
+        patch: {
+          operationId: "update_stt_model",
+          description: "Stages a change to some keys of the live transcription model entry ?name= names, on top of the staged edit when there is one, as a JSON merge patch: a key left out is unchanged, one set to null returns to its default. A name in the patch must be the entry's own (400 otherwise); no such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "staged",
+          "x-scope": "stage",
+          "x-restart": true,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "name",
+              in: "query",
+              description: "The entry's name, exactly as written.",
+              required: true,
+              schema: {
+                type: "string"
+              },
+              example: "whisper-base-en"
+            },
+            {
+              name: "revision",
+              in: "query",
+              description: "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+            },
+            {
+              name: "dry_run",
+              in: "query",
+              description: "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+              required: false,
+              schema: {
+                type: "boolean"
+              },
+              example: "true"
+            },
+            {
+              name: "If-Match",
+              in: "header",
+              description: "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: '"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"'
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/SttModelValues"
+                },
+                example: {
+                  vram_gb: null
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The entry as staged, or, for a dry run, what the review would then show.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SttModelWriteResult"
+                  },
+                  example: {
+                    staged: [
+                      "C:\\Users\\demo\\.runvil\\gateway.toml.next"
+                    ],
+                    revision: "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                    stt_model: {
+                      name: "whisper-base-en",
+                      role: "interim",
+                      source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+                      sha256: "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+                      pending: "changed"
+                    }
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        },
+        delete: {
+          operationId: "remove_stt_model",
+          description: "Stages the removal of the live transcription model entry ?name= names, on top of the staged edit when there is one, with its name from every profile's models; a profile left with a final speech model and no interim one is refused (422 config_write_rejected), so remove the final one first. No such entry is 404 stt_model_not_found. Every check of stage_config is made and a refusal stages nothing; nothing takes effect until apply_staged_config. Send the revision you read (?revision= or If-Match); with ?dry_run=true it stages nothing and answers the changes the review would then show.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "staged",
+          "x-scope": "stage",
+          "x-restart": true,
+          "x-destructive": false,
+          "x-this-computer-only": true,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "name",
+              in: "query",
+              description: "The entry's name, exactly as written.",
+              required: true,
+              schema: {
+                type: "string"
+              },
+              example: "whisper-base-en"
+            },
+            {
+              name: "revision",
+              in: "query",
+              description: "The revision of the read this write was made from, as the read's revision field gives it (or send it in If-Match). A write that names none is refused with 428, and one whose revision is no longer current with 412, so two editors never overwrite each other.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"
+            },
+            {
+              name: "dry_run",
+              in: "query",
+              description: "true to make every check and answer the changes the review would then show, staging nothing; a dry run needs no revision, but one sent is checked.",
+              required: false,
+              schema: {
+                type: "boolean"
+              },
+              example: "true"
+            },
+            {
+              name: "If-Match",
+              in: "header",
+              description: "The revision of the read this write was made from, in quotes or not, alone or in a list of which any strong tag may match (or send it as ?revision=); * or an empty one counts as none.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: '"3f2a9c0d41b7e6a85c1d2e3f4a5b6c7d"'
+            }
+          ],
+          responses: {
+            "200": {
+              description: "What is staged as removed, or, for a dry run, what the review would then show.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SttModelRemoveResult"
+                  },
+                  example: {
+                    staged: [
+                      "C:\\Users\\demo\\.runvil\\gateway.toml.next"
+                    ],
+                    revision: "8c1d2e3f4a5b6c7d3f2a9c0d41b7e6a5",
+                    removed: {
+                      stt_model: "whisper-small-en",
+                      profiles: [
+                        "default"
+                      ]
+                    }
                   }
                 }
               }
@@ -14542,6 +15279,70 @@ body.rv-demo .rv-frame {
           }
         }
       },
+      "/admin/validate-chat-template": {
+        post: {
+          operationId: "check_chat_template",
+          description: "Says whether a chat template, given as text, can be used as a local model's chat_template, without running it, loading anything or saving anything. A blank or missing template passes. Otherwise it must parse as a Jinja template and use only the statements llama-server's template engine knows; the first problem is given as `Line <n>: ...`. Templates above 524,288 bytes are refused.",
+          tags: [
+            "Loading and unloading models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/CheckRequest"
+                },
+                example: {
+                  template: "{% for message in messages %}{{ message.content }}{% endfor %}"
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "Whether the template can be used, and if not, why.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ChatTemplateCheck"
+                  },
+                  example: {
+                    valid: true,
+                    error: null
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/auth": {
         get: {
           operationId: "sign_in_browser",
@@ -14736,6 +15537,75 @@ body.rv-demo .rv-frame {
           }
         }
       },
+      "/detokenize": {
+        post: {
+          operationId: "detokenize",
+          description: "Turns a local model's tokens back into text with its model server's own tokenizer, in llama-server's shapes. The model is chosen as for tokenize. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  tokens: [
+                    14990
+                  ]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The text, as the model server gives it.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    content: "hello"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/docs": {
         get: {
           operationId: "get_docs_page",
@@ -14788,7 +15658,7 @@ body.rv-demo .rv-frame {
       "/health": {
         get: {
           operationId: "check_health",
-          description: "Says the Gateway is running and answering, with no key needed. It changes nothing and does not say whether any model is loaded. To learn which models can answer, use list_models or get_status instead.",
+          description: "Says the Gateway is running and answering, with no key needed, and names the configured local models and any other local model not unloaded, each with its state. It also gives the Hugging Face relay's path when a mirror is in use, and the Gateway's version to a caller with the key or the sign-in cookie, or a program on this computer. It changes nothing. To learn which models can answer now, use list_models instead.",
           tags: [
             "Starting, running and stopping"
           ],
@@ -14807,7 +15677,415 @@ body.rv-demo .rv-frame {
                     $ref: "#/components/schemas/Health"
                   },
                   example: {
-                    status: "ok"
+                    status: "ok",
+                    models: [
+                      {
+                        id: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                        state: "ready"
+                      },
+                      {
+                        id: "Llama-3.2-3B-Q4_K_M",
+                        state: "unloaded"
+                      }
+                    ],
+                    hf_relay: null,
+                    version: "0.4.0"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/metrics": {
+        get: {
+          operationId: "get_metrics",
+          description: "Gives a loaded local model's statistics from its model server, in Prometheus text, as it gives them. The model is the loaded one named in `model` (also by alias), else the only one loaded; none is ever loaded for it. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's statistics, as it gives them.",
+              content: {
+                "text/plain": {
+                  schema: {
+                    type: "string"
+                  },
+                  example: "llamacpp:prompt_tokens_total 120\nllamacpp:tokens_predicted_total 48\n"
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/metrics/": {
+        get: {
+          operationId: "get_metrics_with_slash",
+          description: "The same as get_metrics, for callers that add a trailing slash. It changes nothing. Prefer get_metrics.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's statistics, as it gives them.",
+              content: {
+                "text/plain": {
+                  schema: {
+                    type: "string"
+                  },
+                  example: "llamacpp:prompt_tokens_total 120\nllamacpp:tokens_predicted_total 48\n"
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/models": {
+        get: {
+          operationId: "list_router_models",
+          description: "Lists every local model the Gateway knows, loaded or not, as llama-server's model router does for apps such as Open WebUI: each by its public name with its state (loaded, loading, failed or unloaded). Online models are not listed. It changes nothing, starts no model and reads no file. To list only the models that can answer now, with their details, use list_models instead.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          responses: {
+            "200": {
+              description: "Every local model with its state.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/RouterModelList"
+                  },
+                  example: {
+                    object: "list",
+                    data: [
+                      {
+                        id: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                        object: "model",
+                        status: {
+                          value: "loaded"
+                        }
+                      },
+                      {
+                        id: "Llama-3.2-3B-Q4_K_M",
+                        object: "model",
+                        status: {
+                          value: "unloaded"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/models/": {
+        get: {
+          operationId: "list_router_models_with_slash",
+          description: "The same list as list_router_models, for callers that add a trailing slash. It changes nothing and starts no model. Prefer list_router_models.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          responses: {
+            "200": {
+              description: "Every local model with its state.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/RouterModelList"
+                  },
+                  example: {
+                    object: "list",
+                    data: [
+                      {
+                        id: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                        object: "model",
+                        status: {
+                          value: "loaded"
+                        }
+                      },
+                      {
+                        id: "Llama-3.2-3B-Q4_K_M",
+                        object: "model",
+                        status: {
+                          value: "unloaded"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/models/load": {
+        post: {
+          operationId: "router_load_model",
+          description: "Loads a local model as llama-server's model router does for apps such as Open WebUI, and answers once it is ready with `success` and the model's public name. It loads exactly as load_model does with only `model` given: other models may be unloaded to make room, its files are downloaded first if needed (with the token in the `X-Runvil-HF-Token` header, never kept), and this can take minutes; every other field is ignored. To load with settings, use load_model instead; to follow the load, use get_load_progress.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "at_once",
+          "x-scope": "admin",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "X-Runvil-HF-Token",
+              in: "header",
+              description: "The caller's own Hugging Face token, for gated or private models; at most 512 characters. Without it, only the Settings page signed in with its cookie uses the Gateway's saved token.",
+              required: false,
+              schema: {
+                type: "string",
+                writeOnly: true
+              },
+              example: "hf_example"
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/RouterLoadRequest"
+                },
+                example: {
+                  model: "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The model is ready.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/RouterDone"
+                  },
+                  example: {
+                    success: true,
+                    model: "Qwen/Qwen3-8B-GGUF:Q4_K_M"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/models/unload": {
+        post: {
+          operationId: "router_unload_model",
+          description: "Unloads a local model, or cancels its load in progress, as llama-server's model router does, and answers with `success` and the model's public name. It unloads exactly as unload_model does: without `force` it is refused while the model has a chat in progress; with `force` those chats are cut off; a model not loaded is unloaded at once. Prefer unload_model, which also says whether a model server was stopped.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "at_once",
+          "x-scope": "admin",
+          "x-restart": false,
+          "x-destructive": true,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnloadRequest"
+                },
+                example: {
+                  model: "Qwen/Qwen3-8B-GGUF:Q4_K_M",
+                  force: false
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The model is unloaded.",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/RouterDone"
+                  },
+                  example: {
+                    success: true,
+                    model: "Qwen/Qwen3-8B-GGUF:Q4_K_M"
                   }
                 }
               }
@@ -14887,6 +16165,152 @@ body.rv-demo .rv-frame {
           }
         }
       },
+      "/props": {
+        get: {
+          operationId: "get_props",
+          description: "Gives a local model's details from its model server, in llama-server's shape, changed for the Gateway: no file path, nothing of the model server's own page. The model must be loaded. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's details, changed for the Gateway: the model's name in place of its file, the Gateway's version as `build_info`.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    default_generation_settings: {
+                      n_ctx: 32768
+                    },
+                    total_slots: 1,
+                    model_path: "qwen3-8b",
+                    chat_template: "",
+                    endpoint_props: false,
+                    endpoint_slots: true,
+                    endpoint_metrics: true,
+                    build_info: "runvil-gateway/0.1.0"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/props/": {
+        get: {
+          operationId: "get_props_with_slash",
+          description: "The same as get_props, for callers that add a trailing slash. It changes nothing. Prefer get_props.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's details, changed for the Gateway: the model's name in place of its file, the Gateway's version as `build_info`.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    default_generation_settings: {
+                      n_ctx: 32768
+                    },
+                    total_slots: 1,
+                    model_path: "qwen3-8b",
+                    chat_template: "",
+                    endpoint_props: false,
+                    endpoint_slots: true,
+                    endpoint_metrics: true,
+                    build_info: "runvil-gateway/0.1.0"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/shutdown": {
         post: {
           operationId: "shut_down_gateway",
@@ -14913,6 +16337,201 @@ body.rv-demo .rv-frame {
           responses: {
             "202": {
               description: "The stop has begun."
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/slots": {
+        get: {
+          operationId: "get_slots",
+          description: "Gives a loaded local model's request slots from its model server, in llama-server's shape, as it gives them. The model is chosen as for get_metrics; none is ever loaded for it. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's request slots, as it gives them.",
+              content: {
+                "application/json": {
+                  schema: true,
+                  example: [
+                    {
+                      id: 0,
+                      is_processing: false
+                    }
+                  ]
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/slots/": {
+        get: {
+          operationId: "get_slots_with_slash",
+          description: "The same as get_slots, for callers that add a trailing slash. It changes nothing. Prefer get_slots.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "model",
+              in: "query",
+              description: "The model, by its exact or public name; without it, the only model a request could name, else the only one loaded.",
+              required: false,
+              schema: {
+                type: "string"
+              },
+              example: "qwen3-8b"
+            }
+          ],
+          responses: {
+            "200": {
+              description: "The model server's request slots, as it gives them.",
+              content: {
+                "application/json": {
+                  schema: true,
+                  example: [
+                    {
+                      id: 0,
+                      is_processing: false
+                    }
+                  ]
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/tokenize": {
+        post: {
+          operationId: "tokenize",
+          description: "Turns text into a local model's tokens with its model server's own tokenizer, in llama-server's shapes. The model is the one named in `model`, else the only one a request could name; it must be loaded. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  content: "hello"
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The tokens, as the model server gives them.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    tokens: [
+                      14990
+                    ]
+                  }
+                }
+              }
             },
             default: {
               description: "A refusal or failure: the error envelope (C-11.1).",
@@ -15008,6 +16627,323 @@ body.rv-demo .rv-frame {
                     type: "string"
                   },
                   example: 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Hello."}}]}\n\ndata: [DONE]\n\n'
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/chat/completions/count_tokens": {
+        post: {
+          operationId: "count_chat_tokens",
+          description: "Counts the prompt tokens an OpenAI-style chat would use on a loaded local model, with that model's own chat template and tokenizer. It loads, switches and queues nothing: the model named in `model` when it is loaded, else the only one loaded. Chats holding pictures, sound or video cannot be counted. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  messages: [
+                    {
+                      role: "user",
+                      content: "Hello"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The number of prompt tokens, and the model that counted them.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    input_tokens: 9,
+                    model: "qwen3-8b"
+                  }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/completions": {
+        post: {
+          operationId: "create_completion",
+          description: "Sends a prompt to a model in OpenAI's old-style completions shape and gives the text it writes, whole or, with `stream` true, as server-sent events. A local model named in `model` must be loaded and ready; this call never loads one. Without `max_tokens`, the reply may run to the model's whole context. The request and reply are OpenAI's shapes, so only their main fields are described here.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  prompt: "Once upon a time",
+                  max_tokens: 32
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The text the model wrote, whole. The text as server-sent events, when `stream` is true.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    id: "cmpl-1",
+                    object: "text_completion",
+                    model: "qwen3-8b",
+                    choices: [
+                      {
+                        index: 0,
+                        text: " there was a fox.",
+                        finish_reason: "stop"
+                      }
+                    ]
+                  }
+                },
+                "text/event-stream": {
+                  schema: {
+                    type: "string"
+                  },
+                  example: 'data: {"id":"cmpl-1","object":"text_completion","choices":[{"index":0,"text":" there"}]}\n\ndata: [DONE]\n\n'
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/messages": {
+        post: {
+          operationId: "create_message",
+          description: "Sends a request to a model in Anthropic's Messages shape (the one Claude Code uses) and gives its message, whole or, with `stream` true, as server-sent events. A local model named in `model` must be loaded and ready; this call never loads one. Errors come in Anthropic's shape. The request and reply are Anthropic's shapes, so only their main fields are described here.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  max_tokens: 256,
+                  messages: [
+                    {
+                      role: "user",
+                      content: "Hello"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The model's message, whole. The message as server-sent events, when `stream` is true.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    id: "msg_1",
+                    type: "message",
+                    role: "assistant",
+                    model: "qwen3-8b",
+                    content: [
+                      {
+                        type: "text",
+                        text: "Hello."
+                      }
+                    ],
+                    stop_reason: "end_turn"
+                  }
+                },
+                "text/event-stream": {
+                  schema: {
+                    type: "string"
+                  },
+                  example: 'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello."}}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n\n'
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/messages/count_tokens": {
+        post: {
+          operationId: "count_message_tokens",
+          description: "Counts the input tokens an Anthropic Messages request would use, with the model's own counting. A local model named in `model` must be loaded and ready; this call never loads one, and picture links are never fetched. It changes nothing.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  messages: [
+                    {
+                      role: "user",
+                      content: "Hello"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The number of input tokens.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    input_tokens: 9
+                  }
                 }
               }
             },
@@ -15220,6 +17156,147 @@ body.rv-demo .rv-frame {
                     quant: "Q4_K_M",
                     native_context: 40960
                   }
+                }
+              }
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/realtime": {
+        get: {
+          operationId: "open_live_transcription",
+          description: "Opens Workshop's live transcription connection (a WebSocket, OpenAI's Realtime transcription events): the caller streams microphone audio and gets back the words. The query must be exactly `intent=transcription`; anything else answers a bare 400. While speech is not set up (the running profile names no speech model) or not loaded yet, it answers a bare 503. Speech loads once per start, in the background. A request that is not a WebSocket upgrade answers a bare 400, and with 8 sessions already open a bare 429.",
+          tags: [
+            "Live transcription and web search"
+          ],
+          "x-applies": "none",
+          "x-scope": "read",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          parameters: [
+            {
+              name: "intent",
+              in: "query",
+              description: "Always `transcription`, the only parameter.",
+              required: true,
+              schema: {
+                type: "string"
+              },
+              example: "transcription"
+            }
+          ],
+          responses: {
+            "101": {
+              description: "The live connection, switched to the WebSocket protocol."
+            },
+            default: {
+              description: "A refusal or failure: the error envelope (C-11.1).",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ErrorEnvelope"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/responses": {
+        post: {
+          operationId: "create_response",
+          description: "Sends a request to a model in OpenAI's Responses shape (the one Codex uses) and gives its response, whole or, with `stream` true, as server-sent events. A local model named in `model` must be loaded and ready; this call never loads one. The whole conversation goes in `input`: earlier responses are not kept. The request and reply are OpenAI's shapes, so only their main fields are described here.",
+          tags: [
+            "Serving routes for local models"
+          ],
+          "x-applies": "none",
+          "x-scope": "none",
+          "x-restart": false,
+          "x-destructive": false,
+          "x-this-computer-only": false,
+          security: [
+            {},
+            {
+              bearer: []
+            },
+            {
+              api_key: []
+            },
+            {
+              cookie: []
+            }
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  additionalProperties: true
+                },
+                example: {
+                  model: "qwen3-8b",
+                  input: "Hello",
+                  store: false
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "The model's response, whole. The response as server-sent events, when `stream` is true.",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  example: {
+                    id: "resp_1",
+                    object: "response",
+                    status: "completed",
+                    model: "qwen3-8b",
+                    output: [
+                      {
+                        type: "message",
+                        role: "assistant",
+                        content: [
+                          {
+                            type: "output_text",
+                            text: "Hello."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "text/event-stream": {
+                  schema: {
+                    type: "string"
+                  },
+                  example: 'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"Hello."}\n\nevent: response.completed\ndata: {"type":"response.completed","response":{"status":"completed"}}\n\n'
                 }
               }
             },
@@ -15474,9 +17551,13 @@ body.rv-demo .rv-frame {
             {
               $ref: "#/components/schemas/OnlineModelListEntry",
               description: "An online model."
+            },
+            {
+              $ref: "#/components/schemas/SpeechModelListEntry",
+              description: "A live-transcription model."
             }
           ],
-          description: "One entry of the list: a local model's or an online model's."
+          description: "One entry of the list: a local model's, an online model's or a\nlive-transcription model's."
         },
         ApiKeyCreated: {
           type: "object",
@@ -15738,6 +17819,41 @@ body.rv-demo .rv-frame {
             "integrated"
           ],
           description: "One graphics card (S-12.9)."
+        },
+        ChatTemplateCheck: {
+          type: "object",
+          properties: {
+            valid: {
+              type: "boolean",
+              description: "Whether the template can be used."
+            },
+            error: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "Why not, as `Line <n>: <message>`; null when it can."
+            }
+          },
+          required: [
+            "valid",
+            "error"
+          ],
+          description: "The check's answer (S-11.22)."
+        },
+        CheckRequest: {
+          type: "object",
+          properties: {
+            template: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "The template, as text; missing or null passes.",
+              default: null
+            }
+          },
+          description: "The chat template to check (S-11.22)."
         },
         Cleared: {
           type: "object",
@@ -16637,6 +18753,34 @@ body.rv-demo .rv-frame {
           ],
           description: "What a disconnect removes."
         },
+        EndpointRow: {
+          type: "object",
+          properties: {
+            path: {
+              type: "string",
+              description: "The route."
+            },
+            name: {
+              type: "string",
+              description: "Its name."
+            },
+            ready: {
+              type: "boolean",
+              description: "Whether it can answer now."
+            },
+            provisioning: {
+              type: "boolean",
+              description: "Whether a model it needs is downloading or loading."
+            }
+          },
+          required: [
+            "path",
+            "name",
+            "ready",
+            "provisioning"
+          ],
+          description: "One row of `endpoints`."
+        },
         EndpointStaged: {
           type: "object",
           properties: {
@@ -17198,12 +19342,53 @@ body.rv-demo .rv-frame {
             status: {
               type: "string",
               description: "Always `ok`."
+            },
+            models: {
+              type: "array",
+              items: {
+                $ref: "#/components/schemas/HealthModel"
+              },
+              description: "The configured local models in the file's order, then the other\nlocal models not unloaded."
+            },
+            hf_relay: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "The Hugging Face relay's path while a mirror is in use, else null."
+            },
+            version: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "The Gateway's version, for a caller let in only."
             }
           },
           required: [
-            "status"
+            "status",
+            "models",
+            "hf_relay"
           ],
-          description: "`GET /health`'s body (C-2.1)."
+          description: "`GET /health`'s body (C-2.1, S-4.15)."
+        },
+        HealthModel: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "The model's public name."
+            },
+            state: {
+              type: "string",
+              description: "Its state: `unloaded`, `downloading`, `loading`, `ready` or\n`failed`."
+            }
+          },
+          required: [
+            "id",
+            "state"
+          ],
+          description: "One model of `/health` (S-4.15)."
         },
         HfToken: {
           type: "object",
@@ -17411,6 +19596,20 @@ body.rv-demo .rv-frame {
             }
           ],
           description: "The job's state."
+        },
+        Layers: {
+          anyOf: [
+            {
+              type: "integer",
+              format: "int64",
+              description: "A whole number from -1 to 2147483647."
+            },
+            {
+              type: "string",
+              description: '"auto", or text holding a whole number.'
+            }
+          ],
+          description: "`gpu_layers` on the load route, for the OpenAPI document only."
         },
         LibraryList: {
           type: "object",
@@ -17897,6 +20096,69 @@ body.rv-demo .rv-frame {
           ],
           description: "The job as the routes show it (S-13.26)."
         },
+        LlamaOptions: {
+          type: "object",
+          properties: {
+            flags: {
+              type: "object",
+              additionalProperties: {
+                type: "string"
+              },
+              description: "Every option name the help gives (each alias apart) with its\ndescription; empty when the help was not read."
+            },
+            managed: {
+              type: "array",
+              items: {
+                type: "string"
+              },
+              description: "The options a checked `extra_args` list may not hold, sorted."
+            },
+            switch_flags: {
+              type: "array",
+              items: {
+                type: "string"
+              },
+              description: "The names in `flags` that take no value."
+            },
+            max_bytes: {
+              type: "integer",
+              format: "uint",
+              minimum: 0,
+              description: "The most bytes of UTF-8 an `extra_args` list may hold: 24576 on\nWindows, else 32768."
+            },
+            windows_command_budget: {
+              type: "integer",
+              format: "uint",
+              minimum: 0,
+              description: "The longest an `extra_args` list may be as one Windows command line,\nin characters after quoting: 24575 on Windows, else 0."
+            },
+            default_parallel_slots: {
+              type: "integer",
+              format: "uint32",
+              minimum: 0,
+              description: "The model server's own number of request slots when `parallel` is\nnot set: 4, or 1 when the help does not list `--kv-unified`."
+            },
+            parallel_slots_clamped: {
+              type: "boolean",
+              description: "Whether `default_parallel_slots` is 1 because the help does not list\n`--kv-unified`."
+            },
+            probe_ok: {
+              type: "boolean",
+              description: "Whether the help was read."
+            }
+          },
+          required: [
+            "flags",
+            "managed",
+            "switch_flags",
+            "max_bytes",
+            "windows_command_budget",
+            "default_parallel_slots",
+            "parallel_slots_clamped",
+            "probe_ok"
+          ],
+          description: "The answer of `GET /admin/llama/options` (S-11.14)."
+        },
         LlamaReleaseChange: {
           type: "object",
           properties: {
@@ -18276,12 +20538,97 @@ body.rv-demo .rv-frame {
               type: "boolean",
               description: "Read and ignored by this version.",
               default: false
+            },
+            gpu_layers: {
+              anyOf: [
+                {
+                  $ref: "#/components/schemas/Layers"
+                },
+                {
+                  type: "null"
+                }
+              ],
+              description: `Layers on the graphics card for this load, whatever the model's
+settings say: "auto", null or left out to let the Gateway fit them,
+-1 to leave them to llama.cpp, or a whole number from 0 to
+2147483647 (text holding one is read too).`
+            },
+            cache_type_k: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "Memory format of the conversation memory's keys: f16, bf16, q8_0,\nq4_0, q4_1, q5_0, q5_1, iq4_nl or f32 (other text is not passed).",
+              default: null
+            },
+            cache_type_v: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "Memory format of the conversation memory's values, as cache_type_k.",
+              default: null
+            },
+            n_batch: {
+              type: [
+                "integer",
+                "null"
+              ],
+              format: "uint32",
+              minimum: 0,
+              description: "Batch size, 1 to 65536.",
+              default: null
+            },
+            n_ubatch: {
+              type: [
+                "integer",
+                "null"
+              ],
+              format: "uint32",
+              minimum: 0,
+              description: "Micro-batch size, 1 to 65536.",
+              default: null
+            },
+            ctx_checkpoints: {
+              type: [
+                "integer",
+                "null"
+              ],
+              format: "uint32",
+              minimum: 0,
+              description: "Conversation checkpoints, 0 (off) to 256.",
+              default: null
+            },
+            cache_ram: {
+              type: [
+                "integer",
+                "null"
+              ],
+              format: "int64",
+              description: "Prompt cache size in MiB: -1 (no limit), 0 (off) or up to 1048576.",
+              default: null
+            },
+            memory_mapping: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "How the model file is held in memory: auto, none, mmap, mlock,\nmmap-mlock or direct-io.",
+              default: null
+            },
+            chat_template: {
+              type: [
+                "string",
+                "null"
+              ],
+              description: "A chat template as text, at most 524,288 bytes, used in place of\nthe model's own; blank means not set.",
+              default: null
             }
           },
           required: [
             "model"
           ],
-          description: "The model to load (S-10.5)."
+          description: "The model to load (S-10.5), and its load settings for this load."
         },
         LoadSettings: {
           type: "object",
@@ -18292,15 +20639,12 @@ body.rv-demo .rv-frame {
                 "null"
               ],
               format: "uint64",
-              minimum: 0
+              minimum: 0,
+              description: "The context size in tokens; null when the Gateway picks it."
             },
             gpu_layers: {
-              type: [
-                "integer",
-                "null"
-              ],
-              format: "uint32",
-              minimum: 0
+              $ref: "#/components/schemas/ShownLayers",
+              description: 'Layers on the graphics card: "auto" to let the Gateway fit them, -1\nto leave them to llama.cpp, or a whole number.'
             },
             parallel: {
               type: [
@@ -18308,13 +20652,15 @@ body.rv-demo .rv-frame {
                 "null"
               ],
               format: "uint32",
-              minimum: 0
+              minimum: 0,
+              description: "Requests answered at once; null for the model server's own number."
             },
             extra_args: {
               type: "array",
               items: {
                 type: "string"
-              }
+              },
+              description: "Extra model server options, as written."
             },
             gpus: {
               type: [
@@ -18325,7 +20671,8 @@ body.rv-demo .rv-frame {
                 type: "integer",
                 format: "uint32",
                 minimum: 0
-              }
+              },
+              description: "The graphics cards; null in this version."
             },
             tensor_split: {
               type: [
@@ -18335,7 +20682,8 @@ body.rv-demo .rv-frame {
               items: {
                 type: "number",
                 format: "double"
-              }
+              },
+              description: "How the model is split across the cards; null in this version."
             }
           },
           required: [
@@ -18346,7 +20694,7 @@ body.rv-demo .rv-frame {
             "gpus",
             "tensor_split"
           ],
-          description: "What a model would load with now (S-9.17): the MVP's entries set only\nthe context."
+          description: "What a model would load with now (S-9.17)."
         },
         LoadedModel: {
           type: "object",
@@ -19853,6 +22201,94 @@ body.rv-demo .rv-frame {
           ],
           description: "`POST /admin/config-revert`'s answer (S-2.10)."
         },
+        RouterDone: {
+          type: "object",
+          properties: {
+            success: {
+              type: "boolean",
+              description: "Always true."
+            },
+            model: {
+              type: "string",
+              description: "The model's public name."
+            }
+          },
+          required: [
+            "success",
+            "model"
+          ],
+          description: "The answer of `POST /models/load` and `POST /models/unload` (S-4.13)."
+        },
+        RouterLoadRequest: {
+          type: "object",
+          properties: {
+            model: {
+              type: "string",
+              description: "The model's name; any other field is ignored."
+            }
+          },
+          required: [
+            "model"
+          ],
+          description: "The model to load (S-4.13)."
+        },
+        RouterModel: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "The model's public name."
+            },
+            object: {
+              type: "string",
+              description: "Always `model`."
+            },
+            status: {
+              $ref: "#/components/schemas/RouterModelStatus",
+              description: "Its state."
+            }
+          },
+          required: [
+            "id",
+            "object",
+            "status"
+          ],
+          description: "One local model of `GET /models` (S-4.13)."
+        },
+        RouterModelList: {
+          type: "object",
+          properties: {
+            object: {
+              type: "string",
+              description: "Always `list`."
+            },
+            data: {
+              type: "array",
+              items: {
+                $ref: "#/components/schemas/RouterModel"
+              },
+              description: "Every local model the Gateway knows, loaded or not."
+            }
+          },
+          required: [
+            "object",
+            "data"
+          ],
+          description: "`GET /models`'s answer (S-4.13)."
+        },
+        RouterModelStatus: {
+          type: "object",
+          properties: {
+            value: {
+              type: "string",
+              description: "`loaded` (ready), `loading` (loading or downloading), `failed` or\n`unloaded`."
+            }
+          },
+          required: [
+            "value"
+          ],
+          description: "A model's state as llama-server's router gives it (S-4.13)."
+        },
         ScanFolder: {
           type: "object",
           properties: {
@@ -20444,6 +22880,20 @@ body.rv-demo .rv-frame {
           additionalProperties: true,
           description: `The section's settings by key, as get_config's config has them under the section (a key as "***", a new key's text or null).`
         },
+        ShownLayers: {
+          anyOf: [
+            {
+              type: "integer",
+              format: "int64",
+              description: "-1, or a whole number of layers from 0 up."
+            },
+            {
+              type: "string",
+              description: '"auto".'
+            }
+          ],
+          description: "`gpu_layers` as the settings write it."
+        },
         Source: {
           oneOf: [
             {
@@ -20520,6 +22970,50 @@ body.rv-demo .rv-frame {
             "is_current"
           ],
           description: "One log source (S-21.5)."
+        },
+        SpeechModelListEntry: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string"
+            },
+            object: {
+              type: "string"
+            },
+            kind: {
+              type: "string",
+              description: "Always `transcription`."
+            }
+          },
+          required: [
+            "id",
+            "object",
+            "kind"
+          ],
+          description: "A live-transcription model's entry (S-9.3, C-5.1): exactly these three\nfields, with no `context`, so the Harness client skips it (C-5.2)."
+        },
+        SpeechStatus: {
+          type: "object",
+          properties: {
+            configured: {
+              type: "boolean",
+              description: "Whether the profile chosen at start names a speech model."
+            },
+            ready: {
+              type: "boolean",
+              description: "Whether the speech load has finished."
+            },
+            gpu: {
+              type: "boolean",
+              description: "Whether the speech runtime in use runs on a graphics card."
+            }
+          },
+          required: [
+            "configured",
+            "ready",
+            "gpu"
+          ],
+          description: "`speech` in `/admin/status`, in the existing Gateway's shape (S-23.6)."
         },
         StageAnswer: {
           type: "object",
@@ -20807,15 +23301,198 @@ body.rv-demo .rv-frame {
               items: {
                 type: "string"
               }
+            },
+            endpoints: {
+              type: "array",
+              items: {
+                $ref: "#/components/schemas/EndpointRow"
+              },
+              description: "One row per capability route (S-10.24, S-23.6)."
+            },
+            speech: {
+              $ref: "#/components/schemas/SpeechStatus",
+              description: "Live transcription's state (S-23.6)."
+            },
+            version: {
+              type: "string",
+              description: "The Gateway's version, as `--version` gives it (S-4.14)."
             }
           },
           required: [
             "profile",
             "progress",
             "models",
-            "loading_models"
+            "loading_models",
+            "endpoints",
+            "speech",
+            "version"
           ],
-          description: "`GET /admin/status`'s body: the contract's minimum (C-7.2) and\n`models` and `loading_models` (S-10.24)."
+          description: "`GET /admin/status`'s body: the contract's minimum (C-7.2),\n`models`, `loading_models` and `endpoints` (S-10.24), `speech` (S-23.6)\nand `version` (S-4.14)."
+        },
+        SttModel: {
+          type: "object",
+          properties: {
+            revision: {
+              type: "string",
+              description: "The settings' revision (E-1.1), also in `ETag`."
+            },
+            stt_model: {
+              $ref: "#/components/schemas/NamedEntry",
+              description: "The entry as it will be once applied."
+            },
+            running: {
+              type: [
+                "object",
+                "null"
+              ],
+              additionalProperties: true,
+              description: "The entry as in effect now; null when it does not run."
+            }
+          },
+          required: [
+            "revision",
+            "stt_model",
+            "running"
+          ],
+          description: "One entry (E-1.13)."
+        },
+        SttModelRemoveResult: {
+          anyOf: [
+            {
+              $ref: "#/components/schemas/SttModelRemovedStaged",
+              description: "The removal is staged."
+            },
+            {
+              $ref: "#/components/schemas/DryRunAnswer",
+              description: "A dry run: nothing is staged."
+            }
+          ],
+          description: "A removal's answers, for the OpenAPI document only."
+        },
+        SttModelRemoved: {
+          type: "object",
+          properties: {
+            stt_model: {
+              type: "string",
+              description: "The entry's name, as it was written."
+            },
+            profiles: {
+              type: "array",
+              items: {
+                type: "string"
+              },
+              description: "The profiles whose `models` named it."
+            }
+          },
+          required: [
+            "stt_model",
+            "profiles"
+          ],
+          description: "What a removal removed (E-1.13)."
+        },
+        SttModelRemovedStaged: {
+          type: "object",
+          properties: {
+            staged: {
+              type: "array",
+              items: {
+                type: "string"
+              },
+              description: "Each staged file written."
+            },
+            revision: {
+              type: "string",
+              description: "The settings' revision after the write (E-1.1)."
+            },
+            removed: {
+              $ref: "#/components/schemas/SttModelRemoved",
+              description: "The entry and the profiles changed."
+            }
+          },
+          required: [
+            "staged",
+            "revision",
+            "removed"
+          ],
+          description: "A removal's answer (E-1.13)."
+        },
+        SttModelStaged: {
+          type: "object",
+          properties: {
+            staged: {
+              type: "array",
+              items: {
+                type: "string"
+              },
+              description: "Each staged file written."
+            },
+            revision: {
+              type: "string",
+              description: "The settings' revision after the write (E-1.1)."
+            },
+            stt_model: {
+              $ref: "#/components/schemas/NamedEntry",
+              description: "The entry as staged."
+            }
+          },
+          required: [
+            "staged",
+            "revision",
+            "stt_model"
+          ],
+          description: "A write's answer (E-1.6)."
+        },
+        SttModelValues: {
+          type: "object",
+          additionalProperties: true,
+          description: "A [[stt_model]] entry's keys, as get_config's config has them: name, role (interim or final), source, sha256, and the accepted vram_gb and dominion."
+        },
+        SttModelWriteResult: {
+          anyOf: [
+            {
+              $ref: "#/components/schemas/SttModelStaged",
+              description: "The entry is staged."
+            },
+            {
+              $ref: "#/components/schemas/DryRunAnswer",
+              description: "A dry run: nothing is staged."
+            }
+          ],
+          description: "A write's answers, for the OpenAPI document only."
+        },
+        SttModels: {
+          type: "object",
+          properties: {
+            revision: {
+              type: "string",
+              description: "The settings' revision (E-1.1), also in `ETag`."
+            },
+            stt_models: {
+              type: "array",
+              items: {
+                $ref: "#/components/schemas/NamedEntry"
+              },
+              description: "The entries in file order, then those the staged edit removes."
+            }
+          },
+          required: [
+            "revision",
+            "stt_models"
+          ],
+          description: "The list (E-1.13)."
+        },
+        SttModelsRead: {
+          anyOf: [
+            {
+              $ref: "#/components/schemas/SttModels",
+              description: "Every entry."
+            },
+            {
+              $ref: "#/components/schemas/SttModel",
+              description: "The one `?name=` names."
+            }
+          ],
+          description: "A read's answers."
         },
         SwitchAnswer: {
           type: "object",
@@ -25547,6 +28224,7 @@ body.rv-demo .rv-frame {
   }
 
   // web/src/parts/llama-cpp/words.ts
+  var LATER_ENGINES = "More engines are planned: SGLang, vLLM and AMD's NPU engine. They are coming in a later version.";
   var LABELS = {
     auto: "Automatic (recommended)",
     cpu: "Processor only",
@@ -25965,7 +28643,8 @@ body.rv-demo .rv-frame {
     const job = element("div", "rv-llama-place");
     const main = element("div", "rv-llama-place");
     const builds = element("div", "rv-llama-place");
-    host.append(heading2, note, job, main, builds);
+    const later = element("p", "rv-llama-later", LATER_ENGINES);
+    host.append(heading2, note, job, main, builds, later);
     const places = { job: place(job), main: place(main), builds: place(builds) };
     const act = (press) => llama.press(press);
     const llama = openLlama(PAGE2, (view) => {
@@ -26584,6 +29263,7 @@ body.rv-demo .rv-frame {
   });
 
   // web/src/parts/secrets/words.ts
+  var TITLE = "API Keys";
   var NOTE = "API keys for online providers and services. The Gateway keeps them encrypted and never shows them again.";
   var BOX_HINT = "The key goes straight to the Gateway, which keeps it encrypted. This page never shows it again.";
   var EMPTY = "Type or paste the key first.";
@@ -26835,7 +29515,7 @@ body.rv-demo .rv-frame {
         return;
       }
       const read2 = view.secrets;
-      const parts2 = [element("h2", "rv-sec-title", "Secrets"), element("p", "rv-sec-note", NOTE)];
+      const parts2 = [element("h2", "rv-sec-title", TITLE), element("p", "rv-sec-note", NOTE)];
       const add = element("button", "rv-sec-btn2 rv-sec-add", "＋ Add a key");
       add.type = "button";
       add.setAttribute("aria-expanded", String(view.picker));
@@ -26889,8 +29569,11 @@ body.rv-demo .rv-frame {
   // web/src/parts/secrets/register.ts
   registerPart({
     slot: "settings",
-    key: "secrets",
-    label: "Secrets",
+    // `#/settings/api-keys` is this screen's address only (decision 624):
+    // `/admin/api-keys` and `api-keys.toml` are Security's named keys, not
+    // this screen, whose routes stay `/admin/secrets` and the others of S-20.23.
+    key: "api-keys",
+    label: TITLE,
     order: 40,
     modes: ["browser", "panel"],
     mount: draw4
@@ -28971,7 +31654,10 @@ ${sent.body}`;
   }
   function lightWords(route, sent) {
     switch (route.key) {
-      case "POST /v1/chat/completions": {
+      case "POST /v1/chat/completions":
+      case "POST /v1/completions":
+      case "POST /v1/messages":
+      case "POST /v1/responses": {
         const model = bodyFields(sent.body).find(([name]) => name === "model")?.[1];
         const named2 = typeof model === "string" ? model : "named in the body";
         return `This changes no settings, but it runs the model ${named2} to write a reply. For an online model, the provider may charge for it.`;
@@ -37643,7 +40329,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var PENDING4 = "/admin/config-pending";
   var SWITCH = "/admin/switch-profile";
   var PROFILES_EVERY_MS = 5e3;
-  var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], running: null, saved: null };
+  var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], speechModels: [], running: null, saved: null };
   function readEntries2(config) {
     if (objectOf(config) === void 0) {
       return void 0;
@@ -37666,6 +40352,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return [{ name, source: text(at(entry, "source"), text(at(entry, "path"), "")) }];
     });
   }
+  function readSpeechModels(config) {
+    return list2(at(config, "stt_model")).flatMap((entry) => {
+      const name = filled(at(entry, "name"));
+      const role = at(entry, "role");
+      if (name === null || role !== "interim" && role !== "final") {
+        return [];
+      }
+      return [{ name, role, source: text(at(entry, "source"), "") }];
+    });
+  }
   function readState(answers3) {
     const names = at(answers3.profiles, "profiles");
     const live3 = readEntries2(at(answers3.config, "config"));
@@ -37675,12 +40371,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const pending2 = at(answers3.pending, "pending") === true;
     const stagedConfig = at(answers3.pending, "config");
     const staged2 = pending2 ? readEntries2(stagedConfig) ?? null : null;
+    const edited2 = staged2 === null ? at(answers3.config, "config") : stagedConfig;
     const inEffect = names.filter((name) => typeof name === "string" && name !== "").map((name) => ({ name, models: live3.find((entry) => entry.name === name)?.models ?? [] }));
     return {
       known: true,
       inEffect,
       staged: staged2,
-      localModels: readLocalModels(staged2 === null ? at(answers3.config, "config") : stagedConfig),
+      localModels: readLocalModels(edited2),
+      speechModels: readSpeechModels(edited2),
       running: filled(at(answers3.status, "profile")),
       saved: filled(at(at(answers3.pending, "profile"), "active_profile"))
     };
@@ -37757,6 +40455,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return models.filter((one) => one !== model);
   }
+  function tickedSpeech(models, speech, model, on) {
+    const role = speech.find((one) => one.name === model)?.role;
+    const of = (wanted) => models.filter((one) => speech.some((known) => known.name === one && known.role === wanted));
+    const fast = of("interim");
+    const accurate = of("final");
+    if (on) {
+      if (role === "final" && fast.length === 0) {
+        const text10 = `Tick a fast speech model first. ${model} is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.`;
+        return { models: [...models], hint: { kind: "stop", text: text10, first: null } };
+      }
+      const other = (role === "interim" ? fast : accurate)[0];
+      if (other !== void 0 && other !== model) {
+        const text10 = `A profile has only one ${role === "interim" ? "fast" : "accurate"} speech model, so ${model} takes the place of ${other}.`;
+        return { models: models.map((one) => one === other ? model : one), hint: { kind: "info", text: text10, first: null } };
+      }
+      return { models: ticked(models, model, true), hint: null };
+    }
+    const first = accurate[0];
+    if (role === "interim" && first !== void 0) {
+      const another = speech.some((one) => one.role === "interim" && one.name !== model);
+      const text10 = `Untick ${first} first. It is the accurate one, and a profile can't have an accurate speech model without a fast one.${another ? " To change the fast one instead, just tick the other fast one." : ""}`;
+      return { models: [...models], hint: { kind: "stop", text: text10, first } };
+    }
+    return { models: ticked(models, model, false), hint: null };
+  }
   function profileChange(edit) {
     let missing = false;
     return {
@@ -37793,7 +40516,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var APPLY_FIRST = "Apply first: the Gateway and Workshop don't know this profile yet, so it can't be activated.";
   var NEXT_START_LIST = "The new list is used from the next start after you apply.";
   var READING2 = "Still reading the models…";
-  var TICK_NOTE = "Online models can't be in a profile: they need no loading. Speech models come with dictation (feature 32).";
+  var TICK_NOTE = "Online models can't be in a profile: they need no loading.";
+  var SPEECH_NEXT_START = "Changes to speech models take effect the next time the Gateway starts.";
+  var SPEECH_GROUP = "Speech models, for dictation";
+  var SPEECH_GROUP_NOTE = "At most one fast and one accurate one. An accurate one needs a fast one; a fast one alone does both jobs. The small grey word is the role's name in the settings file.";
   var WAITING = {
     new: "New, not applied yet",
     changed: "Changed, not applied yet",
@@ -37828,6 +40554,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function cards(state2) {
     const local = new Set(state2.localModels.map((model) => model.name));
+    const speech = new Set(state2.speechModels.map((model) => model.name));
     return placed(state2).map(({ entry, kind: kind2, was }) => {
       const inEffect = kind2 === "new" ? null : was ?? entry.name;
       const active = inEffect !== null && inEffect === state2.running;
@@ -37850,7 +40577,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         target: inEffect ?? entry.name,
         edit: kind2 !== "removed",
         hint,
-        models: entry.models.map((name) => ({ name, local: local.has(name) })),
+        models: entry.models.map((name) => ({ name, tag: local.has(name) ? "local" : speech.has(name) ? "speech" : null })),
         noModels: entry.models.length === 0 ? NO_MODELS : null
       };
     });
@@ -37862,7 +40589,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return `The Gateway will start with no profile next time: there is no profile called "${saved2}" any more. Activate one to choose.`;
   }
-  function editView(state2, draft) {
+  function speechTicks(state2, models, first) {
+    const ticked2 = state2.speechModels.filter((model) => models.includes(model.name));
+    const hasFast = ticked2.some((model) => model.role === "interim");
+    const hasAccurate = ticked2.some((model) => model.role === "final");
+    return state2.speechModels.map((model) => {
+      const on = ticked2.includes(model);
+      const fast = model.role === "interim";
+      return {
+        name: model.name,
+        source: model.source,
+        on,
+        role: model.role,
+        label: fast ? "Fast:" : "Accurate:",
+        does: !fast ? "corrects afterwards" : on && !hasAccurate ? "types while you speak, and corrects afterwards too" : "types while you speak",
+        dim: !fast && !hasFast,
+        first: model.name === first
+      };
+    });
+  }
+  function editView(state2, draft, hint = null) {
     const shownTicked = draft.models.filter((model) => state2.localModels.some((local) => local.name === model));
     const startsWith = draft.live !== null && draft.live === state2.saved;
     const typed = draft.name.trim() === "" ? "…" : draft.name.trim();
@@ -37874,6 +40620,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         const at7 = shownTicked.indexOf(model.name);
         return { name: model.name, source: model.source, order: at7 === -1 ? null : at7 + 1 };
       }),
+      speech: speechTicks(state2, draft.models, hint?.first ?? null),
+      hint,
+      tickNote: state2.speechModels.length === 0 ? TICK_NOTE : `${TICK_NOTE} ${SPEECH_NEXT_START}`,
       warning: startsWith && draft.name !== draft.live ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${draft.live ?? ""}" and starts with no profile, unless you activate "${typed}" after applying.` : null,
       canRemove: draft.orig !== null,
       question: draft.asking && draft.orig !== null ? `Remove the profile "${draft.orig}"? It waits in the orange bar until you apply.` : null,
@@ -37893,6 +40642,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let open = true;
     let busy = false;
     let draft = null;
+    let hint = null;
     let key = 0;
     let warned = null;
     const update = () => {
@@ -37903,7 +40653,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       show({
         known: state2.known,
         cards: cards(state2),
-        edit: draft === null ? null : { ...editView(state2, draft), key, name: draft.name },
+        edit: draft === null ? null : { ...editView(state2, draft, hint), key, name: draft.name },
         busy
       });
     };
@@ -37920,6 +40670,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const opened3 = (next) => {
       key += 1;
       draft = next;
+      hint = null;
       update();
     };
     async function stage(edit) {
@@ -37978,10 +40729,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       },
       tick(model, on) {
-        if (draft !== null) {
-          draft = { ...draft, models: ticked(draft.models, model, on) };
-          update();
+        if (draft === null) {
+          return;
         }
+        const speech = sources.profiles.now().speechModels;
+        const done = speech.some((one) => one.name === model) ? tickedSpeech(draft.models, speech, model, on) : { models: ticked(draft.models, model, on), hint: null };
+        draft = { ...draft, models: done.models };
+        hint = done.hint;
+        update();
       },
       async save() {
         if (draft === null || !sources.profiles.now().known) {
@@ -38051,6 +40806,37 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.addEventListener("click", run);
     return made;
   }
+  function tickBox(on, busy, run) {
+    const check = element("input", "rv-profiles-tick-box");
+    check.type = "checkbox";
+    check.checked = on;
+    check.disabled = busy;
+    check.addEventListener("change", () => {
+      run(check.checked);
+      if (check.isConnected) {
+        check.checked = on;
+      }
+    });
+    return check;
+  }
+  function speechLine(row2, busy, tick) {
+    const classes = ["rv-profiles-tick", "rv-profiles-speech-tick"];
+    if (row2.dim) {
+      classes.push("rv-dim");
+    }
+    if (row2.first) {
+      classes.push("rv-first");
+    }
+    const line3 = element("label", classes.join(" "));
+    const words = element("span", "rv-profiles-tick-name", row2.name);
+    if (row2.source !== "") {
+      words.append(element("small", "rv-profiles-tick-source", row2.source));
+    }
+    const role = element("span", "rv-profiles-role");
+    role.append(element("b", "rv-profiles-role-label", row2.label), ` ${row2.does}`, element("code", "rv-profiles-role-word", row2.role));
+    line3.append(tickBox(row2.on, busy, (on) => tick(row2.name, on)), words, role);
+    return line3;
+  }
   function makePanel(first, acts) {
     const panel = element("div", "rv-profiles-panel");
     const title = element("h3", "rv-profiles-panel-title");
@@ -38072,6 +40858,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     error.setAttribute("role", "alert");
     const ticksLabel = element("div", "rv-profiles-flabel rv-profiles-ticks-label", "Models loaded when the Gateway starts with this profile (in this order)");
     const ticks = element("div", "rv-profiles-ticks");
+    const hint = element("div", "rv-profiles-speech-hint");
+    hint.setAttribute("role", "status");
+    const tickNote = element("div", "rv-profiles-ticknote");
     const warning = element("div", "rv-profiles-warn");
     const confirm = element("div", "rv-profiles-confirm");
     const question4 = element("span", "rv-profiles-question");
@@ -38086,7 +40875,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const remove = button10("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
     const buttons = element("div", "rv-profiles-panel-btns");
     buttons.append(save2, cancel, element("span", "rv-profiles-grow"), remove);
-    panel.append(title, nameLabel, error, ticksLabel, ticks, element("div", "rv-profiles-ticknote", TICK_NOTE), warning, confirm, buttons);
+    panel.append(title, nameLabel, error, ticksLabel, ticks, hint, tickNote, warning, confirm, buttons);
     let drawnTicks = "";
     return {
       element: panel,
@@ -38095,6 +40884,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         title.textContent = view.title;
         error.textContent = view.error ?? "";
         error.hidden = view.error === null;
+        hint.textContent = view.hint?.text ?? "";
+        hint.hidden = view.hint === null;
+        hint.classList.toggle("rv-stop", view.hint?.kind === "stop");
+        tickNote.textContent = view.tickNote;
         warning.textContent = view.warning ?? "";
         warning.hidden = view.warning === null;
         question4.textContent = view.question ?? "";
@@ -38106,17 +40899,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           control.disabled = busy;
         }
         save2.disabled = busy || view.reading;
-        const tickText = JSON.stringify([view.ticks, busy, view.reading]);
+        const tickText = JSON.stringify([view.ticks, view.speech, busy, view.reading]);
         if (tickText !== drawnTicks) {
           drawnTicks = tickText;
           ticks.replaceChildren(
             ...view.ticks.map((tick) => {
               const line3 = element("label", "rv-profiles-tick");
-              const check = element("input", "rv-profiles-tick-box");
-              check.type = "checkbox";
-              check.checked = tick.order !== null;
-              check.disabled = busy;
-              check.addEventListener("change", () => acts.tick(tick.name, check.checked));
+              const check = tickBox(tick.order !== null, busy, (on) => acts.tick(tick.name, on));
               const words = element("span", "rv-profiles-tick-name", tick.name);
               if (tick.source !== "") {
                 words.append(element("small", "rv-profiles-tick-source", tick.source));
@@ -38129,6 +40918,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
             ticks.append(element("div", "rv-profiles-tick-none rv-profiles-reading", READING2));
           } else if (view.ticks.length === 0) {
             ticks.append(element("div", "rv-profiles-tick-none", "No local models yet."));
+          }
+          if (view.speech.length > 0) {
+            const group = element("div", "rv-profiles-sgroup");
+            const heading2 = element("div", "rv-profiles-tgroup", SPEECH_GROUP);
+            heading2.append(element("span", "rv-profiles-tgroup-note", SPEECH_GROUP_NOTE));
+            group.append(heading2, ...view.speech.map((row2) => speechLine(row2, busy, acts.tick)));
+            ticks.append(group);
           }
         }
       }
@@ -38192,8 +40988,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         ...card3.models.map((model) => {
           const chip3 = element("span", "rv-profiles-pm");
           chip3.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
-          if (model.local) {
-            chip3.append(element("span", "rv-profiles-pm-tag", "local"));
+          if (model.tag !== null) {
+            chip3.append(element("span", "rv-profiles-pm-tag", model.tag));
           }
           return chip3;
         })

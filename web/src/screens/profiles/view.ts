@@ -11,8 +11,13 @@
 // anything else shows as removed and new. The New / Edit panel:
 // the tick list of local models numbered in the profile's order, the
 // warnings for the profile the Gateway starts with, and Remove's question.
+// Speech models (S-20.22, S-23.3), as the owner approved them
+// (sketches/profiles-speech.html, decision 626): "speech" on a card, and
+// under the local ones in the tick list each with its role in plain words
+// and the file's word beside, with no order number; the tick rule's line.
 
-import type { ProfileEntry, ProfilesState } from "../../services/profiles.ts";
+import type { ProfileEntry, ProfilesState, SpeechRole } from "../../services/profiles.ts";
+import type { SpeechHint } from "./edits.ts";
 
 export type { ProfilesState };
 
@@ -32,7 +37,15 @@ export const NEXT_START_LIST = "The new list is used from the next start after y
 export const READING = "Still reading the models…";
 
 /** Under the tick list (the sketch). */
-export const TICK_NOTE = "Online models can't be in a profile: they need no loading. Speech models come with dictation (feature 32).";
+export const TICK_NOTE = "Online models can't be in a profile: they need no loading.";
+
+/** After it, when the settings hold speech models (decision 626). */
+export const SPEECH_NEXT_START = "Changes to speech models take effect the next time the Gateway starts.";
+
+/** The speech part's heading in the tick list, and the line under it. */
+export const SPEECH_GROUP = "Speech models, for dictation";
+export const SPEECH_GROUP_NOTE =
+  "At most one fast and one accurate one. An accurate one needs a fast one; a fast one alone does both jobs. The small grey word is the role's name in the settings file.";
 
 /** What a card's profile is to the staged edit. */
 export type CardKind = "live" | "new" | "changed" | "renamed" | "removed";
@@ -48,8 +61,8 @@ const WAITING: Record<Exclude<CardKind, "live">, string> = {
 /** One model on a card. */
 export interface ModelChip {
   readonly name: string;
-  /** A `[[local_model]]` entry ("local"); else shown with no tag. */
-  readonly local: boolean;
+  /** A `[[local_model]]` entry ("local"), a `[[stt_model]]` one ("speech"); else none. */
+  readonly tag: "local" | "speech" | null;
 }
 
 /** One card. */
@@ -117,6 +130,7 @@ function placed(state: ProfilesState): Placed[] {
 /** The cards, in the order of the staged list (or the list in effect), removed ones last. */
 export function cards(state: ProfilesState): CardView[] {
   const local = new Set(state.localModels.map((model) => model.name));
+  const speech = new Set(state.speechModels.map((model) => model.name));
   return placed(state).map(({ entry, kind, was }) => {
     const inEffect = kind === "new" ? null : (was ?? entry.name);
     const active = inEffect !== null && inEffect === state.running;
@@ -139,7 +153,7 @@ export function cards(state: ProfilesState): CardView[] {
       target: inEffect ?? entry.name,
       edit: kind !== "removed",
       hint,
-      models: entry.models.map((name) => ({ name, local: local.has(name) })),
+      models: entry.models.map((name) => ({ name, tag: local.has(name) ? "local" : speech.has(name) ? "speech" : null })),
       noModels: entry.models.length === 0 ? NO_MODELS : null,
     };
   });
@@ -176,6 +190,22 @@ export interface TickView {
   readonly order: number | null;
 }
 
+/** One speech model in the tick list. */
+export interface SpeechTickView {
+  readonly name: string;
+  readonly source: string;
+  readonly on: boolean;
+  /** The settings file's word for its role, shown small beside. */
+  readonly role: SpeechRole;
+  /** "Fast:" or "Accurate:". */
+  readonly label: string;
+  readonly does: string;
+  /** An accurate one while no fast one is ticked: greyed a little. */
+  readonly dim: boolean;
+  /** The row to untick first, outlined. */
+  readonly first: boolean;
+}
+
 /** The New / Edit panel. */
 export interface EditView {
   readonly title: string;
@@ -183,6 +213,12 @@ export interface EditView {
   readonly reading: boolean;
   readonly error: string | null;
   readonly ticks: readonly TickView[];
+  /** The speech models under them; none when the settings hold none (the part is then not drawn). */
+  readonly speech: readonly SpeechTickView[];
+  /** The line after a speech model's tick. */
+  readonly hint: SpeechHint | null;
+  /** The words under the tick list. */
+  readonly tickNote: string;
   /** The amber warning for renaming the profile the Gateway starts with. */
   readonly warning: string | null;
   readonly canRemove: boolean;
@@ -192,8 +228,29 @@ export interface EditView {
   readonly questionWarning: string | null;
 }
 
-/** The panel for `draft`. */
-export function editView(state: ProfilesState, draft: Draft): EditView {
+/** The speech models in the tick list for `models`, with `first` outlined. */
+function speechTicks(state: ProfilesState, models: readonly string[], first: string | null): SpeechTickView[] {
+  const ticked = state.speechModels.filter((model) => models.includes(model.name));
+  const hasFast = ticked.some((model) => model.role === "interim");
+  const hasAccurate = ticked.some((model) => model.role === "final");
+  return state.speechModels.map((model) => {
+    const on = ticked.includes(model);
+    const fast = model.role === "interim";
+    return {
+      name: model.name,
+      source: model.source,
+      on,
+      role: model.role,
+      label: fast ? "Fast:" : "Accurate:",
+      does: !fast ? "corrects afterwards" : on && !hasAccurate ? "types while you speak, and corrects afterwards too" : "types while you speak",
+      dim: !fast && !hasFast,
+      first: model.name === first,
+    };
+  });
+}
+
+/** The panel for `draft`, with the line `hint` after a speech model's tick. */
+export function editView(state: ProfilesState, draft: Draft, hint: SpeechHint | null = null): EditView {
   const shownTicked = draft.models.filter((model) => state.localModels.some((local) => local.name === model));
   const startsWith = draft.live !== null && draft.live === state.saved;
   const typed = draft.name.trim() === "" ? "…" : draft.name.trim();
@@ -205,6 +262,9 @@ export function editView(state: ProfilesState, draft: Draft): EditView {
       const at = shownTicked.indexOf(model.name);
       return { name: model.name, source: model.source, order: at === -1 ? null : at + 1 };
     }),
+    speech: speechTicks(state, draft.models, hint?.first ?? null),
+    hint,
+    tickNote: state.speechModels.length === 0 ? TICK_NOTE : `${TICK_NOTE} ${SPEECH_NEXT_START}`,
     warning:
       startsWith && draft.name !== draft.live
         ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${draft.live ?? ""}" and starts with no profile, unless you activate "${typed}" after applying.`

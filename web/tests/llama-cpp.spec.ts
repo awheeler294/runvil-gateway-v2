@@ -218,7 +218,7 @@ async function settingsShowsLlama(page: Page, open: Open): Promise<void> {
   // llama.cpp inside under its own heading; API is its own rail item since
   // 16.48 (decision 533), no longer a section here.
   const sections = root.locator(".rv-set-item");
-  await expect(sections).toHaveText(["System", "Engines", "Secrets", "Security"]);
+  await expect(sections).toHaveText(["System", "Engines", "API Keys", "Security"]);
   await expect(sections.first()).toHaveAttribute("aria-current", "page");
   await sections.nth(1).click();
   await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/engines");
@@ -279,6 +279,27 @@ test("s20_31_s20_7_settings_shows_llama_cpp_with_its_release_update_notes_and_bu
 
 test("s20_31_s20_7_settings_shows_llama_cpp_with_its_release_update_notes_and_builds_in_workshops_panel", async ({ page, standIn }) => {
   await settingsShowsLlama(page, async () => ({ opened: await inPanel(page, standIn), callsFrom: standIn.origin }));
+});
+
+/** The note below llama.cpp naming the engines planned for later (S-22.25, the owner's decision 623). */
+async function enginesNote(page: Page, open: Open): Promise<void> {
+  await fakeLlama(page);
+  const { opened } = await open();
+  const { root } = opened;
+  await openSettings(root);
+  const later = root.locator(".rv-llama-later");
+  await expect(later).toHaveText("More engines are planned: SGLang, vLLM and AMD's NPU engine. They are coming in a later version.");
+  // Below llama.cpp: after its builds, the last thing in the section.
+  expect(await later.evaluate((own) => own.nextElementSibling === null && own.previousElementSibling !== null)).toBe(true);
+  expect(pageErrors(opened)).toEqual([]);
+}
+
+test("s22_25_the_engines_note_below_llama_cpp_names_the_engines_coming_later_in_a_browser", async ({ page, gateway }) => {
+  await enginesNote(page, directly(page, gateway));
+});
+
+test("s22_25_the_engines_note_below_llama_cpp_names_the_engines_coming_later_in_workshops_panel", async ({ page, standIn }) => {
+  await enginesNote(page, async () => ({ opened: await inPanel(page, standIn), callsFrom: standIn.origin }));
 });
 
 test("s20_31_s13_10_s13_25_an_update_asks_about_the_large_download_and_the_busy_model_then_shows_its_progress_in_a_browser", async ({

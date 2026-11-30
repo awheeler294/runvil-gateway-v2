@@ -1311,3 +1311,49 @@ Left: nothing for E-1.13. Seen while testing: a bad `role` also brings the
 schema's "role is missing" as a second problem (the settings check drops
 the bad key, then finds it missing). This happens to every required key
 of any list, not only here, so it was left alone.
+
+## Done: the Engines note, "API Keys" and speech models in Profiles (milestone 20.12, features 32 and 35, the page)
+
+Built 2026-11-29, test-first (each new unit test seen failing first). What
+the Gateway's page now does:
+- **Engines (decision 623):** below llama.cpp, the note "More engines are
+  planned: SGLang, vLLM and AMD's NPU engine. They are coming in a later
+  version." (S-22.25).
+- **API Keys (decision 624):** Settings' side list and the screen's heading
+  say "API Keys", at `#/settings/api-keys`. As decision 622 did for General,
+  the old address is not kept: `#/settings/secrets` is now an unknown address
+  and opens the Local page (S-20.7). Routes (`/admin/secrets`), code names
+  and CSS classes are unchanged; a comment at the part's `key` says
+  `/admin/api-keys` is Security's named keys, not this screen. The demo is
+  rebuilt; `sketches/demo/README.md` says "API Keys". Older sketches are
+  left as they are.
+- **Profiles (S-20.22, S-23.3; the approved sketch, decision 626):** a
+  speech model on a card is tagged "speech". The tick list has the
+  `[[stt_model]]` entries (read from `/admin/config`, or the staged settings,
+  as the local models; no new call) under the local ones, under "Speech
+  models, for dictation" and its line, each with "Fast: types while you
+  speak" (", and corrects afterwards too" when it is alone) or "Accurate:
+  corrects afterwards", the file's `interim`/`final` small beside, and no
+  order number; accurate ones greyed until a fast one is ticked. The tick
+  rule: an accurate one with no fast one ticks nothing and says why;
+  a second fast (or accurate) one takes the other's place, with a line
+  saying so; unticking the fast one while an accurate one is ticked is not
+  taken, the line names the one to untick first and that row is outlined
+  (runvil-gateway#29). Under the list: "Changes to speech models take
+  effect the next time the Gateway starts." With no speech models, the
+  speech part and that sentence are not drawn. A 422 shows as before.
+
+Files: `web/src/parts/llama-cpp/` (`words.ts`, `draw.ts`, `llama.css`,
+`words.test.ts`), `web/src/parts/secrets/` (`words.ts`, `register.ts`,
+`draw.ts`, `words.test.ts`), `web/src/services/profiles.ts` (+ test),
+`web/src/screens/profiles/` (`edits.ts`, `view.ts`, `controller.ts`,
+`draw.ts`, `draw-panel.ts`, `profiles.css`, three tests), `web/dist`, the
+demo and its README. Browser tests written, not run: new titles in
+`profiles.spec.ts` (`s20_22_s23_3_speech_models_tag_ticks_and_hints_…`, both
+modes), `llama-cpp.spec.ts` (`s22_25_the_engines_note_…`, both modes) and
+`secrets.spec.ts` (`s20_23_d624_the_api_keys_side_list_item_heading_and_address`);
+the old word or address changed in `secrets.spec.ts`, `security.spec.ts`,
+`demo.spec.ts`, `caches.spec.ts`, `llama-cpp.spec.ts`; `profiles.spec.ts`'s
+existing test also checks the no-speech panel.
+
+Left: the conductor runs the browser tests. No Rust changed.

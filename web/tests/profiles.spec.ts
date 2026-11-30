@@ -9,7 +9,10 @@
 // revision (nothing but `profile` changed), a staged profile with Activate
 // greyed, a 412 in S-20.21's words with the panel kept, a 422's message,
 // a rename shown with "was", Remove asking first, Apply, and the warning
-// for renaming the profile the Gateway starts with. The test answers the
+// for renaming the profile the Gateway starts with. Speech models (S-23.3;
+// the approved sketch sketches/profiles-speech.html, decision 626): the
+// "speech" tag, the tick list's speech part with the roles, and the tick
+// rule's lines (old bug runvil-gateway#29). The test answers the
 // profile and settings routes itself (directly in a browser, through the
 // stand-in Workshop in the panel); the page's timers run on Playwright's
 // clock.
@@ -50,9 +53,9 @@ interface Fake {
   readonly switches: string[];
 }
 
-async function fakeGateway(page: Page): Promise<Fake> {
+async function fakeGateway(page: Page, around: Json = AROUND, live?: Profile[]): Promise<Fake> {
   const fake: Fake = {
-    live: [
+    live: live ?? [
       { name: "default", models: ["qwen8", "qwen4"] },
       { name: "coding", models: ["coder", MARKUP] },
       { name: "light", models: [] },
@@ -66,7 +69,7 @@ async function fakeGateway(page: Page): Promise<Fake> {
     puts: [],
     switches: [],
   };
-  const doc = (profiles: Profile[]): Json => ({ ...AROUND, profile: profiles });
+  const doc = (profiles: Profile[]): Json => ({ ...around, profile: profiles });
   await page.route(
     (url) => /\/admin\/(profiles|status|switch-profile|config|config-dirty|config-pending|config-apply)$/.test(url.pathname),
     async (route: Route) => {
@@ -146,9 +149,9 @@ function pageErrors(opened: Opened): string[] {
 }
 
 /** Everything sent but the profiles is exactly as read. */
-function onlyProfilesChanged(config: Json): Profile[] {
+function onlyProfilesChanged(config: Json, around: Json = AROUND): Profile[] {
   const { profile, ...rest } = config;
-  expect(rest).toEqual(AROUND);
+  expect(rest).toEqual(around);
   return profile as Profile[];
 }
 
@@ -209,6 +212,9 @@ async function profilesScreen(page: Page, open: Open): Promise<void> {
   const panel = root.locator(".rv-profiles-panel");
   await expect(panel.locator(".rv-profiles-panel-title")).toHaveText("New profile");
   await expect(panel.locator(".rv-profiles-tick-name")).toHaveCount(4);
+  // No speech models in the settings: the speech part and its sentence are not drawn (decision 626).
+  await expect(panel.locator(".rv-profiles-sgroup")).toHaveCount(0);
+  await expect(panel.locator(".rv-profiles-ticknote")).toHaveText("Online models can't be in a profile: they need no loading.");
   await panel.locator(".rv-profiles-save").click();
   await expect(panel.locator(".rv-profiles-error")).toHaveText("Give the profile a name.");
   await panel.locator(".rv-profiles-name-box").fill("my/profile");
@@ -297,6 +303,109 @@ async function profilesScreen(page: Page, open: Open): Promise<void> {
   expect(await opened.frame().evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   expect(pageErrors(opened)).toEqual([]);
 }
+
+/** The settings with the spec's recommended speech pair and a second fast one (S-23.3). */
+const WITH_SPEECH: Json = {
+  ...AROUND,
+  stt_model: [
+    { name: "whisper-base-en", role: "interim", source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin" },
+    { name: "whisper-tiny-en", role: "interim", source: "D:\\Models\\ggml-tiny.en.bin" },
+    { name: "whisper-small-en", role: "final", source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin" },
+  ],
+};
+
+async function speechModels(page: Page, open: Open): Promise<void> {
+  await page.clock.install();
+  const fake = await fakeGateway(page, WITH_SPEECH, [
+    { name: "default", models: ["qwen8", "whisper-base-en", "whisper-small-en"] },
+    { name: "light", models: ["qwen4", "whisper-base-en"] },
+  ]);
+  const opened = await open();
+  const { root } = opened;
+  await root.locator(".rv-rail-item", { hasText: "Profiles" }).click();
+
+  // On a card: "speech" where a local model says "local" (S-20.22; decision 626: plain "speech").
+  await expect(card(root, "default").locator(".rv-profiles-pm-name")).toHaveText(["qwen8", "whisper-base-en", "whisper-small-en"]);
+  await expect(card(root, "default").locator(".rv-profiles-pm-tag")).toHaveText(["local", "speech", "speech"]);
+
+  // The tick list: the speech models under the local ones, each with its role, no order number.
+  await card(root, "default").locator(".rv-profiles-edit").click();
+  const panel = root.locator(".rv-profiles-panel");
+  const speech = panel.locator(".rv-profiles-speech-tick");
+  const box = (name: string) => speech.filter({ hasText: name }).locator("input");
+  const hint = panel.locator(".rv-profiles-speech-hint");
+  await expect(panel.locator(".rv-profiles-tgroup")).toContainText("Speech models, for dictation");
+  await expect(panel.locator(".rv-profiles-tgroup-note")).toHaveText(
+    "At most one fast and one accurate one. An accurate one needs a fast one; a fast one alone does both jobs. The small grey word is the role's name in the settings file.",
+  );
+  await expect(speech.locator(".rv-profiles-tick-name")).toHaveText([/^whisper-base-en/, /^whisper-tiny-en/, /^whisper-small-en/]);
+  // The owner's decision 626: the roles in plain words, the file's word small beside.
+  await expect(speech.locator(".rv-profiles-role")).toHaveText([
+    "Fast: types while you speakinterim",
+    "Fast: types while you speakinterim",
+    "Accurate: corrects afterwardsfinal",
+  ]);
+  await expect(speech.locator(".rv-profiles-role-word")).toHaveText(["interim", "interim", "final"]);
+  await expect(panel.locator(".rv-profiles-tick-order")).toHaveText(["", "1.", "", ""]);
+  await expect(panel.locator(".rv-profiles-ticknote")).toHaveText(
+    "Online models can't be in a profile: they need no loading. Changes to speech models take effect the next time the Gateway starts.",
+  );
+  await expect(hint).toBeHidden();
+
+  // The old bug https://github.com/cppalliance/runvil-gateway/issues/29: unticking the fast one is not taken; the hint names the one to untick first.
+  await box("whisper-base-en").click();
+  await expect(box("whisper-base-en")).toBeChecked();
+  await expect(hint).toHaveText(
+    "Untick whisper-small-en first. It is the accurate one, and a profile can't have an accurate speech model without a fast one. To change the fast one instead, just tick the other fast one.",
+  );
+  await expect(speech.filter({ hasText: "whisper-small-en" })).toHaveClass(/rv-first/);
+
+  // A second fast one takes the first one's place, with a line saying so (decision 626).
+  await box("whisper-tiny-en").click();
+  await expect(box("whisper-tiny-en")).toBeChecked();
+  await expect(box("whisper-base-en")).not.toBeChecked();
+  await expect(hint).toHaveText("A profile has only one fast speech model, so whisper-tiny-en takes the place of whisper-base-en.");
+
+  // The accurate one, then the fast one: both go; a fast one alone does both jobs.
+  await box("whisper-small-en").click();
+  await expect(box("whisper-small-en")).not.toBeChecked();
+  await expect(speech.filter({ hasText: "whisper-tiny-en" }).locator(".rv-profiles-role")).toHaveText(
+    "Fast: types while you speak, and corrects afterwards toointerim",
+  );
+  await box("whisper-tiny-en").click();
+  await expect(box("whisper-tiny-en")).not.toBeChecked();
+  await expect(speech.filter({ hasText: "whisper-small-en" })).toHaveClass(/rv-dim/);
+
+  // An accurate one with no fast one ticks nothing and says why (decision 626).
+  await box("whisper-small-en").click();
+  await expect(box("whisper-small-en")).not.toBeChecked();
+  await expect(hint).toHaveText(
+    "Tick a fast speech model first. whisper-small-en is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.",
+  );
+
+  // A local tick takes the line away; Save stages the list, nothing else changed.
+  await panel.locator(".rv-profiles-tick").filter({ hasText: "qwen4" }).locator("input").check();
+  await expect(hint).toBeHidden();
+  await box("whisper-tiny-en").check();
+  await box("whisper-small-en").check();
+  await panel.locator(".rv-profiles-save").click();
+  await expect(panel).toHaveCount(0);
+  expect(onlyProfilesChanged(fake.puts.at(-1)?.config ?? {}, WITH_SPEECH)).toEqual([
+    { name: "default", models: ["qwen8", "qwen4", "whisper-tiny-en", "whisper-small-en"] },
+    { name: "light", models: ["qwen4", "whisper-base-en"] },
+  ]);
+  await expect(card(root, "default").locator(".rv-profiles-wait")).toHaveText("Changed, not applied yet");
+  await expect(card(root, "default").locator(".rv-profiles-pm-tag")).toHaveText(["local", "local", "speech", "speech"]);
+  expect(pageErrors(opened)).toEqual([]);
+}
+
+test("s20_22_s23_3_speech_models_tag_ticks_and_hints_in_a_browser", async ({ page, gateway }) => {
+  await speechModels(page, () => inBrowser(page, gateway, "#/local"));
+});
+
+test("s20_22_s23_3_speech_models_tag_ticks_and_hints_in_workshops_panel", async ({ page, standIn }) => {
+  await speechModels(page, () => inPanel(page, standIn));
+});
 
 test("s20_22_s20_21_c7_3_the_profiles_screen_lists_switches_and_stages_in_a_browser", async ({ page, gateway }) => {
   await profilesScreen(page, () => inBrowser(page, gateway, "#/local"));

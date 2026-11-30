@@ -13,6 +13,7 @@ import type { Stop } from "../../core/store.ts";
 import { type Act, buildsCard, jobCard, mainCard } from "./cards.ts";
 import { type LlamaDeps, type Posted, openLlama } from "./controller.ts";
 import { readRefusal } from "./read.ts";
+import { LATER_ENGINES } from "./words.ts";
 
 import "./llama.css";
 
@@ -73,7 +74,9 @@ export function draw(host: HTMLElement): Stop {
   const job = element("div", "rv-llama-place");
   const main = element("div", "rv-llama-place");
   const builds = element("div", "rv-llama-place");
-  host.append(heading, note, job, main, builds);
+  // The engines planned for later, below llama.cpp (S-22.25, decision 623).
+  const later = element("p", "rv-llama-later", LATER_ENGINES);
+  host.append(heading, note, job, main, builds, later);
   const places = { job: place(job), main: place(main), builds: place(builds) };
   // Pressed only after the section is open.
   const act: Act = (press) => llama.press(press);

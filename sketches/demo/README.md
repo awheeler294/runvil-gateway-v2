@@ -7,7 +7,7 @@ top says "Demo with made-up data — no Gateway is running".
 
 - Every screen that is built works: Local, Remote, Profiles, Logs (with
   its Requests tab), API (Try it answers from the sample data) and
-  Settings (System, Engines, Secrets, Security), plus Model folders and Add a model.
+  Settings (System, Engines, API Keys, Security), plus Model folders and Add a model.
 - The Settings section not built yet (General) shows
   "Not built yet — coming in a later sprint".
 - Clicks work in memory only: loading and unloading a model, staging and

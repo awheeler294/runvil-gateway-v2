@@ -237,3 +237,15 @@
 .rv-llama-problem {
   color: #e8b06a;
 }
+
+/* The engines planned for later, below llama.cpp (S-22.25, decision 623). */
+.rv-llama-later {
+  color: var(--faint2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-width: 640px;
+  margin: 16px 0 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+}

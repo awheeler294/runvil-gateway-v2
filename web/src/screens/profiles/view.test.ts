@@ -23,6 +23,7 @@ const LIVE: ProfilesState = {
     { name: "qwen8", source: "Qwen/Qwen3-8B-GGUF:Q4_K_M" },
     { name: "coder", source: "acme/Coder-GGUF:Q4_K_M" },
   ],
+  speechModels: [],
   running: "default",
   saved: "default",
 };
@@ -49,16 +50,16 @@ test("s20_22_c7_2_active_on_the_running_profile_and_activate_on_the_others", () 
 test("s20_22_each_card_names_its_models_with_no_count", () => {
   const shown = cards({ ...LIVE, inEffect: [...LIVE.inEffect, { name: "speech", models: ["whisper", "qwen4"] }] });
   assert.deepEqual(shown[0]?.models, [
-    { name: "qwen8", local: true },
-    { name: "qwen4", local: true },
+    { name: "qwen8", tag: "local" },
+    { name: "qwen4", tag: "local" },
   ]);
   assert.equal(shown[2]?.models.length, 0);
   assert.equal(shown[2]?.noModels, NO_MODELS);
   assert.equal(shown[0]?.noModels, null);
-  // A model the tick list does not show (a speech model, feature 32) is named with no tag.
+  // A model neither list holds is named with no tag.
   assert.deepEqual(shown[3]?.models, [
-    { name: "whisper", local: false },
-    { name: "qwen4", local: true },
+    { name: "whisper", tag: null },
+    { name: "qwen4", tag: "local" },
   ]);
   assert.ok(!JSON.stringify(shown).includes("0 models"));
 });
@@ -185,4 +186,53 @@ test("s20_22_the_panel_says_it_is_still_reading_until_the_models_are_read", () =
   assert.equal(editView(LIVE, draft).reading, false);
   assert.equal(editView({ ...LIVE, known: false, localModels: [] }, draft).reading, true);
   assert.equal(READING, "Still reading the models…");
+});
+
+const SPEECH: ProfilesState = {
+  ...LIVE,
+  inEffect: [{ name: "default", models: ["qwen8", "base", "small"] }],
+  speechModels: [
+    { name: "base", role: "interim", source: "ggerganov/whisper.cpp" },
+    { name: "tiny", role: "interim", source: "t" },
+    { name: "small", role: "final", source: "s" },
+  ],
+};
+
+test("s20_22_s23_3_a_speech_model_on_a_card_is_tagged_speech", () => {
+  // The owner's decision 626: plain "speech", nothing about fast or accurate on the card.
+  assert.deepEqual(cards(SPEECH)[0]?.models, [
+    { name: "qwen8", tag: "local" },
+    { name: "base", tag: "speech" },
+    { name: "small", tag: "speech" },
+  ]);
+});
+
+test("s20_22_s23_3_the_tick_list_holds_the_speech_models_with_their_roles_under_the_local_ones", () => {
+  const draft = { orig: "default", live: "default", name: "default", models: ["qwen8", "base", "small"], error: null, asking: false };
+  const both = editView(SPEECH, draft);
+  assert.deepEqual(both.ticks.map((tick) => tick.order), [null, 1, null], "speech models get no order number");
+  // The owner's decision 626: "Fast: types while you speak", "Accurate: corrects afterwards", the file's word beside.
+  assert.deepEqual(both.speech, [
+    { name: "base", source: "ggerganov/whisper.cpp", on: true, role: "interim", label: "Fast:", does: "types while you speak", dim: false, first: false },
+    { name: "tiny", source: "t", on: false, role: "interim", label: "Fast:", does: "types while you speak", dim: false, first: false },
+    { name: "small", source: "s", on: true, role: "final", label: "Accurate:", does: "corrects afterwards", dim: false, first: false },
+  ]);
+  assert.equal(both.tickNote, "Online models can't be in a profile: they need no loading. Changes to speech models take effect the next time the Gateway starts.");
+  assert.equal(both.hint, null);
+  // A fast one alone does both jobs; accurate ones are greyed until a fast one is ticked.
+  const alone = editView(SPEECH, { ...draft, models: ["base"] });
+  assert.equal(alone.speech[0]?.does, "types while you speak, and corrects afterwards too");
+  assert.equal(alone.speech[2]?.dim, false);
+  assert.equal(editView(SPEECH, { ...draft, models: [] }).speech[2]?.dim, true);
+  // The hint, and the row to untick first outlined.
+  const hint = { kind: "stop", text: "Untick small first.", first: "small" } as const;
+  const stopped = editView(SPEECH, draft, hint);
+  assert.deepEqual(stopped.hint, hint);
+  assert.deepEqual(stopped.speech.map((row) => row.first), [false, false, true]);
+});
+
+test("s20_22_s23_3_with_no_speech_models_the_speech_part_and_its_sentence_are_not_drawn", () => {
+  const plain = editView(LIVE, { orig: null, live: null, name: "", models: [], error: null, asking: false });
+  assert.deepEqual(plain.speech, []);
+  assert.equal(plain.tickNote, "Online models can't be in a profile: they need no loading.");
 });

@@ -258,9 +258,9 @@ test("s3_16_s20_29_a_new_key_is_shown_once_and_kept_nowhere", async ({ page, gat
   // Leaving the screen forgets it too.
   const second = await make("Second program");
   await opened.frame().evaluate(() => {
-    window.location.hash = "#/settings/secrets";
+    window.location.hash = "#/settings/api-keys";
   });
-  await expect(root.locator(".rv-set-item.rv-active")).toHaveText("Secrets");
+  await expect(root.locator(".rv-set-item.rv-active")).toHaveText("API Keys");
   await opened.frame().evaluate(() => {
     window.location.hash = "#/settings/security";
   });

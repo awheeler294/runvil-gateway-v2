@@ -1,4 +1,5 @@
-// Settings > Secrets (milestone 18.9, feature 35; S-20.23, S-20.21,
+// Settings > API Keys (named Secrets until decision 624; milestone 18.9,
+// feature 35; S-20.23, S-20.21,
 // S-20.29, S-17.8, S-16.27; the owner's approved sketch
 // sketches/settings-secrets-security.html, decision 620), in a browser and
 // in Workshop's panel: the rows (connections, the Hugging Face token, the
@@ -144,12 +145,13 @@ async function secretsScreen(page: Page, open: Open): Promise<void> {
   const logged: string[] = [];
   page.on("console", (message) => logged.push(message.text()));
   const fake = await fakeGateway(page, { status: "set", hint: "hf_…7Kq2", source: "settings", stored: "set" });
-  const opened = await open("#/settings/secrets");
+  const opened = await open("#/settings/api-keys");
   const { root } = opened;
 
-  // In Settings' side list after Engines.
-  await expect(root.locator(".rv-set-item")).toContainText(["System", "Engines", "Secrets"]);
-  await expect(root.locator(".rv-set-item.rv-active")).toHaveText("Secrets");
+  // In Settings' side list after Engines, named API Keys (decision 624).
+  await expect(root.locator(".rv-set-item")).toContainText(["System", "Engines", "API Keys"]);
+  await expect(root.locator(".rv-set-item.rv-active")).toHaveText("API Keys");
+  await expect(root.locator(".rv-sec-title")).toHaveText("API Keys");
   await expect(root.locator(".rv-sec-note").first()).toHaveText(
     "API keys for online providers and services. The Gateway keeps them encrypted and never shows them again.",
   );
@@ -223,7 +225,7 @@ test("s20_23_s20_21_s20_29_secrets_rows_and_staging_a_key_in_workshops_panel", a
 
 test("s20_23_s17_8_the_hf_token_lines_while_hf_token_decides", async ({ page, gateway }) => {
   const fake = await fakeGateway(page, { status: "set", hint: "hf_…Zp81", source: "environment", stored: "set" });
-  const { root } = await inBrowser(page, gateway, "#/settings/secrets");
+  const { root } = await inBrowser(page, gateway, "#/settings/api-keys");
   const hf = row(root, "Hugging Face token");
   await expect(hf.locator(".rv-sec-envnote")).toHaveText("Set by the environment variable HF_TOKEN");
   await expect(hf.locator(".rv-sec-kept")).toContainText("A saved token is kept but not used while HF_TOKEN is set");
@@ -236,10 +238,29 @@ test("s20_23_s17_8_the_hf_token_lines_while_hf_token_decides", async ({ page, ga
   expect(fake.stagings()[0]?.search).toMatch(/^\?revision=r\d+$/);
 });
 
+test("s20_23_d624_the_api_keys_side_list_item_heading_and_address", async ({ page, gateway }) => {
+  // The owner's decision 624: only the name and the address change; the routes stay /admin/secrets's.
+  await fakeGateway(page, { status: "set", hint: "hf_…7Kq2", source: "settings", stored: "set" });
+  const opened = await inBrowser(page, gateway, "#/settings");
+  const { root } = opened;
+  const item = root.locator(".rv-set-item", { hasText: "API Keys" });
+  await expect(item).toHaveAttribute("href", "#/settings/api-keys");
+  await item.click();
+  await expect.poll(() => new URL(opened.frame().url()).hash).toBe("#/settings/api-keys");
+  await expect(root.locator(".rv-set-item.rv-active")).toHaveText("API Keys");
+  await expect(root.locator(".rv-sec-title")).toHaveText("API Keys");
+  await expect(root.locator(".rv-settings-nav")).not.toContainText("Secrets");
+  // The old address is no longer a screen: as any unknown address, it opens the Local page (S-20.7; as decision 622 did).
+  await opened.frame().evaluate(() => {
+    window.location.hash = "#/settings/secrets";
+  });
+  await expect(root.locator(".rv-screen-name")).toHaveText("Local");
+});
+
 test("s20_23_s20_29_s2_13_a_token_typed_into_the_real_gateway_is_in_none_of_its_files", async ({ page, gateway }) => {
   const logged: string[] = [];
   page.on("console", (message) => logged.push(message.text()));
-  const opened = await inBrowser(page, gateway, "#/settings/secrets");
+  const opened = await inBrowser(page, gateway, "#/settings/api-keys");
   const { root } = opened;
   const hf = row(root, "Hugging Face token");
   await expect(hf.locator(".rv-sec-chip")).toHaveText("No key");

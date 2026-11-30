@@ -7,6 +7,9 @@ import type { SecretRow } from "../../services/secrets.ts";
 
 export type { SecretRow };
 
+/** The screen's name, in the Settings side list and as its heading (the owner's decision 624; S-20.23 calls it Secrets). */
+export const TITLE = "API Keys";
+
 /** The note above the rows (S-20.23, the owner's words). */
 export const NOTE = "API keys for online providers and services. The Gateway keeps them encrypted and never shows them again.";
 

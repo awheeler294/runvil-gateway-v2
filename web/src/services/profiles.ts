@@ -3,8 +3,8 @@
 // /admin/config`, S-2.6), the staged list and the saved selection (`GET
 // /admin/config-pending`'s `config` and `profile.active_profile`, S-2.8),
 // the running profile (`profile` of `GET /admin/status`, C-7.2) and the
-// local models for the tick list (`[[local_model]]` of the staged edit,
-// else of the settings in effect). One store, asked every 5 seconds while
+// local and speech models for the tick list (`[[local_model]]` and
+// `[[stt_model]]` of the staged edit, else of the settings in effect). One store, asked every 5 seconds while
 // the screen watches and the page is showing (S-20.5), and afresh after a
 // staging, a switch, an Apply or a Revert. A bad or missing field never
 // breaks it (decision 456). Also `POST /admin/switch-profile` (C-7.3).
@@ -43,6 +43,16 @@ export interface LocalModel {
   readonly source: string;
 }
 
+/** A speech model's role (S-23.3): `interim` is the fast one, `final` the accurate one. */
+export type SpeechRole = "interim" | "final";
+
+/** A `[[stt_model]]` entry, for the tick list: its name, role and `source`. */
+export interface SpeechModel {
+  readonly name: string;
+  readonly role: SpeechRole;
+  readonly source: string;
+}
+
 /** What the screen shows. */
 export interface ProfilesState {
   /** A first set of answers was read. */
@@ -53,6 +63,8 @@ export interface ProfilesState {
   readonly staged: readonly ProfileEntry[] | null;
   /** The local models of the settings being edited (the staged edit's, else those in effect). */
   readonly localModels: readonly LocalModel[];
+  /** The speech models of the same settings, those with a name and a known role. */
+  readonly speechModels: readonly SpeechModel[];
   /** The running profile, or `null` for none. */
   readonly running: string | null;
   /** The saved selection (the next start's), or `null` for none. */
@@ -60,7 +72,7 @@ export interface ProfilesState {
 }
 
 /** Before any answer. */
-export const UNKNOWN: ProfilesState = { known: false, inEffect: [], staged: null, localModels: [], running: null, saved: null };
+export const UNKNOWN: ProfilesState = { known: false, inEffect: [], staged: null, localModels: [], speechModels: [], running: null, saved: null };
 
 /** The `[[profile]]` entries of a settings document, or `undefined` when it is not one. */
 function readEntries(config: unknown): ProfileEntry[] | undefined {
@@ -88,6 +100,18 @@ function readLocalModels(config: unknown): LocalModel[] {
   });
 }
 
+/** The `[[stt_model]]` entries of a settings document with a name and the role `interim` or `final`. */
+function readSpeechModels(config: unknown): SpeechModel[] {
+  return list(at(config, "stt_model")).flatMap((entry) => {
+    const name = filled(at(entry, "name"));
+    const role = at(entry, "role");
+    if (name === null || (role !== "interim" && role !== "final")) {
+      return [];
+    }
+    return [{ name, role, source: text(at(entry, "source"), "") }];
+  });
+}
+
 /** The four answers read into one state; `undefined` when one is not the answer expected. */
 export function readState(answers: { profiles: unknown; config: unknown; pending: unknown; status: unknown }): ProfilesState | undefined {
   const names = at(answers.profiles, "profiles");
@@ -98,6 +122,7 @@ export function readState(answers: { profiles: unknown; config: unknown; pending
   const pending = at(answers.pending, "pending") === true;
   const stagedConfig = at(answers.pending, "config");
   const staged = pending ? (readEntries(stagedConfig) ?? null) : null;
+  const edited = staged === null ? at(answers.config, "config") : stagedConfig;
   const inEffect = names
     .filter((name) => typeof name === "string" && name !== "")
     .map((name: string) => ({ name, models: live.find((entry) => entry.name === name)?.models ?? [] }));
@@ -105,7 +130,8 @@ export function readState(answers: { profiles: unknown; config: unknown; pending
     known: true,
     inEffect,
     staged,
-    localModels: readLocalModels(staged === null ? at(answers.config, "config") : stagedConfig),
+    localModels: readLocalModels(edited),
+    speechModels: readSpeechModels(edited),
     running: filled(at(answers.status, "profile")),
     saved: filled(at(at(answers.pending, "profile"), "active_profile")),
   };

@@ -5,6 +5,9 @@
 
 import type { Job } from "./read.ts";
 
+/** The note below llama.cpp on Engines (S-22.25, the owner's decision 623). */
+export const LATER_ENGINES = "More engines are planned: SGLang, vLLM and AMD's NPU engine. They are coming in a later version.";
+
 /** Each build's name; "auto" is the automatic choice. */
 const LABELS: Readonly<Record<string, string>> = {
   auto: "Automatic (recommended)",

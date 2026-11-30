@@ -23,6 +23,7 @@ const LIVE: ProfilesState = {
     { name: "qwen8", source: "q8" },
     { name: "coder", source: "c" },
   ],
+  speechModels: [],
   running: "default",
   saved: "default",
 };
@@ -139,6 +140,35 @@ test("s20_22_d538_edit_keeps_the_order_and_models_the_tick_list_does_not_show", 
   assert.match(f.view()?.edit?.warning ?? "", /^This is the profile the Gateway starts with/);
   await f.screen.save();
   assert.deepEqual(f.staged, [{ kind: "change", from: "default", name: "everyday", models: ["whisper", "qwen4", "qwen8"] }]);
+});
+
+test("s20_22_s23_3_speech_ticks_follow_the_rule_and_a_local_tick_clears_the_line", async () => {
+  const f = fixture({
+    ...LIVE,
+    inEffect: [{ name: "default", models: ["qwen8", "base", "small"] }],
+    speechModels: [
+      { name: "base", role: "interim", source: "b" },
+      { name: "tiny", role: "interim", source: "t" },
+      { name: "small", role: "final", source: "s" },
+    ],
+  });
+  f.screen.edit("default");
+  // The old bug https://github.com/cppalliance/runvil-gateway/issues/29: the click is not taken, and the hint says which one goes first.
+  f.screen.tick("base", false);
+  assert.deepEqual(f.view()?.edit?.speech.map((row) => [row.name, row.on, row.first]), [
+    ["base", true, false],
+    ["tiny", false, false],
+    ["small", true, true],
+  ]);
+  assert.equal(f.view()?.edit?.hint?.kind, "stop");
+  // A local tick takes the line away.
+  f.screen.tick("qwen4", true);
+  assert.equal(f.view()?.edit?.hint, null);
+  // A second fast one takes the first one's place, with a line saying so.
+  f.screen.tick("tiny", true);
+  assert.equal(f.view()?.edit?.hint?.text, "A profile has only one fast speech model, so tiny takes the place of base.");
+  await f.screen.save();
+  assert.deepEqual(f.staged, [{ kind: "change", from: "default", name: "default", models: ["qwen8", "tiny", "small", "qwen4"] }]);
 });
 
 test("s20_22_s20_21_a_refusal_shows_its_problems_and_a_412_keeps_what_was_typed", async () => {

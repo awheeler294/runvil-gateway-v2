@@ -3,7 +3,7 @@
 // once with its note right under it (old bug runvil-gateway#27), "＋ New
 // profile", the New / Edit panel above the cards (draw-panel.ts), and a
 // card per profile with its badges, Activate, Edit, hint and models (no
-// count, #28). Everything comes from the Gateway through the profiles
+// count, #28), each tagged "local" or "speech" (decision 626). Everything comes from the Gateway through the profiles
 // store (asked every 5 seconds while showing, and at once after a change),
 // in a browser and in Workshop's panel alike; every name is set as text.
 // The cards are drawn afresh only when they changed, so a click is never
@@ -79,8 +79,8 @@ function cardLine(card: CardView, busy: boolean, act: () => Profiles | undefined
       ...card.models.map((model) => {
         const chip = element("span", "rv-profiles-pm");
         chip.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
-        if (model.local) {
-          chip.append(element("span", "rv-profiles-pm-tag", "local"));
+        if (model.tag !== null) {
+          chip.append(element("span", "rv-profiles-pm-tag", model.tag));
         }
         return chip;
       }),

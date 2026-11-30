@@ -2265,6 +2265,7 @@
   }
 
   // src/parts/llama-cpp/words.ts
+  var LATER_ENGINES = "More engines are planned: SGLang, vLLM and AMD's NPU engine. They are coming in a later version.";
   var LABELS = {
     auto: "Automatic (recommended)",
     cpu: "Processor only",
@@ -2683,7 +2684,8 @@
     const job = element("div", "rv-llama-place");
     const main = element("div", "rv-llama-place");
     const builds = element("div", "rv-llama-place");
-    host.append(heading2, note, job, main, builds);
+    const later = element("p", "rv-llama-later", LATER_ENGINES);
+    host.append(heading2, note, job, main, builds, later);
     const places = { job: place(job), main: place(main), builds: place(builds) };
     const act = (press) => llama.press(press);
     const llama = openLlama(PAGE2, (view) => {
@@ -3302,6 +3304,7 @@
   });
 
   // src/parts/secrets/words.ts
+  var TITLE = "API Keys";
   var NOTE = "API keys for online providers and services. The Gateway keeps them encrypted and never shows them again.";
   var BOX_HINT = "The key goes straight to the Gateway, which keeps it encrypted. This page never shows it again.";
   var EMPTY = "Type or paste the key first.";
@@ -3553,7 +3556,7 @@
         return;
       }
       const read2 = view.secrets;
-      const parts2 = [element("h2", "rv-sec-title", "Secrets"), element("p", "rv-sec-note", NOTE)];
+      const parts2 = [element("h2", "rv-sec-title", TITLE), element("p", "rv-sec-note", NOTE)];
       const add = element("button", "rv-sec-btn2 rv-sec-add", "＋ Add a key");
       add.type = "button";
       add.setAttribute("aria-expanded", String(view.picker));
@@ -3607,8 +3610,11 @@
   // src/parts/secrets/register.ts
   registerPart({
     slot: "settings",
-    key: "secrets",
-    label: "Secrets",
+    // `#/settings/api-keys` is this screen's address only (decision 624):
+    // `/admin/api-keys` and `api-keys.toml` are Security's named keys, not
+    // this screen, whose routes stay `/admin/secrets` and the others of S-20.23.
+    key: "api-keys",
+    label: TITLE,
     order: 40,
     modes: ["browser", "panel"],
     mount: draw4
@@ -14364,7 +14370,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var PENDING4 = "/admin/config-pending";
   var SWITCH = "/admin/switch-profile";
   var PROFILES_EVERY_MS = 5e3;
-  var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], running: null, saved: null };
+  var UNKNOWN = { known: false, inEffect: [], staged: null, localModels: [], speechModels: [], running: null, saved: null };
   function readEntries2(config) {
     if (objectOf(config) === void 0) {
       return void 0;
@@ -14387,6 +14393,16 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return [{ name, source: text(at(entry, "source"), text(at(entry, "path"), "")) }];
     });
   }
+  function readSpeechModels(config) {
+    return list(at(config, "stt_model")).flatMap((entry) => {
+      const name = filled(at(entry, "name"));
+      const role = at(entry, "role");
+      if (name === null || role !== "interim" && role !== "final") {
+        return [];
+      }
+      return [{ name, role, source: text(at(entry, "source"), "") }];
+    });
+  }
   function readState(answers3) {
     const names = at(answers3.profiles, "profiles");
     const live2 = readEntries2(at(answers3.config, "config"));
@@ -14396,12 +14412,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const pending2 = at(answers3.pending, "pending") === true;
     const stagedConfig = at(answers3.pending, "config");
     const staged = pending2 ? readEntries2(stagedConfig) ?? null : null;
+    const edited2 = staged === null ? at(answers3.config, "config") : stagedConfig;
     const inEffect = names.filter((name) => typeof name === "string" && name !== "").map((name) => ({ name, models: live2.find((entry) => entry.name === name)?.models ?? [] }));
     return {
       known: true,
       inEffect,
       staged,
-      localModels: readLocalModels(staged === null ? at(answers3.config, "config") : stagedConfig),
+      localModels: readLocalModels(edited2),
+      speechModels: readSpeechModels(edited2),
       running: filled(at(answers3.status, "profile")),
       saved: filled(at(at(answers3.pending, "profile"), "active_profile"))
     };
@@ -14478,6 +14496,31 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return models.filter((one) => one !== model);
   }
+  function tickedSpeech(models, speech, model, on) {
+    const role = speech.find((one) => one.name === model)?.role;
+    const of = (wanted) => models.filter((one) => speech.some((known) => known.name === one && known.role === wanted));
+    const fast = of("interim");
+    const accurate = of("final");
+    if (on) {
+      if (role === "final" && fast.length === 0) {
+        const text10 = `Tick a fast speech model first. ${model} is an accurate one: it only corrects what a fast one has typed, so a profile can't have it on its own.`;
+        return { models: [...models], hint: { kind: "stop", text: text10, first: null } };
+      }
+      const other = (role === "interim" ? fast : accurate)[0];
+      if (other !== void 0 && other !== model) {
+        const text10 = `A profile has only one ${role === "interim" ? "fast" : "accurate"} speech model, so ${model} takes the place of ${other}.`;
+        return { models: models.map((one) => one === other ? model : one), hint: { kind: "info", text: text10, first: null } };
+      }
+      return { models: ticked(models, model, true), hint: null };
+    }
+    const first = accurate[0];
+    if (role === "interim" && first !== void 0) {
+      const another = speech.some((one) => one.role === "interim" && one.name !== model);
+      const text10 = `Untick ${first} first. It is the accurate one, and a profile can't have an accurate speech model without a fast one.${another ? " To change the fast one instead, just tick the other fast one." : ""}`;
+      return { models: [...models], hint: { kind: "stop", text: text10, first } };
+    }
+    return { models: ticked(models, model, false), hint: null };
+  }
   function profileChange(edit) {
     let missing = false;
     return {
@@ -14514,7 +14557,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   var APPLY_FIRST = "Apply first: the Gateway and Workshop don't know this profile yet, so it can't be activated.";
   var NEXT_START_LIST = "The new list is used from the next start after you apply.";
   var READING2 = "Still reading the models…";
-  var TICK_NOTE = "Online models can't be in a profile: they need no loading. Speech models come with dictation (feature 32).";
+  var TICK_NOTE = "Online models can't be in a profile: they need no loading.";
+  var SPEECH_NEXT_START = "Changes to speech models take effect the next time the Gateway starts.";
+  var SPEECH_GROUP = "Speech models, for dictation";
+  var SPEECH_GROUP_NOTE = "At most one fast and one accurate one. An accurate one needs a fast one; a fast one alone does both jobs. The small grey word is the role's name in the settings file.";
   var WAITING = {
     new: "New, not applied yet",
     changed: "Changed, not applied yet",
@@ -14549,6 +14595,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
   function cards(state2) {
     const local = new Set(state2.localModels.map((model) => model.name));
+    const speech = new Set(state2.speechModels.map((model) => model.name));
     return placed(state2).map(({ entry, kind: kind2, was }) => {
       const inEffect = kind2 === "new" ? null : was ?? entry.name;
       const active = inEffect !== null && inEffect === state2.running;
@@ -14571,7 +14618,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         target: inEffect ?? entry.name,
         edit: kind2 !== "removed",
         hint,
-        models: entry.models.map((name) => ({ name, local: local.has(name) })),
+        models: entry.models.map((name) => ({ name, tag: local.has(name) ? "local" : speech.has(name) ? "speech" : null })),
         noModels: entry.models.length === 0 ? NO_MODELS : null
       };
     });
@@ -14583,7 +14630,26 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return `The Gateway will start with no profile next time: there is no profile called "${saved}" any more. Activate one to choose.`;
   }
-  function editView(state2, draft) {
+  function speechTicks(state2, models, first) {
+    const ticked2 = state2.speechModels.filter((model) => models.includes(model.name));
+    const hasFast = ticked2.some((model) => model.role === "interim");
+    const hasAccurate = ticked2.some((model) => model.role === "final");
+    return state2.speechModels.map((model) => {
+      const on = ticked2.includes(model);
+      const fast = model.role === "interim";
+      return {
+        name: model.name,
+        source: model.source,
+        on,
+        role: model.role,
+        label: fast ? "Fast:" : "Accurate:",
+        does: !fast ? "corrects afterwards" : on && !hasAccurate ? "types while you speak, and corrects afterwards too" : "types while you speak",
+        dim: !fast && !hasFast,
+        first: model.name === first
+      };
+    });
+  }
+  function editView(state2, draft, hint = null) {
     const shownTicked = draft.models.filter((model) => state2.localModels.some((local) => local.name === model));
     const startsWith = draft.live !== null && draft.live === state2.saved;
     const typed = draft.name.trim() === "" ? "…" : draft.name.trim();
@@ -14595,6 +14661,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         const at7 = shownTicked.indexOf(model.name);
         return { name: model.name, source: model.source, order: at7 === -1 ? null : at7 + 1 };
       }),
+      speech: speechTicks(state2, draft.models, hint?.first ?? null),
+      hint,
+      tickNote: state2.speechModels.length === 0 ? TICK_NOTE : `${TICK_NOTE} ${SPEECH_NEXT_START}`,
       warning: startsWith && draft.name !== draft.live ? `This is the profile the Gateway starts with. After you apply the new name, the next start finds no profile called "${draft.live ?? ""}" and starts with no profile, unless you activate "${typed}" after applying.` : null,
       canRemove: draft.orig !== null,
       question: draft.asking && draft.orig !== null ? `Remove the profile "${draft.orig}"? It waits in the orange bar until you apply.` : null,
@@ -14614,6 +14683,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let open = true;
     let busy = false;
     let draft = null;
+    let hint = null;
     let key = 0;
     let warned = null;
     const update = () => {
@@ -14624,7 +14694,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       show({
         known: state2.known,
         cards: cards(state2),
-        edit: draft === null ? null : { ...editView(state2, draft), key, name: draft.name },
+        edit: draft === null ? null : { ...editView(state2, draft, hint), key, name: draft.name },
         busy
       });
     };
@@ -14641,6 +14711,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const opened3 = (next) => {
       key += 1;
       draft = next;
+      hint = null;
       update();
     };
     async function stage(edit) {
@@ -14699,10 +14770,14 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       },
       tick(model, on) {
-        if (draft !== null) {
-          draft = { ...draft, models: ticked(draft.models, model, on) };
-          update();
+        if (draft === null) {
+          return;
         }
+        const speech = sources.profiles.now().speechModels;
+        const done = speech.some((one) => one.name === model) ? tickedSpeech(draft.models, speech, model, on) : { models: ticked(draft.models, model, on), hint: null };
+        draft = { ...draft, models: done.models };
+        hint = done.hint;
+        update();
       },
       async save() {
         if (draft === null || !sources.profiles.now().known) {
@@ -14772,6 +14847,37 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     made.addEventListener("click", run);
     return made;
   }
+  function tickBox(on, busy, run) {
+    const check = element("input", "rv-profiles-tick-box");
+    check.type = "checkbox";
+    check.checked = on;
+    check.disabled = busy;
+    check.addEventListener("change", () => {
+      run(check.checked);
+      if (check.isConnected) {
+        check.checked = on;
+      }
+    });
+    return check;
+  }
+  function speechLine(row2, busy, tick) {
+    const classes = ["rv-profiles-tick", "rv-profiles-speech-tick"];
+    if (row2.dim) {
+      classes.push("rv-dim");
+    }
+    if (row2.first) {
+      classes.push("rv-first");
+    }
+    const line3 = element("label", classes.join(" "));
+    const words = element("span", "rv-profiles-tick-name", row2.name);
+    if (row2.source !== "") {
+      words.append(element("small", "rv-profiles-tick-source", row2.source));
+    }
+    const role = element("span", "rv-profiles-role");
+    role.append(element("b", "rv-profiles-role-label", row2.label), ` ${row2.does}`, element("code", "rv-profiles-role-word", row2.role));
+    line3.append(tickBox(row2.on, busy, (on) => tick(row2.name, on)), words, role);
+    return line3;
+  }
   function makePanel(first, acts) {
     const panel = element("div", "rv-profiles-panel");
     const title = element("h3", "rv-profiles-panel-title");
@@ -14793,6 +14899,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     error.setAttribute("role", "alert");
     const ticksLabel = element("div", "rv-profiles-flabel rv-profiles-ticks-label", "Models loaded when the Gateway starts with this profile (in this order)");
     const ticks = element("div", "rv-profiles-ticks");
+    const hint = element("div", "rv-profiles-speech-hint");
+    hint.setAttribute("role", "status");
+    const tickNote = element("div", "rv-profiles-ticknote");
     const warning = element("div", "rv-profiles-warn");
     const confirm = element("div", "rv-profiles-confirm");
     const question4 = element("span", "rv-profiles-question");
@@ -14807,7 +14916,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const remove = button10("rv-profiles-danger rv-profiles-remove", "Remove profile", acts.askRemove);
     const buttons = element("div", "rv-profiles-panel-btns");
     buttons.append(save2, cancel, element("span", "rv-profiles-grow"), remove);
-    panel.append(title, nameLabel, error, ticksLabel, ticks, element("div", "rv-profiles-ticknote", TICK_NOTE), warning, confirm, buttons);
+    panel.append(title, nameLabel, error, ticksLabel, ticks, hint, tickNote, warning, confirm, buttons);
     let drawnTicks = "";
     return {
       element: panel,
@@ -14816,6 +14925,10 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         title.textContent = view.title;
         error.textContent = view.error ?? "";
         error.hidden = view.error === null;
+        hint.textContent = view.hint?.text ?? "";
+        hint.hidden = view.hint === null;
+        hint.classList.toggle("rv-stop", view.hint?.kind === "stop");
+        tickNote.textContent = view.tickNote;
         warning.textContent = view.warning ?? "";
         warning.hidden = view.warning === null;
         question4.textContent = view.question ?? "";
@@ -14827,17 +14940,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           control.disabled = busy;
         }
         save2.disabled = busy || view.reading;
-        const tickText = JSON.stringify([view.ticks, busy, view.reading]);
+        const tickText = JSON.stringify([view.ticks, view.speech, busy, view.reading]);
         if (tickText !== drawnTicks) {
           drawnTicks = tickText;
           ticks.replaceChildren(
             ...view.ticks.map((tick) => {
               const line3 = element("label", "rv-profiles-tick");
-              const check = element("input", "rv-profiles-tick-box");
-              check.type = "checkbox";
-              check.checked = tick.order !== null;
-              check.disabled = busy;
-              check.addEventListener("change", () => acts.tick(tick.name, check.checked));
+              const check = tickBox(tick.order !== null, busy, (on) => acts.tick(tick.name, on));
               const words = element("span", "rv-profiles-tick-name", tick.name);
               if (tick.source !== "") {
                 words.append(element("small", "rv-profiles-tick-source", tick.source));
@@ -14850,6 +14959,13 @@ Please report this to https://github.com/markedjs/marked.`, e) {
             ticks.append(element("div", "rv-profiles-tick-none rv-profiles-reading", READING2));
           } else if (view.ticks.length === 0) {
             ticks.append(element("div", "rv-profiles-tick-none", "No local models yet."));
+          }
+          if (view.speech.length > 0) {
+            const group = element("div", "rv-profiles-sgroup");
+            const heading2 = element("div", "rv-profiles-tgroup", SPEECH_GROUP);
+            heading2.append(element("span", "rv-profiles-tgroup-note", SPEECH_GROUP_NOTE));
+            group.append(heading2, ...view.speech.map((row2) => speechLine(row2, busy, acts.tick)));
+            ticks.append(group);
           }
         }
       }
@@ -14913,8 +15029,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         ...card3.models.map((model) => {
           const chip3 = element("span", "rv-profiles-pm");
           chip3.append(element("span", "rv-profiles-pm-logo", model.name.slice(0, 2)), element("span", "rv-profiles-pm-name", model.name));
-          if (model.local) {
-            chip3.append(element("span", "rv-profiles-pm-tag", "local"));
+          if (model.tag !== null) {
+            chip3.append(element("span", "rv-profiles-pm-tag", model.tag));
           }
           return chip3;
         })

@@ -13,7 +13,7 @@ import type { ProfilesState, SwitchOutcome } from "../../services/profiles.ts";
 import { RESTART_NOTICE } from "../../services/review.ts";
 import type { SettingsOutcome } from "../../services/stage-settings.ts";
 import { STALE } from "../../services/stage-settings.ts";
-import { type ProfileEdit, nameProblem, ticked } from "./edits.ts";
+import { type ProfileEdit, type SpeechHint, nameProblem, ticked, tickedSpeech } from "./edits.ts";
 import { type CardView, type Draft, type EditView, cards, danglingWarning, editView } from "./view.ts";
 
 export type { ProfileEdit, ProfilesState, SettingsOutcome };
@@ -88,6 +88,8 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
   let open = true;
   let busy = false;
   let draft: Draft | null = null;
+  /** The line after a speech model's tick, while the panel is open. */
+  let hint: SpeechHint | null = null;
   let key = 0;
   let warned: string | null = null;
 
@@ -99,7 +101,7 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
     show({
       known: state.known,
       cards: cards(state),
-      edit: draft === null ? null : { ...editView(state, draft), key, name: draft.name },
+      edit: draft === null ? null : { ...editView(state, draft, hint), key, name: draft.name },
       busy,
     });
   };
@@ -118,6 +120,7 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
   const opened = (next: Draft): void => {
     key += 1;
     draft = next;
+    hint = null;
     update();
   };
 
@@ -179,10 +182,15 @@ export function openProfiles(sources: Sources, show: (view: ProfilesView) => voi
       }
     },
     tick(model, on) {
-      if (draft !== null) {
-        draft = { ...draft, models: ticked(draft.models, model, on) };
-        update();
+      if (draft === null) {
+        return;
       }
+      // A speech model follows S-23.3's rule (decision 626); any other tick takes the line away.
+      const speech = sources.profiles.now().speechModels;
+      const done = speech.some((one) => one.name === model) ? tickedSpeech(draft.models, speech, model, on) : { models: ticked(draft.models, model, on), hint: null };
+      draft = { ...draft, models: done.models };
+      hint = done.hint;
+      update();
     },
     async save() {
       // Never staged before the models are read: a failed read must not stage a profile with none.

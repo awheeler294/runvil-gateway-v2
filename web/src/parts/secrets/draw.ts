@@ -1,4 +1,5 @@
-// Draws the Secrets section (`#/settings/secrets`, S-20.23) from the
+// Draws the API Keys section (`#/settings/api-keys`, S-20.23; Secrets until
+// decision 624) from the
 // owner's approved sketch (sketches/settings-secrets-security.html,
 // decision 620): one row per connection, the Hugging Face token and the
 // web search key, each with its mark, name, hint (or the models it serves),
@@ -24,7 +25,7 @@ import { notify } from "../../core/notices.ts";
 import type { Stop } from "../../core/store.ts";
 import { changes } from "../../services/changes.ts";
 import { type SaveOutcome, type SecretRow, type Secrets, secrets, withoutKey } from "../../services/secrets.ts";
-import { ALL_SET, BOX_HINT, EMPTY, HF_SAVED_KEPT, NOTE, boxLabel, chip, markLetters, offer, rowKey, rowName, subline } from "./words.ts";
+import { ALL_SET, BOX_HINT, EMPTY, HF_SAVED_KEPT, NOTE, TITLE, boxLabel, chip, markLetters, offer, rowKey, rowName, subline } from "./words.ts";
 
 import "./secrets.css";
 
@@ -239,7 +240,7 @@ export function draw(host: HTMLElement): Stop {
       return;
     }
     const read = view.secrets;
-    const parts: HTMLElement[] = [element("h2", "rv-sec-title", "Secrets"), element("p", "rv-sec-note", NOTE)];
+    const parts: HTMLElement[] = [element("h2", "rv-sec-title", TITLE), element("p", "rv-sec-note", NOTE)];
     const add = element("button", "rv-sec-btn2 rv-sec-add", "＋ Add a key");
     add.type = "button";
     add.setAttribute("aria-expanded", String(view.picker));

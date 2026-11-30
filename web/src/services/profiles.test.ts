@@ -45,6 +45,7 @@ test("s20_22_c7_1_c7_2_the_profiles_in_effect_with_their_models_the_running_one_
       { name: "qwen", source: "Qwen/Qwen3-4B-GGUF:Q4_K_M" },
       { name: "gemma", source: "D:\\Models\\gemma.gguf" },
     ],
+    speechModels: [],
     running: "default",
     saved: "coding",
   });
@@ -75,6 +76,27 @@ test("s20_22_s2_8_the_staged_list_and_its_local_models_come_from_the_staged_edit
   ]);
   assert.equal(readState({ ...ANSWERS, profiles: { nope: 1 } }), undefined, "no list: not the answer expected");
   assert.equal(readState({ ...ANSWERS, config: { nope: 1 } }), undefined, "no config object");
+});
+
+test("s20_22_s23_3_the_speech_models_come_from_the_stt_model_entries_of_the_settings_edited", () => {
+  const config = {
+    config: {
+      ...LIVE.config,
+      stt_model: [
+        { name: "whisper-base-en", role: "interim", source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin" },
+        { name: "whisper-small-en", role: "final", source: "D:\\Models\\ggml-small.en.bin", sha256: "c6" },
+        { name: "odd", role: "both", source: "x" },
+        { role: "interim", source: "no name" },
+      ],
+    },
+  };
+  assert.deepEqual(readState({ ...ANSWERS, config })?.speechModels, [
+    { name: "whisper-base-en", role: "interim", source: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin" },
+    { name: "whisper-small-en", role: "final", source: "D:\\Models\\ggml-small.en.bin" },
+  ]);
+  // While an edit is staged, from the staged settings, as the local models.
+  const pending = { pending: true, profile: { active_profile: "default" }, config: { stt_model: [{ name: "whisper-tiny-en", role: "interim", source: "t" }] } };
+  assert.deepEqual(readState({ ...ANSWERS, config, pending })?.speechModels, [{ name: "whisper-tiny-en", role: "interim", source: "t" }]);
 });
 
 test("s20_22_s20_5_the_store_asks_the_four_routes_only_while_watched", async () => {

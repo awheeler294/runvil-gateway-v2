@@ -26,3 +26,5 @@ tried in Workshop after 20.10.
   With a profile that names speech models, the Gateway serves the live dictation connection Workshop uses (with your key), types words while you speak and corrects them afterwards; up to 8 at once, other websites can't open it, and a stop closes it cleanly. The first build you can try dictation with.
 - **20.11, feature 37 (for dictation): speech models can be added, changed and removed through the Gateway's settings routes.**
   `/admin/stt-models` lists, adds, changes and removes speech models (taking effect at the next start); removing the fast model while an accurate one needs it is refused in plain words, never a raw error (old bug runvil-gateway#29). No page change yet.
+- **20.12, features 32 and 35 (the page): speech models in Profiles, the Engines note, and "API Keys".**
+  Profiles now shows speech models with a "speech" tag and lets you tick a fast and an accurate one, as in the sketch you approved (with a plain hint instead of an error); Settings > Engines lists the engines coming later; Settings > Secrets is now called "API Keys".
