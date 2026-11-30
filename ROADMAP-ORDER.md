@@ -57,8 +57,13 @@ a real-model check has to wait.
   fitting, thinking and sampling, tool-call repair, waiting lines,
   pictures, adapters, downloads). Workshop doesn't rely on them through
   the contract, so they are in the themed sprints right after the
-  installer, ordered so they come first. Whether any should move into
-  sprint 22 instead is the owner's question (HANDOFF.md).
+  installer, ordered so they come first. **The owner's answer
+  (2026-11-30, decision 632):** none moves into sprint 22; sprint 22 stays
+  as planned (what Workshop relies on), then the installer (sprint 23),
+  then the rest of the old Gateway's features in sprints 24 to 27, before
+  anything new from the spec (sprints 28 on). Those features also hold
+  about 50 items the old Gateway didn't have; they are built with their
+  feature, the way every feature is built, unless the owner says otherwise.
 - The old Gateway's routes the owner kept off the first release (decision
   9, spec S-19.39): speech synthesis and voices, batch transcription, the
   file cache routes, `/admin/restart`, the `X-Runvil-Client` header

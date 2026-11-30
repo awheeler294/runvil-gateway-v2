@@ -14,11 +14,13 @@ order from 2026-11-30"). Building starts after Friday's usage reset.**
   Request clean-up; the command queue's two cancel routes (S-18.36); last
   the General screen and Stop button, after the sketch's OK.
 - **Sprint 23, installer:** the swap installer's last part (16.32).
-- **Then the rest of the spec in themed sprints (24 to 29):** chat
-  answers (16, 17, 18); downloads (23, 24); graphics cards (13); pictures
-  and helper models (19, 20); online extras and the page's rest (30 with
-  34b, 35's rest, 36); other engines and the spec's "later" items (33,
-  42).
+- **Then the rest of the old Gateway's features (sprints 24 to 27),
+  before anything new from the spec (the owner, 2026-11-30, decision
+  632):** chat answers (16, 17, 18); downloads (23, 24); graphics cards
+  (13); pictures and helper models (19, 20).
+- **Then the new parts of the spec (sprints 28 and 29):** online extras
+  and the page's rest (30 with 34b, 35's rest, 36); other engines and the
+  spec's "later" items (33, 42).
 - **Then Vinnie's extras (sprint 30):** 39 Agent tools with the rest of
   the admin API; the MCP client once the spec specifies it.
 - **Placed later by the owner, after talking to Andrew:** 40 Linux and
@@ -123,12 +125,11 @@ rules still apply to it (dictation only).
 
 ## Waiting for the owner
 
-1. The spec says the old Gateway also had most of features 13, 16 to 20,
-   23 and 24 (graphics-card fitting, thinking and sampling, tool-call
-   repair, waiting lines, pictures, adapters, downloads; about 200 items).
-   Should any join sprint 22? Recommended: no; sprint 22 keeps what
-   Workshop relies on, and these come right after the installer (sprints
-   24 to 27).
+1. Features 13, 16 to 20, 23 and 24 (sprints 24 to 27, the old Gateway's
+   features) also hold about 50 items the old Gateway didn't have. Build
+   them with their feature, or hold them until after sprint 27?
+   Recommended: with their feature (splitting costs more and they share
+   the same code).
 2. The Settings > General sketch with the Stop button, at the start of
    sprint 22: your OK before the page part is built.
 3. Where Linux and macOS, releases and the last checks go (after you talk
