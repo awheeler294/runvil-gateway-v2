@@ -312,3 +312,31 @@ To undo: on Remote, Remove beside `gemini`, then Apply; or
   the reading list). A difference with the real API shows only in your try.
 - `chat/online.rs` is near the 500-line limit; 21.2 may split it inside the
   `chat` area (no approval needed).
+
+## Done: 29a-3 (a), the translation behind the scenes (milestone 21.1)
+
+What the Gateway now has: Gemini's translation as plain functions, not yet
+used by any route (chats to Gemini are still refused until 21.2):
+- the request (S-16.18): every row of the table, the schema cleaned at every
+  depth, and the address (`:generateContent`, or
+  `:streamGenerateContent?alt=sse`), the model's name percent-encoded
+  (decision G1); an empty text is left out (question 2);
+- the plain reply (S-16.19) and the stream (S-16.20), with an `error` object
+  in the stream as one contract-shaped event and no `[DONE]` (S-16.22; the
+  name read from `status` when there is no number, question 3).
+
+Shared with Anthropic's translation, not copied: the stream reader as it
+is; the chat-field helpers, `usage`, the chunk and usage-chunk writers and
+the stream-error rule moved into the new `chat/online/shapes.rs` (a split
+inside the `chat` area). Anthropic's tests pass unchanged.
+
+Files: new `chat/online/shapes.rs`, `chat/online/gemini.rs`,
+`chat/online/gemini/reply.rs`, `chat/online/gemini/stream.rs` and their
+test files (`gemini-tests.rs`, `gemini-fields-tests.rs`,
+`gemini/reply-tests.rs`, `gemini/stream-tests.rs`); changed
+`chat/online.rs` (module lines), `chat/online/anthropic.rs`,
+`anthropic/reply.rs`, `anthropic/stream.rs`; not-yet-built.txt (S-16.18 to
+S-16.20 "partly built").
+
+Left for 21.2: sending it to Google (route, `x-goog-api-key`, the fake
+Gemini server, outside tests), and removing the not-yet-built lines.

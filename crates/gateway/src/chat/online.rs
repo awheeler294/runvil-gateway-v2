@@ -41,6 +41,9 @@
 mod anthropic;
 mod checks;
 mod events;
+#[cfg_attr(not(test), expect(dead_code, reason = "used from milestone 21.2"))]
+mod gemini;
+mod shapes;
 mod translate;
 
 pub(super) use checks::{count, needs_the_key, unknown_parts};
@@ -227,7 +230,7 @@ pub(super) async fn answer(
                 upstream::within(fetch(job), clock.clone()),
                 clock.clone(),
                 name.to_owned(),
-                anthropic::wants_usage(&request),
+                shapes::wants_usage(&request),
             );
             upstream::relay_reply(fetching, (streamed, shape), clock, reach).await
         }

@@ -378,9 +378,9 @@ S-16.8  partly built: Gemini's translation (S-16.18: 29a-3)
 S-16.9  partly built: chats to `gemini` connections are refused after the checks until 29a-3
 S-16.10  partly built: request ids and cancelling (S-8.17 to S-8.21, feature 18)
 S-16.17  partly built: the request id (S-8.17, feature 18)
-S-16.18
-S-16.19
-S-16.20
+S-16.18  partly built: the translation only; sending it to Google (29a-3, milestone 21.2)
+S-16.19  partly built: the translation only; Google's replies reaching the caller (29a-3, milestone 21.2)
+S-16.20  partly built: the translation only; Google's streams reaching the caller (29a-3, milestone 21.2)
 S-16.21  partly built: Gemini's translated replies (29a-3)
 S-16.22  partly built: Gemini's error events (29a-3)
 S-16.23  partly built: Gemini's streams (29a-3)

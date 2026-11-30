@@ -30,3 +30,23 @@ tried in Workshop after 20.10.
   Profiles now shows speech models with a "speech" tag and lets you tick a fast and an accurate one, as in the sketch you approved (with a plain hint instead of an error); Settings > Engines lists the engines coming later; Settings > Secrets is now called "API Keys".
 - **20.13, feature 32 (dictation): checked with real speech.**
   With the real speech program on this laptop's processor and the two recommended models, Kennedy's public recording came back as "And so, my fellow Americans, ask not. What your country can do for you. Ask what you can do for your country."; speech was ready in 13 seconds, and the Gateway kept answering instantly (3 ms at worst) during a 30-second piece of sound. Dictation is finished.
+
+## How to try dictation in Workshop (from 20.13's build)
+
+1. Stop the Gateway from its tray icon, then double-click
+   SWAP-IN-NEW-GATEWAY.cmd in this folder.
+2. Start Workshop as usual (it starts the new Gateway).
+3. On the Gateway's page, open Profiles and edit the profile you use: tick
+   a fast speech model ("whisper-base-en") and an accurate one
+   ("whisper-small-en"), save, and Apply. (If no speech models are listed,
+   your settings have none; tell the next session and it adds the two
+   recommended ones for you.)
+4. Speech changes take effect at the next start: stop the Gateway from the
+   tray again and start Workshop again.
+5. The first time, the Gateway downloads the speech program and models
+   (about 0.65 GB); the page's progress line shows it. Wait until it
+   finishes (a few minutes).
+6. In Workshop, click the microphone button and speak: words appear while
+   you talk and are corrected when you stop.
+7. To go back to Workshop's own Gateway: stop the Gateway from the tray and
+   double-click SWITCH-BACK-GATEWAY.cmd.

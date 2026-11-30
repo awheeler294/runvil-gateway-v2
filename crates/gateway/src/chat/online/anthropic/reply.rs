@@ -6,6 +6,8 @@
 
 use serde_json::{Map, Value, json};
 
+use super::super::shapes::usage;
+
 /// Anthropic's `message` as a chat completion for the public model
 /// `model`, made at `created` (Unix seconds).
 pub(in crate::chat::online) fn reply(message: &Value, model: &str, created: u64) -> Value {
@@ -76,17 +78,6 @@ pub(in crate::chat::online) fn finish_reason(stop_reason: Option<&str>) -> &'sta
         Some("refusal") => "content_filter",
         _ => "stop",
     }
-}
-
-/// The OpenAI `usage` for Anthropic's token counts, a missing one being 0
-/// (S-16.16).
-pub(in crate::chat::online) fn usage(input: Option<u64>, output: Option<u64>) -> Value {
-    let (prompt, completion) = (input.unwrap_or(0), output.unwrap_or(0));
-    json!({
-        "prompt_tokens": prompt,
-        "completion_tokens": completion,
-        "total_tokens": prompt.saturating_add(completion),
-    })
 }
 
 #[cfg(test)]

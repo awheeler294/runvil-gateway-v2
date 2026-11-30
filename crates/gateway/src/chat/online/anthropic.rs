@@ -19,6 +19,8 @@ pub(super) mod stream;
 
 use serde_json::{Map, Value, json};
 
+use super::shapes::{given, texts};
+
 /// The reply length asked for when the chat gives none (S-16.15).
 const DEFAULT_MAX_TOKENS: u64 = 4096;
 
@@ -62,19 +64,6 @@ pub(super) fn request(chat: &Map<String, Value>, upstream: &str) -> Map<String, 
     body
 }
 
-/// Whether the chat asks for the usage chunk
-/// (`stream_options.include_usage: true`, S-16.15, S-16.17).
-pub(super) fn wants_usage(chat: &Map<String, Value>) -> bool {
-    chat.get("stream_options")
-        .and_then(|options| options.get("include_usage"))
-        == Some(&Value::Bool(true))
-}
-
-/// `chat`'s `field`, unless missing or `null`.
-fn given<'a>(chat: &'a Map<String, Value>, field: &str) -> Option<&'a Value> {
-    chat.get(field).filter(|value| !value.is_null())
-}
-
 /// The `system` text and the messages, skipped and merged (S-16.15).
 fn messages(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
     let mut system: Vec<String> = Vec::new();
@@ -105,21 +94,6 @@ fn messages(turns: Option<&Value>) -> (Option<String>, Vec<Value>) {
         .map(|(role, content)| json!({"role": role, "content": content}))
         .collect();
     ((!system.is_empty()).then(|| system.join("\n\n")), messages)
-}
-
-/// A system or tool turn's text: the string, or the `text` of each text
-/// part joined with a line break, other parts ignored.
-fn texts(content: Option<&Value>) -> String {
-    match content {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(parts)) => parts
-            .iter()
-            .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
-            .filter_map(|part| part.get("text").and_then(Value::as_str))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => String::new(),
-    }
 }
 
 /// A content's blocks: a string as one text block, parts as [`part`] says.

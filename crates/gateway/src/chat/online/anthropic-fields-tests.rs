@@ -3,7 +3,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{request, wants_usage};
+use super::request;
+use crate::chat::online::shapes::wants_usage;
 
 fn object(value: Value) -> Map<String, Value> {
     match value {

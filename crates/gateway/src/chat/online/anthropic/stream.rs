@@ -17,8 +17,9 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
-use super::super::events::{DONE, Event, error_event, written};
-use super::reply::{finish_reason, usage};
+use super::super::events::{DONE, Event};
+use super::super::shapes::{chunk, stream_error, usage, usage_chunk};
+use super::reply::finish_reason;
 
 /// The id used until `message_start` gives the message's own (S-16.17).
 const NO_ID: &str = "chatcmpl-anthropic";
@@ -111,7 +112,7 @@ impl Translator {
             "message_stop" => self.end(),
             "error" => {
                 self.finished = true;
-                vec![error(&data)]
+                vec![stream_error(data.get("error"))]
             }
             _ => Vec::new(),
         }
@@ -124,14 +125,8 @@ impl Translator {
         }
         let mut out = vec![self.chunk(&json!({}), Some(self.finish.unwrap_or("stop")))];
         if self.usage {
-            out.push(written(&json!({
-                "id": self.id,
-                "object": "chat.completion.chunk",
-                "created": self.created,
-                "model": self.model,
-                "choices": [],
-                "usage": usage(self.input, self.output),
-            })));
+            let usage = usage(self.input, self.output);
+            out.push(usage_chunk(&self.id, self.created, &self.model, &usage));
         }
         out.push(DONE.to_owned());
         out
@@ -194,36 +189,8 @@ impl Translator {
 
     /// One chunk with `delta` and `finish`, written out.
     fn chunk(&self, delta: &Value, finish: Option<&str>) -> String {
-        written(&json!({
-            "id": self.id,
-            "object": "chat.completion.chunk",
-            "created": self.created,
-            "model": self.model,
-            "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
-        }))
+        chunk(&self.id, self.created, &self.model, delta, finish)
     }
-}
-
-/// Anthropic's `error` event's data `data` as one event in the contract's
-/// shape (S-16.22): its message (default `provider error`), and the type
-/// and code for its numeric `code`, else for its type.
-fn error(data: &Value) -> String {
-    let error = data.get("error");
-    let field = |name: &str| error.and_then(|e| e.get(name));
-    let message = field("message")
-        .and_then(Value::as_str)
-        .unwrap_or("provider error");
-    let status = match field("code").and_then(Value::as_u64) {
-        Some(code) => u16::try_from(code).unwrap_or(500),
-        None => match field("type").and_then(Value::as_str) {
-            Some("rate_limit_error") => 429,
-            Some("authentication_error") => 401,
-            Some("permission_error") => 403,
-            Some("invalid_request_error" | "not_found_error" | "request_too_large") => 400,
-            _ => 500,
-        },
-    };
-    error_event(message, status)
 }
 
 #[cfg(test)]
