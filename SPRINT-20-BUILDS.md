@@ -28,3 +28,5 @@ tried in Workshop after 20.10.
   `/admin/stt-models` lists, adds, changes and removes speech models (taking effect at the next start); removing the fast model while an accurate one needs it is refused in plain words, never a raw error (old bug runvil-gateway#29). No page change yet.
 - **20.12, features 32 and 35 (the page): speech models in Profiles, the Engines note, and "API Keys".**
   Profiles now shows speech models with a "speech" tag and lets you tick a fast and an accurate one, as in the sketch you approved (with a plain hint instead of an error); Settings > Engines lists the engines coming later; Settings > Secrets is now called "API Keys".
+- **20.13, feature 32 (dictation): checked with real speech.**
+  With the real speech program on this laptop's processor and the two recommended models, Kennedy's public recording came back as "And so, my fellow Americans, ask not. What your country can do for you. Ask what you can do for your country."; speech was ready in 13 seconds, and the Gateway kept answering instantly (3 ms at worst) during a 30-second piece of sound. Dictation is finished.

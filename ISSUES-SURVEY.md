@@ -394,32 +394,31 @@ in a comment (R-93).
 | `runvil-gateway#2` | passes | `s1_27_c3_6_help_version_and_diagnostics_work_without_a_home_folder` |
 | `runvil-gateway#10` | passes | `c12_5_s1_1_a_broken_settings_file_is_logged_and_nothing_is_published`, `c3_2_c12_5_a_detached_launch_that_fails_says_why_in_the_log`, **new** `s2_5_s2_3_an_api_key_whose_variable_is_empty_is_refused_as_server_api_key_must_not_be_empty` (a file with no key waits for feature 26) |
 | `runvil-gateway#20` | waits for feature 42 | none (the documents keep "not found" for the first release) |
-| `runvil-gateway#21` | waits for feature 32 | none |
+| `runvil-gateway#21` | passes (sprint 20, 20.3) | `s23_4_a_computer_without_an_nvidia_card_gets_the_cpu_build` |
 | `runvil-gateway#22` | passes (browser run 13, 2026-11-21; not run again in this step) | `s20_15_typing_quickly_while_results_arrive_keeps_every_letter_in_a_browser`, `..._in_workshops_panel` |
 | `runvil-gateway#24` | waits for feature 26 | none |
 | `runvil-gateway#25` | waits for feature 25 | none |
 | `runvil-gateway#26` | passes (`GET /admin/env` waits for feature 26) | `s3_6_s3_2_no_route_shows_a_secret_without_the_key` |
 | `runvil-gateway#27` | written, browser test not yet run (17.8) | `s20_22_s20_21_c7_3_the_profiles_screen_lists_switches_and_stages_in_a_browser` and `..._in_workshops_panel` (web/tests/profiles.spec.ts) |
 | `runvil-gateway#28` | passes in the page's unit tests (17.8); browser test not yet run | `s20_22_each_card_names_its_models_with_no_count`, and the profiles.spec.ts tests |
-| `runvil-gateway#29` | waits for feature 35 (and 32) | none |
+| `runvil-gateway#29` | passes (sprint 20: 20.11; the page half 20.12, browser test run 2026-11-29) | `e1_13_s23_3_removing_the_interim_model_a_final_needs_is_refused_in_plain_words`, `s20_22_s23_3_speech_models_tag_ticks_and_hints_in_a_browser` and `..._in_workshops_panel` (web/tests/profiles.spec.ts) |
 | `runvil-gateway#30` | passes (17.8: the page greys Activate until Apply, `s20_22_d538_a_profile_waiting_for_apply_has_activate_greyed`, `s20_22_c7_3_a_profile_staged_with_the_whole_settings_is_listed_and_chosen_only_after_apply`; browser test not yet run) | `c7_3_c12_2_a_profile_added_after_the_start_is_refused_and_the_selection_kept`, `c7_3_c12_2_an_undefined_or_malformed_name_changes_nothing_across_a_restart` |
 | `runvil-harness#12` | passes (keeping one call, S-7.21, waits for feature 17) | `c4_1_c4_2_s4_3_s5_13_s5_16_a_streamed_tool_round_goes_through_and_comes_back_unchanged`, **new** `s5_13_a_chat_with_tools_asks_the_model_server_for_several_calls_unless_the_caller_says_no` |
 | `runvil-workshop#6` | passes | `c1_4_c3_5_a_gateway_left_running_from_an_earlier_session_is_attached_to_and_kept` |
 | `runvil-workshop#11` | passes | `c5_1_c5_2_s6_21_every_entry_says_never_always_or_switchable_whatever_the_template`, `s6_21_c5_1_a_thinking_setting_other_than_the_three_stops_start_up_naming_it` |
-| `runvil-workshop#16` | waits for feature 32 (and 23) | none |
+| `runvil-workshop#16` | passes (sprint 20, 20.6 and 20.10) | `s1_2_speech_loads_beside_a_local_model_s_download`, `s23_5_dictation_works_while_a_model_downloads` |
 | `runvil-workshop#17` | passes (a chat waiting for a running load waits for feature 11) | `s10_4_c7_4_s10_23_s9_1_a_downloaded_model_once_loaded_is_listed_and_shown_at_once` |
 | `runvil#64` | passes (other model routes and online providers wait) | `c4_3_c4_4_s4_18_c11_2_the_model_servers_own_errors_keep_their_status_and_message`, `s4_18_c4_4_a_plain_chat_gets_the_model_servers_own_status_and_message_whatever_its_body` |
 | `runvil#70` | passes (online providers wait for feature 29) | `s8_5_s8_6_c4_5_a_long_steady_thinking_phase_is_never_cut`, `s6_15_s6_14_c4_1_thinking_is_switched_off_the_way_each_switchable_template_expects` |
 | `runvil#72` | passes | `c12_3_s2_32_s2_3_s2_5_an_old_gateway_toml_keeps_working`, **new** `s2_5_c12_5_a_settings_file_with_another_config_version_is_refused_and_the_log_says_why` |
 | `runvil#171` | passes (the context part; fitting waits for feature 13) | `c5_3_s11_4_s12_37_a_download_loads_with_32768_tokens_or_its_own_smaller_limit_and_a_note`, `s1_2_s11_4_c5_1_the_first_run_model_is_listed_with_the_context_workshops_chat_agent_needs` |
 
-In all: 13 pass, 0 fail, 8 wait.
+In all: 16 pass, 0 fail, 5 wait (sprint 20 added `runvil-gateway#21`, `#29` and `runvil-workshop#16`).
 
-### (b) Still waiting (8)
+### (b) Still waiting (5)
 
 - Feature 35 (Settings, Secrets and Profiles screens): `runvil-gateway#27`,
-  `#28`, `#29` (also 32).
-- Feature 32 (Dictation): `runvil-gateway#21`, `runvil-workshop#16`.
+  `#28`.
 - Feature 26 (Settings: staging, applying and saved keys):
   `runvil-gateway#24`.
 - Feature 25 (Hugging Face token): `runvil-gateway#25`.

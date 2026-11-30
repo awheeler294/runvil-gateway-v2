@@ -47,7 +47,6 @@ S-2.22  partly built: `queue_wait_seconds` is read and checked but not used yet 
 S-2.23  partly built: every key is read and checked, but only `cache_dir`, `model_storage_dir`, `llama_server_path`, `scan_dirs`, `stats_interval_seconds`, `reserve_ram` and `pin_in_memory` (for S-11.10's memory options only; never unloading for idleness is S-10.17's) are used; the others wait for their sections (S-8, S-10, S-11, S-12, S-15, S-19, S-21)
 S-2.24  partly built: every key is read and checked, none used yet (S-17, S-18)
 S-2.26  partly built: the entries' keys are read and checked; the sampling defaults (S-6), aliases (S-9), companions (S-14, S-15) and most load settings (S-11) are not used yet
-S-2.27  partly built: the sections are read and checked, and connections, online models and web search take effect at apply; speech (S-23.2, S-23.3) is not built
 S-2.28  partly built: `addresses` in `GET /admin/config` and switching it on, off or to another port at apply (S-2.9); IPv6 addresses (OVERNIGHT-DECISIONS.md 145); an outside test (it would listen where other computers reach, which could make Windows ask about its firewall)
 S-2.30  partly built: `favorite_models` is read and checked; the page's ordering and starring are not built (S-20)
 S-2.32  partly built: the keys with an effect have it only as their sections are built
@@ -171,7 +170,6 @@ S-8.27
 S-8.28
 S-8.29
 S-8.30
-S-9.1  partly built: live-transcription models (feature 32)
 S-9.2  partly built: `images` (always `false` until pictures work, feature 19); `max_context` (needs the fitting plan, feature 13)
 S-9.7  partly built: the remembered download folders are not listed yet (S-19.19); a loaded model's load report (S-10.25) beyond `memory_warning`
 S-9.8  partly built: only `[[local_model]]` names and the `org/repo:QUANT` names of downloads and of Hugging Face cache versions exist; the names of models found in Ollama and by their file (S-19) come with those places
@@ -505,7 +503,6 @@ S-20.14  partly built: "＋ Add API key" opening Secrets (S-20.23, feature 35); 
 S-20.18  partly built: "↓ Download" on a not-downloaded local model (S-20.10)
 S-20.19  partly built: browser tests written, not yet run
 S-20.20  partly built: browser tests written, not yet run
-S-20.22  partly built: speech models in the cards and the tick list wait for feature 32 (decision 538); browser tests written, not yet run
 S-20.24
 S-20.25  partly built: only the public address part, on Settings > Security (decision 615; its browser tests written, not yet run); the General (was Gateway, decision 622), Workshop, Dominions and Tools sections are not built
 S-20.26  partly built: now on the Remote page (decision 479); "＋ Add" (Remote's "＋ Add a model", milestone 16.8); browser tests written, not yet run
@@ -569,7 +566,6 @@ C-8.5  partly built: of the routes the new page calls, `GET /admin/system`, `GET
 C-10.4  partly built: the routes not built yet (the other `/admin/config*` routes, `/admin/restart`, `/admin/chat-templates`) are kept to this computer when they come; the built ones are tested
 C-11.2  partly built: only the rows the MVP can produce (400 `malformed_request`, 401, 404 `model_not_found` and `not_found` (web search not set up), the backend's own 4xx and 5xx, 429 `upstream_rate_limited`, 502 `upstream_transport`, `upstream_connect` and `upstream_protocol`, 503 `model_provisioning`, `model_loading` and `upstream_unavailable` (web search with no key)); every other row
 C-11.3  partly built: 400 `kind_mismatch` for a local model of the wrong kind (online chats check it, S-16.5; local requests do not yet)
-C-12.3  partly built: its speech models (S-23)
 C-13.1
 C-13.2
 C-15.1

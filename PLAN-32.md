@@ -1357,3 +1357,44 @@ the old word or address changed in `secrets.spec.ts`, `security.spec.ts`,
 existing test also checks the no-speech panel.
 
 Left: the conductor runs the browser tests. No Rust changed.
+
+## Done: the real-speech check (milestone 20.13)
+
+Built 2026-11-29. Two real tests, skipped unless
+`RUNVIL_GATEWAY_TEST_SPEECH_FILES` names the folder with the speech files.
+They run only in the real suite (`cargo nextest run --profile real`), one
+at a time; the quick suite leaves them out (a module named `real`).
+- Outside (`gateway-conformance/tests/speech/real.rs`,
+  `s23_2_s23_4_s23_5_s23_6_s23_7_c9_1_c9_3_real_speech_on_the_processor_transcribes_jfk`):
+  the debug-built Gateway with the real pins and the real binding (no
+  stand-in switch), `whisper_backend = "cpu"`, a 300-term vocabulary. The
+  fake Hugging Face serves the real runtime zip and voice-activity file
+  through the link stand-in, and the two recommended models are files on
+  this computer with S-23.3's pins. The test reads `jfk.wav` itself, turns
+  16 kHz into 24 kHz and sends 100 ms appends at the pace of speech, with
+  the hypothesis event asked for.
+  Run on 2026-11-29: speech ready after 13 s, `gpu` false; 14 growing
+  hypotheses; `completed`: "And so, my fellow Americans, ask not. What
+  your country can do for you. Ask what you can do for your country.";
+  `usage.seconds` 11; the log's `WARN [stt] vocabulary cut to fit the
+  speech model's prompt room kept=53 dropped=247`; the worst `/health` time
+  around one 30-second append was 3.2 ms (limit 1 s), so the one-thread
+  risk does not show (20.10 already runs appends on a blocking thread).
+- Inside (`speech/whisper/real-tests.rs`,
+  `s23_4_s23_5_the_processor_build_opens_reports_no_graphics_card_and_matches_the_layout`):
+  the processor build unpacked into the test's folder opens, takes the log
+  bridge, reports no graphics card, and whisper's own defaults read back
+  through the pinned layout ("en", no prompt, no abort callback, 0.2
+  temperature step; seen: 4 threads, best of 5, voice-activity detector on
+  4 threads with no graphics card).
+
+Seen in the run: two interim texts showed a vocabulary term
+("Runvil053") that was not spoken; the accurate text did not. The
+made-up terms invite it; real names may not.
+
+Files: new `gateway-conformance/tests/speech/real.rs`,
+`gateway/src/speech/whisper/real-tests.rs`; changed `tests/speech.rs`
+(the module), `tests/speech/kit.rs` (two repo constants shared),
+`speech/whisper.rs` (the module), `speech/whisper-tests.rs` (its note).
+Left: the wrap-up (not-yet-built.txt, ISSUES-SURVEY.md, HANDOFF.md, the
+"later" list, LEGAL-LIST.md, the summary) for the conductor.

@@ -3,7 +3,8 @@
 //! key, S-3.2; another website, S-3.18), `speech` and the `endpoints` list
 //! in `/admin/status` (S-23.6, S-10.24), and no speech model in the model
 //! list before speech is ready (S-9.3, S-23.5). The speech load itself is in
-//! [`load`] and [`failures`], with the stand-in kit of [`kit`].
+//! [`load`] and [`failures`], with the stand-in kit of [`kit`]; the
+//! real-speech check, on the real runtime and models, in [`real`].
 
 // Helpers unwrap like the tests do, so they sit in a test module, where
 // clippy allows it.
@@ -204,3 +205,7 @@ mod session;
 #[cfg(test)]
 #[path = "speech/sequences.rs"]
 mod sequences;
+
+#[cfg(test)]
+#[path = "speech/real.rs"]
+mod real;

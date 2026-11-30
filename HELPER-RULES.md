@@ -83,6 +83,10 @@ You never talk to the owner; the conductor relays. Sprint 20 is dictation
   browser `.spec.ts` files too) for that route and name in your report
   every browser test file that reads it, so the conductor runs them.
 - After any web/src change: run `npm run build` in web, and `cargo xtask web-check` last.
+- Always run `cargo test -p xtask`, even for page-only work: browser test
+  titles count as tests for the spec-ID check, so a new `s22_25_...` title
+  needs its not-yet-built.txt line removed or made "partly built" (20.12's
+  push failed on this).
 - Outside tests: run the whole of each related conformance test file (config, online, online_anthropic, models, requests, logs, page, security, serving, access, routes), not a narrow filter. Any change to loading or `llama/` code: always run the whole `llama` AND `models` files.
 - No Rust file over 500 lines (split inside the same area if needed and say
   so). No unwrap/expect/panic/todo/exit outside tests and main.

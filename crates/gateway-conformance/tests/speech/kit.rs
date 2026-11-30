@@ -26,13 +26,13 @@ pub(super) const KEY: &str = "speech-load-gateway-key-0123456789";
 /// How long the speech load may take.
 pub(super) const BACKGROUND: Duration = Duration::from_secs(60);
 /// The runtime's repo on the release page.
-const RUNTIME_REPO: &str = "cppalliance/runvil-gateway";
+pub(super) const RUNTIME_REPO: &str = "cppalliance/runvil-gateway";
 /// The speech models' repo, and their files.
 const MODELS_REPO: &str = "ggerganov/whisper.cpp";
 pub(super) const FAST_FILE: &str = "ggml-base.en.bin";
 pub(super) const ACCURATE_FILE: &str = "ggml-small.en.bin";
 /// The voice-activity model's repo and file (S-23.4).
-const VAD_REPO: &str = "ggml-org/whisper-vad";
+pub(super) const VAD_REPO: &str = "ggml-org/whisper-vad";
 pub(super) const VAD_FILE: &str = "ggml-silero-v6.2.0.bin";
 /// Every build's name (S-23.4).
 const BUILDS: [&str; 7] = [

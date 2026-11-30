@@ -270,7 +270,7 @@ constants or a search; HANDOFF.md of 2026-11-29 gives the detail);
 | 217 | `crates/gateway/stt/whisper-ffi/build.rs` | `52fd92d` | 2026-11-29 | plan, conductor (plan) |
 | 218 | `crates/gateway/stt/whisper-ffi/src/context.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
 | 219 | `crates/gateway/stt/whisper-ffi/src/error.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
-| 220 | `crates/gateway/stt/whisper-ffi/src/lib.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
+| 220 | `crates/gateway/stt/whisper-ffi/src/lib.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review, 20.13 |
 | 221 | `crates/gateway/stt/whisper-ffi/src/library.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
 | 222 | `crates/gateway/stt/whisper-ffi/src/log.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |
 | 223 | `crates/gateway/stt/whisper-ffi/src/params.rs` | `52fd92d` | 2026-11-29 | plan, 20.4, 20.4 review |

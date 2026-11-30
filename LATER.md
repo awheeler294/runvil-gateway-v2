@@ -355,3 +355,15 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
   so the fix belongs in the shared settings check; the outside test
   `e1_13_...` in `config/stt_models.rs` tolerates the second line today and
   changes with the fix.
+- **Seen in the real-speech check (milestone 20.13, sprint 20): a
+  vocabulary word can leak into the fast text.** With 300 made-up
+  vocabulary terms, two fast (interim) texts briefly contained one of them
+  ("Runvil053"), which nobody said; the accurate text did not. Vinnie's
+  guard against invented text did not catch it. Real names may behave
+  differently; worth a look if owners see it, and a spec question if the
+  guard should cover vocabulary words.
+- **Left out of Vinnie's voice code (sprint 20), worth keeping in mind:**
+  whole-file transcription (`POST /v1/audio/transcriptions`, C-15.4,
+  feature 42); his quality scores and hour-long and LibriSpeech runs; his
+  Miri safety runs (no CI for the MVP); and the 2-second `audio_queue_lag`
+  measure the spec asks for (SPEC-QUESTIONS row 76).

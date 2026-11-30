@@ -65,3 +65,8 @@ pub(crate) use log::tests::logged;
 #[cfg(test)]
 #[path = "whisper-tests.rs"]
 mod tests;
+
+/// The checks on the real runtime (the real suite only).
+#[cfg(test)]
+#[path = "whisper/real-tests.rs"]
+mod real;

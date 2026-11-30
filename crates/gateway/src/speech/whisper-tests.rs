@@ -1,6 +1,5 @@
 //! The binding's checks that need no whisper.cpp runtime (S-23.5). The
-//! checks with a real runtime come with the real-speech check (milestone
-//! 20.13).
+//! checks with a real runtime are in `real-tests.rs` (milestone 20.13).
 
 use std::time::Duration;
 
