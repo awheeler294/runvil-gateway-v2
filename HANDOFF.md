@@ -1,26 +1,36 @@
-# Handoff: sprint 22 is now the installer (in progress, 2026-11-30)
+# Handoff: sprint 22 (the installer) is finished; sprint 23 (matching the old Gateway) is next (written 2026-11-30)
 
-**Order change (the owner, 2026-11-30, decision 633; ROADMAP-ORDER.md):
-sprint 22 is the installer, built now (22.1 switching any time with "in use
-now"; 22.2 making the one file). Matching the old Gateway is sprint 23,
-after Friday's usage reset; the installer file is made again after it.**
-Below, "sprint 22, matching the old Gateway" now means sprint 23, and
-"sprint 23, installer" means sprint 22.
+Read CLAUDE.md first. **Sprint 22, the installer, is finished** (the
+owner's order change, 2026-11-30, decision 633): 22.1 and 22.2, both pushed
+with every check passing. The file to try and send is
+`target\swap\Swap-In-New-Gateway.exe` (made 2026-11-30, 9:27 AM, commit
+7c2b293); try-it and sending steps in SPRINT-22-BUILDS.md. Make it again
+with `cargo xtask swap-installer` after sprint 23, so it holds that work.
 
-Read CLAUDE.md first. **Dictation (feature 32) and Gemini (29a-3) are
-finished**: milestones 20.1 to 20.13 and 21.1 to 21.3, all pushed with
-every check passing; the latest release build was made on 2026-11-30 at
-12:12 AM (`target\release\runvil-gateway.exe`).
+## Done in sprint 22, the installer (PLAN-SWAP-INSTALLER.md, "Sprint 22 additions", "Done: 22.1", "Done: 22.2")
 
-**New order (the owner, 2026-11-30, decision 629; ROADMAP-ORDER.md, "The
-order from 2026-11-30"). Building starts after Friday's usage reset.**
-- **Sprint 22, matching the old Gateway:** first a sketch of Settings >
-  General with the Stop button (update `sketches/stop-button.html`, never
-  approved) shown to the owner; then 11 Loading and unloading, the rest
-  (several models, needed first by 21); 21 Embeddings and rerank; 15
-  Request clean-up; the command queue's two cancel routes (S-18.36); last
-  the General screen and Stop button, after the sketch's OK.
-- **Sprint 23, installer:** the swap installer's last part (16.32).
+- **22.1 (the owner's decision 634):** putting the new Gateway in also
+  keeps `Switch-Runvil-Gateway.exe` (the installer itself) in the Runvil
+  folder, so switching either way any time needs no download or reinstall;
+  only a recognised installer file of another build is ever replaced. The
+  program's own folder is searched second (after a dragged folder). Every
+  box starts with "In use now: …" (results show the state after the run).
+- **22.2 (was 16.32):** `cargo xtask swap-installer` builds the release
+  Gateway and installer, refuses a Gateway without the mark, appends it
+  with the GW02 footer (one copy of the format: xtask uses the installer
+  crate's own code), writes the file and its `.sha256` under `.tmp` names
+  first.
+- Left: retiring the two `.cmd` files after the owner's try (question 6 of
+  the plan); review notes in the plan's Done sections (all minor).
+
+**Next: sprint 23, matching the old Gateway (after Friday's usage reset,
+in a fresh session; ROADMAP-ORDER.md):** first a sketch of Settings >
+General with the Stop button (update `sketches/stop-button.html`, never
+approved) shown to the owner; then 11 Loading and unloading, the rest
+(several models, needed first by 21); 21 Embeddings and rerank; 15 Request
+clean-up; the command queue's two cancel routes (S-18.36); last the General
+screen and Stop button, after the sketch's OK. Then `cargo xtask
+swap-installer` again.
 - **Then the rest of the old Gateway's features (sprints 24 to 27),
   before anything new from the spec (the owner, 2026-11-30, decision
   632):** chat answers (16, 17, 18); downloads (23, 24); graphics cards
@@ -106,7 +116,7 @@ rules still apply to it (dictation only).
 
 - **Helper rules:** `HELPER-RULES.md` in the repo root. Give every helper
   that file's path first. `push.sh` is in this session's scratchpad
-  (`C:\Users\CLEANR~1\AppData\Local\Temp\claude\3758c12ffbc5a658\879af7e9-4960-4e28-b4af-8a06e01f3b9b\scratchpad\`);
+  (`C:\Users\CLEANR~1\AppData\Local\Temp\claude\d730821d73f84392\0bd25666-9e9a-4774-b3ac-e771bbc662fb\scratchpad\`);
   if it is gone, write it again: `set -e`, `cd` to the repo, then in order
   `cargo clippy -p gateway --release --all-features -- -D warnings`,
   `git push origin main`, `cargo build --release --locked -p gateway --bin
@@ -132,16 +142,21 @@ rules still apply to it (dictation only).
 
 ## Waiting for the owner
 
-1. Features 13, 16 to 20, 23 and 24 (sprints 24 to 27, the old Gateway's
-   features) also hold about 50 items the old Gateway didn't have. Build
-   them with their feature, or hold them until after sprint 27?
-   Recommended: with their feature (splitting costs more and they share
-   the same code).
-2. The Settings > General sketch with the Stop button, at the start of
-   sprint 22: your OK before the page part is built.
-3. Where Linux and macOS, releases and the last checks go (after you talk
+1. Try the installer on your own install (SPRINT-22-BUILDS.md): in, back,
+   and in again with Switch-Runvil-Gateway.exe.
+2. After your try works: retire SWAP-IN-NEW-GATEWAY.cmd and
+   SWITCH-BACK-GATEWAY.cmd and their tests? Recommended: yes.
+3. A Start-menu entry for "Switch Runvil Gateway", so people find the
+   switcher without opening the Runvil folder? Recommended: on the later
+   list for now (it writes a shortcut outside Runvil's folder).
+4. Features 13, 16 to 20, 23 and 24 (sprints 24 to 27) also hold about 50
+   items the old Gateway didn't have: with their feature, or after sprint
+   27? Recommended: with their feature.
+5. The Settings > General sketch with the Stop button, at the start of
+   sprint 23: your OK before the page part is built.
+6. Where Linux and macOS, releases and the last checks go (after you talk
    to Andrew).
-4. Sprint 22 starts after Friday's usage reset, in a fresh session.
+7. Sprint 23 starts after Friday's usage reset, in a fresh session.
 
 Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
 To pass on: REPORT-TO-OTHERS.md row 5.
