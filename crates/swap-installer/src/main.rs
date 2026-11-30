@@ -21,7 +21,7 @@ use std::process::ExitCode;
 
 use swap_installer::ask::{self, Answer, Question};
 use swap_installer::find::DOT_RUNVIL;
-use swap_installer::{Environment, Outcome, cli};
+use swap_installer::{Environment, Outcome, Report, cli};
 
 // The registry is read only in release builds; naming the library here
 // keeps Cargo from calling it unused in test builds.
@@ -57,6 +57,9 @@ fn main() -> ExitCode {
     };
     let environment = Environment {
         given: args.folder,
+        program_folder: std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)),
         registry: registry_folder(),
         local_app_data: local_app_data(),
         program_files: program_files(),
@@ -72,11 +75,11 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let outcome = swap_installer::run(&installer, &environment, &mut |question| {
+    let report = swap_installer::run_reporting(&installer, &environment, &mut |question| {
         screen.ask(question)
     });
-    screen.finish(&outcome);
-    if outcome.succeeded() {
+    screen.finish(&report);
+    if report.succeeded() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -112,11 +115,11 @@ impl Screen {
 
     /// Tells how the run ended. After a no there is nothing more to say in
     /// a box; the test safeguard's refusal is always printed as it is.
-    fn finish(&self, outcome: &Outcome) {
-        match outcome {
+    fn finish(&self, report: &Report) {
+        match &report.outcome {
             Outcome::Refused { reason } => println!("{reason}"),
             Outcome::NotConfirmed { .. } if !self.yes => {}
-            _ => self.tell(&outcome.message(), outcome.succeeded()),
+            _ => self.tell(&report.message(), report.succeeded()),
         }
     }
 }

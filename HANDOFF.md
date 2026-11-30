@@ -1,4 +1,11 @@
-# Handoff: new order planned; sprint 22 (matching the old Gateway) is next (written 2026-11-30)
+# Handoff: sprint 22 is now the installer (in progress, 2026-11-30)
+
+**Order change (the owner, 2026-11-30, decision 633; ROADMAP-ORDER.md):
+sprint 22 is the installer, built now (22.1 switching any time with "in use
+now"; 22.2 making the one file). Matching the old Gateway is sprint 23,
+after Friday's usage reset; the installer file is made again after it.**
+Below, "sprint 22, matching the old Gateway" now means sprint 23, and
+"sprint 23, installer" means sprint 22.
 
 Read CLAUDE.md first. **Dictation (feature 32) and Gemini (29a-3) are
 finished**: milestones 20.1 to 20.13 and 21.1 to 21.3, all pushed with

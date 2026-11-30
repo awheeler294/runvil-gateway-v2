@@ -35,5 +35,8 @@ mod safeguard;
 #[path = "swap/support.rs"]
 mod support;
 #[cfg(test)]
+#[path = "swap/switcher.rs"]
+mod switcher;
+#[cfg(test)]
 #[path = "swap/switching_back.rs"]
 mod switching_back;

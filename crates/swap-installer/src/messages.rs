@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use time::OffsetDateTime;
 
-use crate::find::{BACKUP, WORKSHOP};
+use crate::find::{BACKUP, SWITCHER, WORKSHOP};
 
 /// The new Gateway's version, as the installer and the Gateway inside it
 /// are built together (16.32).
@@ -203,8 +203,7 @@ fn done(kept_older: Option<&Path>, runvil_copy: Option<&Path>) -> String {
         )
     });
     format!(
-        "Done. Start Workshop as usual; it starts the new Gateway by itself. To go back, run \
-         this file again: it offers to switch back.{}{}",
+        "Done. Start Workshop as usual; it starts the new Gateway by itself.{}{}",
         kept.unwrap_or_default(),
         copy.unwrap_or_default()
     )
@@ -227,8 +226,9 @@ pub fn build_name(made: OffsetDateTime) -> String {
 #[must_use]
 pub fn put_in_question(folder: &Path, build: &str) -> String {
     format!(
-        "Put the new Runvil Gateway {build} into {}? Workshop's own Gateway is kept, and you \
-         can switch back by running this file again.",
+        "Put the new Runvil Gateway {build} into {}? Workshop's own Gateway is kept, and a copy of \
+         this file, {SWITCHER}, is kept in that folder so you can switch back or forth at any \
+         time.",
         folder.display()
     )
 }

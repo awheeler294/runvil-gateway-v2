@@ -120,7 +120,7 @@ pub fn stamp(now: time::OffsetDateTime) -> String {
 
 /// A free name for keeping `path` aside: `<name>.<stamp>`, or
 /// `<name>.<stamp>-2` and so on when that is taken.
-fn aside(path: &Path, stamp: &str) -> io::Result<PathBuf> {
+pub(crate) fn aside(path: &Path, stamp: &str) -> io::Result<PathBuf> {
     let name = path
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());

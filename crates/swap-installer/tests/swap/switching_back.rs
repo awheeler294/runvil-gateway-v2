@@ -8,7 +8,7 @@ use std::fs;
 
 use swap_installer::Outcome;
 use swap_installer::ask::{Answer, Topic};
-use swap_installer::find::{BACKUP, GATEWAY, WORKSHOP};
+use swap_installer::find::{BACKUP, GATEWAY, SWITCHER, WORKSHOP};
 use swap_installer::swap::{self, Stopped};
 
 use crate::running::StandIn;
@@ -47,7 +47,7 @@ fn run_again_it_switches_back_to_workshops_gateway() {
         "{message}"
     );
     assert_eq!(stage.read(GATEWAY), WORKSHOPS);
-    assert_eq!(stage.names(), [GATEWAY, WORKSHOP]);
+    assert_eq!(stage.names(), [SWITCHER, GATEWAY, WORKSHOP]);
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn with_another_build_in_place_no_switches_back() {
     assert_eq!(asked[0].topic, Topic::UpdateOrSwitchBack);
     assert_eq!(outcome, Outcome::SwitchedBack { runvil_copy: None });
     assert_eq!(stage.read(GATEWAY), WORKSHOPS);
-    assert_eq!(stage.names(), [GATEWAY, WORKSHOP]);
+    assert_eq!(stage.names(), [SWITCHER, GATEWAY, WORKSHOP]);
 }
 
 #[test]

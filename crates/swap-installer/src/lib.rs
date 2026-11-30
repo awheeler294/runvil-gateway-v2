@@ -30,16 +30,19 @@ pub mod find;
 pub mod messages;
 mod paths;
 pub mod payload;
+pub mod report;
 pub mod running;
 pub mod runvil_copy;
 #[cfg(debug_assertions)]
 pub mod safeguard;
 pub mod swap;
+pub mod switcher;
 #[cfg(windows)]
 pub mod window;
 
 pub use find::Environment;
 pub use messages::Outcome;
+pub use report::Report;
 
 use ask::{Answer, Question, Topic};
 use find::Found;
@@ -57,49 +60,118 @@ pub fn run(
     environment: &Environment,
     ask: &mut dyn FnMut(&Question) -> Answer,
 ) -> Outcome {
+    run_reporting(installer, environment, ask).outcome
+}
+
+/// [`run`], with what the person is told around the outcome: every question
+/// begins with the "In use now" line, and so does the result (as the folder
+/// is after the run), which also names the kept switcher (decision 634).
+pub fn run_reporting(
+    installer: &Path,
+    environment: &Environment,
+    ask: &mut dyn FnMut(&Question) -> Answer,
+) -> Report {
+    let bare = |outcome| Report {
+        outcome,
+        in_use: None,
+        note: None,
+    };
     #[cfg(debug_assertions)]
     if let Err(reason) = safeguard::check(&environment.places(), &safeguard::System::current()) {
-        return Outcome::Refused { reason };
+        return bare(Outcome::Refused { reason });
     }
     let Ok(payload) = payload::read(installer) else {
-        return Outcome::Damaged;
+        return bare(Outcome::Damaged);
     };
     let folder = match find::find(environment) {
         Found::At(folder) => folder,
-        Found::NotFound => return Outcome::NotFound,
-        Found::NeedsAdmin(folder) => return Outcome::NeedsAdmin { folder },
-        Found::NotRunvil(folder) => return Outcome::NotRunvilFolder { folder },
+        Found::NotFound => return bare(Outcome::NotFound),
+        Found::NeedsAdmin(folder) => return bare(Outcome::NeedsAdmin { folder }),
+        Found::NotRunvil(folder) => return bare(Outcome::NotRunvilFolder { folder }),
     };
     let state = match swap::read_state(&folder, &payload) {
         Ok(state) => state,
         Err(error) => {
-            return Outcome::Failed {
+            return bare(Outcome::Failed {
                 detail: format!(
                     "the Gateway in {} cannot be read ({error}). Nothing was changed.",
                     folder.display()
                 ),
-            };
+            });
         }
     };
     let build = messages::build_name(payload.made());
-    let choice = match choose(&folder, &build, state, ask) {
+    let line = report::in_use_line(state, &build);
+    let mut with_line = |question: &Question| {
+        let text = format!(
+            "{line}
+
+{}",
+            question.text
+        );
+        ask(&Question::new(question.topic, text))
+    };
+    let job = Job {
+        folder: &folder,
+        installer,
+        payload: &payload,
+        environment,
+        build: &build,
+    };
+    let mut note = None;
+    let outcome = go(&job, state, &mut with_line, &mut note);
+    Report {
+        outcome,
+        in_use: report::in_use_now(&folder, &payload),
+        note,
+    }
+}
+
+/// What one run works on.
+struct Job<'a> {
+    /// The Runvil folder.
+    folder: &'a Path,
+    /// The program's own file.
+    installer: &'a Path,
+    /// The Gateway inside it.
+    payload: &'a Payload,
+    /// Where to look and what to copy.
+    environment: &'a Environment,
+    /// [`messages::build_name`] of the payload.
+    build: &'a str,
+}
+
+/// The questions and the change, from the folder as read; `note` gets the
+/// sentence naming the kept switcher.
+fn go(
+    job: &Job<'_>,
+    state: State,
+    ask: &mut dyn FnMut(&Question) -> Answer,
+    note: &mut Option<String>,
+) -> Outcome {
+    let folder = job.folder;
+    let choice = match choose(folder, job.build, state, ask) {
         Ok(choice) => choice,
         Err(outcome) => return outcome,
     };
-    if let Some(stop) = wait_until_free(&folder, ask) {
+    if let Some(stop) = wait_until_free(folder, ask) {
         return stop;
     }
     let stamp = swap::stamp(time::OffsetDateTime::now_utc());
     match choice {
-        Choice::PutIn => put_in(&folder, &payload, state, environment, &stamp, ask),
-        Choice::SwitchBack => match swap::switch_back(&folder, &payload, state, &stamp) {
-            Ok(()) => Outcome::SwitchedBack {
-                runvil_copy: environment
-                    .dot_runvil
-                    .as_deref()
-                    .and_then(runvil_copy::newest),
-            },
-            Err(stopped) => stopped_outcome(&folder, stopped, |detail| Outcome::SwitchBackFailed {
+        Choice::PutIn => put_in(job, state, &stamp, ask, note),
+        Choice::SwitchBack => match swap::switch_back(folder, job.payload, state, &stamp) {
+            Ok(()) => {
+                *note = switcher::after_back(folder, job.payload);
+                Outcome::SwitchedBack {
+                    runvil_copy: job
+                        .environment
+                        .dot_runvil
+                        .as_deref()
+                        .and_then(runvil_copy::newest),
+                }
+            }
+            Err(stopped) => stopped_outcome(folder, stopped, |detail| Outcome::SwitchBackFailed {
                 detail,
             }),
         },
@@ -203,15 +275,16 @@ fn wait_until_free(folder: &Path, ask: &mut dyn FnMut(&Question) -> Answer) -> O
 }
 
 /// Steps 5 and 6, after the "nothing running" check: the warning when
-/// Workshop's own was not kept, the offer to copy `.runvil`, the swap.
+/// Workshop's own was not kept, the offer to copy `.runvil`, the swap, and
+/// keeping the switcher (whose result goes in `note`).
 fn put_in(
-    folder: &Path,
-    payload: &Payload,
+    job: &Job<'_>,
     state: State,
-    environment: &Environment,
     stamp: &str,
     ask: &mut dyn FnMut(&Question) -> Answer,
+    note: &mut Option<String>,
 ) -> Outcome {
+    let folder = job.folder;
     if matches!(state.gateway, InPlace::Ours { .. }) && !state.backup {
         let warning = Question::new(Topic::NoBackup, messages::no_backup_warning(folder));
         if answer(ask, &warning) != Answer::Yes {
@@ -220,15 +293,19 @@ fn put_in(
             };
         }
     }
-    let runvil_copy = match offer_copy(environment, stamp, ask) {
+    let runvil_copy = match offer_copy(job.environment, stamp, ask) {
         Ok(copy) => copy,
         Err(outcome) => return outcome,
     };
-    match swap::put_in(folder, payload, state, stamp) {
-        Ok(kept_older) => Outcome::Done {
-            kept_older,
-            runvil_copy,
-        },
+    match swap::put_in(folder, job.payload, state, stamp) {
+        Ok(kept_older) => {
+            let kept = switcher::keep(folder, job.installer, job.payload, stamp);
+            *note = Some(switcher::after_swap(folder, &kept));
+            Outcome::Done {
+                kept_older,
+                runvil_copy,
+            }
+        }
         Err(stopped) => stopped_outcome(folder, stopped, |detail| Outcome::Failed { detail }),
     }
 }

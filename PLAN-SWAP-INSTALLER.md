@@ -413,3 +413,68 @@ window while .runvil is copied.
 - Not done: checking free space before the copy. Windows' free-space call
   would need a second `unsafe` function, which the review said to skip; a
   full drive still stops the copy, with nothing in Runvil changed.
+
+## Sprint 22 additions (the owner's decision 634)
+
+For someone who already has Runvil: the file puts the new Gateway in, then
+they can switch to the new Gateway or back to Workshop's own, either way, at
+any time, without reinstalling or keeping the downloaded file, and it always
+shows clearly which Gateway is in use.
+
+- **A kept switcher.** Whenever the new Gateway is put in (the first swap, or
+  an update to this build), the program also keeps a copy of its own file (it
+  carries the new Gateway inside) in the Runvil folder as
+  `Switch-Runvil-Gateway.exe`. It is written as `.new`, checked (its footer and
+  payload valid, same checksum), then moved into place with the same
+  never-replace moves as the Gateway. An existing `Switch-Runvil-Gateway.exe`
+  is replaced only when it is a recognised installer file of another build;
+  one that is this same build, or the program itself, is left alone; any other
+  file of that name is never touched, and "Done" says so. If keeping the copy
+  fails the swap still counts as done and "Done" says, in plain words, that
+  the switcher could not be kept and why. Switching back never removes it.
+- **Finding Runvil.** A dragged folder is still first; then the folder the
+  program itself runs from (only when `runvil-workshop.exe` is in it, which is
+  the kept switcher's case); then the registry; then `%LOCALAPPDATA%\Runvil`.
+  The test safeguards judge the program's folder too.
+- **"In use now".** Every question box and result box begins with one line
+  naming the Gateway in the folder: "In use now: the new Runvil Gateway 0.4.0-dev
+  (built 27 November 2026).", "...another build of the new Runvil Gateway.",
+  "...Workshop's own Gateway.", or "...no Gateway (Workshop's own is kept as
+  runvil-gateway.exe.original)." Result boxes show the state after the run;
+  messages where no Runvil folder was found, or the file is damaged, have no
+  such line.
+- **Where the switcher is.** After a swap, "Done" ends with "To switch back or
+  forth at any time, open Switch-Runvil-Gateway.exe in <folder>."; after
+  switching back, "To use the new Gateway again, open Switch-Runvil-Gateway.exe
+  in <folder>." (only when the kept switcher is there). The first question no
+  longer says "run this file again".
+- **Not done / later:** Workshop's uninstaller leaves the switcher and the
+  backup behind (LATER.md). No registry writes, no Start-menu shortcut, no
+  program is ever started or stopped.
+
+## Done: 22.1, swap installer: kept switcher and "In use now" (milestone 22.1)
+
+What it does now (decision 634):
+- After a swap or an update, it keeps a copy of its own file as
+  `Switch-Runvil-Gateway.exe` in the Runvil folder (written as `.new`, checked,
+  moved in without replacing anything). Replaced only when it is another
+  build's installer file; same build or the running program: left alone; any
+  other file of that name: untouched, and "Done" says so. A failed keep does not
+  undo the swap; "Done" says why.
+- Run from that kept file it finds its own folder (after a dragged folder,
+  before the registry and `%LOCALAPPDATA%\Runvil`), so new -> Workshop's ->
+  new works with only the kept file.
+- Every question and result starts with "In use now: ..." (results show the
+  state after the run), and "Done" names where the switcher is, after a swap
+  and after switching back.
+- Test builds: the program's own folder is judged by the safeguard.
+
+Files: crates/swap-installer: new src/switcher.rs, src/report.rs (`Report`,
+`run_reporting`; `run` still gives the `Outcome`); changed lib, find
+(`SWITCHER`, `Environment.program_folder`), messages, swap (`aside` shared),
+main; tests: new tests/swap/switcher.rs (16 tests, plus one in program.rs), program, putting_in,
+switching_back, questions, safeguard, support updated. No new library.
+Left: 16.32 (making the one file; the date footer); the kept switcher is the
+same file, so `cargo xtask swap-installer` needs nothing extra.
+
+Review: a stray Switch-Runvil-Gateway.exe.<stamp> can be left if another build's switcher is running while being replaced; nothing is lost.

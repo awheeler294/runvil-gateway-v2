@@ -64,7 +64,15 @@ fn the_program_swaps_with_yes() {
     workshop_install(&stage);
     let output = run_program(&stage, &ours("build 1"), &["--yes"], None);
     assert!(output.status.success(), "{}", said(&output));
-    assert!(said(&output).starts_with("Done."), "{}", said(&output));
+    assert!(
+        said(&output).contains(
+            "
+
+Done."
+        ),
+        "{}",
+        said(&output)
+    );
     assert_eq!(stage.read(GATEWAY), ours("build 1"));
     assert_eq!(stage.read(BACKUP), WORKSHOPS);
 }
@@ -78,12 +86,16 @@ fn the_program_without_yes_asks_in_a_box_and_changes_nothing() {
     let output = run_program(&stage, &ours("build 1"), &[], None);
     assert!(!output.status.success());
     assert!(
-        said(&output).starts_with("[Yes/No] Put the new Runvil Gateway"),
+        said(&output).starts_with(
+            "[Yes/No] In use now: Workshop's own Gateway.
+
+Put the new Runvil"
+        ),
         "{}",
         said(&output)
     );
     // A "No" gets no further box.
-    assert_eq!(said(&output).lines().count(), 1, "{}", said(&output));
+    assert!(!said(&output).contains("[OK]"), "{}", said(&output));
     assert_eq!(stage.snapshot(), before);
 }
 
@@ -94,10 +106,12 @@ fn the_program_answered_yes_in_its_boxes_swaps_and_says_done() {
     let output = run_answering(&stage, &ours("build 1"), &[], None, Some("yes"));
     assert!(output.status.success(), "{}", said(&output));
     assert!(
-        said(&output).contains(
-            "
-[OK] Done. Start Workshop as usual"
-        ),
+        said(&output).contains("[OK] In use now: the new Runvil Gateway")
+            && said(&output).contains(
+                "
+
+Done. Start Workshop as usual"
+            ),
         "{}",
         said(&output)
     );
@@ -113,12 +127,16 @@ fn the_program_switches_back_when_run_again() {
     let output = run_answering(&stage, &ours("build 1"), &[], None, Some("yes"));
     assert!(output.status.success(), "{}", said(&output));
     assert!(
-        said(&output).starts_with("[Yes/No] The new Runvil Gateway"),
+        said(&output).starts_with("[Yes/No] In use now: the new Runvil Gateway"),
         "{}",
         said(&output)
     );
     assert!(
-        said(&output).contains("[OK] Done. Workshop's own Gateway is back"),
+        said(&output).contains(
+            "[OK] In use now: Workshop's own Gateway.
+
+Done. Workshop's own Gateway is back"
+        ),
         "{}",
         said(&output)
     );
@@ -295,4 +313,33 @@ fn the_command_line_takes_yes_and_one_folder() {
     );
     assert!(parse(&["one", "two"]).is_err());
     assert!(parse(&["-y"]).is_err());
+}
+
+#[test]
+fn the_program_run_from_the_kept_switcher_works_on_its_own_folder() {
+    let stage = Stage::new("program_from_switcher");
+    workshop_install(&stage);
+    let output = run_program(&stage, &ours("build 1"), &["--yes"], None);
+    assert!(output.status.success(), "{}", said(&output));
+    // The kept switcher is a working copy of the program: run from the
+    // Runvil folder, with Runvil nowhere else, it finds that folder.
+    let kept = stage.file(swap_installer::find::SWITCHER);
+    let program_files = stage.root().join("Program Files");
+    let output = Command::new(&kept)
+        .env("LOCALAPPDATA", stage.root().join("nowhere"))
+        .env("ProgramFiles", &program_files)
+        .env("ProgramFiles(x86)", &program_files)
+        .env("ProgramW6432", &program_files)
+        .env("USERPROFILE", stage.home())
+        .env_remove("RUNVIL_SWAP_TEST_REGISTRY")
+        .env("RUNVIL_SWAP_TEST_ANSWERS", "yes")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", said(&output));
+    assert!(
+        said(&output).starts_with("[Yes/No] In use now: the new Runvil Gateway"),
+        "{}",
+        said(&output)
+    );
+    assert_eq!(stage.read(GATEWAY), WORKSHOPS);
 }

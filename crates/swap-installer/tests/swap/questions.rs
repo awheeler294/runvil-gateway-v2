@@ -166,8 +166,10 @@ fn the_question_names_the_build_and_the_date_it_was_made() {
     workshop_install(&stage);
     let (_, asked) = stage.run(&ours("build 1"), false);
     assert!(
-        asked[0].starts_with(&format!(
-            "Put the new Runvil Gateway {} (built 27 November 2026) into",
+        asked[0].contains(&format!(
+            "
+
+Put the new Runvil Gateway {} (built 27 November 2026) into",
             env!("CARGO_PKG_VERSION")
         )),
         "{asked:?}"

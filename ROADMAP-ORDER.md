@@ -17,7 +17,19 @@ milestone is about one helper session with its review and fixes; sprints
 19 and 20 each did 13 to 15). They come from ROADMAP-MENU.md and are
 probably low (its warning still holds).
 
-**Sprint 22, matching the old Gateway** (about 10 to 14 milestones; one
+**Order change (the owner, 2026-11-30, decision 633): the installer comes
+first, as sprint 22, built now, before Friday's usage reset**: the swap
+installer's last part, the file the owner can try and send to Vinnie and
+others. Matching the old Gateway becomes sprint 23, after Friday's reset;
+the installer file is made again after it, so it holds that work. What the
+installer must do (the owner, decision 634): for someone who already has
+Runvil, it installs the new Gateway, then lets them switch to the new
+Gateway or back to Workshop's own, either way, any time, without
+reinstalling; it always shows clearly which Gateway is in use. Milestones
+22.1 (switching any time, "in use now") and 22.2 (making the one file, was
+16.32).
+
+**Sprint 23, matching the old Gateway** (after Friday's reset; about 10 to 14 milestones; one
 long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
 1. A sketch of Settings > General with the Stop button first (S-20.25's
@@ -77,11 +89,9 @@ a real-model check has to wait.
   listen where other computers reach, which could make Windows ask about
   its firewall. Placed with the release checks (below).
 
-**Sprint 23, installer** (1 to 2 milestones): the swap installer's last
-part, 16.32 (PLAN-SWAP-INSTALLER.md): making the one file to try, then the
-owner's try on the real install (only the owner runs it there). Needs
-nothing from sprint 22, but coming after it means the file holds sprint
-22's work.
+**Sprint 22, installer** (moved first by decision 633; see above): 22.1
+and 22.2 (PLAN-SWAP-INSTALLER.md), then the owner's try on the real install
+(only the owner runs it there). The file is made again after sprint 23.
 
 **Then the rest of the spec, in themed sprints** (about 37 to 47
 milestones). Ordered so the parts the old Gateway had come first, and

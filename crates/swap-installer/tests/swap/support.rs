@@ -129,6 +129,7 @@ impl Stage {
             local_app_data: Some(self.root.join("local")),
             program_files: vec![self.root.join("Program Files")],
             dot_runvil: Some(self.dot_runvil()),
+            program_folder: None,
         }
     }
 

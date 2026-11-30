@@ -5,7 +5,7 @@
 use std::fs;
 
 use swap_installer::ask::{Answer, Topic};
-use swap_installer::find::{BACKUP, GATEWAY, NEW, WORKSHOP};
+use swap_installer::find::{BACKUP, GATEWAY, NEW, SWITCHER, WORKSHOP};
 use swap_installer::swap::{self, InPlace, Move};
 use swap_installer::{Outcome, payload};
 
@@ -33,7 +33,11 @@ fn the_first_swap_keeps_workshops_gateway_as_the_backup() {
     );
     assert_eq!(asked.len(), 1);
     assert!(
-        asked[0].starts_with("Put the new Runvil Gateway"),
+        asked[0].contains(
+            "
+
+Put the new Runvil Gateway"
+        ),
         "{asked:?}"
     );
     assert!(asked[0].contains(&stage.install().display().to_string()));
@@ -45,6 +49,11 @@ fn the_first_swap_keeps_workshops_gateway_as_the_backup() {
     let relative = |path: &std::path::Path| path.strip_prefix(stage.root()).unwrap().to_owned();
     expected.insert(relative(&gateway), ours("build 1"));
     expected.insert(relative(&stage.file(BACKUP)), WORKSHOPS.to_vec());
+    // The kept switcher is the installer's own file.
+    expected.insert(
+        relative(&stage.file(SWITCHER)),
+        std::fs::read(stage.root().join("Swap.exe")).unwrap(),
+    );
     assert_eq!(stage.snapshot(), expected);
 }
 
@@ -96,7 +105,10 @@ fn a_second_swap_with_another_build_leaves_the_backup_alone() {
     assert_eq!(asked.len(), 1, "{asked:?}");
     assert_eq!(stage.read(GATEWAY), ours("build 2"));
     assert_eq!(stage.read(BACKUP), WORKSHOPS);
-    assert_eq!(stage.names(), [GATEWAY, BACKUP, "runvil-workshop.exe"]);
+    assert_eq!(
+        stage.names(),
+        [SWITCHER, GATEWAY, BACKUP, "runvil-workshop.exe"]
+    );
 }
 
 #[test]
@@ -450,7 +462,8 @@ fn nothing_was_deleted(
 ) {
     let after = stage.snapshot();
     for (path, bytes) in before {
-        if replaced.contains(bytes) {
+        // The kept switcher is replaced by the new build's.
+        if replaced.contains(bytes) || path.ends_with(SWITCHER) {
             continue;
         }
         assert!(

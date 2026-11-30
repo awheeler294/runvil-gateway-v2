@@ -370,3 +370,6 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 - **From sprint 21 (Gemini, PLAN-29a-3.md):** Gemini's thinking switch and
   effort (with feature 30, S-16.51); embeddings through Google's own format,
   if wanted (S-16.4 refuses them on a connection in Google's format today).
+- **From 22.1 (swap installer, decision 634):** Workshop's uninstaller leaves
+  `Switch-Runvil-Gateway.exe` and the backup `runvil-gateway.exe.original`
+  behind in the Runvil folder.

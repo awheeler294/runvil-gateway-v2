@@ -1,6 +1,7 @@
 //! Finding the Runvil install (step 2): the first of a folder given on the
-//! command line (dragging a folder onto the file), the folder Workshop's
-//! installer recorded in the registry (read only), and
+//! command line (dragging a folder onto the file), the folder the program
+//! itself runs from (the kept switcher), the folder Workshop's installer
+//! recorded in the registry (read only), and
 //! `%LOCALAPPDATA%\Runvil`, that holds a Gateway.
 
 use std::path::{Path, PathBuf};
@@ -15,6 +16,14 @@ pub const BACKUP: &str = "runvil-gateway.exe.original";
 
 /// Workshop, which starts its Gateway again by itself.
 pub const WORKSHOP: &str = "runvil-workshop.exe";
+
+/// The copy of this program kept in the Runvil folder, so the person can
+/// switch to the new Gateway or back to Workshop's own at any time
+/// (decision 634).
+pub const SWITCHER: &str = "Switch-Runvil-Gateway.exe";
+
+/// The switcher while it is written and checked.
+pub const SWITCHER_NEW: &str = "Switch-Runvil-Gateway.exe.new";
 
 /// The new Gateway while it is written and checked (decision 502).
 pub const NEW: &str = "runvil-gateway.exe.new";
@@ -32,6 +41,9 @@ pub const DOT_RUNVIL: &str = ".runvil";
 pub struct Environment {
     /// A folder given on the command line.
     pub given: Option<PathBuf>,
+    /// The folder this program runs from (the kept switcher's own folder);
+    /// it counts only when Workshop is in it.
+    pub program_folder: Option<PathBuf>,
     /// The folder Workshop's installer recorded in the registry.
     pub registry: Option<PathBuf>,
     /// The user's local app-data folder.
@@ -51,11 +63,16 @@ impl Environment {
             .local_app_data
             .as_ref()
             .map(|folder| folder.join(DEFAULT_FOLDER));
-        [self.given.clone(), self.registry.clone(), default]
-            .into_iter()
-            .flatten()
-            .filter(|folder| !folder.as_os_str().is_empty())
-            .collect()
+        [
+            self.given.clone(),
+            self.program_folder.clone(),
+            self.registry.clone(),
+            default,
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .collect()
     }
 
     /// Every folder the program could use: the [`candidates`] and the

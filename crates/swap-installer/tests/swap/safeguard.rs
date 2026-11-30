@@ -87,6 +87,10 @@ fn a_run_pointed_at_the_real_local_app_data_fails_outright() {
             registry: Some(real.join("Runvil")),
             ..stage.environment()
         },
+        Environment {
+            program_folder: Some(real.join("Runvil")),
+            ..stage.environment()
+        },
     ] {
         refused(&installer, &environment);
     }
