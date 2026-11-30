@@ -3564,6 +3564,7 @@ dependencies = [
  "serde_json",
  "swap-installer",
  "time",
+ "zip",
 ]
 
 [[package]]

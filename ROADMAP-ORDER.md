@@ -29,6 +29,16 @@ reinstalling; it always shows clearly which Gateway is in use. Milestones
 22.1 (switching any time, "in use now") and 22.2 (making the one file, was
 16.32).
 
+**Change (the owner, 2026-11-30, after 22.2): the double-click files, not
+the installer.** The owner prefers SWAP-IN-NEW-GATEWAY.cmd and
+SWITCH-BACK-GATEWAY.cmd; they and their tests stay. The installer
+(`Swap-In-New-Gateway.exe`, the switcher, `cargo xtask swap-installer`) is
+on LATER.md, its code kept. Milestone 22.3 (installer feature): the share
+kit, one zip for Vinnie with the new Gateway, the two double-click files
+working from wherever it is unpacked, a plain note and a checksum (`cargo
+xtask share-kit`). After sprint 23, the share kit is made again instead of
+the installer file.
+
 **Sprint 23, matching the old Gateway** (after Friday's reset; about 10 to 14 milestones; one
 long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:
@@ -90,9 +100,10 @@ a real-model check has to wait.
   its firewall. Placed with the release checks (below).
 
 **Sprint 22, installer** (moved first by decision 633; see above): 22.1
-and 22.2 (PLAN-SWAP-INSTALLER.md), **done 2026-11-30**; then the owner's
-try on the real install (only the owner runs it there). The file is made
-again after sprint 23 (`cargo xtask swap-installer`).
+and 22.2 (PLAN-SWAP-INSTALLER.md), **done 2026-11-30**; then the owner
+chose the double-click files instead (installer on LATER.md) and 22.3, the
+share kit. The share kit is made again after sprint 23 (`cargo xtask
+share-kit`).
 
 **Then the rest of the spec, in themed sprints** (about 37 to 47
 milestones). Ordered so the parts the old Gateway had come first, and

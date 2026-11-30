@@ -17,11 +17,11 @@ const NAME: &str = "Swap-In-New-Gateway.exe";
 /// The installer with the Gateway and footer added, and the line for its
 /// `.sha256` file (`<hex>  <file name>`).
 #[derive(Debug)]
-struct Made {
+pub(crate) struct Made {
     /// The whole file.
-    file: Vec<u8>,
+    pub(crate) file: Vec<u8>,
     /// The `.sha256` file's text.
-    sha256_line: String,
+    pub(crate) sha256_line: String,
 }
 
 /// Makes the file from the installer's and the Gateway's bytes, made at
@@ -36,12 +36,7 @@ fn make(
     now: OffsetDateTime,
     file_name: &str,
 ) -> Result<Made, String> {
-    if !payload::carries_mark(gateway) {
-        return Err(
-            "the release Gateway does not carry the new Gateway's mark; nothing was made"
-                .to_owned(),
-        );
-    }
+    check_mark(gateway)?;
     let file = payload::append(installer, gateway, now);
     let hex = hex(&payload::sha256(&file));
     Ok(Made {
@@ -50,8 +45,25 @@ fn make(
     })
 }
 
+/// Refuses a Gateway without the new Gateway's mark (also used by the share
+/// kit).
+///
+/// # Errors
+///
+/// When the mark is missing.
+pub(crate) fn check_mark(gateway: &[u8]) -> Result<(), String> {
+    if payload::carries_mark(gateway) {
+        Ok(())
+    } else {
+        Err(
+            "the release Gateway does not carry the new Gateway's mark; nothing was made"
+                .to_owned(),
+        )
+    }
+}
+
 /// Lower-case hex of `bytes`.
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut out, byte| {
         let _ = write!(out, "{byte:02x}");
@@ -65,16 +77,9 @@ fn hex(bytes: &[u8]) -> String {
 ///
 /// A plain sentence when a build or a file step fails.
 pub(crate) fn run(root: &Path) -> Result<String, String> {
-    let target = target_dir(root, std::env::var_os("CARGO_TARGET_DIR"));
-    build(root, &target, "gateway", "runvil-gateway")?;
+    let (target, gateway) = release_gateway(root)?;
     build(root, &target, "swap-installer", "swap-installer")?;
-    let release = target.join("release");
-    let read = |name: &str| -> Result<Vec<u8>, String> {
-        let path = release.join(name);
-        std::fs::read(&path).map_err(|error| format!("cannot read {}: {error}", path.display()))
-    };
-    let gateway = read("runvil-gateway.exe")?;
-    let installer = read("swap-installer.exe")?;
+    let installer = read(&target.join("release/swap-installer.exe"))?;
     let made = make(&installer, &gateway, OffsetDateTime::now_utc(), NAME)?;
     let exe = write_pair(&target.join("swap"), NAME, &made)?;
     Ok(format!(
@@ -83,6 +88,26 @@ pub(crate) fn run(root: &Path) -> Result<String, String> {
         made.file.len(),
         made.sha256_line.trim_end()
     ))
+}
+
+/// Builds the release Gateway, checks its mark and returns the target folder
+/// with the Gateway's bytes (used by `swap-installer` and `share-kit`).
+///
+/// # Errors
+///
+/// A plain sentence when the build fails, the file cannot be read or the
+/// mark is missing.
+pub(crate) fn release_gateway(root: &Path) -> Result<(PathBuf, Vec<u8>), String> {
+    let target = target_dir(root, std::env::var_os("CARGO_TARGET_DIR"));
+    build(root, &target, "gateway", "runvil-gateway")?;
+    let gateway = read(&target.join("release/runvil-gateway.exe"))?;
+    check_mark(&gateway)?;
+    Ok((target, gateway))
+}
+
+/// Reads a file, with a plain error.
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
 /// Where cargo puts builds: `CARGO_TARGET_DIR` (a relative one is taken
@@ -95,7 +120,7 @@ fn target_dir(root: &Path, variable: Option<std::ffi::OsString>) -> PathBuf {
 /// removed first, each is written under a `.tmp` name and renamed into
 /// place, the exe before the `.sha256`, so a half-written file never has a
 /// final name. Returns the exe path.
-fn write_pair(folder: &Path, name: &str, made: &Made) -> Result<PathBuf, String> {
+pub(crate) fn write_pair(folder: &Path, name: &str, made: &Made) -> Result<PathBuf, String> {
     std::fs::create_dir_all(folder)
         .map_err(|error| format!("cannot make {}: {error}", folder.display()))?;
     let exe = folder.join(name);

@@ -24,6 +24,7 @@ mod lexer;
 mod openapi_check;
 mod outside_only;
 mod registry;
+mod share_kit;
 mod swap_installer;
 mod swap_scripts;
 mod ts;
@@ -216,9 +217,19 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("share-kit") => match share_kit::run(&root) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(problem) => {
+                eprintln!("{problem}");
+                ExitCode::FAILURE
+            }
+        },
         Some(other) => {
             eprintln!(
-                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built`, `harness-tests` or `swap-installer`"
+                "unknown command {other:?}; use `tidy`, `web-check`, `docs`, `init-not-yet-built`, `harness-tests`, `swap-installer` or `share-kit`"
             );
             ExitCode::FAILURE
         }

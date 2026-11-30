@@ -1,0 +1,34 @@
+Runvil Gateway Share Kit
+========================
+
+This lets you try the new Runvil Gateway with your Workshop.
+Workshop's own Gateway is kept, so you can go back.
+
+Before you start
+1. Right-click the zip file, choose Properties, tick "Unblock" (if you see
+   it), click OK. Then unpack the whole zip into a folder.
+2. Quit Runvil: right-click its tray icon (near the clock), choose Quit.
+   Close Workshop too.
+
+To try the new Gateway
+3. Double-click SWAP-IN-NEW-GATEWAY.cmd. Say Y if it offers a backup of
+   your .runvil folder (recommended; downloaded models are left out).
+4. Start Workshop as usual.
+
+To go back
+5. Quit Runvil from the tray icon, close Workshop, then double-click
+   SWITCH-BACK-GATEWAY.cmd.
+
+Windows warnings (normal for files that are not signed)
+- "Windows protected your PC": click "More info", then "Run anyway".
+- "Open File - Security Warning": click "Run".
+
+Good to know
+- When Runvil updates itself, it puts its own Gateway back. Double-click
+  SWAP-IN-NEW-GATEWAY.cmd again to use the new one. If you go back after
+  such an update, it just says Runvil's own Gateway is already in use.
+- To check your download, open PowerShell in the zip's folder and run:
+    Get-FileHash Runvil-Gateway-Share-Kit.zip
+  The result must match the SHA-256 sent with the zip (capital or small
+  letters don't matter). SHA256SUMS.txt, inside the zip, is the same check
+  for runvil-gateway.exe.

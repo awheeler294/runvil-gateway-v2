@@ -16,6 +16,8 @@ const SWAP: &str = "SWAP-IN-NEW-GATEWAY.cmd";
 const SWITCH_BACK: &str = "SWITCH-BACK-GATEWAY.cmd";
 const EXE: &str = "runvil-gateway.exe";
 const KEPT: &str = "runvil-gateway.exe.original";
+/// A stand-in new Gateway: it carries the new Gateway's mark text.
+const NEW: &str = "new runvil-gateway-v2 swap mark 5f0c9e2a-8b14-4d6e-a3c7-91d2e6b04f38";
 /// What the old files told the owner, which led to ending test Gateways.
 const OLD_ADVICE: &str = "Task Manager shows no runvil-gateway.exe";
 /// The stand-in's only test, by its full name.
@@ -87,7 +89,7 @@ impl Stage {
             fs::copy(repo.join(file), root.join(file)).unwrap();
         }
         fixture
-            .write("target/release/runvil-gateway.exe", "new")
+            .write("target/release/runvil-gateway.exe", NEW)
             .write("home/readme.txt", "");
         fs::create_dir(root.join("install")).unwrap();
         Self {
@@ -122,7 +124,7 @@ fn swap_goes_ahead_while_a_gateway_runs_from_another_folder() {
     let _test_gateway = StandIn::start(&stage.root.join("target/debug").join(EXE));
     let said = stage.run(SWAP);
     assert!(said.contains("Done: the new Gateway is in place"), "{said}");
-    assert_eq!(fs::read_to_string(stage.install(EXE)).unwrap(), "new");
+    assert_eq!(fs::read_to_string(stage.install(EXE)).unwrap(), NEW);
     assert_eq!(fs::read_to_string(stage.install(KEPT)).unwrap(), "own");
 }
 
@@ -140,7 +142,7 @@ fn swap_stops_while_workshops_own_folder_runs_a_gateway() {
 #[test]
 fn switch_back_goes_ahead_while_a_gateway_runs_from_another_folder() {
     let stage = Stage::new("switch_back_other_folder");
-    fs::write(stage.install(EXE), "new").unwrap();
+    fs::write(stage.install(EXE), NEW).unwrap();
     fs::write(stage.install(KEPT), "own").unwrap();
     let _test_gateway = StandIn::start(&stage.root.join("target/debug").join(EXE));
     let said = stage.run(SWITCH_BACK);
@@ -162,4 +164,42 @@ fn switch_back_stops_while_workshops_own_folder_runs_a_gateway() {
     assert!(!said.contains(OLD_ADVICE), "{said}");
     assert!(said.contains("leave them running"), "{said}");
     assert_eq!(fs::read_to_string(stage.install(KEPT)).unwrap(), "own");
+}
+
+#[test]
+fn swap_after_a_runvil_update_keeps_the_updated_own_gateway() {
+    let stage = Stage::new("swap_after_update");
+    fs::write(stage.install(EXE), "updated own").unwrap();
+    fs::write(stage.install(KEPT), "old own").unwrap();
+    let said = stage.run(SWAP);
+    assert!(said.contains("Done: the new Gateway is in place"), "{said}");
+    assert_eq!(fs::read_to_string(stage.install(EXE)).unwrap(), NEW);
+    assert_eq!(
+        fs::read_to_string(stage.install(KEPT)).unwrap(),
+        "updated own"
+    );
+    assert_eq!(fs::read_dir(stage.install("")).unwrap().count(), 2);
+}
+
+#[test]
+fn swap_when_the_new_gateway_is_already_in_place_keeps_the_original() {
+    let stage = Stage::new("swap_again");
+    fs::write(stage.install(EXE), NEW).unwrap();
+    fs::write(stage.install(KEPT), "own").unwrap();
+    stage.run(SWAP);
+    assert_eq!(fs::read_to_string(stage.install(KEPT)).unwrap(), "own");
+}
+
+#[test]
+fn switch_back_after_a_runvil_update_changes_nothing() {
+    let stage = Stage::new("switch_back_after_update");
+    fs::write(stage.install(EXE), "updated own").unwrap();
+    fs::write(stage.install(KEPT), "old own").unwrap();
+    let said = stage.run(SWITCH_BACK);
+    assert!(said.contains("already in use"), "{said}");
+    assert_eq!(
+        fs::read_to_string(stage.install(EXE)).unwrap(),
+        "updated own"
+    );
+    assert_eq!(fs::read_to_string(stage.install(KEPT)).unwrap(), "old own");
 }

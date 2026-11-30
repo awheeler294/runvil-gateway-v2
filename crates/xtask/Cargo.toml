@@ -16,6 +16,8 @@ serde_json.workspace = true
 # `cargo xtask swap-installer` has no second copy of it. Workspace crate:
 # no new library, and swap-installer never depends on xtask.
 swap-installer = { path = "../swap-installer" }
+# The share kit's zip (MIT; already used by the Gateway).
+zip.workspace = true
 # The date written in the footer; already in the workspace.
 time.workspace = true
 

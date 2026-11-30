@@ -1,4 +1,4 @@
-# Sprint 22 builds (2026-11-30): the installer
+# Sprint 22 builds (2026-11-30): the installer, then the share kit
 
 The plan is PLAN-SWAP-INSTALLER.md ("Sprint 22 additions", "Done: 22.1",
 "Done: 22.2"). Newest last.
@@ -6,6 +6,8 @@ The plan is PLAN-SWAP-INSTALLER.md ("Sprint 22 additions", "Done: 22.1",
   Putting the new Gateway in also keeps `Switch-Runvil-Gateway.exe` in the Runvil folder, so you can switch back and forth later without the downloaded file; every box starts with "In use now: …".
 - **22.2, the swap installer (the one file): one file to try and to send.**
   `cargo xtask swap-installer` makes `target\swap\Swap-In-New-Gateway.exe` (about 21.7 MB, the new Gateway inside) with its checksum beside it, in `Swap-In-New-Gateway.exe.sha256`.
+- **22.3, the share kit (installer feature): one zip to send to Vinnie, with the two double-click files.**
+  `cargo xtask share-kit` makes `target\share\Runvil-Gateway-Share-Kit.zip` (about 8 MB): the new Gateway, SWAP-IN-NEW-GATEWAY.cmd and SWITCH-BACK-GATEWAY.cmd working from wherever it is unpacked, READ-ME-FIRST.txt, and the checksum beside it.
 
 The file made on 2026-11-30 at 9:27 AM, from commit 7c2b293: SHA-256
 `66e5fdd1ddd77e8bf381879ce118f8ebe74bf2e3993a436ab43b2ecfbf638fab`. It is
@@ -56,3 +58,17 @@ again.
      `Get-FileHash .\Swap-In-New-Gateway.exe` must show the same SHA-256.
 3. Runvil installed for all users (under Program Files) isn't handled yet:
    it says so and changes nothing.
+
+## The share kit (22.3), the way to send it now (the owner, 2026-11-30)
+
+The owner prefers the double-click files; the installer above is on
+LATER.md. Send `C:\Users\cleanroom\Documents\gateway-v2\target\share\Runvil-Gateway-Share-Kit.zip`
+(about 8 MB) by a file link or email, and paste this line in the message:
+
+    SHA-256 40d7ddf64f743761ee80940565fc7f8059b4ce8505080693344c567a2143a724  Runvil-Gateway-Share-Kit.zip
+
+READ-ME-FIRST.txt inside tells him the rest (unblock, quit Runvil, the
+Windows warnings, swap in, switch back). Made 2026-11-30, 11:38 AM, with the
+same Gateway as the installer file above. After a Runvil update, swapping
+again keeps the updated Runvil Gateway as the one to go back to (also fixed
+in the root .cmd files).

@@ -11,13 +11,14 @@ set "INSTALL=%LOCALAPPDATA%\Runvil"
 if defined SWAP_TEST_INSTALL set "INSTALL=%SWAP_TEST_INSTALL%"
 set "OLD=%INSTALL%\runvil-gateway.exe"
 set "KEPT=%INSTALL%\runvil-gateway.exe.original"
+setlocal EnableDelayedExpansion
 
 echo.
 echo Switch back to Workshop's own Gateway
 echo =====================================
 echo.
 if not exist "%KEPT%" (
-  echo There is no runvil-gateway.exe.original in %INSTALL%, so nothing to put back.
+  echo There is no runvil-gateway.exe.original in !INSTALL!, so nothing to put back.
   goto :end
 )
 call :installed_running
@@ -29,6 +30,13 @@ echo Any other runvil-gateway.exe in Task Manager is a test Gateway from the
 echo gateway-v2 folder: leave them running, they are not in the way.
 goto :end
 :not_running
+if not exist "%OLD%" goto :go_back
+call :check_new
+if defined ISNEW goto :go_back
+echo Workshop's own Gateway is already in use ^(it was updated since the swap^).
+echo Nothing was changed.
+goto :end
+:go_back
 if exist "%OLD%" del "%OLD%" || (echo Could not remove the new Gateway. Nothing changed. & goto :end)
 ren "%KEPT%" runvil-gateway.exe || (echo Could not rename runvil-gateway.exe.original back. & goto :end)
 echo Done: Workshop's own Gateway is back. Start Workshop to use it.
@@ -46,6 +54,14 @@ rem cannot be checked at all, it counts as running.
 set "RUNNING="
 powershell -NoProfile -Command "try { if (Test-Path -LiteralPath $env:OLD) { [IO.File]::Open($env:OLD, 'Open', 'ReadWrite', 'None').Close() }; exit 0 } catch { exit 1 }"
 if errorlevel 1 set "RUNNING=1"
+exit /b 0
+
+:check_new
+rem Sets ISNEW when Workshop's installed runvil-gateway.exe (OLD) carries the
+rem new Gateway's mark text (read as a file, never run): without it, it is
+rem Workshop's own, perhaps updated since the swap.
+set "ISNEW="
+if exist "%OLD%" findstr /m /c:"runvil-gateway-v2 swap mark 5f0c9e2a-8b14-4d6e-a3c7-91d2e6b04f38" "%OLD%" >nul && set "ISNEW=1"
 exit /b 0
 
 :end

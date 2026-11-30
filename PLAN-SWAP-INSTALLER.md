@@ -496,3 +496,74 @@ swap_installer-tests.rs, main.rs, Cargo.toml.
 The .cmd files are not retired (waits for the owner's try). Made once:
 21,708,352 bytes, SHA-256 60c4329d284dcb3b23df7f276ab6bf8eb08cd356b4c6266f0b9f800431691126.
 Review fixes (22.2): the exe and .sha256 are written under `.tmp` names and renamed into place (exe first, an old pair removed first); a relative `CARGO_TARGET_DIR` is taken from the repo root for both the build and the files; `build` takes the bin name as `&str`.
+
+## Sprint 22: the share kit (the owner's decision, 2026-11-30)
+
+The owner prefers the two double-click files to the installer. So:
+- SWAP-IN-NEW-GATEWAY.cmd and SWITCH-BACK-GATEWAY.cmd at the repo root stay,
+  with their tests, unchanged.
+- The installer (`Swap-In-New-Gateway.exe`, `Switch-Runvil-Gateway.exe`,
+  `cargo xtask swap-installer`) goes on the later list. Its code and tests
+  stay; nothing is deleted.
+
+### 22.3, the share kit (installer feature)
+
+`cargo xtask share-kit` makes `target\share\Runvil-Gateway-Share-Kit.zip`
+and `Runvil-Gateway-Share-Kit.zip.sha256` beside it (`<hex>  <name>`), for
+the owner to send to Vinnie. It builds the release Gateway the way
+`swap-installer` does (same build, same mark check; no second copy of that
+code). The zip holds, at its top level:
+- `runvil-gateway.exe` (the release build);
+- `SWAP-IN-NEW-GATEWAY.cmd` and `SWITCH-BACK-GATEWAY.cmd`, the kit's own
+  copies (source: `crates/xtask/share-kit/`): the new Gateway is the
+  `runvil-gateway.exe` beside the file (`%~dp0`), so they work from wherever
+  the zip is unpacked; Runvil is `%LOCALAPPDATA%\Runvil`; if that folder (or
+  Workshop's `runvil-gateway.exe` in it, for the swap) isn't there, each
+  stops with a clear message and changes nothing. Same safe steps as the
+  root files: never end a program, wait if Runvil's Gateway is running, keep
+  Workshop's own as `runvil-gateway.exe.original` (the same name the root
+  files and the installer use), offer the `.runvil` backup without models.
+  Messages are for someone who is not the owner (no "gateway-v2 folder").
+- `READ-ME-FIRST.txt`: short, plain: unblock the zip before unpacking
+  (right-click, Properties, tick Unblock); quit Runvil from the tray icon
+  and close Workshop; double-click SWAP-IN-NEW-GATEWAY.cmd; start Workshop;
+  to go back, quit again and double-click SWITCH-BACK-GATEWAY.cmd; the
+  "Windows protected your PC" warning (More info, Run anyway) and the "Open
+  File - Security Warning" (Run); a Runvil update puts Workshop's own
+  Gateway back (double-click the swap file again); how to check the
+  checksum (`Get-FileHash`).
+- `SHA256SUMS.txt`: the SHA-256 of `runvil-gateway.exe` inside the zip.
+
+The zip is written with the workspace's `zip` library (MIT, already used by
+the Gateway; no new library), under a `.tmp` name first. Tests (stand-in
+folders through `SWAP_TEST_INSTALL` / `SWAP_TEST_HOME`, as the root files'
+tests): the kit swap and switch-back work from an unpacked folder anywhere;
+each stops with the clear message when the Runvil folder is missing; a swap
+then switch-back round trip leaves Workshop's own Gateway back; the zip
+holds exactly the five files and its `.sha256` matches.
+
+## Done: 22.3, the share kit (milestone 22.3)
+
+`cargo xtask share-kit` now makes `target\share\Runvil-Gateway-Share-Kit.zip`
+and its `.sha256`, holding `runvil-gateway.exe`, the kit's two .cmd files,
+`READ-ME-FIRST.txt` and `SHA256SUMS.txt`. Files: `crates/xtask/src/share_kit.rs`
+(+ `-tests.rs`), `crates/xtask/share-kit/` (the kit's own files), `main.rs`,
+`swap_installer.rs` (the release build, mark check, hex and `write_pair` are
+now shared, not copied), `crates/xtask/Cargo.toml` (`zip.workspace`). Six
+tests on stand-in folders and files. The root .cmd files and the installer
+are untouched. Left: the owner runs `cargo xtask share-kit` once to make the
+real zip (not run here).
+
+### 22.3 review fixes
+
+- Paths with `)` or `&`: all four .cmd files (kit and root) now turn on
+  delayed expansion after setting their folders and print paths as `!VAR!`.
+  Tests run the kit from `kit (1) & x`.
+- A Runvil update no longer leaves a stale `.original`: the files read
+  `runvil-gateway.exe` for the new Gateway's mark (`findstr`). Swap with an
+  unmarked (updated) Workshop Gateway replaces `.original` with it (the old
+  one is kept as `.previous` until the rename works); switch-back with an
+  unmarked Gateway says Workshop's own is already in use and changes nothing.
+  The existing tests' stand-in "new" Gateway now carries the mark.
+- `.gitattributes`: the kit's .txt is CRLF; a test checks the zip's text files.
+- READ-ME-FIRST.txt wording as asked; `make_zip` takes the Gateway as a slice.

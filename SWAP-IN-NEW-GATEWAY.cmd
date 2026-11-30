@@ -16,17 +16,18 @@ if defined SWAP_TEST_INSTALL set "INSTALL=%SWAP_TEST_INSTALL%"
 if defined SWAP_TEST_HOME set "HOMEDIR=%SWAP_TEST_HOME%"
 set "NEW=%~dp0target\release\runvil-gateway.exe"
 set "OLD=%INSTALL%\runvil-gateway.exe"
+setlocal EnableDelayedExpansion
 
 echo.
 echo Swap in the new Gateway
 echo =======================
 echo.
 if not exist "%NEW%" (
-  echo The new Gateway is not built yet: %NEW% is missing.
+  echo The new Gateway is not built yet: !NEW! is missing.
   goto :end
 )
 if not exist "%INSTALL%\" (
-  echo Workshop's folder %INSTALL% is not there. Is Workshop installed?
+  echo Workshop's folder !INSTALL! is not there. Is Workshop installed?
   goto :end
 )
 call :installed_running
@@ -46,12 +47,21 @@ call :backup
 if not defined BACKED_UP goto :end
 
 :swap
-if not exist "%INSTALL%\runvil-gateway.exe.original" (
-  if exist "%OLD%" (
-    ren "%OLD%" runvil-gateway.exe.original || (echo Could not keep Workshop's own Gateway. Nothing changed. & goto :end)
-    echo Kept Workshop's own Gateway as runvil-gateway.exe.original.
-  )
-)
+call :check_new
+if defined ISNEW goto :copy
+if not exist "%INSTALL%\runvil-gateway.exe.original" goto :keep
+rem Workshop's own Gateway was updated since the last swap: it replaces the kept
+rem one, and the old kept one stays until the rename has worked.
+ren "%INSTALL%\runvil-gateway.exe.original" runvil-gateway.exe.previous || (echo Could not keep Workshop's updated Gateway. Nothing changed. & goto :end)
+ren "%OLD%" runvil-gateway.exe.original || (ren "%INSTALL%\runvil-gateway.exe.previous" runvil-gateway.exe.original & echo Could not keep Workshop's updated Gateway. Nothing changed. & goto :end)
+del "%INSTALL%\runvil-gateway.exe.previous"
+echo Kept Workshop's updated Gateway as runvil-gateway.exe.original.
+goto :copy
+:keep
+if not exist "%OLD%" goto :copy
+ren "%OLD%" runvil-gateway.exe.original || (echo Could not keep Workshop's own Gateway. Nothing changed. & goto :end)
+echo Kept Workshop's own Gateway as runvil-gateway.exe.original.
+:copy
 copy /Y "%NEW%" "%OLD%" >nul || (echo Could not copy the new Gateway in. Double-click SWITCH-BACK-GATEWAY.cmd to put Workshop's own back. & goto :end)
 echo Done: the new Gateway is in place. Start Workshop to use it.
 echo To go back, double-click SWITCH-BACK-GATEWAY.cmd.
@@ -60,14 +70,14 @@ goto :end
 :backup
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmm"') do set "STAMP=%%T"
 set "BACKUP=%HOMEDIR%\.runvil-backup-%STAMP%"
-echo Copying %HOMEDIR%\.runvil to %BACKUP%
+echo Copying !HOMEDIR!\.runvil to !BACKUP!
 echo (settings and records; downloaded models are left out, they can be many GB) ...
 robocopy "%HOMEDIR%\.runvil" "%BACKUP%" /E /COPY:DAT /R:1 /W:1 /XD models /XF *.gguf *.part /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
   echo The backup did not finish. Nothing else was changed.
   exit /b 0
 )
-echo Backed up to %BACKUP%.
+echo Backed up to !BACKUP!.
 set "BACKED_UP=1"
 exit /b 0
 
@@ -81,6 +91,14 @@ rem cannot be checked at all, it counts as running.
 set "RUNNING="
 powershell -NoProfile -Command "try { if (Test-Path -LiteralPath $env:OLD) { [IO.File]::Open($env:OLD, 'Open', 'ReadWrite', 'None').Close() }; exit 0 } catch { exit 1 }"
 if errorlevel 1 set "RUNNING=1"
+exit /b 0
+
+:check_new
+rem Sets ISNEW when Workshop's installed runvil-gateway.exe (OLD) carries the
+rem new Gateway's mark text (read as a file, never run): without it, it is
+rem Workshop's own, perhaps updated since the swap.
+set "ISNEW="
+if exist "%OLD%" findstr /m /c:"runvil-gateway-v2 swap mark 5f0c9e2a-8b14-4d6e-a3c7-91d2e6b04f38" "%OLD%" >nul && set "ISNEW=1"
 exit /b 0
 
 :end

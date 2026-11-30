@@ -373,3 +373,9 @@ The spec is silent; decide later (OVERNIGHT-DECISIONS.md 143).
 - **From 22.1 (swap installer, decision 634):** Workshop's uninstaller leaves
   `Switch-Runvil-Gateway.exe` and the backup `runvil-gateway.exe.original`
   behind in the Runvil folder.
+- **The swap installer itself (the owner, 2026-11-30):** the owner prefers
+  the two double-click files (SWAP-IN-NEW-GATEWAY.cmd, SWITCH-BACK-GATEWAY.cmd)
+  and the share kit (`cargo xtask share-kit`, 22.3). `Swap-In-New-Gateway.exe`,
+  the kept `Switch-Runvil-Gateway.exe` and `cargo xtask swap-installer` wait
+  here; their code and tests stay in the repo (crates/swap-installer, xtask),
+  nothing deleted. Also waiting with it: a Start-menu entry for the switcher.
