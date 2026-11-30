@@ -39,6 +39,23 @@ working from wherever it is unpacked, a plain note and a checksum (`cargo
 xtask share-kit`). After sprint 23, the share kit is made again instead of
 the installer file.
 
+**New (the owner, 2026-11-30): a page-structure sprint before the next page
+is built.** A read-only check of the page (web/) against five practices:
+- Size limit per file: **there** (500 lines, `cargo xtask web-check`).
+- Layer folders with one-way imports: **partly** (core, services,
+  screens, parts; checked for relative imports only). Under 1 milestone.
+- Shared state in services: **mostly** (6 loose variables, 5 in core,
+  1 in screens/discover). About 1 milestone.
+- Types made from the Rust side: **partly** (made from docs/openapi.json
+  and checked when stale, but about 15 to 20 files still read untyped
+  replies with their own hand-written shapes). 2 to 3 milestones.
+- A shared clean-up helper every screen uses: **missing** (each screen
+  stops its own listeners and timers by hand; about 30 files). 2 milestones.
+Together about 6 to 7 milestones, one sprint. The next page built is
+sprint 23's Settings > General screen, so this sprint comes before it;
+where exactly (first, as sprint 23, or between sprint 23's
+behind-the-scenes work and its page part) waits for the owner.
+
 **Sprint 23, matching the old Gateway** (after Friday's reset; about 10 to 14 milestones; one
 long sprint, possibly spilling into a second). What Workshop and the old
 Gateway's contract (COMPATIBILITY.md) rely on that isn't built yet:

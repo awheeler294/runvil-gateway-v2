@@ -164,6 +164,12 @@ rules still apply to it (dictation only).
 4. Where Linux and macOS, releases and the last checks go (after you talk
    to Andrew).
 5. Sprint 23 starts after Friday's usage reset, in a fresh session.
+6. The page-structure sprint (the owner, 2026-11-30; ROADMAP-ORDER.md,
+   "a page-structure sprint", about 6 to 7 milestones) must come before
+   the next page is built: first, as sprint 23 (matching the old Gateway
+   then sprint 24, the rest shift by one), or after sprint 23's
+   behind-the-scenes work and before its General screen? Recommended:
+   first, as sprint 23.
 
 Open for the spec side (no answer needed): SPEC-QUESTIONS rows 57 to 85.
 To pass on: REPORT-TO-OTHERS.md row 5.
